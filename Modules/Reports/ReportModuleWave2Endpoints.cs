@@ -533,14 +533,21 @@ public static class ReportModuleWave2Endpoints
 
         // Lưu tạo mới / sửa kế hoạch bán lẻ (port 1:1 Rpt_PlanRetail_Create & _Update với carry-forward + 3 công thức tỷ lệ)
         app.MapPost("/api/mod/reports/plan-retail/save", async (
-            PlanRetailWave2SaveDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+            PlanRetailWave2SaveDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user, string? userDealerCode) =>
         {
+            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
             var dealer = Clean(dto.DealerCode)?.ToUpperInvariant();
             var month = NormalizeYearMonth(dto.PlanMonth);
             var times = Clean(dto.PlanTimes);
 
             if (dealer is null)
                 return Results.BadRequest(new { error = "ErrHTC.Rpt_PlanRetail_Create", message = "Mã đại lý (DealerCode) bắt buộc nhập!" });
+            if (!isHtc && !string.Equals(dealer, effUserDealer, StringComparison.OrdinalIgnoreCase))
+                return Results.Json(new
+                {
+                    error = "ErrHTC.CommonNoAbilityForUser",
+                    message = $"Đại lý {effUserDealer} không có quyền lưu kế hoạch bán lẻ của đại lý {dealer}!"
+                }, statusCode: 403);
             if (string.IsNullOrWhiteSpace(month) || !Regex.IsMatch(month, @"^\d{4}-\d{2}$"))
                 return Results.BadRequest(new { error = "ErrHTC.Rpt_PlanRetail_Create", message = "Tháng dự kiến (PlanMonth) phải theo định dạng YYYY-MM!" });
             if (times is null || times is not ("1" or "2" or "3" or "4" or "5" or "6"))
@@ -555,6 +562,12 @@ public static class ReportModuleWave2Endpoints
                 header = await db.PlanRetails.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == dto.Id.Value);
                 if (header is null)
                     return Results.NotFound(new { error = "ErrHTC.Rpt_PlanRetail_CheckDB_PlanRetailNotFound", message = "Không tìm thấy kế hoạch bán lẻ!" });
+                if (!isHtc && !string.Equals(header.DealerCode, effUserDealer, StringComparison.OrdinalIgnoreCase))
+                    return Results.Json(new
+                    {
+                        error = "ErrHTC.CommonNoAbilityForUser",
+                        message = $"Đại lý {effUserDealer} không có quyền sửa kế hoạch bán lẻ của đại lý {header.DealerCode}!"
+                    }, statusCode: 403);
 
                 // Guard Rpt_PlanRetail_CheckDB: chỉ cho sửa khi PRStatus thuộc "P, C" (cấm sửa khi "A")
                 if (header.PRStatus is not ("P" or "C"))
@@ -565,7 +578,9 @@ public static class ReportModuleWave2Endpoints
                         currentStatus = header.PRStatus
                     });
 
-                header.Remark = dto.Remark;
+                // Chống wipe Remark khi partial update
+                if (dto.Remark is not null)
+                    header.Remark = dto.Remark;
                 header.UpdateDTime = now;
                 header.UpdateBy = who;
                 header.LogLUDateTime = now;
@@ -618,6 +633,11 @@ public static class ReportModuleWave2Endpoints
             {
                 var oldDtls = await db.PlanRetailDtls.Where(d => d.OrgId == t.OrgId && d.PlanRetailId == header.Id).ToListAsync();
                 var oldModels = await db.PlanRetailModels.Where(m => m.OrgId == t.OrgId && m.PlanRetailId == header.Id).ToListAsync();
+                // Bảo toàn BusinessPlanCode cũ theo ModelCode (tránh mất dữ liệu khi cập nhật)
+                var oldBpCodeMap = oldModels
+                    .Where(m => !string.IsNullOrWhiteSpace(m.ModelCode))
+                    .GroupBy(m => m.ModelCode!, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.First().BusinessPlanCode, StringComparer.OrdinalIgnoreCase);
                 db.PlanRetailDtls.RemoveRange(oldDtls);
                 db.PlanRetailModels.RemoveRange(oldModels);
 
@@ -683,14 +703,16 @@ public static class ReportModuleWave2Endpoints
                     db.PlanRetailDtls.Add(dtl);
                 }
 
-                // Đồng bộ Rpt_PlanRetailModel theo ModelCode
+                // Đồng bộ Rpt_PlanRetailModel theo ModelCode, bảo toàn BusinessPlanCode cũ
                 foreach (var g in savedDtls.GroupBy(x => x.ModelCode!))
                 {
+                    oldBpCodeMap.TryGetValue(g.Key, out var keptBpCode);
                     db.PlanRetailModels.Add(new PlanRetailModel
                     {
                         OrgId = t.OrgId,
                         PlanRetailId = header.Id,
                         ModelCode = g.Key,
+                        BusinessPlanCode = keptBpCode,
                         Quantity = g.Sum(x => x.Quantity)
                     });
                 }
@@ -709,10 +731,18 @@ public static class ReportModuleWave2Endpoints
             });
         }).RequireAuthorization();
 
-        // Duyệt kế hoạch (port 1:1 Rpt_PlanRetail_Approve — BizHTC.Report.cs:32411, cho duyệt từ "P" hoặc "C")
+        // Duyệt kế hoạch (port 1:1 Rpt_PlanRetail_Approve — BizHTC.Report.cs:32411, chỉ HTC, cho duyệt từ "P" hoặc "C")
         app.MapPost("/api/mod/reports/plan-retail/{id:long}/approve", async (
-            long id, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+            long id, AppDbContext db, ITenantContext t, ClaimsPrincipal user, string? userDealerCode) =>
         {
+            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            if (!isHtc)
+                return Results.Json(new
+                {
+                    error = "ErrHTC.CommonHTCDirectRequired",
+                    message = $"Chỉ người dùng HTC mới có quyền duyệt kế hoạch bán lẻ (user hiện tại: {effUserDealer})."
+                }, statusCode: 403);
+
             var h = await db.PlanRetails.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
             if (h is null)
                 return Results.NotFound(new { error = "ErrHTC.Rpt_PlanRetail_CheckDB_PlanRetailNotFound", id });
@@ -752,10 +782,18 @@ public static class ReportModuleWave2Endpoints
             });
         }).RequireAuthorization();
 
-        // Từ chối kế hoạch (port 1:1 Rpt_PlanRetail_Cancel — BizHTC.Report.cs:32667, CHỈ từ "P")
+        // Từ chối kế hoạch (port 1:1 Rpt_PlanRetail_Cancel — BizHTC.Report.cs:32667, chỉ HTC, CHỈ từ "P")
         app.MapPost("/api/mod/reports/plan-retail/{id:long}/reject", async (
-            long id, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+            long id, AppDbContext db, ITenantContext t, ClaimsPrincipal user, string? userDealerCode) =>
         {
+            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            if (!isHtc)
+                return Results.Json(new
+                {
+                    error = "ErrHTC.CommonHTCDirectRequired",
+                    message = $"Chỉ người dùng HTC mới có quyền từ chối kế hoạch bán lẻ (user hiện tại: {effUserDealer})."
+                }, statusCode: 403);
+
             var h = await db.PlanRetails.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
             if (h is null)
                 return Results.NotFound(new { error = "ErrHTC.Rpt_PlanRetail_CheckDB_PlanRetailNotFound", id });
@@ -792,10 +830,18 @@ public static class ReportModuleWave2Endpoints
             });
         }).RequireAuthorization();
 
-        // Bỏ duyệt kế hoạch (port 1:1 Rpt_PlanRetail_UpApprove — BizHTC.Report.cs:32923, CHỈ từ "A" -> về "P")
+        // Bỏ duyệt kế hoạch (port 1:1 Rpt_PlanRetail_UpApprove — BizHTC.Report.cs:32923, chỉ HTC, CHỈ từ "A" -> về "P")
         app.MapPost("/api/mod/reports/plan-retail/{id:long}/unapprove", async (
-            long id, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+            long id, AppDbContext db, ITenantContext t, ClaimsPrincipal user, string? userDealerCode) =>
         {
+            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            if (!isHtc)
+                return Results.Json(new
+                {
+                    error = "ErrHTC.CommonHTCDirectRequired",
+                    message = $"Chỉ người dùng HTC mới có quyền bỏ duyệt kế hoạch bán lẻ (user hiện tại: {effUserDealer})."
+                }, statusCode: 403);
+
             var h = await db.PlanRetails.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
             if (h is null)
                 return Results.NotFound(new { error = "ErrHTC.Rpt_PlanRetail_CheckDB_PlanRetailNotFound", id });
@@ -1221,7 +1267,10 @@ public static class ReportModuleWave2Endpoints
                     sumAmtSvcGJ += amtSvcGJ; sumAmtSvcBP += amtSvcBP;
                     sumHourGJ += hrGJ; sumHourBP += hrBP;
 
-                    var usr = users.FirstOrDefault(u => string.Equals(u.UserCode, r.RptBy, StringComparison.OrdinalIgnoreCase));
+                    var usr = users.FirstOrDefault(u =>
+                            string.Equals(u.UserCode, r.RptBy, StringComparison.OrdinalIgnoreCase)
+                            && string.Equals(u.DealerCode, r.DealerCode, StringComparison.OrdinalIgnoreCase))
+                        ?? users.FirstOrDefault(u => string.Equals(u.UserCode, r.RptBy, StringComparison.OrdinalIgnoreCase));
                     if (m > maxSavedMonth)
                     {
                         maxSavedMonth = m;
@@ -1456,7 +1505,8 @@ public static class ReportModuleWave2Endpoints
 
             var row = await db.RptKpiLegacies.FirstOrDefaultAsync(x =>
                 x.OrgId == t.OrgId && x.DealerCode == dealer && x.RptYear == yr && x.RptMonth == moStr);
-            if (row is null)
+            var isNew = row is null;
+            if (isNew)
             {
                 row = new RptKpiLegacy
                 {
@@ -1465,45 +1515,82 @@ public static class ReportModuleWave2Endpoints
                     DealerCode = dealer,
                     RptYear = yr,
                     RptMonth = moStr,
-                    CreatedDate = now
+                    RptBy = who,
+                    Status = Clean(dto.Status) ?? "1",
+                    CreatedDate = now,
+                    AdvisoryNumber = dto.AdvisoryNumber ?? 0m,
+                    EnginerNumber = dto.EnginerNumber ?? 0m,
+                    EnginerBP = dto.EnginerBP ?? 0m,
+                    StaffOrther = dto.StaffOrther ?? 0m,
+                    CavityRONumber = dto.CavityRONumber ?? 0m,
+                    CavityBPNumber = dto.CavityBPNumber ?? 0m,
+                    CavityParkingNumber = dto.CavityParkingNumber ?? 0m,
+                    CountPaymentGJ = dto.CountPaymentGJ ?? 0m,
+                    CountWarrantyGJ = dto.CountWarrantyGJ ?? 0m,
+                    CountLocalGJ = dto.CountLocalGJ ?? 0m,
+                    CountRepairedGJ = dto.CountRepairedGJ ?? 0m,
+                    CountOtherGJ = dto.CountOtherGJ ?? 0m,
+                    CountPaymentBP = dto.CountPaymentBP ?? 0m,
+                    CountWarrantyBP = dto.CountWarrantyBP ?? 0m,
+                    CountInsurancePaymentBP = dto.CountInsurancePaymentBP ?? 0m,
+                    CountLocalBP = dto.CountLocalBP ?? 0m,
+                    CountRepairedBP = dto.CountRepairedBP ?? 0m,
+                    CountOrtherBP = dto.CountOrtherBP ?? 0m,
+                    AmountGJPayment = dto.AmountGJPayment ?? 0m,
+                    AmountGJWarranty = dto.AmountGJWarranty ?? 0m,
+                    AmountGJLocal = dto.AmountGJLocal ?? 0m,
+                    AmountBPPayment = dto.AmountBPPayment ?? 0m,
+                    AmountBPWarranty = dto.AmountBPWarranty ?? 0m,
+                    AmountBPLocal = dto.AmountBPLocal ?? 0m,
+                    AmountBPPaymentInsurance = dto.AmountBPPaymentInsurance ?? 0m,
+                    AmountPartRO = dto.AmountPartRO ?? 0m,
+                    AmountPartSO = dto.AmountPartSO ?? 0m,
+                    AmountOill = dto.AmountOill ?? 0m,
+                    AmountServiceGJ = dto.AmountServiceGJ ?? 0m,
+                    AmountServiceBP = dto.AmountServiceBP ?? 0m,
+                    HourGJ = dto.HourGJ ?? 0m,
+                    HourBP = dto.HourBP ?? 0m
                 };
                 db.RptKpiLegacies.Add(row);
             }
-
-            row.RptBy = who;
-            row.Status = Clean(dto.Status) ?? "1";
-            row.AdvisoryNumber = dto.AdvisoryNumber ?? 0m;
-            row.EnginerNumber = dto.EnginerNumber ?? 0m;
-            row.EnginerBP = dto.EnginerBP ?? 0m;
-            row.StaffOrther = dto.StaffOrther ?? 0m;
-            row.CavityRONumber = dto.CavityRONumber ?? 0m;
-            row.CavityBPNumber = dto.CavityBPNumber ?? 0m;
-            row.CavityParkingNumber = dto.CavityParkingNumber ?? 0m;
-            row.CountPaymentGJ = dto.CountPaymentGJ ?? 0m;
-            row.CountWarrantyGJ = dto.CountWarrantyGJ ?? 0m;
-            row.CountLocalGJ = dto.CountLocalGJ ?? 0m;
-            row.CountRepairedGJ = dto.CountRepairedGJ ?? 0m;
-            row.CountOtherGJ = dto.CountOtherGJ ?? 0m;
-            row.CountPaymentBP = dto.CountPaymentBP ?? 0m;
-            row.CountWarrantyBP = dto.CountWarrantyBP ?? 0m;
-            row.CountInsurancePaymentBP = dto.CountInsurancePaymentBP ?? 0m;
-            row.CountLocalBP = dto.CountLocalBP ?? 0m;
-            row.CountRepairedBP = dto.CountRepairedBP ?? 0m;
-            row.CountOrtherBP = dto.CountOrtherBP ?? 0m;
-            row.AmountGJPayment = dto.AmountGJPayment ?? 0m;
-            row.AmountGJWarranty = dto.AmountGJWarranty ?? 0m;
-            row.AmountGJLocal = dto.AmountGJLocal ?? 0m;
-            row.AmountBPPayment = dto.AmountBPPayment ?? 0m;
-            row.AmountBPWarranty = dto.AmountBPWarranty ?? 0m;
-            row.AmountBPLocal = dto.AmountBPLocal ?? 0m;
-            row.AmountBPPaymentInsurance = dto.AmountBPPaymentInsurance ?? 0m;
-            row.AmountPartRO = dto.AmountPartRO ?? 0m;
-            row.AmountPartSO = dto.AmountPartSO ?? 0m;
-            row.AmountOill = dto.AmountOill ?? 0m;
-            row.AmountServiceGJ = dto.AmountServiceGJ ?? 0m;
-            row.AmountServiceBP = dto.AmountServiceBP ?? 0m;
-            row.HourGJ = dto.HourGJ ?? 0m;
-            row.HourBP = dto.HourBP ?? 0m;
+            else
+            {
+                // Chống wipe cột khi partial update — chỉ cập nhật trường được gửi lên
+                if (Clean(dto.RptBy) is { } rb) row!.RptBy = rb;
+                if (Clean(dto.Status) is { } st) row!.Status = st;
+                if (dto.AdvisoryNumber.HasValue) row!.AdvisoryNumber = dto.AdvisoryNumber.Value;
+                if (dto.EnginerNumber.HasValue) row!.EnginerNumber = dto.EnginerNumber.Value;
+                if (dto.EnginerBP.HasValue) row!.EnginerBP = dto.EnginerBP.Value;
+                if (dto.StaffOrther.HasValue) row!.StaffOrther = dto.StaffOrther.Value;
+                if (dto.CavityRONumber.HasValue) row!.CavityRONumber = dto.CavityRONumber.Value;
+                if (dto.CavityBPNumber.HasValue) row!.CavityBPNumber = dto.CavityBPNumber.Value;
+                if (dto.CavityParkingNumber.HasValue) row!.CavityParkingNumber = dto.CavityParkingNumber.Value;
+                if (dto.CountPaymentGJ.HasValue) row!.CountPaymentGJ = dto.CountPaymentGJ.Value;
+                if (dto.CountWarrantyGJ.HasValue) row!.CountWarrantyGJ = dto.CountWarrantyGJ.Value;
+                if (dto.CountLocalGJ.HasValue) row!.CountLocalGJ = dto.CountLocalGJ.Value;
+                if (dto.CountRepairedGJ.HasValue) row!.CountRepairedGJ = dto.CountRepairedGJ.Value;
+                if (dto.CountOtherGJ.HasValue) row!.CountOtherGJ = dto.CountOtherGJ.Value;
+                if (dto.CountPaymentBP.HasValue) row!.CountPaymentBP = dto.CountPaymentBP.Value;
+                if (dto.CountWarrantyBP.HasValue) row!.CountWarrantyBP = dto.CountWarrantyBP.Value;
+                if (dto.CountInsurancePaymentBP.HasValue) row!.CountInsurancePaymentBP = dto.CountInsurancePaymentBP.Value;
+                if (dto.CountLocalBP.HasValue) row!.CountLocalBP = dto.CountLocalBP.Value;
+                if (dto.CountRepairedBP.HasValue) row!.CountRepairedBP = dto.CountRepairedBP.Value;
+                if (dto.CountOrtherBP.HasValue) row!.CountOrtherBP = dto.CountOrtherBP.Value;
+                if (dto.AmountGJPayment.HasValue) row!.AmountGJPayment = dto.AmountGJPayment.Value;
+                if (dto.AmountGJWarranty.HasValue) row!.AmountGJWarranty = dto.AmountGJWarranty.Value;
+                if (dto.AmountGJLocal.HasValue) row!.AmountGJLocal = dto.AmountGJLocal.Value;
+                if (dto.AmountBPPayment.HasValue) row!.AmountBPPayment = dto.AmountBPPayment.Value;
+                if (dto.AmountBPWarranty.HasValue) row!.AmountBPWarranty = dto.AmountBPWarranty.Value;
+                if (dto.AmountBPLocal.HasValue) row!.AmountBPLocal = dto.AmountBPLocal.Value;
+                if (dto.AmountBPPaymentInsurance.HasValue) row!.AmountBPPaymentInsurance = dto.AmountBPPaymentInsurance.Value;
+                if (dto.AmountPartRO.HasValue) row!.AmountPartRO = dto.AmountPartRO.Value;
+                if (dto.AmountPartSO.HasValue) row!.AmountPartSO = dto.AmountPartSO.Value;
+                if (dto.AmountOill.HasValue) row!.AmountOill = dto.AmountOill.Value;
+                if (dto.AmountServiceGJ.HasValue) row!.AmountServiceGJ = dto.AmountServiceGJ.Value;
+                if (dto.AmountServiceBP.HasValue) row!.AmountServiceBP = dto.AmountServiceBP.Value;
+                if (dto.HourGJ.HasValue) row!.HourGJ = dto.HourGJ.Value;
+                if (dto.HourBP.HasValue) row!.HourBP = dto.HourBP.Value;
+            }
 
             await db.SaveChangesAsync();
             return Results.Ok(new
@@ -1837,11 +1924,15 @@ public static class ReportModuleWave2Endpoints
             var qtyCtrMatchCarInv = Math.Max(0, d.QtyRetailAndCtr - d.QtyRetailed);
             var qtyCtrInv = Math.Max(qtyCtrMatchCarInv, d.QtyNewSignInMonth);
             var qtyCtrNoMatchCar = Math.Max(0, qtyCtrInv - qtyCtrMatchCarInv);
+            // GAP đã ghi nhận: 3 cột snapshot nguồn (QtyInv, QtyDelivery, QtyBODelivery) chưa có trên entity PlanRetailDtl nên mặc định 0.
             var qtyInv = 0;
             var qtyDelivery = 0;
             var qtyBODelivery = 0;
             var qtyCarNotMatchCtrInv = Math.Max(0, qtyInv - qtyCtrMatchCarInv);
-            var qtyPlanInvMonth = qtyInv + qtyDelivery + d.QtyAvailDealer - activeQty;
+            // Công thức chuẩn RptSQLQuery.cs:20584, 20591-20599: khi activeQty > 0 => cộng thêm QtyRetailed; ngược lại trả 0.
+            var qtyPlanInvMonth = activeQty > 0
+                ? (qtyInv + qtyDelivery + d.QtyAvailDealer + d.QtyRetailed - activeQty)
+                : 0;
 
             dtlRows.Add(new PlanRetailDtlRow(
                 d.Id, d.PlanRetailId, h.DealerCode, hi.Dl?.DealerName ?? h.DealerCode,

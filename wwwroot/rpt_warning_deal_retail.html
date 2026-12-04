@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo cảnh báo xe bán lẻ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1540px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .badge-warn{padding:2px 7px;border-radius:999px;font-size:11px;border:1px solid var(--bad);color:var(--bad);font-weight:600}
+  .wrap{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo cảnh báo xe bán lẻ <span class="muted">(port 1:1 FrmRptBaoCaoCanhBaoXeBanLe.cs — Sto_StoTransactionGPS / Dls_Deal)</span></h1>
+<p class="muted">Nguồn LIVE: ReportStoFGPSService.Rpt_WarningDealRetail_ForGPS → TERP.BizHTC/StorageFG/BizHTC.ZTempGPS.cs:6840 &amp; Biz.HTC.WH.cs:151901. Cảnh báo xe đã tháo thiết bị GPS (RefType='GPSUNMAPVIN', không map lại trên Sto_StoBalanceGPS) sau ngày đại lý nhận xe (BBGN) nhưng quá 24 giờ chưa giao xe bán lẻ cho khách hàng cuối.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Tìm kiếm</h3>
+  <div class="row">
+    <div><label>Thời điểm tháo từ (fromDate)</label><input id="fromDate" type="datetime-local"></div>
+    <div><label>đến ngày (toDate)</label><input id="toDate" type="datetime-local"></div>
+    <div><label>VIN (txtVIN)</label><input id="txtVIN" type="text" placeholder="Nhập số VIN..." style="width:210px"></div>
+    <div style="padding-bottom:6px">
+      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="checkWH" type="checkbox"> Lấy dữ liệu lịch sử (WH)
+      </label>
+    </div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExportExcel">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Danh sách xe cảnh báo bán lẻ (11 cột lưới WinForms + chỉ số đối soát Biz)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Mã đại lý</th><th>Mã xe</th><th>Mã model</th><th>Tên model</th>
+          <th>Đặc tả xe</th><th>Mã màu</th><th>Tên màu (TA)</th><th>Tên màu (TV)</th><th>VIN</th>
+          <th>Ngày giao xe</th><th>Thời điểm tháo thiết bị</th>
+          <th>Ngày ĐL nhận xe</th><th>Số Deal</th><th class="num">Số giờ chênh (&gt;24h)</th>
+        </tr>
+      </thead>
+      <tbody id="bodyWarn"><tr><td colspan="15" class="muted">Nhấn "Tìm kiếm" để tra cứu xe cảnh báo tháo GPS quá 24h chưa giao bán lẻ.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) return TOKEN;
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function initDates() {
+  const now = new Date();
+  const prev = new Date(now.getTime() - 30 * 24 * 3600 * 1000);
+  const toLocalInput = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}T${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  F("fromDate").value = toLocalInput(prev);
+  F("toDate").value = toLocalInput(now);
+}
+
+async function searchWarn() {
+  await getToken();
+  const qs = new URLSearchParams();
+  if (F("txtVIN").value.trim()) qs.set("vin", F("txtVIN").value.trim());
+  if (F("fromDate").value) qs.set("unMapDateTimeFrom", F("fromDate").value);
+  if (F("toDate").value) qs.set("unMapDateTimeTo", F("toDate").value);
+  if (F("checkWH").checked) qs.set("checkWH", "true");
+
+  const r = await fetch("/api/mod/reports/warning-deal-retail?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  renderTable();
+  setMsg(`Tìm thấy ${ITEMS.length} xe cảnh báo (${d.sourceMethod || ""}).`, false);
+}
+
+function renderTable() {
+  if (!ITEMS.length) {
+    F("bodyWarn").innerHTML = '<tr><td colspan="15" class="muted">Không có xe cảnh báo nào trong điều kiện tìm kiếm.</td></tr>';
+    return;
+  }
+  F("bodyWarn").innerHTML = ITEMS.map(x => `<tr>
+    <td class="num">${esc(x.index)}</td>
+    <td><b>${esc(x.md_DealerCode)}</b></td>
+    <td>${esc(x.carId)}</td>
+    <td>${esc(x.modelCode)}</td>
+    <td>${esc(x.modelName)}</td>
+    <td>${esc(x.specDescription)}</td>
+    <td>${esc(x.colorCode)}</td>
+    <td>${esc(x.colorExtName)}</td>
+    <td>${esc(x.colorExtNameVN)}</td>
+    <td><b>${esc(x.vin)}</b></td>
+    <td>${esc(x.deliveryDate || "(Chưa giao KH)")}</td>
+    <td>${esc(x.unMapDateTime || "")}</td>
+    <td>${esc(x.dealerReciveDate || "")}</td>
+    <td>${esc(x.dealNo || "")}</td>
+    <td class="num"><span class="badge-warn">${esc(x.totalHourCalc)}h</span></td>
+  </tr>`).join("");
+}
+
+function exportCsv() {
+  if (!ITEMS.length) { setMsg("Lưới danh sách xe trống!", true); return; }
+  const cols = ["index","md_DealerCode","carId","modelCode","modelName","specDescription","colorCode","colorExtName","colorExtNameVN","vin","deliveryDate","unMapDateTime","dealerReciveDate","dealNo","totalHourCalc"];
+  const headers = ["STT","Mã đại lý","Mã xe","Mã model","Tên model","Đặc tả xe","Mã màu","Tên màu (TA)","Tên màu (TV)","VIN","Ngày giao xe","Thời điểm tháo thiết bị","Ngày ĐL nhận xe","Số Deal","Số giờ chênh"];
+  const lines = [headers.join(",")].concat(ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Bao_Cao_Canh_Bao_Xe_Ban_Le.csv";
+  a.click();
+}
+
+F("checkWH").addEventListener("change", () => {
+  if (F("checkWH").checked && !window.confirm("Lấy dữ liệu lịch sử (WH) có thể mất nhiều thời gian. Tiếp tục?")) {
+    F("checkWH").checked = false;
+  }
+});
+F("btnSearch").addEventListener("click", searchWarn);
+F("btnExportExcel").addEventListener("click", exportCsv);
+
+initDates();
+</script>
+</body>
+</html>
