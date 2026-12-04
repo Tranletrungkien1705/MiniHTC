@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Chi tiết / Duyệt đơn đặt hàng NCC</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1440px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted);font-weight:500}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+  .grid-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  .field.hidden{display:none}
+  input,select,textarea,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  input:disabled,select:disabled,textarea:disabled{opacity:.65;cursor:not-allowed}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  button.sm{padding:4px 9px;font-size:12px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12)}
+  th.band{text-align:center;text-transform:uppercase;letter-spacing:.4px}
+  th.band-wh{background:rgba(37,99,235,.15)}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  td.c,th.c{text-align:center}
+  .cell-in{width:92px;text-align:right;padding:3px 6px;font-size:12px}
+  .cell-rm{width:170px;padding:3px 6px;font-size:12px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--line)}
+  .p-P{color:var(--warn)} .p-A{color:var(--accent)} .p-F{color:var(--ok)} .p-R{color:var(--err)}
+  .msg{font-size:13px;font-weight:600;padding:6px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  .totals{display:flex;flex-wrap:wrap;gap:14px;justify-content:flex-end;margin-top:10px;font-size:13px}
+  .totals .kpi{border:1px solid var(--line);border-radius:8px;padding:6px 12px}
+  .wh-col.hidden{display:none}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1 id="pageTitle">Chi tiết đơn đặt hàng NCC</h1>
+      <div class="tag">port 1:1 FrmSer_Order_Part_Detail.cs — Ser_Order_Part / Ser_Order_PartDtl (71 cột · Band 1 Thông tin đặt hàng + Band 2 Thông tin hàng về kho)</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_order_part_mng.html">← Quản lý đơn đặt hàng NCC</a>
+      <select id="selOrderNo" onchange="loadOrder(this.value)" style="min-width:190px"><option value="">-- Chọn số đơn hàng --</option></select>
+      <select id="selViewType" onchange="setViewType(this.value)">
+        <option value="detail">Chế độ: Chi tiết (detail)</option>
+        <option value="approve">Chế độ: Duyệt gửi NCC (approve)</option>
+      </select>
+      <button class="sm" onclick="reloadCurrent()">Tải lại</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Thông tin đơn đặt hàng NCC <span id="badgeTST" class="pill" style="margin-left:6px"></span></span>
+      <div class="bar">
+        <span id="msgBox" class="msg"></span>
+        <button id="btnApprove" class="primary" onclick="approveOrder()" style="display:none">Duyệt</button>
+        <button id="btnTaoPNKho" class="ok" onclick="createStockIn()" style="display:none">Tạo phiếu nhập kho</button>
+      </div>
+    </div>
+
+    <div class="grid-form">
+      <div class="field"><label>Số đơn hàng (OrderPartNo)</label><input id="txtOrderPartNo" disabled></div>
+      <div class="field"><label>Ngày tạo (CreateDTime)</label><input id="deCreateDTime" type="date" disabled></div>
+      <div class="field"><label>Hình thức đặt hàng (DeliveryFormCode)</label><select id="lueDeliveryFormCode" disabled></select></div>
+      <div class="field"><label>Trạng thái đơn hàng DMS</label><select id="lueOrderPartStatus" disabled></select></div>
+      <div class="field"><label>Trạng thái đơn hàng NCC</label><select id="lueSupplierStatus" disabled></select></div>
+
+      <div class="field"><label>Nhà cung cấp (SupplierID)</label><select id="lueSupplierID" disabled></select></div>
+      <div class="field"><label>Ngày gửi NCC (RequestSuppierDate) *</label><input id="deRequestSuppierDate" type="date" disabled></div>
+      <div class="field"><label>Số đơn hàng NCC (OrderSuppierNo) *</label><input id="txtOrderSuppierNo" disabled></div>
+      <div class="field"><label>Ngày xác nhận (ResponseSuppierDate) *</label><input id="deResponseSuppierDate" type="date" disabled></div>
+      <div class="field" id="wrapEstimatedDeliverDate"><label>Ngày giao hàng dự kiến</label><input id="deEstimatedDeliverDate" type="date" disabled></div>
+
+      <div class="field"><label>Địa điểm nhận hàng (DeliveryLocationCode)</label><select id="lueDeliveryLocationCode" disabled></select></div>
+      <div class="field"><label>Nhóm vật tư (PartGroupID)</label><select id="luePartGroupID" disabled></select></div>
+      <div class="field hidden" id="wrapVIN"><label>Số VIN</label><input id="txtVIN" disabled></div>
+      <div class="field hidden" id="wrapRemark"><label>Ghi chú</label><input id="txtRemark" disabled></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Thông tin vật tư (<span id="lineCount">0</span> dòng)</span>
+      <span class="tag">Công thức 1:1 nguồn: TPBeforeDc = QtyAppr × UPBeforeDc · UPAfterDc = UPBeforeDc × (1 − CK/100) · TPAfterDc = QtyAppr × UPAfterDc · ValVAT = TPAfterDc × VAT/100 · TPAfterVAT = TPAfterDc + ValVAT</span>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th colspan="17" class="band">Thông tin đặt hàng (gridBandTTDH)</th>
+            <th colspan="5" class="band band-wh wh-col" id="bandWH">Thông tin hàng về kho (gridBandTTHVK)</th>
+          </tr>
+          <tr>
+            <th class="c"><input type="checkbox" id="chkAll" title="Chọn tất cả" onclick="toggleCheckAll(this.checked)"></th>
+            <th class="c">STT</th>
+            <th>Mã vật tư</th>
+            <th>Tên vật tư</th>
+            <th>Đơn vị tính</th>
+            <th class="n">SL đặt tối thiểu</th>
+            <th class="n">SL đặt</th>
+            <th class="n">SL duyệt</th>
+            <th>Ghi chú</th>
+            <th class="n">Đơn giá trước CK</th>
+            <th class="n">Thành tiền trước CK</th>
+            <th class="n">% CK</th>
+            <th class="n">Đơn giá sau CK</th>
+            <th class="n">Thành tiền sau CK</th>
+            <th class="n">VAT (%)</th>
+            <th class="n">Tiền VAT</th>
+            <th class="n">Tổng tiền sau VAT</th>
+            <th class="n wh-col">SL nhập (ĐV đặt)</th>
+            <th class="n wh-col">SL chưa về (ĐV đặt)</th>
+            <th class="n wh-col">SL nhập (ĐV bán)</th>
+            <th class="n wh-col">SL chưa về (ĐV bán)</th>
+            <th class="wh-col">Ngày nhập cuối</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody">
+          <tr><td colspan="22" class="c" style="padding:18px;color:var(--muted)">Chọn một đơn đặt hàng để xem chi tiết hoặc duyệt.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="totals">
+      <div class="kpi">Tổng trước CK: <b id="sumBeforeDc">0</b></div>
+      <div class="kpi">Tổng sau CK: <b id="sumAfterDc">0</b></div>
+      <div class="kpi">Tổng tiền VAT: <b id="sumVat">0</b></div>
+      <div class="kpi">Tổng tiền sau VAT: <b id="sumAfterVat">0</b></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+let LOOKUPS = null;
+let CURRENT_HEADER = null;
+let CURRENT_LINES = [];
+let VIEW_TYPE = "detail";
+let IS_TST = false;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  const j2 = await r2.json();
+  TOKEN = j2.access_token;
+  return TOKEN;
+}
+
+function hdrs() {
+  return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" };
+}
+
+function showMsg(text, isErr) {
+  const el = F("msgBox");
+  el.textContent = text;
+  el.className = "msg show " + (isErr ? "err" : "ok");
+}
+
+function fmtN0(v) { return Number(v || 0).toLocaleString("vi-VN", { maximumFractionDigits: 0 }); }
+function fmtN2(v) { return Number(v || 0).toLocaleString("vi-VN", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+function toDateInput(v) {
+  if (!v) return "";
+  const s = String(v);
+  return s.length >= 10 ? s.slice(0, 10) : "";
+}
+function esc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function fillSelect(el, rows, valKey, lblKey, allText) {
+  const opts = [`<option value="">${esc(allText || "Tất cả")}</option>`];
+  for (const r of rows || []) {
+    opts.push(`<option value="${esc(r[valKey])}">${esc(r[lblKey])}</option>`);
+  }
+  el.innerHTML = opts.join("");
+}
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/lookups", { headers: hdrs() });
+  LOOKUPS = await r.json();
+  fillSelect(F("lueSupplierID"), LOOKUPS.suppliers, "supplierID", "supplierName", "Tất cả");
+  fillSelect(F("lueDeliveryFormCode"), LOOKUPS.deliveryForms, "deliveryFormCode", "deliveryFormName", "Tất cả");
+  fillSelect(F("lueDeliveryLocationCode"), LOOKUPS.deliveryLocations, "deliveryLocationCode", "deliveryLocationName", "Tất cả");
+  fillSelect(F("luePartGroupID"), LOOKUPS.partGroups, "partGroupID", "groupName", "Tất cả");
+  fillSelect(F("lueOrderPartStatus"), LOOKUPS.orderPartStatuses, "code", "name", "Tất cả");
+  fillSelect(F("lueSupplierStatus"), LOOKUPS.supplierStatuses, "code", "name", "Tất cả");
+
+  const rList = await fetch("/api/mod-service/order-parts", { headers: hdrs() });
+  const jList = await rList.json();
+  const opts = ['<option value="">-- Chọn số đơn hàng --</option>'];
+  for (const o of (jList.items || [])) {
+    opts.push(`<option value="${esc(o.orderPartNo)}">${esc(o.orderPartNo)} — ${esc(o.msp_SupplierName)} (${esc(o.orderPartStatusName)})</option>`);
+  }
+  F("selOrderNo").innerHTML = opts.join("");
+}
+
+function applyEnableControl() {
+  F("pageTitle").textContent = VIEW_TYPE === "approve" ? "Duyệt gửi đơn đặt hàng NCC" : "Chi tiết đơn đặt hàng NCC";
+  F("selViewType").value = VIEW_TYPE;
+
+  const isApproveNonTST = VIEW_TYPE === "approve" && !IS_TST;
+  const isDetail = VIEW_TYPE === "detail";
+
+  F("deRequestSuppierDate").disabled = !isApproveNonTST;
+  F("txtOrderSuppierNo").disabled = !isApproveNonTST;
+  F("deResponseSuppierDate").disabled = !isApproveNonTST;
+  F("deEstimatedDeliverDate").disabled = !isApproveNonTST;
+
+  F("wrapEstimatedDeliverDate").classList.toggle("hidden", isDetail);
+  F("wrapVIN").classList.toggle("hidden", !IS_TST);
+  F("wrapRemark").classList.toggle("hidden", !IS_TST);
+
+  F("btnApprove").style.display = (isApproveNonTST || (VIEW_TYPE === "approve" && IS_TST && CURRENT_HEADER && CURRENT_HEADER.orderPartStatus === "P")) ? "" : "none";
+  F("btnTaoPNKho").style.display = isDetail ? "" : "none";
+
+  document.querySelectorAll(".wh-col").forEach(el => el.classList.toggle("hidden", !isDetail));
+}
+
+function setViewType(vt) {
+  VIEW_TYPE = vt === "approve" ? "approve" : "detail";
+  applyEnableControl();
+  renderLines();
+}
+
+function recalcRow(row) {
+  const qtyAppr = Number(row.qtyAppr || 0);
+  const upBeforeDc = Number(row.upBeforeDc || 0);
+  const discountRate = Number(row.discountRate || 0);
+  const vat = Number(row.vat || 0);
+
+  row.tpBeforeDc = qtyAppr * upBeforeDc;
+  row.upAfterDc = upBeforeDc * (1 - discountRate / 100);
+  row.tpAfterDc = qtyAppr * row.upAfterDc;
+  row.valVAT = row.tpAfterDc * (vat / 100);
+  row.tpAfterVAT = row.tpAfterDc + row.valVAT;
+}
+
+function onCellEdit(idx, field, rawVal) {
+  const row = CURRENT_LINES[idx];
+  if (!row) return;
+  if (field === "remark") {
+    if (rawVal.length > 1000) { showMsg("Ghi chú không được > 1000 ký tự", true); return; }
+    row.remark = rawVal;
+    return;
+  }
+  const num = Number(rawVal);
+  if (Number.isNaN(num)) { showMsg("Giá trị phải là số hợp lệ", true); return; }
+  if (field === "qtyAppr") {
+    if (num < 0) { showMsg("Số lượng duyệt phải >= 0", true); return; }
+    if (num > Number(row.qtyOrd || 0)) { showMsg("Số lượng duyệt phải <= Số lượng đặt", true); return; }
+    row.qtyAppr = num;
+  } else if (field === "upBeforeDc") {
+    if (num < 0) { showMsg("Đơn giá trước CK phải >= 0", true); return; }
+    row.upBeforeDc = num;
+  } else if (field === "discountRate") {
+    if (num < 0 || num > 100) { showMsg("% chiết khấu (CK) phải >= 0 và <= 100", true); return; }
+    row.discountRate = num;
+  }
+  recalcRow(row);
+  renderLines();
+}
+
+function toggleCheckAll(checked) {
+  for (const row of CURRENT_LINES) row._checked = !!checked;
+  renderLines();
+}
+
+function renderLines() {
+  const tb = F("gridBody");
+  const isDetail = VIEW_TYPE === "detail";
+  const canEdit = VIEW_TYPE === "approve" && !IS_TST;
+  F("lineCount").textContent = String(CURRENT_LINES.length);
+
+  if (!CURRENT_LINES.length) {
+    tb.innerHTML = '<tr><td colspan="22" class="c" style="padding:18px;color:var(--muted)">Lưới thông tin vật tư trống.</td></tr>';
+    updateTotals();
+    return;
+  }
+
+  tb.innerHTML = CURRENT_LINES.map((r, i) => {
+    const qtyApprCell = canEdit
+      ? `<input class="cell-in" type="number" step="0.01" value="${esc(r.qtyAppr)}" onchange="onCellEdit(${i},'qtyAppr',this.value)">`
+      : fmtN2(r.qtyAppr);
+    const remarkCell = canEdit
+      ? `<input class="cell-rm" value="${esc(r.remark)}" maxlength="1000" onchange="onCellEdit(${i},'remark',this.value)">`
+      : esc(r.remark);
+    const upCell = canEdit
+      ? `<input class="cell-in" type="number" step="1" value="${esc(r.upBeforeDc)}" onchange="onCellEdit(${i},'upBeforeDc',this.value)">`
+      : fmtN0(r.upBeforeDc);
+    const discCell = canEdit
+      ? `<input class="cell-in" type="number" step="0.01" value="${esc(r.discountRate)}" onchange="onCellEdit(${i},'discountRate',this.value)">`
+      : fmtN0(r.discountRate);
+    const whCls = isDetail ? "wh-col" : "wh-col hidden";
+
+    return `<tr>
+      <td class="c"><input type="checkbox" ${r._checked ? "checked" : ""} onchange="CURRENT_LINES[${i}]._checked=this.checked"></td>
+      <td class="c">${i + 1}</td>
+      <td><b>${esc(r.partCode)}</b></td>
+      <td>${esc(r.partVieName)}</td>
+      <td>${esc(r.partUnit)}</td>
+      <td class="n">${fmtN2(r.partMinQuantity)}</td>
+      <td class="n">${fmtN2(r.qtyOrd)}</td>
+      <td class="n">${qtyApprCell}</td>
+      <td>${remarkCell}</td>
+      <td class="n">${upCell}</td>
+      <td class="n">${fmtN0(r.tpBeforeDc)}</td>
+      <td class="n">${discCell}</td>
+      <td class="n">${fmtN0(r.upAfterDc)}</td>
+      <td class="n">${fmtN0(r.tpAfterDc)}</td>
+      <td class="n">${fmtN0(r.vat)}</td>
+      <td class="n">${fmtN0(r.valVAT)}</td>
+      <td class="n"><b>${fmtN0(r.tpAfterVAT)}</b></td>
+      <td class="n ${whCls}">${fmtN2(r.totalQuantityInExchangeRate)}</td>
+      <td class="n ${whCls}">${fmtN2(r.totalQuantityRemain)}</td>
+      <td class="n ${whCls}">${fmtN2(r.totalQuantityIn)}</td>
+      <td class="n ${whCls}">${fmtN2(r.totalQuantityRemainExchangeRate)}</td>
+      <td class="${whCls}">${toDateInput(r.stockInDateLastest)}</td>
+    </tr>`;
+  }).join("");
+
+  updateTotals();
+}
+
+function updateTotals() {
+  let sBefore = 0, sAfter = 0, sVat = 0, sTotal = 0;
+  for (const r of CURRENT_LINES) {
+    sBefore += Number(r.tpBeforeDc || 0);
+    sAfter += Number(r.tpAfterDc || 0);
+    sVat += Number(r.valVAT || 0);
+    sTotal += Number(r.tpAfterVAT || 0);
+  }
+  F("sumBeforeDc").textContent = fmtN0(sBefore);
+  F("sumAfterDc").textContent = fmtN0(sAfter);
+  F("sumVat").textContent = fmtN0(sVat);
+  F("sumAfterVat").textContent = fmtN0(sTotal);
+}
+
+async function loadOrder(no, forcedViewType) {
+  if (!no) return;
+  await getToken();
+  const r = await fetch(`/api/mod-service/order-parts/${encodeURIComponent(no)}`, { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg("Lỗi: " + (j.error || r.status), true); return; }
+
+  const h = j.header;
+  CURRENT_HEADER = h;
+  IS_TST = !!h.isTST;
+  CURRENT_LINES = (j.details || []).map(x => ({ ...x, _checked: false }));
+
+  if (forcedViewType) VIEW_TYPE = forcedViewType;
+  else VIEW_TYPE = h.viewTypeHint || "detail";
+
+  F("selOrderNo").value = h.orderPartNo;
+  F("txtOrderPartNo").value = h.orderPartNo || "";
+  F("deCreateDTime").value = toDateInput(h.createDTime);
+  F("lueDeliveryFormCode").value = h.deliveryFormCode || "";
+  F("lueOrderPartStatus").value = h.orderPartStatus || "";
+  F("lueSupplierStatus").value = h.supplierStatus || "";
+  F("lueSupplierID").value = h.supplierID || "";
+  F("deRequestSuppierDate").value = toDateInput(h.requestSuppierDate);
+  F("txtOrderSuppierNo").value = h.orderSuppierNo || "";
+  F("deResponseSuppierDate").value = toDateInput(h.responseSuppierDate);
+  F("deEstimatedDeliverDate").value = toDateInput(h.estimatedDeliverDate);
+  F("lueDeliveryLocationCode").value = h.deliveryLocationCode || "";
+  F("luePartGroupID").value = h.partGroupID || "";
+  F("txtVIN").value = h.vin || "";
+  F("txtRemark").value = h.remark || "";
+
+  F("badgeTST").textContent = IS_TST ? "Đơn TST" : "NCC Ngoài TST";
+  F("badgeTST").className = "pill p-" + (h.orderPartStatus || "P");
+
+  applyEnableControl();
+  renderLines();
+}
+
+function reloadCurrent() {
+  if (CURRENT_HEADER) loadOrder(CURRENT_HEADER.orderPartNo, VIEW_TYPE);
+}
+
+async function approveOrder() {
+  if (!CURRENT_HEADER) return;
+  if (!CURRENT_LINES.length) { showMsg("Lưới thông tin vật tư trống", true); return; }
+
+  if (!IS_TST) {
+    if (!F("deRequestSuppierDate").value) { showMsg("Chưa nhập ngày gửi NCC", true); return; }
+    if (!F("txtOrderSuppierNo").value.trim()) { showMsg("Số đơn hàng NCC không được trống", true); return; }
+    if (!F("deResponseSuppierDate").value) { showMsg("Chưa nhập ngày xác nhận", true); return; }
+  }
+
+  const body = {
+    dealerCode: CURRENT_HEADER.dealerCode,
+    estimatedDeliverDate: F("deEstimatedDeliverDate").value || null,
+    requestSuppierDate: F("deRequestSuppierDate").value || null,
+    responseSuppierDate: F("deResponseSuppierDate").value || null,
+    orderSuppierNo: F("txtOrderSuppierNo").value.trim(),
+    remark: F("txtRemark").value || null,
+    lines: CURRENT_LINES.map(l => ({
+      partID: l.partID,
+      partCode: l.partCode,
+      qtyOrd: Number(l.qtyOrd || 0),
+      qtyAppr: Number(l.qtyAppr || 0),
+      price: Number(l.price || 0),
+      upBeforeDc: Number(l.upBeforeDc || 0),
+      discountRate: Number(l.discountRate || 0),
+      vat: Number(l.vat || 0),
+      remark: l.remark || ""
+    }))
+  };
+
+  const r = await fetch(`/api/mod-service/order-parts/${encodeURIComponent(CURRENT_HEADER.orderPartNo)}/approve`, {
+    method: "POST", headers: hdrs(), body: JSON.stringify(body)
+  });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`Lỗi [${j.code || r.status}]: ${j.error}`, true); return; }
+  showMsg(j.message || "Duyệt đơn đặt hàng thành công.", false);
+  await loadOrder(CURRENT_HEADER.orderPartNo, "detail");
+}
+
+async function createStockIn() {
+  if (!CURRENT_HEADER) return;
+  const picked = CURRENT_LINES.filter(x => x._checked);
+  if (!picked.length) { showMsg("Chưa chọn vật tư", true); return; }
+
+  const body = {
+    warehouseCode: CURRENT_HEADER.warehouseCode || "KHO-CHINH",
+    lines: picked.map(l => ({
+      partID: l.partID,
+      partCode: l.partCode,
+      quantity: Number(l.totalQuantityRemainExchangeRate || 0),
+      remark: l.remark || ""
+    }))
+  };
+  const r = await fetch(`/api/mod-service/order-parts/${encodeURIComponent(CURRENT_HEADER.orderPartNo)}/create-stockin`, {
+    method: "POST", headers: hdrs(), body: JSON.stringify(body)
+  });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`Lỗi: ${j.error || r.status}`, true); return; }
+  showMsg(`Đã tạo phiếu nhập kho ${j.stockInNo} (Loại 4, ${j.lineCount} vật tư).`, false);
+  await loadOrder(CURRENT_HEADER.orderPartNo, VIEW_TYPE);
+}
+
+(async function boot() {
+  await initLookups();
+  const qs = new URLSearchParams(location.search);
+  const no = qs.get("no");
+  const vt = qs.get("viewType");
+  if (no) {
+    await loadOrder(no, vt || undefined);
+  } else {
+    const first = F("selOrderNo").options[1];
+    if (first && first.value) await loadOrder(first.value, vt || undefined);
+  }
+})();
+</script>
+</body>
+</html>

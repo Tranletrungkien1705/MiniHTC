@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý phiếu tiếp nhận / Giao xe (HTC)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1460px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid-search{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,textarea,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  button.sm{padding:4px 9px;font-size:12px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .kpi{border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:12px}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12)}
+  td.c,th.c{text-align:center} td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  tbody tr{cursor:pointer}
+  tbody tr.selected{background:rgba(37,99,235,.16)}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--line)}
+  .p-P{color:var(--warn)} .p-A{color:var(--ok)}
+  .msg{font-size:13px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;max-width:1040px;width:96%;padding:16px;max-height:92vh;overflow-y:auto}
+  dialog::backdrop{background:rgba(0,0,0,.55)}
+  .rep-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 12px;margin-bottom:12px;font-size:12px}
+  .rep-item b{color:var(--muted);font-weight:600}
+  .img-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;margin-top:10px}
+  .img-slot{border:1px dashed var(--line);border-radius:8px;padding:8px;font-size:11px;word-break:break-all}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+  @media print{body *{visibility:hidden} #dlgReport, #dlgReport *{visibility:visible} #dlgReport{position:fixed;inset:0;width:100%;max-width:none;border:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Quản lý phiếu tiếp nhận / Giao xe (HTC)</h1>
+      <div class="tag">port 1:1 FrmSerReceptionFMngHTC.cs — Ser_ReceptionF / Ser_ReceptionFDtl / Ser_ReceptionFAttachFile (31 cột · 24 hạng mục kiểm tra A..E + 5 chữ ký/ảnh)</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_order_part_mng.html">← Quản lý đơn đặt hàng NCC</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Tìm kiếm</span>
+      <span id="msgBox" class="msg"></span>
+    </div>
+    <div class="grid-search">
+      <div class="field"><label>Ngày tiếp nhận từ</label><input id="deCreatedDateTimeFrom" type="date"></div>
+      <div class="field"><label>đến</label><input id="deCreatedDateTimeTo" type="date"></div>
+      <div class="field"><label>Biển số xe</label><input id="txtPlateNo" placeholder="VD: 30A-..."></div>
+      <div class="field"><label>Tên khách hàng</label><input id="txtCusName" placeholder="Nhập tên khách hàng"></div>
+      <div class="field"><label>Trạng thái</label><select id="lueReceptionFStatus"></select></div>
+      <div class="field"><label>Đại lý (FlagDealerHTC=1)</label><select id="lueDealer"></select></div>
+    </div>
+    <div class="bar" style="margin-top:12px">
+      <button class="primary" onclick="doSearch()">Tìm kiếm</button>
+      <button onclick="openDetailSelected()">Chi tiết (Biểu mẫu kiểm tra)</button>
+      <button onclick="openCreateModal()">+ Tiếp nhận xe mới</button>
+      <button class="ok" onclick="doExport()">Xuất excel</button>
+      <span style="flex:1"></span>
+      <span class="kpi">Tổng: <b id="kTotal">0</b></span>
+      <span class="kpi">Tiếp nhận (P): <b id="kPending">0</b></span>
+      <span class="kpi">Giao xe (A): <b id="kDelivered">0</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Thông tin phiếu tiếp nhận / Giao xe</span>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c">STT</th>
+            <th>Số phiếu kiểm tra</th>
+            <th>Ngày tiếp nhận</th>
+            <th>Biển số xe</th>
+            <th>Model</th>
+            <th>Tên khách hàng</th>
+            <th>Yêu cầu KH</th>
+            <th>Số Báo giá (RO)</th>
+            <th>Trạng thái</th>
+            <th>Mã đại lý</th>
+            <th>Tên đại lý</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody">
+          <tr><td colspan="12" class="c" style="padding:18px;color:var(--muted)">Đang tải dữ liệu…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlgReport">
+  <div class="card-title">
+    <span>PHIẾU TIẾP NHẬN / GIAO XE DỊCH VỤ (REPORT_RECEPTIONF) — <b id="repNo"></b></span>
+    <div class="bar">
+      <button class="sm primary" onclick="window.print()">In biểu mẫu</button>
+      <button class="sm" onclick="F('dlgReport').close()">Đóng</button>
+    </div>
+  </div>
+  <div class="rep-grid" id="repHeader"></div>
+  <div class="tbl-wrap" style="margin-bottom:10px">
+    <table>
+      <thead>
+        <tr><th>Nhóm</th><th>Mã hạng mục</th><th>Nội dung kiểm tra</th><th class="c">Lúc tiếp nhận</th><th class="c">Lúc giao xe</th><th>Ghi chú</th></tr>
+      </thead>
+      <tbody id="repAuditBody"></tbody>
+    </table>
+  </div>
+  <div class="card-title" style="margin-top:8px"><span>Ảnh sơ đồ thân vỏ & Chữ ký (BODYPAINT / R_SIGNCUS / R_SIGNCVDV / D_SIGNCUS / D_SIGNCVDV)</span></div>
+  <div class="img-slots" id="repImages"></div>
+</dialog>
+
+<dialog id="dlgCreate">
+  <div class="card-title">
+    <span>Tiếp nhận xe dịch vụ mới (Ser_ReceptionF_Reception)</span>
+    <button class="sm" onclick="F('dlgCreate').close()">Đóng</button>
+  </div>
+  <div class="grid-search" style="margin-bottom:10px">
+    <div class="field"><label>Đại lý *</label><select id="cDealerCode"></select></div>
+    <div class="field"><label>Mã xe (CarID / VIN) *</label><input id="cCarID" placeholder="CarID hoặc FrameNo"></div>
+    <div class="field"><label>Mã KH (CusID)</label><input id="cCusID"></div>
+    <div class="field"><label>Biển số xe</label><input id="cPlateNo"></div>
+    <div class="field"><label>Tên khách hàng</label><input id="cCusName"></div>
+    <div class="field"><label>Số Km</label><input id="cKm" type="number" value="0"></div>
+    <div class="field"><label>Mức nhiên liệu</label><input id="cFuelLevel" placeholder="1/2"></div>
+    <div class="field"><label>Cấp kiểm tra (1/2/3) *</label>
+      <select id="cLevel"><option value="1">1 — Cơ bản</option><option value="2">2 — Tiêu chuẩn</option><option value="3">3 — Toàn diện</option></select>
+    </div>
+    <div class="field"><label>Yêu cầu KH</label><input id="cCusRequest"></div>
+    <div class="field"><label>Ghi chú</label><input id="cRemark"></div>
+  </div>
+  <div class="bar" style="margin-bottom:10px">
+    <label><input type="checkbox" id="cAppStatus"> Có hẹn (AppStatus)</label>
+    <label><input type="checkbox" id="cBackRepair"> Sửa lại (BackRepair)</label>
+    <label><input type="checkbox" id="cWarranty"> Bảo hành</label>
+    <label><input type="checkbox" id="cInsurance"> Bảo hiểm</label>
+  </div>
+  <div class="bar">
+    <span id="cMsg" class="msg"></span>
+    <span style="flex:1"></span>
+    <button class="primary" onclick="saveReception()">Lưu tiếp nhận</button>
+  </div>
+</dialog>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+let LOOKUPS = null;
+let ROWS = [];
+let SELECTED_NO = "";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function fmtDTime(v) { return v ? String(v).replace("T", " ").slice(0, 16) : ""; }
+function showMsg(el, text, isErr) { el.textContent = text; el.className = "msg show " + (isErr ? "err" : "ok"); }
+
+function fillSelect(el, rows, valKey, lblKey, allText) {
+  const opts = [`<option value="">${esc(allText)}</option>`];
+  for (const r of rows || []) opts.push(`<option value="${esc(r[valKey])}">${esc(r[lblKey])}</option>`);
+  el.innerHTML = opts.join("");
+}
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/lookups", { headers: hdrs() });
+  LOOKUPS = await r.json();
+  fillSelect(F("lueReceptionFStatus"), LOOKUPS.receptionStatuses, "code", "name", "Tất cả");
+  fillSelect(F("lueDealer"), LOOKUPS.htcDealers, "dealerCode", "dealerName", "Tất cả đại lý HTC");
+  fillSelect(F("cDealerCode"), LOOKUPS.allDealers || LOOKUPS.htcDealers, "dealerCode", "dealerName", "-- Chọn đại lý --");
+}
+
+async function doSearch() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("deCreatedDateTimeFrom").value) p.set("createdDateTimeFrom", F("deCreatedDateTimeFrom").value);
+  if (F("deCreatedDateTimeTo").value) p.set("createdDateTimeTo", F("deCreatedDateTimeTo").value);
+  if (F("txtPlateNo").value.trim()) p.set("plateNo", F("txtPlateNo").value.trim());
+  if (F("txtCusName").value.trim()) p.set("cusName", F("txtCusName").value.trim());
+  if (F("lueReceptionFStatus").value) p.set("receptionFStatus", F("lueReceptionFStatus").value);
+  if (F("lueDealer").value) p.set("dealerCode", F("lueDealer").value);
+
+  const r = await fetch("/api/mod-service/receptions-htc" + (p.toString() ? "?" + p.toString() : ""), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("msgBox"), "Lỗi: " + (j.error || r.status), true); return; }
+
+  ROWS = j.items || [];
+  F("kTotal").textContent = String(j.count || 0);
+  F("kPending").textContent = String(j.pendingCount || 0);
+  F("kDelivered").textContent = String(j.deliveredCount || 0);
+  SELECTED_NO = ROWS.length ? ROWS[0].receptionFNo : "";
+  if (!ROWS.length) showMsg(F("msgBox"), "Không có dữ liệu!", true);
+  else F("msgBox").className = "msg";
+  renderGrid();
+}
+
+function renderGrid() {
+  if (!ROWS.length) {
+    F("gridBody").innerHTML = '<tr><td colspan="12" class="c" style="padding:18px;color:var(--muted)">Không có dữ liệu!</td></tr>';
+    return;
+  }
+  F("gridBody").innerHTML = ROWS.map((r, i) => {
+    const isSel = r.receptionFNo === SELECTED_NO;
+    const delivBtn = r.receptionFStatus === "P"
+      ? `<button class="sm ok" onclick="event.stopPropagation();deliverRow('${esc(r.receptionFNo)}')">Giao xe</button> `
+      : "";
+    return `<tr class="${isSel ? "selected" : ""}" onclick="selectRow('${esc(r.receptionFNo)}')" ondblclick="openReport('${esc(r.receptionFNo)}')">
+      <td class="c">${i + 1}</td>
+      <td><b>${esc(r.receptionFNo)}</b></td>
+      <td>${fmtDTime(r.createdDateTime)}</td>
+      <td>${esc(r.plateNo)}</td>
+      <td>${esc(r.modelName)}</td>
+      <td>${esc(r.cusName)}</td>
+      <td>${esc(r.cusRequest)}</td>
+      <td>${esc(r.rono)}</td>
+      <td><span class="pill p-${esc(r.receptionFStatus)}">${esc(r.receptionFStatusName)}</span></td>
+      <td>${esc(r.dealerCode)}</td>
+      <td>${esc(r.mstd_DealerName)}</td>
+      <td>${delivBtn}<button class="sm" onclick="event.stopPropagation();openReport('${esc(r.receptionFNo)}')">Chi tiết</button></td>
+    </tr>`;
+  }).join("");
+}
+
+function selectRow(no) { SELECTED_NO = no; renderGrid(); }
+function openDetailSelected() {
+  if (!SELECTED_NO) { showMsg(F("msgBox"), "Chưa chọn phiếu tiếp nhận!", true); return; }
+  openReport(SELECTED_NO);
+}
+
+async function openReport(no) {
+  await getToken();
+  const r = await fetch(`/api/mod-service/receptions-htc/${encodeURIComponent(no)}/report`, { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("msgBox"), "Lỗi tải báo cáo: " + (j.error || r.status), true); return; }
+
+  const h = j.header;
+  F("repNo").textContent = h.receptionFNo;
+  const fields = [
+    ["Số phiếu kiểm tra", h.receptionFNo],
+    ["Đại lý", `${h.dealerCode || ""} — ${h.mstd_DealerName || ""}`],
+    ["Trạng thái", h.receptionFStatusName],
+    ["Khách hàng", h.cusName],
+    ["Địa chỉ", h.cusAddress],
+    ["Điện thoại (Tel/Mobile)", h.cusPhoneNo],
+    ["Ngày tiếp nhận", fmtDTime(h.receptionDTime)],
+    ["Ngày giao xe", fmtDTime(h.deliveryDTime)],
+    ["Biển số xe", h.plateNo],
+    ["Model", h.modelName],
+    ["Số VIN (FrameNo)", h.vin],
+    ["Số Km / Nhiên liệu", `${h.km ?? 0} km · ${h.fuelLevel || "—"}`],
+    ["Cấp kiểm tra", h.levelOfInspection],
+    ["Số báo giá (RO)", h.rono],
+    ["Cờ nghiệp vụ", [h.appStatus === "1" ? "Có hẹn" : "", h.backRepairStatus === "1" ? "Sửa lại" : "", h.warrantlyStatus === "1" ? "Bảo hành" : "", h.insuaranceStatus === "1" ? "Bảo hiểm" : ""].filter(Boolean).join(", ") || "—"],
+    ["Yêu cầu khách hàng", h.cusRequest],
+    ["Ghi chú", h.remark]
+  ];
+  F("repHeader").innerHTML = fields.map(([k, v]) => `<div class="rep-item"><b>${esc(k)}:</b> ${esc(v || "—")}</div>`).join("");
+
+  F("repAuditBody").innerHTML = (j.auditItems || []).map(a => `<tr>
+    <td>${esc(a.sectionName)}</td>
+    <td><code>${esc(a.receptionFAudCode)}</code></td>
+    <td>${esc(a.receptionFAudName)}</td>
+    <td class="c">${a.receptionAudStatus === "1" ? "✓" : esc(a.receptionAudStatus || "—")}</td>
+    <td class="c">${a.deliveryAudStatus === "1" ? "✓" : esc(a.deliveryAudStatus || "—")}</td>
+    <td>${esc(a.remark)}</td>
+  </tr>`).join("");
+
+  const imgMeta = [
+    ["BODYPAINT", "Sơ đồ thân vỏ (BODYPAINT)"],
+    ["RSIGNCUS", "Chữ ký KH nhận xe (R_SIGNCUS)"],
+    ["RSIGNCVDV", "Chữ ký CVDV nhận xe (R_SIGNCVDV)"],
+    ["DSIGNCUS", "Chữ ký KH giao xe (D_SIGNCUS)"],
+    ["DSIGNCVDV", "Chữ ký CVDV giao xe (D_SIGNCVDV)"]
+  ];
+  const imgs = j.images || {};
+  F("repImages").innerHTML = imgMeta.map(([k, lbl]) => `<div class="img-slot"><b>${esc(lbl)}</b><div style="margin-top:4px;color:var(--muted)">${esc(imgs[k] || "(Chưa có tệp đính kèm)")}</div></div>`).join("");
+  F("dlgReport").showModal();
+}
+
+function openCreateModal() {
+  F("cMsg").className = "msg";
+  F("dlgCreate").showModal();
+}
+
+async function saveReception() {
+  const body = {
+    dealerCode: F("cDealerCode").value,
+    carID: F("cCarID").value.trim(),
+    cusID: F("cCusID").value.trim(),
+    plateNo: F("cPlateNo").value.trim(),
+    cusName: F("cCusName").value.trim(),
+    km: F("cKm").value,
+    fuelLevel: F("cFuelLevel").value.trim(),
+    levelOfInspection: F("cLevel").value,
+    appStatus: F("cAppStatus").checked ? "1" : "0",
+    backRepairStatus: F("cBackRepair").checked ? "1" : "0",
+    warrantlyStatus: F("cWarranty").checked ? "1" : "0",
+    insuaranceStatus: F("cInsurance").checked ? "1" : "0",
+    cusRequest: F("cCusRequest").value.trim(),
+    remark: F("cRemark").value.trim()
+  };
+  const r = await fetch("/api/mod-service/receptions-htc", { method: "POST", headers: hdrs(), body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("cMsg"), `[${j.code || r.status}] ${j.error}`, true); return; }
+  F("dlgCreate").close();
+  showMsg(F("msgBox"), `Đã tiếp nhận phiếu ${j.receptionFNo}.`, false);
+  await doSearch();
+}
+
+async function deliverRow(no) {
+  const remark = prompt("Ghi chú giao xe cho phiếu " + no + ":", "") ?? "";
+  const r = await fetch(`/api/mod-service/receptions-htc/${encodeURIComponent(no)}/deliver`, {
+    method: "POST", headers: hdrs(), body: JSON.stringify({ remark })
+  });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("msgBox"), `[${j.code || r.status}] ${j.error}`, true); return; }
+  showMsg(F("msgBox"), `Đã giao xe thành công cho phiếu ${j.receptionFNo}.`, false);
+  await doSearch();
+}
+
+function xmlEsc(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function doExport() {
+  if (!ROWS.length) { showMsg(F("msgBox"), "Không có dữ liệu!", true); return; }
+  const headers = ["STT","Số phiếu kiểm tra","Ngày tiếp nhận","Biển số xe","Model","Tên khách hàng","Yêu cầu KH","Số Báo giá","Trạng thái","Mã đại lý","Tên đại lý"];
+  const hRow = "<Row>" + headers.map(h => `<Cell><Data ss:Type="String">${xmlEsc(h)}</Data></Cell>`).join("") + "</Row>";
+  const dRows = ROWS.map((r, i) => [i + 1, r.receptionFNo, fmtDTime(r.createdDateTime), r.plateNo, r.modelName, r.cusName, r.cusRequest, r.rono, r.receptionFStatusName, r.dealerCode, r.mstd_DealerName])
+    .map(arr => "<Row>" + arr.map(c => `<Cell><Data ss:Type="String">${xmlEsc(c)}</Data></Cell>`).join("") + "</Row>").join("");
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Ser_ReceptionF"><Table>${hRow}${dRows}</Table></Worksheet></Workbook>`;
+  const blob = new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Ser_ReceptionF.xls";
+  a.click();
+  showMsg(F("msgBox"), "Xuất Excel thành công!", false);
+}
+
+(async function boot() {
+  await initLookups();
+  await doSearch();
+})();
+</script>
+</body>
+</html>
