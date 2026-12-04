@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo Pivot dự kiến bán lẻ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1520px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:12px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  label.req::after{content:" *";color:var(--bad);font-weight:700}
+  input,button,select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border:1px solid var(--line)}
+  th{opacity:.85;font-size:11px;background:var(--bg-soft);position:sticky;top:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.subtotal td{font-weight:700;background:#4f46e514}
+  tr.grand td{font-weight:700;background:#16a34a1c}
+  .wrap{overflow-x:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:10px 0}
+  .kpi{border:1px solid var(--line);border-radius:10px;padding:10px}
+  .kpi small{display:block;opacity:.7;font-size:11px} .kpi b{font-size:17px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo Pivot dự kiến bán lẻ <span class="muted">(port 1:1 FrmRpt_Pivot_PlanRetail.cs — Rpt_PlanRetail)</span></h1>
+<p class="muted">Nguồn LIVE: FrmRpt_Pivot_PlanRetail.cs + Designer.cs (RowArea: Mã Model / Mô tả Spec; ColumnArea: Vùng đại lý cấp 2 / Đại lý; DataArea: Số lượng kế hoạch / Bán lẻ). Khóa đại lý/vùng/NV phụ trách khi user không thuộc HTC.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện lọc Pivot</h3>
+  <div class="row">
+    <div><label>Đại lý (lueDealer =)</label><select id="lueDealer" style="min-width:160px"><option value="">Tất cả</option></select></div>
+    <div><label class="req">Tháng dự kiến (dateMonth)</label><input id="dateMonth" type="month"></div>
+    <div><label>Vùng Đại lý cấp 2 (lueDealerArea =)</label><select id="lueDealerArea" style="min-width:150px"><option value="">Tất cả</option></select></div>
+    <div><label>NV HTV phụ trách (lueHTCStaffInCharge =)</label><select id="lueHTCStaffInCharge" style="min-width:150px"><option value="">Tất cả</option></select></div>
+    <div><label>Model (lueModel =)</label><select id="lueModel" style="min-width:140px" onchange="filterSpecs()"><option value="">Tất cả</option></select></div>
+    <div><label>Spec (lueSpec =)</label><select id="lueSpec" style="min-width:160px"><option value="">Tất cả</option></select></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div><label>Dự kiến lần</label>
+      <select id="fPlanTimes"><option value="">Lần mới nhất</option><option value="1">Lần 1</option><option value="2">Lần 2</option><option value="3">Lần 3</option><option value="4">Lần 4</option><option value="5">Lần 5</option><option value="6">Lần 6</option></select>
+    </div>
+    <div><label>Chỉ tiêu tổng hợp (DataArea)</label>
+      <select id="fMetric">
+        <option value="Quantity">Quantity — SL kế hoạch hiện hành</option>
+        <option value="QtyPlan1st">QtyPlan1st — KH lần 1</option>
+        <option value="QtyPlan2nd">QtyPlan2nd — KH lần 2</option>
+        <option value="QtyPlan3rd">QtyPlan3rd — KH lần 3</option>
+        <option value="QtyRetailed">QtyRetailed — Đã bán lẻ</option>
+        <option value="QtyRetailAndCtr">QtyRetailAndCtr — Bán lẻ + HĐ khớp</option>
+        <option value="QtyCtrSignTarget">QtyCtrSignTarget — Mục tiêu ký HĐ</option>
+        <option value="QtyNewSignInMonth">QtyNewSignInMonth — Ký mới trong tháng</option>
+      </select>
+    </div>
+    <button class="primary" onclick="queryPivot()">Lấy dữ liệu</button>
+    <button class="ok" onclick="exportPivotCsv()">Xuất Excel/CSV Pivot</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="card">
+  <h3 style="margin-top:0">Ma trận Pivot (RowArea: Mã Model → Mô tả Spec | ColumnArea: Vùng đại lý → Đại lý)</h3>
+  <div class="wrap">
+    <table id="tblPivot">
+      <thead id="pHead"><tr><th>Mã Model</th><th>Mã Spec</th><th>Mô tả</th><th class="num">Grand Total</th></tr></thead>
+      <tbody id="pBody"><tr><td colspan="4" class="muted">Chọn Tháng dự kiến và nhấn "Lấy dữ liệu".</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let LOOKUPS = {dealers:[], areas:[], htcStaffs:[], models:[], specs:[]};
+let PIVOT = null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const fmtInt = n => Number(n || 0).toLocaleString("vi-VN");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) return TOKEN;
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+async function loadLookups() {
+  await getToken();
+  const now = new Date();
+  F("dateMonth").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+  const r = await fetch("/api/mod/reports/plan-retail/lookups", {headers: H()});
+  if (!r.ok) return;
+  LOOKUPS = await r.json();
+  F("lueDealer").innerHTML = '<option value="">Tất cả</option>' + (LOOKUPS.dealers||[]).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} — ${esc(x.dealerName)}</option>`).join("");
+  F("lueDealerArea").innerHTML = '<option value="">Tất cả</option>' + (LOOKUPS.areas||[]).map(x => `<option value="${esc(x.areaCode)}">${esc(x.areaCode)} — ${esc(x.areaName)}</option>`).join("");
+  F("lueHTCStaffInCharge").innerHTML = '<option value="">Tất cả</option>' + (LOOKUPS.htcStaffs||[]).map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+  F("lueModel").innerHTML = '<option value="">Tất cả</option>' + (LOOKUPS.models||[]).map(m => `<option value="${esc(m.modelCode)}">${esc(m.modelCode)} — ${esc(m.modelName)}</option>`).join("");
+  filterSpecs();
+  if (!LOOKUPS.isHtc && LOOKUPS.lockedDealerCode) {
+    F("lueDealer").value = LOOKUPS.lockedDealerCode; F("lueDealer").disabled = true;
+    if (LOOKUPS.lockedAreaCode) { F("lueDealerArea").value = LOOKUPS.lockedAreaCode; F("lueDealerArea").disabled = true; }
+    if (LOOKUPS.lockedStaff) { F("lueHTCStaffInCharge").value = LOOKUPS.lockedStaff; F("lueHTCStaffInCharge").disabled = true; }
+  }
+}
+
+function filterSpecs() {
+  const mc = F("lueModel").value;
+  const list = mc ? (LOOKUPS.specs||[]).filter(s => s.modelCode === mc) : (LOOKUPS.specs||[]);
+  F("lueSpec").innerHTML = '<option value="">Tất cả</option>' + list.map(s => `<option value="${esc(s.specCode)}">${esc(s.specCode)} — ${esc(s.specDescription)}</option>`).join("");
+}
+
+async function queryPivot() {
+  await getToken();
+  const qs = new URLSearchParams();
+  const params = {
+    planMonth: F("dateMonth").value,
+    dealerCode: F("lueDealer").value,
+    areaCode: F("lueDealerArea").value,
+    htcStaffInCharge: F("lueHTCStaffInCharge").value,
+    modelCode: F("lueModel").value,
+    specCode: F("lueSpec").value,
+    planTimes: F("fPlanTimes").value,
+    metric: F("fMetric").value
+  };
+  Object.entries(params).forEach(([k,v]) => { if (v) qs.set(k, v); });
+
+  const r = await fetch("/api/mod/reports/pivot-plan-retail?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  PIVOT = d;
+  renderPivot(d);
+  setMsg(`Đã tổng hợp Pivot: ${d.rowCount} dòng Spec × ${d.columnCount} Đại lý, Grand Total = ${fmtInt(d.grandTotal)}.`, false);
+}
+
+function renderPivot(d) {
+  const cols = d.columns || [];
+  const rows = d.rows || [];
+  const subs = new Map((d.modelSubtotals || []).map(x => [x.modelCode, x]));
+  const colTotals = d.columnTotals || {};
+
+  F("kpis").innerHTML = `
+    <div class="kpi"><small>Tháng dự kiến</small><b>${esc(d.planMonth)}</b></div>
+    <div class="kpi"><small>Chỉ tiêu</small><b>${esc(d.metric)}</b></div>
+    <div class="kpi"><small>Số Đại lý (Cột)</small><b>${fmtInt(d.columnCount)}</b></div>
+    <div class="kpi"><small>Số Spec (Dòng)</small><b>${fmtInt(d.rowCount)}</b></div>
+    <div class="kpi"><small>Grand Total</small><b>${fmtInt(d.grandTotal)}</b></div>
+  `;
+
+  if (!cols.length || !rows.length) {
+    F("pHead").innerHTML = '<tr><th>Mã Model</th><th>Mã Spec</th><th>Mô tả</th><th class="num">Grand Total</th></tr>';
+    F("pBody").innerHTML = '<tr><td colspan="4" class="muted">Không có dữ liệu Pivot cho điều kiện lọc hiện tại.</td></tr>';
+    return;
+  }
+
+  // Hàng tiêu đề 1: Vùng đại lý; Hàng tiêu đề 2: Mã đại lý
+  F("pHead").innerHTML = `
+    <tr>
+      <th rowspan="2">Mã Model</th>
+      <th rowspan="2">Mã Spec</th>
+      <th rowspan="2">Mô tả (SpecDescription)</th>
+      ${cols.map(c => `<th class="num">${esc(c.areaName || c.areaCode || "Khác")}</th>`).join("")}
+      <th rowspan="2" class="num">Grand Total</th>
+    </tr>
+    <tr>
+      ${cols.map(c => `<th class="num" title="${esc(c.dealerName)}">${esc(c.dealerCode)}</th>`).join("")}
+    </tr>
+  `;
+
+  // Nhóm theo ModelCode để chèn dòng Model Total ngay dưới từng Model
+  const byModel = new Map();
+  rows.forEach(r => {
+    if (!byModel.has(r.modelCode)) byModel.set(r.modelCode, []);
+    byModel.get(r.modelCode).push(r);
+  });
+
+  let html = "";
+  byModel.forEach((mRows, mCode) => {
+    mRows.forEach((r, idx) => {
+      html += `<tr>
+        <td>${idx === 0 ? "<b>" + esc(r.modelCode) + "</b>" : ""}</td>
+        <td>${esc(r.specCode)}</td>
+        <td>${esc(r.specDescription)}</td>
+        ${cols.map(c => `<td class="num">${fmtInt((r.values||{})[c.dealerCode] || 0)}</td>`).join("")}
+        <td class="num"><b>${fmtInt(r.rowTotal)}</b></td>
+      </tr>`;
+    });
+    const st = subs.get(mCode);
+    if (st) {
+      html += `<tr class="subtotal">
+        <td colspan="3">${esc(mCode)} Total</td>
+        ${cols.map(c => `<td class="num">${fmtInt((st.values||{})[c.dealerCode] || 0)}</td>`).join("")}
+        <td class="num">${fmtInt(st.total)}</td>
+      </tr>`;
+    }
+  });
+
+  html += `<tr class="grand">
+    <td colspan="3">Grand Total</td>
+    ${cols.map(c => `<td class="num">${fmtInt(colTotals[c.dealerCode] || 0)}</td>`).join("")}
+    <td class="num">${fmtInt(d.grandTotal)}</td>
+  </tr>`;
+
+  F("pBody").innerHTML = html;
+}
+
+function exportPivotCsv() {
+  if (!PIVOT || !(PIVOT.rows || []).length) { setMsg("Chưa có dữ liệu Pivot để xuất!", true); return; }
+  const cols = PIVOT.columns || [];
+  const header = ["ModelCode","SpecCode","SpecDescription"].concat(cols.map(c => c.dealerCode)).concat(["GrandTotal"]);
+  const lines = [header.join(",")];
+  (PIVOT.rows || []).forEach(r => {
+    const vals = [r.modelCode, r.specCode, r.specDescription].concat(cols.map(c => (r.values||{})[c.dealerCode] || 0)).concat([r.rowTotal]);
+    lines.push(vals.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(","));
+  });
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Bao_cao_Pivot_Du_kien_Ban_le_" + (PIVOT.planMonth || "export") + ".csv";
+  a.click();
+}
+
+loadLookups();
+</script>
+</body>
+</html>

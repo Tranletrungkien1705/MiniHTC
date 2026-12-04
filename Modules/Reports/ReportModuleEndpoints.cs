@@ -78,7 +78,7 @@ public static class ReportModuleEndpoints
                 .Select(d => new { d.DealerCode, d.DealerName, inGuarantee = grtDealerCodes.Contains(d.DealerCode) })
                 .ToListAsync();
 
-            var filteredDealers = grtDealerCodes.Count > 0
+            var filteredDealers = (pattern is not null || grtDealerCodes.Count > 0)
                 ? dealers.Where(d => d.inGuarantee).ToList()
                 : dealers;
 
@@ -1087,6 +1087,8 @@ public static class ReportModuleEndpoints
                 return Results.BadRequest(new { error = "Ser_ROWarrantyReport_MissingStartDate", message = "Ngày xảy ra là thông tin bắt buộc nhập." });
             if (finishedDate is null)
                 return Results.BadRequest(new { error = "Ser_ROWarrantyReport_MissingFinishedDate", message = "Ngày sửa xong là thông tin bắt buộc nhập." });
+            if (finishedDate.Value.Date < startDate.Value.Date)
+                return Results.BadRequest(new { error = "Ser_ROWarrantyReport_InvalidFinishedDate", message = "Ngày sửa xong phải lớn hơn hoặc bằng ngày xảy ra." });
             if (string.IsNullOrWhiteSpace(cusReq) || cusReq == CusRequestPlaceholder)
                 return Results.BadRequest(new { error = "Ser_ROWarrantyReport_MissingCusRequest", message = "Triệu chứng lỗi là thông tin bắt buộc nhập." });
             if (string.IsNullOrWhiteSpace(carSt) || carSt == CarStatusPlaceholder)
@@ -1098,14 +1100,29 @@ public static class ReportModuleEndpoints
             if (!dto.IsNewCar && string.IsNullOrWhiteSpace(partErr) && typeDtl is not ("A" or "B" or "C"))
                 return Results.BadRequest(new { error = "Ser_ROWarrantyReport_MissingPartError", message = "Chưa có Phụ tùng lỗi!" });
 
-            var who = user.Identity?.Name ?? "system";
-            var now = DateTime.Now;
+            // Gán giá trị hiệu lực trước khi chạy Approve_Check (port 1:1 Ser_ROWarrantyReport_Approve_Check)
+            claim.ROWTypeCode = typeCode;
+            claim.ROWTypeDtlCode = typeDtl;
+            claim.WarrantyRegistrationDate = regDate;
             claim.StartDate = startDate;
             claim.FinishedDate = finishedDate;
             claim.CusRequest = cusReq;
             claim.CarStatus = carSt;
             claim.ErrorCodePN = errPN;
             claim.ErrorCodeCD = errCD;
+            if (!string.IsNullOrWhiteSpace(partErr)) claim.PartIDError = partErr;
+
+            var checkViolations = await EvaluateWarrantyApproveCheckAsync(db, t.OrgId, claim);
+            if (checkViolations.Count > 0)
+                return Results.BadRequest(new
+                {
+                    error = "Ser_ROWarrantyReport_Approve_Check_Failed",
+                    message = "BCBH chưa đạt kiểm tra điều kiện gửi HTC (Approve_Check).",
+                    violations = checkViolations
+                });
+
+            var who = user.Identity?.Name ?? "system";
+            var now = DateTime.Now;
             claim.WarrantyStatus = "SENT";
             claim.UpdatedAt = now;
             claim.LogLUDateTime = now;
@@ -1146,46 +1163,7 @@ public static class ReportModuleEndpoints
             var c = await db.ServiceWarrantyClaims.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
             if (c is null) return Results.NotFound(new { error = "Ser_WarrantyReport_NotFound", id });
 
-            var violations = new List<object>();
-            void Deny(string code, string message) => violations.Add(new { code, message });
-
-            if (string.IsNullOrWhiteSpace(c.Km)) Deny("InvalidKM", "Số Km của BCBH trống!");
-            if (string.IsNullOrWhiteSpace(c.Vin)) Deny("InvalidVIN", "VIN của BCBH trống!");
-
-            var tc = (c.ROWTypeCode ?? "").Trim().ToUpperInvariant();
-            var dc = (c.ROWTypeDtlCode ?? "").Trim().ToUpperInvariant();
-
-            if (tc is "XM" or "SB" or "PT")
-            {
-                if (c.FinishedDate is null) Deny("InvalidFinishedDate", "Ngày sửa xong (FinishedDate) trống!");
-            }
-            if (tc is "XM" or "SB" or "PT" or "BT")
-            {
-                var cvcCnt = await db.WarrantyClaimServiceItems.CountAsync(x => x.OrgId == t.OrgId && x.ClaimId == id && x.ROWSerType == "CVC");
-                if (cvcCnt != 1) Deny("InvalidCVC", "BCBH phải có đúng 1 công việc chính (CVC)!");
-            }
-            if (tc is "XM" or "SB")
-            {
-                if (dc == "A" && string.IsNullOrWhiteSpace(c.SerialNo))
-                    Deny("InvalidSerialNo", "BCBH AVN (A) bắt buộc có SerialNo!");
-                if (dc == "B" && string.IsNullOrWhiteSpace(c.BatteryNo))
-                    Deny("InvalidBatteryNo", "BCBH Ắc quy (B) bắt buộc có BatteryNo!");
-                if (string.IsNullOrWhiteSpace(c.ErrorCodePN) || string.IsNullOrWhiteSpace(c.ErrorCodeCD))
-                    Deny("InvalidComplaintDiagnosticError", "Thiếu mã lỗi phàn nàn (PN) hoặc chẩn đoán (CD)!");
-            }
-            if (tc == "SB" && c.WarrantyRegistrationDate is null)
-                Deny("InvalidWarrantyRegistrationDate", "BCBH Sau bán (SB) bắt buộc có ngày đăng ký bảo hành!");
-            if ((tc is "XM" or "SB" && dc is "P" or "W") || (tc == "PT" && dc == "S") || (tc == "TC" && dc == "R"))
-            {
-                if (string.IsNullOrWhiteSpace(c.PartIDError))
-                    Deny("InvalidPartIDError", "Thiếu phụ tùng lỗi (PartIDError)!");
-            }
-            if (tc == "BT" && dc == "C")
-            {
-                var hasBlt = await db.WarrantyClaimServiceItems.AnyAsync(x => x.OrgId == t.OrgId && x.ClaimId == id && x.BulletinID != null && x.BulletinID > 0);
-                if (!hasBlt) Deny("InvalidBulletin", "BCBH Bản tin/Chiến dịch (BT-C) phải gắn mã bản tin kỹ thuật!");
-            }
-
+            var violations = await EvaluateWarrantyApproveCheckAsync(db, t.OrgId, c);
             if (violations.Count > 0)
                 return Results.BadRequest(new { valid = false, id, rowNo = c.ROWNo, violations });
 
@@ -1199,11 +1177,25 @@ public static class ReportModuleEndpoints
             if (c is null) return Results.NotFound(new { error = "Ser_WarrantyReport_NotFound", id });
 
             var stNorm = NormalizeWarrantyStatus(c.WarrantyStatus);
-            if (stNorm is "SENT" or "CONF" or "REJ")
+            if (stNorm is "SENT" or "CONF")
+                return Results.BadRequest(new
+                {
+                    error = "Ser_WarrantyReport_NotDelete_Sent",
+                    message = $"Không được xóa BCBH đang ở trạng thái {WarrantyStatusText(stNorm)} ({stNorm}).",
+                    currentStatus = stNorm
+                });
+            if (stNorm == "ACCE")
+                return Results.BadRequest(new
+                {
+                    error = "Ser_WarrantyReport_NotDelete_Accept",
+                    message = "Không được xóa BCBH đã chấp thuận bảo hành (ACCE).",
+                    currentStatus = stNorm
+                });
+            if (stNorm == "REJ")
                 return Results.BadRequest(new
                 {
                     error = "Ser_ROWarrantyReport_Delete_InvalidStatus",
-                    message = $"Không được xóa BCBH ở trạng thái {WarrantyStatusText(stNorm)} ({stNorm}).",
+                    message = "Không được xóa BCBH đã bị từ chối (REJ).",
                     currentStatus = stNorm
                 });
 
@@ -1297,6 +1289,12 @@ public static class ReportModuleEndpoints
             if (Clean(dto.Note) is { } nt) c.HtcNote = nt;
             c.UpdatedAt = now; c.LogLUDateTime = now; c.LogLUBy = who;
 
+            // Lan trạng thái CONF xuống 2 bảng con công việc & phụ tùng (đồng bộ Ser_ROWarrantyReport_HTCConfirm)
+            var svcs = await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == id).ToListAsync();
+            var parts = await db.WarrantyClaimPartItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == id).ToListAsync();
+            foreach (var sv in svcs) { sv.WarrantyStatus = "CONF"; sv.LogLUDateTime = now; sv.LogLUBy = who; }
+            foreach (var pt in parts) { pt.WarrantyStatus = "CONF"; pt.LogLUDateTime = now; pt.LogLUBy = who; pt.UpdatedAt = now; }
+
             db.WarrantyClaimTransactions.Add(new WarrantyClaimTransaction
             {
                 OrgId = t.OrgId, ClaimId = c.Id, Creator = who, CurrentStatus = "CONF",
@@ -1357,6 +1355,9 @@ public static class ReportModuleEndpoints
             var parts = await db.WarrantyClaimPartItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == id).ToListAsync();
             foreach (var sv in svcs) { sv.WarrantyStatus = "ACCE"; sv.ApprovedDate = apprDate; sv.ApprovedBy = who; sv.LogLUDateTime = now; sv.LogLUBy = who; }
             foreach (var pt in parts) { pt.WarrantyStatus = "ACCE"; pt.ApprovedDate = apprDate; pt.ApprovedBy = who; pt.LogLUDateTime = now; pt.LogLUBy = who; pt.UpdatedAt = now; }
+
+            // Đồng bộ BulletinVin.Status = "F" (hoàn tất chiến dịch kỹ thuật khi chấp thuận BCBH)
+            await SyncBulletinVinStatusAsync(db, t.OrgId, c, svcs, "F", who, now);
 
             db.WarrantyClaimTransactions.Add(new WarrantyClaimTransaction
             {
@@ -1466,6 +1467,12 @@ public static class ReportModuleEndpoints
             c.HtcNote = note;
             c.UpdatedAt = now; c.LogLUDateTime = now; c.LogLUBy = who;
 
+            // Lan trạng thái REJ xuống 2 bảng con công việc & phụ tùng (đồng bộ Ser_ROWarrantyReport_HTCReject)
+            var svcs = await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == id).ToListAsync();
+            var parts = await db.WarrantyClaimPartItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == id).ToListAsync();
+            foreach (var sv in svcs) { sv.WarrantyStatus = "REJ"; sv.LogLUDateTime = now; sv.LogLUBy = who; }
+            foreach (var pt in parts) { pt.WarrantyStatus = "REJ"; pt.LogLUDateTime = now; pt.LogLUBy = who; pt.UpdatedAt = now; }
+
             db.WarrantyClaimTransactions.Add(new WarrantyClaimTransaction
             {
                 OrgId = t.OrgId, ClaimId = c.Id, Creator = who, CurrentStatus = "REJ",
@@ -1501,6 +1508,13 @@ public static class ReportModuleEndpoints
             c.WarrantyStatus = "SENT";
             c.UpdatedAt = now; c.LogLUDateTime = now; c.LogLUBy = who;
 
+            // Lan trạng thái SENT xuống 2 bảng con công việc & phụ tùng + mở lại BulletinVin.Status = "P"
+            var svcs = await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == id).ToListAsync();
+            var parts = await db.WarrantyClaimPartItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == id).ToListAsync();
+            foreach (var sv in svcs) { sv.WarrantyStatus = "SENT"; sv.LogLUDateTime = now; sv.LogLUBy = who; }
+            foreach (var pt in parts) { pt.WarrantyStatus = "SENT"; pt.LogLUDateTime = now; pt.LogLUBy = who; pt.UpdatedAt = now; }
+            await SyncBulletinVinStatusAsync(db, t.OrgId, c, svcs, "P", who, now);
+
             db.WarrantyClaimTransactions.Add(new WarrantyClaimTransaction
             {
                 OrgId = t.OrgId, ClaimId = c.Id, Creator = who, CurrentStatus = "SENT",
@@ -1515,6 +1529,90 @@ public static class ReportModuleEndpoints
                 message = "Đã hoàn lại trạng thái Chờ xem xét (SENT)"
             });
         }).RequireAuthorization();
+
+        // Đăng ký toàn bộ cụm Wave 2 (4 báo cáo lõi CHUA_CO) — không đụng Program.cs
+        app.MapModuleReportsWave2();
+    }
+
+    /// <summary>
+    /// Helper dùng chung cho cả /check và /send — port 1:1 Ser_ROWarrantyReport_Approve_Check.
+    /// </summary>
+    private static async Task<List<object>> EvaluateWarrantyApproveCheckAsync(
+        AppDbContext db, Guid orgId, ServiceWarrantyClaim c)
+    {
+        var violations = new List<object>();
+        void Deny(string code, string message) => violations.Add(new { code, message });
+
+        if (string.IsNullOrWhiteSpace(c.Km)) Deny("InvalidKM", "Số Km của BCBH trống!");
+        if (string.IsNullOrWhiteSpace(c.Vin)) Deny("InvalidVIN", "VIN của BCBH trống!");
+
+        var tc = (c.ROWTypeCode ?? "").Trim().ToUpperInvariant();
+        var dc = (c.ROWTypeDtlCode ?? "").Trim().ToUpperInvariant();
+
+        if (tc is "XM" or "SB" or "PT")
+        {
+            if (c.FinishedDate is null) Deny("InvalidFinishedDate", "Ngày sửa xong (FinishedDate) trống!");
+        }
+        if (c.StartDate is not null && c.FinishedDate is not null && c.FinishedDate.Value.Date < c.StartDate.Value.Date)
+        {
+            Deny("InvalidFinishedDate", "Ngày sửa xong phải lớn hơn hoặc bằng ngày xảy ra!");
+        }
+        if (tc is "XM" or "SB" or "PT" or "BT")
+        {
+            var cvcCnt = await db.WarrantyClaimServiceItems.CountAsync(x => x.OrgId == orgId && x.ClaimId == c.Id && x.ROWSerType == "CVC");
+            if (cvcCnt != 1) Deny("InvalidCVC", "BCBH phải có đúng 1 công việc chính (CVC)!");
+        }
+        if (tc is "XM" or "SB")
+        {
+            if (dc == "A" && string.IsNullOrWhiteSpace(c.SerialNo))
+                Deny("InvalidSerialNo", "BCBH AVN (A) bắt buộc có SerialNo!");
+            if (dc == "B" && string.IsNullOrWhiteSpace(c.BatteryNo))
+                Deny("InvalidBatteryNo", "BCBH Ắc quy (B) bắt buộc có BatteryNo!");
+            if (string.IsNullOrWhiteSpace(c.ErrorCodePN) || string.IsNullOrWhiteSpace(c.ErrorCodeCD))
+                Deny("InvalidComplaintDiagnosticError", "Thiếu mã lỗi phàn nàn (PN) hoặc chẩn đoán (CD)!");
+        }
+        if (tc == "SB" && c.WarrantyRegistrationDate is null)
+            Deny("InvalidWarrantyRegistrationDate", "BCBH Sau bán (SB) bắt buộc có ngày đăng ký bảo hành!");
+        if ((tc is "XM" or "SB" && dc is "P" or "W") || (tc == "PT" && dc == "S") || (tc == "TC" && dc == "R"))
+        {
+            if (string.IsNullOrWhiteSpace(c.PartIDError))
+                Deny("InvalidPartIDError", "Thiếu phụ tùng lỗi (PartIDError)!");
+        }
+        if (tc == "BT" && dc == "C")
+        {
+            var hasBlt = await db.WarrantyClaimServiceItems.AnyAsync(x => x.OrgId == orgId && x.ClaimId == c.Id && x.BulletinID != null && x.BulletinID > 0);
+            if (!hasBlt) Deny("InvalidBulletin", "BCBH Bản tin/Chiến dịch (BT-C) phải gắn mã bản tin kỹ thuật!");
+        }
+        return violations;
+    }
+
+    /// <summary>
+    /// Đồng bộ trạng thái BulletinVin ("F" khi duyệt ACCE, "P" khi hoàn lại SENT) theo UpdateBulletinDetail.
+    /// </summary>
+    private static async Task SyncBulletinVinStatusAsync(
+        AppDbContext db, Guid orgId, ServiceWarrantyClaim c,
+        List<WarrantyClaimServiceItem> svcs, string targetStatus, string who, DateTime now)
+    {
+        if (string.IsNullOrWhiteSpace(c.Vin)) return;
+        var bltIds = svcs.Where(s => s.BulletinID is > 0).Select(s => s.BulletinID!.Value).Distinct().ToList();
+        if (bltIds.Count == 0) return;
+
+        var bltNos = await db.Bulletins
+            .Where(b => b.OrgId == orgId && bltIds.Contains(b.Id))
+            .Select(b => b.BulletinNo)
+            .ToListAsync();
+        if (bltNos.Count == 0) return;
+
+        var vinTrim = c.Vin.Trim();
+        var bVins = await db.BulletinVins
+            .Where(bv => bv.OrgId == orgId && bv.VinNo == vinTrim && bltNos.Contains(bv.BulletinNo))
+            .ToListAsync();
+        foreach (var bv in bVins)
+        {
+            bv.Status = targetStatus;
+            bv.LogLUDateTime = now;
+            bv.LogLUBy = who;
+        }
     }
 
     /// <summary>
@@ -1776,7 +1874,7 @@ public static class ReportModuleEndpoints
                     canSave = stNorm is "PEND" or "REVERT",
                     canSend = (stNorm is "PEND" or "REVERT") && !BlockedWarrantyDealers.Contains(c.DealerCode ?? ""),
                     canCheck = stNorm is "PEND" or "REVERT",
-                    canDelete = stNorm is "PEND" or "REVERT" or "ACCE"
+                    canDelete = stNorm is "PEND" or "REVERT"
                 },
                 htcButtons = new
                 {
