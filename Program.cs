@@ -28760,6 +28760,118 @@ app.MapGet("/api/report/vehicle-frequency", async (AppDbContext db, ITenantConte
     });
 }).RequireAuthorization();
 
+// ===== Wave 2 — `Rpt_Vehicle_Service_Frequency_WH` (LIVE, `BizCarSv.Service.Report.cs:6852-7084`, WS `HTCWSCarSv/WSCarSv.asmx.cs:32835`, WinForm `FrmRpt_Vehicle_Service_Frequency.cs:190`) =====
+// Khác với `/api/report/vehicle-frequency` cũ (tổng hợp đơn giản theo VIN), hàm nguồn trả ĐÚNG 3 bảng:
+//   K1 `Rpt_Summary` (`TotalRO`, `TotalCar`, `ServiceFrequencyRate` = TotalRO / TotalCar làm tròn 2 số — Frm:228)
+//   K2 `Rpt_Vehicle_Service_Frequency` (`DealerCode`, `PlateNo`, `FrameNo`, `CusName`, `CheckInCount`, `having count >= 2`, `order by DealerCode asc`)
+//   K3 `Rpt_Vehicle_Service_FrequencyDtl` (`DealerCode`, `'BG-' + RONo`, `CusName`, `PlateNo`, `FrameNo`, `ModelName`, `Km`, `Creator`, `CheckInDate`, `ActualDeliveryDate`, `CusRequest`)
+// Chỉ tính `Ser_RO.Status = 'FNS'`, inner join `Ser_Car`, left join `Ser_MST_Model`.
+app.MapGet("/api/report/vehicle-frequency-wh", async (AppDbContext db, ITenantContext t,
+    string? dealers, DateTime? from, DateTime? to, int? minVisits) =>
+{
+    var dealerList = (dealers ?? "").Split(new[] { '|', ',' }, StringSplitOptions.RemoveEmptyEntries)
+        .Select(x => x.Trim().ToUpperInvariant()).Where(x => x.Length > 0).Distinct().ToList();
+    if (dealerList.Count == 0)
+        return Results.BadRequest(new { error = "Phải chọn đại lý (strDealerCodeConditionList).", code = "ErrCarSv.Rpt_Vehicle_Service_Frequency_WH_InvalidDealerCodeConditionList" });
+    if (from is null && to is null)
+        return Results.BadRequest(new { error = "Phải nhập khoảng ngày CheckInDate (strCheckInDateConditionList).", code = "ErrCarSv.Rpt_Vehicle_Service_Frequency_WH_InvalidCheckInDateConditionList" });
+    if (from is not null && to is not null && from > to)
+        return Results.BadRequest(new { error = "Thời gian xem báo cáo không hợp lệ (from > to).", code = "ErrCarSv.Rpt_Vehicle_Service_Frequency_WH_InvalidCheckInDateConditionList" });
+
+    var toEff = to.HasValue && to.Value.TimeOfDay == TimeSpan.Zero ? to.Value.Date.AddDays(1).AddSeconds(-1) : to;
+    var minV = minVisits is > 0 ? minVisits.Value : 2;
+
+    var roQ = db.RepairOrders.Where(r => r.OrgId == t.OrgId && r.Status == "FNS"
+        && r.DealerCode != null && dealerList.Contains(r.DealerCode.ToUpper()) && r.CheckInDate.HasValue);
+    if (from is not null) roQ = roQ.Where(r => r.CheckInDate >= from);
+    if (toEff is not null) roQ = roQ.Where(r => r.CheckInDate <= toEff);
+    var ros = await roQ.ToListAsync();
+
+    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId)
+        .Select(m => new { m.ModelCode, m.ModelID, m.ModelName }).ToListAsync();
+
+    // #tbl_Ser_RO_PlateNo: inner join Ser_RO + Ser_Car (ưu tiên CarID, dự phòng FrameNo/PlateNo trong MiniHTC).
+    var joined = new List<(RepairOrder Ro, ServiceCar Car, string PlateNo)>();
+    foreach (var ro in ros)
+    {
+        ServiceCar? car = null;
+        if (!string.IsNullOrWhiteSpace(ro.CarID))
+            car = cars.FirstOrDefault(c => c.Id.ToString() == ro.CarID.Trim());
+        if (car is null && !string.IsNullOrWhiteSpace(ro.Vin))
+            car = cars.FirstOrDefault(c => string.Equals(c.FrameNo, ro.Vin.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (car is null && !string.IsNullOrWhiteSpace(ro.LicensePlate))
+            car = cars.FirstOrDefault(c => string.Equals(c.PlateNo, ro.LicensePlate.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (car is null) continue;
+        var plate = (car.PlateNo ?? "").Trim();
+        if (plate.Length == 0) continue;
+        joined.Add((ro, car, plate));
+    }
+
+    var totalRO = ros.Count;
+    var totalCar = joined.Select(x => x.PlateNo.ToUpperInvariant()).Distinct().Count();
+    var freqRate = totalCar > 0 ? Math.Round((double)totalRO / totalCar, 2) : 0.0;
+
+    // #tbl_Ser_RO_PlateNo_GroupBy: group by PlateNo having count >= 2, chọn top 1 ROID.
+    var groups = joined
+        .GroupBy(x => x.PlateNo.ToUpperInvariant())
+        .Where(g => g.Count() >= minV)
+        .Select(g => new { Key = g.Key, CheckInCount = g.Count(), First = g.First() })
+        .ToList();
+    var qualifiedPlates = new HashSet<string>(groups.Select(g => g.Key));
+
+    // K2: Rpt_Vehicle_Service_Frequency — order by sr.DealerCode asc.
+    var frequency = groups
+        .OrderBy(g => g.First.Ro.DealerCode, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(g => g.First.PlateNo, StringComparer.OrdinalIgnoreCase)
+        .Select(g => new
+        {
+            dealerCode = g.First.Ro.DealerCode,
+            plateNo = g.First.Car.PlateNo,
+            frameNo = g.First.Car.FrameNo,
+            cusName = g.First.Ro.CusName,
+            checkInCount = g.CheckInCount,
+        }).ToList();
+
+    // K3: Rpt_Vehicle_Service_FrequencyDtl — left join Ser_MST_Model.
+    var details = joined
+        .Where(x => qualifiedPlates.Contains(x.PlateNo.ToUpperInvariant()))
+        .Select(x =>
+        {
+            var mdl = models.FirstOrDefault(m =>
+                (!string.IsNullOrWhiteSpace(x.Car.ModelCode) && (string.Equals(m.ModelCode, x.Car.ModelCode, StringComparison.OrdinalIgnoreCase) || string.Equals(m.ModelID, x.Car.ModelCode, StringComparison.OrdinalIgnoreCase)))
+                || (!string.IsNullOrWhiteSpace(x.Ro.ModelID) && (string.Equals(m.ModelID, x.Ro.ModelID, StringComparison.OrdinalIgnoreCase) || string.Equals(m.ModelCode, x.Ro.ModelID, StringComparison.OrdinalIgnoreCase))));
+            return new
+            {
+                dealerCode = x.Ro.DealerCode,
+                roNo = "BG-" + x.Ro.RONo,
+                cusName = x.Ro.CusName,
+                plateNo = x.Car.PlateNo,
+                frameNo = x.Car.FrameNo,
+                modelName = mdl?.ModelName,
+                km = x.Ro.Km,
+                creator = x.Ro.Creator,
+                checkInDate = x.Ro.CheckInDate,
+                actualDeliveryDate = x.Ro.ActualDeliveryDate,
+                cusRequest = x.Ro.CusRequest,
+            };
+        }).ToList();
+
+    return Results.Ok(new
+    {
+        summary = new { totalRO, totalCar, serviceFrequencyRate = freqRate },
+        frequencyCount = frequency.Count,
+        frequency,
+        detailCount = details.Count,
+        details,
+        dealers = dealerList,
+        from,
+        to = toEff,
+        minVisits = minV,
+        sourceMethod = "Rpt_Vehicle_Service_Frequency_WH (BizCarSv.Service.Report.cs:6852-7084)",
+    });
+}).RequireAuthorization();
+
 // ===== 🔴🔴 #997 `Rpt_Correct_Repair_Rate`/`_WH` (LIVE, `BizCarSv.Service.Report.cs:6440/6643`) — TỶ LỆ SỬA ĐÚNG NGAY LẦN ĐẦU =====
 // ĐÃ nhắc tên ở ghi chú #376 (cùng khối với `Rpt_Vehicle_Service_Frequency`) NHƯNG CHƯA TỪNG CÓ ENDPOINT —
 // #376 chỉ port `Rpt_Vehicle_Service_Frequency` (đo TẦN SUẤT ra xưởng), một chỉ số HOÀN TOÀN KHÁC với
@@ -34819,6 +34931,115 @@ app.MapPost("/api/warrantyclaims/approve-auto", async (WarrantyClaimAutoDto dto,
             + "giữa chừng, kể cả các đại lý đã đẩy xong.",
         filterInjectionNote = "Nguồn gom bằng string.Format(\"DealerCode = '{0}'\") — mã đại lý có dấu nháy sẽ hỏng bộ lọc.",
         dealerPushPending = true,
+    });
+}).RequireAuthorization();
+
+// ===== Wave 2 — `Ser_ROWarrantyReport_HTCApproved_ForDealerAuto` (LIVE, `BizCarSv.WarrantyReport.cs:9325-9665`, WS `WSCarSv.asmx.cs:18532`, callers: `WarrantyReport.cs:8896` + `SerROWarrantyReportSerivce.cs:1159`) =====
+// Đầu nhận phía đại lý cho luồng duyệt lô tự động từ HTC:
+//   · Bảng đầu vào rỗng ⇒ `ErrCarSv.Ser_ROWarrantyReport_HTCApproved_ForDealerAutoTableNotBlank`
+//   · Dòng có ROWID <= 0 ⇒ `ErrCarSv.Ser_ROWarrantyReport_HTCApproved_ForDealerAuto_InvalidROWID`
+//   · Lặp từng dòng (try/catch bỏ qua dòng lỗi, duyệt tiếp — nguồn :9417):
+//     cập nhật `Ser_ROWarrantyReport` + `Ser_ROWarrantyReportServiceItems` + `Ser_ROWarrantyReportPartItems`
+//     sang `WarrantyStatus = 'ACCE'`, `ApprovedDate = yyyy-MM-dd` (ngày server, cắt giờ), `ApprovedBy`/`LogLU*`;
+//     nếu dòng công việc có `BulletinID` thì cập nhật `Btl_Bulletin_VIN` sang `Status = 'F'`.
+app.MapPost("/api/warrantyclaims/approve-dealer-auto", async (
+    WarrantyDealerAutoDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
+{
+    var rows = dto.Claims ?? new List<WarrantyDealerAutoItemDto>();
+    if (rows.Count == 0)
+        return Results.BadRequest(new { error = "Bảng hồ sơ đầu vào rỗng.", code = "ErrCarSv.Ser_ROWarrantyReport_HTCApproved_ForDealerAutoTableNotBlank" });
+    foreach (var r in rows)
+    {
+        if (r.RowId <= 0)
+            return Results.BadRequest(new { error = "ROWID không hợp lệ.", code = "ErrCarSv.Ser_ROWarrantyReport_HTCApproved_ForDealerAuto_InvalidROWID", rowId = r.RowId });
+    }
+
+    var who = !string.IsNullOrWhiteSpace(dto.PartnerUserCode)
+        ? dto.PartnerUserCode!.Trim()
+        : (user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system");
+    var now = DateTime.Now;
+    var apprDate = DateTime.Today;   // nguồn: objApprovedDate = dtimeSys.ToString("yyyy-MM-dd")
+
+    var approved = new List<object>();
+    var skipped = new List<object>();
+
+    foreach (var r in rows)
+    {
+        var c = await db.ServiceWarrantyClaims.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == r.RowId);
+        if (c is null)
+        {
+            skipped.Add(new { rowId = r.RowId, error = "Ser_WarrantyReport_NotFound" });
+            continue;
+        }
+
+        c.WarrantyStatus = "ACCE";
+        c.ApprovedDate = apprDate;
+        c.ApprovedBy = who;
+        c.LogLUDateTime = now;
+        c.LogLUBy = who;
+        c.UpdatedAt = now;
+
+        var svcs = await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == c.Id).ToListAsync();
+        foreach (var sv in svcs)
+        {
+            sv.WarrantyStatus = "ACCE";
+            sv.ApprovedDate = apprDate;
+            sv.ApprovedBy = who;
+            sv.LogLUDateTime = now;
+            sv.LogLUBy = who;
+        }
+
+        var bltUpdated = 0;
+        var bltIds = svcs.Where(x => x.BulletinID.HasValue && x.BulletinID.Value > 0)
+            .Select(x => x.BulletinID!.Value).Distinct().ToList();
+        if (bltIds.Count > 0)
+        {
+            var ro = !string.IsNullOrWhiteSpace(c.RONo)
+                ? await db.RepairOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RONo == c.RONo)
+                : null;
+            var frameNo = (ro?.Vin ?? c.Vin ?? "").Trim().ToUpperInvariant();
+            var dealerCode = ro?.DealerCode ?? c.DealerCode;
+            var blts = await db.Bulletins.Where(x => x.OrgId == t.OrgId && bltIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.BulletinNo }).ToListAsync();
+            foreach (var bid in bltIds)
+            {
+                var bno = blts.FirstOrDefault(x => x.Id == bid)?.BulletinNo;
+                if (bno is null || frameNo.Length == 0) continue;
+                var bv = await db.BulletinVins.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.BulletinNo == bno && x.VinNo == frameNo);
+                if (bv is null) continue;
+                bv.Status = "F";
+                if (!string.IsNullOrWhiteSpace(dealerCode)) bv.DealerCode = dealerCode;
+                bv.LogLUDateTime = now;
+                bv.LogLUBy = who;
+                bltUpdated++;
+            }
+        }
+
+        var parts = await db.WarrantyClaimPartItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == c.Id).ToListAsync();
+        foreach (var pt in parts)
+        {
+            pt.WarrantyStatus = "ACCE";
+            pt.ApprovedDate = apprDate;
+            pt.ApprovedBy = who;
+            pt.LogLUDateTime = now;
+            pt.LogLUBy = who;
+            pt.UpdatedAt = now;
+        }
+
+        approved.Add(new { rowId = c.Id, c.ROWNo, c.WarrantyStatus, serviceItemsUpdated = svcs.Count, partItemsUpdated = parts.Count, bulletinVinsUpdated = bltUpdated });
+    }
+
+    await db.SaveChangesAsync();
+    return Results.Ok(new
+    {
+        approvedDate = apprDate,
+        approvedBy = who,
+        approvedCount = approved.Count,
+        skippedCount = skipped.Count,
+        approved,
+        skipped,
+        sourceMethod = "Ser_ROWarrantyReport_HTCApproved_ForDealerAuto (BizCarSv.WarrantyReport.cs:9325-9665)",
+        sourceQuirkNote = "Nguồn truy vấn `top 1 *` khi cập nhật ServiceItems/PartItems (:9458/:9570) và dùng `try/catch` nuốt lỗi từng dòng (:9417); port cập nhật đủ mọi dòng con và báo rõ danh sách skipped.",
     });
 }).RequireAuthorization();
 
@@ -47572,6 +47793,38 @@ app.MapPost("/api/sessions/update", async (AppSessionUpdateDto dto, AppDbContext
     s.DateTimeLastAccess = dto.DateTimeLastAccess ?? DateTime.Now;
     await db.SaveChangesAsync();
     return Results.Ok(new { updated = true, sessionId = sid, s.DateTimeLastAccess });
+}).RequireAuthorization();
+
+// ===== Wave 2 — `SysSessionCleanSessionExpired` (LIVE, `HTCWSCarSv/WSCarSv.asmx.cs:1389-1445`, `WSHTC.asmx.cs:2783-2839`, WinForm `FrmMngSession.cs:84` → `AuthService.cs:194-213`, core `TERP.Utils/Utils.cs:1044-1058`) =====
+// Khác `/api/sessions/kill-expired` cũ (mặc định 30 phút, không kiểm mật khẩu phiên hệ thống):
+// nguồn kiểm `strSysSessionPassword == _strConfig_SysSessionPassword` (sai ⇒ `ErrHTC.CommonSessionInvalidSysSessionPassword`)
+// rồi dọn các phiên hết hạn theo `_strConfig_SessionTimeoutMilliseconds` = 15000000 ms = 250 phút (khớp `#1515`).
+app.MapPost("/api/sessions/clean-expired", async (SysSessionCleanDto dto, AppDbContext db, ITenantContext t) =>
+{
+    var cfg = await db.Configs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.ConfigKey == "_strConfig_SysSessionPassword");
+    var expectedPwd = !string.IsNullOrWhiteSpace(cfg?.ConfigValue)
+        ? cfg!.ConfigValue
+        : (Environment.GetEnvironmentVariable("SYS_SESSION_PASSWORD") ?? "htc-session-admin");
+    if (string.IsNullOrWhiteSpace(dto.SysSessionPassword)
+        || !string.Equals(dto.SysSessionPassword, expectedPwd, StringComparison.Ordinal))
+        return Results.BadRequest(new { error = "Mật khẩu phiên hệ thống không hợp lệ.", code = "ErrHTC.CommonSessionInvalidSysSessionPassword" });
+
+    var mins = dto.ExpireMinutes.GetValueOrDefault(250);   // nguồn: 15000000 ms = 250 phút
+    if (mins <= 0) return Results.BadRequest(new { error = "expireMinutes phải lớn hơn 0." });
+    var now = DateTime.Now;
+    var cutoff = now.AddMinutes(-mins);
+    var expired = await db.AppSessions.Where(x => x.OrgId == t.OrgId && x.DateTimeLastAccess < cutoff).ToListAsync();
+    db.AppSessions.RemoveRange(expired);
+    await db.SaveChangesAsync();
+    var remaining = await db.AppSessions.CountAsync(x => x.OrgId == t.OrgId);
+    return Results.Ok(new
+    {
+        cleaned = expired.Count,
+        remaining,
+        expireMinutes = mins,
+        cutoff,
+        sourceMethod = "SysSessionCleanSessionExpired (WSCarSv.asmx.cs:1389-1445; FrmMngSession.cs:84)",
+    });
 }).RequireAuthorization();
 
 // ===== Đề nghị cân bằng kho (StoCBReq — port 1:1 FrmMngCBReq, TCMotor/Sales/Purchase) =====
@@ -129679,6 +129932,7 @@ record StoRearCBDto(string? Remark, List<StoRearCBCarDto>? Cars);
 record StoRearCBCarDto(string? VIN, string? SpecCode, string? EngineNo, string? ColorCode, string? StorageCodeFrom, string? StorageCodeTo, DateTime? ExpectedStartDate, DateTime? ExpectedEndDate, string? CBReqNo, string? TenLoaiThung, string? Remark);
 record AppSessionDto(string? UserCode, string? LanguageCode, string? PartnerCode, string? PartnerUserCode, string? OtherInfo);
 record AppSessionUpdateDto(string? SessionIdUpdate, DateTime? DateTimeLastAccess);   // #1515 SysSessionUpdate
+record SysSessionCleanDto(string? SysSessionPassword, int? ExpireMinutes = null);   // Wave 2 SysSessionCleanSessionExpired
 record StoCBReqDto(string? Remark, List<StoCBReqCarDto>? Cars);
 record StoCBReqCarDto(string? VIN, string? ModelCode, string? SpecCode, string? EngineNo, string? StorageCodeFrom = null, string? StorageCodeTo = null, string? LoaiThung = null, string? TypeCB = null, string? Remark = null);
 record InvCarWarrantyDto(string? VIN, string? PlateNo, string? ModelCode, string? SpecCode, string? DealerCode, string? DealerCodeBuyer, DateTime? ReceiveDate, DateTime? StoreDateExpired, DateTime? DeliveryDate, DateTime? WarrantyDate, DateTime? HTCVDateExpired, DateTime? DealerDateExpired,
@@ -129816,6 +130070,8 @@ record WarrantyHmcSyncDto(string? ToStatus, string? ClmRcptNo, string? ClmNoSrl 
 // #397: dau vao duyet HANG LOAT (nguon: ..._HTCApproved_ForAuto, nhan MOT bang ho so).
 record WarrantyAutoItemDto(long ClaimId);
 record WarrantyClaimAutoDto(List<WarrantyAutoItemDto>? Claims, DateTime? ApprovedDate, string? Note);
+record WarrantyDealerAutoItemDto(long RowId, string? RoId = null);   // Wave 2 Ser_ROWarrantyReport_HTCApproved_ForDealerAuto
+record WarrantyDealerAutoDto(List<WarrantyDealerAutoItemDto>? Claims, string? PartnerUserCode = null);
 // #396 §12: ApprovedDate/ApprovedBy — moc duyet lan xuong dong cong + dong phu tung.
 record WarrantyClaimActionDto(string Action, string? Note, DateTime? ApprovedDate = null, string? WarrantyStatus = null, string? DealerCode = null,
     string? CusRequest = null, string? CarStatus = null, string? NaturalCode = null, string? CauseCode = null, string? Creator = null, string? ApprovedBy = null);   // #414 tham số HTCApproved/UpdateStatus
