@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo bảo hành (Đại lý)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--info:#0891b2;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:12px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  label.req::after{content:" *";color:var(--bad);font-weight:700}
+  input,button,select,textarea{font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box}
+  input,select,textarea{width:100%}
+  button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  button.warn{background:var(--warn);color:#fff;border-color:var(--warn)}
+  button.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.75;font-size:11px;text-transform:uppercase;background:var(--bg-soft)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<h1>Báo cáo bảo hành — Đại lý <span class="muted">(port 1:1 FrmWarrantyReport.cs — Ser_ROWarrantyReport)</span></h1>
+<p class="muted">Nguồn LIVE: TERP.BizCarSv/BizCarSv.WarrantyReport.cs (Ser_ROWarrantyReport_Create_V2 / Update_V2 / ItemStatus_Update_V2 / Approve_Check / Delete / Get). Đầy đủ 99 cột: Đầu phiếu + Khách hàng + Xe + Công lao động (CVC/CVPSN + Bản tin) + Phụ tùng (PTC/PTTT/VTP + TST) + Lịch sử trạng thái.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Tra cứu danh sách BCBH</h3>
+  <div class="row">
+    <div style="width:130px"><label>Mã đại lý (=)</label><input id="qDealer"></div>
+    <div style="width:150px"><label>Trạng thái (=)</label>
+      <select id="qStatus"><option value="">Tất cả</option><option value="PEND">Chưa gửi (PEND)</option><option value="SENT">Chờ xem xét (SENT)</option><option value="CONF">Chờ duyệt (CONF)</option><option value="ACCE">Chấp thuận B.H (ACCE)</option><option value="REVERT">HTC Hoàn trả (REVERT)</option><option value="REJ">Không duyệt (REJ)</option></select>
+    </div>
+    <div style="width:160px"><label>Số khung FrameNo (LIKE)</label><input id="qFrame"></div>
+    <div style="width:130px"><label>Biển số PlateNo (LIKE)</label><input id="qPlate"></div>
+    <div style="width:130px"><label>Loại BCBH (=)</label><input id="qType" placeholder="SB/XM/PT/BT/TC"></div>
+    <button class="primary" onclick="loadList()">Tìm kiếm</button>
+    <button onclick="resetForm()">+ Tạo mới BCBH</button>
+    <span id="listMsg" class="msg"></span>
+  </div>
+  <div class="wrap" style="margin-top:8px;max-height:220px">
+    <table>
+      <thead><tr><th>ROWID</th><th>Số BCBH</th><th>Số RO</th><th>Đại lý</th><th>VIN (FrameNo)</th><th>Biển số</th><th>Loại BH</th><th class="num">Tiền CV</th><th class="num">Tiền PT</th><th class="num">Tổng sau thuế</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+      <tbody id="listRows"><tr><td colspan="12" class="muted">Nhấn "Tìm kiếm" để tải danh sách.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Thông tin Báo cáo Bảo hành <span id="lblMode" class="pill">Tạo mới</span></h3>
+  <input type="hidden" id="fROWID">
+  <div class="grid3">
+    <div><label>Số báo cáo BH (ROWNo)</label><input id="fROWNo" placeholder="Tự gán = RONo"></div>
+    <div><label>Số lệnh SC (RONo / ROID)</label><input id="fRONo" placeholder="VD: RO20260001"></div>
+    <div><label>Mã đại lý (DealerCode)</label><input id="fDealer" value="DL001"></div>
+    <div><label>Người tạo (User_Name)</label><input id="fCreatedBy" readonly></div>
+    <div><label class="req">SĐT người tạo (UserPhone)</label><input id="fUserPhone" placeholder="Bắt buộc khi gửi HTC"></div>
+    <div><label>Trạng thái (WarrantyStatusText)</label><input id="fStatusText" readonly value="Chưa gửi"></div>
+    <div><label>Khách hàng (CusName)</label><input id="fCusName"></div>
+    <div><label>Địa chỉ (CusAddress)</label><input id="fCusAddress"></div>
+    <div><label>Điện thoại KH (CusTel / CusMobile)</label><input id="fCusTel"></div>
+    <div><label>Số khung (FrameNo)</label><input id="fFrameNo"></div>
+    <div><label>Biển số (PlateNo)</label><input id="fPlateNo"></div>
+    <div><label>Số Km</label><input id="fKm"></div>
+    <div><label>Mã ắc quy (BatteryNo)</label><input id="fBatteryNo"></div>
+    <div><label>Mã đài AVN (SerialNo)</label><input id="fSerialNo"></div>
+    <div><label>Ngày ĐK bảo hành (WarrantyRegistrationDate)</label><input id="fWarrantyRegDate" type="date"></div>
+    <div><label>Ngày hết hạn BH (WarrantyExpiresDate)</label><input id="fWarrantyExpDate" type="date"></div>
+    <div><label>Ngày KH xác nhận BH (CusConfirmedWarrantyDate)</label><input id="fCusConfDate" type="date" readonly></div>
+    <div><label class="req">Ngày xảy ra (StartDate)</label><input id="fStartDate" type="date"></div>
+    <div><label class="req">Ngày sửa xong (FinishedDate)</label><input id="fFinishedDate" type="date"></div>
+    <div><label class="req">Loại BCBH (ROWTypeCode)</label><select id="fTypeCode" onchange="onTypeCodeChange()"><option value="">-- Chọn --</option></select></div>
+    <div><label class="req">Chi tiết loại BH (ROWTypeDtlCode)</label><select id="fTypeDtlCode"><option value="">-- Chọn --</option></select></div>
+    <div><label class="req">Mã lỗi phàn nàn PN (ErrorCodePN)</label><select id="fErrPN"><option value="">-- Chọn --</option></select></div>
+    <div><label class="req">Mã lỗi chẩn đoán CD (ErrorCodeCD)</label><select id="fErrCD"><option value="">-- Chọn --</option></select></div>
+    <div><label>Phụ tùng lỗi TST (PartCodeError)</label>
+      <div style="display:flex;gap:4px"><input id="fPartCodeErr" placeholder="Nhập mã PT TST"><button type="button" onclick="lookupPartError()">Tra TST</button></div>
+    </div>
+    <div><label>Tên phụ tùng lỗi (PartNameError)</label><input id="fPartNameErr" readonly></div>
+    <div><label>Sẵn sàng gửi (FlagReadySend)</label>
+      <select id="fFlagReady"><option value="0">0 — Chưa sẵn sàng</option><option value="1">1 — Sẵn sàng gửi</option></select>
+    </div>
+    <div><label>Ghi chú (Note)</label><input id="fNote"></div>
+  </div>
+  <div class="grid3" style="margin-top:8px">
+    <div><label class="req">Triệu chứng lỗi (CusRequest)</label><textarea id="fCusRequest" rows="2" placeholder="Triệu chứng lỗi là gì, xảy ra khi nào, tần suất,..."></textarea></div>
+    <div><label class="req">Kết quả chẩn đoán (CarStatus)</label><textarea id="fCarStatus" rows="2" placeholder="Kiểm tra như thế nào, lỗi như thế nào, phụ tùng nào lỗi,..."></textarea></div>
+    <div>
+      <label>Tổng tiền sau thuế (Công / Phụ tùng / Tổng cộng)</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+        <input id="tSvc" readonly title="Tiền công sau thuế">
+        <input id="tPart" readonly title="Tiền PT sau thuế">
+        <input id="tAll" readonly title="Tổng tiền sau thuế" style="font-weight:700">
+      </div>
+    </div>
+  </div>
+
+  <h3>1. Công lao động (Ser_ROWarrantyReportServiceItems) <button type="button" onclick="addServiceRow('CVC','0')">+ Thêm CV</button> <button type="button" onclick="addServiceRow('CVPSN','1')">+ Thêm CV phát sinh ngoài</button></h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Mã CV (SerCode)</th><th>Tên CV (SerName)</th><th>Loại CV (ROWSerType)</th><th>Giờ ĐM (StdManHour)</th><th>Giờ TT (ActManHour)</th><th>Hệ số (Factor)</th><th>Đơn giá (Price)</th><th>Thuế % (VAT)</th><th class="num">Thành tiền</th><th>Bản tin (BulletinID)</th><th>FlagAdd</th><th>Ghi chú</th><th></th></tr></thead>
+      <tbody id="svcBody"></tbody>
+    </table>
+  </div>
+
+  <h3>2. Phụ tùng (Ser_ROWarrantyReportPartItems) <button type="button" onclick="addPartRow('PTC','0')">+ Thêm PT</button> <button type="button" onclick="addPartRow('VTP','1')">+ Thêm VT phụ</button></h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Mã PT (PartCode)</th><th>Tên PT (VieName)</th><th>ĐVT</th><th>Loại PT (ROWPartType)</th><th>Nguồn (PartOrderType)</th><th>SL cần (Need)</th><th>Hệ số</th><th>Đơn giá</th><th>Thuế %</th><th class="num">Thành tiền</th><th>PT chính</th><th>FlagAdd</th><th>Ghi chú</th><th></th></tr></thead>
+      <tbody id="partBody"></tbody>
+    </table>
+  </div>
+
+  <h3>3. Lịch sử trạng thái (Ser_ROWarrantyReportTransaction)</h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Ngày gửi (CreatedDate)</th><th>Người tạo (Creator)</th><th>Trạng thái (CurrentStatus)</th><th>Ghi chú (Note)</th></tr></thead>
+      <tbody id="logBody"><tr><td colspan="5" class="muted">Chưa có lịch sử.</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="row" style="margin-top:12px">
+    <button id="btnSaveWR" class="primary" onclick="saveReport()">Tạo / Lưu BCBH</button>
+    <button id="btnCheck" class="warn" onclick="checkReport()">Kiểm tra BCBH</button>
+    <button id="btnSend" class="ok" onclick="sendReport(false)">Gửi HTC</button>
+    <button id="btnSendNew" onclick="sendReport(true)">Gửi BCBH xe mới</button>
+    <button id="btnDel" class="bad" onclick="deleteReport()">Xóa BCBH</button>
+    <span id="formMsg" class="msg"></span>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let LOOKUPS = {warrantyTypes:[], errorCodesPN:[], errorCodesCD:[], bulletins:[], extraWorks:[], extraParts:[], blockedDealers:[]};
+let SVC_ROWS = [];
+let PART_ROWS = [];
+let LIST = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const fmtNum = n => Math.round(+n || 0).toLocaleString("vi-VN");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) return TOKEN;
+    }
+  } catch (e) {}
+  try {
+    const r = await fetch("https://minisso.onrender.com/oauth/token", {
+      method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+    });
+    if (r.ok) TOKEN = (await r.json()).access_token;
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(id, t, err) { const el = F(id); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/mod/reports/warranty/lookups", {headers: H()});
+  if (!r.ok) return;
+  LOOKUPS = await r.json();
+  const distinctTypes = [];
+  const seen = new Set();
+  (LOOKUPS.warrantyTypes || []).forEach(w => {
+    if (!seen.has(w.rowTypeCode)) { seen.add(w.rowTypeCode); distinctTypes.push(w); }
+  });
+  F("fTypeCode").innerHTML = '<option value="">-- Chọn --</option>' + distinctTypes.map(w => `<option value="${esc(w.rowTypeCode)}">${esc(w.rowTypeCode)} — ${esc(w.rowTypeName)}</option>`).join("");
+  F("fErrPN").innerHTML = '<option value="">-- Chọn --</option>' + (LOOKUPS.errorCodesPN || []).map(e => `<option value="${esc(e.errorCode)}">${esc(e.errorCode)} — ${esc(e.errorName)}</option>`).join("");
+  F("fErrCD").innerHTML = '<option value="">-- Chọn --</option>' + (LOOKUPS.errorCodesCD || []).map(e => `<option value="${esc(e.errorCode)}">${esc(e.errorCode)} — ${esc(e.errorName)}</option>`).join("");
+}
+
+function onTypeCodeChange(selectedDtl) {
+  const tc = F("fTypeCode").value;
+  const dtls = (LOOKUPS.warrantyTypes || []).filter(w => w.rowTypeCode === tc);
+  F("fTypeDtlCode").innerHTML = '<option value="">-- Chọn --</option>' + dtls.map(w => `<option value="${esc(w.rowTypeDtlCode)}">${esc(w.rowTypeDtlCode)} — ${esc(w.rowTypeDtlName)}</option>`).join("");
+  if (selectedDtl) F("fTypeDtlCode").value = selectedDtl;
+}
+
+function recalcTotals() {
+  const sumS = SVC_ROWS.reduce((acc, s) => {
+    const f = +s.factor || 1, p = +s.price || 0, v = +s.vat || 0;
+    return acc + (v === 0 ? f * p : f * p * (1 + v / 100));
+  }, 0);
+  const sumP = PART_ROWS.reduce((acc, p) => {
+    const f = +p.factor || 1, pr = +p.price || 0, q = +p.need || 0, v = +p.vat || 0;
+    return acc + (v === 0 ? f * pr * q : f * pr * q * (1 + v / 100));
+  }, 0);
+  F("tSvc").value = fmtNum(sumS);
+  F("tPart").value = fmtNum(sumP);
+  F("tAll").value = fmtNum(sumS + sumP);
+}
+
+function renderServices() {
+  if (!SVC_ROWS.length) { F("svcBody").innerHTML = '<tr><td colspan="13" class="muted">Chưa có dòng công việc.</td></tr>'; recalcTotals(); return; }
+  const bltOpts = '<option value="0">--</option>' + (LOOKUPS.bulletins || []).map(b => `<option value="${b.bulletinID}">${esc(b.bulletinNo)}</option>`).join("");
+  F("svcBody").innerHTML = SVC_ROWS.map((s, i) => {
+    const amt = (+s.vat || 0) === 0 ? (+s.factor || 1) * (+s.price || 0) : (+s.factor || 1) * (+s.price || 0) * (1 + (+s.vat || 0) / 100);
+    return `<tr>
+      <td><input value="${esc(s.serCode)}" onchange="SVC_ROWS[${i}].serCode=this.value"></td>
+      <td><input value="${esc(s.serName)}" onchange="SVC_ROWS[${i}].serName=this.value"></td>
+      <td><select onchange="SVC_ROWS[${i}].rowSerType=this.value"><option value="CVC" ${s.rowSerType==="CVC"?"selected":""}>CV chính (CVC)</option><option value="CVPSN" ${s.rowSerType==="CVPSN"?"selected":""}>CV phát sinh (CVPSN)</option></select></td>
+      <td><input type="number" step="0.1" value="${s.stdManHour||0}" onchange="SVC_ROWS[${i}].stdManHour=+this.value"></td>
+      <td><input type="number" step="0.1" value="${s.actManHour||0}" onchange="SVC_ROWS[${i}].actManHour=+this.value"></td>
+      <td><input type="number" step="0.1" value="${s.factor||1}" onchange="SVC_ROWS[${i}].factor=+this.value;renderServices()"></td>
+      <td><input type="number" value="${s.price||0}" onchange="SVC_ROWS[${i}].price=+this.value;renderServices()"></td>
+      <td><input type="number" value="${s.vat||0}" onchange="SVC_ROWS[${i}].vat=+this.value;renderServices()"></td>
+      <td class="num">${fmtNum(amt)}</td>
+      <td><select onchange="SVC_ROWS[${i}].bulletinID=+this.value">${bltOpts}</select></td>
+      <td>${esc(s.flagAdd || "0")}</td>
+      <td><input value="${esc(s.note)}" onchange="SVC_ROWS[${i}].note=this.value"></td>
+      <td><button type="button" onclick="SVC_ROWS.splice(${i},1);renderServices()">×</button></td>
+    </tr>`;
+  }).join("");
+  recalcTotals();
+}
+
+function renderParts() {
+  if (!PART_ROWS.length) { F("partBody").innerHTML = '<tr><td colspan="14" class="muted">Chưa có dòng phụ tùng.</td></tr>'; recalcTotals(); return; }
+  F("partBody").innerHTML = PART_ROWS.map((p, i) => {
+    const amt = (+p.vat || 0) === 0 ? (+p.factor || 1) * (+p.price || 0) * (+p.need || 1) : (+p.factor || 1) * (+p.price || 0) * (+p.need || 1) * (1 + (+p.vat || 0) / 100);
+    return `<tr>
+      <td><input value="${esc(p.partCode)}" onchange="PART_ROWS[${i}].partCode=this.value"></td>
+      <td><input value="${esc(p.vieName)}" onchange="PART_ROWS[${i}].vieName=this.value"></td>
+      <td><input value="${esc(p.unit||"Cái")}" style="width:60px" onchange="PART_ROWS[${i}].unit=this.value"></td>
+      <td><select onchange="PART_ROWS[${i}].rowPartType=this.value"><option value="PTC" ${p.rowPartType==="PTC"?"selected":""}>PT chính (PTC)</option><option value="PTTT" ${p.rowPartType==="PTTT"?"selected":""}>PT thay thế (PTTT)</option><option value="VTP" ${p.rowPartType==="VTP"?"selected":""}>VT phụ (VTP)</option></select></td>
+      <td><select onchange="PART_ROWS[${i}].partOrderType=this.value"><option value="TST" ${p.partOrderType==="TST"?"selected":""}>TST</option><option value="OTHER" ${p.partOrderType==="OTHER"?"selected":""}>OTHER</option></select></td>
+      <td><input type="number" step="0.1" value="${p.need||1}" onchange="PART_ROWS[${i}].need=+this.value;renderParts()"></td>
+      <td><input type="number" step="0.1" value="${p.factor||1}" onchange="PART_ROWS[${i}].factor=+this.value;renderParts()"></td>
+      <td><input type="number" value="${p.price||0}" onchange="PART_ROWS[${i}].price=+this.value;renderParts()"></td>
+      <td><input type="number" value="${p.vat||0}" onchange="PART_ROWS[${i}].vat=+this.value;renderParts()"></td>
+      <td class="num">${fmtNum(amt)}</td>
+      <td>${p.rowPartType==="PTC" ? "1" : "0"}</td>
+      <td>${esc(p.flagAdd || "0")}</td>
+      <td><input value="${esc(p.note)}" onchange="PART_ROWS[${i}].note=this.value"></td>
+      <td><button type="button" onclick="PART_ROWS.splice(${i},1);renderParts()">×</button></td>
+    </tr>`;
+  }).join("");
+  recalcTotals();
+}
+
+function addServiceRow(rowSerType, flagAdd) {
+  SVC_ROWS.push({serID:"", serCode:"", serName:"", stdManHour:1, actManHour:1, factor:1, price:0, vat:10, rowSerType, bulletinID:0, flagAdd, note:""});
+  renderServices();
+}
+function addPartRow(rowPartType, flagAdd) {
+  PART_ROWS.push({partID:"", partCode:"", vieName:"", unit:"Cái", need:1, factor:1, price:0, vat:10, rowPartType, partOrderType:"TST", flagAdd, note:""});
+  renderParts();
+}
+
+async function lookupPartError() {
+  await getToken();
+  const code = F("fPartCodeErr").value.trim();
+  const r = await fetch("/api/mod/reports/warranty/part-error-lookup?partCode=" + encodeURIComponent(code), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg("formMsg", d.message || d.error, true); F("fPartNameErr").value = ""; return; }
+  F("fPartCodeErr").value = d.partCodeError || code;
+  F("fPartNameErr").value = d.partNameError || "";
+  setMsg("formMsg", "Hợp lệ — phụ tùng thuộc danh mục TST.", false);
+}
+
+async function loadList() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+  if (F("qStatus").value) p.set("status", F("qStatus").value);
+  if (F("qFrame").value.trim()) p.set("frameNo", F("qFrame").value.trim());
+  if (F("qPlate").value.trim()) p.set("plateNo", F("qPlate").value.trim());
+  if (F("qType").value.trim()) p.set("rowTypeCode", F("qType").value.trim());
+  const r = await fetch("/api/mod/reports/warranty?" + p.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg("listMsg", d.message || d.error || "Lỗi tải danh sách", true); return; }
+  LIST = d.items || [];
+  setMsg("listMsg", `Tìm thấy ${LIST.length} BCBH.`, false);
+  F("listRows").innerHTML = LIST.length ? LIST.map((x, i) => `
+    <tr>
+      <td>${x.rowID}</td><td><b>${esc(x.rowNo)}</b></td><td>${esc(x.roNoDisplay)}</td><td>${esc(x.dealerCode)}</td>
+      <td>${esc(x.frameNo)}</td><td>${esc(x.plateNo)}</td><td>${esc(x.rowTypeCode)}-${esc(x.rowTypeDtlCode)}</td>
+      <td class="num">${fmtNum(x.amountAfterVATService)}</td><td class="num">${fmtNum(x.amountAfterVATPart)}</td>
+      <td class="num"><b>${fmtNum(x.totalAmountAfterVAT)}</b></td>
+      <td><span class="pill">${esc(x.warrantyStatusText || x.warrantyStatus)}</span></td>
+      <td><button type="button" onclick="openClaim(${i})">Mở</button></td>
+    </tr>`).join("") : '<tr><td colspan="12" class="muted">Không có BCBH nào.</td></tr>';
+}
+
+function openClaim(idx) {
+  const x = LIST[idx];
+  if (!x) return;
+  F("fROWID").value = x.rowID;
+  F("lblMode").textContent = "Đang sửa #" + x.rowID;
+  F("fROWNo").value = x.rowNo || "";
+  F("fRONo").value = x.roNo || "";
+  F("fDealer").value = x.dealerCode || "";
+  F("fCreatedBy").value = x.user_Name || x.createdBy || "";
+  F("fUserPhone").value = x.userPhone || "";
+  F("fStatusText").value = x.warrantyStatusText || x.warrantyStatus || "";
+  F("fCusName").value = x.cusName || "";
+  F("fCusAddress").value = x.cusAddress || "";
+  F("fCusTel").value = x.phoneDisplay || x.cusTel || "";
+  F("fFrameNo").value = x.frameNo || "";
+  F("fPlateNo").value = x.plateNo || "";
+  F("fKm").value = x.km || "";
+  F("fBatteryNo").value = x.batteryNo || "";
+  F("fSerialNo").value = x.serialNo || "";
+  F("fWarrantyRegDate").value = x.warrantyRegistrationDate || "";
+  F("fWarrantyExpDate").value = x.warrantyExpiresDate || "";
+  F("fCusConfDate").value = x.cusConfirmedWarrantyDate || "";
+  F("fStartDate").value = x.startDate || "";
+  F("fFinishedDate").value = x.finishedDate || "";
+  F("fTypeCode").value = x.rowTypeCode || "";
+  onTypeCodeChange(x.rowTypeDtlCode || "");
+  F("fErrPN").value = x.errorCodePN || "";
+  F("fErrCD").value = x.errorCodeCD || "";
+  F("fPartCodeErr").value = x.partCodeError || "";
+  F("fPartNameErr").value = x.partNameError || "";
+  F("fFlagReady").value = x.flagReadySend || "0";
+  F("fNote").value = x.note || "";
+  F("fCusRequest").value = x.cusRequest || "";
+  F("fCarStatus").value = x.carStatus || "";
+  SVC_ROWS = (x.serviceItems || []).map(s => Object.assign({}, s));
+  PART_ROWS = (x.partItems || []).map(p => Object.assign({}, p));
+  renderServices();
+  renderParts();
+  const logs = x.transactions || [];
+  F("logBody").innerHTML = logs.length ? logs.map(l => `<tr><td>${l.rowrTransactionID}</td><td>${esc((l.createdDate||"").replace("T"," ").slice(0,16))}</td><td>${esc(l.creator)}</td><td>${esc(l.currentStatusText||l.currentStatus)}</td><td>${esc(l.note)}</td></tr>`).join("") : '<tr><td colspan="5" class="muted">Chưa có lịch sử.</td></tr>';
+  const b = x.dealerButtons || {};
+  F("btnSaveWR").disabled = b.canSave === false;
+  F("btnSend").disabled = b.canSend === false;
+  F("btnSendNew").disabled = b.canSend === false;
+  F("btnCheck").disabled = b.canCheck === false;
+  F("btnDel").disabled = b.canDelete === false;
+}
+
+function resetForm() {
+  F("fROWID").value = "";
+  F("lblMode").textContent = "Tạo mới";
+  ["fROWNo","fRONo","fCusName","fCusAddress","fCusTel","fFrameNo","fPlateNo","fKm","fBatteryNo","fSerialNo","fWarrantyRegDate","fWarrantyExpDate","fCusConfDate","fStartDate","fFinishedDate","fPartCodeErr","fPartNameErr","fNote","fCusRequest","fCarStatus"].forEach(id => { F(id).value = ""; });
+  F("fStatusText").value = "Chưa gửi";
+  SVC_ROWS = []; PART_ROWS = [];
+  renderServices(); renderParts();
+  F("logBody").innerHTML = '<tr><td colspan="5" class="muted">Chưa có lịch sử.</td></tr>';
+  ["btnSaveWR","btnCheck","btnSend","btnSendNew","btnDel"].forEach(id => { F(id).disabled = false; });
+}
+
+async function saveReport() {
+  await getToken();
+  const body = {
+    ROWID: F("fROWID").value ? +F("fROWID").value : null,
+    ROWNo: F("fROWNo").value || null,
+    RONo: F("fRONo").value || null,
+    DealerCode: F("fDealer").value || null,
+    CusName: F("fCusName").value || null,
+    CusAddress: F("fCusAddress").value || null,
+    CusTel: F("fCusTel").value || null,
+    FrameNo: F("fFrameNo").value || null,
+    PlateNo: F("fPlateNo").value || null,
+    Km: F("fKm").value || null,
+    BatteryNo: F("fBatteryNo").value || null,
+    SerialNo: F("fSerialNo").value || null,
+    WarrantyRegistrationDate: F("fWarrantyRegDate").value || null,
+    WarrantyExpiresDate: F("fWarrantyExpDate").value || null,
+    StartDate: F("fStartDate").value || null,
+    FinishedDate: F("fFinishedDate").value || null,
+    ROWTypeCode: F("fTypeCode").value || null,
+    ROWTypeDtlCode: F("fTypeDtlCode").value || null,
+    ErrorCodePN: F("fErrPN").value || null,
+    ErrorCodeCD: F("fErrCD").value || null,
+    PartCodeError: F("fPartCodeErr").value || null,
+    FlagReadySend: F("fFlagReady").value || "0",
+    CusRequest: F("fCusRequest").value || null,
+    CarStatus: F("fCarStatus").value || null,
+    Note: F("fNote").value || null,
+    UserPhone: F("fUserPhone").value || null,
+    ServiceItems: SVC_ROWS,
+    PartItems: PART_ROWS
+  };
+  const r = await fetch("/api/mod/reports/warranty/save", {method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body)});
+  const d = await r.json();
+  if (!r.ok) { setMsg("formMsg", `Lỗi ${r.status}: ${d.message || d.error}`, true); return; }
+  F("fROWID").value = d.rowID;
+  F("fROWNo").value = d.rowNo;
+  F("lblMode").textContent = "Đang sửa #" + d.rowID;
+  setMsg("formMsg", d.message || "Đã lưu thành công!", false);
+  loadList();
+}
+
+async function sendReport(isNewCar) {
+  const id = F("fROWID").value;
+  if (!id) { setMsg("formMsg", "Hãy lưu BCBH trước khi gửi HTC.", true); return; }
+  await getToken();
+  const body = {
+    DealerCode: F("fDealer").value || null,
+    UserPhone: F("fUserPhone").value || null,
+    ROWTypeCode: F("fTypeCode").value || null,
+    ROWTypeDtlCode: F("fTypeDtlCode").value || null,
+    WarrantyRegistrationDate: F("fWarrantyRegDate").value || null,
+    StartDate: F("fStartDate").value || null,
+    FinishedDate: F("fFinishedDate").value || null,
+    CusRequest: F("fCusRequest").value || null,
+    CarStatus: F("fCarStatus").value || null,
+    ErrorCodePN: F("fErrPN").value || null,
+    ErrorCodeCD: F("fErrCD").value || null,
+    PartCodeError: F("fPartCodeErr").value || null,
+    Note: F("fNote").value || null,
+    IsNewCar: !!isNewCar
+  };
+  const r = await fetch(`/api/mod/reports/warranty/${id}/send`, {method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body)});
+  const d = await r.json();
+  if (!r.ok) { setMsg("formMsg", `Lỗi ${r.status}: ${d.message || d.error}`, true); return; }
+  setMsg("formMsg", d.message || "Đã gửi HTC!", false);
+  loadList();
+}
+
+async function checkReport() {
+  const id = F("fROWID").value;
+  if (!id) { setMsg("formMsg", "Hãy lưu BCBH trước khi kiểm tra.", true); return; }
+  await getToken();
+  const r = await fetch(`/api/mod/reports/warranty/${id}/check`, {method: "POST", headers: H()});
+  const d = await r.json();
+  if (!r.ok) {
+    const errs = (d.violations || []).map(v => `${v.code}: ${v.message}`).join(" | ");
+    setMsg("formMsg", "Không hợp lệ: " + errs, true);
+    return;
+  }
+  setMsg("formMsg", d.message || "BCBH hợp lệ!", false);
+}
+
+async function deleteReport() {
+  const id = F("fROWID").value;
+  if (!id) return;
+  await getToken();
+  const r = await fetch(`/api/mod/reports/warranty/${id}`, {method: "DELETE", headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg("formMsg", `Lỗi ${r.status}: ${d.message || d.error}`, true); return; }
+  setMsg("formMsg", "Đã xóa BCBH #" + id, false);
+  resetForm();
+  loadList();
+}
+
+loadLookups().then(loadList);
+</script>
+</body>
+</html>
