@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tra cứu báo cáo bảo hành HTC (FrmWarrantyReportHTCSearch)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1540px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0}
+  .tag{font-size:12px;color:var(--muted);font-weight:500}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+  .grid-search{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px 12px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,textarea,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  button.warn{background:var(--warn);color:#fff;border-color:var(--warn)}
+  button.danger{background:var(--err);color:#fff;border-color:var(--err)}
+  button.sm{padding:4px 8px;font-size:12px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .chk-bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+  .chk-bar label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;font-size:12px}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12)}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  td.c,th.c{text-align:center}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--line)}
+  .p-PEND{color:var(--muted)} .p-SENT{color:var(--warn)} .p-CONF{color:var(--accent)} .p-ACCE{color:var(--ok)} .p-REVERT{color:#c084fc} .p-REJ{color:var(--err)}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+  dialog{background:var(--card);color:inherit;border:1px solid var(--line);border-radius:10px;padding:16px;max-width:760px;width:95vw}
+  dialog::backdrop{background:rgba(0,0,0,.55)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Tra cứu báo cáo bảo hành HTC</h1>
+      <div class="tag">port 1:1 FrmWarrantyReportHTCSearch.cs — Ser_ROWarrantyReport / Ser_RO / Mst_Dealer</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_order_complain_detail.html">Khiếu nại ĐH NCC</a>
+      <a class="nav" href="/warranty_report_htc_view_ckd.html">Xem BCBH CKD</a>
+      <a class="nav" href="/warranty_report_htc_view_htmv.html">Xem BCBH HTMV</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Điều kiện tìm kiếm (exact `=` cho Mã đại lý / Loại BH · `LIKE` cho Số khung VIN / Biển số / Khách hàng)</span>
+      <div class="bar">
+        <span id="msgBox" class="msg"></span>
+        <button class="primary" onclick="searchData()">Tìm kiếm</button>
+        <button class="ok" onclick="approveAuto()">Duyệt tự động</button>
+        <button class="sm" onclick="openCreateModal()">+ Tạo BCBH mẫu</button>
+        <button class="sm" onclick="exportExcel()">Xuất Excel (18 cột)</button>
+      </div>
+    </div>
+
+    <div class="grid-search">
+      <div class="field"><label>Mã đại lý (=)</label><select id="txtDealerCode"></select></div>
+      <div class="field"><label>Số Khung VIN (LIKE)</label><input id="txtFrame" placeholder="RLU..."></div>
+      <div class="field"><label>Biển số (LIKE)</label><input id="txtPlateNo" placeholder="30A..."></div>
+      <div class="field"><label>Khách hàng (LIKE)</label><input id="txtCusName" placeholder="Tên khách hàng"></div>
+      <div class="field"><label>Ngày gửi từ</label><input id="dedFromDate" type="date"></div>
+      <div class="field"><label>Ngày gửi đến</label><input id="dedToDate" type="date"></div>
+      <div class="field"><label>Loại BCBH (=)</label><select id="lueWarrantyType" onchange="onWarrantyTypeChange()"></select></div>
+      <div class="field"><label>Chi tiết loại BH (=)</label><select id="lueWarrantyTypeDtl"></select></div>
+    </div>
+
+    <!-- 5 Checkbox trạng thái 1:1 FrmWarrantyReportHTCSearch.SetLanguage + chkQueryFullHistory -->
+    <div class="chk-bar">
+      <span style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase">Trạng thái:</span>
+      <label><input type="checkbox" id="chkIsSent" checked> Chờ xem xét (SENT)</label>
+      <label><input type="checkbox" id="chkIsConfirmed" checked> Chờ duyệt (CONF)</label>
+      <label><input type="checkbox" id="chkIsAccept" checked> Đã chấp thuận (ACCE)</label>
+      <label><input type="checkbox" id="chkHTCRevert" checked> HTC Hoàn trả (REVERT)</label>
+      <label><input type="checkbox" id="chkReject" checked> Không chấp thuận (REJ)</label>
+      <span style="flex:1"></span>
+      <label><input type="checkbox" id="chkQueryFullHistory"> Truy vấn lịch sử đầy đủ (WH)</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Danh sách báo cáo bảo hành (<span id="rowCount">0</span> bản ghi · Tổng tiền: <b id="sumAmount">0</b> VNĐ)</span>
+      <span class="tag">Nhấp đúp dòng hoặc bấm Xem để mở chi tiết · Ngày CT BH chỉ hiển thị khi ACCE</span>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c"><input type="checkbox" id="chkAll" title="Chọn / bỏ chọn tất cả" onclick="toggleCheckAll(this.checked)"></th>
+            <th class="c">STT</th>
+            <th>Mã đại lý</th>
+            <th>Tên đại lý</th>
+            <th>Số báo cáo BH</th>
+            <th>Loại BCBH</th>
+            <th>Chi tiết loại BH</th>
+            <th>Số Khung</th>
+            <th>Biển số</th>
+            <th>Khách hàng</th>
+            <th>Ngày gửi</th>
+            <th>Nội dung CV</th>
+            <th>Ngày CT BH</th>
+            <th>Trạng thái</th>
+            <th class="n">Tổng tiền</th>
+            <th class="n">Km</th>
+            <th>Số báo cáo BH - HTC</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody">
+          <tr><td colspan="18" class="c" style="padding:16px;color:var(--muted)">Đang tải danh sách báo cáo bảo hành…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Dialog quyết định duyệt / từ chối / hoàn trả -->
+<dialog id="dlgDecision">
+  <div class="card-title">
+    <span id="decTitle">Quyết định báo cáo bảo hành</span>
+    <button class="sm" onclick="F('dlgDecision').close()">Đóng</button>
+  </div>
+  <div class="field" style="margin-bottom:10px">
+    <label>Lý do / Ghi chú HTC (bắt buộc khi Từ chối REJ hoặc Hoàn trả REVERT)</label>
+    <textarea id="decNote" rows="3" placeholder="Nhập lý do không chấp thuận B.H hoặc ghi chú duyệt..."></textarea>
+  </div>
+  <div class="bar">
+    <span id="decMsg" class="msg"></span>
+    <span style="flex:1"></span>
+    <button class="primary" onclick="submitDecision()">Xác nhận</button>
+  </div>
+</dialog>
+
+<!-- Dialog tạo BCBH mẫu -->
+<dialog id="dlgCreate">
+  <div class="card-title">
+    <span>Tạo báo cáo bảo hành dịch vụ (Ser_ROWarrantyReport)</span>
+    <button class="sm" onclick="F('dlgCreate').close()">Đóng</button>
+  </div>
+  <div class="grid-search" style="margin-bottom:10px">
+    <div class="field"><label>Số BCBH (trống tự sinh)</label><input id="cRowNo" placeholder="ROW-..."></div>
+    <div class="field"><label>Đại lý *</label><select id="cDealerCode"></select></div>
+    <div class="field"><label>Số RO</label><input id="cRoNo" placeholder="RO-..."></div>
+    <div class="field"><label>Số khung VIN *</label><input id="cVin" placeholder="RLUA... (HTMV) / RLUU... (CKD)"></div>
+    <div class="field"><label>Biển số</label><input id="cPlateNo" placeholder="30A-12345"></div>
+    <div class="field"><label>Khách hàng</label><input id="cCusName" placeholder="Nguyễn Văn A"></div>
+    <div class="field"><label>Loại BCBH</label><select id="cRowType"></select></div>
+    <div class="field"><label>Km</label><input id="cKm" value="15000"></div>
+    <div class="field"><label>Mã công (SerCode)</label><input id="cSerCode" value="SC001"></div>
+    <div class="field"><label>Hệ số công (Factor)</label><input id="cSerFactor" type="number" step="0.1" value="1.5"></div>
+    <div class="field"><label>Đơn giá công</label><input id="cSerPrice" type="number" value="400000"></div>
+    <div class="field"><label>Mã PT (PartCode)</label><input id="cPartCode" value="PT-BH01"></div>
+    <div class="field"><label>SL phụ tùng</label><input id="cPartQty" type="number" value="1"></div>
+    <div class="field"><label>Đơn giá PT</label><input id="cPartPrice" type="number" value="1200000"></div>
+  </div>
+  <div class="field" style="margin-bottom:10px"><label>Nội dung công việc / Yêu cầu KH (CusRequest)</label><input id="cCusRequest" value="Kiểm tra và thay thế theo bảo hành tiêu chuẩn"></div>
+  <div class="bar">
+    <span id="cMsg" class="msg"></span>
+    <span style="flex:1"></span>
+    <button class="primary" onclick="createWarranty()">Lưu BCBH</button>
+  </div>
+</dialog>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+let LOOKUPS = null;
+let ROWS = [];
+let DEC_TARGET = { id: 0, action: "" };
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function fmtN0(v) { return Number(v || 0).toLocaleString("vi-VN", { maximumFractionDigits: 0 }); }
+function showMsg(el, text, isErr) { el.textContent = text; el.className = "msg show " + (isErr ? "err" : "ok"); }
+
+function fillSelect(el, rows, valKey, lblKey, firstLabel) {
+  const opts = [`<option value="">${esc(firstLabel ?? "Tất cả")}</option>`];
+  for (const r of rows || []) opts.push(`<option value="${esc(r[valKey])}">${esc(r[lblKey])}</option>`);
+  el.innerHTML = opts.join("");
+}
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/wave2-lookups", { headers: hdrs() });
+  LOOKUPS = await r.json();
+  fillSelect(F("txtDealerCode"), LOOKUPS.dealers, "dealerCode", "dealerName", "Tất cả");
+  fillSelect(F("cDealerCode"), LOOKUPS.dealers, "dealerCode", "dealerName", "-- Chọn đại lý --");
+  fillSelect(F("lueWarrantyType"), LOOKUPS.warrantyTypes, "rowTypeCode", "rowTypeName", "Tất cả");
+  fillSelect(F("cRowType"), LOOKUPS.warrantyTypes, "rowTypeCode", "rowTypeName", "Bảo hành sau bán");
+  onWarrantyTypeChange();
+}
+
+function onWarrantyTypeChange() {
+  const tc = F("lueWarrantyType").value;
+  if (!tc || !LOOKUPS) {
+    F("lueWarrantyTypeDtl").innerHTML = '<option value="">Tất cả</option>';
+    return;
+  }
+  const dtls = (LOOKUPS.warrantyTypeDtls || []).filter(x => x.rowTypeCode === tc);
+  fillSelect(F("lueWarrantyTypeDtl"), dtls, "rowtId", "rowTypeDtlName", "Tất cả");
+}
+
+function buildSearchParams() {
+  const p = new URLSearchParams();
+  if (F("txtDealerCode").value) p.set("dealerCode", F("txtDealerCode").value);
+  if (F("txtFrame").value.trim()) p.set("frameNo", F("txtFrame").value.trim());
+  if (F("txtPlateNo").value.trim()) p.set("plateNo", F("txtPlateNo").value.trim());
+  if (F("txtCusName").value.trim()) p.set("cusName", F("txtCusName").value.trim());
+  if (F("dedFromDate").value) p.set("fromDate", F("dedFromDate").value);
+  if (F("dedToDate").value) p.set("toDate", F("dedToDate").value);
+  const tc = F("lueWarrantyType").value;
+  const tid = F("lueWarrantyTypeDtl").value;
+  if (tid) p.set("rowtId", tid);
+  else if (tc) p.set("rowTypeCode", tc);
+
+  const sts = [];
+  if (F("chkIsSent").checked) sts.push("SENT");
+  if (F("chkIsConfirmed").checked) sts.push("CONF");
+  if (F("chkIsAccept").checked) sts.push("ACCE");
+  if (F("chkHTCRevert").checked) sts.push("REVERT");
+  if (F("chkReject").checked) sts.push("REJ");
+  if (sts.length > 0 && sts.length < 5) p.set("statuses", sts.join(","));
+
+  if (F("chkQueryFullHistory").checked) p.set("fullHistory", "true");
+  return p.toString();
+}
+
+async function searchData() {
+  await getToken();
+  if (F("chkQueryFullHistory").checked) {
+    if (!confirm("Truy vấn lịch sử đầy đủ (WH) có thể mất nhiều thời gian. Tiếp tục?")) return;
+  }
+  const qs = buildSearchParams();
+  const r = await fetch("/api/mod-service/warranty-reports-htc" + (qs ? "?" + qs : ""), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("msgBox"), j.message || "Lỗi tìm kiếm", true); return; }
+  ROWS = (j.items || []).map(x => ({ ...x, _checked: false }));
+  F("rowCount").textContent = String(ROWS.length);
+  F("sumAmount").textContent = fmtN0(j.sumTotalAmount || 0);
+  F("chkAll").checked = false;
+  renderGrid();
+}
+
+function renderGrid() {
+  if (!ROWS.length) {
+    F("gridBody").innerHTML = '<tr><td colspan="18" class="c" style="padding:16px;color:var(--muted)">Không có báo cáo bảo hành nào khớp điều kiện.</td></tr>';
+    return;
+  }
+  F("gridBody").innerHTML = ROWS.map((x, idx) => {
+    const canAct = x.warrantyStatus === "SENT" || x.warrantyStatus === "CONF";
+    const viewUrl = x.isHtmv
+      ? `/warranty_report_htc_view_htmv.html?id=${x.rowid}`
+      : (x.isCkd ? `/warranty_report_htc_view_ckd.html?id=${x.rowid}` : `/warranty_report_htc_view_ckd.html?id=${x.rowid}`);
+    return `<tr ondblclick="location.href='${viewUrl}'">
+      <td class="c"><input type="checkbox" ${x._checked ? "checked" : ""} onchange="ROWS[${idx}]._checked=this.checked"></td>
+      <td class="c">${idx + 1}</td>
+      <td><b>${esc(x.dealerCode)}</b></td>
+      <td>${esc(x.dealerName)}</td>
+      <td><b>${esc(x.rowNo)}</b></td>
+      <td>${esc(x.rowTypeName)}</td>
+      <td>${esc(x.rowTypeDtlName)}</td>
+      <td>${esc(x.frameNo)}</td>
+      <td>${esc(x.plateNo)}</td>
+      <td>${esc(x.cusName)}</td>
+      <td>${esc(x.createdDate)}</td>
+      <td>${esc(x.cusRequest)}</td>
+      <td>${esc(x.approvedDateView)}</td>
+      <td><span class="pill p-${esc(x.warrantyStatus)}">${esc(x.warrantyStatusText)}</span></td>
+      <td class="n"><b>${fmtN0(x.totalAmount)}</b></td>
+      <td class="n">${esc(x.km)}</td>
+      <td>${esc(x.htcrowNo)}</td>
+      <td class="bar">
+        ${x.isCkd ? `<a class="nav" href="/warranty_report_htc_view_ckd.html?id=${x.rowid}">Xem CKD</a>` : ""}
+        ${x.isHtmv ? `<a class="nav" href="/warranty_report_htc_view_htmv.html?id=${x.rowid}">Xem HTMV</a>` : ""}
+        ${canAct ? `<button class="ok sm" onclick="openDecision(${x.rowid},'ACCE','${esc(x.rowNo)}')">Duyệt</button>` : ""}
+        ${canAct ? `<button class="danger sm" onclick="openDecision(${x.rowid},'REJ','${esc(x.rowNo)}')">Từ chối</button>` : ""}
+        ${canAct ? `<button class="warn sm" onclick="openDecision(${x.rowid},'REVERT','${esc(x.rowNo)}')">Hoàn trả</button>` : ""}
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function toggleCheckAll(checked) {
+  for (const r of ROWS) r._checked = checked;
+  renderGrid();
+}
+
+async function approveAuto() {
+  const picked = ROWS.filter(x => x._checked);
+  if (!picked.length) { showMsg(F("msgBox"), "Chưa chọn báo cáo bảo hành nào để duyệt tự động!", true); return; }
+  await getToken();
+  const r = await fetch("/api/mod-service/warranty-reports-htc/approve-auto", {
+    method: "POST",
+    headers: hdrs(),
+    body: JSON.stringify({ rowIds: picked.map(x => x.rowid), note: "Duyệt tự động HTC" })
+  });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("msgBox"), `[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  showMsg(F("msgBox"), j.message || "Duyệt tự động thành công!", false);
+  await searchData();
+}
+
+function openDecision(id, action, rowNo) {
+  DEC_TARGET = { id, action };
+  const lbl = action === "ACCE" ? "Chấp thuận bảo hành" : (action === "REJ" ? "Từ chối bảo hành" : "Hoàn trả về Đại lý");
+  F("decTitle").textContent = `${lbl} — ${rowNo}`;
+  F("decNote").value = "";
+  F("decMsg").className = "msg";
+  F("dlgDecision").showModal();
+}
+
+async function submitDecision() {
+  await getToken();
+  const r = await fetch(`/api/mod-service/warranty-reports-htc/${DEC_TARGET.id}/decision`, {
+    method: "POST",
+    headers: hdrs(),
+    body: JSON.stringify({ action: DEC_TARGET.action, note: F("decNote").value.trim() })
+  });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("decMsg"), `[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  F("dlgDecision").close();
+  showMsg(F("msgBox"), j.message || "Cập nhật thành công!", false);
+  await searchData();
+}
+
+function openCreateModal() {
+  if (LOOKUPS && LOOKUPS.dealers && LOOKUPS.dealers[0]) F("cDealerCode").value = LOOKUPS.dealers[0].dealerCode;
+  F("cMsg").className = "msg";
+  F("dlgCreate").showModal();
+}
+
+async function createWarranty() {
+  await getToken();
+  const body = {
+    rowNo: F("cRowNo").value.trim() || null,
+    dealerCode: F("cDealerCode").value,
+    roNo: F("cRoNo").value.trim() || null,
+    vin: F("cVin").value.trim(),
+    plateNo: F("cPlateNo").value.trim(),
+    cusName: F("cCusName").value.trim(),
+    rowTypeCode: F("cRowType").value || "SB",
+    rowTypeDtlCode: "W",
+    km: F("cKm").value.trim(),
+    cusRequest: F("cCusRequest").value.trim(),
+    warrantyStatus: "SENT",
+    serviceItems: [{
+      serCode: F("cSerCode").value.trim() || "SC001",
+      serName: "Công sửa chữa bảo hành",
+      stdManHour: Number(F("cSerFactor").value || 1),
+      actManHour: Number(F("cSerFactor").value || 1),
+      factor: Number(F("cSerFactor").value || 1),
+      price: Number(F("cSerPrice").value || 0),
+      vat: 10
+    }],
+    partItems: [{
+      partCode: F("cPartCode").value.trim() || "PT-BH01",
+      partName: "Phụ tùng thay thế bảo hành",
+      quantity: Number(F("cPartQty").value || 1),
+      factor: 1,
+      price: Number(F("cPartPrice").value || 0),
+      vat: 10
+    }]
+  };
+  const r = await fetch("/api/mod-service/warranty-reports-htc/create", { method: "POST", headers: hdrs(), body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("cMsg"), `[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  F("dlgCreate").close();
+  showMsg(F("msgBox"), `Đã tạo BCBH ${j.rowNo} (Tổng tiền: ${fmtN0(j.totalAmount)} VNĐ).`, false);
+  await searchData();
+}
+
+async function exportExcel() {
+  if (!ROWS.length) { showMsg(F("msgBox"), "Không có dữ liệu", true); return; }
+  await getToken();
+  const qs = buildSearchParams();
+  const r = await fetch("/api/mod-service/warranty-reports-htc/export" + (qs ? "?" + qs : ""), { headers: hdrs() });
+  if (!r.ok) { showMsg(F("msgBox"), "Lỗi xuất Excel", true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `BaoCaoBaoHanh_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  showMsg(F("msgBox"), "Xuất Excel thành công!", false);
+}
+
+(async function boot() {
+  await initLookups();
+  await searchData();
+})();
+</script>
+</body>
+</html>

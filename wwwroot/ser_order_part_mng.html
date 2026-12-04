@@ -92,6 +92,7 @@
             <th>Số đơn hàng</th>
             <th>Số đơn hàng NCC</th>
             <th>Nhà cung cấp</th>
+            <th>Hình thức đặt hàng</th>
             <th>Ngày tạo</th>
             <th>Ngày gửi đơn hàng</th>
             <th>Ngày xác nhận</th>
@@ -103,7 +104,7 @@
           </tr>
         </thead>
         <tbody id="masterBody">
-          <tr><td colspan="12" class="c" style="padding:16px;color:var(--muted)">Đang tải dữ liệu…</td></tr>
+          <tr><td colspan="13" class="c" style="padding:16px;color:var(--muted)">Đang tải dữ liệu…</td></tr>
         </tbody>
       </table>
     </div>
@@ -266,20 +267,25 @@ async function doSearch() {
 function renderMaster() {
   const qNo = F("txtOrderPartNo").value.trim().toUpperCase();
   if (!MASTER_ROWS.length) {
-    F("masterBody").innerHTML = '<tr><td colspan="12" class="c" style="padding:16px;color:var(--muted)">Không tìm thấy đơn đặt hàng nào.</td></tr>';
+    F("masterBody").innerHTML = '<tr><td colspan="13" class="c" style="padding:16px;color:var(--muted)">Không tìm thấy đơn đặt hàng nào.</td></tr>';
     return;
   }
   F("masterBody").innerHTML = MASTER_ROWS.map((o, i) => {
     const isSel = o.orderPartNo === SELECTED_NO;
     const noHtml = (qNo && o.orderPartNo.toUpperCase().includes(qNo))
       ? `<span class="hl">${esc(o.orderPartNo)}</span>` : `<b>${esc(o.orderPartNo)}</b>`;
-    const vt = o.orderPartStatus === "P" ? "approve" : "detail";
-    const btnLbl = o.orderPartStatus === "P" ? "Duyệt" : "Chi tiết";
+    const isApproveMode = o.orderPartStatus === "P" || (o.orderPartStatus === "A" && o.supplierStatus !== "4");
+    const vt = isApproveMode ? "approve" : "detail";
+    const btnLbl = isApproveMode ? "Duyệt" : "Chi tiết";
+    const editDelBtns = o.orderPartStatus === "P"
+      ? ` <button class="sm" onclick="event.stopPropagation();openEditModal('${esc(o.orderPartNo)}')">Sửa</button> <button class="sm" onclick="event.stopPropagation();deleteOrder('${esc(o.orderPartNo)}')">Xóa</button>`
+      : "";
     return `<tr class="${isSel ? "selected" : ""}" onclick="loadDtl('${esc(o.orderPartNo)}')" ondblclick="openDetail('${esc(o.orderPartNo)}','${vt}')">
       <td class="c">${i + 1}</td>
       <td>${noHtml}</td>
       <td>${esc(o.orderSuppierNo || "")}</td>
       <td>${esc(o.msp_SupplierName || o.msp_SupplierCode)}</td>
+      <td>${esc(o.mdf_DeliveryFormName || o.deliveryFormCode || "")}</td>
       <td>${esc(o.createDate)}</td>
       <td>${fmtDate(o.requestSuppierDate)}</td>
       <td>${fmtDate(o.responseSuppierDate)}</td>
@@ -287,7 +293,7 @@ function renderMaster() {
       <td><span class="pill p-${esc(o.orderPartStatus)}">${esc(o.orderPartStatusName)}</span></td>
       <td>${esc(o.supplierStatusName)}</td>
       <td class="n"><b>${fmtN0(o.totalValOrderAfterVAT)}</b></td>
-      <td><button class="sm" onclick="event.stopPropagation();openDetail('${esc(o.orderPartNo)}','${vt}')">${btnLbl}</button></td>
+      <td><button class="sm" onclick="event.stopPropagation();openDetail('${esc(o.orderPartNo)}','${vt}')">${btnLbl}</button>${editDelBtns}</td>
     </tr>`;
   }).join("");
 }
@@ -345,18 +351,59 @@ function openCreateModal(isTST) {
   F("dlgCreate").showModal();
 }
 
-function addCreateLine() {
+function addCreateLine(prefill) {
+  const p = prefill || {};
   const tr = document.createElement("tr");
-  tr.innerHTML = `<td><input class="l-pc" style="width:110px" placeholder="PT01"></td>
-    <td><input class="l-pn" style="width:150px" placeholder="Tên phụ tùng"></td>
-    <td><input class="l-un" style="width:65px" value="Cái"></td>
-    <td class="n"><input class="l-qt" type="number" min="1" value="1" style="width:70px;text-align:right"></td>
-    <td class="n"><input class="l-up" type="number" min="0" value="100000" style="width:100px;text-align:right"></td>
-    <td class="n"><input class="l-dc" type="number" min="0" max="100" value="0" style="width:60px;text-align:right"></td>
-    <td class="n"><input class="l-vt" type="number" min="0" value="10" style="width:55px;text-align:right"></td>
-    <td><input class="l-rm" style="width:130px"></td>
+  tr.innerHTML = `<td><input class="l-pc" style="width:110px" placeholder="PT01" value="${esc(p.partCode || "")}"></td>
+    <td><input class="l-pn" style="width:150px" placeholder="Tên phụ tùng" value="${esc(p.partVieName || p.partName || "")}"></td>
+    <td><input class="l-un" style="width:65px" value="${esc(p.partUnit || p.unit || "Cái")}"></td>
+    <td class="n"><input class="l-qt" type="number" min="1" value="${esc(p.qtyOrd ?? 1)}" style="width:70px;text-align:right"></td>
+    <td class="n"><input class="l-up" type="number" min="0" value="${esc(p.upBeforeDc ?? 100000)}" style="width:100px;text-align:right"></td>
+    <td class="n"><input class="l-dc" type="number" min="0" max="100" value="${esc(p.discountRate ?? 0)}" style="width:60px;text-align:right"></td>
+    <td class="n"><input class="l-vt" type="number" min="0" value="${esc(p.vat ?? 10)}" style="width:55px;text-align:right"></td>
+    <td><input class="l-rm" style="width:130px" value="${esc(p.remark || "")}"></td>
     <td><button class="sm" onclick="this.closest('tr').remove()">×</button></td>`;
   F("cLinesBody").appendChild(tr);
+}
+
+async function openEditModal(orderPartNo) {
+  await getToken();
+  const r = await fetch(`/api/mod-service/order-parts/${encodeURIComponent(orderPartNo)}`, { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("msgBox"), "Không tải được đơn để sửa: " + (j.error || r.status), true); return; }
+  const h = j.header || {};
+  CREATE_IS_TST = !!h.isTST;
+  F("dlgTitle").textContent = `Sửa đơn đặt hàng ${h.orderPartNo} (${CREATE_IS_TST ? "TST" : "NCC ngoài TST"})`;
+  fillSelect(F("cSupplierID"), LOOKUPS.suppliers, "supplierID", "supplierName", "-- Chọn NCC --");
+  F("cOrderPartNo").value = h.orderPartNo || "";
+  F("cDealerCode").value = h.dealerCode || "DL01";
+  F("cSupplierID").value = h.supplierID || "";
+  F("cPartGroupID").value = h.partGroupID || "";
+  F("cDeliveryFormCode").value = h.deliveryFormCode || "";
+  F("cDeliveryLocationCode").value = h.deliveryLocationCode || "";
+  F("cEstimatedDeliverDate").value = fmtDate(h.estimatedDeliverDate);
+  F("cVIN").value = h.vin || "";
+  F("cRemark").value = h.remark || "";
+  F("cLinesBody").innerHTML = "";
+  F("cMsg").className = "msg";
+  const lines = j.details || [];
+  if (lines.length) lines.forEach(addCreateLine);
+  else addCreateLine();
+  F("dlgCreate").showModal();
+}
+
+async function deleteOrder(orderPartNo) {
+  if (!confirm(`Bạn chắc chắn muốn xóa đơn hàng ${orderPartNo}?`)) return;
+  await getToken();
+  const r = await fetch("/api/mod-service/order-parts/save", {
+    method: "POST",
+    headers: hdrs(),
+    body: JSON.stringify({ orderPartNo, flagIsDelete: "1" })
+  });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("msgBox"), `Lỗi xóa [${j.code || r.status}]: ${j.error}`, true); return; }
+  showMsg(F("msgBox"), `Đã xóa đơn hàng ${orderPartNo}.`, false);
+  await doSearch();
 }
 
 async function saveNewOrder() {

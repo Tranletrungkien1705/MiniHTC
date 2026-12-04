@@ -130,3 +130,120 @@ public sealed record ModReceptionAttachDto(
     string? ReceptionFileName,
     string? Remark
 );
+
+// =========================================================================
+// WAVE 2 DTOs: FrmSer_OrderComplain_Detail + FrmWarrantyReportHTCSearch
+//              + FrmWarrantyReportHTCView_CKD + FrmWarrantyReportHTCView_HTMV
+// =========================================================================
+
+/// <summary>
+/// DTO lưu/cập nhật/xóa khiếu nại đơn hàng NCC (FrmSer_OrderComplain_Detail.cs → Ser_OrderComplain_SaveX).
+/// Giữ đủ 17 trường header nguồn + danh sách ảnh đính kèm Ser_OrderComplainAttachFile + FlagIsDelete.
+/// </summary>
+public sealed record ModOrderComplainSaveDto(
+    string? OrderComplainNo,
+    string? DealerCode,
+    string? OrderComplainType,
+    string? PartCode,
+    string? VieName,
+    decimal? Quantity,
+    string? VINCode,
+    string? Description,
+    string? RequestOrderNo,
+    string? OrderNo,
+    DateTime? DeliveryDateTime,
+    string? DeliveryBy,
+    string? TransportUnit,
+    string? DeliveryLocation,
+    string? ReceiveBy,
+    DateTime? AssembleDateTime,
+    string? AssembleBy,
+    DateTime? CreateDTime,
+    string? FlagIsDelete,
+    List<ModOrderComplainAttachDto>? Attachments
+);
+
+public sealed record ModOrderComplainAttachDto(
+    string? OrderComplainImageType,
+    string? ImageName,
+    string? ImagePath,
+    string? FileNote
+);
+
+/// <summary>
+/// DTO duyệt tự động hàng loạt báo cáo bảo hành HTC
+/// (FrmWarrantyReportHTCSearch.btnApprovedAuto_Click → Ser_ROWarrantyReport_HTCApproved_ForAuto).
+/// </summary>
+public sealed record ModWarrantyApproveAutoDto(
+    List<long>? RowIds,
+    string? Note
+);
+
+/// <summary>
+/// DTO chuyển trạng thái duyệt / xác nhận / từ chối / hoàn trả báo cáo bảo hành HTC.
+/// Action hợp lệ: CONF (Chờ duyệt), ACCE (Chấp thuận), REJ (Không chấp thuận), REVERT (HTC Hoàn trả).
+/// </summary>
+public sealed record ModWarrantyDecisionDto(
+    string Action,
+    string? Note,
+    List<long>? ApprovedServiceItemIds,
+    List<long>? ApprovedPartItemIds
+);
+
+/// <summary>DTO tạo nhanh báo cáo bảo hành dịch vụ kèm dòng công & dòng phụ tùng.</summary>
+public sealed record ModWarrantyCreateDto(
+    string? ROWNo,
+    string? DealerCode,
+    string? RONo,
+    string? Vin,
+    string? PlateNo,
+    string? CusName,
+    string? CusAddress,
+    string? CusTel,
+    string? Km,
+    string? ROWTypeCode,
+    string? ROWTypeDtlCode,
+    string? ROWTID,
+    string? CusRequest,
+    string? CarStatus,
+    string? NaturalCode,
+    string? CauseCode,
+    string? WarrantyStatus,
+    DateTime? StartDate,
+    DateTime? FinishedDate,
+    DateTime? WarrantyRegistrationDate,
+    string? Note,
+    List<ModWarrantyServiceItemDto>? ServiceItems,
+    List<ModWarrantyPartItemDto>? PartItems
+);
+
+public sealed record ModWarrantyServiceItemDto(
+    string? SerID,
+    string SerCode,
+    string? SerName,
+    decimal? StdManHour,
+    decimal? ActManHour,
+    decimal? Factor,
+    decimal? Price,
+    decimal? VAT,
+    string? ROWSerType,
+    long? BulletinID,
+    string? Note,
+    string? WarrantyStatus
+);
+
+public sealed record ModWarrantyPartItemDto(
+    string? PartID,
+    string PartCode,
+    string? PartName,
+    string? RowPartType,
+    string? PartOrderType,
+    string? PartOrderNo,
+    decimal? Quantity,
+    decimal? Factor,
+    decimal? Price,
+    decimal? Vat,
+    string? FlagMainPart,
+    string? Note,
+    string? WarrantyStatus
+);

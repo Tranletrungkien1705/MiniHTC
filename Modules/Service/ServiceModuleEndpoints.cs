@@ -254,6 +254,12 @@ public static class ServiceModuleEndpoints
                 .Where(s => s.OrgId == t.OrgId)
                 .ToListAsync();
 
+            var deliveryFormMap = (await db.MstDeliveryForms
+                    .Where(x => x.OrgId == t.OrgId)
+                    .ToListAsync())
+                .GroupBy(x => x.DeliveryFormCode, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(gg => gg.Key, gg => gg.First().DeliveryFormName ?? gg.Key, StringComparer.OrdinalIgnoreCase);
+
             var orderIds = orders.Select(o => o.Id).ToList();
             var lineTotalsByOrder = orderIds.Count == 0
                 ? new Dictionary<long, (int Count, decimal SumBeforeDc, decimal SumAfterDc, decimal SumAfterVat)>()
@@ -307,6 +313,9 @@ public static class ServiceModuleEndpoints
                     o.SupplierStatus,
                     supplierStatusName = ServiceModuleConst.GetSupplierStatusName(o.SupplierStatus),
                     o.DeliveryFormCode,
+                    mdf_DeliveryFormName = !string.IsNullOrWhiteSpace(o.DeliveryFormCode) && deliveryFormMap.TryGetValue(o.DeliveryFormCode, out var dfName)
+                        ? dfName
+                        : (o.DeliveryFormCode ?? ""),
                     o.DeliveryLocationCode,
                     o.PartGroupID,
                     o.VIN,
@@ -444,10 +453,10 @@ public static class ServiceModuleEndpoints
 
             foreach (var l in rawLines)
             {
-                if (l.QtyOrd < 1)
+                if (l.QtyOrd <= 0)
                     return Results.BadRequest(new
                     {
-                        error = "Số lượng đặt phải >= 1",
+                        error = "Số lượng đặt phải > 0",
                         code = "Ser_Order_Part_Save_Input_InvalidQtyOrd",
                         partCode = l.PartCode
                     });
@@ -458,6 +467,51 @@ public static class ServiceModuleEndpoints
                         code = "Ser_Order_Part_Save_Input_InvalidRemark",
                         partCode = l.PartCode
                     });
+            }
+
+            // Kiểm tra phân nhóm vật tư (PartTypeID == PartGroupID) & luật TypeCodeTST == "2" → QtyOrd == 1 (LIVE V20.2023.Release.V2)
+            var partCodesCheck = rawLines.Select(l => l.PartCode.Trim().ToUpperInvariant()).Distinct().ToList();
+            var masterPartsCheck = await db.ServiceParts
+                .Where(p => p.OrgId == t.OrgId && partCodesCheck.Contains(p.PartCode.ToUpper()))
+                .ToListAsync();
+            var partByCodeCheck = masterPartsCheck.GroupBy(p => p.PartCode.ToUpperInvariant()).ToDictionary(gg => gg.Key, gg => gg.First());
+            var partTypesAll = await db.SerPartTypes.Where(x => x.OrgId == t.OrgId).ToListAsync();
+            var reqGroup = dto.PartGroupID!.Trim();
+            var matchedPartType = partTypesAll.FirstOrDefault(x =>
+                string.Equals(x.Id.ToString(), reqGroup, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(x.TypeCode ?? "", reqGroup, StringComparison.OrdinalIgnoreCase));
+            var isTstType2 = isTST && (
+                string.Equals((dto.DeliveryFormCode ?? "").Trim(), "2", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(matchedPartType?.TypeCode ?? "", "2", StringComparison.OrdinalIgnoreCase));
+
+            foreach (var l in rawLines)
+            {
+                var pc = l.PartCode.Trim().ToUpperInvariant();
+                if (partByCodeCheck.TryGetValue(pc, out var mpChk) && mpChk.PartTypeID.HasValue)
+                {
+                    var ptOfPart = partTypesAll.FirstOrDefault(x => x.Id == mpChk.PartTypeID.Value);
+                    var matchById = string.Equals(mpChk.PartTypeID.Value.ToString(), reqGroup, StringComparison.OrdinalIgnoreCase);
+                    var matchByCode = ptOfPart is not null && string.Equals(ptOfPart.TypeCode ?? "", reqGroup, StringComparison.OrdinalIgnoreCase);
+                    var matchByMatchedId = matchedPartType is not null && mpChk.PartTypeID.Value == matchedPartType.Id;
+                    if (!matchById && !matchByCode && !matchByMatchedId)
+                    {
+                        return Results.BadRequest(new
+                        {
+                            error = $"Mã vật tư '{pc}' không thuộc phân nhóm vật tư '{reqGroup}'!",
+                            code = "Ser_Order_Part_Save_Input_InvalidPartGroup",
+                            partCode = pc
+                        });
+                    }
+                }
+                if (isTstType2 && l.QtyOrd != 1m)
+                {
+                    return Results.BadRequest(new
+                    {
+                        error = $"Đơn hàng TST loại 2 (TypeCodeTST = 2) yêu cầu số lượng đặt = 1 (vật tư '{pc}' đang đặt {l.QtyOrd})!",
+                        code = "Ser_Order_Part_Save_Input_InvalidQtyOrd",
+                        partCode = pc
+                    });
+                }
             }
 
             var orderNo = existing?.OrderPartNo ?? (reqNo.Length > 0 ? reqNo : $"OP{(isTST ? "T" : "")}{now:yyMMddHHmmss}");
@@ -513,7 +567,8 @@ public static class ServiceModuleEndpoints
                 partByCode.TryGetValue(pc, out var mp);
                 tstUnits.TryGetValue(pc, out var tmeu);
 
-                var qtyAppr = l.QtyAppr ?? l.QtyOrd;
+                // Nguồn Ser_Order_Part_SaveX: ép QtyAppr = QtyOrd lúc lưu đơn mới tạo
+                var qtyAppr = l.QtyOrd;
                 var upBeforeDc = l.UPBeforeDc ?? l.Price ?? mp?.Price ?? 0m;
                 var discountRate = l.DiscountRate ?? 0m;
                 var vat = l.VAT ?? mp?.VAT ?? 10m;
@@ -615,8 +670,10 @@ public static class ServiceModuleEndpoints
                     });
                 }
 
+                // Nguồn V20.2023.Release.V2 BizCarSv.A.02.OrderPart.cs:2944-2945, 3078-3091:
+                // Duyệt TST set OrderPartStatus = "A", SupplierStatus = "1" (SS_1), KHÔNG update OrderPartStatusDtl = "A".
                 o.OrderPartStatus = "A";
-                o.SupplierStatus = "2";
+                o.SupplierStatus = "1";
                 o.SentAt = now;
                 o.ApprBy = who;
                 o.SupplierLUDTime = now;
@@ -626,13 +683,6 @@ public static class ServiceModuleEndpoints
                 o.LogLUBy = who;
                 if (!string.IsNullOrWhiteSpace(dto.Remark)) o.Remark = ServiceModuleConst.StandardizeString(dto.Remark);
 
-                var tstLines = await db.OrderPartLines.Where(l => l.OrgId == t.OrgId && l.OrderPartId == o.Id).ToListAsync();
-                foreach (var tl in tstLines)
-                {
-                    tl.OrderPartStatusDtl = "A";
-                    tl.LogLUDateTime = now;
-                    tl.LogLUBy = who;
-                }
                 await db.SaveChangesAsync();
                 var (hdrTst, dtlTst) = await BuildOrderPartDetailPayloadAsync(db, t.OrgId, o);
                 return Results.Ok(new { approved = true, mode = "TST", header = hdrTst, details = dtlTst });
@@ -685,10 +735,10 @@ public static class ServiceModuleEndpoints
                 var upBeforeDc = dl.UPBeforeDc ?? lineMatch?.UPBeforeDc ?? 0m;
                 var discRate = dl.DiscountRate ?? lineMatch?.DiscountRate ?? 0m;
 
-                if (qtyAppr < 0)
+                if (qtyAppr <= 0)
                     return Results.BadRequest(new
                     {
-                        error = "Số lượng duyệt phải >= 0",
+                        error = "Số lượng duyệt phải > 0",
                         code = "Ser_Order_Part_Appr_Input_InvalidQtyAppr",
                         partCode = dl.PartCode ?? lineMatch?.PartCode
                     });
@@ -728,7 +778,9 @@ public static class ServiceModuleEndpoints
                     });
             }
 
-            // Cập nhật từng dòng & tính lại 5 cột dẫn xuất phía server (SQL :3153-3186)
+            // Cập nhật từng dòng được tick chọn & xóa dòng không chọn (LIVE V20.2023.Release.V2: chỉ duyệt dòng được tick, set OrderPartStatusDtl = "A")
+            var approvedLines = new List<OrderPartLine>();
+            var approvedLineIds = new HashSet<long>();
             foreach (var dl in dto.Lines)
             {
                 var line = FindLine(existingLines, dl.PartCode, dl.PartID);
@@ -741,12 +793,19 @@ public static class ServiceModuleEndpoints
                 if (dl.Price is not null) line.Price = dl.Price.Value;
                 if (dl.Remark is not null) line.Remark = ServiceModuleConst.StandardizeString(dl.Remark);
                 line.OrderSuppierNo = orderSuppierNo;
-                // Nguồn BizCarSv.A.02.OrderPart.cs:2882 giữ OrderPartStatusDtl = Pending ("P") trong Ser_Order_Part_ApprX;
-                // nhưng để nhất quán với đơn đã hoàn thành duyệt, đồng bộ "F" theo header khi hoàn tất.
-                line.OrderPartStatusDtl = "F";
+                line.OrderPartStatusDtl = "A";
                 line.LogLUDateTime = now;
                 line.LogLUBy = who;
                 RecalcLine(line);
+                approvedLines.Add(line);
+                approvedLineIds.Add(line.Id);
+            }
+
+            var unselectedLines = existingLines.Where(x => !approvedLineIds.Contains(x.Id)).ToList();
+            if (unselectedLines.Count > 0)
+            {
+                db.OrderPartLines.RemoveRange(unselectedLines);
+                existingLines = approvedLines;
             }
 
             // Cập nhật header theo đúng Ser_Order_Part_ApprX (dòng 2682-2697, 3026-3041)
@@ -833,17 +892,36 @@ public static class ServiceModuleEndpoints
                 LogLUDateTime = now,
                 LogLUBy = who
             };
-            db.PartStockIns.Add(stockIn);
-            await db.SaveChangesAsync();
-
-            var createdLines = new List<object>();
+            // Kiểm tra toàn bộ dòng nhập kho trước khi ghi header: chặn qty <= 0 (FrmSer_Order_Part_Detail.cs:1380-1403)
+            var preparedLines = new List<(ModOrderPartStockInLineDto Sel, OrderPartDetailRowProjection Detail, decimal Qty, decimal SafeRate)>();
             foreach (var sel in selected)
             {
                 var pc = sel.PartCode.Trim().ToUpperInvariant();
                 var d = detailRows.FirstOrDefault(x => string.Equals(x.PartCode, pc, StringComparison.OrdinalIgnoreCase));
                 if (d is null) continue;
-
                 var qty = sel.Quantity ?? d.TotalQuantityRemainExchangeRate ?? 0m;
+                if (qty <= 0m)
+                {
+                    return Results.BadRequest(new
+                    {
+                        error = $"Số lượng nhập kho của vật tư '{d.PartCode}' phải > 0!",
+                        code = "Ser_Order_Part_CreateStockIn_InvalidQuantity",
+                        partCode = d.PartCode
+                    });
+                }
+                var safeRate = (d.ExchangeRate ?? 1.0m) == 0m ? 1.0m : (d.ExchangeRate ?? 1.0m);
+                preparedLines.Add((sel, d, qty, safeRate));
+            }
+            if (preparedLines.Count == 0)
+                return Results.BadRequest(new { error = "Không tìm thấy vật tư hợp lệ trong đơn hàng!", code = "Ser_Order_Part_CreateStockIn_NoValidItem" });
+
+            db.PartStockIns.Add(stockIn);
+            await db.SaveChangesAsync();
+
+            var createdLines = new List<object>();
+            foreach (var (sel, d, qty, safeRate) in preparedLines)
+            {
+                var stockInPrice = Math.Round((d.UPAfterDc ?? 0m) / safeRate, 0, MidpointRounding.AwayFromZero);
                 var line = new PartStockInLine
                 {
                     OrgId = t.OrgId,
@@ -853,9 +931,9 @@ public static class ServiceModuleEndpoints
                     PartID = d.PartID,
                     PartCode = d.PartCode,
                     PartName = d.PartVieName,
-                    Unit = d.PartUnit,
+                    Unit = string.IsNullOrWhiteSpace(d.PartUnitStockIn) ? d.PartUnit : d.PartUnitStockIn,
                     Quantity = qty,
-                    Price = d.UPAfterDc ?? 0m,
+                    Price = stockInPrice,
                     VAT = d.VAT ?? 0m,
                     BeforeTax = d.UPBeforeDc ?? 0m,
                     AfterTax = d.PartPriceAfterVAT ?? d.TPAfterVAT ?? 0m,
@@ -1506,6 +1584,10 @@ public static class ServiceModuleEndpoints
                 dtlUpdated
             });
         });
+
+        // Wave 2: FrmSer_OrderComplain_Detail, FrmWarrantyReportHTCSearch,
+        //         FrmWarrantyReportHTCView_CKD, FrmWarrantyReportHTCView_HTMV
+        app.MapModuleServiceWave2();
     }
 
     // =========================================================================
@@ -1730,9 +1812,9 @@ public static class ServiceModuleEndpoints
 
             // Cột Q = QtyAppr - L
             var remainOrderUnit = qtyAppr - (totalInExch ?? 0m);
-            // Cột M = case when L is null then QtyAppr else (QtyAppr - L) * ExchangeRate end (SQL :2384-2388)
+            // Cột M = khi chưa có nhập kho (!totalInExch): TST ⇒ QtyAppr * ExchangeRate, OTHER ⇒ QtyAppr (LIVE :1803-1810)
             decimal? remainSellUnit = !totalInExch.HasValue
-                ? qtyAppr
+                ? (opType == "TST" ? qtyAppr * safeRate : qtyAppr)
                 : (opType == "TST" ? (qtyAppr - totalInExch.Value) * safeRate
                   : opType == "OTHER" ? (qtyAppr - totalInExch.Value)
                   : (decimal?)null);

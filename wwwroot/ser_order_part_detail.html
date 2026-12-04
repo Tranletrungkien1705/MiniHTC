@@ -415,10 +415,13 @@ async function approveOrder() {
   if (!CURRENT_HEADER) return;
   if (!CURRENT_LINES.length) { showMsg("Lưới thông tin vật tư trống", true); return; }
 
+  let targetLines = CURRENT_LINES;
   if (!IS_TST) {
     if (!F("deRequestSuppierDate").value) { showMsg("Chưa nhập ngày gửi NCC", true); return; }
     if (!F("txtOrderSuppierNo").value.trim()) { showMsg("Số đơn hàng NCC không được trống", true); return; }
     if (!F("deResponseSuppierDate").value) { showMsg("Chưa nhập ngày xác nhận", true); return; }
+    targetLines = CURRENT_LINES.filter(l => l._checked);
+    if (!targetLines.length) { showMsg("Không có vật tư nào được chọn!", true); return; }
   }
 
   const body = {
@@ -428,7 +431,7 @@ async function approveOrder() {
     responseSuppierDate: F("deResponseSuppierDate").value || null,
     orderSuppierNo: F("txtOrderSuppierNo").value.trim(),
     remark: F("txtRemark").value || null,
-    lines: CURRENT_LINES.map(l => ({
+    lines: targetLines.map(l => ({
       partID: l.partID,
       partCode: l.partCode,
       qtyOrd: Number(l.qtyOrd || 0),

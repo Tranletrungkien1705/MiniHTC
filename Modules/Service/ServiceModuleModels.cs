@@ -111,4 +111,105 @@ public static class ServiceModuleConst
 
     /// <summary>5 khe ảnh trên biểu mẫu in FrmSerReceptionFMngHTC.btnDetail_Click (dòng 394-429).</summary>
     public static readonly string[] ReceptionImageSlots = { "BODYPAINT", "R_SIGNCUS", "R_SIGNCVDV", "D_SIGNCUS", "D_SIGNCVDV" };
+
+    // =========================================================================
+    // WAVE 2: FrmSer_OrderComplain_Detail + FrmWarrantyReportHTCSearch
+    //         + FrmWarrantyReportHTCView_CKD + FrmWarrantyReportHTCView_HTMV
+    // =========================================================================
+
+    /// <summary>TConst.DMSOrderComplainStatus (FrmSer_OrderComplain_Detail.cs:93-94) — trạng thái khiếu nại phía DMS.</summary>
+    public static readonly IReadOnlyDictionary<string, string> DMSOrderComplainStatusNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["P"] = "Mới tạo",
+        ["A"] = "Đã gửi",
+    };
+
+    /// <summary>
+    /// TConst.TSTOrderComplainStatus (FrmSer_OrderComplain_Detail.cs:110-113) — mã số nhảy 1 / 15 / 21 / 31:
+    /// 1 = Chờ duyệt (Processing), 15 = Đang xử lý (Pending), 21 = Không chấp thuận khiếu nại (Rejected), 31 = Chấp thuận khiếu nại (Approved).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> TSTOrderComplainStatusNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["1"] = "Chờ duyệt",
+        ["15"] = "Đang xử lý",
+        ["21"] = "Không chấp thuận khiếu nại",
+        ["31"] = "Chấp thuận khiếu nại",
+        ["Processing"] = "Chờ duyệt",
+        ["Pending"] = "Đang xử lý",
+        ["Rejected"] = "Không chấp thuận khiếu nại",
+        ["Approved"] = "Chấp thuận khiếu nại",
+    };
+
+    /// <summary>
+    /// TConst.Ser_WarrantyReport_Status (BizCarSv.WarrantyReport.cs:12912-12919 & FrmWarrantyReportHTCSearch.cs:56-61):
+    /// PEND / SENT / CONF / ACCE / REVERT / REJ.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> WarrantyStatusNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["PEND"] = "Chưa gửi",
+        ["SENT"] = "Chờ xem xét",
+        ["CONF"] = "Chờ duyệt",
+        ["ACCE"] = "Chấp thuận B.H",
+        ["REVERT"] = "HTC Hoàn trả",
+        ["REJ"] = "Không duyệt",
+    };
+
+    public static string GetDMSOrderComplainStatusName(string? code)
+        => string.IsNullOrWhiteSpace(code) ? "" : (DMSOrderComplainStatusNames.TryGetValue(code.Trim(), out var v) ? v : code.Trim());
+
+    public static string GetTSTOrderComplainStatusName(string? code)
+        => string.IsNullOrWhiteSpace(code) ? "" : (TSTOrderComplainStatusNames.TryGetValue(code.Trim(), out var v) ? v : code.Trim());
+
+    public static string GetWarrantyStatusText(string? code)
+        => string.IsNullOrWhiteSpace(code) ? "" : (WarrantyStatusNames.TryGetValue(code.Trim(), out var v) ? v : code.Trim());
+
+    /// <summary>
+    /// Luật lọc VIN CKD 1:1 nguồn Ser_ROWarrantyReportHTC_RLU_Get (BizCarSv.WarrantyReport.cs:13761):
+    /// car.FrameNo LIKE 'RLU%'.
+    /// </summary>
+    public static bool IsCkdVin(string? vin)
+        => !string.IsNullOrWhiteSpace(vin) && vin.Trim().StartsWith("RLU", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Luật lọc VIN HTMV 1:1 nguồn Ser_ROWarrantyReportHTMV_Get_New20191108 (BizCarSv.WarrantyReport.cs:16070-16071):
+    /// car.FrameNo LIKE 'RLU%' AND car.FrameNo NOT LIKE 'RLUU%'.
+    /// </summary>
+    public static bool IsHtmvVin(string? vin)
+    {
+        if (string.IsNullOrWhiteSpace(vin)) return false;
+        var s = vin.Trim();
+        return s.StartsWith("RLU", StringComparison.OrdinalIgnoreCase)
+            && !s.StartsWith("RLUU", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Công thức tiền công 1:1 nguồn Ser_ROWarrantyReportHTC_Get / RLU_Get / HTMV_Get
+    /// (BizCarSv.WarrantyReport.cs:13004-13009, 13878-13883, 15982-15987):
+    /// AMOUNTBEFOREVAT = Factor * Price (fallback ActManHour/StdManHour nếu Factor trống),
+    /// AMOUNT = VAT == 0 ? AMOUNTBEFOREVAT : AMOUNTBEFOREVAT * (1 + VAT / 100).
+    /// </summary>
+    public static (decimal AmountBeforeVat, decimal AmountAfterVat) CalcWarrantyServiceAmount(
+        decimal? factor, decimal? price, decimal? vat, decimal? actManHour = null, decimal? stdManHour = null)
+    {
+        var effFactor = factor ?? actManHour ?? stdManHour ?? 0m;
+        var p = price ?? 0m;
+        var v = vat ?? 0m;
+        var before = Math.Round(effFactor * p, 2, MidpointRounding.AwayFromZero);
+        var after = v == 0m ? before : Math.Round(before * (1m + v / 100m), 2, MidpointRounding.AwayFromZero);
+        return (before, after);
+    }
+
+    /// <summary>
+    /// Công thức tiền phụ tùng 1:1 nguồn Ser_ROWarrantyReportHTC_Get / RLU_Get / HTMV_Get
+    /// (BizCarSv.WarrantyReport.cs:13032-13036, 13919-13923):
+    /// AMOUNTBEFOREVAT = Factor * Price * Quantity,
+    /// AMOUNT = VAT == 0 ? AMOUNTBEFOREVAT : AMOUNTBEFOREVAT * (1 + VAT / 100).
+    /// </summary>
+    public static (decimal AmountBeforeVat, decimal AmountAfterVat) CalcWarrantyPartAmount(
+        decimal factor, decimal price, decimal quantity, decimal vat)
+    {
+        var before = Math.Round(factor * price * quantity, 2, MidpointRounding.AwayFromZero);
+        var after = vat == 0m ? before : Math.Round(before * (1m + vat / 100m), 2, MidpointRounding.AwayFromZero);
+        return (before, after);
+    }
 }
