@@ -46,11 +46,11 @@ async function token(){ if(TOKEN) return TOKEN;
 function H(extra){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}, extra||{}); }
 function m(id,t){ F(id).textContent=t; setTimeout(()=>{if(F(id).textContent===t)F(id).textContent="";},4000); }
 function tab(x){ ["A","B"].forEach(k=>{ F("pane"+k).style.display=k===x?"block":"none"; F("t"+k).className="tab"+(k===x?" on":""); }); }
-async function searchA(){ await token();
+async function searchA(keepRes=false){ await token();
   const p=new URLSearchParams();
   if(F("aNo").value) p.set("contractNo",F("aNo").value);
   if(F("aDealer").value) p.set("dealer",F("aDealer").value);
-  const r=await fetch("/api/support/contract-smcode?"+p.toString(),{headers:H()}); const d=await r.json(); F("aRes").innerHTML="";
+  const r=await fetch("/api/support/contract-smcode?"+p.toString(),{headers:H()}); const d=await r.json(); if(!keepRes) F("aRes").innerHTML="";
   F("aRows").innerHTML=(d.rows||[]).map(o=>`<tr data-id="${o.id}"><td><b>${esc(o.dlrContractNo)}</b></td><td>${esc(o.dlrContractNoUser)}</td><td>${esc(o.dealerCode)}</td><td>${esc(o.salesManCode)}</td><td><input class="inp sm" placeholder="${esc(o.salesManCode)}"></td></tr>`).join("")||'<tr><td colspan="5" class="muted">Không thấy HĐ.</td></tr>';
 }
 async function saveA(){ await token();
@@ -59,11 +59,11 @@ async function saveA(){ await token();
   const r=await fetch("/api/support/contract-smcode",{method:"POST",headers:H({"Content-Type":"application/json"}),body:JSON.stringify(fixes)});
   const d=await r.json(); if(!r.ok){ m("msgA","Lỗi: "+(d.error||r.status)); return; }
   m("msgA",`Đã sửa ${d.updated}/${d.total}`);
-  F("aRes").innerHTML=chgTable(d.changes,["dlrContractNo","oldSm","newSm"],["Số HĐ","NVBH cũ","NVBH mới"]); searchA();
+  F("aRes").innerHTML=chgTable(d.changes,["dlrContractNo","oldSm","newSm"],["Số HĐ","NVBH cũ","NVBH mới"]); searchA(true);
 }
-async function searchB(){ await token();
+async function searchB(keepRes=false){ await token();
   const p=new URLSearchParams(); if(F("bQ").value)p.set("q",F("bQ").value); if(F("bMiss").checked)p.set("onlyMissing","true");
-  const r=await fetch("/api/support/customer-region?"+p.toString(),{headers:H()}); const d=await r.json(); F("bRes").innerHTML="";
+  const r=await fetch("/api/support/customer-region?"+p.toString(),{headers:H()}); const d=await r.json(); if(!keepRes) F("bRes").innerHTML="";
   F("bRows").innerHTML=(d.rows||[]).map(o=>`<tr data-id="${o.id}"><td><b>${esc(o.cusId)}</b></td><td>${esc(o.cusName)}</td><td>${esc(o.provinceCode)||"-"}</td><td>${esc(o.districtCode)||"-"}</td><td><input class="inp pv" placeholder="${esc(o.provinceCode)}"></td><td><input class="inp ds" placeholder="${esc(o.districtCode)}"></td></tr>`).join("")||'<tr><td colspan="6" class="muted">Không thấy KH.</td></tr>';
 }
 async function saveB(){ await token();
@@ -72,7 +72,7 @@ async function saveB(){ await token();
   const r=await fetch("/api/support/customer-region",{method:"POST",headers:H({"Content-Type":"application/json"}),body:JSON.stringify(fixes)});
   const d=await r.json(); if(!r.ok){ m("msgB","Lỗi: "+(d.error||r.status)); return; }
   m("msgB",`Đã sửa ${d.updated}/${d.total}`);
-  F("bRes").innerHTML=chgTable(d.changes,["cusName","oldProvince","newProvince","oldDistrict","newDistrict"],["KH","Tỉnh cũ","Tỉnh mới","Huyện cũ","Huyện mới"]); searchB();
+  F("bRes").innerHTML=chgTable(d.changes,["cusName","oldProvince","newProvince","oldDistrict","newDistrict"],["KH","Tỉnh cũ","Tỉnh mới","Huyện cũ","Huyện mới"]); searchB(true);
 }
 function chgTable(changes,keys,heads){ if(!changes||!changes.length) return "";
   return `<div class="wrap"><table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join("")}<th>Ghi chú</th></tr></thead><tbody>${changes.map(c=>`<tr>${keys.map(k=>`<td>${esc(c[k]!=null?String(c[k]):"")}</td>`).join("")}<td class="${c.error?'err':'muted'}">${esc(c.error)||"OK"}</td></tr>`).join("")}</tbody></table></div>`;

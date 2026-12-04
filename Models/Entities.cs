@@ -5298,7 +5298,7 @@ public sealed class DeliveryRequest
     public string DRNo { get; set; } = "";
     public string? DealerCode { get; set; }
     public DateTime? RequestDate { get; set; }
-    public string Status { get; set; } = "Draft"; // Draft -> Sent -> Approved / Rejected
+    public string Status { get; set; } = "P"; // #B4 TConst.Stage: P (Chờ duyệt) -> A (Đã duyệt) / R (Từ chối) -> F (Hoàn tất)
     public string? Note { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
@@ -5311,6 +5311,8 @@ public sealed class DeliveryRequestDetail
     public Guid OrgId { get; set; }
     public long DeliveryRequestId { get; set; }
     public string CarId { get; set; } = "";
+    /// <summary>`SOCODE` (Dlr_DRDetail) — mã đơn hàng bán (SO) dùng lọc và hiển thị trên FrmNewDR/FrmHTCMngDR.</summary>
+    public string? SoCode { get; set; }
     public string? ModelCode { get; set; }
     public DateTime? DeliveryStartDate { get; set; }
     public string? Remark { get; set; }
@@ -5413,6 +5415,10 @@ public sealed class WOMapping
     public string? Description { get; set; }
     public string? SoCode { get; set; }
     public string? WorkOrderNoTemp { get; set; }  // WinForm core output: CarCarMapWorkOrder (line 193)
+    /// <summary>Đặc tả xe (`SpecCode`) + đại lý (`DealerCode`/`DealerName`) hiển thị trên FrmWO_Mapping (InitGrid:55-57).</summary>
+    public string? SpecCode { get; set; }
+    public string? DealerCode { get; set; }
+    public string? DealerName { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
 }
 

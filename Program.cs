@@ -25410,35 +25410,70 @@ app.MapGet("/api/emailtemplates", async (AppDbContext db, ITenantContext t, stri
     });
 }).RequireAuthorization();
 
-// Upsert theo loại email (tiêu đề bắt buộc — giống guard txtTempSubject WinForm).
+// Upsert theo (OrgId, TempIDEmail) hoặc (OrgId, DealerCode, TempTypeEmail) — không ghi đè chéo giữa các đại lý.
 app.MapPost("/api/emailtemplates", async (EmailTemplateDto dto, AppDbContext db, ITenantContext t) =>
 {
     if (string.IsNullOrWhiteSpace(dto.TempTypeEmail)) return Results.BadRequest(new { error = "Chưa chọn loại email." });
     if (string.IsNullOrWhiteSpace(dto.TempSubject)) return Results.BadRequest(new { error = "Chưa nhập tiêu đề email." });
     if (string.IsNullOrWhiteSpace(dto.TempBody)) return Results.BadRequest(new { error = "Chưa nhập nội dung email." });
     var type = dto.TempTypeEmail.Trim().ToUpperInvariant();
-    var ex = await db.EmailTemplates.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.TempTypeEmail == type);
+    var dc = string.IsNullOrWhiteSpace(dto.DealerCode) ? null : dto.DealerCode.Trim().ToUpperInvariant();
+    var tid = string.IsNullOrWhiteSpace(dto.TempIDEmail) ? null : dto.TempIDEmail.Trim();
+    EmailTemplate? ex = tid is not null
+        ? await db.EmailTemplates.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.TempIDEmail == tid)
+        : await db.EmailTemplates.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.TempTypeEmail == type && x.DealerCode == dc);
     if (ex is not null)
     {
+        ex.TempTypeEmail = type;
         ex.TempName = dto.TempName; ex.TempSubject = dto.TempSubject; ex.TempBody = dto.TempBody; ex.TempFileAttachment = dto.TempFileAttachment; ex.IsActive = "1"; ex.UpdatedAt = DateTime.Now;
-        if (!string.IsNullOrWhiteSpace(dto.DealerCode)) ex.DealerCode = dto.DealerCode!.Trim();   // #438 §12
+        if (dc is not null) ex.DealerCode = dc;   // #438 §12
+        if (string.IsNullOrWhiteSpace(ex.TempIDEmail)) ex.TempIDEmail = "TPL" + DateTime.Now.ToString("yyMMddHHmmssfff") + Guid.NewGuid().ToString("N")[..4].ToUpperInvariant();
         await db.SaveChangesAsync();
-        return Results.Ok(new { ex.TempTypeEmail, updated = true });
+        return Results.Ok(new { ex.Id, ex.TempIDEmail, ex.DealerCode, ex.TempTypeEmail, updated = true });
     }
-    var r = new EmailTemplate { OrgId = t.OrgId, TempTypeEmail = type, TempName = dto.TempName, TempSubject = dto.TempSubject, TempBody = dto.TempBody, TempFileAttachment = dto.TempFileAttachment, IsActive = "1",
-        DealerCode = dto.DealerCode?.Trim() };   // #438 §12
+    var newTid = tid ?? ("TPL" + DateTime.Now.ToString("yyMMddHHmmssfff") + Guid.NewGuid().ToString("N")[..4].ToUpperInvariant());
+    var r = new EmailTemplate { OrgId = t.OrgId, TempIDEmail = newTid, TempTypeEmail = type, TempName = dto.TempName, TempSubject = dto.TempSubject, TempBody = dto.TempBody, TempFileAttachment = dto.TempFileAttachment, IsActive = "1",
+        DealerCode = dc };   // #438 §12
     db.EmailTemplates.Add(r); await db.SaveChangesAsync();
-    return Results.Ok(new { r.TempTypeEmail, updated = false });
+    return Results.Ok(new { r.Id, r.TempIDEmail, r.DealerCode, r.TempTypeEmail, updated = false });
 }).RequireAuthorization();
 
-app.MapPost("/api/emailtemplates/{type}/toggle", async (string type, AppDbContext db, ITenantContext t) =>
+app.MapPost("/api/emailtemplates/{type}/toggle", async (string type, AppDbContext db, ITenantContext t, string? dealer, string? tempId) =>
 {
-    type = type.Trim().ToUpperInvariant();
-    var x = await db.EmailTemplates.FirstOrDefaultAsync(v => v.OrgId == t.OrgId && v.TempTypeEmail == type);
-    if (x is null) return Results.NotFound(new { type });
+    var raw = type.Trim();
+    var tid = string.IsNullOrWhiteSpace(tempId) ? null : tempId.Trim();
+    var dc = string.IsNullOrWhiteSpace(dealer) ? null : dealer.Trim().ToUpperInvariant();
+    EmailTemplate? x = null;
+    if (tid is not null)
+        x = await db.EmailTemplates.FirstOrDefaultAsync(v => v.OrgId == t.OrgId && v.TempIDEmail == tid);
+    if (x is null)
+        x = await db.EmailTemplates.FirstOrDefaultAsync(v => v.OrgId == t.OrgId && v.TempIDEmail == raw);
+    if (x is null)
+    {
+        var tCode = raw.ToUpperInvariant();
+        var q = db.EmailTemplates.Where(v => v.OrgId == t.OrgId && v.TempTypeEmail == tCode);
+        if (dc is not null) q = q.Where(v => v.DealerCode == dc);
+        x = await q.FirstOrDefaultAsync();
+    }
+    if (x is null) return Results.NotFound(new { type, dealer, tempId });
     x.IsActive = x.IsActive == "1" ? "0" : "1";
+    x.UpdatedAt = DateTime.Now;
     await db.SaveChangesAsync();
-    return Results.Ok(new { x.TempTypeEmail, isActive = x.IsActive });
+    return Results.Ok(new { x.TempIDEmail, x.DealerCode, x.TempTypeEmail, isActive = x.IsActive });
+}).RequireAuthorization();
+
+// Xóa mẫu email theo TempIDEmail (FrmEmail_TempEmailCreate.cs:402-449)
+app.MapDelete("/api/emailtemplates/{tempId}", async (string tempId, AppDbContext db, ITenantContext t, string? dealer) =>
+{
+    var tid = (tempId ?? "").Trim();
+    if (tid.Length == 0) return Results.BadRequest(new { error = "Thiếu TempIDEmail." });
+    var q = db.EmailTemplates.Where(x => x.OrgId == t.OrgId && x.TempIDEmail == tid);
+    if (!string.IsNullOrWhiteSpace(dealer)) { var dc = dealer.Trim().ToUpperInvariant(); q = q.Where(x => x.DealerCode == dc); }
+    var row = await q.FirstOrDefaultAsync();
+    if (row is null) return Results.NotFound(new { error = "Không tìm thấy mẫu email.", tempId = tid });
+    db.EmailTemplates.Remove(row);
+    await db.SaveChangesAsync();
+    return Results.Ok(new { deleted = true, row.TempIDEmail, row.DealerCode, row.TempTypeEmail });
 }).RequireAuthorization();
 
 // ===== Mẫu tin nhắn SMS (SmsTemplate — port 1:1 FrmSMSTemplate, TCMotor) =====
@@ -34972,14 +35007,69 @@ app.MapPost("/api/warrantyclaims/approve-dealer-auto", async (
             continue;
         }
 
+        var svcs = await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == c.Id).ToListAsync();
+        var bltIds = svcs.Where(x => x.BulletinID.HasValue && x.BulletinID.Value > 0)
+            .Select(x => x.BulletinID!.Value).Distinct().ToList();
+        var bltVinsToFinish = new List<BulletinVin>();
+        string? bltDealerCode = c.DealerCode;
+        string? bltError = null;
+        if (bltIds.Count > 0)
+        {
+            // Fallback sang r.RoId khi c.RONo rỗng (theo V20.2023.Release.V2)
+            RepairOrder? ro = null;
+            if (!string.IsNullOrWhiteSpace(c.RONo))
+                ro = await db.RepairOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RONo == c.RONo);
+            else if (!string.IsNullOrWhiteSpace(r.RoId))
+            {
+                var roKey = r.RoId.Trim();
+                if (long.TryParse(roKey, out var roNum))
+                    ro = await db.RepairOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && (x.Id == roNum || x.RONo == roKey));
+                else
+                    ro = await db.RepairOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RONo == roKey);
+            }
+            var frameNo = (ro?.Vin ?? c.Vin ?? "").Trim().ToUpperInvariant();
+            bltDealerCode = ro?.DealerCode ?? c.DealerCode;
+            var blts = await db.Bulletins.Where(x => x.OrgId == t.OrgId && bltIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.BulletinNo }).ToListAsync();
+            foreach (var bid in bltIds)
+            {
+                var bno = blts.FirstOrDefault(x => x.Id == bid)?.BulletinNo;
+                if (bno is null || frameNo.Length == 0)
+                {
+                    bltError = "Blt_Bulletin_NotFound";
+                    break;
+                }
+                var bv = await db.BulletinVins.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.BulletinNo == bno && x.VinNo == frameNo);
+                if (bv is null)
+                {
+                    bltError = "Blt_Bulletin_NotFound";
+                    break;
+                }
+                // Nguồn BizCarSv.Bulletin.cs:581-607: nếu Btl_Bulletin_VIN đã Status='F' ⇒ ném Blt_Bulletin_HTCApproved, không âm thầm ghi đè
+                if (bv.Status == "F")
+                {
+                    bltError = "Blt_Bulletin_HTCApproved";
+                    break;
+                }
+                bltVinsToFinish.Add(bv);
+            }
+        }
+        if (bltError is not null)
+        {
+            skipped.Add(new { rowId = r.RowId, error = bltError });
+            continue;
+        }
+
         c.WarrantyStatus = "ACCE";
         c.ApprovedDate = apprDate;
         c.ApprovedBy = who;
+        // Nguồn V20.2023.Release.V2/TERP.BizCarSv/BizCarSv.WarrantyReport.cs:11542-11554:
+        // Nếu gửi HMC thất bại nhưng duyệt lại BCBH thì đặt lại HMCApiStatus='P' để job đẩy lại (chỉ bỏ qua khi đã 'A' hoặc 'P')
+        if (c.HMCApiStatus != "A" && c.HMCApiStatus != "P") c.HMCApiStatus = "P";
         c.LogLUDateTime = now;
         c.LogLUBy = who;
         c.UpdatedAt = now;
 
-        var svcs = await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == c.Id).ToListAsync();
         foreach (var sv in svcs)
         {
             sv.WarrantyStatus = "ACCE";
@@ -34989,30 +35079,12 @@ app.MapPost("/api/warrantyclaims/approve-dealer-auto", async (
             sv.LogLUBy = who;
         }
 
-        var bltUpdated = 0;
-        var bltIds = svcs.Where(x => x.BulletinID.HasValue && x.BulletinID.Value > 0)
-            .Select(x => x.BulletinID!.Value).Distinct().ToList();
-        if (bltIds.Count > 0)
+        foreach (var bv in bltVinsToFinish)
         {
-            var ro = !string.IsNullOrWhiteSpace(c.RONo)
-                ? await db.RepairOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RONo == c.RONo)
-                : null;
-            var frameNo = (ro?.Vin ?? c.Vin ?? "").Trim().ToUpperInvariant();
-            var dealerCode = ro?.DealerCode ?? c.DealerCode;
-            var blts = await db.Bulletins.Where(x => x.OrgId == t.OrgId && bltIds.Contains(x.Id))
-                .Select(x => new { x.Id, x.BulletinNo }).ToListAsync();
-            foreach (var bid in bltIds)
-            {
-                var bno = blts.FirstOrDefault(x => x.Id == bid)?.BulletinNo;
-                if (bno is null || frameNo.Length == 0) continue;
-                var bv = await db.BulletinVins.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.BulletinNo == bno && x.VinNo == frameNo);
-                if (bv is null) continue;
-                bv.Status = "F";
-                if (!string.IsNullOrWhiteSpace(dealerCode)) bv.DealerCode = dealerCode;
-                bv.LogLUDateTime = now;
-                bv.LogLUBy = who;
-                bltUpdated++;
-            }
+            bv.Status = "F";
+            if (!string.IsNullOrWhiteSpace(bltDealerCode)) bv.DealerCode = bltDealerCode;
+            bv.LogLUDateTime = now;
+            bv.LogLUBy = who;
         }
 
         var parts = await db.WarrantyClaimPartItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == c.Id).ToListAsync();
@@ -35026,7 +35098,7 @@ app.MapPost("/api/warrantyclaims/approve-dealer-auto", async (
             pt.UpdatedAt = now;
         }
 
-        approved.Add(new { rowId = c.Id, c.ROWNo, c.WarrantyStatus, serviceItemsUpdated = svcs.Count, partItemsUpdated = parts.Count, bulletinVinsUpdated = bltUpdated });
+        approved.Add(new { rowId = c.Id, c.ROWNo, c.WarrantyStatus, c.HMCApiStatus, serviceItemsUpdated = svcs.Count, partItemsUpdated = parts.Count, bulletinVinsUpdated = bltVinsToFinish.Count });
     }
 
     await db.SaveChangesAsync();
@@ -35038,8 +35110,7 @@ app.MapPost("/api/warrantyclaims/approve-dealer-auto", async (
         skippedCount = skipped.Count,
         approved,
         skipped,
-        sourceMethod = "Ser_ROWarrantyReport_HTCApproved_ForDealerAuto (BizCarSv.WarrantyReport.cs:9325-9665)",
-        sourceQuirkNote = "Nguồn truy vấn `top 1 *` khi cập nhật ServiceItems/PartItems (:9458/:9570) và dùng `try/catch` nuốt lỗi từng dòng (:9417); port cập nhật đủ mọi dòng con và báo rõ danh sách skipped.",
+        sourceMethod = "Ser_ROWarrantyReport_HTCApproved_ForDealerAuto (V20.2023.Release.V2/TERP.BizCarSv/BizCarSv.WarrantyReport.cs:11542-11554 & BizCarSv.Bulletin.cs:581-607)",
     });
 }).RequireAuthorization();
 
@@ -35916,7 +35987,11 @@ app.MapGet("/api/customervisits", async (AppDbContext db, ITenantContext t, stri
     if (!string.IsNullOrWhiteSpace(dealer)) { var dk = dealer.Trim().ToUpperInvariant(); qry = qry.Where(x => x.DealerCode == dk); }
     if (!string.IsNullOrWhiteSpace(model)) qry = qry.Where(x => x.ModelCode == model);
     if (from.HasValue) qry = qry.Where(x => x.CreatedAt >= from.Value);
-    if (to.HasValue) qry = qry.Where(x => x.CreatedAt <= to.Value);
+    if (to.HasValue)
+    {
+        var toEnd = to.Value.TimeOfDay == TimeSpan.Zero ? to.Value.Date.AddDays(1).AddTicks(-1) : to.Value;
+        qry = qry.Where(x => x.CreatedAt <= toEnd);
+    }
     var items = await qry.OrderByDescending(x => x.Id).Take(500).Select(x => new { x.Id, x.CusVisitCode, x.DealerCode, x.Gender, x.RangeAgeCode, x.ModelCode, x.FlagActive, x.VisitDTime, x.CreatedDate, x.CreatedBy, x.LogLUDateTime, x.LogLUBy, x.CreatedAt, x.UpdatedAt }).ToListAsync();
     var byModel = items.GroupBy(x => x.ModelCode ?? "?").Select(g => new { model = g.Key, count = g.Count() }).OrderByDescending(g => g.count).ToList();
     var byGender = items.GroupBy(x => x.Gender ?? "?").Select(g => new { gender = g.Key, count = g.Count() }).ToList();
@@ -35925,6 +36000,9 @@ app.MapGet("/api/customervisits", async (AppDbContext db, ITenantContext t, stri
 
 app.MapPost("/api/customervisits", async (CustomerVisitDto dto, AppDbContext db, ITenantContext t, string? partnerUserCode) =>
 {
+    // Guard nguồn FrmCusVisit.cs:85-87, 107-111: Gender bắt buộc là "0" (Nam) hoặc "1" (Nữ)
+    var gender = (dto.Gender ?? "").Trim();
+    if (gender != "0" && gender != "1") return Results.BadRequest(new { error = "ErrHTC.MSG_WARNING_EMPTY_VALUE", message = "Giới tính bắt buộc là 0 (Nam) hoặc 1 (Nữ)." });
     if (string.IsNullOrWhiteSpace((dto.RangeAgeCode ?? "").Trim())) return Results.BadRequest(new { error = "ErrHTC.MSG_WARNING_EMPTY_VALUE", message = "Chưa chọn độ tuổi khách." });
     if (string.IsNullOrWhiteSpace((dto.ModelCode ?? "").Trim())) return Results.BadRequest(new { error = "ErrHTC.MSG_WARNING_EMPTY_VALUE", message = "Chưa chọn model xe quan tâm." });
     if (!string.IsNullOrWhiteSpace(dto.FlagActive) && dto.FlagActive != "0" && dto.FlagActive != "1")
@@ -35943,7 +36021,7 @@ app.MapPost("/api/customervisits", async (CustomerVisitDto dto, AppDbContext db,
         // #B62-fix: `DealerCode` thô sẽ bị INNER join `Mst_Dealer` trong pivot LOẠI IM LẶNG (đếm vào
         // `droppedByDealerJoin`) vì nguồn không trim/upper. Chuẩn hoá đúng như nhánh song trùng đã làm.
         DealerCode = (dto.DealerCode ?? "").Trim().ToUpperInvariant(),
-        Gender = dto.Gender,
+        Gender = gender,
         RangeAgeCode = dto.RangeAgeCode!.Trim(),
         ModelCode = dto.ModelCode!.Trim(),
         FlagActive = string.IsNullOrWhiteSpace(dto.FlagActive) ? "1" : dto.FlagActive!.Trim(),
@@ -47552,11 +47630,17 @@ app.MapPost("/api/carinvoicespecs/{id}/toggle", async (long id, AppDbContext db,
 }).RequireAuthorization();
 
 // ===== Biên bản bàn giao hồ sơ (DocHandoverMinute — port 1:1 FrmInBienBanBGHS, TCMotor) =====
-app.MapGet("/api/dochandovers", async (AppDbContext db, ITenantContext t, string? dealer, string? no, string? vin) =>
+app.MapGet("/api/dochandovers", async (AppDbContext db, ITenantContext t, string? dealer, string? no, string? vin, DateTime? from, DateTime? to) =>
 {
     var q = db.DocHandoverMinutes.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(x => x.DealerCode == dealer);
     if (!string.IsNullOrWhiteSpace(no)) q = q.Where(x => x.BBBGNo.Contains(no!));
+    if (from.HasValue) q = q.Where(x => x.CreatedDate >= from.Value.Date);
+    if (to.HasValue)
+    {
+        var toEnd = to.Value.TimeOfDay == TimeSpan.Zero ? to.Value.Date.AddDays(1).AddTicks(-1) : to.Value;
+        q = q.Where(x => x.CreatedDate <= toEnd);
+    }
     if (!string.IsNullOrWhiteSpace(vin))
     {
         var v = vin!.Trim().ToUpperInvariant();
@@ -48655,18 +48739,37 @@ app.MapPost("/api/custpromotions/{id}/use", async (long id, CustPromotionUseDto 
 }).RequireAuthorization();
 
 // ===== Đề nghị giao xe (DeliveryRequest — port 1:1 FrmNewDR/FrmHTCMngDR/FrmDRApproved, 2010.HTC/Sales) =====
-app.MapGet("/api/deliveryrequests", async (AppDbContext db, ITenantContext t, string? status, string? dealer) =>
+// #B4 từ vựng trạng thái chuẩn nguồn TConst.Stage: P (Chờ duyệt) · A (Đã duyệt) · R (Từ chối) · F (Hoàn tất)
+app.MapGet("/api/deliveryrequests", async (AppDbContext db, ITenantContext t, string? status, string? dealer,
+    string? soCode, string? requestNo, DateTime? createdDateFrom, DateTime? createdDateTo, string? carId) =>
 {
     var q = db.DeliveryRequests.Where(x => x.OrgId == t.OrgId);
-    if (!string.IsNullOrWhiteSpace(status)) q = q.Where(x => x.Status == status);
-    if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(x => x.DealerCode == dealer);
+    if (!string.IsNullOrWhiteSpace(status)) q = q.Where(x => x.Status == status.Trim().ToUpperInvariant());
+    if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(x => x.DealerCode == dealer.Trim());
+    if (!string.IsNullOrWhiteSpace(requestNo)) { var rn = requestNo.Trim().ToUpperInvariant(); q = q.Where(x => x.DRNo.Contains(rn)); }
+    if (createdDateFrom.HasValue) q = q.Where(x => x.CreatedAt >= createdDateFrom.Value.Date);
+    if (createdDateTo.HasValue)
+    {
+        var toEnd = createdDateTo.Value.TimeOfDay == TimeSpan.Zero ? createdDateTo.Value.Date.AddDays(1).AddTicks(-1) : createdDateTo.Value;
+        q = q.Where(x => x.CreatedAt <= toEnd);
+    }
+    if (!string.IsNullOrWhiteSpace(carId))
+    {
+        var cid = carId.Trim();
+        q = q.Where(x => db.DeliveryRequestDetails.Any(l => l.OrgId == t.OrgId && l.DeliveryRequestId == x.Id && l.CarId.Contains(cid)));
+    }
+    if (!string.IsNullOrWhiteSpace(soCode))
+    {
+        var sc = soCode.Trim();
+        q = q.Where(x => db.DeliveryRequestDetails.Any(l => l.OrgId == t.OrgId && l.DeliveryRequestId == x.Id && l.SoCode != null && l.SoCode.Contains(sc)));
+    }
     var items = await q.OrderByDescending(x => x.Id).Take(500).Select(x => new
     {
         x.Id, x.DRNo, x.DealerCode, requestDate = x.RequestDate.HasValue ? x.RequestDate.Value.ToString("yyyy-MM-dd") : "", x.Status, x.Note,
         x.CreatedAt, x.UpdatedAt,   // #1307 §12
         cars = db.DeliveryRequestDetails.Count(l => l.OrgId == t.OrgId && l.DeliveryRequestId == x.Id)
     }).ToListAsync();
-    return Results.Ok(new { count = items.Count, pending = items.Count(i => i.Status == "Sent"), items });
+    return Results.Ok(new { count = items.Count, pending = items.Count(i => i.Status == "P"), items });
 }).RequireAuthorization();
 
 app.MapPost("/api/deliveryrequests", async (DeliveryRequestDto dto, AppDbContext db, ITenantContext t) =>
@@ -48681,12 +48784,12 @@ app.MapPost("/api/deliveryrequests", async (DeliveryRequestDto dto, AppDbContext
         if (!seen.Add(cid)) return Results.BadRequest(new { error = "Trùng mã xe: " + cid });
     }
     var no = "DR" + DateTime.Now.ToString("yyMMddHHmmss");
-    var h = new DeliveryRequest { OrgId = t.OrgId, DRNo = no, DealerCode = dto.DealerCode, RequestDate = dto.RequestDate ?? DateTime.Now, Status = "Draft" };
+    var h = new DeliveryRequest { OrgId = t.OrgId, DRNo = no, DealerCode = dto.DealerCode?.Trim(), RequestDate = dto.RequestDate ?? DateTime.Now, Status = "P" };
     db.DeliveryRequests.Add(h); await db.SaveChangesAsync();
     foreach (var c in cars)
-        db.DeliveryRequestDetails.Add(new DeliveryRequestDetail { OrgId = t.OrgId, DeliveryRequestId = h.Id, CarId = c.CarId!.Trim(), ModelCode = c.ModelCode, DeliveryStartDate = c.DeliveryStartDate, Remark = c.Remark, AmountNeg = c.AmountNeg, DODeliveryEndDate = c.DODeliveryEndDate });
+        db.DeliveryRequestDetails.Add(new DeliveryRequestDetail { OrgId = t.OrgId, DeliveryRequestId = h.Id, CarId = c.CarId!.Trim(), SoCode = c.SoCode?.Trim(), ModelCode = c.ModelCode, DeliveryStartDate = c.DeliveryStartDate, Remark = c.Remark, AmountNeg = c.AmountNeg, DODeliveryEndDate = c.DODeliveryEndDate });
     await db.SaveChangesAsync();
-    return Results.Ok(new { h.Id, h.DRNo, cars = cars.Count });
+    return Results.Ok(new { h.Id, h.DRNo, h.Status, cars = cars.Count });
 }).RequireAuthorization();
 
 app.MapGet("/api/deliveryrequests/{id}/cars", async (long id, AppDbContext db, ITenantContext t) =>
@@ -48694,7 +48797,7 @@ app.MapGet("/api/deliveryrequests/{id}/cars", async (long id, AppDbContext db, I
     var h = await db.DeliveryRequests.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
     if (h is null) return Results.NotFound(new { id });
     var cars = await db.DeliveryRequestDetails.Where(l => l.OrgId == t.OrgId && l.DeliveryRequestId == id)
-        .Select(l => new { l.CarId, l.ModelCode, deliveryStartDate = l.DeliveryStartDate.HasValue ? l.DeliveryStartDate.Value.ToString("yyyy-MM-dd") : "", l.Remark, l.AmountNeg,
+        .Select(l => new { l.CarId, l.SoCode, l.ModelCode, deliveryStartDate = l.DeliveryStartDate.HasValue ? l.DeliveryStartDate.Value.ToString("yyyy-MM-dd") : "", l.Remark, l.AmountNeg,
             dODeliveryEndDate = l.DODeliveryEndDate.HasValue ? l.DODeliveryEndDate.Value.ToString("yyyy-MM-dd") : "" }).ToListAsync();
     return Results.Ok(new { h.DRNo, h.DealerCode, h.RequestDate, h.Status, h.Note, h.CreatedAt, h.UpdatedAt, cars });   // #1414 §12
 }).RequireAuthorization();
@@ -48704,15 +48807,16 @@ app.MapPost("/api/deliveryrequests/{id}/action", async (long id, DRActionDto dto
     var h = await db.DeliveryRequests.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
     if (h is null) return Results.NotFound(new { id });
     var act = (dto.Action ?? "").Trim().ToLowerInvariant();
+    // #B4 mã nguồn P/A/R/F: tạo mới ở P (Chờ duyệt), duyệt P→A, từ chối P→R, hoàn tất A→F
     (string[] from, string to) rule = act switch
     {
-        "submit"  => (new[] { "Draft" }, "Sent"),
-        "approve" => (new[] { "Sent" }, "Approved"),
-        "reject"  => (new[] { "Sent" }, "Rejected"),
+        "approve" => (new[] { "P" }, "A"),
+        "reject"  => (new[] { "P" }, "R"),
+        "finish"  => (new[] { "A" }, "F"),
         _ => (Array.Empty<string>(), "")
     };
-    if (rule.to == "") return Results.BadRequest(new { error = "Hành động không hợp lệ." });
-    if (!rule.from.Contains(h.Status)) return Results.BadRequest(new { error = $"Không thể '{act}' khi đang {h.Status}." });
+    if (rule.to == "") return Results.BadRequest(new { error = "Hành động không hợp lệ (approve|reject|finish)." });
+    if (!rule.from.Contains(h.Status)) return Results.BadRequest(new { error = $"Không thể '{act}' khi đang ở trạng thái '{h.Status}' (yêu cầu {string.Join("/", rule.from)})." });
     if (act == "reject" && string.IsNullOrWhiteSpace(dto.Note)) return Results.BadRequest(new { error = "Từ chối phải ghi lý do." });
     h.Status = rule.to; if (!string.IsNullOrWhiteSpace(dto.Note)) h.Note = dto.Note; h.UpdatedAt = DateTime.Now;
     await db.SaveChangesAsync();
@@ -48826,7 +48930,7 @@ app.MapGet("/api/womappings", async (AppDbContext db, ITenantContext t, string? 
     if (!string.IsNullOrWhiteSpace(car)) q = q.Where(x => x.CarId.Contains(car!));
     if (!string.IsNullOrWhiteSpace(so)) q = q.Where(x => x.SoCode == so);
     var items = await q.OrderBy(x => x.CarId).Take(1000)
-        .Select(x => new { x.Id, x.CarId, x.ColorCode, x.ColorNameVN, x.ColorNameEL, x.Description, x.SoCode, x.WorkOrderNoTemp, x.UpdatedAt }).ToListAsync();   // #1279 §12
+        .Select(x => new { x.Id, x.CarId, x.ColorCode, x.ColorNameVN, x.ColorNameEL, x.Description, x.SoCode, x.WorkOrderNoTemp, x.SpecCode, x.DealerCode, x.DealerName, x.UpdatedAt }).ToListAsync();   // #1279 §12 + Wave 3 FrmWO_Mapping
     return Results.Ok(new { count = items.Count, items });
 }).RequireAuthorization();
 
@@ -48839,9 +48943,10 @@ app.MapPost("/api/womappings", async (WOMappingDto dto, AppDbContext db, ITenant
     var w = await db.WOMappings.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.CarId == cid);
     if (w is null) { w = new WOMapping { OrgId = t.OrgId, CarId = cid }; db.WOMappings.Add(w); }
     w.ColorCode = dto.ColorCode; w.ColorNameVN = dto.ColorNameVN; w.ColorNameEL = dto.ColorNameEL; w.Description = dto.Description; w.SoCode = dto.SoCode;
+    w.SpecCode = dto.SpecCode; w.DealerCode = dto.DealerCode; w.DealerName = dto.DealerName;
     w.WorkOrderNoTemp = dto.WorkOrderNoTemp!.Trim(); w.UpdatedAt = DateTime.Now;
     await db.SaveChangesAsync();
-    return Results.Ok(new { w.Id, w.CarId, w.ColorNameEL, w.WorkOrderNoTemp });
+    return Results.Ok(new { w.Id, w.CarId, w.ColorNameEL, w.WorkOrderNoTemp, w.SpecCode, w.DealerCode, w.DealerName });
 }).RequireAuthorization();
 
 // ===== Kế hoạch bán hàng theo quý (SalePlan — port 1:1 FrmSalePlan, 2010.HTC/Sales) =====
@@ -49886,6 +49991,20 @@ app.MapPost("/api/maintpackages/{id}/toggle", async (long id, AppDbContext db, I
     p.FlagActive = p.FlagActive == "1" ? "0" : "1"; p.UpdatedAt = DateTime.Now;
     await db.SaveChangesAsync();
     return Results.Ok(new { p.Id, p.FlagActive });
+}).RequireAuthorization();
+
+// Xóa gói bảo dưỡng + toàn bộ công việc và vật tư chi tiết (port 1:1 Mst_MaintainType_Delete_New20181119, Biz.HTC.WH.cs:8717)
+app.MapDelete("/api/maintpackages/{id}", async (long id, AppDbContext db, ITenantContext t) =>
+{
+    var p = await db.MaintPackages.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
+    if (p is null) return Results.NotFound(new { error = "ErrHTC.Mst_MaintainType_Delete_NotFound", id });
+    var works = await db.MaintPackageWorks.Where(x => x.OrgId == t.OrgId && x.MaintPackageId == id).ToListAsync();
+    var supplies = await db.MaintPackageSupplies.Where(x => x.OrgId == t.OrgId && x.MaintPackageId == id).ToListAsync();
+    db.MaintPackageWorks.RemoveRange(works);
+    db.MaintPackageSupplies.RemoveRange(supplies);
+    db.MaintPackages.Remove(p);
+    await db.SaveChangesAsync();
+    return Results.Ok(new { deleted = true, p.Id, p.TypeCode, p.ModelCode, worksDeleted = works.Count, suppliesDeleted = supplies.Count });
 }).RequireAuthorization();
 
 // ===== Vật tư bảo dưỡng (MaintSupply — port 1:1 FrmSupplies, Admin/Maintenance 2010.HTC; biz LIVE qua WS = Mst_Part_Create/Update/Delete_New20181119, Biz.HTC.WH.cs #2201) =====
@@ -75891,6 +76010,7 @@ app.MapGet("/api/dlvminutes", async (AppDbContext db, ITenantContext t, string? 
         m.TFVCode, m.TFValSys, m.TPValSys, m.TPVCode, m.GPSDvNo, m.DlvEndGPSDateTime, m.DlvEndGPSBy, m.GPSDvAddress, m.GPSDvResponse, m.DlvEndDateTime, m.DlvEndBy,
         m.FGPSDvStatus, m.ExpectedDlvEndDate, m.MTFHExpectedDlvEndDate, // #Round113 §12
         m.DeliveryOrderNo, m.CreatedBy, // #Round122 §12
+        m.DlvStartDate, m.DlvEndDate, m.FProvinceCode, m.TProvinceCode, m.FDistrictCode, m.TDistrictCode, // Wave 3 §12: đồng bộ header cho /confirm
         cars = db.TranspDlvConfirmCars.Count(c => c.OrgId == t.OrgId && c.TranspDlvConfirmId == m.Id),
     }).ToListAsync();
     return Results.Ok(new { count = items.Count, items });
@@ -75919,6 +76039,10 @@ app.MapPost("/api/dlvminutes", async (DlvMinutesDto dto, AppDbContext db, ITenan
     {
         OrgId = t.OrgId, DlvMinutesNo = no, TransporterCode = trCode,
         FDlvMnStatus = "P", TDlvMnStatus = "P",     // hai phía duyệt ĐỘC LẬP (TConst.Stage)
+        // Wave 3 fix: ghi đồng thời DlvStartDate/DlvEndDate & tỉnh/huyện đi-đến lên HEADER để /confirm kiểm ngày xuất kho và tính phạt
+        DlvStartDate = dto.DlvStartDate, DlvEndDate = dto.DlvEndDate,
+        FProvinceCode = dto.FProvinceCode, TProvinceCode = dto.TProvinceCode,
+        FDistrictCode = dto.FDistrictCode, TDistrictCode = dto.TDistrictCode,
         // #169: bản biểu phí áp cho biên bản — bước xác nhận đọc lại cột này để tra ExpectedDays.
         TFVCode = fee?.TFVCode, TFValSys = fee?.ValFee, TFValReal = fee?.ValFee ?? 0m,
         FGPSDvStatus = dto.FGPSDvStatus, ExpectedDlvEndDate = dto.ExpectedDlvEndDate, MTFHExpectedDlvEndDate = dto.MTFHExpectedDlvEndDate, // #Round113 §12
@@ -75926,7 +76050,7 @@ app.MapPost("/api/dlvminutes", async (DlvMinutesDto dto, AppDbContext db, ITenan
     };
     db.TranspDlvConfirms.Add(m); await db.SaveChangesAsync();
 
-    // Tuyến đi theo XE (đúng mô hình nguồn), không nằm ở header.
+    // Tuyến đi theo XE (đúng mô hình nguồn) và đồng bộ cùng header.
     db.TranspDlvConfirmCars.Add(new TranspDlvConfirmCar
     {
         OrgId = t.OrgId, TranspDlvConfirmId = m.Id, VIN = dto.VIN.Trim().ToUpperInvariant(),
@@ -75948,7 +76072,7 @@ app.MapPost("/api/dlvminutes", async (DlvMinutesDto dto, AppDbContext db, ITenan
         });
     }
     await db.SaveChangesAsync();
-    return Results.Ok(new { m.DlvMinutesNo, vin = dto.VIN.Trim().ToUpperInvariant(), m.TFVCode, m.TFValSys, m.TFValReal, m.FGPSDvStatus, m.ExpectedDlvEndDate, m.MTFHExpectedDlvEndDate, m.DeliveryOrderNo, m.CreatedBy });
+    return Results.Ok(new { m.DlvMinutesNo, vin = dto.VIN.Trim().ToUpperInvariant(), m.DlvStartDate, m.DlvEndDate, m.FProvinceCode, m.TProvinceCode, m.FDistrictCode, m.TDistrictCode, m.TFVCode, m.TFValSys, m.TFValReal, m.FGPSDvStatus, m.ExpectedDlvEndDate, m.MTFHExpectedDlvEndDate, m.DeliveryOrderNo, m.CreatedBy });
 }).RequireAuthorization();
 
 app.MapGet("/api/dlvminutes/{no}", async (string no, AppDbContext db, ITenantContext t) =>
@@ -75963,6 +76087,7 @@ app.MapGet("/api/dlvminutes/{no}", async (string no, AppDbContext db, ITenantCon
         .Select(x => new { x.ItemGroup, x.ItemCode, x.FStatus, x.TStatus }).ToListAsync();
     return Results.Ok(new { m.DlvMinutesNo, m.TransporterCode, m.DealerCode, m.CreatedAt,   // #1424 §12
         m.FDlvMnStatus, m.TDlvMnStatus, m.FApprovedDate, m.FApprovedBy, m.TApprovedDate, m.TApprovedBy,
+        m.DlvStartDate, m.DlvEndDate, m.FProvinceCode, m.TProvinceCode, m.FDistrictCode, m.TDistrictCode,
         m.TPlateNo, m.TDriverId, m.TDriverName, m.TGPSDvStatus, m.TRemark, m.TStatusIaKm, m.TStatusIaRemark,
         m.CorrectDate, m.CorrectBy, m.TFValReal, m.TPValReal, m.TFRemark, m.TFInputDate, m.TFInputBy,
         m.TFVCode, m.TPValSys, m.TPVCode, m.GPSDvNo, m.DlvEndGPSDateTime, m.DlvEndGPSBy,
@@ -78222,10 +78347,28 @@ app.MapDelete("/api/grtclaims/{no}", async (string no, AppDbContext db, ITenantC
 // `CreatedDate`/`CBReqStatus`/`ApprovedBy`/`CreatedBy`). Da chuyen 4 cot cua `CBReqDetail` sang
 // `StoCBReqDtl`: StorageCodeFrom / StorageCodeTo / TypeCB / Remark (du 4 noi §12).
 // `CBReq`/`CBReqDetail` giu lai nhung KHONG con duoc ghi (tien le WholesaleDeal #B09, CtmVisit #B62).
-app.MapGet("/api/cbreqs", async (AppDbContext db, ITenantContext t, string? status) =>
+app.MapGet("/api/cbreqs", async (AppDbContext db, ITenantContext t, string? status,
+    DateTime? createdDateFrom, DateTime? createdDateTo, string? cbReqNo, string? storageCodeTo, string? vin) =>
 {
     var q = db.StoCBReqs.Where(r => r.OrgId == t.OrgId);
-    if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.CBReqStatus == status);
+    if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.CBReqStatus == status.Trim().ToUpperInvariant());
+    if (!string.IsNullOrWhiteSpace(cbReqNo)) { var no = cbReqNo.Trim().ToUpperInvariant(); q = q.Where(r => r.CBReqNo.Contains(no)); }
+    if (createdDateFrom.HasValue) q = q.Where(r => r.CreatedDate >= createdDateFrom.Value.Date);
+    if (createdDateTo.HasValue)
+    {
+        var toEnd = createdDateTo.Value.TimeOfDay == TimeSpan.Zero ? createdDateTo.Value.Date.AddDays(1).AddTicks(-1) : createdDateTo.Value;
+        q = q.Where(r => r.CreatedDate <= toEnd);
+    }
+    if (!string.IsNullOrWhiteSpace(storageCodeTo))
+    {
+        var st = storageCodeTo.Trim().ToUpperInvariant();
+        q = q.Where(r => db.StoCBReqDtls.Any(c => c.OrgId == t.OrgId && c.StoCBReqId == r.Id && c.StorageCodeTo != null && c.StorageCodeTo.ToUpper() == st));
+    }
+    if (!string.IsNullOrWhiteSpace(vin))
+    {
+        var v = vin.Trim().ToUpperInvariant();
+        q = q.Where(r => db.StoCBReqDtls.Any(c => c.OrgId == t.OrgId && c.StoCBReqId == r.Id && c.VIN.Contains(v)));
+    }
     var items = await q.OrderByDescending(r => r.Id).Take(500).Select(r => new
     {
         r.CBReqNo, r.CBReqStatus, r.CreatedDate, r.ApprovedAt, r.ApprovedDate, r.ApprovedBy, r.Remark, r.CreatedBy, r.LogLUDateTime, r.LogLUBy,   // #Round126 §12
@@ -78284,10 +78427,11 @@ app.MapPost("/api/cbreqs/{no}/{action}", async (string no, string action, CbReqA
     no = no.Trim().ToUpperInvariant();
     var r = await db.StoCBReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.CBReqNo == no);
     if (r is null) return Results.NotFound(new { error = "CommonAppData_CBReqNoNotFound", no });
-    if (r.CBReqStatus != "P")
+    var bApprove = action == "approve";
+    // Nguồn Biz.HTC.WH.cs:112918-112936 & FrmNewCBReq.cs:560: duyệt vào từ "P", hủy/từ chối cho phép cả "P" và "A" (nếu chưa có lệnh ĐT còn sống)
+    if (bApprove ? r.CBReqStatus != "P" : (r.CBReqStatus != "P" && r.CBReqStatus != "A"))
         return Results.BadRequest(new { error = "CommonAppData_CBReqStatusNotMatched", status = r.CBReqStatus });
 
-    var bApprove = action == "approve";
     var lines = await db.StoCBReqDtls.Where(x => x.OrgId == t.OrgId && x.StoCBReqId == r.Id).ToListAsync();
 
     if (!bApprove)
@@ -112471,6 +112615,7 @@ app.MapPut("/api/emailtemplates/{tempId}", async (string tempId, EmailTemplateUp
     }
     var tpl = rows[0];
     if (!string.IsNullOrWhiteSpace(dto.DealerCode)) tpl.DealerCode = dto.DealerCode!.Trim().ToUpperInvariant();
+    if (dto.TempName is not null) tpl.TempName = dto.TempName;
     // Nguon: chuoi rong => DBNull; Mini giu dung ngu nghia do bang chuoi rong -> null.
     tpl.TempBody = string.IsNullOrEmpty(dto.TempBody) ? "" : dto.TempBody!;
     tpl.TempSubject = string.IsNullOrEmpty(dto.TempSubject) ? null : dto.TempSubject;
@@ -112483,7 +112628,7 @@ app.MapPut("/api/emailtemplates/{tempId}", async (string tempId, EmailTemplateUp
     await db.SaveChangesAsync();
     return Results.Ok(new
     {
-        tpl.TempIDEmail, tpl.DealerCode, tpl.TempTypeEmail, tpl.TempSubject, tpl.TempFileAttachment, tpl.IsActive,
+        tpl.TempIDEmail, tpl.DealerCode, tpl.TempTypeEmail, tpl.TempName, tpl.TempSubject, tpl.TempFileAttachment, tpl.IsActive,
         sourceAssignsIsActiveButNeverWritesIt = "nguon gan Rows[0][IsActive] = Constants.Flag.Active nhung alEffectiveColumn chi co NAM cot (DealerCode, TempSubject, TempBody, TempTypeEmail, TempFileAttachment) va SaveData nhan alEffectiveColumn.ToArray(); dem trong tron ham: alEffectiveColumn.Add(IsActive) = 0 lan => dong gan VO NGHIA, mau email da bi vo hieu hoa thi sua xong VAN KHONG BAT LAI DUOC. Day la dang cot-thieu-han ma §12 khong bat duoc: cot CO trong bang, CO duoc gan trong code, chi KHONG nam trong danh sach cot duoc ghi",
         sourceStoresTwoTypesInOneColumn = "TempFileAttachment duoc gan HAI lan hai KIEU: = strTempFileAttachment (chuoi, ten tep) roi neu co du lieu nhi phan thi = fTempAttachment (byte[]) GHI DE => cung mot cot khi thi ten tep khi thi noi dung nhi phan; nguoi doc bang khong co cach nao biet gia tri dang la gi",
         sourceUsesFirstRowWithoutGuard = "GetTableContents(_dbMain, Email_TempEmail, top 1 *, , TempIDEmail, =, strTempIDEmail) roi dung Rows[0] NGAY, khong kiem Rows.Count => TempIDEmail khong ton tai se nem IndexOutOfRangeException THO. Lan thu HAI lien tiep sau #812",
@@ -129138,7 +129283,8 @@ record EmailTemplateUpdateDto(string? DealerCode,
     string? TempSubject,
     string? TempBody,
     string? TempTypeEmail,
-    string? TempFileAttachment);   // merge session-a
+    string? TempFileAttachment,
+    string? TempName = null);   // merge session-a + Wave 3 TempName
 record CarUpdateByKeyDto(string? KeyType,
     string? PlateNo,
     string? FrameNo,
@@ -129301,7 +129447,8 @@ record EmailTemplateDto(string TempTypeEmail,
     string? TempFileAttachment,
     string TempType = null,
     string? FileAttachment = null,
-    string? DealerCode = null);
+    string? DealerCode = null,
+    string? TempIDEmail = null);
 record EmailTemplateSourceDto(string? DealerCode = null,
     string? TempIDEmail = null,
     string? TempName = null,
@@ -129960,14 +130107,14 @@ record BankStatementRemittanceUpdateDto(List<BankStatementRemittanceLineDto>? Li
 record CustPromotionDto(string CardNo, string ProgramCode, string? ProgramName, DateTime? EffDate, int QtyAllocated, string? Remark);
 record CustPromotionUseDto(int Qty);
 record DeliveryRequestDto(string? DealerCode, DateTime? RequestDate, List<DRCarDto>? Cars);
-record DRCarDto(string CarId, string? ModelCode, DateTime? DeliveryStartDate, string? Remark, decimal? AmountNeg = null, DateTime? DODeliveryEndDate = null);
+record DRCarDto(string CarId, string? ModelCode, DateTime? DeliveryStartDate, string? Remark, decimal? AmountNeg = null, DateTime? DODeliveryEndDate = null, string? SoCode = null);
 record DRActionDto(string Action, string? Note);
 record EstimateOrderDto(string? DealerCode, string MonthEstimate, string? HtcStaffInCharge, List<EstOrderLineDto>? Lines);
 // Nguồn duyệt THEO LÔ: bảng Plan_EstimateOrder nhiều dòng, lặp theo PLEOrdNo.
 record EstOrderApproveDto(List<string>? OrderNos);
 record EstOrderLineDto(string ModelCode, string? SpecCode, int Quantity, decimal QtySellCustomer = 0, decimal QtySellDealer = 0, decimal QtyInStock = 0, decimal QtyOnWay = 0, decimal QtyBuyDealer = 0, decimal QtyUnKnown = 0, decimal QtyBOChuaXuatKho = 0, decimal QtyBOKhongVINQuaKhu = 0, decimal QtyBOKhongVINHienTai = 0, decimal QtyBOKhongVINTuongLai = 0, decimal QtyOrdCarID = 0, decimal QtyOrdNotCarID = 0, decimal QtyEOrdN1 = 0, decimal QtyESellCusN0 = 0, decimal QtyESellCusN1 = 0, decimal QtyESellCusN2 = 0, decimal QtyESellCusN3 = 0);
 record GpsClaimFileDto(string GPSClaimNo, int FileIndex, string? GPSFilePath, string? GPSFileName, string? GPSFileType, string? Remark);
-record WOMappingDto(string CarId, string? ColorCode, string? ColorNameVN, string? ColorNameEL, string? Description, string? SoCode, string? WorkOrderNoTemp);
+record WOMappingDto(string CarId, string? ColorCode, string? ColorNameVN, string? ColorNameEL, string? Description, string? SoCode, string? WorkOrderNoTemp, string? SpecCode = null, string? DealerCode = null, string? DealerName = null);
 record SalePlanDto(string DealerCode, string ModelCode, int YearPlan, int Q1, int Q2, int Q3, int Q4);
 record CabinInfoDto(string Vin, string? SpecCode, string? CabinCertificateNo, DateTime? CabinCertificateDate, string? CabinCONo, string? CabinInvoiceNo, DateTime? CabinInvoiceDate);
 record PaymentDiscountReqDto(string? DealerCode, string? GuaranteeNo, string? BankGuaranteeNo, string? BankCode, string? SpecDescription, decimal DiscountAmount);
