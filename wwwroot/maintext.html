@@ -17,17 +17,18 @@
 <body>
 <h1>Xe kho bảo dưỡng gia hạn <span class="muted">(port 1:1 FrmMaintenanceWarehouse — StoF_MaintainMain)</span></h1>
 <div class="bar">
-  <input id="vin" placeholder="VIN *" style="width:130px"><input id="md" placeholder="Model" style="width:90px"><input id="st" placeholder="Kho" style="width:90px">
+  <input id="sf" placeholder="Số phiếu BT *" style="width:130px"><input id="vin" placeholder="VIN *" style="width:130px"><input id="md" placeholder="Model" style="width:90px"><input id="st" placeholder="Kho" style="width:90px">
   <input id="rm" placeholder="Ghi chú" style="width:160px">
   <button class="primary" onclick="save()">Đăng ký xe</button><span id="msg"></span>
 </div>
 <div class="bar">
   <span class="kpi">Tổng: <b id="kt">0</b></span><span class="kpi">Đang BD: <b id="ki">0</b></span><span class="kpi">Đã xong: <b id="kd">0</b></span>
   <span style="flex:1"></span>
+  <input id="qst" placeholder="Lọc kho hiện tại" style="width:130px" onchange="load()">
   <select id="fst" onchange="load()"><option value="">Tất cả</option><option value="NG">Chưa BD</option><option value="IN">Đang BD gia hạn</option><option value="OUT">Đã xong</option></select>
 </div>
-<table><thead><tr><th>VIN</th><th>Model</th><th>Kho</th><th>Vào BD</th><th>Ra BD</th><th>Trạng thái</th><th></th></tr></thead>
-<tbody id="rows"><tr><td colspan="7" class="muted">Đang tải…</td></tr></tbody></table>
+<table><thead><tr><th>Số phiếu BT</th><th>VIN</th><th>Model</th><th>Kho hiện tại</th><th>Người BD</th><th>Vào BD</th><th>Ra BD</th><th>Trạng thái</th><th></th></tr></thead>
+<tbody id="rows"><tr><td colspan="9" class="muted">Đang tải…</td></tr></tbody></table>
 <script>
 let TOKEN=null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
 const ST={NG:"Chưa BD",IN:"Đang BD gia hạn",OUT:"Đã xong"};
@@ -39,23 +40,25 @@ async function token(){ if(TOKEN) return TOKEN;
 function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
 function msg(t){ F("msg").textContent=t; }
 async function save(){
-  const r=await fetch("/api/maintext",{method:"POST",headers:H(),body:JSON.stringify({vin:F("vin").value,modelCode:F("md").value,storageCode:F("st").value,mtnExtRemark:F("rm").value})});
+  // Nguồn khóa theo cặp (SF_MtnNo, VIN) — bắt buộc truyền sfMtnNo
+  const r=await fetch("/api/maintext",{method:"POST",headers:H(),body:JSON.stringify({sfMtnNo:F("sf").value,vin:F("vin").value,modelCode:F("md").value,storageCode:F("st").value,mtnExtRemark:F("rm").value})});
   const j=await r.json();
-  if(r.ok){ msg("Đã đăng ký "+j.vin+"."); F("vin").value="";F("rm").value=""; load(); } else msg("Lỗi: "+(j.error||r.status));
+  if(r.ok){ msg("Đã đăng ký "+j.vin+" ("+j.sfMtnNo+")."); F("vin").value="";F("rm").value=""; load(); } else msg("Lỗi: "+(j.error||r.status));
 }
 async function load(){ await token();
-  const d=await (await fetch("/api/maintext?status="+F("fst").value,{headers:H()})).json();
+  const qs=new URLSearchParams(); if(F("fst").value) qs.set("status",F("fst").value); if(F("qst").value) qs.set("storage",F("qst").value);
+  const d=await (await fetch("/api/maintext?"+qs,{headers:H()})).json();
   F("kt").textContent=d.count; F("ki").textContent=d.inProgress; F("kd").textContent=d.done;
   F("rows").innerHTML=(d.items||[]).map(m=>{
     let act="";
-    if(m.mtnExtStatusMain==="NG"||m.mtnExtStatusMain==="OUT") act=`<button class="sm" onclick="act('${m.vin}','in')">Vào BD</button>`;
-    else if(m.mtnExtStatusMain==="IN") act=`<button class="sm" onclick="act('${m.vin}','out')">Ra BD</button>`;
-    return `<tr><td><b>${m.vin}</b></td><td>${m.modelCode||"—"}</td><td>${m.storageCode||"—"}</td>
+    if(m.mtnExtStatusMain==="NG"||m.mtnExtStatusMain==="OUT") act=`<button class="sm" onclick="act('${m.vin}','${m.sfMtnNo||""}','in')">Vào BD</button>`;
+    else if(m.mtnExtStatusMain==="IN") act=`<button class="sm" onclick="act('${m.vin}','${m.sfMtnNo||""}','out')">Ra BD</button>`;
+    return `<tr><td>${m.sfMtnNo||"—"}</td><td><b>${m.vin}</b></td><td>${m.modelCode||"—"}</td><td>${m.storageCodeCurrent||"—"}</td><td>${m.userCodeMtnExt||"—"}</td>
       <td>${dt(m.mtnExtStartDTime)}</td><td>${dt(m.mtnExtEndDTime)}</td>
       <td><span class="pill s-${m.mtnExtStatusMain}">${ST[m.mtnExtStatusMain]||m.mtnExtStatusMain}</span></td><td>${act}</td></tr>`;
-  }).join("")||'<tr><td colspan="7" class="muted">Chưa có xe.</td></tr>';
+  }).join("")||'<tr><td colspan="9" class="muted">Chưa có xe.</td></tr>';
 }
-async function act(vin,a){ const r=await fetch(`/api/maintext/${vin}/${a}`,{method:"POST",headers:H()}); const j=await r.json(); if(r.ok) load(); else msg("Lỗi: "+(j.error||r.status)); }
+async function act(vin,sfMtnNo,a){ const r=await fetch(`/api/maintext/${encodeURIComponent(vin)}/${a}`,{method:"POST",headers:H(),body:JSON.stringify({sfMtnNo})}); const j=await r.json(); if(r.ok) load(); else msg("Lỗi: "+(j.error||r.status)); }
 load();
 </script>
 </body></html>

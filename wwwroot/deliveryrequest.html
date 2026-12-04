@@ -41,12 +41,12 @@ function parseCars(){ return F("hCars").value.split(/\r?\n/).map(l=>l.trim()).fi
 async function save(){ await token();
   const body={DealerCode:F("hDlr").value,RequestDate:F("hDate").value||null,Cars:parseCars()};
   const r=await fetch("/api/deliveryrequests",{method:"POST",headers:H({"Content-Type":"application/json"}),body:JSON.stringify(body)});
-  const d=await r.json(); if(!r.ok){ m("Lỗi: "+(d.error||r.status)); return; } m("Đã tạo "+d.dRNo); F("hCars").value=""; load();
+  const d=await r.json(); if(!r.ok){ m("Lỗi: "+(d.error||r.status)); return; } m("Đã tạo "+d.drNo); F("hCars").value=""; load();
 }
 async function act(id,action){ await token(); let note=null; if(action==="reject"){ note=prompt("Lý do từ chối:"); if(!note) return; }
   const r=await fetch("/api/deliveryrequests/"+id+"/action",{method:"POST",headers:H({"Content-Type":"application/json"}),body:JSON.stringify({Action:action,Note:note})});
   const d=await r.json(); if(!r.ok){ alert(d.error||r.status); return; } load(); }
-function acts(o){ let h=`<button class="link" onclick="detail(${o.id},'${esc(o.dRNo)}')">Xe</button>`;
+function acts(o){ let h=`<button class="link" onclick="detail(${o.id},'${esc(o.drNo)}')">Xe</button>`;
   if(o.status==="Draft") h+=`<button class="link" onclick="act(${o.id},'submit')">Gửi</button>`;
   if(o.status==="Sent") h+=`<button class="link" onclick="act(${o.id},'approve')">Duyệt</button><button class="link" onclick="act(${o.id},'reject')">Từ chối</button>`;
   return h; }
@@ -55,7 +55,7 @@ async function detail(id,no){ await token(); const r=await fetch("/api/deliveryr
   F("detRows").innerHTML=(d.cars||[]).map(o=>`<tr><td><b>${esc(o.carId)}</b></td><td>${esc(o.modelCode)}</td><td>${esc(o.deliveryStartDate)}</td><td>${esc(o.remark)}</td></tr>`).join("")||'<tr><td colspan="4" class="muted">—</td></tr>'; }
 async function load(){ await token();
   const r=await fetch("/api/deliveryrequests?status="+F("qS").value,{headers:H()}); const d=await r.json();
-  F("rows").innerHTML=(d.items||[]).map(o=>`<tr><td><b>${esc(o.dRNo)}</b></td><td>${esc(o.dealerCode)}</td><td>${esc(o.requestDate)}</td><td>${o.cars}</td><td><span class="pill s-${o.status}">${ST[o.status]||o.status}</span></td><td>${esc(o.note)}</td><td>${acts(o)}</td></tr>`).join("")||'<tr><td colspan="7" class="muted">Chưa có ĐN.</td></tr>';
+  F("rows").innerHTML=(d.items||[]).map(o=>`<tr><td><b>${esc(o.drNo)}</b></td><td>${esc(o.dealerCode)}</td><td>${esc(o.requestDate)}</td><td>${o.cars}</td><td><span class="pill s-${o.status}">${ST[o.status]||o.status}</span></td><td>${esc(o.note)}</td><td>${acts(o)}</td></tr>`).join("")||'<tr><td colspan="7" class="muted">Chưa có ĐN.</td></tr>';
 }
 </script>
 </body></html>

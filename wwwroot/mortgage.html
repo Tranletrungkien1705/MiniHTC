@@ -51,7 +51,8 @@
 <tbody id="rows"><tr><td colspan="6" class="muted">Đang tải…</td></tr></tbody></table></div>
 <div class="card">
   <div class="bar"><b>Danh sách xe</b> <span id="curNo" class="muted"></span><span style="flex:1"></span>
-    <button onclick="approve()">Duyệt chi tiết đã chọn</button></div>
+    <button onclick="approve()">Duyệt chi tiết đã chọn</button>
+    <button onclick="delCars()">Xóa chi tiết đã chọn</button></div>
   <div class="wrap"><table><thead><tr><th><input type="checkbox" onclick="checkAll(this)"></th><th>#</th>
     <th>STT nội bộ</th><th>Số khung</th><th>Mã model</th><th>Số máy</th><th>Số đăng kiểm</th><th>Số nguồn gốc</th><th>Số TKHQ</th><th>Ngày tờ khai nguồn gốc</th>
     <th>Ngân hàng bàn giao tài sản</th><th>Số Đơn hàng</th><th>Trạng thái ĐNGT</th><th>Trạng thái chi tiết ĐN thế chấp</th>
@@ -117,6 +118,18 @@ async function approve(){
     if(!r.ok){ const j=await r.json().catch(()=>({})); msg("Lỗi: "+(j.error||r.status)); return; }
   }
   msg("Duyệt thành công"); const no=CUR; await load(); cars(no);
+}
+// Nguồn FrmMngRM_ReqMortgage.btnDeleteDtl_Click (cs:601-649): chỉ xóa dòng chi tiết trạng thái 'P'
+async function delCars(){
+  if(!CUR||!CARS.length){ msg("Chưa có dữ liệu"); return; }
+  const sel=[...document.querySelectorAll(".ck:checked")].map(c=>CARS[+c.dataset.i]);
+  if(!sel.length){ msg("Chưa tích chọn xe để xóa!"); return; }
+  if(sel.some(c=>c.rmrmd_RMDtlStatus!=="P")){ msg("Trạng thái chi tiết đề nghị không hợp lệ!"); return; }
+  if(!confirm("Xóa chi tiết Đề nghị thế chấp?")) return;
+  const r=await fetch(`/api/reqmortgages/${encodeURIComponent(CUR)}/delete-cars`,{method:"POST",headers:H(),body:JSON.stringify({vins:sel.map(c=>c.vin)})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){ msg("Lỗi: "+(j.error||r.status)); return; }
+  msg("Xóa thành công"); await load();
 }
 banks(); load();
 </script>

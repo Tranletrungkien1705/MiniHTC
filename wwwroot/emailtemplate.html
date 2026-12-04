@@ -22,6 +22,7 @@
 <div class="card"><h3 style="margin-top:0">Thêm / cập nhật mẫu email</h3>
   <div class="row" style="margin-bottom:8px">
     <div><label>Loại email *</label><select id="fType"><option value="1">1 — Thông báo chiến dịch</option><option value="2">2 — Nhắc bảo dưỡng</option><option value="3">3 — Mừng sinh nhật</option><option value="4">4 — Hẹn khách hàng</option><option value="5">5 — Khuyến mại</option><option value="6">6 — Thông báo sửa xong</option><option value="7">7 — Khác</option></select></div>
+    <div><label>Đại lý</label><input id="fDealer" style="width:110px" placeholder="DealerCode"></div>
     <div style="flex:1;min-width:150px"><label>Tên mô tả</label><input id="fName" style="width:100%"></div>
     <div><label>File đính kèm</label><input id="fFile" style="width:150px" placeholder="mau.pdf"></div>
   </div>
@@ -30,9 +31,9 @@
   <textarea id="fBody"></textarea>
   <div style="margin-top:8px"><button class="primary" onclick="save()">Lưu</button><span id="msg"></span></div>
 </div>
-<div class="row" style="margin:8px 0"><div><label>Tìm loại/tiêu đề</label><input id="qQ" style="width:170px" onkeydown="if(event.key==='Enter')load()"></div><button onclick="load()">Xem danh sách</button></div>
-<div class="wrap"><table><thead><tr><th>Loại</th><th>Tiêu đề</th><th>Nội dung</th><th>File</th><th>TT</th><th></th></tr></thead>
-<tbody id="rows"><tr><td colspan="6" class="muted">Nhấn "Xem danh sách".</td></tr></tbody></table></div>
+<div class="row" style="margin:8px 0"><div><label>Tìm loại/tiêu đề</label><input id="qQ" style="width:170px" onkeydown="if(event.key==='Enter')load()"></div><div><label>Đại lý</label><input id="qDealer" style="width:110px" onkeydown="if(event.key==='Enter')load()"></div><button onclick="load()">Xem danh sách</button></div>
+<div class="wrap"><table><thead><tr><th>Loại</th><th>Đại lý</th><th>Tiêu đề</th><th>Nội dung</th><th>File</th><th>TT</th><th></th></tr></thead>
+<tbody id="rows"><tr><td colspan="7" class="muted">Nhấn "Xem danh sách".</td></tr></tbody></table></div>
 <script>
 let TOKEN=null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
 const esc=s=>(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");
@@ -43,7 +44,7 @@ async function token(){ if(TOKEN) return TOKEN;
 function H(extra){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}, extra||{}); }
 function msg(t){ F("msg").textContent=t; setTimeout(()=>{if(F("msg").textContent===t)F("msg").textContent="";},3000); }
 async function save(){ await token();
-  const body={TempTypeEmail:F("fType").value,TempName:F("fName").value,TempSubject:F("fSubject").value,TempBody:F("fBody").value,TempFileAttachment:F("fFile").value};
+  const body={TempTypeEmail:F("fType").value,DealerCode:F("fDealer").value||null,TempName:F("fName").value,TempSubject:F("fSubject").value,TempBody:F("fBody").value,TempFileAttachment:F("fFile").value};
   const r=await fetch("/api/emailtemplates",{method:"POST",headers:H({"Content-Type":"application/json"}),body:JSON.stringify(body)});
   const d=await r.json(); if(!r.ok){ msg("Lỗi: "+(d.error||r.status)); return; }
   msg(d.updated?"Đã cập nhật "+d.tempTypeEmail:"Đã thêm "+d.tempTypeEmail);F("fSubject").value="";F("fBody").value=""; load();
@@ -52,11 +53,12 @@ async function toggle(ty){ await token();
   const r=await fetch("/api/emailtemplates/"+encodeURIComponent(ty)+"/toggle",{method:"POST",headers:H()});
   if(!r.ok){ msg("Lỗi"); return; } load();
 }
-function edit(o){ F("fType").value=o.tempTypeEmail;F("fName").value=o.tempName||"";F("fSubject").value=o.tempSubject||"";F("fBody").value=o.tempBody;F("fFile").value=o.tempFileAttachment||""; window.scrollTo(0,0); }
+function edit(o){ F("fType").value=o.tempTypeEmail;F("fDealer").value=o.dealerCode||"";F("fName").value=o.tempName||"";F("fSubject").value=o.tempSubject||"";F("fBody").value=o.tempBody;F("fFile").value=o.tempFileAttachment||""; window.scrollTo(0,0); }
 async function load(){ await token();
-  const r=await fetch("/api/emailtemplates?q="+encodeURIComponent(F("qQ").value),{headers:H()});
+  const qs=new URLSearchParams(); if(F("qQ").value) qs.set("q",F("qQ").value); if(F("qDealer").value) qs.set("dealer",F("qDealer").value);
+  const r=await fetch("/api/emailtemplates?"+qs,{headers:H()});
   const d=await r.json();
-  F("rows").innerHTML=(d.items||[]).map(o=>`<tr><td><b>${o.tempTypeEmail}</b> <span class="muted">${esc(o.textType||"")}</span></td><td>${esc(o.tempSubject)}</td><td>${esc((o.tempBody||"").slice(0,60))}${(o.tempBody||"").length>60?"…":""}</td><td>${esc(o.tempFileAttachment)}</td><td><span class="pill ${o.isActive==='1'?'on':'off'}">${o.isActive==='1'?'BẬT':'TẮT'}</span></td><td><button class="link" onclick='edit(${JSON.stringify(o)})'>Sửa</button><button class="link" onclick="toggle('${o.tempType}')">Bật/Tắt</button></td></tr>`).join("")||'<tr><td colspan="6" class="muted">Chưa có mẫu.</td></tr>';
+  F("rows").innerHTML=(d.items||[]).map(o=>`<tr><td><b>${o.tempTypeEmail}</b> <span class="muted">${esc(o.textType||"")}</span></td><td>${esc(o.dealerCode||"—")}</td><td>${esc(o.tempSubject)}</td><td>${esc((o.tempBody||"").slice(0,60))}${(o.tempBody||"").length>60?"…":""}</td><td>${esc(o.tempFileAttachment)}</td><td><span class="pill ${o.isActive==='1'?'on':'off'}">${o.isActive==='1'?'BẬT':'TẮT'}</span></td><td><button class="link" onclick='edit(${JSON.stringify(o)})'>Sửa</button><button class="link" onclick="toggle('${esc(o.tempTypeEmail)}')">Bật/Tắt</button></td></tr>`).join("")||'<tr><td colspan="7" class="muted">Chưa có mẫu.</td></tr>';
 }
 </script>
 </body></html>

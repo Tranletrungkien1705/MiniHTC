@@ -17,7 +17,7 @@
   .grp{font-size:12px;font-weight:600;opacity:.7;margin:8px 0 2px;text-transform:uppercase}
   table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
   th{opacity:.7;font-size:11px;text-transform:uppercase}
-  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)} .p-Draft{color:var(--warn)} .p-Confirmed{color:var(--ok)}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)} .p-P{color:var(--warn)} .p-A{color:var(--ok)} .p-R{color:#dc2626}
   #msg{font-size:13px} .cars{font-size:12px;opacity:.85}
 </style></head>
 <body>
@@ -37,19 +37,20 @@
   <div id="chk" class="chk"></div>
   <div class="bar"><button class="primary" onclick="create()">Lưu BB</button><span id="msg"></span></div>
 </div>
-<div class="bar" style="margin:10px 0"><select id="fst" onchange="load()"><option value="">Tất cả</option><option value="Draft">Nháp</option><option value="Confirmed">Đã xác nhận</option></select><input id="q" placeholder="Lọc VIN" oninput="load()" style="width:120px"></div>
-<table><thead><tr><th>Số BB</th><th>VIN</th><th>Tuyến</th><th>ĐVVT</th><th>Lái xe</th><th>Ngày tạo</th><th>TT</th><th></th></tr></thead>
+<div class="bar" style="margin:10px 0"><select id="fst" onchange="load()"><option value="">Tất cả</option><option value="P">Chờ duyệt gửi</option><option value="A">Đã duyệt gửi</option><option value="R">Từ chối</option></select><input id="q" placeholder="Lọc VIN" oninput="load()" style="width:120px"></div>
+<table><thead><tr><th>Số BB</th><th>Số xe</th><th>ĐVVT</th><th>Đại lý</th><th>TT Gửi</th><th>TT Nhận</th><th>Ngày tạo</th><th></th></tr></thead>
 <tbody id="rows"><tr><td colspan="8" class="muted">Đang tải…</td></tr></tbody></table>
 <script>
 let TOKEN=null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
-const day=d=>d? new Date(d).toLocaleString("vi-VN"):""; const LBL={Draft:"Nháp",Confirmed:"Đã xác nhận"};
+// Hai trục trạng thái thật của nguồn Sto_DlvMinutes: FDlvMnStatus (bên gửi) và TDlvMnStatus (bên nhận) theo TConst.Stage
+const day=d=>d? new Date(d).toLocaleString("vi-VN"):""; const LBL={P:"Chờ duyệt",A:"Đã duyệt",R:"Từ chối"};
 const ITEMS=[
   ["OS","Ngoại thất",["OS_LightSystem:Hệ thống đèn","OS_Antenna:Ăng-ten","OS_Logo:Logo","OS_Moulding:Nẹp","OS_CementDust:Bụi xi măng"]],
   ["IS","Nội thất",["IS_InstrumentPanel:Bảng đồng hồ","IS_Switchs:Công tắc","IS_Sunvisor:Chắn nắng","IS_CigarLighter:Tẩu thuốc","IS_Mirror:Gương","IS_RadioCD:Radio/CD","IS_AirCondition:Điều hòa","IS_Seats:Ghế","IS_RoofLamps:Đèn trần","IS_RoofMat:Trần","IS_FloorPanel:Sàn","IS_TrimPanel:Ốp","IS_KeyAndRemote:Chìa+remote","IS_Filter:Lọc"]],
   ["SP","Phụ tùng",["SP_SpareWheel:Lốp dự phòng","SP_WheelCover:Nắp lốp","SP_ToolBag:Túi dụng cụ","SP_KeyEnvelope:Phong bì chìa"]],
   ["DA","Giấy tờ",["DA_OriginalCertificate:Giấy CN gốc","DA_UserManual:HD sử dụng","DA_CDGuaranty:CD bảo hành","DA_GuarantyBooklet:Sổ bảo hành","DA_OriginalInvoice:HĐ gốc","DA_StampedInvoice:HĐ đóng dấu"]]
 ];
-function renderChk(){ let h=""; ITEMS.forEach(([g,gn,list])=>{ h+=`<div style="grid-column:1/-1" class="muted">${gn}</div>`; list.forEach(it=>{ const[k,n]=it.split(":"); h+=`<label><input type="checkbox" class="ci" data-k="${k}" checked> ${n}</label>`; }); }); F("chk").innerHTML=h; }
+function renderChk(){ let h=""; ITEMS.forEach(([g,gn,list])=>{ h+=`<div style="grid-column:1/-1" class="muted">${gn}</div>`; list.forEach(it=>{ const[k,n]=it.split(":"); h+=`<label><input type="checkbox" class="ci" data-k="${g}.${k}" checked> ${n}</label>`; }); }); F("chk").innerHTML=h; }
 async function token(){ if(TOKEN) return TOKEN;
   const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
     body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
@@ -64,19 +65,31 @@ async function create(){
   if(r.ok){ msg("Đã tạo "+j.dlvMinutesNo); F("vin").value=""; load(); } else msg("Lỗi: "+(j.error||r.status));
 }
 async function load(){ await token();
-  const d=await (await fetch(`/api/dlvminutes?status=${F("fst").value}&vin=${F("q").value}`,{headers:H()})).json();
+  const d=await (await fetch(`/api/dlvminutes?status=${F("fst").value}&vin=${encodeURIComponent(F("q").value)}`,{headers:H()})).json();
   F("rows").innerHTML=(d.items||[]).map(o=>{
-    let act=o.status==="Draft"?`<button class="sm" onclick="confirm_('${o.dlvMinutesNo}')">Xác nhận</button>`:"";
-    return `<tr><td><b>${o.dlvMinutesNo}</b> <a href="#" class="cars" onclick="det('${o.dlvMinutesNo}');return false">chi tiết</a></td><td>${o.vin}</td><td>${o.fProvinceCode||"?"}→${o.tProvinceCode||"?"}</td><td>${o.transporterCode}</td><td>${o.driverCode||""}</td><td>${day(o.createdAt)}</td><td><span class="pill p-${o.status}">${LBL[o.status]||o.status}</span></td><td>${act}</td></tr><tr id="x-${o.dlvMinutesNo}"></tr>`;
+    let act=o.fDlvMnStatus==="P"?`<button class="sm" onclick="approve_('${o.dlvMinutesNo}','0')">Duyệt gửi</button> <button class="sm" onclick="approve_('${o.dlvMinutesNo}','1')">Từ chối</button>`
+      :(o.fDlvMnStatus==="A"&&o.tDlvMnStatus==="P"?`<button class="sm" onclick="confirmRecv('${o.dlvMinutesNo}')">XN nhận xe</button>`:"");
+    return `<tr><td><b>${o.dlvMinutesNo}</b> <a href="#" class="cars" onclick="det('${o.dlvMinutesNo}');return false">chi tiết</a></td><td>${o.cars}</td><td>${o.transporterCode||""}</td><td>${o.dealerCode||"—"}</td><td><span class="pill p-${o.fDlvMnStatus}">${LBL[o.fDlvMnStatus]||o.fDlvMnStatus||"—"}</span></td><td><span class="pill p-${o.tDlvMnStatus}">${LBL[o.tDlvMnStatus]||o.tDlvMnStatus||"—"}</span></td><td>${day(o.createdAt)}</td><td>${act}</td></tr><tr id="x-${o.dlvMinutesNo}"></tr>`;
   }).join("")||'<tr><td colspan="8" class="muted">Chưa có biên bản.</td></tr>';
 }
-async function confirm_(no){ const r=await fetch(`/api/dlvminutes/${no}/confirm`,{method:"POST",headers:H()}); const j=await r.json(); if(r.ok) load(); else msg("Lỗi: "+(j.error||r.status)); }
+async function approve_(no,unap){ const r=await fetch(`/api/dlvminutes/${no}/approve`,{method:"POST",headers:H(),body:JSON.stringify({flagUnapprove:unap})}); const j=await r.json(); if(r.ok) load(); else msg("Lỗi: "+(j.error||r.status)); }
+// Đầu nhận xác nhận theo FrmDealerNewDlvMinutes (#169): bắt buộc Biển số, CMND lái xe, Tên lái xe và Ngày nhận xe
+async function confirmRecv(no){
+  const tPlateNo=prompt("Biển số xe tại nơi nhận *:"); if(!tPlateNo) return;
+  const tDriverId=prompt("CMND/CCCD lái xe tại nơi nhận *:"); if(!tDriverId) return;
+  const tDriverName=prompt("Họ tên lái xe tại nơi nhận *:"); if(!tDriverName) return;
+  const dlvEndDate=prompt("Ngày nhận xe (YYYY-MM-DD) *:", new Date().toISOString().slice(0,10)); if(!dlvEndDate) return;
+  const r=await fetch(`/api/dlvminutes/${no}/confirm`,{method:"POST",headers:H(),body:JSON.stringify({tPlateNo,tDriverId,tDriverName,dlvEndDate})});
+  const j=await r.json(); if(r.ok){ msg("Đã xác nhận nhận xe "+no); load(); } else msg("Lỗi: "+(j.error||r.status));
+}
 async function det(no){
   const row=F("x-"+no); if(row.innerHTML){ row.innerHTML=""; return; }
   const d=await (await fetch(`/api/dlvminutes/${no}`,{headers:H()})).json();
-  const ok=Object.entries(d.checklist||{}).filter(([k,v])=>v).length; const tot=Object.keys(d.checklist||{}).length;
-  const bad=Object.entries(d.checklist||{}).filter(([k,v])=>!v).map(([k])=>k);
-  row.innerHTML=`<td colspan="8"><div class="cars">Checklist: <b>${ok}/${tot}</b> đạt${bad.length?" · Thiếu/lỗi: "+bad.join(", "):" · Đầy đủ"}${d.dlvStartDate?" · Giao "+day(d.dlvStartDate):""}</div></td>`;
+  const carsHtml=(d.cars||[]).map(c=>`VIN <b>${c.vin}</b> · ${c.fProvinceCode||"?"}→${c.tProvinceCode||"?"}${c.driverCode?" · LX "+c.driverCode:""}${c.dlvStartDate?" · Giao "+day(c.dlvStartDate):""}`).join(" &nbsp;|&nbsp; ")||"Không có xe";
+  const cl=Array.isArray(d.checklist)?d.checklist:[];
+  const ok=cl.filter(x=>x.fStatus==="1").length; const tot=cl.length;
+  const bad=cl.filter(x=>x.fStatus!=="1").map(x=>x.itemCode);
+  row.innerHTML=`<td colspan="8"><div class="cars">${carsHtml}<br>Checklist: <b>${ok}/${tot}</b> đạt${bad.length?" · Thiếu/lỗi: "+bad.join(", "):" · Đầy đủ"}</div></td>`;
 }
 renderChk(); load();
 </script>
