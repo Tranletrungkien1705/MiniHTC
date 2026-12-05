@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Lập báo cáo KPI Dịch vụ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;width:100%;box-sizing:border-box}
+  .row input,.row select,.row button{width:auto}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  .msg{font-size:13px;margin-left:8px} .err{color:#dc2626} .oktxt{color:#16a34a}
+</style>
+</head>
+<body>
+<h1>Lập &amp; cập nhật báo cáo KPI Dịch vụ <span class="muted">(port 1:1 FrmReportCreate_KPI.cs — Rpt_KPI / RepairOrder / RoServiceItem / RoPartItem)</span></h1>
+<p class="muted">Nguồn LIVE: BizCarSv.RptKPICreate / RptKPIUpdate / Report_KPIGet_Real / Report_KPIGet.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Thông số kỳ báo cáo</h3>
+  <div class="row">
+    <div><label>Đại lý</label><input id="dealerCode" type="text" value="DL001"></div>
+    <div><label>Năm</label><input id="year" type="number" min="2000" max="2030"></div>
+    <div><label>Tháng</label><input id="month" type="number" min="1" max="12"></div>
+    <div><label>Chế độ</label>
+      <select id="mode"><option value="SAVED">Đã lưu (SAVED)</option><option value="REAL">Tính thực tế (REAL)</option></select>
+    </div>
+    <button class="primary" id="btnLoad">Tải dữ liệu</button>
+    <button class="primary" id="btnSave">Lưu KPI</button>
+    <button class="ok" id="btnExport">Xuất CSV</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Nhân sự &amp; Khoang sửa chữa</h3>
+  <div class="grid">
+    <div><label>AutoID</label><input id="autoID" type="text" readonly></div>
+    <div><label>Người lập</label><input id="rptBy" type="text"></div>
+    <div><label>Số CVDV</label><input id="advisoryNumber" type="number" min="0" max="999" value="0"></div>
+    <div><label>Số KTV SCC</label><input id="enginerNumber" type="number" min="0" max="999" value="0"></div>
+    <div><label>Số KTV BP</label><input id="enginerBP" type="number" min="0" max="999" value="0"></div>
+    <div><label>Nhân sự khác</label><input id="staffOrther" type="number" min="0" max="999" value="0"></div>
+    <div><label>Khoang SCC (RO)</label><input id="cavityRONumber" type="number" min="0" max="999" value="0"></div>
+    <div><label>Khoang Đồng sơn (BP)</label><input id="cavityBPNumber" type="number" min="0" max="999" value="0"></div>
+    <div><label>Khoang Đỗ xe</label><input id="cavityParkingNumber" type="number" min="0" max="999" value="0"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Lượt xe GJ &amp; BP chi tiết</h3>
+  <div class="grid">
+    <div><label>Lượt GJ Thanh toán</label><input id="countPaymentGJ" type="number" min="0" value="0"></div>
+    <div><label>Lượt GJ Bảo hành</label><input id="countWarrantyGJ" type="number" min="0" value="0"></div>
+    <div><label>Lượt GJ Nội bộ (tổng)</label><input id="countLocalGJ" type="number" min="0" value="0"></div>
+    <div><label>Lượt GJ Sửa chữa lại (Local)</label><input id="countRepairedGJ" type="number" min="0" value="0"></div>
+    <div><label>Lượt GJ Nội bộ khác</label><input id="countOtherGJ" type="number" min="0" value="0"></div>
+    <div><label>Lượt BP Thanh toán</label><input id="countPaymentBP" type="number" min="0" value="0"></div>
+    <div><label>Lượt BP Bảo hành</label><input id="countWarrantyBP" type="number" min="0" value="0"></div>
+    <div><label>Lượt BP Bảo hiểm</label><input id="countInsurancePaymentBP" type="number" min="0" value="0"></div>
+    <div><label>Lượt BP Nội bộ (tổng)</label><input id="countLocalBP" type="number" min="0" value="0"></div>
+    <div><label>Lượt BP Sửa chữa lại (Local)</label><input id="countRepairedBP" type="number" min="0" value="0"></div>
+    <div><label>Lượt BP Nội bộ khác</label><input id="countOrtherBP" type="number" min="0" value="0"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Doanh thu &amp; Giờ công thực tế</h3>
+  <div class="grid">
+    <div><label>DT GJ Thanh toán</label><input id="amountGJPayment" type="number" step="0.01" value="0"></div>
+    <div><label>DT GJ Bảo hành</label><input id="amountGJWarranty" type="number" step="0.01" value="0"></div>
+    <div><label>DT GJ Nội bộ</label><input id="amountGJLocal" type="number" step="0.01" value="0"></div>
+    <div><label>DT BP Thanh toán</label><input id="amountBPPayment" type="number" step="0.01" value="0"></div>
+    <div><label>DT BP Bảo hành</label><input id="amountBPWarranty" type="number" step="0.01" value="0"></div>
+    <div><label>DT BP Bảo hiểm</label><input id="amountBPPaymentInsurance" type="number" step="0.01" value="0"></div>
+    <div><label>DT BP Nội bộ</label><input id="amountBPLocal" type="number" step="0.01" value="0"></div>
+    <div><label>DT Dịch vụ GJ (Tổng)</label><input id="amountServiceGJ" type="number" step="0.01" value="0"></div>
+    <div><label>DT Dịch vụ BP (Tổng)</label><input id="amountServiceBP" type="number" step="0.01" value="0"></div>
+    <div><label>DT Phụ tùng RO</label><input id="amountPartRO" type="number" step="0.01" value="0"></div>
+    <div><label>DT Phụ tùng SO</label><input id="amountPartSO" type="number" step="0.01" value="0"></div>
+    <div><label>DT Dầu nhớt</label><input id="amountOill" type="number" step="0.01" value="0"></div>
+    <div><label>Giờ công GJ</label><input id="hourGJ" type="number" step="0.01" value="0"></div>
+    <div><label>Giờ công BP</label><input id="hourBP" type="number" step="0.01" value="0"></div>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const now = new Date();
+F("year").value = now.getFullYear();
+F("month").value = now.getMonth() + 1;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) localStorage.setItem("minihtc_token", TOKEN);
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+const FIELDS = [
+  "autoID","rptBy","advisoryNumber","enginerNumber","enginerBP","staffOrther",
+  "cavityRONumber","cavityBPNumber","cavityParkingNumber",
+  "countPaymentGJ","countWarrantyGJ","countLocalGJ","countRepairedGJ","countOtherGJ",
+  "countPaymentBP","countWarrantyBP","countInsurancePaymentBP","countLocalBP","countRepairedBP","countOrtherBP",
+  "amountGJPayment","amountGJWarranty","amountGJLocal",
+  "amountBPPayment","amountBPWarranty","amountBPPaymentInsurance","amountBPLocal",
+  "amountServiceGJ","amountServiceBP","amountPartRO","amountPartSO","amountOill","hourGJ","hourBP"
+];
+
+function fillForm(item) {
+  if (!item) return;
+  FIELDS.forEach(k => { if (F(k) && item[k] !== undefined && item[k] !== null) F(k).value = item[k]; });
+}
+
+async function loadKpi() {
+  await getToken();
+  const qs = new URLSearchParams({
+    dealerCode: F("dealerCode").value.trim(),
+    year: F("year").value,
+    month: F("month").value,
+    mode: F("mode").value
+  });
+  setMsg("Đang tải...", false);
+  const r = await fetch("/api/mod/reports/report-create-kpi?" + qs.toString(), { headers: H() });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { setMsg(data.message || data.error || ("HTTP " + r.status), true); return; }
+  fillForm(data.item);
+  setMsg("Đã nạp dữ liệu KPI (" + data.mode + ")", false);
+}
+
+async function saveKpi() {
+  await getToken();
+  const n = id => Number(F(id).value || 0);
+  const payload = {
+    autoID: F("autoID").value.trim() || null,
+    dealerCode: F("dealerCode").value.trim(),
+    rptYear: Number(F("year").value),
+    rptMonth: Number(F("month").value),
+    rptBy: F("rptBy").value.trim(),
+    advisoryNumber: n("advisoryNumber"),
+    enginerNumber: n("enginerNumber"),
+    enginerBP: n("enginerBP"),
+    staffOrther: n("staffOrther"),
+    cavityRONumber: n("cavityRONumber"),
+    cavityBPNumber: n("cavityBPNumber"),
+    cavityParkingNumber: n("cavityParkingNumber"),
+    countPaymentGJ: n("countPaymentGJ"),
+    countWarrantyGJ: n("countWarrantyGJ"),
+    countLocalGJ: n("countLocalGJ"),
+    countRepairedGJ: n("countRepairedGJ"),
+    countOtherGJ: n("countOtherGJ"),
+    countPaymentBP: n("countPaymentBP"),
+    countWarrantyBP: n("countWarrantyBP"),
+    countInsurancePaymentBP: n("countInsurancePaymentBP"),
+    countLocalBP: n("countLocalBP"),
+    countRepairedBP: n("countRepairedBP"),
+    countOrtherBP: n("countOrtherBP"),
+    amountGJPayment: n("amountGJPayment"),
+    amountGJWarranty: n("amountGJWarranty"),
+    amountGJLocal: n("amountGJLocal"),
+    amountBPPayment: n("amountBPPayment"),
+    amountBPWarranty: n("amountBPWarranty"),
+    amountBPPaymentInsurance: n("amountBPPaymentInsurance"),
+    amountBPLocal: n("amountBPLocal"),
+    amountPartRO: n("amountPartRO"),
+    amountPartSO: n("amountPartSO"),
+    amountOill: n("amountOill"),
+    amountServiceGJ: n("amountServiceGJ"),
+    amountServiceBP: n("amountServiceBP"),
+    hourGJ: n("hourGJ"),
+    hourBP: n("hourBP")
+  };
+  const r = await fetch("/api/mod/reports/report-create-kpi/save", {
+    method: "POST",
+    headers: H({ "Content-Type": "application/json" }),
+    body: JSON.stringify(payload)
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { setMsg(data.message || data.error || ("HTTP " + r.status), true); return; }
+  fillForm(data.item);
+  setMsg("Đã lưu báo cáo KPI thành công!", false);
+}
+
+async function exportCsv() {
+  await getToken();
+  const qs = new URLSearchParams({ dealerCode: F("dealerCode").value.trim(), year: F("year").value, month: F("month").value, mode: F("mode").value });
+  const r = await fetch("/api/mod/reports/report-create-kpi/export?" + qs.toString(), { headers: H() });
+  if (!r.ok) { setMsg("Lỗi CSV: HTTP " + r.status, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "KPI.csv";
+  a.click();
+}
+
+F("btnLoad").addEventListener("click", loadKpi);
+F("btnSave").addEventListener("click", saveKpi);
+F("btnExport").addEventListener("click", exportCsv);
+</script>
+</body>
+</html>

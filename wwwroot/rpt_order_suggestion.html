@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo gợi ý đặt hàng</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  input.cell{width:56px;padding:4px 6px;text-align:right}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:400px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo gợi ý đặt hàng (Order Suggestion) <span class="muted">(port 1:1 FrmBCGoiYDatHang.cs — GoiYDatHangHtcs / GoiYDatHangDealers / BusinessPlanDtls / DlrContracts)</span></h1>
+<p class="muted">Nguồn LIVE: BizHTC.Rpt_GoiYDatHang / Rpt_GoiYDatHang_HTC_Save / Rpt_GoiYDatHang_Dealer_Save.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Đại lý</label><input id="dealerCode" type="text" placeholder="Tất cả"></div>
+    <div><label>Khu vực (AreaCode)</label><input id="areaCode" type="text" placeholder="Tất cả"></div>
+    <div><label>NV HTC phụ trách</label><input id="htcStaffInCharge" type="text" placeholder="Tất cả"></div>
+    <div><label>Tháng gốc</label><input id="baseMonth" type="month"></div>
+    <button class="primary" id="btnSearch">Tính gợi ý</button>
+    <button class="primary" id="btnSaveHtc">Lưu dự báo HTC</button>
+    <button class="primary" id="btnSaveDealer">Lưu TKBO ĐL</button>
+    <button class="ok" id="btnExport">Xuất CSV</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">1. Tổng hợp theo Đại lý × Model</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Đại lý</th><th>Tên ĐL</th><th>Model</th>
+          <th class="num">BL TB/tháng</th><th class="num">KH Bán lẻ BPL</th><th class="num">Dự báo HTC 3T</th>
+          <th class="num">HĐBL chưa giao</th><th class="num">Tồn đầu kỳ</th><th class="num">Tồn cuối kỳ</th><th class="num">Gợi ý đặt hàng</th>
+        </tr>
+      </thead>
+      <tbody id="tbodySum"><tr><td colspan="10" class="muted">Nhấn Tính gợi ý để tải dữ liệu.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">2. Chi tiết theo Spec × Màu (nhập dự báo HTC M0 &amp; hệ số TKBO)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Đại lý</th><th>Model</th><th>Spec</th><th>Màu</th>
+          <th class="num">BL 12T</th><th class="num">BL TB</th>
+          <th class="num">HTC M0</th><th class="num">HTC M1</th><th class="num">HTC M2</th><th class="num">Tổng HTC</th>
+          <th class="num">Hệ số TKBO</th><th class="num">HĐBL</th><th class="num">Tồn đầu</th><th class="num">Tồn cuối</th><th class="num">Gợi ý đặt</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let CURRENT_ITEMS = [];
+let CURRENT_MONTHS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+F("baseMonth").value = new Date().toISOString().slice(0, 7);
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function buildParams() {
+  const qs = new URLSearchParams();
+  if (F("dealerCode").value.trim()) qs.set("dealerCode", F("dealerCode").value.trim());
+  if (F("areaCode").value.trim()) qs.set("areaCode", F("areaCode").value.trim());
+  if (F("htcStaffInCharge").value.trim()) qs.set("htcStaffInCharge", F("htcStaffInCharge").value.trim());
+  if (F("baseMonth").value) qs.set("baseMonth", F("baseMonth").value);
+  return qs;
+}
+
+async function search() {
+  await getToken();
+  setMsg("Đang tải...", false);
+  const r = await fetch("/api/mod/reports/order-suggestion?" + buildParams().toString(), { headers: H() });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { setMsg(data.message || data.error || ("HTTP " + r.status), true); return; }
+  CURRENT_ITEMS = data.items || [];
+  CURRENT_MONTHS = data.months || [];
+  const sum = data.summaryByDealerModel || [];
+  F("tbodySum").innerHTML = sum.length === 0
+    ? '<tr><td colspan="10" class="muted">Không có dữ liệu gợi ý đặt hàng.</td></tr>'
+    : sum.map(s => `<tr>
+      <td>${esc(s.dealerCode)}</td><td>${esc(s.dealerName)}</td><td>${esc(s.modelCode)}</td>
+      <td class="num">${s.qty_AvgSale}</td><td class="num">${s.rtl_QtyTotal}</td><td class="num">${s.qtyTotal_HTC}</td>
+      <td class="num">${s.qty_HDBL}</td><td class="num">${s.qty_TKBODauKy}</td><td class="num">${s.qty_TKBOCuoiKy}</td><td class="num"><b>${s.qty_GoiYDatHang}</b></td>
+    </tr>`).join("");
+  F("tbody").innerHTML = CURRENT_ITEMS.map((x, idx) => `<tr>
+    <td>${esc(x.dealerCode)}</td><td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.colorExtCode)}</td>
+    <td class="num">${x.qty_SumLast12M}</td><td class="num">${x.qty_AvgSale}</td>
+    <td><input class="cell" data-f="htc0" data-i="${idx}" type="number" min="0" value="${Number(x.qty_HTC_M0)}"></td>
+    <td class="num">${x.qty_HTC_M1}</td><td class="num">${x.qty_HTC_M2}</td><td class="num">${x.qtyTotal_HTC}</td>
+    <td><input class="cell" data-f="tkbo" data-i="${idx}" type="number" min="0" value="${Number(x.qty_TKBO)}"></td>
+    <td class="num">${x.qty_HDBL}</td><td class="num">${x.qty_TKBODauKy}</td><td class="num">${x.qty_TKBOCuoiKy}</td>
+    <td class="num"><b>${fmtNum(x.qty_GoiYDatHang)}</b></td>
+  </tr>`).join("");
+  setMsg(`Đã tính gợi ý cho ${CURRENT_ITEMS.length} dòng.`, false);
+}
+
+async function saveHtc() {
+  if (CURRENT_ITEMS.length === 0) { setMsg("Hãy tải dữ liệu trước.", true); return; }
+  await getToken();
+  const items = CURRENT_ITEMS.map((x, idx) => ({
+    dealerCode: x.dealerCode, modelCode: x.modelCode, specCode: x.specCode, colorExtCode: x.colorExtCode,
+    rptMonth: CURRENT_MONTHS[0] || F("baseMonth").value,
+    qty: Number(document.querySelector(`input[data-i="${idx}"][data-f="htc0"]`).value || 0)
+  }));
+  const r = await fetch("/api/mod/reports/order-suggestion/htc-save", {
+    method: "POST", headers: H({ "Content-Type": "application/json" }), body: JSON.stringify({ items })
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { setMsg(data.message || data.error || ("HTTP " + r.status), true); return; }
+  setMsg("Đã lưu dự báo HTC!", false);
+  await search();
+}
+
+async function saveDealer() {
+  if (CURRENT_ITEMS.length === 0) { setMsg("Hãy tải dữ liệu trước.", true); return; }
+  await getToken();
+  const items = CURRENT_ITEMS.map((x, idx) => ({
+    dealerCode: x.dealerCode, modelCode: x.modelCode, specCode: x.specCode, colorExtCode: x.colorExtCode,
+    rptMonth: "TKBO",
+    qty: Number(document.querySelector(`input[data-i="${idx}"][data-f="tkbo"]`).value || 0)
+  }));
+  const r = await fetch("/api/mod/reports/order-suggestion/dealer-save", {
+    method: "POST", headers: H({ "Content-Type": "application/json" }), body: JSON.stringify({ items })
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { setMsg(data.message || data.error || ("HTTP " + r.status), true); return; }
+  setMsg("Đã lưu hệ số TKBO đại lý!", false);
+  await search();
+}
+
+async function exportCsv() {
+  await getToken();
+  const r = await fetch("/api/mod/reports/order-suggestion/export?" + buildParams().toString(), { headers: H() });
+  if (!r.ok) { setMsg("Lỗi CSV: HTTP " + r.status, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "OrderSuggestion.csv";
+  a.click();
+}
+
+F("btnSearch").addEventListener("click", search);
+F("btnSaveHtc").addEventListener("click", saveHtc);
+F("btnSaveDealer").addEventListener("click", saveDealer);
+F("btnExport").addEventListener("click", exportCsv);
+</script>
+</body>
+</html>

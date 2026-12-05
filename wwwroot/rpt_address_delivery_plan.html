@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo KH-TT địa điểm đại lý nhận xe</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1540px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo KH - TT địa điểm đại lý nhận xe <span class="muted">(port 1:1 FrmRptBCKHTTDiaDiemDaiLyNhanXe.cs — Sto_DlvMinutes / GPS_DlvMinutesAddress)</span></h1>
+<p class="muted">Nguồn LIVE: ReportStoFGPSService.Rpt_AddressDeliveryActualAndPlan_ForGPS → TERP.BizHTC/StorageFG/BizHTC.ZTempGPS.cs:7399 &amp; Biz.HTC.WH.cs:151663.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Tìm kiếm</h3>
+  <div class="row">
+    <div><label>Ngày nhận từ (fromDate)</label><input id="fromDate" type="datetime-local"></div>
+    <div><label>đến ngày (toDate)</label><input id="toDate" type="datetime-local"></div>
+    <div><label>Đại lý (lueDLCode)</label><select id="lueDLCode" style="min-width:200px"><option value="All">Tất cả</option></select></div>
+    <div><label>Số VIN (txtVin)</label><input id="txtVin" type="text" placeholder="Nhập số VIN..." style="width:190px"></div>
+    <div style="padding-bottom:6px">
+      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="checkWH" type="checkbox"> Lấy dữ liệu lịch sử (WH)
+      </label>
+    </div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExportExcel">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Danh sách biên bản &amp; địa điểm thực tế đại lý nhận xe</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Mã ĐL</th><th>Tên đại lý</th><th>Số BBGN</th><th>Số YCVT</th>
+          <th>Mã xe</th><th>Model</th><th>VIN</th><th>Spec thực tế</th><th>Mô tả Spec</th><th>Mã màu</th>
+          <th>Tên huyện nhận</th><th>Tên tỉnh nhận</th><th>Địa chỉ GPS thực tế</th>
+          <th>Ngày nhận xe</th><th>Thời điểm xác nhận BBGN</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="16" class="muted">Nhấn "Tìm kiếm" để tra cứu.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) return TOKEN;
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+async function loadInit() {
+  await getToken();
+  const r = await fetch("/api/mod/reports/address-delivery-plan/dealers", {headers: H()});
+  if (r.ok) {
+    const d = await r.json();
+    F("fromDate").value = d.defaultDateFrom || "";
+    F("toDate").value = d.defaultDateTo || "";
+    const opts = (d.isHtc ? ['<option value="All">Tất cả</option>'] : [])
+      .concat((d.dealers || []).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} — ${esc(x.dealerName)}</option>`));
+    F("lueDLCode").innerHTML = opts.join("");
+    if (d.lockedDealerCode) F("lueDLCode").value = d.lockedDealerCode;
+  }
+}
+
+async function searchData() {
+  await getToken();
+  const qs = new URLSearchParams();
+  if (F("txtVin").value.trim()) qs.set("vin", F("txtVin").value.trim());
+  if (F("lueDLCode").value) qs.set("dealerCode", F("lueDLCode").value);
+  if (F("fromDate").value) qs.set("dlvEndDateFrom", F("fromDate").value);
+  if (F("toDate").value) qs.set("dlvEndDateTo", F("toDate").value);
+  if (F("checkWH").checked) qs.set("checkWH", "true");
+
+  const r = await fetch("/api/mod/reports/address-delivery-plan?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  render();
+  setMsg(`Tìm thấy ${ITEMS.length} dòng (${d.sourceMethod || ""}).`, false);
+}
+
+function render() {
+  if (!ITEMS.length) {
+    F("tbody").innerHTML = '<tr><td colspan="16" class="muted">Không có dữ liệu phù hợp.</td></tr>';
+    return;
+  }
+  F("tbody").innerHTML = ITEMS.map(x => `<tr>
+    <td class="num">${esc(x.index)}</td>
+    <td><b>${esc(x.md_DealerCode)}</b></td>
+    <td>${esc(x.md_DealerName)}</td>
+    <td>${esc(x.dlvMnNo)}</td>
+    <td>${esc(x.transpReqNo)}</td>
+    <td>${esc(x.carId)}</td>
+    <td>${esc(x.modelCode)}</td>
+    <td><b>${esc(x.vin)}</b></td>
+    <td>${esc(x.actualSpec)}</td>
+    <td>${esc(x.specDescription)}</td>
+    <td>${esc(x.colorCode)}</td>
+    <td>${esc(x.md_DistrictName)}</td>
+    <td>${esc(x.mp_ProvinceName)}</td>
+    <td>${esc(x.gpsDvAddress)}</td>
+    <td>${esc(x.dlvEndDate || "")}</td>
+    <td>${esc(x.dlvEndDateTime || "")}</td>
+  </tr>`).join("");
+}
+
+function exportCsv() {
+  if (!ITEMS.length) { setMsg("Lưới danh sách xe trống!", true); return; }
+  const cols = ["index","md_DealerCode","md_DealerName","dlvMnNo","transpReqNo","carId","modelCode","vin","actualSpec","specDescription","colorCode","md_DistrictName","mp_ProvinceName","gpsDvAddress","dlvEndDate","dlvEndDateTime"];
+  const headers = ["STT","Mã ĐL","Tên đại lý","Số BBGN","Số YCVT","Mã xe","Model","VIN","Spec thực tế","Mô tả Spec","Mã màu","Tên huyện nhận","Tên tỉnh nhận","Địa chỉ GPS thực tế","Ngày nhận xe","Thời điểm xác nhận BBGN"];
+  const lines = [headers.join(",")].concat(ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Bao_Cao_KHTTDiaDiemDLNhanXe.csv";
+  a.click();
+}
+
+F("checkWH").addEventListener("change", () => {
+  if (F("checkWH").checked && !window.confirm("Lấy dữ liệu lịch sử (WH) có thể mất nhiều thời gian. Tiếp tục?")) F("checkWH").checked = false;
+});
+F("btnSearch").addEventListener("click", searchData);
+F("btnExportExcel").addEventListener("click", exportCsv);
+loadInit();
+</script>
+</body>
+</html>

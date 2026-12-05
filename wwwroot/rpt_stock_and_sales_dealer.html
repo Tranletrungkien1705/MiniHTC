@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo tồn kho và bán hàng đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1540px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft)}
+  tfoot td{font-weight:700;background:var(--bg-soft);border-top:2px solid var(--line)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+  .chk-grid{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 10px}
+  .chk-item{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+  .legend{display:flex;gap:10px;align-items:center;font-size:12px;margin-left:auto}
+  .chip{padding:2px 8px;border-radius:6px;color:#000;font-weight:600}
+  .bg-gy{background:#adff2f;color:#000} .bg-y{background:#facc15;color:#000} .bg-r{background:#ef4444;color:#fff}
+  .avg-red{color:#dc2626;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Báo cáo tồn kho và bán hàng đại lý <span class="muted">(port 1:1 FrmRptStockAndSalesDealer.cs — Car_Car / Dls_Deal / DMS40_Ord_SalesOrderRoot)</span></h1>
+<p class="muted">Nguồn LIVE: ReportService.RptStockAndSalesDealer → TERP.BizHTC/BizHTC.Report.cs:25659 &amp; RptSQLQuery.cs:6583 (mySql_RptStockAndSalesDealerX_V2).</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Tình trạng xe &amp; Chu kỳ bán hàng bình quân</h3>
+  <div class="chk-grid" id="statusBox"></div>
+  <div class="row">
+    <div>
+      <label>Số tháng bán hàng bình quân (cmbEditQtyMonth)</label>
+      <select id="qtyMonth">
+        <option value="3">3 Tháng gần nhất</option><option value="4">4 Tháng gần nhất</option>
+        <option value="5">5 Tháng gần nhất</option><option value="6">6 Tháng gần nhất</option>
+        <option value="7">7 Tháng gần nhất</option><option value="8">8 Tháng gần nhất</option>
+        <option value="9">9 Tháng gần nhất</option><option value="10">10 Tháng gần nhất</option>
+        <option value="11">11 Tháng gần nhất</option><option value="12" selected>12 Tháng gần nhất</option>
+      </select>
+    </div>
+    <div style="padding-bottom:6px">
+      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="checkWH" type="checkbox"> Lấy dữ liệu lịch sử (WH)
+      </label>
+    </div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+    <div class="legend">
+      <span class="chip bg-gy">Tỉ lệ &lt; 2</span>
+      <span class="chip bg-y">2 &le; Tỉ lệ &le; 4</span>
+      <span class="chip bg-r">Tỉ lệ &gt; 4</span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Bảng tổng hợp tồn kho &amp; bình quân bán hàng theo Đại lý × Model</h3>
+  <div class="wrap">
+    <table id="tblPivot">
+      <thead id="thead"></thead>
+      <tbody id="tbody"><tr><td class="muted">Nhấn "Tìm kiếm" để tổng hợp số liệu.</td></tr></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let LAST = null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+const STATUSES = [
+  ["INSTOCK", "Tại Kho"],
+  ["ONWAY", "Đang Trên Đường"],
+  ["BOChuaXuatKho", "BO Xe Đã LXX Chưa Xuất Kho"],
+  ["BODangMapVIN", "BO Xe Đang MAPVIN"],
+  ["BOKhongVINQuaKhu", "BO tháng N- (Không Vin)"],
+  ["BOKhongVINHienTai", "BO tháng N (Không Vin)"],
+  ["BOKhongVINTuongLai", "BO Tháng N + (Không Vin)"],
+  ["BUYDEALER", "Tồn Mua Ngang"],
+  ["OrderNotAppr", "Đơn hàng chưa xác nhận"]
+];
+
+F("statusBox").innerHTML = STATUSES.map(([v, lbl]) =>
+  `<label class="chk-item"><input type="checkbox" class="st-chk" value="${esc(v)}" checked> ${esc(lbl)}</label>`
+).join("");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) return TOKEN;
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function ratioClass(v) {
+  const n = Number(v || 0);
+  if (n < 2) return "bg-gy";
+  if (n <= 4) return "bg-y";
+  return "bg-r";
+}
+
+async function searchData() {
+  await getToken();
+  const checked = Array.from(document.querySelectorAll(".st-chk:checked")).map(c => c.value);
+  const qs = new URLSearchParams();
+  qs.set("statuses", checked.join(","));
+  qs.set("qtyMonth", F("qtyMonth").value);
+  if (F("checkWH").checked) qs.set("checkWH", "true");
+
+  const r = await fetch("/api/mod/reports/stock-and-sales-dealer?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  LAST = d;
+  renderPivot();
+  setMsg(`Đã tổng hợp ${d.dealerCount || 0} đại lý × ${(d.models || []).length} model (${d.saleRangeFrom} → ${d.saleRangeTo}).`, false);
+}
+
+function renderPivot() {
+  const models = LAST.models || [];
+  const rows = LAST.pivotRows || [];
+  let h1 = `<tr><th rowspan="2">Mã đại lý</th><th rowspan="2">Tên đại lý</th>`;
+  models.forEach(m => { h1 += `<th colspan="3" style="text-align:center">${esc(m.modelCode)}</th>`; });
+  h1 += `<th colspan="3" style="text-align:center">Tổng</th></tr>`;
+
+  let h2 = `<tr>`;
+  for (let i = 0; i <= models.length; i++) {
+    h2 += `<th class="num">Tổng TT xe</th><th class="num">TB bán hàng</th><th class="num">Tỉ lệ</th>`;
+  }
+  h2 += `</tr>`;
+  F("thead").innerHTML = h1 + h2;
+
+  if (!rows.length) {
+    F("tbody").innerHTML = `<tr><td colspan="${2 + (models.length + 1) * 3}" class="muted">Không có dữ liệu.</td></tr>`;
+    F("tfoot").innerHTML = "";
+    return;
+  }
+
+  const sumByModel = {};
+  models.forEach(m => { sumByModel[m.modelCode] = {ton:0, avg:0, tile:0}; });
+  let sumTongTotal = 0, sumTongAvg = 0, sumTongTile = 0;
+
+  F("tbody").innerHTML = rows.map(r => {
+    let tds = `<td><b>${esc(r.dealerCode)}</b></td><td>${esc(r.dealerName)}</td>`;
+    models.forEach(m => {
+      const c = (r.models && r.models[m.modelCode]) || {qtyTonKho:0, qtySaleAvg:0, tiLe:0};
+      sumByModel[m.modelCode].ton += Number(c.qtyTonKho || 0);
+      sumByModel[m.modelCode].avg += Number(c.qtySaleAvg || 0);
+      sumByModel[m.modelCode].tile += Number(c.tiLe || 0);
+      tds += `<td class="num">${esc(c.qtyTonKho)}</td><td class="num avg-red">${esc(c.qtySaleAvg)}</td><td class="num ${ratioClass(c.tiLe)}">${esc(Number(c.tiLe).toFixed(1))}</td>`;
+    });
+    sumTongTotal += Number(r.tongTotal || 0);
+    sumTongAvg += Number(r.tongAvg || 0);
+    sumTongTile += Number(r.tongTiLe || 0);
+    tds += `<td class="num"><b>${esc(r.tongTotal)}</b></td><td class="num avg-red">${esc(r.tongAvg)}</td><td class="num ${ratioClass(r.tongTiLe)}"><b>${esc(Number(r.tongTiLe).toFixed(1))}</b></td>`;
+    return `<tr>${tds}</tr>`;
+  }).join("");
+
+  let ftds = `<td colspan="2">Tổng (${rows.length} đại lý)</td>`;
+  models.forEach(m => {
+    const sm = sumByModel[m.modelCode];
+    ftds += `<td class="num">Tổng:${esc(sm.ton.toLocaleString("en-US",{maximumFractionDigits:0}))}</td><td class="num avg-red">Tổng:${esc(sm.avg.toLocaleString("en-US",{maximumFractionDigits:0}))}</td><td class="num">Tổng:${esc(sm.tile.toFixed(1))}</td>`;
+  });
+  ftds += `<td class="num">Tổng:${esc(sumTongTotal.toLocaleString("en-US",{maximumFractionDigits:0}))}</td><td class="num avg-red">Tổng:${esc(sumTongAvg.toLocaleString("en-US",{maximumFractionDigits:0}))}</td><td class="num">Tổng:${esc(sumTongTile.toFixed(1))}</td>`;
+  F("tfoot").innerHTML = `<tr>${ftds}</tr>`;
+}
+
+function exportCsv() {
+  if (!LAST || !(LAST.flatRows || []).length) { setMsg("Không có dữ liệu để xuất!", true); return; }
+  const cols = ["dealerCode","dealerName","modelCode","modelName","qtyTonKho","qtySaleTotal","qtySaleAvg","tiLe"];
+  const headers = ["Mã đại lý","Tên đại lý","Mã model","Tên model","Tổng tình trạng xe","Tổng bán","TB bán hàng","Tỉ lệ"];
+  const lines = [headers.join(",")].concat(LAST.flatRows.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "BC_So_Sanh_Ton_Kho_Va_Ban_Hang_Dai_Ly.csv";
+  a.click();
+}
+
+F("checkWH").addEventListener("change", () => {
+  if (F("checkWH").checked && !window.confirm("Lấy dữ liệu lịch sử (WH) có thể mất nhiều thời gian. Tiếp tục?")) F("checkWH").checked = false;
+});
+F("btnSearch").addEventListener("click", searchData);
+F("btnExport").addEventListener("click", exportCsv);
+</script>
+</body>
+</html>

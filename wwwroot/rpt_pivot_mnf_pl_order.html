@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý đặt hàng &amp; trả hàng nhà máy (MnfPlOrder)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  tfoot td{font-weight:700;background:var(--bg-soft);border-top:2px solid var(--line)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:380px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:#dc2626} .oktxt{color:#16a34a}
+</style>
+</head>
+<body>
+<h1>Pivot quản lý đặt hàng &amp; trả hàng nhà máy (MnfPlOrder) <span class="muted">(port 1:1 FrmBCPivotQLDatHangTraHang.cs — MnfPlOrders / MnfPlOrderDtls / StoragePdiVins)</span></h1>
+<p class="muted">Nguồn LIVE: BizHTC.Rpt_Statistic_MnfPlOrder_New20181119 / _WH (chỉ dành cho tài khoản HTC).</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số đơn hàng (OrderNo)</label><input id="orderNo" type="text" placeholder="Tất cả"></div>
+    <div><label>Tháng ĐH (YYYY-MM)</label><input id="ordMonth" type="month"></div>
+    <div><label>Model</label><input id="modelCode" type="text" placeholder="Tất cả"></div>
+    <div><label>Tạo từ ngày</label><input id="createDTimeFrom" type="date"></div>
+    <div><label>Tạo đến ngày</label><input id="createDTimeTo" type="date"></div>
+    <div><label>Duyệt ĐH từ ngày</label><input id="apprDTimeFrom" type="date"></div>
+    <div><label>Duyệt ĐH đến ngày</label><input id="apprDTimeTo" type="date"></div>
+    <div><label>Tình trạng trả hàng</label>
+      <select id="orderStatusQtyReturn"><option value="">Tất cả</option><option value="1">Hoàn thành</option><option value="0">Chưa hoàn thành</option></select>
+    </div>
+    <div style="padding-bottom:6px">
+      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="checkWH" type="checkbox"> WH
+      </label>
+    </div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất CSV</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">1. Tổng hợp đơn đặt hàng sản xuất &amp; số VIN đã trả</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Số ĐH</th><th>Tháng ĐH</th><th>TT ĐH</th><th>Model</th><th>Spec</th><th>Màu</th>
+          <th class="num">SL Đặt</th><th class="num">SL Duyệt</th><th class="num">SL VIN trả</th><th class="num">SL Còn thiếu</th><th>Trạng thái</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="12" class="muted">Nhấn Tìm kiếm để tra cứu.</td></tr></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">2. Danh sách VIN đã trả PDI (StoragePdiVins)</h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Số ĐH</th><th>VIN</th><th>Số máy</th><th>Model</th><th>Spec</th><th>Màu</th><th>Tháng ĐH</th><th>Kho hiện tại</th><th>Ngày hoàn thành</th></tr></thead>
+      <tbody id="tbodyVins"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) localStorage.setItem("minihtc_token", TOKEN);
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function buildParams() {
+  const qs = new URLSearchParams();
+  if (F("orderNo").value.trim()) qs.set("orderNo", F("orderNo").value.trim());
+  if (F("ordMonth").value) qs.set("ordMonth", F("ordMonth").value);
+  if (F("modelCode").value.trim()) qs.set("modelCode", F("modelCode").value.trim());
+  if (F("createDTimeFrom").value) qs.set("createDTimeFrom", F("createDTimeFrom").value);
+  if (F("createDTimeTo").value) qs.set("createDTimeTo", F("createDTimeTo").value);
+  if (F("apprDTimeFrom").value) qs.set("apprDTimeFrom", F("apprDTimeFrom").value);
+  if (F("apprDTimeTo").value) qs.set("apprDTimeTo", F("apprDTimeTo").value);
+  if (F("orderStatusQtyReturn").value) qs.set("orderStatusQtyReturn", F("orderStatusQtyReturn").value);
+  if (F("checkWH").checked) qs.set("checkWH", "true");
+  return qs;
+}
+
+async function search() {
+  await getToken();
+  setMsg("Đang tải...", false);
+  const r = await fetch("/api/mod/reports/pivot-mnf-pl-order?" + buildParams().toString(), { headers: H() });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { setMsg(data.message || data.error || ("HTTP " + r.status), true); return; }
+  const items = data.items || [];
+  const vins = data.vinDetails || [];
+  F("tbody").innerHTML = items.length === 0
+    ? '<tr><td colspan="12" class="muted">Không có đơn hàng MnfPlOrder phù hợp.</td></tr>'
+    : items.map((x, i) => `<tr>
+      <td class="num">${i + 1}</td>
+      <td>${esc(x.orderNo)}</td><td>${esc(x.ordMonth)}</td><td>${esc(x.status)}</td>
+      <td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.colorCode)}</td>
+      <td class="num">${fmtNum(x.qtyOrdMonthN0)}</td><td class="num">${fmtNum(x.qtyApprMonthN0)}</td>
+      <td class="num">${fmtNum(x.qtyVINPL)}</td><td class="num">${fmtNum(x.qtyRemain)}</td>
+      <td>${esc(x.ttDonHang)}</td>
+    </tr>`).join("");
+  const t = data.totals || {};
+  F("tfoot").innerHTML = items.length ? `<tr>
+    <td colspan="7">Tổng cộng</td>
+    <td class="num">${fmtNum(t.qtyOrdMonthN0)}</td><td class="num">${fmtNum(t.qtyApprMonthN0)}</td>
+    <td class="num">${fmtNum(t.qtyVINPL)}</td><td class="num">${fmtNum(t.qtyRemain)}</td><td></td>
+  </tr>` : "";
+  F("tbodyVins").innerHTML = vins.map(v => `<tr>
+    <td>${esc(v.orderNoMMSDelivery)}</td><td>${esc(v.vin)}</td><td>${esc(v.engineNo)}</td>
+    <td>${esc(v.modelCode)}</td><td>${esc(v.specCode)}</td><td>${esc(v.colorCode)}</td>
+    <td>${esc(v.ordMonthMMSDelivery)}</td><td>${esc(v.storageCodeCurrent)}</td><td>${esc(v.finishDTime)}</td>
+  </tr>`).join("");
+  setMsg(`Đã tải ${items.length} dòng ĐH / ${vins.length} VIN (${esc(data.source)})`, false);
+}
+
+async function exportCsv() {
+  await getToken();
+  const r = await fetch("/api/mod/reports/pivot-mnf-pl-order/export?" + buildParams().toString(), { headers: H() });
+  if (!r.ok) { setMsg("Lỗi CSV: HTTP " + r.status, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "PivotMnfPlOrder.csv";
+  a.click();
+}
+
+F("btnSearch").addEventListener("click", search);
+F("btnExport").addEventListener("click", exportCsv);
+</script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo xe đủ ĐK tạo LXX nhưng đang ĐCNB</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1540px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo xe đủ điều kiện tạo LXX nhưng đang ĐCNB <span class="muted">(port 1:1 FrmBCXeDuDKTaoLXXNhungDangDCNB.cs — Car_Car / Sto_StorageRearrange / Sto_DlvMinutes)</span></h1>
+<p class="muted">Nguồn LIVE: ReportService.Rpt_Statistic_DMS40CarDeliveryOrder → TERP.BizHTC/DMS40/zTemp.Report.cs:6166,6661 &amp; RptSQLQuery.cs:11784.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện lọc</h3>
+  <div class="row">
+    <div><label>Đại lý (lueDealer)</label><select id="lueDealer" style="min-width:210px"><option value="All">Tất cả</option></select></div>
+    <div><label>Số VIN (txtVin)</label><input id="txtVin" type="text" placeholder="Nhập số VIN..." style="width:190px"></div>
+    <div style="padding-bottom:6px">
+      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="checkWH" type="checkbox"> Dữ liệu lịch sử (WH)
+      </label>
+    </div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Danh sách xe đủ ĐK tạo LXX nhưng đang điều chuyển nội bộ (18 cột)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Mã ĐL</th><th>Mã xe (CarId)</th><th>VIN</th><th>Mã Model</th><th>Tên Model</th>
+          <th>Mã Spec</th><th>Mô tả Spec</th><th>Mã màu</th><th>Tên màu</th><th>Ngày KTCL (CQ)</th><th>Ngày nộp thuế</th>
+          <th class="num">% ĐK giao xe (AF)</th><th class="num">% Thanh toán</th><th>Hạn trả xe ĐL</th>
+          <th>Số lệnh ĐCNB</th><th>Ngày tạo ĐCNB</th><th>Ngày xuất kho ĐCNB</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="18" class="muted">Nhấn "Tìm kiếm" để tra cứu.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtPct = n => Number(n || 0).toFixed(2) + "%";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+async function loadInit() {
+  await getToken();
+  const r = await fetch("/api/mod/reports/car-dlv-order-pending-dcnb/dealers", {headers: H()});
+  if (r.ok) {
+    const d = await r.json();
+    const opts = (d.isHtc ? ['<option value="All">Tất cả</option>'] : [])
+      .concat((d.dealers || []).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} — ${esc(x.dealerName)}</option>`));
+    F("lueDealer").innerHTML = opts.join("");
+    if (d.lockedDealerCode) F("lueDealer").value = d.lockedDealerCode;
+  }
+}
+
+async function searchData() {
+  await getToken();
+  const qs = new URLSearchParams();
+  if (F("lueDealer").value) qs.set("dealerCode", F("lueDealer").value);
+  if (F("txtVin").value.trim()) qs.set("vin", F("txtVin").value.trim());
+  if (F("checkWH").checked) qs.set("checkWH", "true");
+
+  const r = await fetch("/api/mod/reports/car-dlv-order-pending-dcnb?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  render();
+  setMsg(`Tìm thấy ${ITEMS.length} xe (${d.sourceMethod || ""}).`, false);
+}
+
+function render() {
+  if (!ITEMS.length) {
+    F("tbody").innerHTML = '<tr><td colspan="18" class="muted">Không có dữ liệu phù hợp.</td></tr>';
+    return;
+  }
+  F("tbody").innerHTML = ITEMS.map(x => `<tr>
+    <td class="num">${esc(x.index)}</td>
+    <td><b>${esc(x.dealerCode)}</b></td>
+    <td>${esc(x.carId)}</td>
+    <td><b>${esc(x.vin)}</b></td>
+    <td>${esc(x.modelCode)}</td>
+    <td>${esc(x.mcm_ModelName)}</td>
+    <td>${esc(x.specCode)}</td>
+    <td>${esc(x.mcs_SpecDescription)}</td>
+    <td>${esc(x.colorCode)}</td>
+    <td>${esc(x.mcc_ColorName)}</td>
+    <td>${esc(x.cqStartDate)}</td>
+    <td>${esc(x.taxPaymentDate)}</td>
+    <td class="num">${esc(fmtPct(x.dutyCompletePercent_AF))}</td>
+    <td class="num">${esc(fmtPct(x.pmt_Percent))}</td>
+    <td>${esc(x.carDueDate)}</td>
+    <td><b>${esc(x.ssr_StorageRearrangeNo)}</b></td>
+    <td>${esc(x.ssr_CreatedDate)}</td>
+    <td>${esc(x.sdm_DlvStartDate)}</td>
+  </tr>`).join("");
+}
+
+function exportCsv() {
+  if (!ITEMS.length) { setMsg("Không có dữ liệu để xuất!", true); return; }
+  const cols = ["index","dealerCode","carId","vin","modelCode","mcm_ModelName","specCode","mcs_SpecDescription","colorCode","mcc_ColorName","cqStartDate","taxPaymentDate","dutyCompletePercent_AF","pmt_Percent","carDueDate","ssr_StorageRearrangeNo","ssr_CreatedDate","sdm_DlvStartDate"];
+  const headers = ["STT","Mã ĐL","Mã xe","VIN","Model","Tên Model","Spec","Mô tả Spec","Mã màu","Tên màu","Ngày KTCL","Ngày nộp thuế","% ĐK giao xe","% Thanh toán","Hạn trả xe","Số lệnh ĐCNB","Ngày tạo ĐCNB","Ngày xuất kho ĐCNB"];
+  const lines = [headers.join(",")].concat(ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Bao_cao_xe_du_dieu_kien_tao_LXX_nhung_dang_DCNB.csv";
+  a.click();
+}
+
+F("checkWH").addEventListener("change", () => {
+  if (F("checkWH").checked && !window.confirm("Lấy dữ liệu lịch sử (WH) có thể mất nhiều thời gian. Tiếp tục?")) F("checkWH").checked = false;
+});
+F("btnSearch").addEventListener("click", searchData);
+F("btnExport").addEventListener("click", exportCsv);
+loadInit();
+</script>
+</body>
+</html>

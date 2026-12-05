@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Cảnh báo tồn kho tối thiểu trạm dịch vụ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  tfoot td{font-weight:700;background:var(--bg-soft);border-top:2px solid var(--line)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+  .warn{color:var(--bad);font-weight:700}
+</style>
+</head>
+<body>
+<h1>Cảnh báo tồn kho tối thiểu trạm dịch vụ <span class="muted">(port 1:1 FrmRpt_InventoryBalance_StationInvQtyMin.cs — Mst_BOM / Mst_BOMDtl / ser_inv_partInstance)</span></h1>
+<p class="muted">Nguồn LIVE: ServiceReportService.Rpt_InventoryBalance_StationInvQtyMin → TERP.BizCarSv/BizCarSv.ZTemp.cs:1151.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện lọc</h3>
+  <div class="row">
+    <div><label>Đại lý (lueDealer)</label><select id="dealerCode" style="min-width:210px"><option value="">Tất cả</option></select></div>
+    <div><label>Mã BOM (lueBOMCode *)</label><select id="bomCode" style="min-width:220px"><option value="">-- Chọn BOM --</option></select></div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">So sánh Tồn thực tế vs Định mức tối thiểu (QtyMin)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Mã ĐL</th><th>Tên đại lý</th><th>Công ty</th><th>SĐT</th>
+          <th>Mã PT</th><th>Tên PT</th><th>ĐVT</th><th class="num">Định mức tối thiểu</th>
+          <th class="num">Tồn thực tế</th><th class="num">Chênh lệch</th><th>Cảnh báo</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="12" class="muted">Chọn mã BOM và nhấn "Tìm kiếm".</td></tr></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/mod/reports/station-inv-qty-min/lookups", {headers: H()});
+  if (!r.ok) return;
+  const d = await r.json();
+  F("dealerCode").innerHTML = '<option value="">Tất cả</option>' + (d.dealers || []).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} — ${esc(x.dealerName)}</option>`).join("");
+  F("bomCode").innerHTML = '<option value="">-- Chọn BOM --</option>' + (d.boms || []).map(b => `<option value="${esc(b.bomCode)}">${esc(b.bomCode)} — ${esc(b.bomDesc)}</option>`).join("");
+  if (d.lockedDealerCode) { F("dealerCode").value = d.lockedDealerCode; F("dealerCode").disabled = true; }
+}
+
+async function searchData() {
+  await getToken();
+  const qs = new URLSearchParams();
+  if (F("dealerCode").value) qs.set("dealerCode", F("dealerCode").value);
+  if (F("bomCode").value) qs.set("bomCode", F("bomCode").value);
+
+  const r = await fetch("/api/mod/reports/station-inv-qty-min?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  render();
+  setMsg(`Tìm thấy ${ITEMS.length} dòng định mức BOM ${d.bomCode || ""}.`, false);
+}
+
+function render() {
+  if (!ITEMS.length) {
+    F("tbody").innerHTML = '<tr><td colspan="12" class="muted">Không có dữ liệu phù hợp.</td></tr>';
+    F("tfoot").innerHTML = "";
+    return;
+  }
+  let sumMin = 0, sumStock = 0;
+  F("tbody").innerHTML = ITEMS.map(x => {
+    sumMin += Number(x.qtyMin || 0);
+    sumStock += Number(x.totalInStockQuantity || 0);
+    return `<tr>
+      <td class="num">${esc(x.index)}</td><td><b>${esc(x.dealerCode)}</b></td><td>${esc(x.dealerName)}</td>
+      <td>${esc(x.companyName)}</td><td>${esc(x.phoneNo)}</td>
+      <td><b>${esc(x.partCode)}</b></td><td>${esc(x.partName)}</td><td>${esc(x.unit)}</td>
+      <td class="num">${esc(fmtNum(x.qtyMin))}</td><td class="num">${esc(fmtNum(x.totalInStockQuantity))}</td>
+      <td class="num ${x.belowMin ? "warn" : ""}">${esc(fmtNum(x.diffQty))}</td>
+      <td>${x.belowMin ? '<span class="warn">Dưới tối thiểu</span>' : 'Đủ'}</td>
+    </tr>`;
+  }).join("");
+  F("tfoot").innerHTML = `<tr><td colspan="8">Tổng cộng</td><td class="num">${esc(fmtNum(sumMin))}</td><td class="num">${esc(fmtNum(sumStock))}</td><td class="num">${esc(fmtNum(sumStock - sumMin))}</td><td></td></tr>`;
+}
+
+function exportCsv() {
+  if (!ITEMS.length) { setMsg("Không có dữ liệu để xuất!", true); return; }
+  const cols = ["index","dealerCode","dealerName","companyName","phoneNo","partCode","partName","unit","qtyMin","totalInStockQuantity","diffQty"];
+  const lines = [cols.join(",")].concat(ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "StationInvQtyMin.csv"; a.click();
+}
+
+F("btnSearch").addEventListener("click", searchData);
+F("btnExport").addEventListener("click", exportCsv);
+loadLookups();
+</script>
+</body>
+</html>

@@ -545,7 +545,7 @@ public static class ReportModuleWave2Endpoints
             if (!isHtc && !string.Equals(dealer, effUserDealer, StringComparison.OrdinalIgnoreCase))
                 return Results.Json(new
                 {
-                    error = "ErrHTC.CommonNoAbilityForUser",
+                    error = "ErrHTC.CommonAppData_MstDealerCannotAccess",
                     message = $"Đại lý {effUserDealer} không có quyền lưu kế hoạch bán lẻ của đại lý {dealer}!"
                 }, statusCode: 403);
             if (string.IsNullOrWhiteSpace(month) || !Regex.IsMatch(month, @"^\d{4}-\d{2}$"))
@@ -565,7 +565,7 @@ public static class ReportModuleWave2Endpoints
                 if (!isHtc && !string.Equals(header.DealerCode, effUserDealer, StringComparison.OrdinalIgnoreCase))
                     return Results.Json(new
                     {
-                        error = "ErrHTC.CommonNoAbilityForUser",
+                        error = "ErrHTC.CommonAppData_MstDealerCannotAccess",
                         message = $"Đại lý {effUserDealer} không có quyền sửa kế hoạch bán lẻ của đại lý {header.DealerCode}!"
                     }, statusCode: 403);
 

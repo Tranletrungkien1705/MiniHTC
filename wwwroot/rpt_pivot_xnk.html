@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Báo cáo tổng hợp Xuất nhập khẩu (XNK)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#f4f6f9;color:#1e293b;font-size:13px}
+header{background:#0f172a;color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:15px;font-weight:600}
+.badge{background:#1e3a8a;color:#bfdbfe;padding:2px 8px;border-radius:10px;font-size:11px;font-family:Consolas,monospace}
+.wrap{padding:12px 16px;max-width:1700px;margin:0 auto}
+.card{background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+label{display:flex;flex-direction:column;font-size:11px;color:#475569;gap:3px}
+input,select{border:1px solid #cbd5e1;border-radius:4px;padding:5px 8px;font-size:12px;background:#fff}
+.chk{flex-direction:row;align-items:center;gap:5px;padding-bottom:5px;cursor:pointer}
+button{border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:4px;padding:6px 12px;font-size:12px;cursor:pointer}
+button.sec{background:#fff;color:#1e293b;border-color:#cbd5e1}
+.status{margin-top:8px;font-size:12px;color:#334155;min-height:18px}
+.err{color:#b91c1c;font-weight:600}
+.tbl-wrap{overflow:auto;max-height:70vh;border:1px solid #cbd5e1;border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:12px;background:#fff}
+th,td{border:1px solid #e2e8f0;padding:5px 8px;white-space:nowrap}
+th{background:#f8fafc;position:sticky;top:0;z-index:2;text-align:left;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>Báo cáo tổng hợp Xuất nhập khẩu (XNK)</h1>
+  <span class="badge">port 1:1 FrmPivotXNK.cs — CarVinMaster / PackingList / CT_TKHQ</span>
+  <span style="margin-left:auto;font-size:11px;color:#94a3b8" id="authState">SSO: chưa kiểm tra</span>
+</header>
+<div class="wrap">
+  <div class="card">
+    <div class="row">
+      <label>VIN
+        <input type="text" id="vin" placeholder="VIN..." style="width:140px" />
+      </label>
+      <label>Số PackingList
+        <input type="text" id="plNo" placeholder="PLNo..." style="width:120px" />
+      </label>
+      <label>Số Hợp đồng
+        <input type="text" id="contractNo" placeholder="ContractNo..." style="width:120px" />
+      </label>
+      <label>Số TKHQ
+        <input type="text" id="tkhqNo" placeholder="DeclarationNo..." style="width:120px" />
+      </label>
+      <label>Shipping Start từ
+        <input type="date" id="shippingStartFrom" />
+      </label>
+      <label>Shipping Start đến
+        <input type="date" id="shippingStartTo" />
+      </label>
+      <label>Shipping End từ
+        <input type="date" id="shippingEndFrom" />
+      </label>
+      <label>Shipping End đến
+        <input type="date" id="shippingEndTo" />
+      </label>
+      <label>CQ Start từ
+        <input type="date" id="cqStartFrom" />
+      </label>
+      <label>CQ Start đến
+        <input type="date" id="cqStartTo" />
+      </label>
+      <label>Xác nhận TK nguồn
+        <select id="isConfirmTkng">
+          <option value="">-- Tất cả --</option>
+          <option value="1">Đã xác nhận (1)</option>
+          <option value="0">Chưa xác nhận (0)</option>
+        </select>
+      </label>
+      <label class="chk">
+        <input type="checkbox" id="checkWH" /> Kho WH (checkWH)
+      </label>
+      <label>User Dealer (test scope)
+        <input type="text" id="userDealerCode" placeholder="HTC (mặc định)" style="width:130px" />
+      </label>
+      <button id="btnQuery">Tìm kiếm</button>
+      <button id="btnExport" class="sec">Xuất CSV</button>
+      <button id="btnToken" class="sec">Lấy SSO Token</button>
+    </div>
+    <div class="status" id="status">Sẵn sàng.</div>
+  </div>
+  <div class="card">
+    <div class="tbl-wrap">
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th>Car ID</th><th>VIN</th><th>Số máy</th><th>Model</th><th>Spec</th><th>Mô tả Spec</th>
+            <th>Màu NT</th><th>Tên màu NT</th><th>Màu nội thất</th><th>Tên màu nội thất</th>
+            <th>Số hợp đồng</th><th>Tháng SX</th><th>Số PackingList</th><th>Số TKHQ</th>
+            <th>Ngày mở TK</th><th>Shipping Start</th><th>Shipping End</th><th>Cảng</th>
+            <th>Ngày nhập kho</th><th>Kho ban đầu</th><th>Kho hiện tại</th>
+            <th>Ngày DK CQ</th><th>Ngày CQ Start</th><th>Ngày CQ End</th>
+            <th>Ngày thông quan</th><th>Ngày CO</th><th>Lệnh SX (WorkOrderNo)</th>
+          </tr>
+        </thead>
+        <tbody><tr><td colspan="27" style="padding:16px;color:#64748b">Nhấn Tìm kiếm để tải dữ liệu.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script>
+const API = "/api/mod/reports/pivot-xnk";
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem(KEY) || "";
+const $ = id => document.getElementById(id);
+function esc(v){
+  return String(v ?? "")
+    .replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;")
+    .replace(/'/g,"&#39;");
+}
+async function getToken(force){
+  if (!force && TOKEN){
+    $("authState").textContent = "Token: sẵn sàng";
+    return TOKEN;
+  }
+  try{
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok){
+      const d = await r.json();
+      TOKEN = d.access_token || d.token || "";
+      if (TOKEN) localStorage.setItem(KEY, TOKEN);
+    }
+  }catch(_){}
+  $("authState").textContent = TOKEN ? "Token: OK (SSO 8140)" : "Token: trống";
+  return TOKEN;
+}
+function buildParams(){
+  const p = new URLSearchParams();
+  for (const id of ["vin","plNo","contractNo","tkhqNo","shippingStartFrom","shippingStartTo","shippingEndFrom","shippingEndTo","cqStartFrom","cqStartTo","isConfirmTkng","userDealerCode"]){
+    const v = $(id).value.trim();
+    if (v) p.set(id, v);
+  }
+  if ($("checkWH").checked) p.set("checkWH", "1");
+  return p.toString();
+}
+function render(items){
+  const tbody = $("tbl").querySelector("tbody");
+  if (!items.length){
+    tbody.innerHTML = "<tr><td colspan=\"27\" style=\"padding:16px;color:#64748b\">Không có dữ liệu phù hợp.</td></tr>";
+    return;
+  }
+  let html = "";
+  for (const x of items){
+    html += "<tr>"
+      + "<td>" + esc(x.carId) + "</td>"
+      + "<td>" + esc(x.vin) + "</td>"
+      + "<td>" + esc(x.engineNo) + "</td>"
+      + "<td>" + esc(x.modelCode) + "</td>"
+      + "<td>" + esc(x.specCode) + "</td>"
+      + "<td>" + esc(x.specDescription) + "</td>"
+      + "<td>" + esc(x.colorExtCode) + "</td>"
+      + "<td>" + esc(x.colorExtNameVN) + "</td>"
+      + "<td>" + esc(x.colorIntCode) + "</td>"
+      + "<td>" + esc(x.colorIntName) + "</td>"
+      + "<td>" + esc(x.contractNo) + "</td>"
+      + "<td>" + esc(x.productionMonth) + "</td>"
+      + "<td>" + esc(x.packingListNo) + "</td>"
+      + "<td>" + esc(x.declarationNo) + "</td>"
+      + "<td>" + esc(x.openDate) + "</td>"
+      + "<td>" + esc(x.shippingDateStart) + "</td>"
+      + "<td>" + esc(x.shippingDateEnd) + "</td>"
+      + "<td>" + esc(x.portCode) + "</td>"
+      + "<td>" + esc(x.storeDate) + "</td>"
+      + "<td>" + esc(x.storageCodeInit) + "</td>"
+      + "<td>" + esc(x.storageCodeCurrent) + "</td>"
+      + "<td>" + esc(x.cqExpectedDate) + "</td>"
+      + "<td>" + esc(x.cqStartDate) + "</td>"
+      + "<td>" + esc(x.cqEndDate) + "</td>"
+      + "<td>" + esc(x.customsClearanceDate) + "</td>"
+      + "<td>" + esc(x.coDate) + "</td>"
+      + "<td>" + esc(x.workOrderNo) + "</td>"
+      + "</tr>";
+  }
+  tbody.innerHTML = html;
+}
+async function query(){
+  const st = $("status");
+  st.className = "status";
+  st.textContent = "Đang tải...";
+  await getToken(false);
+  const res = await fetch(API + "?" + buildParams(), {
+    headers: TOKEN ? { "Authorization": "Bearer " + TOKEN } : {}
+  });
+  if (!res.ok){
+    st.className = "status err";
+    st.textContent = "Lỗi " + res.status + ": " + await res.text();
+    return;
+  }
+  const data = await res.json();
+  render(data.items || []);
+  st.textContent = "Tổng " + (data.count || 0) + " dòng.";
+}
+async function exportCsv(){
+  await getToken(false);
+  const res = await fetch(API + "/export?" + buildParams(), {
+    headers: TOKEN ? { "Authorization": "Bearer " + TOKEN } : {}
+  });
+  if (!res.ok){
+    $("status").className = "status err";
+    $("status").textContent = "Xuất CSV lỗi " + res.status + ": " + await res.text();
+    return;
+  }
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "pivot_xnk.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+$("btnQuery").addEventListener("click", query);
+$("btnExport").addEventListener("click", exportCsv);
+$("btnToken").addEventListener("click", () => getToken(true));
+(async () => {
+  await getToken(false);
+})();
+</script>
+</body>
+</html>

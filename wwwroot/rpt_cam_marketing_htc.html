@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo chiến dịch Marketing HTC</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  tfoot td{font-weight:700;background:var(--bg-soft);border-top:2px solid var(--line)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo tổng hợp chiến dịch Marketing HTC <span class="muted">(port 1:1 FrmReportCamMarketingHTC.cs — CampaignMarketing / RepairOrder / RoServiceItem / RoPartItem)</span></h1>
+<p class="muted">Nguồn LIVE: BizCarSv.Rpt_SerCamMarketingHTC_Summary / _WH.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện tra cứu</h3>
+  <div class="row">
+    <div><label>Mã chiến dịch (CamMarketingNo)</label><input id="camMarketingNo" type="text" placeholder="VD: CAM-HTC-01"></div>
+    <div><label>Đại lý</label><input id="dealerCode" type="text" placeholder="Tất cả..."></div>
+    <div><label>Từ ngày</label><input id="fromDate" type="date"></div>
+    <div><label>Đến ngày</label><input id="toDate" type="date"></div>
+    <div style="padding-bottom:6px">
+      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="checkWH" type="checkbox"> Dữ liệu lịch sử (WH)
+      </label>
+    </div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất CSV</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Kết quả tổng hợp theo đại lý</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Mã ĐL</th><th>Tên đại lý</th><th>Mã CD</th>
+          <th class="num">Tổng RO</th><th class="num">RO có CD</th><th class="num">RO ko CD</th>
+          <th class="num">Tổng DT</th><th class="num">DT có CD</th><th class="num">DT ko CD</th>
+          <th class="num">DT PT</th><th class="num">DT PT CD</th><th class="num">DT Dầu nhớt</th><th class="num">DT Dầu nhớt CD</th><th class="num">SL Quà tặng</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="15" class="muted">Nhập mã chiến dịch và nhấn Tìm kiếm.</td></tr></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+const now = new Date();
+F("fromDate").value = `${now.getFullYear()}-01-01`;
+F("toDate").value = now.toISOString().slice(0, 10);
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function buildParams() {
+  const cam = F("camMarketingNo").value.trim();
+  if (!cam) { setMsg("Vui lòng nhập Mã chiến dịch!", true); return null; }
+  const qs = new URLSearchParams({ camMarketingNo: cam });
+  if (F("dealerCode").value.trim()) qs.set("dealerCode", F("dealerCode").value.trim());
+  if (F("fromDate").value) qs.set("fromDate", F("fromDate").value);
+  if (F("toDate").value) qs.set("toDate", F("toDate").value);
+  if (F("checkWH").checked) qs.set("checkWH", "true");
+  return qs;
+}
+
+async function search() {
+  await getToken();
+  const qs = buildParams();
+  if (!qs) return;
+  setMsg("Đang tải...", false);
+  const res = await fetch("/api/mod/reports/cam-marketing-htc?" + qs.toString(), { headers: H() });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { setMsg(data.message || data.error || ("HTTP " + res.status), true); return; }
+  const items = data.items || [];
+  if (items.length === 0) {
+    F("tbody").innerHTML = '<tr><td colspan="15" class="muted">Không có dữ liệu phù hợp.</td></tr>';
+    F("tfoot").innerHTML = "";
+    setMsg("0 bản ghi (" + esc(data.source) + ")", false);
+    return;
+  }
+  F("tbody").innerHTML = items.map((r, i) => `<tr>
+    <td class="num">${i + 1}</td>
+    <td>${esc(r.dealerCode)}</td><td>${esc(r.dealerName)}</td><td>${esc(r.camMarketingNo)}</td>
+    <td class="num">${fmtNum(r.qtyROID)}</td><td class="num">${fmtNum(r.qtyROIDCamHTC)}</td><td class="num">${fmtNum(r.qtyROIDNoCamHTC)}</td>
+    <td class="num">${fmtNum(r.totalRevenue)}</td><td class="num">${fmtNum(r.totalRevenueCamHTC)}</td><td class="num">${fmtNum(r.totalRevenueNoCamHTC)}</td>
+    <td class="num">${fmtNum(r.totalPartRevenue)}</td><td class="num">${fmtNum(r.totalPartRevenueCamHTC)}</td>
+    <td class="num">${fmtNum(r.totalPartDauNhotRevenue)}</td><td class="num">${fmtNum(r.totalPartDauNhotRevenueCamHTC)}</td>
+    <td class="num">${fmtNum(r.totalQtyPartGift)}</td>
+  </tr>`).join("");
+  const t = data.totals || {};
+  F("tfoot").innerHTML = `<tr>
+    <td colspan="4">Tổng cộng (${items.length} ĐL)</td>
+    <td class="num">${fmtNum(t.qtyROID)}</td><td class="num">${fmtNum(t.qtyROIDCamHTC)}</td><td class="num">${fmtNum(t.qtyROIDNoCamHTC)}</td>
+    <td class="num">${fmtNum(t.totalRevenue)}</td><td class="num">${fmtNum(t.totalRevenueCamHTC)}</td><td class="num">${fmtNum(t.totalRevenueNoCamHTC)}</td>
+    <td class="num">${fmtNum(t.totalPartRevenue)}</td><td class="num">${fmtNum(t.totalPartRevenueCamHTC)}</td>
+    <td class="num">${fmtNum(t.totalPartDauNhotRevenue)}</td><td class="num">${fmtNum(t.totalPartDauNhotRevenueCamHTC)}</td>
+    <td class="num">${fmtNum(t.totalQtyPartGift)}</td>
+  </tr>`;
+  setMsg(`Đã tải ${items.length} đại lý (${esc(data.source)})`, false);
+}
+
+async function exportCsv() {
+  await getToken();
+  const qs = buildParams();
+  if (!qs) return;
+  const r = await fetch("/api/mod/reports/cam-marketing-htc/export?" + qs.toString(), { headers: H() });
+  if (!r.ok) { setMsg("Lỗi xuất CSV: HTTP " + r.status, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "CamMarketingHTC.csv";
+  a.click();
+}
+
+F("btnSearch").addEventListener("click", search);
+F("btnExport").addEventListener("click", exportCsv);
+</script>
+</body>
+</html>

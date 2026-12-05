@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo phụ tùng cần đặt hàng</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo phụ tùng cần đặt hàng <span class="muted">(port 1:1 FrmReportInvPartOrder.cs — Ser_MST_Part / Ser_Inv_StockBalance)</span></h1>
+<p class="muted">Nguồn LIVE: InventoryReportService.SerInventoryPartOrderNeed → TERP.BizCarSv/BizCarSv.Inventory.Report.cs:5080.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện thống kê</h3>
+  <div class="row">
+    <div><label>Đại lý</label><select id="dealerCode"><option value="">-- Tất cả --</option></select></div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Danh sách phụ tùng có tồn thực tế &lt;= tồn tối thiểu</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Đại lý</th><th>PartID</th><th>Mã phụ tùng</th><th>Tên hàng</th>
+          <th>ĐVT</th><th class="num">SL tồn tối thiểu</th><th class="num">SL tồn thực tế</th><th class="num">Chênh lệch (Tồn - Min)</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="9" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function buildParams() {
+  const qs = new URLSearchParams();
+  if (F("dealerCode").value) qs.set("dealerCode", F("dealerCode").value);
+  return qs;
+}
+
+async function loadDealers() {
+  await getToken();
+  const r = await fetch("/api/mod/reports/inv-part-order/dealers", {headers: H()});
+  if (!r.ok) return;
+  const d = await r.json();
+  F("dealerCode").innerHTML = '<option value="">-- Tất cả --</option>' + (d.dealers || []).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} — ${esc(x.dealerName)}</option>`).join("");
+  if (d.lockedDealerCode) { F("dealerCode").value = d.lockedDealerCode; F("dealerCode").disabled = true; }
+}
+
+async function searchData() {
+  const qs = buildParams();
+  await getToken();
+  const r = await fetch("/api/mod/reports/inv-part-order?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  render();
+  setMsg(`Tìm thấy ${ITEMS.length} phụ tùng cần đặt hàng (${d.sourceMethod || ""}).`, false);
+}
+
+function render() {
+  if (!ITEMS.length) {
+    F("tbody").innerHTML = '<tr><td colspan="9" class="muted">Không có phụ tùng nào dưới mức tồn tối thiểu.</td></tr>';
+    return;
+  }
+  F("tbody").innerHTML = ITEMS.map(x => `<tr>
+    <td class="num">${esc(x.index)}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.partID)}</td>
+    <td><b>${esc(x.partCode)}</b></td><td>${esc(x.vieName)}</td><td>${esc(x.unit)}</td>
+    <td class="num">${esc(fmtNum(x.minQuantity))}</td><td class="num">${esc(fmtNum(x.instockQuantity))}</td>
+    <td class="num"><b>${esc(fmtNum(x.minQty))}</b></td>
+  </tr>`).join("");
+}
+
+async function exportCsv() {
+  const qs = buildParams();
+  await getToken();
+  const r = await fetch("/api/mod/reports/inv-part-order/export?" + qs.toString(), {headers: H()});
+  if (!r.ok) { const d = await r.json().catch(() => ({})); setMsg(`Lỗi xuất CSV ${r.status}: ${d.message || ""}`, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "InvPartOrderNeed.csv"; a.click();
+}
+
+F("btnSearch").addEventListener("click", searchData);
+F("btnExport").addEventListener("click", exportCsv);
+loadDealers();
+</script>
+</body>
+</html>
