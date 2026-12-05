@@ -127384,6 +127384,7 @@ app.MapGet("/api/reports/dms40-estimate-delivery-plan", async (
     });
 }).RequireAuthorization();
 
+app.MapWarrantyModuleEndpoints();
 app.Run();
 
 record AreaDto(string AreaCode, string AreaName, string? AreaRootCode, string? Status, string? AreaBUPattern = null, DateTime? CreatedDate = null, string? CreatedBy = null);

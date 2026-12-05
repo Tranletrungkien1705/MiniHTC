@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Chi tiết phiếu bảo trì xe lưu kho</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:8px 0}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  input.cell{width:95px;padding:4px 6px;font-size:12px}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Chi tiết phiếu bảo trì xe lưu kho <span class="muted">(port 1:1 FrmMaintenanceSlipDetail.cs — StoF_Maintain / StoF_MaintainMain / StoF_MaintainMix)</span></h1>
+<p class="muted">Tính danh sách VIN đến hạn hoặc Import VIN, nhập giá trị kiểm tra từng hạng mục (MtnTkItemCode) và lưu phiếu bảo trì (MtnStatus=P, MtnEvalStatus=P).</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Số phiếu</label><input id="fNo" style="width:150px" placeholder="(auto)"></div>
+    <div><label>Ngày tạo</label><input id="fDate" type="date" readonly></div>
+    <div><label>Loại bảo dưỡng *</label>
+      <select id="fType">
+        <option value="DINHKY">Định kỳ (DK)</option>
+        <option value="PERMANENT">Thường xuyên (PERMANENT)</option>
+      </select>
+    </div>
+    <div><label>Số lượng xe *</label><input id="fQty" type="number" value="5" min="1" style="width:90px"></div>
+    <div><label>Phụ trách mặc định</label><input id="fMgr" placeholder="Mã NV" style="width:110px"></div>
+    <div><label>Ghi chú</label><input id="fRemark" style="width:160px"></div>
+    <button class="primary" id="btnCalc">Lấy DS xe BD</button>
+    <button id="btnAddRow">+ Thêm dòng</button>
+  </div>
+  <div class="bar">
+    <input id="fImportVins" placeholder="Import VIN (ngăn cách dấu phẩy)" style="flex:1;min-width:260px">
+    <button id="btnImport">Import VIN</button>
+    <button class="primary" id="btnSave">Lưu phiếu</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="wrap">
+  <table>
+    <thead><tr id="theadRow"><th>STT</th><th>VIN NO</th><th>Loại xe</th><th>Ngày nhập kho</th><th>Vị trí</th><th>Loại BD</th><th>Phụ trách</th><th>TT trước</th><th>TT sau</th><th></th></tr></thead>
+    <tbody id="tbodyRows"><tr><td colspan="10" class="muted">Nhấn "Lấy DS xe BD" hoặc "Import VIN".</td></tr></tbody>
+  </table>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null; const KEY = "demo-htc";
+let TASKS = [];
+let GRID_ROWS = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H(json) {
+  const h = { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY };
+  if (json) h["Content-Type"] = "application/json";
+  return h;
+}
+
+async function init() {
+  await getToken();
+  const r = await fetch("/api/war/maint-slip-detail/init", { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) return;
+  F("fNo").value = d.suggestedNo || "";
+  F("fDate").value = d.date || new Date().toISOString().slice(0, 10);
+  TASKS = (d.tasks && d.tasks.length) ? d.tasks : [
+    { mtnTkCode: "DK01", mtnTkItemCode: "TIRE_CHK", mtnTkItemName: "Kiểm tra lốp" },
+    { mtnTkCode: "DK01", mtnTkItemCode: "BATT_CHK", mtnTkItemName: "Kiểm tra ắc quy" }
+  ];
+  renderGrid();
+}
+
+function renderGrid() {
+  const taskCols = TASKS.slice(0, 8);
+  F("theadRow").innerHTML =
+    `<th>STT</th><th>VIN NO *</th><th>Loại xe</th><th>Ngày nhập kho</th><th>Vị trí</th><th>Loại BD</th>` +
+    taskCols.map(t => `<th title="${esc(t.mtnTkCode)}">${esc(t.mtnTkItemName || t.mtnTkItemCode)}</th>`).join("") +
+    `<th>Phụ trách</th><th>TT trước</th><th>TT sau</th><th></th>`;
+
+  if (!GRID_ROWS.length) {
+    F("tbodyRows").innerHTML = `<tr><td colspan="${10 + taskCols.length}" class="muted">Chưa có dòng xe nào.</td></tr>`;
+    return;
+  }
+
+  F("tbodyRows").innerHTML = GRID_ROWS.map((row, idx) => {
+    const taskInputs = taskCols.map(t => {
+      const val = (row.mix && row.mix[t.mtnTkItemCode]) || "OK";
+      return `<td><input class="cell inp-mix" data-idx="${idx}" data-item="${esc(t.mtnTkItemCode)}" data-tk="${esc(t.mtnTkCode)}" value="${esc(val)}"></td>`;
+    }).join("");
+    return `<tr>
+      <td>${idx + 1}</td>
+      <td><input class="cell inp-f" data-idx="${idx}" data-field="vinNo" value="${esc(row.vinNo)}" style="width:140px"></td>
+      <td><input class="cell inp-f" data-idx="${idx}" data-field="modelCode" value="${esc(row.modelCode)}" style="width:80px"></td>
+      <td>${esc(row.storageDate || "")}</td>
+      <td><input class="cell inp-f" data-idx="${idx}" data-field="location" value="${esc(row.location)}" style="width:70px"></td>
+      <td><input class="cell inp-f" data-idx="${idx}" data-field="mtnTp" value="${esc(row.mtnTp)}" style="width:85px"></td>
+      ${taskInputs}
+      <td><input class="cell inp-f" data-idx="${idx}" data-field="manager" value="${esc(row.manager)}" style="width:85px"></td>
+      <td><input class="cell inp-f" data-idx="${idx}" data-field="sttBefore" value="${esc(row.sttBefore || "1")}" style="width:55px"></td>
+      <td><input class="cell inp-f" data-idx="${idx}" data-field="sttAfter" value="${esc(row.sttAfter || "1")}" style="width:55px"></td>
+      <td><button class="sm btn-del" data-idx="${idx}">Xóa</button></td>
+    </tr>`;
+  }).join("");
+}
+
+async function calc() {
+  await getToken();
+  F("msg").textContent = "Đang tính...";
+  const p = new URLSearchParams({ stoFMtnType: F("fType").value, qtyVin: F("fQty").value });
+  const r = await fetch("/api/war/maint-slip-detail/calc?" + p.toString(), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  const mgr = F("fMgr").value.trim();
+  GRID_ROWS = (d.rows || []).map(x => ({ ...x, manager: mgr, sttBefore: "1", sttAfter: "1", mix: {} }));
+  F("msg").textContent = `Đã tải ${GRID_ROWS.length} xe.`;
+  renderGrid();
+}
+
+async function importVins() {
+  await getToken();
+  const vins = F("fImportVins").value.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+  const r = await fetch("/api/war/maint-slip-detail/import-calc", {
+    method: "POST", headers: H(true),
+    body: JSON.stringify({ stoFMtnType: F("fType").value, vins })
+  });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  const mgr = F("fMgr").value.trim();
+  for (const x of (d.rows || [])) {
+    if (!GRID_ROWS.some(g => g.vinNo.toUpperCase() === x.vinNo.toUpperCase())) {
+      GRID_ROWS.push({ ...x, manager: mgr, sttBefore: "1", sttAfter: "1", mix: {} });
+    }
+  }
+  F("msg").textContent = "Import thành công.";
+  renderGrid();
+}
+
+async function saveSlip() {
+  await getToken();
+  const taskCols = TASKS.slice(0, 8);
+  const mains = GRID_ROWS.filter(r => (r.vinNo || "").trim()).map(r => ({
+    vin: r.vinNo, mtnTp: r.mtnTp || F("fType").value, modelCode: r.modelCode,
+    userCodeMtn: r.manager || F("fMgr").value.trim(),
+    storageCodeInit: r.location, storageCodeCurrent: r.location,
+    beforeMtnStatusMain: r.sttBefore || "1", afterMtnStatusMain: r.sttAfter || "1"
+  }));
+  const mixes = [];
+  for (const r of GRID_ROWS) {
+    if (!(r.vinNo || "").trim()) continue;
+    for (const t of taskCols) {
+      mixes.push({
+        vin: r.vinNo, mtnTp: r.mtnTp || F("fType").value, modelCode: r.modelCode,
+        mtnTkCode: t.mtnTkCode, mtnTkItemCode: t.mtnTkItemCode,
+        mtnVal: (r.mix && r.mix[t.mtnTkItemCode]) || "OK"
+      });
+    }
+  }
+  const r = await fetch("/api/war/maint-slip-detail/save", {
+    method: "POST", headers: H(true),
+    body: JSON.stringify({ sfMtnNo: F("fNo").value.trim(), stoFMtnType: F("fType").value, remark: F("fRemark").value.trim(), mains, mixes })
+  });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  F("msg").textContent = `Lưu dữ liệu thành công: ${d.sfMtnNo} (${d.mains} xe, ${d.mixes} hạng mục).`;
+}
+
+F("tbodyRows").addEventListener("input", e => {
+  const el = e.target;
+  const idx = Number(el.dataset.idx);
+  if (Number.isNaN(idx) || !GRID_ROWS[idx]) return;
+  if (el.classList.contains("inp-f")) {
+    GRID_ROWS[idx][el.dataset.field] = el.value;
+  } else if (el.classList.contains("inp-mix")) {
+    GRID_ROWS[idx].mix = GRID_ROWS[idx].mix || {};
+    GRID_ROWS[idx].mix[el.dataset.item] = el.value;
+  }
+});
+F("tbodyRows").addEventListener("click", e => {
+  const btn = e.target.closest(".btn-del");
+  if (!btn) return;
+  GRID_ROWS.splice(Number(btn.dataset.idx), 1);
+  renderGrid();
+});
+F("btnAddRow").addEventListener("click", () => {
+  GRID_ROWS.push({ vinNo: "", modelCode: "", storageDate: "", location: "HTMV", mtnTp: F("fType").value, manager: F("fMgr").value.trim(), sttBefore: "1", sttAfter: "1", mix: {} });
+  renderGrid();
+});
+F("btnCalc").addEventListener("click", calc);
+F("btnImport").addEventListener("click", importVins);
+F("btnSave").addEventListener("click", saveSlip);
+init();
+</script>
+</body>
+</html>
