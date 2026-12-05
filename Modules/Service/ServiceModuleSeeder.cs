@@ -65,6 +65,17 @@ public static class ServiceModuleSeeder
                 "ALTER TABLE public.\"SerModelAudImages\" ADD COLUMN IF NOT EXISTS \"FlagActive\" text NOT NULL DEFAULT '1'",
                 "ALTER TABLE public.\"SerModelAudImages\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL",
                 "ALTER TABLE public.\"SerModelAudImages\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
+                // Wave 5: đảm bảo cột idempotent cho TechnicalLibraries & BomLines & ServiceAppointments trên PostgreSQL DB cũ
+                "ALTER TABLE public.\"TechnicalLibraries\" ADD COLUMN IF NOT EXISTS \"Version\" text NULL",
+                "ALTER TABLE public.\"TechnicalLibraries\" ADD COLUMN IF NOT EXISTS \"ReRepairFeedback\" text NULL",
+                "ALTER TABLE public.\"TechnicalLibraries\" ADD COLUMN IF NOT EXISTS \"Type\" text NULL",
+                "ALTER TABLE public.\"TechnicalLibraries\" ADD COLUMN IF NOT EXISTS \"CreatedDate\" timestamp NULL",
+                "ALTER TABLE public.\"TechnicalLibraries\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL",
+                "ALTER TABLE public.\"TechnicalLibraries\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
+                "ALTER TABLE public.\"BomLines\" ADD COLUMN IF NOT EXISTS \"BOMCode\" text NULL",
+                "ALTER TABLE public.\"BomLines\" ADD COLUMN IF NOT EXISTS \"PartCode\" text NULL",
+                "ALTER TABLE public.\"MstParams\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL",
+                "ALTER TABLE public.\"MstParams\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
             }
             : new[]
             {
@@ -116,6 +127,17 @@ public static class ServiceModuleSeeder
                 "ALTER TABLE \"SerModelAudImages\" ADD COLUMN \"FlagActive\" TEXT NOT NULL DEFAULT '1'",
                 "ALTER TABLE \"SerModelAudImages\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
                 "ALTER TABLE \"SerModelAudImages\" ADD COLUMN \"LogLUBy\" TEXT NULL",
+                // Wave 5: SQLite idempotent ALTER TABLE cho TechnicalLibraries, BomLines, MstParams
+                "ALTER TABLE \"TechnicalLibraries\" ADD COLUMN \"Version\" TEXT NULL",
+                "ALTER TABLE \"TechnicalLibraries\" ADD COLUMN \"ReRepairFeedback\" TEXT NULL",
+                "ALTER TABLE \"TechnicalLibraries\" ADD COLUMN \"Type\" TEXT NULL",
+                "ALTER TABLE \"TechnicalLibraries\" ADD COLUMN \"CreatedDate\" TEXT NULL",
+                "ALTER TABLE \"TechnicalLibraries\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
+                "ALTER TABLE \"TechnicalLibraries\" ADD COLUMN \"LogLUBy\" TEXT NULL",
+                "ALTER TABLE \"BomLines\" ADD COLUMN \"BOMCode\" TEXT NULL",
+                "ALTER TABLE \"BomLines\" ADD COLUMN \"PartCode\" TEXT NULL",
+                "ALTER TABLE \"MstParams\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
+                "ALTER TABLE \"MstParams\" ADD COLUMN \"LogLUBy\" TEXT NULL",
             };
 
         foreach (var sql in stmts)
@@ -206,6 +228,77 @@ public static class ServiceModuleSeeder
                     db.SerModelAudImages.AddRange(
                         new Models.SerModelAudImage { OrgId = orgId, ModelCode = "ACCENT", ReceptionFAudType = "BODYPAINT", FilePath = "/assets/aud/accent_body.png", FlagActive = "1", Remark = "Sơ đồ thân vỏ Accent", LogLUBy = "SEED", LogLUDateTime = DateTime.Now },
                         new Models.SerModelAudImage { OrgId = orgId, ModelCode = "TUCSON", ReceptionFAudType = "BODYPAINT", FilePath = "/assets/aud/tucson_body.png", FlagActive = "1", Remark = "Sơ đồ thân vỏ Tucson", LogLUBy = "SEED", LogLUDateTime = DateTime.Now }
+                    );
+                }
+
+                // Wave 5: bổ sung tham số hiển thị trạng thái dịch vụ (FlagDangSua/FlagChoGiaoXe/FlagTamDung) & thư viện kỹ thuật mẫu nếu trống
+                var defaultDealer = await db.Dealers.Where(d => d.OrgId == orgId).Select(d => d.DealerCode).FirstOrDefaultAsync() ?? "HTC01";
+                var existingParams = await db.MstParams.Where(x => x.OrgId == orgId && x.ParamType == "Optional").Select(x => x.ParamCode.ToUpper()).ToListAsync();
+                foreach (var code in new[] { "FlagDangSua", "FlagChoGiaoXe", "FlagTamDung" })
+                {
+                    if (!existingParams.Contains(code.ToUpperInvariant()))
+                    {
+                        db.MstParams.Add(new Models.MstParam
+                        {
+                            OrgId = orgId,
+                            DealerCode = defaultDealer,
+                            ParamCode = code,
+                            ParamType = "Optional",
+                            ParamValue = "1",
+                            Description = $"Cờ hiển thị {code} trên bảng trạng thái dịch vụ",
+                            LogLUBy = "SEED",
+                            LogLUDateTime = DateTime.Now
+                        });
+                    }
+                }
+
+                if (!await db.TechnicalLibraries.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.TechnicalLibraries.AddRange(
+                        new Models.TechnicalLibrary
+                        {
+                            OrgId = orgId,
+                            TechnicalLibraryCode = "TL-W5-001",
+                            Type = "1",
+                            DealerCode = defaultDealer,
+                            PlateNo = "30A-12345",
+                            Version = "1.5 AT",
+                            Gear = "AT 6 cấp",
+                            Engine = "Smartstream G1.5",
+                            Model = "ACCENT",
+                            ReRepairType = "Động cơ",
+                            ReRepairRemark = "Rung giật nhẹ ở vòng tua thấp khi bật điều hòa",
+                            ReRepairReason = "Bẩn họng ga và bugi đánh lửa yếu",
+                            ReRepairFeedback = "Khách hàng xác nhận hết rung sau khi vệ sinh & cân chỉnh",
+                            ReRepairSolution = "Vệ sinh họng ga, kiểm tra khe hở bugi và reset ECU",
+                            ExclusionTest = "Đã kiểm tra áp suất nhiên liệu và bobine đạt chuẩn",
+                            IsActive = "1",
+                            CreatedBy = "SEED",
+                            CreatedDate = DateTime.Now,
+                            CreatedAt = DateTime.Now
+                        },
+                        new Models.TechnicalLibrary
+                        {
+                            OrgId = orgId,
+                            TechnicalLibraryCode = "TL-W5-002",
+                            Type = "0",
+                            DealerCode = defaultDealer,
+                            PlateNo = "29A-88868",
+                            Version = "2.0 Turbo",
+                            Gear = "8DCT",
+                            Engine = "Theta II 2.0",
+                            Model = "TUCSON",
+                            ReRepairType = "Hệ thống phanh",
+                            ReRepairRemark = "Có tiếng kêu rít nhẹ khi rà phanh tốc độ chậm",
+                            ReRepairReason = "Bề mặt má phanh bám bụi và đĩa phanh có gờ nhẹ",
+                            ReRepairFeedback = "Hoạt động êm ái sau khi bảo dưỡng cụm phanh",
+                            ReRepairSolution = "Vệ sinh cụm phanh, vớt láng nhẹ đĩa phanh và bôi mỡ đồng chốt trượt",
+                            ExclusionTest = "Kiểm tra độ dày má phanh > 6mm, dầu phanh đạt chuẩn DOT4",
+                            IsActive = "1",
+                            CreatedBy = "SEED",
+                            CreatedDate = DateTime.Now,
+                            CreatedAt = DateTime.Now
+                        }
                     );
                 }
 

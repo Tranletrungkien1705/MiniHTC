@@ -212,4 +212,41 @@ public static class ServiceModuleConst
         var after = vat == 0m ? before : Math.Round(before * (1m + vat / 100m), 2, MidpointRounding.AwayFromZero);
         return (before, after);
     }
+
+    // =========================================================================
+    // WAVE 5: Trạng thái lịch hẹn (Ser_App.AppStatus) & Lệnh sửa chữa (Ser_RO.Status)
+    // =========================================================================
+
+    /// <summary>Mã trạng thái lịch hẹn Ser_App.AppStatus (BizCarSv.ZTemp.cs:27270-27275 & FrmSupport_Ser_App.cs:54-60).</summary>
+    public static readonly IReadOnlyDictionary<string, string> AppStatusNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["1"] = "Mới tạo",
+        ["2"] = "Xác nhận",
+        ["3"] = "Tiếp nhận",
+        ["4"] = "Hủy",
+        ["5"] = "Đã liên hệ và chưa xác nhận",
+    };
+
+    public static string GetAppStatusName(string? code)
+        => string.IsNullOrWhiteSpace(code) ? "" : (AppStatusNames.TryGetValue(code.Trim(), out var v) ? v : code.Trim());
+
+    /// <summary>Mã trạng thái lệnh sửa chữa TConst.Ser_RO_Stage (BizCarSv.Service01.cs:1368-1376).</summary>
+    public static readonly IReadOnlyDictionary<string, string> RoStageNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["CRE"] = "Chờ sửa",
+        ["PRT"] = "Chờ sửa",
+        ["HRO"] = "Chờ sửa",
+        ["INGA"] = "Đang sửa",
+        ["RPRD"] = "Sửa xong",
+        ["CEND"] = "Kiểm tra cuối cùng",
+        ["PAID"] = "Thanh toán xong",
+        ["FNS"] = "Đã giao xe",
+        ["REJ"] = "Lệnh hủy",
+        ["W4P"] = "Hủy, Hẹn lại",
+        ["HPA"] = "Hủy, Hẹn lại",
+        ["NORE"] = "Hủy, Hẹn lại",
+    };
+
+    public static string GetRoStageName(string? code)
+        => string.IsNullOrWhiteSpace(code) ? "" : (RoStageNames.TryGetValue(code.Trim(), out var v) ? v : "Không xác định");
 }

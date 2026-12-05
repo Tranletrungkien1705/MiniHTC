@@ -402,3 +402,71 @@ public sealed record ModModelAudImageSaveDto(
     string? Remark,
     string? FlagActive
 );
+
+// =========================================================================
+// WAVE 5 DTOs: 10 màn Service (Technical_LibraryDetail, StatusService,
+//              StatusServiceAdmin, ROSearchInfo, StockOutOrder_SerROSearch,
+//              Support_Ser_App, PartSearchInfo_HTC, Rpt_InventoryMin,
+//              Report_KPI, Report_KPI_RealHTC)
+// =========================================================================
+
+/// <summary>DTO lưu cấu hình tham số màn hình trạng thái dịch vụ Admin (FrmStatusServiceAdmin → Mst_Param).</summary>
+public sealed record ModStatusServiceParamsDto(
+    string? DealerCode,
+    string? FlagDangSua,
+    string? FlagChoGiaoXe,
+    string? FlagTamDung,
+    string? RefreshIntervalSec,
+    string? AdsBannerUrl
+);
+
+/// <summary>DTO cập nhật trạng thái hàng loạt lịch hẹn từ màn hỗ trợ lịch hẹn (FrmSupport_Ser_App).</summary>
+public sealed record ModSupportAppBulkStatusDto(
+    List<long>? AppIds,
+    string AppStatus,
+    string? Note
+);
+
+/// <summary>DTO lưu/cập nhật báo cáo KPI dịch vụ theo tháng (FrmReport_KPI & FrmReport_KPI_RealHTC → Rpt_KPI).</summary>
+public sealed record ModRptKpiSaveDto(
+    long? Id,
+    string? AutoID,
+    string? DealerCode,
+    string? RptYear,
+    string? RptMonth,
+    string? RptBy,
+    string? Status,
+    DateTime? CreatedDate,
+    decimal? AdvisoryNumber,
+    decimal? EnginerNumber,
+    decimal? EnginerBP,
+    decimal? StaffOrther,
+    decimal? CavityRONumber,
+    decimal? CavityBPNumber,
+    decimal? CavityParkingNumber,
+    decimal? CountPaymentGJ,
+    decimal? CountWarrantyGJ,
+    decimal? CountLocalGJ,
+    decimal? CountRepairedGJ,
+    decimal? CountOtherGJ,
+    decimal? CountPaymentBP,
+    decimal? CountWarrantyBP,
+    decimal? CountLocalBP,
+    decimal? CountRepairedBP,
+    decimal? CountOrtherBP,
+    decimal? CountInsurancePaymentBP,
+    decimal? AmountGJPayment,
+    decimal? AmountGJWarranty,
+    decimal? AmountGJLocal,
+    decimal? AmountBPPayment,
+    decimal? AmountBPWarranty,
+    decimal? AmountBPLocal,
+    decimal? AmountBPPaymentInsurance,
+    decimal? AmountPartRO,
+    decimal? AmountPartSO,
+    decimal? AmountOill,
+    decimal? AmountServiceGJ,
+    decimal? AmountServiceBP,
+    decimal? HourGJ,
+    decimal? HourBP
+);

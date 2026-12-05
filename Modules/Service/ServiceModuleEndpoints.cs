@@ -1597,6 +1597,11 @@ public static class ServiceModuleEndpoints
         // Wave 4: 10 màn FrmSer* (OrderComplainMng, CampaignMarketingMng/Detail/DealerMng/DealerDetail,
         //         InventoryAccStockIn/Out01, FilePathVideoSearch, ModelAudImageSearch, ServiceReportListReport)
         app.MapModuleServiceWave4();
+
+        // Wave 5: 10 màn Service (Technical_LibraryDetail, StatusService, StatusServiceAdmin,
+        //         ROSearchInfo, StockOutOrder_SerROSearch, Support_Ser_App, PartSearchInfo_HTC,
+        //         Rpt_InventoryBalance_StationInvQtyMin, Report_KPI, Report_KPI_RealHTC)
+        app.MapServiceWave5Endpoints();
     }
 
     // =========================================================================

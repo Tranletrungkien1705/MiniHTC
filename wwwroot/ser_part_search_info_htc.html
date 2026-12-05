@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tra cứu thông tin lệnh sửa chữa cấp HTC (FrmPartSearchInfo_HTC)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1520px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid-search{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:10px 14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .chk-bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+  .chk-bar label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;font-weight:600}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:500px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12);position:sticky;top:0;z-index:1}
+  td.c,th.c{text-align:center}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Tra cứu lệnh sửa chữa cấp HTC (đa đại lý)</h1>
+      <div class="tag">port 1:1 FrmPartSearchInfo_HTC.cs — SerROGetStatus02 (lọc ngày vào xưởng, ngày giao xe thực tế, đại lý, 8 trạng thái)</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_ro_search_info.html">← Tra cứu RO đại lý</a>
+      <a class="nav" href="/ser_rpt_inventory_min.html">Tồn kho tối thiểu →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Bộ lọc cấp HTC</span>
+      <span id="msgBox" class="msg"></span>
+    </div>
+    <div class="grid-search">
+      <div class="field"><label>Đại lý</label><select id="selDealer"></select></div>
+      <div class="field"><label>Vào xưởng từ</label><input id="deInFrom" type="date"></div>
+      <div class="field"><label>Vào xưởng đến</label><input id="deInTo" type="date"></div>
+      <div class="field"><label>Giao xe từ</label><input id="deOutFrom" type="date"></div>
+      <div class="field"><label>Giao xe đến</label><input id="deOutTo" type="date"></div>
+      <div class="field"><label>Biển số</label><input id="txtPlateNo" placeholder="30A..."></div>
+      <div class="field"><label>Số khung VIN</label><input id="txtFrameNo" placeholder="RLU..."></div>
+    </div>
+    <div class="chk-bar">
+      <label><input type="checkbox" id="chkChoSua" checked> Chờ sửa</label>
+      <label><input type="checkbox" id="chkDangSua" checked> Đang sửa</label>
+      <label><input type="checkbox" id="chkSuaXong" checked> Sửa xong</label>
+      <label><input type="checkbox" id="checkEnd" checked> Kiểm tra cuối cùng</label>
+      <label><input type="checkbox" id="chkThanhToanXong" checked> Thanh toán xong</label>
+      <label><input type="checkbox" id="chkDaGiaoXe" checked> Đã giao xe</label>
+      <label><input type="checkbox" id="chkKhongDung"> Không dùng</label>
+      <label><input type="checkbox" id="chkROReject"> Lệnh hủy</label>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="btnSearch">Tìm kiếm</button>
+      <button id="btnExport">Xuất CSV</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Kết quả tra cứu HTC (<span id="rowCount">0</span> lệnh)</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c">STT</th>
+            <th>Đại lý</th>
+            <th>Biển số</th>
+            <th>Số khung VIN</th>
+            <th>Số BG / RO</th>
+            <th>Khách hàng</th>
+            <th>Màu</th>
+            <th>Model / Nhãn hiệu</th>
+            <th>Người tạo</th>
+            <th>Ngày vào xưởng</th>
+            <th>Dự kiến giao</th>
+            <th>Thanh toán xong</th>
+            <th>Giao xe thực tế</th>
+            <th>Trạng thái</th>
+            <th>Yêu cầu KH</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showMsg(txt, err) { const el = F("msgBox"); el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+function buildParams() {
+  const p = new URLSearchParams();
+  if (F("selDealer").value) p.set("dealerCode", F("selDealer").value);
+  if (F("deInFrom").value) p.set("checkInDateFrom", F("deInFrom").value);
+  if (F("deInTo").value) p.set("checkInDateTo", F("deInTo").value);
+  if (F("deOutFrom").value) p.set("deliveryDateFrom", F("deOutFrom").value);
+  if (F("deOutTo").value) p.set("deliveryDateTo", F("deOutTo").value);
+  if (F("txtPlateNo").value.trim()) p.set("plateNo", F("txtPlateNo").value.trim());
+  if (F("txtFrameNo").value.trim()) p.set("frameNo", F("txtFrameNo").value.trim());
+  const st = [];
+  if (F("chkChoSua").checked) st.push("CRE","PRT","HRO");
+  if (F("chkDangSua").checked) st.push("INGA");
+  if (F("chkSuaXong").checked) st.push("RPRD");
+  if (F("checkEnd").checked) st.push("CEND");
+  if (F("chkThanhToanXong").checked) st.push("PAID");
+  if (F("chkDaGiaoXe").checked) st.push("FNS");
+  if (F("chkKhongDung").checked) st.push("W4P","HPA","NORE");
+  if (F("chkROReject").checked) st.push("REJ");
+  if (st.length) p.set("statuses", st.join(","));
+  return p;
+}
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/wave5-lookups", { headers: hdrs() });
+  const j = await r.json();
+  F("selDealer").innerHTML = ['<option value="">Tất cả đại lý</option>']
+    .concat((j.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`)).join("");
+}
+
+async function searchHTC() {
+  await getToken();
+  const r = await fetch("/api/mod-service/part-search-info-htc?" + buildParams().toString(), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(j.message || "Lỗi tra cứu HTC", true); return; }
+  const rows = j.items || [];
+  F("rowCount").textContent = String(rows.length);
+  if (!rows.length) {
+    F("gridBody").innerHTML = '<tr><td colspan="15" class="c" style="padding:14px;color:var(--muted)">Không có lệnh nào.</td></tr>';
+    return;
+  }
+  F("gridBody").innerHTML = rows.map((x, i) => `<tr>
+    <td class="c">${i + 1}</td>
+    <td>${esc(x.dealerCode)}</td>
+    <td><b>${esc(x.plateNo)}</b></td>
+    <td>${esc(x.frameNo)}</td>
+    <td><b>${esc(x.roroNo)}</b></td>
+    <td>${esc(x.cusName)}</td>
+    <td>${esc(x.colorCode)}</td>
+    <td>${esc(x.trademarkNameModel)}</td>
+    <td>${esc(x.creator)}</td>
+    <td>${esc(x.checkInDate)}</td>
+    <td>${esc(x.planedDeliveryDate)}</td>
+    <td>${esc(x.paidCreatedDate)}</td>
+    <td>${esc(x.actualDeliveryDate)}</td>
+    <td>${esc(x.statusName)}</td>
+    <td>${esc(x.cusRequest)}</td>
+  </tr>`).join("");
+}
+
+async function exportCsv() {
+  await getToken();
+  const r = await fetch("/api/mod-service/part-search-info-htc/export?" + buildParams().toString(), { headers: hdrs() });
+  if (!r.ok) { showMsg("Lỗi xuất CSV", true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Ser_PartSearchInfo_HTC.csv";
+  a.click();
+}
+
+F("btnSearch").addEventListener("click", searchHTC);
+F("btnExport").addEventListener("click", exportCsv);
+(async function boot() { await initLookups(); await searchHTC(); })();
+</script>
+</body>
+</html>

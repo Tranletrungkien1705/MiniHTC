@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo KPI thực tế cấp HTC (FrmReport_KPI_RealHTC)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1520px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px}
+  .kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:10px}
+  .kpi{border:1px solid var(--line);border-radius:8px;padding:10px}
+  .kpi b{font-size:18px;display:block}
+  .kpi span{font-size:11px;color:var(--muted)}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted)}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:380px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12);position:sticky;top:0;z-index:1}
+  td.c,th.c{text-align:center} td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Báo cáo KPI thực tế cấp HTC (đại lý thuộc HTC)</h1>
+      <div class="tag">port 1:1 FrmReport_KPI_RealHTC.cs — Đối chiếu số liệu RO thực tế (RptKPIGetReal) & lưu Rpt_KPI</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_report_kpi.html">← Nhập KPI đại lý</a>
+      <a class="nav" href="/ser_part_search_info_htc.html">Tra cứu HTC →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Chọn đại lý HTC & kỳ đối chiếu</span>
+      <span id="msgBox" class="msg"></span>
+    </div>
+    <div class="bar">
+      <div class="field"><label>Đại lý HTC</label><select id="selDealer"></select></div>
+      <div class="field"><label>Năm</label><input id="txtYear" value="2026" style="width:100px"></div>
+      <div class="field"><label>Tháng</label><select id="cbbMonth">
+        <option value="01">01</option><option value="02">02</option><option value="03">03</option><option value="04">04</option>
+        <option value="05">05</option><option value="06">06</option><option value="07">07</option><option value="08">08</option>
+        <option value="09">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
+      </select></div>
+      <button class="primary" id="btnCalc">Lấy số thực tế & danh sách</button>
+      <button id="btnApplyReal">Áp số thực tế vào form lưu</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Số liệu tổng hợp thực tế từ RO (Status IN ('FNS','PAID'))</span></div>
+    <div class="kpi-strip" id="realStrip"></div>
+    <div class="grid-form">
+      <div class="field"><label>Lượt GJ trả tiền</label><input id="fCountPaymentGJ" type="number" value="0"></div>
+      <div class="field"><label>Lượt BP trả tiền</label><input id="fCountPaymentBP" type="number" value="0"></div>
+      <div class="field"><label>DT Công GJ</label><input id="fAmountServiceGJ" type="number" value="0"></div>
+      <div class="field"><label>DT Công BP</label><input id="fAmountServiceBP" type="number" value="0"></div>
+      <div class="field"><label>DT Phụ tùng RO</label><input id="fAmountPartRO" type="number" value="0"></div>
+      <div class="field"><label>Giờ công GJ</label><input id="fHourGJ" type="number" step="0.1" value="0"></div>
+      <div class="field"><label>Giờ công BP</label><input id="fHourBP" type="number" step="0.1" value="0"></div>
+      <div class="field"><label>DT Dầu nhớt (AmountOill)</label><input id="fAmountOill" type="number" value="0"></div>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="btnSaveReal">Lưu KPI thực tế HTC</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Danh sách KPI các đại lý HTC (<span id="rowCount">0</span> bản ghi)</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c">STT</th>
+            <th>Đại lý</th>
+            <th>Tên đại lý</th>
+            <th>Năm</th>
+            <th>Tháng</th>
+            <th class="n">Lượt GJ</th>
+            <th class="n">Lượt BP</th>
+            <th class="n">DT Công GJ</th>
+            <th class="n">DT Công BP</th>
+            <th class="n">DT Phụ tùng</th>
+            <th class="n">Giờ công</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+let LAST_REAL = null;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function fmt(n) { return Math.round(Number(n || 0)).toLocaleString("vi-VN"); }
+function showMsg(txt, err) { const el = F("msgBox"); el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/wave5-lookups", { headers: hdrs() });
+  const j = await r.json();
+  const list = (j.htcDealers && j.htcDealers.length) ? j.htcDealers : (j.dealers || []);
+  F("selDealer").innerHTML = list.map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`).join("");
+  const now = new Date();
+  F("txtYear").value = String(now.getFullYear());
+  F("cbbMonth").value = String(now.getMonth() + 1).padStart(2, "0");
+}
+
+async function loadRealHtc() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("selDealer").value) p.set("dealerCode", F("selDealer").value);
+  if (F("txtYear").value.trim()) p.set("rptYear", F("txtYear").value.trim());
+  if (F("cbbMonth").value) p.set("rptMonth", F("cbbMonth").value);
+  const r = await fetch("/api/mod-service/report-kpi-real-htc?" + p.toString(), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(j.message || "Lỗi tải KPI thực tế", true); return; }
+
+  LAST_REAL = j.realMetrics || null;
+  if (LAST_REAL) {
+    F("realStrip").innerHTML = `
+      <div class="kpi"><b>${LAST_REAL.roCount}</b><span>Tổng RO FNS/PAID</span></div>
+      <div class="kpi"><b>${LAST_REAL.realCountCarGJ}</b><span>Lượt xe GJ thực tế</span></div>
+      <div class="kpi"><b>${LAST_REAL.realCountCarBP}</b><span>Lượt xe BP thực tế</span></div>
+      <div class="kpi"><b>${fmt(LAST_REAL.realAmountServiceGJ)}</b><span>DT Công GJ</span></div>
+      <div class="kpi"><b>${fmt(LAST_REAL.realAmountServiceBP)}</b><span>DT Công BP</span></div>
+      <div class="kpi"><b>${fmt(LAST_REAL.realAmountPartRO)}</b><span>DT Phụ tùng RO</span></div>
+      <div class="kpi"><b>${LAST_REAL.realHourGJ} / ${LAST_REAL.realHourBP}</b><span>Giờ công GJ / BP</span></div>`;
+  } else {
+    F("realStrip").innerHTML = '<div class="kpi"><span>Chọn đại lý & kỳ để tính số thực tế.</span></div>';
+  }
+
+  const rows = j.items || [];
+  F("rowCount").textContent = String(rows.length);
+  if (!rows.length) {
+    F("gridBody").innerHTML = '<tr><td colspan="11" class="c" style="padding:14px;color:var(--muted)">Chưa có bản ghi KPI cho kỳ lọc.</td></tr>';
+    return;
+  }
+  F("gridBody").innerHTML = rows.map((x, i) => `<tr>
+    <td class="c">${i + 1}</td>
+    <td><b>${esc(x.dealerCode)}</b></td>
+    <td>${esc(x.dealerName)}</td>
+    <td>${esc(x.rptYear)}</td>
+    <td>${esc(x.rptMonthText)}</td>
+    <td class="n">${x.countCarGJ}</td>
+    <td class="n">${x.countCarBP}</td>
+    <td class="n">${fmt(x.amountServiceGJ)}</td>
+    <td class="n">${fmt(x.amountServiceBP)}</td>
+    <td class="n">${fmt(x.amountPart)}</td>
+    <td class="n">${x.hourWork}</td>
+  </tr>`).join("");
+}
+
+function applyReal() {
+  if (!LAST_REAL) { showMsg("Chưa có số liệu thực tế để áp dụng.", true); return; }
+  F("fCountPaymentGJ").value = String(LAST_REAL.realCountCarGJ || 0);
+  F("fCountPaymentBP").value = String(LAST_REAL.realCountCarBP || 0);
+  F("fAmountServiceGJ").value = String(LAST_REAL.realAmountServiceGJ || 0);
+  F("fAmountServiceBP").value = String(LAST_REAL.realAmountServiceBP || 0);
+  F("fAmountPartRO").value = String(LAST_REAL.realAmountPartRO || 0);
+  F("fHourGJ").value = String(LAST_REAL.realHourGJ || 0);
+  F("fHourBP").value = String(LAST_REAL.realHourBP || 0);
+  showMsg("Đã điền số liệu thực tế từ RO vào biểu mẫu.", false);
+}
+
+async function saveRealHtc() {
+  await getToken();
+  const payload = {
+    dealerCode: F("selDealer").value,
+    rptYear: F("txtYear").value.trim(),
+    rptMonth: F("cbbMonth").value,
+    countPaymentGJ: Number(F("fCountPaymentGJ").value || 0),
+    countPaymentBP: Number(F("fCountPaymentBP").value || 0),
+    amountServiceGJ: Number(F("fAmountServiceGJ").value || 0),
+    amountServiceBP: Number(F("fAmountServiceBP").value || 0),
+    amountPartRO: Number(F("fAmountPartRO").value || 0),
+    hourGJ: Number(F("fHourGJ").value || 0),
+    hourBP: Number(F("fHourBP").value || 0),
+    amountOill: Number(F("fAmountOill").value || 0)
+  };
+  const r = await fetch("/api/mod-service/report-kpi-real-htc/save", {
+    method: "POST", headers: hdrs(), body: JSON.stringify(payload)
+  });
+  const j = await r.json();
+  if (!r.ok) { showMsg(j.message || "Lỗi lưu KPI thực tế HTC", true); return; }
+  showMsg(`Đã lưu KPI thực tế HTC cho ${j.item.dealerCode} (${j.item.rptMonth}/${j.item.rptYear})`, false);
+  await loadRealHtc();
+}
+
+F("btnCalc").addEventListener("click", loadRealHtc);
+F("btnApplyReal").addEventListener("click", applyReal);
+F("btnSaveReal").addEventListener("click", saveRealHtc);
+(async function boot() { await initLookups(); await loadRealHtc(); })();
+</script>
+</body>
+</html>
