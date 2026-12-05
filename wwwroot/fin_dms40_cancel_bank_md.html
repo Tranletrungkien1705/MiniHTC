@@ -37,7 +37,7 @@
     <div><label>Số PLHĐ</label><input id="fCtr"></div>
     <div><label>Đại lý</label><input id="fDealer"></div>
     <div><label>Mã NH</label><input id="fBank"></div>
-    <div><label>Trạng thái</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P (Pending)</option><option value="F">F (Finished)</option><option value="R">R (Rejected)</option></select></div>
+    <div><label>Trạng thái</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P (Mới tạo)</option><option value="A">A (NH đã duyệt)</option><option value="C">C (NH từ chối)</option><option value="F">F (HTC đã duyệt)</option><option value="R">R (HTC từ chối)</option></select></div>
     <button id="btnSearch" class="primary">Tìm kiếm</button>
   </div>
   <div class="wrap">
@@ -86,8 +86,10 @@ async function load() {
       <td><span class="pill">${esc(o.CancelBankMDStatus)}</span></td>
       <td>${esc(o.RemarkDlr)}</td><td>${esc(o.RemarkBank)}</td>
       <td>
-        <button data-act="finish" data-no="${esc(o.CancelBankMDNo)}">Duyệt (F)</button>
-        <button data-act="reject" data-no="${esc(o.CancelBankMDNo)}">Từ chối (R)</button>
+        <button data-act="approve" data-no="${esc(o.CancelBankMDNo)}">NH Duyệt (A)</button>
+        <button data-act="cancel" data-no="${esc(o.CancelBankMDNo)}">NH Hủy (C)</button>
+        <button data-act="finish" data-no="${esc(o.CancelBankMDNo)}">HTC Hoàn tất (F)</button>
+        <button data-act="reject" data-no="${esc(o.CancelBankMDNo)}">HTC Từ chối (R)</button>
         <button class="danger" data-act="del" data-no="${esc(o.CancelBankMDNo)}">Xóa</button>
       </td>
     </tr>`).join("") : '<tr><td colspan="9" class="muted">Không có phiếu hủy NH BL.</td></tr>';
@@ -112,19 +114,33 @@ F("rows").addEventListener("click", async e => {
   if (!btn) return;
   await ensureToken();
   const no = btn.dataset.no;
-  if (btn.dataset.act === "finish") {
-    const r = await fetch("/api/fin/cancel-bank-md/" + encodeURIComponent(no) + "/finish", {
+  if (btn.dataset.act === "approve") {
+    const r = await fetch("/api/fin/cancel-bank-md/" + encodeURIComponent(no) + "/approve", {
       method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ RemarkBank: "NH đồng ý hủy BL" })
     });
     const d = await r.json();
-    say(r.ok ? "Đã duyệt phiếu " + no : (d.errorCode + ": " + d.error));
+    say(r.ok ? "NH đã duyệt phiếu (A): " + no : ((d.errorCode || r.status) + ": " + d.error));
     load();
-  } else if (btn.dataset.act === "reject") {
-    const r = await fetch("/api/fin/cancel-bank-md/" + encodeURIComponent(no) + "/reject", {
+  } else if (btn.dataset.act === "cancel") {
+    const r = await fetch("/api/fin/cancel-bank-md/" + encodeURIComponent(no) + "/cancel", {
       method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ RemarkBank: "NH từ chối hủy BL" })
     });
     const d = await r.json();
-    say(r.ok ? "Đã từ chối phiếu " + no : (d.errorCode + ": " + d.error));
+    say(r.ok ? "NH đã hủy phiếu (C): " + no : ((d.errorCode || r.status) + ": " + d.error));
+    load();
+  } else if (btn.dataset.act === "finish") {
+    const r = await fetch("/api/fin/cancel-bank-md/" + encodeURIComponent(no) + "/finish", {
+      method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ RemarkDlr: "HTC hoàn tất hủy BL" })
+    });
+    const d = await r.json();
+    say(r.ok ? "HTC đã hoàn tất phiếu (F): " + no : ((d.errorCode || r.status) + ": " + d.error));
+    load();
+  } else if (btn.dataset.act === "reject") {
+    const r = await fetch("/api/fin/cancel-bank-md/" + encodeURIComponent(no) + "/reject", {
+      method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ RemarkDlr: "HTC từ chối hủy BL" })
+    });
+    const d = await r.json();
+    say(r.ok ? "HTC đã từ chối phiếu (R): " + no : ((d.errorCode || r.status) + ": " + d.error));
     load();
   } else if (btn.dataset.act === "del") {
     const r = await fetch("/api/fin/cancel-bank-md", {

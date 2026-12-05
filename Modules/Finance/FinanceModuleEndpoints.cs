@@ -531,12 +531,30 @@ public static class FinanceModuleEndpoints
             if (string.IsNullOrEmpty(invIdCode))
                 return Err(400, "ErrHTC.VAT_HTCInvoiceUpdate", "Ký hiệu hóa đơn (InvoiceIDCode) không được để trống.");
 
+            var invDate = dto.HTCInvoiceDate is not null ? dto.HTCInvoiceDate.Trim() : S(cur, "HTCInvoiceDate");
+            if (!DateTime.TryParse(invDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var curInvDt))
+                return Err(400, "ErrHTC.VAT_HTCInvoiceUpdate_HTCInvoiceDate", "Ngày hóa đơn HTC (HTCInvoiceDate) không đúng định dạng.");
+
             var dup = await QuerySingleAsync(conn,
                 @"SELECT HTCInvoiceCode FROM Fin_VAT_HTCInvoice
                   WHERE InvoiceIDCode = @idCode AND InvoiceIDType = 'HTC' AND HTCInvoiceNo = @invNo AND HTCInvoiceCode <> @code",
                 ("@idCode", invIdCode), ("@invNo", invNo), ("@code", key));
             if (dup is not null)
                 return Err(400, "ErrHTC.VAT_HTCInvoiceUpdate_HTCInvoiceNoExist", $"Số hóa đơn '{invNo}' đã tồn tại ở ký hiệu '{invIdCode}'.");
+
+            // Guard cận dưới / cận trên ngày hóa đơn theo thứ tự số hóa đơn tăng dần (Delete.BizHTC.Report.cs:88154-88283)
+            if (long.TryParse(invNo, NumberStyles.Integer, CultureInfo.InvariantCulture, out var curInvNum))
+            {
+                var peers = await QueryRowsAsync(conn,
+                    @"SELECT HTCInvoiceNo, HTCInvoiceDate FROM Fin_VAT_HTCInvoice
+                      WHERE InvoiceIDCode = @idCode AND InvoiceIDType = 'HTC' AND VatHTCStatus NOT IN ('R','C') AND HTCInvoiceCode <> @code",
+                    new List<(string, object?)> { ("@idCode", invIdCode), ("@code", key) });
+                var (canDuoiOk, canDuoiMsg, canTrenOk, canTrenMsg) = CheckInvoiceDateBounds(peers, "HTCInvoiceNo", "HTCInvoiceDate", curInvNum, curInvDt);
+                if (!canDuoiOk)
+                    return Err(400, "ErrHTC.VAT_HTCInvoiceUpdate_HTCInvoiceDate_CanDuoi", canDuoiMsg);
+                if (!canTrenOk)
+                    return Err(400, "ErrHTC.VAT_HTCInvoiceUpdate_HTCInvoiceDate_CanTren", canTrenMsg);
+            }
 
             var actor = GetUser(user);
             var now = NowStr();
@@ -553,7 +571,7 @@ public static class FinanceModuleEndpoints
                 WHERE HTCInvoiceCode = @HTCInvoiceCode",
                 ("@HTCInvoiceCode", key),
                 ("@HTCInvoiceNo", invNo),
-                ("@HTCInvoiceDate", dto.HTCInvoiceDate is not null ? dto.HTCInvoiceDate.Trim() : S(cur, "HTCInvoiceDate")),
+                ("@HTCInvoiceDate", invDate),
                 ("@InvoiceIDCode", invIdCode),
                 ("@BuyerName", dto.BuyerName is not null ? dto.BuyerName.Trim() : S(cur, "BuyerName")),
                 ("@BuyerBankAccount", dto.BuyerBankAccount is not null ? dto.BuyerBankAccount.Trim() : S(cur, "BuyerBankAccount")),
@@ -570,7 +588,7 @@ public static class FinanceModuleEndpoints
             var key = code.Trim();
             var flagUnapprove = (dto.FlagUnapprove ?? "0").Trim();
             if (flagUnapprove != "0" && flagUnapprove != "1")
-                return Err(400, "ErrHTC.VAT_HTCInvoiceApprove", "FlagUnapprove phải là '0' (Duyệt) hoặc '1' (Hủy).");
+                return Err(400, "ErrHTC.VAT_HTCInvoiceApprove_InvalidFlagUnapprove", "FlagUnapprove phải là '0' (Duyệt) hoặc '1' (Hủy).");
 
             var conn = await OpenConnAsync(db);
             var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
@@ -592,7 +610,10 @@ public static class FinanceModuleEndpoints
             await ExecAsync(conn, @"
                 UPDATE Fin_VAT_HTCInvoice SET VatHTCStatus = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
                 WHERE HTCInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
-            await ExecAsync(conn, "UPDATE Fin_VAT_HTCInvoiceDetail SET HTCStatusDetail = @st WHERE HTCInvoiceCode = @c", ("@st", newSt), ("@c", key));
+            await ExecAsync(conn, @"
+                UPDATE Fin_VAT_HTCInvoiceDetail SET
+                    HTCStatusDetail = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
+                WHERE HTCInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
 
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key)));
         });
@@ -758,9 +779,15 @@ public static class FinanceModuleEndpoints
 
             var invNo = dto.TCGInvoiceNo is not null ? dto.TCGInvoiceNo.Trim() : S(cur, "TCGInvoiceNo");
             if (string.IsNullOrEmpty(invNo))
-                return Err(400, "ErrHTC.VAT_TCGInvoice_ImportX_Car_Car_TCGInvoiceNoInvalid", "Số hóa đơn TCG (TCGInvoiceNo) không được để trống.");
-            if (invNo.Length < 7 || !double.TryParse(invNo, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
-                return Err(400, "ErrHTC.VAT_TCGInvoice_ImportX_Car_Car_TCGInvoiceNoInvalid", "Số hóa đơn TCG phải là chuỗi số tối thiểu 7 ký tự.");
+                return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceNoInvalidFormat1", "Số hóa đơn TCG (TCGInvoiceNo) không được để trống.");
+            if (invNo.Length != 7)
+                return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceNoInvalidLength", "Số hóa đơn TCG phải có đúng 7 ký tự số.");
+            if (!long.TryParse(invNo, NumberStyles.Integer, CultureInfo.InvariantCulture, out var curInvNum))
+                return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceNoInvalidFormat2", "Số hóa đơn TCG phải là chuỗi số nguyên hợp lệ.");
+
+            var invDate = dto.TCGInvoiceDate is not null ? dto.TCGInvoiceDate.Trim() : S(cur, "TCGInvoiceDate");
+            if (!DateTime.TryParse(invDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var curInvDt))
+                return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceDate", "Ngày hóa đơn TCG (TCGInvoiceDate) không đúng định dạng.");
 
             var invIdCode = dto.InvoiceIDCode is not null ? dto.InvoiceIDCode.Trim() : S(cur, "InvoiceIDCode");
             var dup = await QuerySingleAsync(conn,
@@ -768,7 +795,18 @@ public static class FinanceModuleEndpoints
                   WHERE InvoiceIDCode = @idCode AND InvoiceIDType = 'TCG' AND TCGInvoiceNo = @invNo AND TCGInvoiceCode <> @code",
                 ("@idCode", invIdCode), ("@invNo", invNo), ("@code", key));
             if (dup is not null)
-                return Err(400, "ErrHTC.VAT_TCGInvoice_ImportX_Car_Car_TCGInvoiceNoInvalid", $"Số hóa đơn TCG '{invNo}' đã tồn tại ở ký hiệu '{invIdCode}'.");
+                return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceNoExist", $"Số hóa đơn TCG '{invNo}' đã tồn tại ở ký hiệu '{invIdCode}'.");
+
+            // Guard cận dưới / cận trên ngày hóa đơn TCG (BizHTC.InvoiceHTC_TCG.cs:4366-4432)
+            var peers = await QueryRowsAsync(conn,
+                @"SELECT TCGInvoiceNo, TCGInvoiceDate FROM Fin_VAT_TCGInvoice
+                  WHERE InvoiceIDCode = @idCode AND InvoiceIDType = 'TCG' AND VatTCGStatus NOT IN ('R','C') AND TCGInvoiceCode <> @code",
+                new List<(string, object?)> { ("@idCode", invIdCode), ("@code", key) });
+            var (canDuoiOk, canDuoiMsg, canTrenOk, canTrenMsg) = CheckInvoiceDateBounds(peers, "TCGInvoiceNo", "TCGInvoiceDate", curInvNum, curInvDt);
+            if (!canDuoiOk)
+                return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceDate_CanDuoi", canDuoiMsg);
+            if (!canTrenOk)
+                return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceDate_CanTren", canTrenMsg);
 
             var actor = GetUser(user);
             var now = NowStr();
@@ -782,7 +820,7 @@ public static class FinanceModuleEndpoints
                 WHERE TCGInvoiceCode = @TCGInvoiceCode",
                 ("@TCGInvoiceCode", key),
                 ("@TCGInvoiceNo", invNo),
-                ("@TCGInvoiceDate", dto.TCGInvoiceDate is not null ? dto.TCGInvoiceDate.Trim() : S(cur, "TCGInvoiceDate")),
+                ("@TCGInvoiceDate", invDate),
                 ("@InvoiceIDCode", invIdCode),
                 ("@BuyerName", dto.BuyerName is not null ? dto.BuyerName.Trim() : S(cur, "BuyerName")),
                 ("@BuyerBankAccount", dto.BuyerBankAccount is not null ? dto.BuyerBankAccount.Trim() : S(cur, "BuyerBankAccount")),
@@ -842,7 +880,10 @@ public static class FinanceModuleEndpoints
             await ExecAsync(conn, @"
                 UPDATE Fin_VAT_TCGInvoice SET VatTCGStatus = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
                 WHERE TCGInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
-            await ExecAsync(conn, "UPDATE Fin_VAT_TCGInvoiceDetail SET TCGStatusDetail = @st WHERE TCGInvoiceCode = @c", ("@st", newSt), ("@c", key));
+            await ExecAsync(conn, @"
+                UPDATE Fin_VAT_TCGInvoiceDetail SET
+                    TCGStatusDetail = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
+                WHERE TCGInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
 
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key)));
         });
@@ -945,6 +986,54 @@ public static class FinanceModuleEndpoints
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", cancelNo)));
         });
 
+        // Đủ 4 chuyển trạng thái chuẩn DMS40_DlrCtr_CancelBankMD (0.34.Contract.cs:9675-10480):
+        // P -> A (Ngân hàng duyệt), P -> C (Ngân hàng hủy), A -> F (HTC duyệt hoàn tất), A -> R (HTC từ chối)
+        g.MapPost("/cancel-bank-md/{no}/approve", async (string no, AppDbContext db, ClaimsPrincipal user, FinCancelBankMdActionDto? dto) =>
+        {
+            await EnsureSchemaAsync(db);
+            var key = no.Trim();
+            var conn = await OpenConnAsync(db);
+            var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
+            if (cur is null)
+                return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_DlrCtr_CancelBankMDNotFound", $"Không tìm thấy phiếu hủy NH BL '{key}'.");
+            if (S(cur, "CancelBankMDStatus") != "P")
+                return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_StatusNotMatched", $"Chỉ ngân hàng duyệt phiếu ở trạng thái 'P'; hiện tại: '{S(cur, "CancelBankMDStatus")}'.");
+
+            var actor = GetUser(user);
+            var now = NowStr();
+            await ExecAsync(conn, @"
+                UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
+                    CancelBankMDStatus = 'A', ApproveDateTime = @Now, ApproveBy = @Actor,
+                    RemarkBank = @RemarkBank, LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
+                WHERE CancelBankMDNo = @no",
+                ("@no", key), ("@Now", now), ("@Actor", actor),
+                ("@RemarkBank", dto?.RemarkBank is not null ? dto.RemarkBank.Trim() : S(cur, "RemarkBank")));
+            return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key)));
+        });
+
+        g.MapPost("/cancel-bank-md/{no}/cancel", async (string no, AppDbContext db, ClaimsPrincipal user, FinCancelBankMdActionDto? dto) =>
+        {
+            await EnsureSchemaAsync(db);
+            var key = no.Trim();
+            var conn = await OpenConnAsync(db);
+            var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
+            if (cur is null)
+                return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_DlrCtr_CancelBankMDNotFound", $"Không tìm thấy phiếu hủy NH BL '{key}'.");
+            if (S(cur, "CancelBankMDStatus") != "P")
+                return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_StatusNotMatched", $"Chỉ ngân hàng hủy phiếu ở trạng thái 'P'; hiện tại: '{S(cur, "CancelBankMDStatus")}'.");
+
+            var actor = GetUser(user);
+            var now = NowStr();
+            await ExecAsync(conn, @"
+                UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
+                    CancelBankMDStatus = 'C', CancelDTime = @Now, CancelBy = @Actor,
+                    RemarkBank = @RemarkBank, LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
+                WHERE CancelBankMDNo = @no",
+                ("@no", key), ("@Now", now), ("@Actor", actor),
+                ("@RemarkBank", dto?.RemarkBank is not null ? dto.RemarkBank.Trim() : S(cur, "RemarkBank")));
+            return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key)));
+        });
+
         g.MapPost("/cancel-bank-md/{no}/finish", async (string no, AppDbContext db, ClaimsPrincipal user, FinCancelBankMdActionDto? dto) =>
         {
             await EnsureSchemaAsync(db);
@@ -952,19 +1041,19 @@ public static class FinanceModuleEndpoints
             var conn = await OpenConnAsync(db);
             var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
             if (cur is null)
-                return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_Finish", $"Không tìm thấy phiếu hủy NH BL '{key}'.");
-            if (S(cur, "CancelBankMDStatus") != "P")
-                return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_Finish", $"Chỉ duyệt phiếu ở trạng thái 'P'; hiện tại: '{S(cur, "CancelBankMDStatus")}'.");
+                return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_DlrCtr_CancelBankMDNotFound", $"Không tìm thấy phiếu hủy NH BL '{key}'.");
+            if (S(cur, "CancelBankMDStatus") != "A")
+                return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_StatusNotMatched", $"HTC chỉ hoàn tất phiếu đã được ngân hàng duyệt ('A'); hiện tại: '{S(cur, "CancelBankMDStatus")}'.");
 
             var actor = GetUser(user);
             var now = NowStr();
             await ExecAsync(conn, @"
                 UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
-                    CancelBankMDStatus = 'F', ApproveDateTime = @Now, ApproveBy = @Actor,
-                    RemarkBank = @RemarkBank, LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
+                    CancelBankMDStatus = 'F', FinishDTime = @Now, FinishBy = @Actor,
+                    RemarkDlr = @RemarkDlr, LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
                 WHERE CancelBankMDNo = @no",
                 ("@no", key), ("@Now", now), ("@Actor", actor),
-                ("@RemarkBank", dto?.RemarkBank is not null ? dto.RemarkBank.Trim() : S(cur, "RemarkBank")));
+                ("@RemarkDlr", dto?.RemarkDlr is not null ? dto.RemarkDlr.Trim() : S(cur, "RemarkDlr")));
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key)));
         });
 
@@ -975,19 +1064,19 @@ public static class FinanceModuleEndpoints
             var conn = await OpenConnAsync(db);
             var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
             if (cur is null)
-                return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_Reject", $"Không tìm thấy phiếu hủy NH BL '{key}'.");
-            if (S(cur, "CancelBankMDStatus") != "P")
-                return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_Reject", $"Chỉ từ chối phiếu ở trạng thái 'P'; hiện tại: '{S(cur, "CancelBankMDStatus")}'.");
+                return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_DlrCtr_CancelBankMDNotFound", $"Không tìm thấy phiếu hủy NH BL '{key}'.");
+            if (S(cur, "CancelBankMDStatus") != "A")
+                return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_StatusNotMatched", $"HTC chỉ từ chối phiếu ở trạng thái 'A'; hiện tại: '{S(cur, "CancelBankMDStatus")}'.");
 
             var actor = GetUser(user);
             var now = NowStr();
             await ExecAsync(conn, @"
                 UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
                     CancelBankMDStatus = 'R', RejectDTime = @Now, RejectBy = @Actor,
-                    RemarkBank = @RemarkBank, LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
+                    RemarkDlr = @RemarkDlr, LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
                 WHERE CancelBankMDNo = @no",
                 ("@no", key), ("@Now", now), ("@Actor", actor),
-                ("@RemarkBank", dto?.RemarkBank is not null ? dto.RemarkBank.Trim() : S(cur, "RemarkBank")));
+                ("@RemarkDlr", dto?.RemarkDlr is not null ? dto.RemarkDlr.Trim() : S(cur, "RemarkDlr")));
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key)));
         });
 
@@ -1228,11 +1317,14 @@ public static class FinanceModuleEndpoints
                 return Err(400, "ErrHTC.VAT_HTCInvoice_ImportX_Input_Car_CarTblInvalid", "Danh sách dòng import hóa đơn HTC không được rỗng.");
 
             // Validate từng dòng đúng thứ tự FrmImportNewHTCInvoice.cs:499-545 & BizHTC.HDDTIntergration.cs:1836-1934
+            var seenVinsHtc = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var r in dto.Rows)
             {
                 var vin = (r.VIN ?? "").Trim().ToUpperInvariant();
                 if (string.IsNullOrEmpty(vin))
                     return Err(400, "ErrHTC.VAT_HTCInvoice_ImportX_Car_Car_VINInvalid", "VIN không được để trống!");
+                if (!seenVinsHtc.Add(vin))
+                    return Err(400, "ErrHTC.VAT_HTCInvoiceImportNew_DuplicateKeyDetail", $"Số VIN '{vin}' bị trùng trong lô import hóa đơn HTC!");
                 var invNo = (r.HTCInvoiceNo ?? "").Trim().ToUpperInvariant();
                 if (string.IsNullOrEmpty(invNo))
                     return Err(400, "ErrHTC.VAT_HTCInvoice_ImportX_Car_Car_HTCInvoiceNoInvalid", $"Số hóa đơn của VIN {vin} không được để trống!");
@@ -1246,18 +1338,21 @@ public static class FinanceModuleEndpoints
                 if (string.IsNullOrEmpty(srcCode))
                     return Err(400, "ErrHTC.VAT_HTCInvoice_ImportX_Car_Car_SourceInvoiceCodeInvalid", $"Loại hóa đơn (SourceInvoiceCode) của VIN {vin} không được để trống!");
                 if (srcCode != INVOICE_ROOT && string.IsNullOrWhiteSpace(r.RefNo))
-                    return Err(400, "ErrHTC.VAT_HTCInvoice_ImportX_Car_Car_InvalidValues", $"Mã tham chiếu HĐ gốc (RefNo) của VIN {vin} không được để trống khi loại HĐ khác INVOICEROOT!");
+                    return Err(400, "ErrHTC.VAT_HTCInvoice_ImportX_Car_Car_TInvoiceCodeInvalid", $"Mã tham chiếu HĐ gốc (RefNo) của VIN {vin} không được để trống khi loại HĐ khác INVOICEROOT!");
                 if (string.IsNullOrWhiteSpace(r.InvoiceIDCode))
                     return Err(400, "ErrHTC.VAT_HTCInvoice_ImportX_Car_Car_InvoiceIDCodeInvalid", $"Ký hiệu hóa đơn (InvoiceIDCode) của VIN {vin} không được để trống!");
             }
 
             var conn = await OpenConnAsync(db);
-            var actor = GetUser(user);
-            var now = NowStr();
-            var sellerName = flagisHtc == "2" ? HTCLD_DON_VI_BAN : HTC_DON_VI_BAN;
-            var sellerMst = flagisHtc == "2" ? HTCLD_MST : HTC_MST;
-            var createdCodes = new List<string>();
-
+            foreach (var vin in seenVinsHtc)
+            {
+                var dupVinDb = await QuerySingleAsync(conn,
+                    "SELECT HTCInvoiceCode FROM Fin_VAT_HTCInvoiceDetail WHERE VIN = @v AND HTCStatusDetail IN ('P','F')",
+                    ("@v", vin));
+                if (dupVinDb is not null)
+                    return Err(400, "ErrHTC.VAT_HTCInvoiceImportNew_ExistHTCInvoice",
+                        $"VIN '{vin}' đã tồn tại trong hóa đơn HTC '{S(dupVinDb, "HTCInvoiceCode")}'.");
+            }
             var groups = dto.Rows.GroupBy(r => new
             {
                 No = r.HTCInvoiceNo!.Trim().ToUpperInvariant(),
@@ -1265,7 +1360,21 @@ public static class FinanceModuleEndpoints
                 Dl = r.DealerCode!.Trim(),
                 IdCode = r.InvoiceIDCode!.Trim().ToUpperInvariant(),
                 Src = r.SourceInvoiceCode!.Trim().ToUpperInvariant()
-            });
+            }).ToList();
+            foreach (var grp in groups)
+            {
+                var dupNoDb = await QuerySingleAsync(conn,
+                    "SELECT HTCInvoiceCode FROM Fin_VAT_HTCInvoice WHERE InvoiceIDCode = @id AND HTCInvoiceNo = @no AND VatHTCStatus NOT IN ('R','C')",
+                    ("@id", grp.Key.IdCode), ("@no", grp.Key.No));
+                if (dupNoDb is not null)
+                    return Err(400, "ErrHTC.VAT_HTCInvoiceImportNew_HTCInvoiceNoExist",
+                        $"Số hóa đơn HTC '{grp.Key.No}' (ký hiệu '{grp.Key.IdCode}') đã tồn tại trong hệ thống.");
+            }
+            var actor = GetUser(user);
+            var now = NowStr();
+            var sellerName = flagisHtc == "2" ? HTCLD_DON_VI_BAN : HTC_DON_VI_BAN;
+            var sellerMst = flagisHtc == "2" ? HTCLD_MST : HTC_MST;
+            var createdCodes = new List<string>();
 
             var seq = 0;
             foreach (var grp in groups)
@@ -1363,12 +1472,18 @@ public static class FinanceModuleEndpoints
             if (dto.Rows is null || dto.Rows.Count == 0)
                 return Err(400, "ErrHTC.VAT_TCGInvoice_ImportX_Input_Car_CarTblInvalid", "Danh sách dòng import hóa đơn TCG không được rỗng.");
 
-            // Validate đúng thứ tự FrmImportNewTCGInvoice.cs:188-233 & BizHTC.HDDTIntergration.cs:15346-16522
+            // Validate đúng thứ tự FrmImportNewTCGInvoice.cs:188-233 & BizHTC.HDDTIntergration.cs:15346-16552
+            var seenVinsTcg = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var r in dto.Rows)
             {
                 var vin = (r.VIN ?? "").Trim().ToUpperInvariant();
                 if (string.IsNullOrEmpty(vin))
                     return Err(400, "ErrHTC.VAT_TCGInvoice_ImportX_Car_Car_VINInvalid", "VIN không được để trống!");
+                if (!seenVinsTcg.Add(vin))
+                    return Err(400, "ErrHTC.VAT_TCGInvoiceCreate_DuplicateKeyDetail", $"Số VIN '{vin}' bị trùng trong lô import hóa đơn TCG!");
+                // BizHTC.HDDTIntergration.cs:16541-16552 — bắt buộc DealerCode khi FlagInvoice == "1" (Thông thường)
+                if (flagInvoice == "1" && string.IsNullOrWhiteSpace(r.DealerCode))
+                    return Err(400, "ErrHTC.VAT_TCGInvoice_ImportX_Car_Car_DealerCodeInvalid", $"Mã đại lý (DealerCode) của VIN {vin} không được để trống khi loại hóa đơn là Thông thường!");
                 var invNo = (r.TCGInvoiceNo ?? "").Trim().ToUpperInvariant();
                 if (string.IsNullOrEmpty(invNo))
                     return Err(400, "ErrHTC.VAT_TCGInvoice_ImportX_Car_Car_TCGInvoiceNoInvalid", $"Số hóa đơn TCG của VIN {vin} không được để trống!");
@@ -1385,19 +1500,36 @@ public static class FinanceModuleEndpoints
             }
 
             var conn = await OpenConnAsync(db);
-            var actor = GetUser(user);
-            var now = NowStr();
-            var buyerCompany = flagisHtc == "2" ? HTCLD_DON_VI_BAN : HTC_DON_VI_BAN;
-            var buyerMst = flagisHtc == "2" ? HTCLD_MST : HTC_MST;
-            var createdCodes = new List<string>();
-
+            foreach (var vin in seenVinsTcg)
+            {
+                var dupVinDb = await QuerySingleAsync(conn,
+                    "SELECT TCGInvoiceCode FROM Fin_VAT_TCGInvoiceDetail WHERE VIN = @v AND TCGStatusDetail IN ('P','F')",
+                    ("@v", vin));
+                if (dupVinDb is not null)
+                    return Err(400, "ErrHTC.VAT_TCGInvoiceCreate_ExistTCGInvoice",
+                        $"VIN '{vin}' đã tồn tại trong hóa đơn TCG '{S(dupVinDb, "TCGInvoiceCode")}'.");
+            }
             var groups = dto.Rows.GroupBy(r => new
             {
                 No = r.TCGInvoiceNo!.Trim().ToUpperInvariant(),
                 Dt = r.TCGInvoiceDate!.Trim(),
                 IdCode = r.InvoiceIDCode!.Trim().ToUpperInvariant(),
                 Src = r.SourceInvoiceCode!.Trim().ToUpperInvariant()
-            });
+            }).ToList();
+            foreach (var grp in groups)
+            {
+                var dupNoDb = await QuerySingleAsync(conn,
+                    "SELECT TCGInvoiceCode FROM Fin_VAT_TCGInvoice WHERE InvoiceIDCode = @id AND TCGInvoiceNo = @no AND VatTCGStatus NOT IN ('R','C')",
+                    ("@id", grp.Key.IdCode), ("@no", grp.Key.No));
+                if (dupNoDb is not null)
+                    return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceNoExist",
+                        $"Số hóa đơn TCG '{grp.Key.No}' (ký hiệu '{grp.Key.IdCode}') đã tồn tại trong hệ thống.");
+            }
+            var actor = GetUser(user);
+            var now = NowStr();
+            var buyerCompany = flagisHtc == "2" ? HTCLD_DON_VI_BAN : HTC_DON_VI_BAN;
+            var buyerMst = flagisHtc == "2" ? HTCLD_MST : HTC_MST;
+            var createdCodes = new List<string>();
 
             var seq = 0;
             foreach (var grp in groups)
@@ -1497,7 +1629,20 @@ public static class FinanceModuleEndpoints
             sql += " ORDER BY CreatedDate DESC, RQ_BankingTransNo DESC";
 
             var items = await QueryRowsAsync(conn, sql, prms);
-            var files = await QueryRowsAsync(conn, "SELECT * FROM Fin_RQ_BankingTransAttachFile ORDER BY Id ASC", new List<(string, object?)>());
+            var files = new List<Dictionary<string, object?>>();
+            if (items.Count > 0)
+            {
+                var fpNames = new List<string>();
+                var fPrms = new List<(string, object?)>();
+                for (var i = 0; i < items.Count; i++)
+                {
+                    fpNames.Add($"@f{i}");
+                    fPrms.Add(($"@f{i}", S(items[i], "RQ_BankingTransNo")));
+                }
+                files = await QueryRowsAsync(conn,
+                    $"SELECT * FROM Fin_RQ_BankingTransAttachFile WHERE FlagDeleted <> '1' AND RQ_BankingTransNo IN ({string.Join(",", fpNames)}) ORDER BY Id ASC",
+                    fPrms);
+            }
             return Results.Ok(new { count = items.Count, items, files });
         });
 
@@ -1611,11 +1756,17 @@ public static class FinanceModuleEndpoints
 
             var st = S(cur, "BkTransStatus");
             var bst = S(cur, "BkTransBankStatus");
-            var canPush = (st == "P" && bst == "P")
-                || (st == "A" && (bst == "A1" || bst == "A2" || bst == "A3" || bst == "A4"));
+            var bankCode = S(cur, "BankCode").Trim().ToUpperInvariant();
+            // Phân nhánh theo ngân hàng (BizHTC.VietinBank.cs:15623-15830):
+            // VietinBank chỉ cho đẩy ở (P-P), (A-A3), (A-A4); VIB/VPBank cho (P-P), (A-A1/A2/A3/A4)
+            bool canPush = bankCode == "VIETINBANK"
+                ? ((st == "P" && bst == "P") || (st == "A" && (bst == "A3" || bst == "A4")))
+                : ((st == "P" && bst == "P") || (st == "A" && (bst == "A1" || bst == "A2" || bst == "A3" || bst == "A4")));
             if (!canPush)
                 return Err(400, "ErrHTC.RQ_BankingTransactions_CheckDB_StatusInvalid",
-                    $"Không thể gửi ngân hàng từ trạng thái ('{st}' - '{bst}'). Chỉ hỗ trợ ('P'-'P') hoặc ('A'-'A1/A2/A3/A4').");
+                    bankCode == "VIETINBANK"
+                        ? $"VietinBank không thể gửi từ trạng thái ('{st}' - '{bst}'). Chỉ hỗ trợ ('P'-'P') hoặc ('A'-'A3/A4')."
+                        : $"Không thể gửi ngân hàng từ trạng thái ('{st}' - '{bst}'). Chỉ hỗ trợ ('P'-'P') hoặc ('A'-'A1/A2/A3/A4').");
 
             var refCode = string.IsNullOrWhiteSpace(S(cur, "RefBankCode"))
                 ? $"REF-{S(cur, "BankCode")}-{DateTime.Now:yyMMddHHmmss}"
@@ -1691,6 +1842,9 @@ public static class FinanceModuleEndpoints
                 ("@now", now), ("@by", actor));
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_RQ_BankingTransactions WHERE RQ_BankingTransNo = @no", ("@no", key)));
         });
+
+        // Wave 2 — 10 màn Tài chính / Bảo lãnh / Ngân hàng / Hóa đơn VAT (cô lập hoàn toàn, 0 dòng sửa trong Program.cs)
+        FinanceModuleWave2Endpoints.Map(app, g);
     }
 
     // =========================================================================
@@ -2002,12 +2156,103 @@ public static class FinanceModuleEndpoints
             foreach (var ddl in ddls)
                 await ExecAsync(conn, ddl);
 
+            // Idempotent ALTER bổ sung đủ cột canonical 2010.HTC cho cả SQLite + Postgres (AUDIT FIX QUEUE W1)
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "BankCode", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "Root_HTCInvoiceNo", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "Root_OS_HDDT_InvoiceCode", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "Root_HTCInvoiceDate", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "Root_InvoiceIDCode", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "FlagChange", "TEXT NOT NULL DEFAULT ''");
+
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "ApprovedDate", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "ApprovedBy", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "LogLUDateTime", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "LogLUBy", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "TIENTHUEGTGT", $"{numCol} NOT NULL DEFAULT 0");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "TCGInvoiceCode", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "OS_HDDT_InvoiceCode", "TEXT NOT NULL DEFAULT ''");
+
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoice", "ProductionYear", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoice", "Root_InvoiceIDCode", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoice", "FlagChange", "TEXT NOT NULL DEFAULT ''");
+
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "ApprovedDate", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "ApprovedBy", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "LogLUDateTime", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "LogLUBy", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "TIENTHUEGTGT", $"{numCol} NOT NULL DEFAULT 0");
+
+            await EnsureColumnAsync(conn, isPg, "Fin_DMS40_DlrCtr_CancelBankMD", "FinishDTime", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_DMS40_DlrCtr_CancelBankMD", "FinishBy", "TEXT NOT NULL DEFAULT ''");
+
+            await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransactions", "ApprovedDate", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransactions", "ApprovedBy", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransactions", "FinishDate", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransactions", "FinishBy", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransactions", "FlagPushCreBank", "TEXT NOT NULL DEFAULT '0'");
+            await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransactions", "LoanType", "TEXT NOT NULL DEFAULT ''");
+
+            await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransAttachFile", "FileIndex", "INT NOT NULL DEFAULT 0");
+            await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransAttachFile", "FlagPush", "TEXT NOT NULL DEFAULT '0'");
+            await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransAttachFile", "FlagDlrCtr", "TEXT NOT NULL DEFAULT '0'");
+            await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransAttachFile", "FlagDeleted", "TEXT NOT NULL DEFAULT '0'");
+
             _schemaReady = true;
         }
         finally
         {
             _schemaLock.Release();
         }
+    }
+
+    private static async Task EnsureColumnAsync(DbConnection conn, bool isPg, string table, string column, string colDef)
+    {
+        if (isPg)
+        {
+            var exists = await QuerySingleAsync(conn,
+                "SELECT 1 AS X FROM information_schema.columns WHERE LOWER(table_name) = LOWER(@t) AND LOWER(column_name) = LOWER(@c)",
+                ("@t", table), ("@c", column));
+            if (exists is null)
+                await ExecAsync(conn, $"ALTER TABLE {table} ADD COLUMN {column} {colDef}");
+            return;
+        }
+        var cols = await QueryRowsAsync(conn, $"PRAGMA table_info({table})", new List<(string, object?)>());
+        if (!cols.Any(r => string.Equals(S(r, "name"), column, StringComparison.OrdinalIgnoreCase)))
+            await ExecAsync(conn, $"ALTER TABLE {table} ADD COLUMN {column} {colDef}");
+    }
+
+    private static (bool CanDuoiOk, string CanDuoiMsg, bool CanTrenOk, string CanTrenMsg) CheckInvoiceDateBounds(
+        List<Dictionary<string, object?>> peers, string noCol, string dateCol, long curInvNum, DateTime curInvDt)
+    {
+        long? maxLowerNo = null;
+        DateTime? maxLowerDt = null;
+        long? minUpperNo = null;
+        DateTime? minUpperDt = null;
+
+        foreach (var p in peers)
+        {
+            if (!long.TryParse(S(p, noCol).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var peerNo))
+                continue;
+            if (!DateTime.TryParse(S(p, dateCol).Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var peerDt))
+                continue;
+
+            if (peerNo < curInvNum && (!maxLowerNo.HasValue || peerNo > maxLowerNo.Value))
+            {
+                maxLowerNo = peerNo;
+                maxLowerDt = peerDt;
+            }
+            else if (peerNo > curInvNum && (!minUpperNo.HasValue || peerNo < minUpperNo.Value))
+            {
+                minUpperNo = peerNo;
+                minUpperDt = peerDt;
+            }
+        }
+
+        if (maxLowerDt.HasValue && curInvDt.Date < maxLowerDt.Value.Date)
+            return (false, $"Ngày hóa đơn ({curInvDt:yyyy-MM-dd}) không được nhỏ hơn ngày của số hóa đơn liền trước ({maxLowerNo:D7}: {maxLowerDt:yyyy-MM-dd}).", true, "");
+        if (minUpperDt.HasValue && curInvDt.Date > minUpperDt.Value.Date)
+            return (true, "", false, $"Ngày hóa đơn ({curInvDt:yyyy-MM-dd}) không được lớn hơn ngày của số hóa đơn liền sau ({minUpperNo:D7}: {minUpperDt:yyyy-MM-dd}).");
+        return (true, "", true, "");
     }
 
     private static async Task<DbConnection> OpenConnAsync(AppDbContext db)
@@ -2135,7 +2380,7 @@ public record FinCancelBankMdSaveDto(
     string? FlagIsDelete, string? CancelBankMDNo, string? DlrCtrNo,
     string? DealerCode, string? BankCodeMD, string? BankNameMD, string? RemarkDlr);
 
-public record FinCancelBankMdActionDto(string? RemarkBank);
+public record FinCancelBankMdActionDto(string? RemarkBank, string? RemarkDlr = null);
 
 public record FinMbBankPaymentLineDto(
     string? PaymentNo, string? DealerCode, string? BankCodeSend, string? BankCodeSendParent,

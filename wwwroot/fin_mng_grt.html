@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Quản lý bảo lãnh thanh toán</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.danger{color:var(--err);border-color:var(--err)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums} .wrap{overflow-x:auto} .pill{font-size:11px;padding:1px 7px;border-radius:14px;border:1px solid var(--line)} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Quản lý bảo lãnh thanh toán <span class="muted">(port 1:1 FrmMngGrt.cs — Pmt_Guarantee / Pmt_GuaranteeDetail / Pmt_GuaranteeAttachFile)</span></h1>
+<p class="muted">Tra cứu, lập mới, phê duyệt (<code>P→A</code>), từ chối (<code>P→R</code>), cập nhật số BL NH / ngày hết hạn / ngày nhận BL gốc / phí / chiết khấu &amp; ngân hàng giám sát (<code>BankCodeMonitor</code>).</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số bảo lãnh</label><input id="fGrtNo"></div>
+    <div><label>Số BL NH</label><input id="fBankGrtNo"></div>
+    <div><label>Đại lý</label><input id="fDealer"></div>
+    <div><label>Mã NH</label><input id="fBank"></div>
+    <div><label>Số ĐH</label><input id="fSo"></div>
+    <div><label>Mã xe</label><input id="fCarId"></div>
+    <div><label>VIN</label><input id="fVin"></div>
+    <div><label>Loại BL/LC</label><select id="fType"><option value="">Tất cả</option><option value="BL">BL</option><option value="LCTC">LCTC</option><option value="LCUP">LCUP</option><option value="EPLC">EPLC</option></select></div>
+    <div><label>Pháp nhân</label><select id="fFlag"><option value="">Tất cả</option><option value="1">HTC (1)</option><option value="2">HTV/HTCLD (2)</option></select></div>
+    <div><label>Trạng thái</label><select id="fSt"><option value="">Tất cả</option><option value="P">P - Pending</option><option value="A">A - Approved</option><option value="R">R - Rejected</option></select></div>
+    <div><label>Tất toán</label><select id="fTatToan"><option value="0">Tất cả</option><option value="1">Tất toán</option><option value="2">Chưa tất toán</option></select></div>
+    <button id="btnSearch" class="primary">Tìm kiếm</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin:0 0 8px;font-size:14px">Lập bảo lãnh mới (Pmt_Guarantee + Pmt_GuaranteeDetail)</h3>
+  <div class="row">
+    <div><label>Số BL (tự sinh nếu trống)</label><input id="cGrtNo"></div>
+    <div><label>Đại lý *</label><input id="cDealer" value="DL001"></div>
+    <div><label>Mã NH</label><input id="cBank" value="VPBANK"></div>
+    <div><label>Số BL NH</label><input id="cBankGrtNo" value="BG-2026-001"></div>
+    <div><label>Loại BL</label><select id="cType"><option value="BL">BL</option><option value="LCTC">LCTC</option><option value="LCUP">LCUP</option><option value="EPLC">EPLC</option></select></div>
+    <div><label>Pháp nhân</label><select id="cFlag"><option value="1">1 - HTC</option><option value="2">2 - HTV/HTCLD</option></select></div>
+    <div><label>Ngày hết hạn</label><input id="cExp" type="date"></div>
+    <div><label>Mã xe *</label><input id="cCarId" placeholder="CAR-GRT-001"></div>
+    <div><label>VIN</label><input id="cVin" placeholder="RLUG8W1DBHW800001"></div>
+    <div><label>Ngày hiệu lực</label><input id="cStart" type="date"></div>
+    <div><label>Giá thực *</label><input id="cPrice" type="number" value="600000000"></div>
+    <div><label>GT bảo lãnh *</label><input id="cVal" type="number" value="480000000"></div>
+    <button id="btnCreate" class="primary">Tạo bảo lãnh</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin:0 0 6px;font-size:14px">Danh sách Bảo lãnh (Master)</h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Số BL</th><th>Đại lý</th><th>NH</th><th>Số BL NH</th><th>Loại</th><th>Pháp nhân</th><th>Ngày mở</th><th>Ngày hết hạn</th><th>NH Giám sát</th><th class="num">Tổng GT BL</th><th class="num">CK thực trả</th><th>TT</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="13" class="muted">Nhấn Tìm kiếm.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" id="dtlCard" style="display:none">
+  <h3 style="margin:0 0 8px;font-size:14px">Chi tiết Bảo lãnh: <span id="dTitle"></span></h3>
+  <div class="row" style="margin-bottom:8px">
+    <div><label>Số BL NH</label><input id="uBankGrtNo"></div>
+    <div><label>Ngày hết hạn</label><input id="uExp" type="date"></div>
+    <div><label>Ngày trả CK ĐL</label><input id="uDiscDate" type="date"></div>
+    <div><label>GT CK thực trả</label><input id="uDiscVal" type="number"></div>
+    <div><label>Ngày nhận BL gốc</label><input id="uRecRoot" type="date"></div>
+    <div><label>Phí phát hành</label><input id="uFee" type="number"></div>
+    <button id="btnUpdateMst" class="primary">Lưu Master</button>
+    <div><label>NH Giám sát</label><input id="uBankMon" placeholder="MBBANK"></div>
+    <button id="btnUpdateMon">Cập nhật NH GS</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Mã xe</th><th>VIN</th><th>Số ĐH</th><th>Ngày HL</th><th>Ngày KT</th><th class="num">Giá thực</th><th class="num">GT BL</th><th class="num">% BL</th><th class="num">ST BL chưa TT</th><th>TT</th></tr></thead>
+      <tbody id="dRows"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let CUR_GRT = null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const M = n => Math.round(+n || 0).toLocaleString("vi-VN");
+F("cStart").value = new Date().toISOString().slice(0, 10);
+F("cExp").value = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+
+async function ensureToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { const t = (await r.text()).trim(); try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; } if (TOKEN) return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"},
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+async function load() {
+  await ensureToken();
+  const qs = new URLSearchParams();
+  if (F("fGrtNo").value.trim()) qs.set("guaranteeNo", F("fGrtNo").value.trim());
+  if (F("fBankGrtNo").value.trim()) qs.set("bankGuaranteeNo", F("fBankGrtNo").value.trim());
+  if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
+  if (F("fBank").value.trim()) qs.set("bankCode", F("fBank").value.trim());
+  if (F("fSo").value.trim()) qs.set("soCode", F("fSo").value.trim());
+  if (F("fCarId").value.trim()) qs.set("carId", F("fCarId").value.trim());
+  if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
+  if (F("fType").value) qs.set("guaranteeType", F("fType").value);
+  if (F("fFlag").value) qs.set("flagisHTC", F("fFlag").value);
+  if (F("fSt").value) qs.set("status", F("fSt").value);
+  if (F("fTatToan").value !== "0") qs.set("tatToan", F("fTatToan").value);
+  const r = await fetch("/api/fin/guarantees?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  const items = d.items || [];
+  F("rows").innerHTML = items.length ? items.map(o => `
+    <tr>
+      <td><b>${esc(o.GuaranteeNo)}</b></td><td>${esc(o.DealerCode)}</td><td>${esc(o.BankCode)}</td><td>${esc(o.BankGuaranteeNo)}</td>
+      <td>${esc(o.GuaranteeType)}</td><td>${o.FlagisHTC === "2" ? "HTV" : "HTC"}</td><td>${esc(o.DateOpen)}</td><td>${esc(o.DateExpired)}</td>
+      <td>${esc(o.BankCodeMonitor)}</td><td class="num">${M(o.TotalAmount)}</td><td class="num">${M(o.DiscountPmtValue)}</td>
+      <td><span class="pill">${esc(o.GuaranteeStatus)}</span></td>
+      <td>
+        <button data-act="open" data-no="${esc(o.GuaranteeNo)}">Chi tiết</button>
+        <button data-act="approve" data-no="${esc(o.GuaranteeNo)}">Duyệt</button>
+        <button class="danger" data-act="reject" data-no="${esc(o.GuaranteeNo)}">Từ chối</button>
+      </td>
+    </tr>`).join("") : '<tr><td colspan="13" class="muted">Không có bảo lãnh.</td></tr>';
+}
+
+async function openDetail(no) {
+  await ensureToken();
+  const r = await fetch("/api/fin/guarantees/" + encodeURIComponent(no), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  CUR_GRT = d.header;
+  F("dtlCard").style.display = "block";
+  F("dTitle").textContent = CUR_GRT.GuaranteeNo + " [" + CUR_GRT.GuaranteeStatus + "]";
+  F("uBankGrtNo").value = CUR_GRT.BankGuaranteeNo || "";
+  F("uExp").value = (CUR_GRT.DateExpired || "").slice(0, 10);
+  F("uDiscDate").value = (CUR_GRT.DiscountPmtDate || "").slice(0, 10);
+  F("uDiscVal").value = CUR_GRT.DiscountPmtValue || 0;
+  F("uRecRoot").value = (CUR_GRT.DateRecieveGrtRoot || "").slice(0, 10);
+  F("uFee").value = CUR_GRT.Fee || 0;
+  F("uBankMon").value = CUR_GRT.BankCodeMonitor || "";
+  F("dRows").innerHTML = (d.details || []).map((x, i) => `
+    <tr>
+      <td>${i + 1}</td><td><b>${esc(x.CarID)}</b></td><td>${esc(x.VIN)}</td><td>${esc(x.SO_Code)}</td>
+      <td>${esc(x.DateStart)}</td><td>${esc(x.DateEnd)}</td><td class="num">${M(x.UnitPriceActual)}</td>
+      <td class="num">${M(x.GrtValue)}</td><td class="num">${(+x.GrtPercent || 0).toFixed(2)}%</td>
+      <td class="num">${M(x.PMPDGuaranteeRemain)}</td><td><span class="pill">${esc(x.GrtDetailStatus)}</span></td>
+    </tr>`).join("");
+}
+
+F("btnCreate").addEventListener("click", async () => {
+  await ensureToken();
+  const val = parseFloat(F("cVal").value || "0");
+  const body = {
+    GuaranteeNo: F("cGrtNo").value.trim() || null, DealerCode: F("cDealer").value.trim(),
+    BankCode: F("cBank").value.trim(), BankGuaranteeNo: F("cBankGrtNo").value.trim(),
+    GuaranteeType: F("cType").value, FlagisHTC: F("cFlag").value, DateExpired: F("cExp").value,
+    TotalAmount: val,
+    Details: [{ CarID: F("cCarId").value.trim(), VIN: F("cVin").value.trim(), DateStart: F("cStart").value, UnitPriceActual: parseFloat(F("cPrice").value || "0"), GrtValue: val }]
+  };
+  const r = await fetch("/api/fin/guarantees", { method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã tạo bảo lãnh " + d.header.GuaranteeNo);
+  load();
+  openDetail(d.header.GuaranteeNo);
+});
+F("btnSearch").addEventListener("click", load);
+F("rows").addEventListener("click", async e => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const no = btn.dataset.no;
+  if (btn.dataset.act === "open") { openDetail(no); return; }
+  await ensureToken();
+  const url = btn.dataset.act === "approve" ? ("/api/fin/guarantees/" + encodeURIComponent(no) + "/approve") : ("/api/fin/guarantees/" + encodeURIComponent(no) + "/reject");
+  const r = await fetch(url, { method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ RemarkReject: "Từ chối bảo lãnh" }) });
+  const d = await r.json();
+  say(r.ok ? ("Thành công (" + btn.dataset.act + "): " + no) : ((d.errorCode || r.status) + ": " + d.error));
+  load();
+});
+F("btnUpdateMst").addEventListener("click", async () => {
+  if (!CUR_GRT) return;
+  await ensureToken();
+  const r = await fetch("/api/fin/guarantees/" + encodeURIComponent(CUR_GRT.GuaranteeNo), {
+    method: "PUT", headers: H({"Content-Type": "application/json"}),
+    body: JSON.stringify({
+      BankGuaranteeNo: F("uBankGrtNo").value.trim(), DateExpired: F("uExp").value,
+      DiscountPmtDate: F("uDiscDate").value, DiscountPmtValue: parseFloat(F("uDiscVal").value || "0"),
+      DateRecieveGrtRoot: F("uRecRoot").value, Fee: parseFloat(F("uFee").value || "0")
+    })
+  });
+  const d = await r.json();
+  say(r.ok ? "Đã lưu thông tin Master bảo lãnh!" : ((d.errorCode || r.status) + ": " + d.error));
+  load();
+});
+F("btnUpdateMon").addEventListener("click", async () => {
+  if (!CUR_GRT) return;
+  await ensureToken();
+  const r = await fetch("/api/fin/guarantees/" + encodeURIComponent(CUR_GRT.GuaranteeNo) + "/bank-monitor", {
+    method: "PUT", headers: H({"Content-Type": "application/json"}),
+    body: JSON.stringify({ BankCodeMonitor: F("uBankMon").value.trim() })
+  });
+  const d = await r.json();
+  say(r.ok ? "Đã cập nhật NH giám sát!" : ((d.errorCode || r.status) + ": " + d.error));
+  load();
+});
+</script>
+</body></html>

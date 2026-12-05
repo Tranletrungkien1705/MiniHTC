@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Ký hiệu hóa đơn HTCLD / HTCVN</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1080px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.danger{color:var(--err);border-color:var(--err)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .pill{font-size:11px;padding:1px 7px;border-radius:14px;border:1px solid var(--line)} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Ký hiệu hóa đơn HTCLD / HTCVN <span class="muted">(port 1:1 FrmInvoiceID_HTCLD.cs — Mst_InvoiceID)</span></h1>
+<p class="muted">Khai báo ký hiệu hóa đơn pháp nhân HTCLD/HTCVN (<code>Mst_InvoiceIDCreate</code>): tự động chuyển các ký hiệu cũ cùng loại về <code>FlagActive = '0'</code> và kích hoạt ký hiệu mới.</p>
+
+<div class="card">
+  <h3 style="margin:0 0 8px;font-size:14px">Thêm mới ký hiệu hóa đơn HTCLD</h3>
+  <div class="row">
+    <div><label>Số hiệu hóa đơn (InvoiceIDCode) *</label><input id="iCode" placeholder="1C26THT"></div>
+    <div><label>Loại ký hiệu</label><select id="iType"><option value="HTCLD">HTCLD</option><option value="HTCVN">HTCVN</option></select></div>
+    <div><label>Ngày hiệu lực (CreatedDate) *</label><input id="iDate" type="date"></div>
+    <button id="btnAdd" class="primary">Thêm mới</button>
+    <button id="btnReload">Tải lại</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><label>Lọc mã ký hiệu</label><input id="fCode"></div>
+    <div><label>Trạng thái hoạt động</label><select id="fActive"><option value="">Tất cả</option><option value="1">1 - Đang dùng</option><option value="0">0 - Hết hiệu lực</option></select></div>
+    <button id="btnSearch" class="primary">Tìm kiếm</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Số hiệu HĐ (InvoiceIDCode)</th><th>Loại (InvoiceIDType)</th><th>Ngày hiệu lực</th><th>Người tạo</th><th>Hoạt động</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="muted">Nhấn Tải lại / Tìm kiếm.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+F("iDate").value = new Date().toISOString().slice(0, 10);
+
+async function ensureToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { const t = (await r.text()).trim(); try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; } if (TOKEN) return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"},
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+async function load() {
+  await ensureToken();
+  const qs = new URLSearchParams();
+  if (F("fCode").value.trim()) qs.set("invoiceIDCode", F("fCode").value.trim());
+  if (F("fActive").value) qs.set("flagActive", F("fActive").value);
+  const r = await fetch("/api/fin/invoice-id/htcld?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  const items = d.items || [];
+  F("rows").innerHTML = items.length ? items.map((o, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td><b>${esc(o.InvoiceIDCode)}</b></td>
+      <td>${esc(o.InvoiceIDType)}</td>
+      <td>${esc(o.CreatedDate)}</td>
+      <td>${esc(o.CreatedBy)}</td>
+      <td><span class="pill">${o.FlagActive === "1" ? "1 - Đang dùng" : "0 - Ngưng"}</span></td>
+      <td>
+        <button data-act="toggle" data-code="${esc(o.InvoiceIDCode)}" data-fa="${o.FlagActive === "1" ? "0" : "1"}">${o.FlagActive === "1" ? "Ngưng dùng" : "Kích hoạt"}</button>
+        <button class="danger" data-act="del" data-code="${esc(o.InvoiceIDCode)}">Xóa</button>
+      </td>
+    </tr>`).join("") : '<tr><td colspan="7" class="muted">Chưa có ký hiệu hóa đơn HTCLD.</td></tr>';
+}
+
+F("btnAdd").addEventListener("click", async () => {
+  await ensureToken();
+  const body = { InvoiceIDCode: F("iCode").value.trim(), InvoiceIDType: F("iType").value, CreatedDate: F("iDate").value };
+  const r = await fetch("/api/fin/invoice-id/htcld", { method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã thêm mới thành công ký hiệu " + d.InvoiceIDCode);
+  F("iCode").value = "";
+  load();
+});
+F("btnReload").addEventListener("click", load);
+F("btnSearch").addEventListener("click", load);
+F("rows").addEventListener("click", async e => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  await ensureToken();
+  const code = btn.dataset.code;
+  if (btn.dataset.act === "toggle") {
+    const r = await fetch("/api/fin/invoice-id/htcld/" + encodeURIComponent(code), {
+      method: "PUT", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ FlagActive: btn.dataset.fa })
+    });
+    const d = await r.json();
+    say(r.ok ? ("Đã cập nhật trạng thái " + code) : ((d.errorCode || r.status) + ": " + d.error));
+    load();
+  } else if (btn.dataset.act === "del") {
+    const r = await fetch("/api/fin/invoice-id/htcld/" + encodeURIComponent(code), { method: "DELETE", headers: H() });
+    const d = await r.json();
+    say(r.ok ? ("Đã xóa ký hiệu " + code) : ((d.errorCode || r.status) + ": " + d.error));
+    load();
+  }
+});
+</script>
+</body></html>
