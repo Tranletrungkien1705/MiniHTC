@@ -5235,6 +5235,11 @@ public static class Seeder
                 "ALTER TABLE public.\"MstMaintainTaskItems\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
                 "ALTER TABLE public.\"MstMaintainTaskItems\" ADD COLUMN IF NOT EXISTS \"CreatedAt\" timestamp NOT NULL DEFAULT now()",
                 "ALTER TABLE public.\"MstMaintainTaskItems\" ADD COLUMN IF NOT EXISTS \"UpdatedAt\" timestamp NOT NULL DEFAULT now()",
+                // Wave 6 §12: Departments (Mst_Department) bổ sung DepartmentDesc + audit
+                "ALTER TABLE public.\"Departments\" ADD COLUMN IF NOT EXISTS \"DepartmentDesc\" text NULL",
+                "ALTER TABLE public.\"Departments\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL",
+                "ALTER TABLE public.\"Departments\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
+                "ALTER TABLE public.\"Departments\" ADD COLUMN IF NOT EXISTS \"UpdatedAt\" timestamp NOT NULL DEFAULT now()",
             }) try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
         if (db.Database.IsSqlite())
             foreach (var sql in new[]
@@ -5245,6 +5250,11 @@ public static class Seeder
                 "ALTER TABLE \"SalesManTypeCertificates\" ADD COLUMN \"FlagActive\" TEXT NOT NULL DEFAULT '1'",
                 "ALTER TABLE \"SalesManTypeCertificates\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
                 "ALTER TABLE \"SalesManTypeCertificates\" ADD COLUMN \"LogLUBy\" TEXT NULL",
+                // Wave 6 §12: Departments (Mst_Department)
+                "ALTER TABLE \"Departments\" ADD COLUMN \"DepartmentDesc\" TEXT NULL",
+                "ALTER TABLE \"Departments\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
+                "ALTER TABLE \"Departments\" ADD COLUMN \"LogLUBy\" TEXT NULL",
+                "ALTER TABLE \"Departments\" ADD COLUMN \"UpdatedAt\" TEXT NOT NULL DEFAULT ''",
             }) try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
         if (!await db.Orgs.AnyAsync(o => o.Id == TenantContext.DefaultOrgId))
             db.Orgs.Add(new Org { Id = TenantContext.DefaultOrgId, Name = "HTC", ApiKey = "demo-htc" });

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Công cụ đăng ký cấu hình Client (FrmRegTool)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1020px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:0 0 8px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  .field{margin-bottom:10px} label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button,select,textarea{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  input,select,textarea{width:100%}
+  textarea{min-height:92px;font-family:monospace;font-size:12.5px}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Công cụ đăng ký cấu hình Client (.reg) <span class="muted">(port 1:1 FrmRegTool.cs — TERP.RegTool / SysConfig)</span></h1>
+<p class="muted">Sinh chuỗi mã hóa <code>HTCConfig</code> và tệp Windows Registry (<code>.reg</code>) cho 4 client: <code>SalesMng</code>, <code>Bank</code>, <code>Ins</code>, <code>Transp</code>, đồng thời lưu cấu hình URL vào <code>Configs</code>.</p>
+
+<div class="card">
+  <h2>Sinh cấu hình &amp; tệp .reg</h2>
+  <div class="bar">
+    <div style="min-width:190px"><label for="selClient">Loại Client *</label>
+      <select id="selClient">
+        <option value="SalesMng">HTC Sales (ERP.SalesMng)</option>
+        <option value="Bank">HTC Bank (ERP.Bank)</option>
+        <option value="Ins">HTC Ins (ERP.Ins)</option>
+        <option value="Transp">HTC Transp (ERP.Transp)</option>
+      </select>
+    </div>
+    <div style="flex:1;min-width:280px"><label for="txtWsUrl">WebService URL *</label><input id="txtWsUrl" value="http://127.0.0.1:8199/WSHTC.asmx"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px;cursor:pointer"><input type="checkbox" id="chkSave" checked> Lưu URL vào Configs</label>
+    <button id="btnGen" class="primary" type="button">Mã hóa &amp; Sinh .reg</button>
+    <button id="btnDownload" class="ok" type="button">Tải file .reg</button>
+  </div>
+  <div id="msg"></div>
+  <div class="field" style="margin-top:10px"><label for="txtPlain">Chuỗi đầu vào (ContentToEncrypt)</label><input id="txtPlain" readonly></div>
+  <div class="field"><label for="txtEnc">Chuỗi đã mã hóa (HTCConfig)</label><input id="txtEnc" readonly></div>
+  <div class="field"><label for="txtReg">Nội dung file .reg</label><textarea id="txtReg" readonly></textarea></div>
+</div>
+
+<div class="card">
+  <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+    <h2 style="margin:0">Cấu hình URL đã lưu trong DB (SysConfig)</h2>
+    <button id="btnReload" type="button">Tải lại</button>
+  </div>
+  <table>
+    <thead><tr><th>ConfigKey</th><th>WebService URL</th><th>Mô tả</th><th>Cập nhật</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="4" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else n[k]=v;
+  }
+  for(const k of kids){
+    if(k==null) continue;
+    n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k);
+  }
+  return n;
+}
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+async function loadConfigs(){
+  await getToken();
+  const r=await fetch("/api/ops/w6/reg-tool/configs",{headers:H()});
+  const d=await r.json();
+  if(!r.ok) return;
+  const items=d.items||[];
+  if(!items.length){
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:4,class:"muted"},"Chưa có cấu hình URL nào.")));
+    return;
+  }
+  F("rows").replaceChildren(...items.map(c=>el("tr",null,
+    el("td",null,el("code",null,esc(c.configKey))),
+    el("td",null,c.configValue||""),
+    el("td",null,c.description||""),
+    el("td",null,c.updatedAt?String(c.updatedAt).slice(0,19).replace("T"," "):"—")
+  )));
+}
+
+async function generateReg(){
+  await getToken();
+  const body={clientType:F("selClient").value,wsUrl:F("txtWsUrl").value.trim(),saveToConfig:F("chkSave").checked};
+  const r=await fetch("/api/ops/w6/reg-tool/generate",{method:"POST",headers:H(),body:JSON.stringify(body)});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  F("txtPlain").value=d.contentToEncrypt||"";
+  F("txtEnc").value=d.encrypted||"";
+  F("txtReg").value=d.regContent||"";
+  msg("Đã sinh cấu hình "+d.regPath+(d.savedKey?(" (đã lưu "+d.savedKey+")"):"")+".");
+  await loadConfigs();
+}
+
+function downloadReg(){
+  const txt=F("txtReg").value;
+  if(!txt){ msg("Chưa có nội dung mã hóa"); return; }
+  const blob=new Blob([txt],{type:"text/plain;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download="HTCConfig_"+F("selClient").value+".reg";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+F("btnGen").addEventListener("click",generateReg);
+F("btnDownload").addEventListener("click",downloadReg);
+F("btnReload").addEventListener("click",loadConfigs);
+loadConfigs();
+</script>
+</body></html>

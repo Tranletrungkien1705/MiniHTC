@@ -1786,6 +1786,8 @@ public static class OperationsEndpoints
 
         // Wave 5: đăng ký 8 màn hình 2010.HTC tách riêng (0 dòng sửa thêm trong Program.cs)
         app.MapOperationsWave5Endpoints();
+        // Wave 6: đăng ký 12 màn hình Operations/Admin/System/Utility tách riêng (0 dòng sửa thêm trong Program.cs)
+        app.MapOperationsWave6Endpoints();
 
         return app;
     }

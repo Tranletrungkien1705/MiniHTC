@@ -142,9 +142,9 @@ async function loadList(){
     <td>${esc(x.effDateStart?String(x.effDateStart).slice(0,10):"—")}</td>
     <td>${esc(x.effDateEnd?String(x.effDateEnd).slice(0,10):"—")}</td>
     <td>${esc(x.createBy||"—")}</td>
-    <td>${(x.details||[]).map(t=>`${esc(t.dcpType)}(${t.valPmtDepositPercentFrom}-${t.valPmtDepositPercentTo}%,BL=${t.flagIsExistGuarantee})`).join("; ")}</td>
+    <td>${(x.details||[]).map(t=>`${esc(t.dcpType)}(${t.valPmtDepositPercentFrom}-${t.valPmtDepositPercentTo}%,BL=${esc(t.flagIsExistGuarantee)})`).join("; ")}</td>
     <td><span class="pill st-${esc(x.flagActive)}">${x.flagActive==="1"?"Hiệu lực":"Ngưng"}</span></td>
-    <td><button class="sm btnToggle" data-code="${esc(x.cfgATMVIpCode)}" data-next="${x.flagActive==="1"?"0":"1"}">${x.flagActive==="1"?"Ngưng":"Bật"}</button></td>
+    <td>${x.flagActive==="1"?`<button class="sm btnToggle" data-code="${esc(x.cfgATMVIpCode)}" data-next="0">Ngưng</button>`:'<span class="muted">Đã ngưng</span>'}</td>
   </tr>`).join("");
 }
 

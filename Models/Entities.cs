@@ -12536,8 +12536,12 @@ public sealed class Department
     public Guid OrgId { get; set; }
     public string DepartmentCode { get; set; } = "";
     public string? DepartmentName { get; set; }
+    public string? DepartmentDesc { get; set; }
     public string FlagActive { get; set; } = "1";
     public string? Remark { get; set; }
+    public DateTime? LogLUDateTime { get; set; }
+    public string? LogLUBy { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.Now;
 }
 
 

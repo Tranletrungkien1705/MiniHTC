@@ -635,6 +635,18 @@ public static class OperationsWave5Endpoints
             var now = DateTime.Now;
             int saved = 0, deleted = 0;
 
+            // Chặn trùng khóa (ModelCode, ColorCode) trong cùng batch trước khi ghi DB
+            var batchKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var r in rows)
+            {
+                var bMc = (r.ModelCode ?? "").Trim().ToUpperInvariant();
+                var bCc = (r.ColorCode ?? "").Trim().ToUpperInvariant();
+                if (bMc.Length == 0 || bCc.Length == 0)
+                    return Results.BadRequest(new { error = "Mst_CarColor_Save", message = "ModelCode và ColorCode bắt buộc!" });
+                if (!batchKeys.Add(bMc + "|#|" + bCc))
+                    return Results.BadRequest(new { error = "Mst_CarColor_Save", modelCode = bMc, colorCode = bCc, message = $"Trùng cặp ({bMc}, {bCc}) trong cùng lô!" });
+            }
+
             foreach (var r in rows)
             {
                 var isDel = string.Equals((r.FlagIsDelete ?? "0").Trim(), "1", StringComparison.Ordinal);
@@ -1085,45 +1097,56 @@ public static class OperationsWave5Endpoints
                 : dto.CfgATMVIpCode.Trim().ToUpperInvariant();
 
             var dateMax = new DateTime(9999, 12, 31);
-            foreach (var mc in modelList)
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
             {
-                db.ConfigMapVinCarCarInputs.Add(new ConfigMapVinCarCarInput
+                foreach (var mc in modelList)
                 {
-                    OrgId = t.OrgId,
-                    CfgATMVIpCode = cfgCode,
-                    ModelCode = mc,
-                    EffDateStart = effStart,
-                    EffDateEnd = dateMax,
-                    CreateDTime = sys,
-                    CreateBy = who,
-                    FlagActive = "1",
-                    LogLUDateTime = sys,
-                    LogLUBy = who
-                });
-
-                foreach (var d in activeDetails)
-                {
-                    db.ConfigMapVinCarCarInputDtls.Add(new ConfigMapVinCarCarInputDtl
+                    db.ConfigMapVinCarCarInputs.Add(new ConfigMapVinCarCarInput
                     {
                         OrgId = t.OrgId,
                         CfgATMVIpCode = cfgCode,
                         ModelCode = mc,
-                        DCPType = (d.DCPType ?? "").Trim().ToUpperInvariant(),
-                        ValPmtDepositPercentFrom = d.ValPmtDepositPercentFrom ?? 0m,
-                        ValPmtDepositPercentTo = d.ValPmtDepositPercentTo ?? 0m,
-                        FlagIsExistGuarantee = (d.FlagIsExistGuarantee ?? "0").Trim(),
+                        EffDateStart = effStart,
+                        EffDateEnd = dateMax,
+                        CreateDTime = sys,
+                        CreateBy = who,
                         FlagActive = "1",
                         LogLUDateTime = sys,
                         LogLUBy = who
                     });
+
+                    foreach (var d in activeDetails)
+                    {
+                        db.ConfigMapVinCarCarInputDtls.Add(new ConfigMapVinCarCarInputDtl
+                        {
+                            OrgId = t.OrgId,
+                            CfgATMVIpCode = cfgCode,
+                            ModelCode = mc,
+                            DCPType = (d.DCPType ?? "").Trim().ToUpperInvariant(),
+                            ValPmtDepositPercentFrom = d.ValPmtDepositPercentFrom ?? 0m,
+                            ValPmtDepositPercentTo = d.ValPmtDepositPercentTo ?? 0m,
+                            FlagIsExistGuarantee = (d.FlagIsExistGuarantee ?? "0").Trim(),
+                            FlagActive = "1",
+                            LogLUDateTime = sys,
+                            LogLUBy = who
+                        });
+                    }
                 }
+
+                await db.SaveChangesAsync();
+
+                foreach (var mc in modelList)
+                    await RebuildCarCarInputEffChainAsync(db, t.OrgId, mc, sys.Date);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
             }
-
-            await db.SaveChangesAsync();
-
-            foreach (var mc in modelList)
-                await RebuildCarCarInputEffChainAsync(db, t.OrgId, mc, sys.Date);
-            await db.SaveChangesAsync();
+            catch
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                throw;
+            }
 
             return Results.Ok(new
             {
@@ -1135,7 +1158,7 @@ public static class OperationsWave5Endpoints
             });
         }).RequireAuthorization();
 
-        // Partial PUT anti-wipe cho Config_MapVINCarCarInput (tắt/bật hiệu lực hoặc chỉnh EffDateEnd)
+        // Partial PUT anti-wipe cho Config_MapVINCarCarInput (chỉ cho phép ngưng hiệu lực từ '1' -> '0', cấm bật lại hoặc sửa dòng đã tắt)
         app.MapPut("/api/ops/w5/mapvin-carcarinput/{cfgCode}", async (
             string cfgCode, W5ConfigMapVinCarCarInputPatchDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
@@ -1150,29 +1173,45 @@ public static class OperationsWave5Endpoints
             if (rows.Count == 0)
                 return Results.NotFound(new { error = "Config_MapVINCarCarInput_CheckDB_CfgATMVIpCodeNotFound", cfgATMVIpCode = code });
 
+            // Guard nguồn DMS40/zTemp.0.20.MapVIN.cs:75505-75516 & FrmMngConfig_MapVINCarCarInput.cs:207-215:
+            // cấm sửa dòng đã tắt (FlagActive='0') và cấm bật lại FlagActive='1'.
+            if (rows.Any(r => !string.Equals((r.FlagActive ?? "").Trim(), "1", StringComparison.Ordinal)))
+                return Results.BadRequest(new { error = "Config_MapVINCarCarInput_Update_InvalidValue", cfgATMVIpCode = code, message = "Không được phép sửa cấu hình đã ngưng kích hoạt (FlagActive='0')!" });
+
             if (dto.FlagActive is not null)
             {
                 var fl = dto.FlagActive.Trim();
-                if (fl != "0" && fl != "1")
-                    return Results.BadRequest(new { error = "Config_MapVINCarCarInput_Update_InvalidValue", flagActive = fl });
+                if (fl != "0")
+                    return Results.BadRequest(new { error = "Config_MapVINCarCarInput_Update_InvalidValue", flagActive = fl, message = "Chỉ cho phép ngưng kích hoạt (FlagActive='0'), không cho phép bật lại!" });
             }
 
             var who = Actor(user);
             var now = DateTime.Now;
-            foreach (var h in rows)
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
             {
-                if (dto.FlagActive is not null) h.FlagActive = dto.FlagActive.Trim();
-                if (dto.EffDateEnd.HasValue) h.EffDateEnd = dto.EffDateEnd.Value.Date;
-                h.LogLUDateTime = now;
-                h.LogLUBy = who;
-            }
-            await db.SaveChangesAsync();
-
-            if (dto.FlagActive is not null)
-            {
-                foreach (var mc in rows.Select(r => r.ModelCode).Distinct())
-                    await RebuildCarCarInputEffChainAsync(db, t.OrgId, mc, now.Date);
+                foreach (var h in rows)
+                {
+                    if (dto.FlagActive is not null) h.FlagActive = dto.FlagActive.Trim();
+                    if (dto.EffDateEnd.HasValue) h.EffDateEnd = dto.EffDateEnd.Value.Date;
+                    h.LogLUDateTime = now;
+                    h.LogLUBy = who;
+                }
                 await db.SaveChangesAsync();
+
+                if (dto.FlagActive is not null)
+                {
+                    foreach (var mc in rows.Select(r => r.ModelCode).Distinct())
+                        await RebuildCarCarInputEffChainAsync(db, t.OrgId, mc, now.Date);
+                    await db.SaveChangesAsync();
+                }
+                await tx.CommitAsync();
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                throw;
             }
 
             return Results.Ok(new
@@ -1305,15 +1344,16 @@ public static class OperationsWave5Endpoints
                 upserted++;
             }
 
-            // Pha 2: Delete
+            // Pha 2: Delete (bắt buộc khóa kép ProvinceCode + DistrictCode)
             foreach (var r in deleteRows)
             {
                 var pc = (r.ProvinceCode ?? "").Trim().ToUpperInvariant();
                 var dc = (r.DistrictCode ?? "").Trim().ToUpperInvariant();
-                if (dc.Length == 0) continue;
+                if (pc.Length == 0 || dc.Length == 0)
+                    return Results.BadRequest(new { error = "CommonSaveMasterData_SpecialRecheck", message = "ProvinceCode và DistrictCode bắt buộc khi xóa!" });
 
                 var existing = await db.MstDistricts.FirstOrDefaultAsync(x =>
-                    x.OrgId == t.OrgId && (pc.Length == 0 || x.ProvinceCode.ToUpper() == pc) && x.DistrictCode.ToUpper() == dc);
+                    x.OrgId == t.OrgId && x.ProvinceCode.ToUpper() == pc && x.DistrictCode.ToUpper() == dc);
                 if (existing is not null)
                 {
                     db.MstDistricts.Remove(existing);
@@ -1687,15 +1727,15 @@ public static class OperationsWave5Endpoints
             if (dto.TestUrl is not null)
             {
                 var u = dto.TestUrl.Trim();
-                if (!Uri.TryCreate(u, UriKind.Absolute, out _))
-                    return Results.BadRequest(new { error = "GPS_DlvMinutesAddress_UpdateAuto_FromVeloca", message = "TestUrl không hợp lệ!" });
+                if (!Uri.TryCreate(u, UriKind.Absolute, out var testUri) || (testUri.Scheme != Uri.UriSchemeHttp && testUri.Scheme != Uri.UriSchemeHttps))
+                    return Results.BadRequest(new { error = "GPS_DlvMinutesAddress_UpdateAuto_FromVeloca", message = "TestUrl không hợp lệ (chỉ nhận http/https)!" });
                 await UpsertSysConfigAsync(db, t.OrgId, "VelocaPortalTestUrl", u, "URL Veloca môi trường Test");
             }
             if (dto.ProdUrl is not null)
             {
                 var u = dto.ProdUrl.Trim();
-                if (!Uri.TryCreate(u, UriKind.Absolute, out _))
-                    return Results.BadRequest(new { error = "GPS_DlvMinutesAddress_UpdateAuto_FromVeloca", message = "ProdUrl không hợp lệ!" });
+                if (!Uri.TryCreate(u, UriKind.Absolute, out var prodUri) || (prodUri.Scheme != Uri.UriSchemeHttp && prodUri.Scheme != Uri.UriSchemeHttps))
+                    return Results.BadRequest(new { error = "GPS_DlvMinutesAddress_UpdateAuto_FromVeloca", message = "ProdUrl không hợp lệ (chỉ nhận http/https)!" });
                 await UpsertSysConfigAsync(db, t.OrgId, "VelocaPortalProdUrl", u, "URL Veloca môi trường Production");
             }
 

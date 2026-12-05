@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Đăng nhập Bảo hiểm (FrmInsLogin)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:960px;margin:28px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:0 0 8px} .muted{opacity:.65;font-size:13px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .card{border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
+  .field{margin-bottom:10px} label{font-size:12px;opacity:.75;display:block;margin-bottom:3px}
+  input,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  input{width:100%}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:10.5px;text-transform:uppercase}
+  .ok-txt{color:var(--ok);font-weight:500} .bad-txt{color:var(--bad);font-weight:500}
+  pre{margin:0;white-space:pre-wrap;font-size:12px;opacity:.85}
+</style></head>
+<body>
+<h1>Đăng nhập cổng Bảo hiểm <span class="muted">(port 1:1 FrmInsLogin.cs — Sys_User / Mst_InsuranceCompany / Sys_SessionHist)</span></h1>
+<p class="muted">Xác thực tài khoản hãng bảo hiểm (<code>Sys_User_LoginInsurance</code>): kiểm tra <code>FlagActive='1'</code>, SHA-256 mật khẩu, hãng bảo hiểm hoạt động trong <code>Mst_InsuranceCompany</code>.</p>
+
+<div class="grid">
+  <div class="card">
+    <h2>Đăng nhập (InsClient)</h2>
+    <div class="field"><label for="txtUsername">Tên đăng nhập *</label><input id="txtUsername" placeholder="ins_user01" autocomplete="username"></div>
+    <div class="field"><label for="txtPwd">Mật khẩu *</label><input id="txtPwd" type="password" autocomplete="current-password"></div>
+    <div class="bar">
+      <button id="btnLogin" class="primary" type="button">Đăng nhập</button>
+      <button id="btnCancel" type="button">Xóa nhập</button>
+    </div>
+    <div id="loginMsg" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <h2>Kết quả phiên Bảo hiểm</h2>
+    <pre id="sessionOut">Chưa đăng nhập.</pre>
+  </div>
+</div>
+
+<div class="card">
+  <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+    <h2 style="margin:0">Phiên đăng nhập InsClient gần đây (Sys_SessionHist)</h2>
+    <button id="btnReload" type="button">Tải lại phiên</button>
+  </div>
+  <table>
+    <thead><tr><th>SessionId</th><th>UserCode</th><th>Dịch vụ</th><th>Thời gian</th><th>Hãng bảo hiểm</th></tr></thead>
+    <tbody id="sessRows"><tr><td colspan="5" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else n[k]=v;
+  }
+  for(const k of kids){
+    if(k==null) continue;
+    n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k);
+  }
+  return n;
+}
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+
+async function doLogin(){
+  await getToken();
+  const r=await fetch("/api/ops/w6/ins-auth/login",{
+    method:"POST",headers:H(),
+    body:JSON.stringify({userCode:F("txtUsername").value.trim(),password:F("txtPwd").value})
+  });
+  const d=await r.json();
+  if(!r.ok){
+    F("loginMsg").className="bad-txt";
+    F("loginMsg").textContent="Đăng nhập thất bại ("+(d.error||r.status)+")";
+    F("sessionOut").textContent=JSON.stringify(d,null,2);
+    return;
+  }
+  F("loginMsg").className="ok-txt";
+  F("loginMsg").textContent=d.diagnostic?d.message:("Đăng nhập thành công: HTC - "+d.username);
+  F("sessionOut").textContent=JSON.stringify(d,null,2);
+  await loadSessions();
+}
+
+async function loadSessions(){
+  await getToken();
+  const r=await fetch("/api/ops/w6/ins-auth/sessions",{headers:H()});
+  const d=await r.json();
+  if(!r.ok) return;
+  const items=d.items||[];
+  if(!items.length){
+    F("sessRows").replaceChildren(el("tr",null,el("td",{colSpan:5,class:"muted"},"Chưa có phiên nào.")));
+    return;
+  }
+  F("sessRows").replaceChildren(...items.map(s=>el("tr",null,
+    el("td",null,el("code",null,esc(s.sessionId))),
+    el("td",null,el("b",null,esc(s.userCode))),
+    el("td",null,s.serviceCode||"—"),
+    el("td",null,s.dateTimeLogin?String(s.dateTimeLogin).slice(0,19).replace("T"," "):"—"),
+    el("td",null,s.infoInternal||"")
+  )));
+}
+
+F("btnLogin").addEventListener("click",doLogin);
+F("btnCancel").addEventListener("click",()=>{ F("txtUsername").value=""; F("txtPwd").value=""; F("loginMsg").textContent=""; F("sessionOut").textContent="Chưa đăng nhập."; });
+F("btnReload").addEventListener("click",loadSessions);
+F("txtPwd").addEventListener("keydown",e=>{ if(e.key==="Enter") doLogin(); });
+loadSessions();
+</script>
+</body></html>
