@@ -33,8 +33,8 @@
 </div>
 <div style="overflow-x:auto">
 <table>
-  <thead><tr><th>STT</th><th>Model</th><th>Tên Model</th><th>Spec</th><th>Mô tả Spec</th><th>Actual Spec</th><th class="num">Tổng</th><th class="num">PBDK</th><th class="num">Tồn</th><th class="num">PB 0-14</th><th class="num">PB 15-30</th><th class="num">PB 31-90</th><th class="num">PB 91-180</th><th class="num">PB 181-360</th><th class="num">PB &gt;360</th><th class="num">Tồn 0-14</th><th class="num">Tồn 15-30</th><th class="num">Tồn 31-90</th><th class="num">Tồn 91-180</th><th class="num">Tồn 181-360</th><th class="num">Tồn &gt;360</th></tr></thead>
-  <tbody id="rows"><tr><td colspan="21" class="muted">Đang tải…</td></tr></tbody>
+  <thead><tr><th>STT</th><th>Model</th><th>Tên Model</th><th>Spec</th><th>Mô tả Spec</th><th>Actual Spec</th><th class="num">Tổng</th><th class="num">PBDK</th><th class="num">LXX chưa XK</th><th class="num">Map chưa LXX</th><th class="num">Chưa Map</th><th class="num">LXX 0-14</th><th class="num">LXX 15-30</th><th class="num">LXX 31-90</th><th class="num">LXX 91-180</th><th class="num">LXX 181-360</th><th class="num">LXX &gt;360</th><th class="num">Map 0-14</th><th class="num">Map 15-30</th><th class="num">Map 31-90</th><th class="num">Map 91-180</th><th class="num">Map 181-360</th><th class="num">Map &gt;360</th><th class="num">ChưaMap 0-14</th><th class="num">ChưaMap 15-30</th><th class="num">ChưaMap 31-90</th><th class="num">ChưaMap 91-180</th><th class="num">ChưaMap 181-360</th><th class="num">ChưaMap &gt;360</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="29" class="muted">Đang tải…</td></tr></tbody>
 </table>
 </div>
 <div class="bar" style="justify-content:space-between;margin-top:10px">
@@ -100,20 +100,28 @@ async function load(page){
     <td>${esc(x.ac_SpecDescription||x.actualSpec)}</td>
     <td class="num"><b>${Number(x.totalAll||0)}</b></td>
     <td class="num">${Number(x.totalPbdk||0)}</td>
-    <td class="num">${Number(x.totalTon||0)}</td>
-    <td class="num">${Number(x.pbdk_0_14||0)}</td>
-    <td class="num">${Number(x.pbdk_15_30||0)}</td>
-    <td class="num">${Number(x.pbdk_31_90||0)}</td>
-    <td class="num">${Number(x.pbdk_91_180||0)}</td>
-    <td class="num">${Number(x.pbdk_181_360||0)}</td>
-    <td class="num">${Number(x.pbdk_361||0)}</td>
-    <td class="num">${Number(x.ton_0_14||0)}</td>
-    <td class="num">${Number(x.ton_15_30||0)}</td>
-    <td class="num">${Number(x.ton_31_90||0)}</td>
-    <td class="num">${Number(x.ton_91_180||0)}</td>
-    <td class="num">${Number(x.ton_181_360||0)}</td>
-    <td class="num">${Number(x.ton_361||0)}</td>
-  </tr>`).join("")||'<tr><td colspan="21" class="muted">Không có dữ liệu tồn kho.</td></tr>';
+    <td class="num">${Number(x.totalLXXNotXKho||0)}</td>
+    <td class="num">${Number(x.totalMapVinNotLXX||0)}</td>
+    <td class="num">${Number(x.totalNotMapVin||0)}</td>
+    <td class="num">${Number(x.lxx_0_14||0)}</td>
+    <td class="num">${Number(x.lxx_15_30||0)}</td>
+    <td class="num">${Number(x.lxx_31_90||0)}</td>
+    <td class="num">${Number(x.lxx_91_180||0)}</td>
+    <td class="num">${Number(x.lxx_181_360||0)}</td>
+    <td class="num">${Number(x.lxx_361||0)}</td>
+    <td class="num">${Number(x.map_0_14||0)}</td>
+    <td class="num">${Number(x.map_15_30||0)}</td>
+    <td class="num">${Number(x.map_31_90||0)}</td>
+    <td class="num">${Number(x.map_91_180||0)}</td>
+    <td class="num">${Number(x.map_181_360||0)}</td>
+    <td class="num">${Number(x.map_361||0)}</td>
+    <td class="num">${Number(x.notMap_0_14||0)}</td>
+    <td class="num">${Number(x.notMap_15_30||0)}</td>
+    <td class="num">${Number(x.notMap_31_90||0)}</td>
+    <td class="num">${Number(x.notMap_91_180||0)}</td>
+    <td class="num">${Number(x.notMap_181_360||0)}</td>
+    <td class="num">${Number(x.notMap_361||0)}</td>
+  </tr>`).join("")||'<tr><td colspan="29" class="muted">Không có dữ liệu tồn kho.</td></tr>';
   const maxPg=Math.max(1,Math.ceil(TOTAL/PAGE_SIZE));
   F("pgInfo").textContent=`Trang ${PAGE}/${maxPg} — Tổng ${TOTAL} dòng`;
   say(`Đã tải ${ITEMS.length} dòng.`,true);
@@ -121,7 +129,7 @@ async function load(page){
 
 F("btnCsv").addEventListener("click",()=>{
   if(!ITEMS.length){ say("Không có dữ liệu để xuất.",false); return; }
-  const cols=["cvModelCode","cvModelName","cvSpecCode","cvSpecDescription","actualSpec","totalAll","totalPbdk","totalTon","pbdk_0_14","pbdk_15_30","pbdk_31_90","pbdk_91_180","pbdk_181_360","pbdk_361","ton_0_14","ton_15_30","ton_31_90","ton_91_180","ton_181_360","ton_361"];
+  const cols=["cvModelCode","cvModelName","cvSpecCode","cvSpecDescription","actualSpec","totalAll","totalPbdk","totalLXXNotXKho","totalMapVinNotLXX","totalNotMapVin","lxx_0_14","lxx_15_30","lxx_31_90","lxx_91_180","lxx_181_360","lxx_361","map_0_14","map_15_30","map_31_90","map_91_180","map_181_360","map_361","notMap_0_14","notMap_15_30","notMap_31_90","notMap_91_180","notMap_181_360","notMap_361"];
   const csv=[cols.join(",")].concat(ITEMS.map(r=>cols.map(c=>`"${String(r[c]??"").replace(/"/g,'""')}"`).join(","))).join("\n");
   const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="bao_cao_ton_kho.csv"; a.click();

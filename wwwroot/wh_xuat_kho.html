@@ -25,8 +25,12 @@
     <div><label>Model</label><input id="fModel" placeholder="ModelCode" style="width:110px"></div>
     <div><label>Xuất kho từ</label><input id="fDlvFrom" type="date"></div>
     <div><label>Xuất kho đến</label><input id="fDlvTo" type="date"></div>
+    <div><label>XNĐH C1 từ</label><input id="fOsodFrom" type="date"></div>
+    <div><label>XNĐH C1 đến</label><input id="fOsodTo" type="date"></div>
     <div><label>XNĐH C2 từ</label><input id="fApprFrom" type="date"></div>
     <div><label>XNĐH C2 đến</label><input id="fApprTo" type="date"></div>
+    <div><label>Lập LXX từ</label><input id="fCdoFrom" type="date"></div>
+    <div><label>Lập LXX đến</label><input id="fCdoTo" type="date"></div>
     <label style="display:flex;align-items:center;gap:6px;margin:0 6px 4px 0"><input id="fWh" type="checkbox"> DataWH</label>
     <button id="btnQuery" class="primary" type="button">Lấy dữ liệu</button>
     <button id="btnCsv" type="button">Xuất CSV</button>
@@ -82,8 +86,12 @@ async function load(page){
   if(F("fModel").value.trim()) q.set("modelCode",F("fModel").value.trim());
   if(F("fDlvFrom").value) q.set("dlvOutDateFrom",F("fDlvFrom").value);
   if(F("fDlvTo").value) q.set("dlvOutDateTo",F("fDlvTo").value);
+  if(F("fOsodFrom").value) q.set("apprDateFrom",F("fOsodFrom").value);
+  if(F("fOsodTo").value) q.set("apprDateTo",F("fOsodTo").value);
   if(F("fApprFrom").value) q.set("apprDate2From",F("fApprFrom").value);
   if(F("fApprTo").value) q.set("apprDate2To",F("fApprTo").value);
+  if(F("fCdoFrom").value) q.set("cdoCreatedDateFrom",F("fCdoFrom").value);
+  if(F("fCdoTo").value) q.set("cdoCreatedDateTo",F("fCdoTo").value);
   if(F("fWh").checked) q.set("dataWH","true");
   const r=await fetch("/api/wh/reports/xuat-kho?"+q.toString(),{headers:H()});
   const d=await r.json();

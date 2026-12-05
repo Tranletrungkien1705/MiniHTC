@@ -33,8 +33,8 @@
 </div>
 <div style="overflow-x:auto">
 <table>
-  <thead><tr><th>STT</th><th>VIN</th><th>Kho hiện tại</th><th>Model</th><th>Spec</th><th>Actual Spec</th><th>Màu</th><th>Tuổi</th><th>Năm SX</th><th>Loại thùng</th><th>Sửa chữa</th><th class="num">Đơn giá</th><th>Nhập kho</th><th>CQ Start</th><th>Nộp thuế</th><th>Thông quan</th></tr></thead>
-  <tbody id="rows"><tr><td colspan="16" class="muted">Đang tải…</td></tr></tbody>
+  <thead><tr><th>STT</th><th>VIN</th><th>Kho hiện tại</th><th>Model</th><th>Spec</th><th>Actual Spec</th><th>Màu</th><th>Tuổi</th><th>Năm SX</th><th>Năm CO</th><th>Loại thùng</th><th>Sửa chữa</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th><th>Lên tàu</th><th>Đến cảng</th><th>Nhập kho</th><th>CQ Start</th><th>CQ End</th><th>Nộp thuế</th><th>Thông quan</th><th>Đủ HS</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="22" class="muted">Đang tải…</td></tr></tbody>
 </table>
 </div>
 <div class="bar" style="justify-content:space-between;margin-top:10px">
@@ -86,7 +86,7 @@ async function load(page){
   ITEMS=d.items||[]; TOTAL=d.total||0;
   F("sumBar").innerHTML=`<span class="pill">Tổng xe: <b>${Number(TOTAL)}</b></span>`
     +`<span class="pill">Tổng giá trị: <b>${fmt(d.totalAmount)}</b></span>`
-    +(d.pivotSummary||[]).slice(0,8).map(s=>`<span class="pill">${esc(s.storageCodeCurrent||"?")}/${esc(s.modelCode)}: <b>${Number(s.total)}</b></span>`).join("");
+    +(d.pivotSummary||[]).slice(0,8).map(s=>`<span class="pill">${esc(s.cvModelCode||"?")}/${esc(s.range_Date||"?")}: <b>${Number(s.total)}</b></span>`).join("");
   F("rows").innerHTML=ITEMS.map((x,i)=>`<tr>
     <td>${Number((PAGE-1)*PAGE_SIZE+i+1)}</td>
     <td><b>${esc(x.vin)}</b></td>
@@ -97,14 +97,20 @@ async function load(page){
     <td>${esc(x.colorExtNameVN||x.colorCode)}</td>
     <td><b>${esc(x.rangeDate)}</b></td>
     <td>${esc(x.productionYearActual||x.productionYear)}</td>
+    <td>${esc(x.coYear)}</td>
     <td>${esc(x.loaiThung)}</td>
     <td>${esc(x.flagRepair)} ${esc(x.repairRemark)}</td>
     <td class="num">${fmt(x.unitPrice)}</td>
+    <td class="num">${fmt(x.totalPrice)}</td>
+    <td>${esc(String(x.shippingDateStart||"").slice(0,10))}</td>
+    <td>${esc(String(x.shippingDateEnd||"").slice(0,10))}</td>
     <td>${esc(String(x.storeDate||"").slice(0,10))}</td>
     <td>${esc(String(x.cqStartDate||"").slice(0,10))}</td>
+    <td>${esc(String(x.cqEndDate||"").slice(0,10))}</td>
     <td>${esc(String(x.taxPaymentDate||"").slice(0,10))}</td>
     <td>${esc(String(x.customsClearanceDate||"").slice(0,10))}</td>
-  </tr>`).join("")||'<tr><td colspan="16" class="muted">Không có dữ liệu tồn kho theo kho.</td></tr>';
+    <td>${esc(String(x.drFullDocDate||"").slice(0,10))}</td>
+  </tr>`).join("")||'<tr><td colspan="22" class="muted">Không có dữ liệu tồn kho theo kho.</td></tr>';
   const maxPg=Math.max(1,Math.ceil(TOTAL/PAGE_SIZE));
   F("pgInfo").textContent=`Trang ${PAGE}/${maxPg} — Tổng ${TOTAL} xe`;
   say(`Đã tải ${ITEMS.length} dòng.`,true);
@@ -112,7 +118,7 @@ async function load(page){
 
 F("btnCsv").addEventListener("click",()=>{
   if(!ITEMS.length){ say("Không có dữ liệu để xuất.",false); return; }
-  const cols=["vin","storageCodeCurrent","modelCode","modelName","specCode","actualSpec","colorCode","colorExtNameVN","rangeDate","productionYear","productionYearActual","loaiThung","flagRepair","unitPrice","totalPrice","storeDate","cqStartDate","taxPaymentDate","customsClearanceDate"];
+  const cols=["vin","storageCodeCurrent","modelCode","modelName","specCode","actualSpec","colorCode","colorExtNameVN","rangeDate","productionYear","productionYearActual","coYear","loaiThung","flagRepair","unitPrice","totalPrice","shippingDateStart","shippingDateEnd","storeDate","cqStartDate","cqEndDate","taxPaymentDate","customsClearanceDate","drFullDocDate"];
   const csv=[cols.join(",")].concat(ITEMS.map(r=>cols.map(c=>`"${String(r[c]??"").replace(/"/g,'""')}"`).join(","))).join("\n");
   const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="pivot_tonkho.csv"; a.click();

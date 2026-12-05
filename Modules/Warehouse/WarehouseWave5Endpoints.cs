@@ -43,8 +43,6 @@ public static class WarehouseWave5Endpoints
                             && dc.ConfirmStatus == "F" && dc.DeliveryEndDate != null
                          select new { d.DoNo, d.DealerCode, dc.Vin, dc.CarId, dc.StorageCode, dc.DeliveryOutDate, dc.DeliveryEndDate };
 
-            if (scopedDealer.Length > 0)
-                doCarQ = doCarQ.Where(x => x.DealerCode == scopedDealer);
             if (vinFilter.Length > 0)
             {
                 var pat = LikePattern(vinFilter);
@@ -55,13 +53,35 @@ public static class WarehouseWave5Endpoints
 
             var doCars = await doCarQ.OrderByDescending(x => x.DeliveryEndDate).ToListAsync();
             var vins = doCars.Select(x => x.Vin).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var carIds = doCars.Where(x => !string.IsNullOrWhiteSpace(x.CarId)).Select(x => x.CarId!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var doNos = doCars.Select(x => x.DoNo).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+            // Nguồn BizHTC.Veloca.cs:1999-2068: xác định chủ sở hữu ĐL qua Dls_DealDetail (FlagCurrent="1") + DLS_Deal.DealerCodeBuyer + Sto_DlvMinutes (TDlvMnStatus in ('A','F'))
+            var activeDeals = (await (from dd in db.DealerDealDetails
+                                      join dl in db.DealerDeals on dd.DealId equals dl.Id
+                                      where dd.OrgId == t.OrgId && dl.OrgId == t.OrgId
+                                         && dd.FlagCurrent == "1"
+                                         && carIds.Contains(dd.CarId)
+                                      select new { dd.CarId, dl.DealerCodeBuyer, dd.DeliveryStatus, dd.DeliveryDate, dd.Id })
+                .ToListAsync())
+                .GroupBy(x => x.CarId, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.OrderByDescending(z => z.Id).First(), StringComparer.OrdinalIgnoreCase);
+
+            var dlvMinutesByDo = (await db.TranspDlvConfirms
+                .Where(s => s.OrgId == t.OrgId && s.RefOrdNo != null && doNos.Contains(s.RefOrdNo))
+                .Select(s => new { s.RefOrdNo, s.TDlvMnStatus })
+                .ToListAsync())
+                .GroupBy(s => s.RefOrdNo!, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.ToList(), StringComparer.OrdinalIgnoreCase);
+
+            var gpsTxByVin = (await db.GpsTransactions
+                .Where(g0 => g0.OrgId == t.OrgId && vins.Contains(g0.Vin))
+                .Select(g0 => new { g0.Vin, g0.GpsDvNo, g0.CreateDateTime })
+                .ToListAsync())
+                .GroupBy(g0 => g0.Vin, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.OrderByDescending(z => z.CreateDateTime).First(), StringComparer.OrdinalIgnoreCase);
 
             var gpsQ = db.GpsInstalls.Where(x => x.OrgId == t.OrgId && vins.Contains(x.Vin));
-            if (gpsFilter.Length > 0)
-            {
-                var pat = LikePattern(gpsFilter);
-                gpsQ = gpsQ.Where(x => EF.Functions.Like(x.GpsNo, pat, "\\"));
-            }
             if (syncFilter.Length > 0)
                 gpsQ = gpsQ.Where(x => x.SyncStatus == syncFilter);
 
@@ -86,28 +106,44 @@ public static class WarehouseWave5Endpoints
 
             foreach (var dc in doCars)
             {
-                if (!allowedDealers.TryGetValue(dc.DealerCode, out var dl)) continue;
+                if (dlvMinutesByDo.TryGetValue(dc.DoNo, out var sdms)
+                    && !sdms.Any(s => s.TDlvMnStatus == "A" || s.TDlvMnStatus == "F"))
+                    continue;
+
+                string ownerDealer = dc.DealerCode;
+                if (!string.IsNullOrWhiteSpace(dc.CarId) && activeDeals.TryGetValue(dc.CarId, out var deal))
+                {
+                    if (!string.IsNullOrWhiteSpace(deal.DealerCodeBuyer))
+                        ownerDealer = deal.DealerCodeBuyer!;
+                    else if ((deal.DeliveryStatus == "A" || deal.DeliveryStatus == "F") && deal.DeliveryDate.HasValue)
+                        continue; // Đã giao xe bán lẻ tới khách hàng cuối
+                }
+
+                if (scopedDealer.Length > 0 && !string.Equals(ownerDealer, scopedDealer, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!allowedDealers.TryGetValue(ownerDealer, out var dl)) continue;
                 gpsByVin.TryGetValue(dc.Vin, out var gps);
-                if (gpsFilter.Length > 0 && gps is null) continue;
+                gpsTxByVin.TryGetValue(dc.Vin, out var gpsTx);
+                var resolvedGpsNo = !string.IsNullOrWhiteSpace(gpsTx?.GpsDvNo) ? gpsTx!.GpsDvNo : (gps?.GpsNo ?? "");
+                if (gpsFilter.Length > 0 && !resolvedGpsNo.Contains(gpsFilter, StringComparison.OrdinalIgnoreCase)) continue;
                 if (syncFilter.Length > 0 && gps is null) continue;
 
                 cvmMap.TryGetValue(dc.Vin, out var cvm);
-                dlLocals.TryGetValue(dc.DealerCode, out var dloc);
+                dlLocals.TryGetValue(ownerDealer, out var dloc);
                 gpsAddrs.TryGetValue(dc.Vin, out var gAddr);
 
                 var mc = cvm?.ModelCode ?? "";
                 models.TryGetValue(mc, out var mName);
 
-                if (gps is not null)
+                if (gps is not null || !string.IsNullOrWhiteSpace(resolvedGpsNo))
                 {
-                    if (gps.SyncStatus == "Synced") cntSynced++;
-                    if (gps.MapStatus == "1") cntMapped++;
+                    if (gps?.SyncStatus == "Synced") cntSynced++;
+                    if (gps?.MapStatus == "1") cntMapped++;
                 }
                 else cntMissingGps++;
 
                 rows.Add(new
                 {
-                    dealerCode = dc.DealerCode,
+                    dealerCode = ownerDealer,
                     dealerName = dl.DealerName,
                     localStorageCode = dloc?.StorageCode ?? "",
                     localStorageName = dloc?.StorageName ?? "",
@@ -120,7 +156,7 @@ public static class WarehouseWave5Endpoints
                     doNo = dc.DoNo,
                     deliveryOutDate = dc.DeliveryOutDate,
                     deliveryEndDate = dc.DeliveryEndDate,
-                    gpsNo = gps?.GpsNo ?? "",
+                    gpsNo = resolvedGpsNo,
                     gpsBoxNo = gps?.GpsBoxNo ?? "",
                     mapStatus = gps?.MapStatus ?? "0",
                     syncStatus = gps?.SyncStatus ?? "None",
@@ -167,19 +203,16 @@ public static class WarehouseWave5Endpoints
             if (scopedBu.Length > 0) dlQ = dlQ.Where(d => d.BUCode != null && d.BUCode.StartsWith(scopedBu));
             var allowedDealers = await dlQ.ToDictionaryAsync(d => d.DealerCode, StringComparer.OrdinalIgnoreCase);
 
+            var now = DateTime.Now;
             var sdmQ = db.TranspDlvConfirms.Where(s => s.OrgId == t.OrgId
-                && s.FDlvMnStatus == "A" && (s.TDlvMnStatus == "P" || s.DlvEndDate == null));
+                && s.FDlvMnStatus == "A" && s.TDlvMnStatus == "P"
+                && (s.DlvEndDate == null || s.DlvEndDate > now));
             if (scopedDealer.Length > 0) sdmQ = sdmQ.Where(s => s.DealerCode == scopedDealer);
             if (trFilter.Length > 0) sdmQ = sdmQ.Where(s => s.TransporterCode == trFilter);
             if (dmFilter.Length > 0)
             {
                 var pat = LikePattern(dmFilter);
                 sdmQ = sdmQ.Where(s => EF.Functions.Like(s.DlvMinutesNo, pat, "\\"));
-            }
-            if (gpsFilter.Length > 0)
-            {
-                var pat = LikePattern(gpsFilter);
-                sdmQ = sdmQ.Where(s => s.GPSDvNo != null && EF.Functions.Like(s.GPSDvNo, pat, "\\"));
             }
             if (fromDate.HasValue) sdmQ = sdmQ.Where(s => s.DlvStartDate >= fromDate.Value.Date);
             if (toDate.HasValue) sdmQ = sdmQ.Where(s => s.DlvStartDate <= toDate.Value.Date.AddDays(1).AddSeconds(-1));
@@ -279,35 +312,41 @@ public static class WarehouseWave5Endpoints
         g.MapGet("/reports/transp-pivot-transp-plan", async (
             AppDbContext db, ITenantContext t, ClaimsPrincipal user,
             DateTime? dateFrom, DateTime? dateTo, string? dealerCode, string? transporterCode,
-            string? mode, string? flagDirect, bool? dataWH, int? page, int? pageSize) =>
+            string? mode, bool? dataWH, int? page, int? pageSize) =>
         {
-            var directErr = CheckHTCDirect(user, flagDirect);
-            if (directErr is not null) return directErr;
+            var claimTransp = (user.FindFirst("transporter_code")?.Value ?? "").Trim().ToUpperInvariant();
+            var reqTransp = (transporterCode ?? "").Trim().ToUpperInvariant();
+            if (claimTransp.Length > 0 && reqTransp.Length > 0 && !string.Equals(claimTransp, reqTransp, StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { error = $"Không có quyền truy cập nhà vận tải '{reqTransp}'.", code = "ErrTransporter.Rpt_PivotTransPlanForTransp" });
+            var effectiveTransp = claimTransp.Length > 0 ? claimTransp : transporterCode;
 
             if (!dateFrom.HasValue)
-                return Results.BadRequest(new { error = "Hãy nhập ngày từ.", code = "ErrHTC.Rpt_PivotTransPlan" });
+                return Results.BadRequest(new { error = "Hãy nhập ngày từ.", code = "ErrTransporter.Rpt_PivotTransPlanForTransp" });
             if (dateTo.HasValue && dateFrom.Value.Date > dateTo.Value.Date)
-                return Results.BadRequest(new { error = "Ngày từ không được lớn hơn ngày đến.", code = "ErrHTC.Rpt_PivotTransPlan_InvalidInputTPExpectedDate" });
+                return Results.BadRequest(new { error = "Ngày từ không được lớn hơn ngày đến.", code = "ErrTransporter.Rpt_PivotTransPlanForTransp" });
 
-            return await BuildTranspPlanPivotResultAsync(db, t.OrgId, dateFrom, dateTo, dealerCode, transporterCode, null, mode, dataWH, page, pageSize);
+            return await BuildTranspPlanPivotResultAsync(db, t.OrgId, dateFrom, dateTo, dealerCode, effectiveTransp, null, mode, dataWH, page, pageSize);
         });
 
         // ===== 4. Báo cáo Pivot Kế hoạch vận tải — ĐVVT xác nhận (port 1:1 FrmPivotTranspPlanF.cs — ReportPivotTranspPlanByStatusDVVT, Stage.Finished='F') =====
         g.MapGet("/reports/pivot-transp-plan-f", async (
             AppDbContext db, ITenantContext t, ClaimsPrincipal user,
             DateTime? dateFrom, DateTime? dateTo, string? dealerCode, string? transporterCode,
-            string? mode, string? flagDirect, bool? dataWH, int? page, int? pageSize) =>
+            string? mode, bool? dataWH, int? page, int? pageSize) =>
         {
-            var directErr = CheckHTCDirect(user, flagDirect);
-            if (directErr is not null) return directErr;
+            var claimTransp = (user.FindFirst("transporter_code")?.Value ?? "").Trim().ToUpperInvariant();
+            var reqTransp = (transporterCode ?? "").Trim().ToUpperInvariant();
+            if (claimTransp.Length > 0 && reqTransp.Length > 0 && !string.Equals(claimTransp, reqTransp, StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { error = $"Không có quyền truy cập nhà vận tải '{reqTransp}'.", code = "ErrTransporter.Rpt_PivotTransPlanForTransp" });
+            var effectiveTransp = claimTransp.Length > 0 ? claimTransp : transporterCode;
 
             if (!dateFrom.HasValue)
-                return Results.BadRequest(new { error = "Hãy nhập ngày từ.", code = "ErrHTC.Rpt_PivotTransPlan" });
+                return Results.BadRequest(new { error = "Hãy nhập ngày từ.", code = "ErrTransporter.Rpt_PivotTransPlanForTransp" });
             if (dateTo.HasValue && dateFrom.Value.Date > dateTo.Value.Date)
-                return Results.BadRequest(new { error = "Ngày từ không được lớn hơn ngày đến.", code = "ErrHTC.Rpt_PivotTransPlan_InvalidInputTPExpectedDate" });
+                return Results.BadRequest(new { error = "Ngày từ không được lớn hơn ngày đến.", code = "ErrTransporter.Rpt_PivotTransPlanForTransp" });
 
             // Nguồn FrmPivotTranspPlanF truyền cứng strSPTTransporterStatusConditionList = TERP.Constants.Stage.Finished ("F")
-            return await BuildTranspPlanPivotResultAsync(db, t.OrgId, dateFrom, dateTo, dealerCode, transporterCode, "F", mode, dataWH, page, pageSize);
+            return await BuildTranspPlanPivotResultAsync(db, t.OrgId, dateFrom, dateTo, dealerCode, effectiveTransp, "F", mode, dataWH, page, pageSize);
         });
 
         // ===== 5. Báo cáo Tồn kho phân tuổi (port 1:1 FrmTonkho.cs — RptStatistic_HTCStock01_New20220321) =====
@@ -335,6 +374,7 @@ public static class WarehouseWave5Endpoints
 
             var activeDoCars = await db.DeliveryOrderCars
                 .Where(c => c.OrgId == t.OrgId && c.ConfirmStatus != "R" && c.ConfirmStatus != "C")
+                .OrderByDescending(c => c.Id)
                 .ToListAsync();
             var doMap = await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).ToDictionaryAsync(d => d.Id);
 
@@ -382,13 +422,15 @@ public static class WarehouseWave5Endpoints
                     continue;
 
                 bool isNotMapVin = string.IsNullOrWhiteSpace(cv.CarId);
-                bool isLxxNotX = !isNotMapVin && doNo is not null && cdod?.DeliveryOutDate is null;
+                bool isLxxNotX = !isNotMapVin && doNo is not null && (cdod?.DeliveryOutDate is null || cdod.DeliveryOutDate.Value > asOfEnd);
                 bool isMapVinNotLxx = !isNotMapVin && !isLxxNotX && cv.DeliveryStatus == "P" && !string.IsNullOrWhiteSpace(cv.VIN);
 
                 if (!isNotMapVin && !isLxxNotX && !isMapVinNotLxx) continue;
 
                 int? days = cv.StoreDate.HasValue ? (int)(asOf - cv.StoreDate.Value.Date).TotalDays : null;
-                int bucket = days is null || days <= 14 ? 0
+                int bucket = days is null ? 0
+                    : days < 0 ? -1
+                    : days <= 14 ? 0
                     : days <= 30 ? 1
                     : days <= 90 ? 2
                     : days <= 180 ? 3
@@ -443,6 +485,24 @@ public static class WarehouseWave5Endpoints
                         pbdk_91_180 = m3 + l3,
                         pbdk_181_360 = m4 + l4,
                         pbdk_361 = m5 + l5,
+                        lxx_0_14 = l0,
+                        lxx_15_30 = l1,
+                        lxx_31_90 = l2,
+                        lxx_91_180 = l3,
+                        lxx_181_360 = l4,
+                        lxx_361 = l5,
+                        map_0_14 = m0,
+                        map_15_30 = m1,
+                        map_31_90 = m2,
+                        map_91_180 = m3,
+                        map_181_360 = m4,
+                        map_361 = m5,
+                        notMap_0_14 = n0,
+                        notMap_15_30 = n1,
+                        notMap_31_90 = n2,
+                        notMap_91_180 = n3,
+                        notMap_181_360 = n4,
+                        notMap_361 = n5,
                         ton_0_14 = n0,
                         ton_15_30 = n1,
                         ton_31_90 = n2,
@@ -531,8 +591,9 @@ public static class WarehouseWave5Endpoints
 
             string CalcRange(DateTime? refDate)
             {
-                if (!refDate.HasValue) return "0-14";
+                if (!refDate.HasValue) return "";
                 var days = (int)(asOf - refDate.Value.Date).TotalDays;
+                if (days < 0) return "";
                 if (days <= 14) return "0-14";
                 if (days <= 30) return "15-30";
                 if (days <= 90) return "31-90";
@@ -558,7 +619,8 @@ public static class WarehouseWave5Endpoints
                 var rng = CalcRange(cv.CQStartDate);
                 if (rangeFilter.Length > 0 && !string.Equals(rng, rangeFilter, StringComparison.OrdinalIgnoreCase)) continue;
 
-                var unitPrice = cv.UnitPriceActual ?? LookupPrice(mc, asc, cc);
+                var mstPrice = LookupPrice(mc, asc, cc);
+                var unitPrice = mstPrice > 0m ? mstPrice : (cv.UnitPriceActual ?? 0m);
                 var prodYear = (cv.ProductionMonth ?? "").Length >= 4 ? cv.ProductionMonth![..4] : (cv.VINYear ?? "");
                 var coYear = cv.CODate?.Year.ToString() ?? "";
 
@@ -605,13 +667,17 @@ public static class WarehouseWave5Endpoints
             var items = rows.Skip((pg - 1) * ps).Take(ps).ToList();
 
             var pivotByStorageModel = rows
-                .GroupBy(r => new { r.StorageCodeCurrent, r.ModelCode, r.ModelName })
-                .OrderBy(grp => grp.Key.StorageCodeCurrent).ThenBy(grp => grp.Key.ModelCode)
+                .GroupBy(r => new { r.ModelCode, r.ActualSpec, r.ColorCode, r.ModelName, r.ActualSpecDesc, r.ColorExtNameVN, r.RangeDate })
+                .OrderBy(grp => grp.Key.ModelCode).ThenBy(grp => grp.Key.ActualSpec).ThenBy(grp => grp.Key.ColorCode).ThenBy(grp => grp.Key.RangeDate)
                 .Select(grp => new
                 {
-                    grp.Key.StorageCodeCurrent,
-                    grp.Key.ModelCode,
-                    grp.Key.ModelName,
+                    cvModelCode = grp.Key.ModelCode,
+                    actualSpec = grp.Key.ActualSpec,
+                    cvColorCode = grp.Key.ColorCode,
+                    modelName = grp.Key.ModelName,
+                    ac_SpecDescription = grp.Key.ActualSpecDesc,
+                    colorName = grp.Key.ColorExtNameVN,
+                    range_Date = grp.Key.RangeDate,
                     total = grp.Count(),
                     totalPrice = grp.Sum(x => x.TotalPrice)
                 })
@@ -675,14 +741,18 @@ public static class WarehouseWave5Endpoints
             var carIds = cars.Select(c => c.CarId!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var vins = cars.Select(c => c.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-            var doCars = await db.DeliveryOrderCars.Where(c => c.OrgId == t.OrgId && c.CarId != null && carIds.Contains(c.CarId)).ToListAsync();
+            var doCars = await db.DeliveryOrderCars
+                .Where(c => c.OrgId == t.OrgId && c.CarId != null && carIds.Contains(c.CarId)
+                    && c.ConfirmStatus != "R" && c.ConfirmStatus != "C")
+                .ToListAsync();
             var doHdrs = await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).ToDictionaryAsync(d => d.Id);
 
-            // Thanh toán & bảo lãnh (tính tổng trên memory, KHÔNG dùng SumAsync decimal)
+            // Thanh toán & bảo lãnh (tính tổng trên memory, KHÔNG dùng SumAsync decimal; lọc d.GuaranteeNo == null theo RptSQLQuery.cs:5910,5929 để không tính trùng bảo lãnh)
             var pmtRows = await (from d in db.PmtPaymentDetails
                                  join p in db.PmtPayments on d.PaymentNo equals p.PaymentNo
                                  where d.OrgId == t.OrgId && p.OrgId == t.OrgId
                                     && d.CarId != null && carIds.Contains(d.CarId)
+                                    && (d.GuaranteeNo == null || d.GuaranteeNo == "")
                                     && (p.PaymentStatus == "A" || p.PaymentStatus == "F")
                                  select new { d.CarId, Amt = d.Amount ?? 0m }).ToListAsync();
             var pmtByCar = pmtRows.GroupBy(x => x.CarId!, StringComparer.OrdinalIgnoreCase)
@@ -735,7 +805,8 @@ public static class WarehouseWave5Endpoints
                 decimal dutyPct = unitPrice > 0m ? Math.Round((paid + grt) / unitPrice * 100m, 2) : 0m;
 
                 string pctRange = dutyPct <= 0m ? "0%" : dutyPct < 100m ? "> 0% và < 100%" : "100%";
-                string daysRange = dutyDays <= 0 ? "< 0"
+                string daysRange = !dutyEnd.HasValue ? "00-15"
+                    : dutyDays < 0 ? "< 0"
                     : dutyDays <= 15 ? "00-15"
                     : dutyDays <= 30 ? "16-30"
                     : dutyDays <= 45 ? "31-45"
@@ -792,10 +863,13 @@ public static class WarehouseWave5Endpoints
             var mcFilter = (modelCode ?? "").Trim().ToUpperInvariant();
             var asOfEnd = DateTime.Now.Date.AddDays(1).AddSeconds(-1);
 
-            // Nguồn RptStatistic_GrpDealer03: DeliveryEndDate <= @strTDate và ConfirmStatus = 'F', chưa bán lẻ (DealerCodeBuyer == null && DeliveryDate != null)
+            var fiveGroupCodes = new[] { "VN009", "VN068", "VN063", "VN012", "VN064", "VS086" };
+
+            // Nguồn RptStatistic_GrpDealer03 + BizHTC.Common.cs:2512-2515: lọc nhóm ('VN009','VN068','VN063','VN012','VN064','VS086'), DeliveryEndDate <= @strTDate và ConfirmStatus = 'F', chưa bán lẻ (DealerCodeBuyer == null && DeliveryStatus in ('A','F') && DeliveryDate != null && DeliveryDate <= asOfEnd)
             var deliveredQ = from d in db.DeliveryOrders
                              join dc in db.DeliveryOrderCars on d.Id equals dc.DoId
                              where d.OrgId == t.OrgId && dc.OrgId == t.OrgId
+                                && fiveGroupCodes.Contains(d.DealerCode)
                                 && dc.ConfirmStatus == "F" && dc.DeliveryEndDate != null && dc.DeliveryEndDate <= asOfEnd
                              select new { d.DoNo, d.DealerCode, dc.CarId, dc.Vin, dc.ModelCode, dc.ColorCode, dc.DeliveryEndDate };
 
@@ -808,12 +882,15 @@ public static class WarehouseWave5Endpoints
             var retailedCarIds = (await (from dd in db.DealerDealDetails
                                          join dl in db.DealerDeals on dd.DealId equals dl.Id
                                          where dd.OrgId == t.OrgId && dl.OrgId == t.OrgId
-                                            && dl.DealerCodeBuyer == null && dd.DeliveryDate != null
+                                            && dl.DealerCodeBuyer == null
+                                            && (dd.DeliveryStatus == "A" || dd.DeliveryStatus == "F")
+                                            && dd.DeliveryDate != null && dd.DeliveryDate <= asOfEnd
                                             && carIds.Contains(dd.CarId)
                                          select dd.CarId).Distinct().ToListAsync())
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => new { d.DealerCode, d.DealerName }).ToListAsync())
+            var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && fiveGroupCodes.Contains(d.DealerCode))
+                .Select(d => new { d.DealerCode, d.DealerName }).ToListAsync())
                 .GroupBy(d => d.DealerCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().DealerName, StringComparer.OrdinalIgnoreCase);
             var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).Select(m => new { m.ModelCode, m.ModelName }).ToListAsync())
                 .GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().ModelName ?? "", StringComparer.OrdinalIgnoreCase);
@@ -850,6 +927,26 @@ public static class WarehouseWave5Endpoints
                     total = grp.Count()
                 })
                 .ToList();
+
+            // Right-join nhóm 6 đại lý: điền đủ dòng tổng = 0 nếu đại lý trong phạm vi không có tồn
+            var presentDealers = grouped.Select(x => x.mdDealerCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var gc in fiveGroupCodes)
+            {
+                if (dlFilter.Length > 0 && !string.Equals(gc, dlFilter, StringComparison.OrdinalIgnoreCase)) continue;
+                if (presentDealers.Contains(gc)) continue;
+                dealers.TryGetValue(gc, out var dlName);
+                grouped.Add(new
+                {
+                    mdDealerCode = gc,
+                    mdDealerName = dlName ?? gc,
+                    cvModelCode = "",
+                    cvModelName = "",
+                    specCode = "",
+                    colorCode = "",
+                    total = 0
+                });
+            }
+            grouped = grouped.OrderBy(x => x.mdDealerCode).ThenBy(x => x.cvModelCode).ToList();
 
             var total = grouped.Count;
             var pg = Math.Max(1, page ?? 1);
@@ -1040,16 +1137,18 @@ public static class WarehouseWave5Endpoints
                                  select new { d.VIN, h.TCGInvoiceNo }).ToListAsync();
             var htcInvMap = htcInvs.GroupBy(x => x.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().HTCInvoiceNo ?? "", StringComparer.OrdinalIgnoreCase);
             var tcgInvMap = tcgInvs.GroupBy(x => x.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().TCGInvoiceNo ?? "", StringComparer.OrdinalIgnoreCase);
+            var plLcMap = (await db.PackingLists.Where(p => p.OrgId == t.OrgId).Select(p => new { p.PLNo, p.LcNo }).ToListAsync())
+                .GroupBy(p => p.PLNo, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.First().LcNo ?? "", StringComparer.OrdinalIgnoreCase);
 
+            // RptSQLQuery.cs:9934: IsNull(mcp.UnitPrice, 0) khớp (ModelCode, ActualSpec, ColorCode)
             decimal LookupUnitPrice(CarVinMaster cv)
             {
                 var sc = cv.ActualSpec ?? cv.SpecCode ?? "";
                 var p = prices.FirstOrDefault(x => string.Equals(x.ModelCode, cv.ModelCode, StringComparison.OrdinalIgnoreCase)
                     && string.Equals(x.SpecCode, sc, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(x.ColorCode, cv.ColorCode, StringComparison.OrdinalIgnoreCase))
-                    ?? prices.FirstOrDefault(x => string.Equals(x.ModelCode, cv.ModelCode, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(x.SpecCode, sc, StringComparison.OrdinalIgnoreCase));
-                return p?.Price ?? cv.UnitPriceActual ?? 0m;
+                    && string.Equals(x.ColorCode, cv.ColorCode, StringComparison.OrdinalIgnoreCase));
+                return p?.Price ?? 0m;
             }
 
             var dtlList = new List<WhNhapXuatTonDetailRow>();
@@ -1068,6 +1167,7 @@ public static class WarehouseWave5Endpoints
                 specs.TryGetValue(cv.ActualSpec ?? cv.SpecCode ?? "", out var acDesc);
                 htcInvMap.TryGetValue(cv.VIN, out var htcNo);
                 tcgInvMap.TryGetValue(cv.VIN, out var tcgNo);
+                plLcMap.TryGetValue(cv.PackingListNo ?? "", out var lcNo);
 
                 dtlList.Add(new WhNhapXuatTonDetailRow(
                     cv.VIN, cv.MortageBankCode ?? "", dauKy, tang, giam, cuoiKy,
@@ -1076,7 +1176,7 @@ public static class WarehouseWave5Endpoints
                     cv.EngineNo ?? "", cv.CQNo ?? "", acDesc ?? "", cv.CONo ?? "", cv.DeclarationNo ?? "",
                     cv.DlrCtrNo ?? "", cv.DRFullDocDate, cv.DocumentsStatus ?? "",
                     cv.MortageStartDate, cv.MortageEndDate, cv.DealerCode ?? "",
-                    cv.InvoiceNoFactory ?? "", tcgNo ?? "", htcNo ?? ""));
+                    cv.InvoiceNoFactory ?? "", tcgNo ?? "", htcNo ?? "", lcNo ?? ""));
             }
 
             var grouped = dtlList
@@ -1124,7 +1224,9 @@ public static class WarehouseWave5Endpoints
         g.MapGet("/reports/xuat-kho", async (
             AppDbContext db, ITenantContext t, ClaimsPrincipal user,
             string? soCode, string? dealerCode, string? buPattern, string? modelCode,
+            DateTime? apprDateFrom, DateTime? apprDateTo,
             DateTime? apprDate2From, DateTime? apprDate2To,
+            DateTime? cdoCreatedDateFrom, DateTime? cdoCreatedDateTo,
             DateTime? dlvOutDateFrom, DateTime? dlvOutDateTo,
             DateTime? cdoApprDate2From, DateTime? cdoApprDate2To,
             DateTime? htcInvDateFrom, DateTime? htcInvDateTo,
@@ -1152,6 +1254,10 @@ public static class WarehouseWave5Endpoints
                 baseQ = baseQ.Where(x => x.cdo.DealerCode == scopedDealer);
             if (mcFilter.Length > 0)
                 baseQ = baseQ.Where(x => x.cdod.ModelCode == mcFilter);
+            if (cdoCreatedDateFrom.HasValue)
+                baseQ = baseQ.Where(x => x.cdo.CreatedAt >= cdoCreatedDateFrom.Value.Date);
+            if (cdoCreatedDateTo.HasValue)
+                baseQ = baseQ.Where(x => x.cdo.CreatedAt <= cdoCreatedDateTo.Value.Date.AddDays(1).AddSeconds(-1));
             if (dlvOutDateFrom.HasValue)
                 baseQ = baseQ.Where(x => x.cdod.DeliveryOutDate >= dlvOutDateFrom.Value.Date);
             if (dlvOutDateTo.HasValue)
@@ -1169,6 +1275,12 @@ public static class WarehouseWave5Endpoints
 
             var sos = (await db.SalesOrders.Where(s => s.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(s => s.SoCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
+            var soLineMap = (await (from sol in db.SalesOrderLines
+                                    join so0 in db.SalesOrders on sol.SalesOrderId equals so0.Id
+                                    where sol.OrgId == t.OrgId && so0.OrgId == t.OrgId
+                                    select new { so0.SoCode, sol.SpecCode, sol.ModelCode, sol.ColorCode, sol.ApprovedDate }).ToListAsync())
+                .GroupBy(x => $"{x.SoCode}|{x.SpecCode}|{x.ModelCode}|{x.ColorCode}", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.First().ApprovedDate, StringComparer.OrdinalIgnoreCase);
             var soRoots = (await db.Dms40SoRoots.Where(r => r.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(r => r.SORCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
             var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
@@ -1202,6 +1314,11 @@ public static class WarehouseWave5Endpoints
                 if (apprDate2From.HasValue && (!so?.ApprovedDate2.HasValue ?? true || so!.ApprovedDate2!.Value < apprDate2From.Value.Date)) continue;
                 if (apprDate2To.HasValue && (!so?.ApprovedDate2.HasValue ?? true || so!.ApprovedDate2!.Value > apprDate2To.Value.Date.AddDays(1).AddSeconds(-1))) continue;
 
+                soLineMap.TryGetValue($"{cv.SOCode}|{cv.RootSpec ?? cv.SpecCode}|{cv.ModelCode}|{cv.ColorCode}", out var lineApprDate);
+                var osodApprDate = lineApprDate ?? so?.ApprovedDate1 ?? so?.ApprovedDate;
+                if (apprDateFrom.HasValue && (!osodApprDate.HasValue || osodApprDate.Value < apprDateFrom.Value.Date)) continue;
+                if (apprDateTo.HasValue && (!osodApprDate.HasValue || osodApprDate.Value > apprDateTo.Value.Date.AddDays(1).AddSeconds(-1))) continue;
+
                 htcInvByVin.TryGetValue(cv.VIN, out var htcInv);
                 if (htcInvDateFrom.HasValue && (!htcInv?.HTCInvoiceDate.HasValue ?? true || htcInv!.HTCInvoiceDate!.Value < htcInvDateFrom.Value.Date)) continue;
                 if (htcInvDateTo.HasValue && (!htcInv?.HTCInvoiceDate.HasValue ?? true || htcInv!.HTCInvoiceDate!.Value > htcInvDateTo.Value.Date.AddDays(1).AddSeconds(-1))) continue;
@@ -1232,7 +1349,7 @@ public static class WarehouseWave5Endpoints
                     item.cdod.DeliveryEndDate, item.cdod.StorageCode ?? "",
                     cv.UnitPriceActual ?? item.cdod.UnitPriceActual ?? 0m,
                     cv.VIN, cv.StoreDate, col?.ColorExtNameVN ?? "",
-                    so?.ApprovedDate1 ?? so?.ApprovedDate, mc, mName ?? "", asDesc ?? "",
+                    osodApprDate, mc, mName ?? "", asDesc ?? "",
                     area2Code, dl.HTCStaffInCharge ?? "",
                     cv.CODate?.Year.ToString() ?? "", monthOrder,
                     htcInv?.HTCInvoiceDate, htcInv?.HTCInvoiceDate?.ToString("yyyy-MM") ?? "",
@@ -1479,7 +1596,7 @@ public record WhNhapXuatTonDetailRow(
     string EngineNo, string CQNo, string AC_SpecDescription, string CONo, string DeclarationNo,
     string DealerContractNo, DateTime? DRFullDocDate, string DocumentsStatus,
     DateTime? MortageStartDate, DateTime? MortageEndDate, string DealerCode,
-    string InvoiceNoFactory, string TCGInvoiceNo, string HTCInvoiceNo);
+    string InvoiceNoFactory, string TCGInvoiceNo, string HTCInvoiceNo, string LcNo);
 
 public record WhXuatKhoRow(
     string DealerCodeDefault, string DealerNameDefault, string SOCode,

@@ -35,8 +35,8 @@
 </div>
 <div style="overflow-x:auto">
 <table>
-  <thead><tr><th>STT</th><th>Số BBGN</th><th>VIN</th><th>Model</th><th>Đại lý</th><th>ĐVVT</th><th>Biển số</th><th>Kho đi → Kho đến</th><th>Tỉnh đi → Tỉnh đến</th><th>Ngày BĐ</th><th>TT (F/T)</th><th>Mã GPS</th><th>Vị trí GPS</th></tr></thead>
-  <tbody id="rows"><tr><td colspan="13" class="muted">Đang tải…</td></tr></tbody>
+  <thead><tr><th>STT</th><th>Số BBGN</th><th>VIN</th><th>Model</th><th>Đại lý</th><th>ĐVVT</th><th>Biển số</th><th>Lái xe</th><th>Kho đi → Kho đến</th><th>Tỉnh đi → Tỉnh đến</th><th>Ngày BĐ</th><th>Ngày ĐK giao</th><th>TT (F/T)</th><th>Mã GPS</th><th>Vị trí GPS</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="15" class="muted">Đang tải…</td></tr></tbody>
 </table>
 </div>
 <div class="bar" style="justify-content:space-between;margin-top:10px">
@@ -98,13 +98,15 @@ async function load(page){
     <td>${esc(x.dealerCode)}</td>
     <td>${esc(x.transporterName||x.transporterCode)}</td>
     <td>${esc(x.plateNo)}</td>
+    <td>${esc(x.driverId)}</td>
     <td>${esc(x.fStorageCode)} → ${esc(x.tStorageCode)}</td>
     <td>${esc(x.fromProvince)} → ${esc(x.toProvince)}</td>
     <td>${esc(String(x.dlvStartDate||"").slice(0,10))}</td>
+    <td>${esc(String(x.expectedDlvEndDate||"").slice(0,10))}</td>
     <td>${esc(x.fDlvMnStatus)}/${esc(x.tDlvMnStatus)}</td>
     <td><b>${esc(x.gpsNo)}</b></td>
     <td>${esc(x.vinAddress)}</td>
-  </tr>`).join("")||'<tr><td colspan="13" class="muted">Không có xe đang trên đường.</td></tr>';
+  </tr>`).join("")||'<tr><td colspan="15" class="muted">Không có xe đang trên đường.</td></tr>';
   const maxPg=Math.max(1,Math.ceil(TOTAL/PAGE_SIZE));
   F("pgInfo").textContent=`Trang ${PAGE}/${maxPg} — Tổng ${TOTAL} dòng`;
   say(`Đã tải ${ITEMS.length} dòng.`,true);
@@ -112,7 +114,7 @@ async function load(page){
 
 F("btnCsv").addEventListener("click",()=>{
   if(!ITEMS.length){ say("Không có dữ liệu để xuất.",false); return; }
-  const cols=["dlvMinutesNo","vin","modelCode","dealerCode","transporterCode","transporterName","plateNo","fStorageCode","tStorageCode","fromProvince","toProvince","dlvStartDate","fDlvMnStatus","tDlvMnStatus","gpsNo","vinAddress"];
+  const cols=["dlvMinutesNo","vin","modelCode","dealerCode","transporterCode","transporterName","plateNo","driverId","fStorageCode","tStorageCode","fromProvince","toProvince","dlvStartDate","expectedDlvEndDate","fDlvMnStatus","tDlvMnStatus","gpsNo","vinAddress"];
   const csv=[cols.join(",")].concat(ITEMS.map(r=>cols.map(c=>`"${String(r[c]??"").replace(/"/g,'""')}"`).join(","))).join("\n");
   const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="ql_dinhvi_xe_duong.csv"; a.click();

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tổng hợp Kế hoạch kinh doanh Đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Báo cáo Tổng hợp Kế hoạch kinh doanh Đại lý <span class="muted">(port 1:1 FrmBCTongHopKHKinhDoanhDL.cs — Rpt_BusinessPlan_Summary_WH)</span></h1>
+<p class="muted">Tổng hợp 3 loại kế hoạch (Bán lẻ, Đặt hàng, Back-Order) trải ngang 12 tháng từ BusinessPlanHeaders và BusinessPlanDtls.</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Đại lý</label><select id="fDealer"><option value="ALL">Tất cả</option></select></div>
+    <div><label>Trạng thái</label><select id="fStatus"><option value="A2">A2 — Duyệt cấp 2</option><option value="A1">A1 — Duyệt cấp 1</option><option value="P">P — Chờ duyệt</option></select></div>
+    <div><label>Phiên bản</label><select id="fVersion"><option value="ACTUAL">ACTUAL</option><option value="INIT">INIT</option></select></div>
+    <div><label>Năm KH</label><input id="fYear" type="number" min="2015" max="2099" style="width:90px"></div>
+    <div><label>Lần KH (1-12)</label><select id="fTimes"><option value="">(Tất cả)</option>
+      <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+      <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
+      <option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
+    </select></div>
+    <label style="display:flex;align-items:center;gap:6px;margin:0 6px 4px 0"><input id="fAppCus" type="checkbox" checked> Lấy KH đã duyệt (A2 / ACTUAL)</label>
+    <label style="display:flex;align-items:center;gap:6px;margin:0 6px 4px 0"><input id="fWh" type="checkbox"> DataWH</label>
+    <button id="btnQuery" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>Loại KH</th><th>Mã ĐL</th><th>Tên ĐL</th><th>Khu vực</th><th>NV phụ trách</th><th>Model</th><th>Tên Model</th>
+    <th class="num">T01</th><th class="num">T02</th><th class="num">T03</th><th class="num">T04</th><th class="num">T05</th><th class="num">T06</th>
+    <th class="num">T07</th><th class="num">T08</th><th class="num">T09</th><th class="num">T10</th><th class="num">T11</th><th class="num">T12</th><th class="num">Tổng</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="20" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let MATRIX=[], DEALERS_LOADED=false;
+F("fYear").value=String(new Date().getFullYear());
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){
+        const txt=(await r.text()).trim();
+        if(txt.split(".").length===3){ TOKEN=txt; return TOKEN; }
+        try{ const d=JSON.parse(txt); TOKEN=d.access_token||d.token||null; }catch(_){}
+        if(TOKEN) return TOKEN;
+      }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}; }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+function syncAppCus(){
+  const on=F("fAppCus").checked;
+  if(on){ F("fStatus").value="A2"; F("fVersion").value="ACTUAL"; }
+  F("fStatus").disabled=on; F("fVersion").disabled=on; F("fTimes").disabled=on;
+}
+F("fAppCus").addEventListener("change",syncAppCus);
+syncAppCus();
+
+async function load(){
+  await getToken();
+  const q=new URLSearchParams({
+    dealerCode:F("fDealer").value,
+    businessPlanStatus:F("fStatus").value,
+    version:F("fVersion").value,
+    yearPlan:F("fYear").value,
+    getAppCustomer:F("fAppCus").checked?"true":"false"
+  });
+  if(F("fTimes").value && !F("fAppCus").checked) q.set("timesPlan",F("fTimes").value);
+  if(F("fWh").checked) q.set("dataWH","true");
+  const r=await fetch("/api/wh/reports/bc-tonghop-kh-kinhdoanh-dl?"+q.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  if(!DEALERS_LOADED && Array.isArray(d.dealers)){
+    DEALERS_LOADED=true;
+    F("fDealer").innerHTML='<option value="ALL">Tất cả</option>'+d.dealers.map(x=>`<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} — ${esc(x.dealerName)}</option>`).join("");
+  }
+  MATRIX=d.pivotMatrix||[];
+  F("rows").innerHTML=MATRIX.map(x=>{
+    const ms=x.months||{};
+    const tds=Array.from({length:12},(_,i)=>`<td class="num">${Number(ms["m"+String(i+1).padStart(2,"0")]||0)}</td>`).join("");
+    return `<tr>
+      <td><b>${esc(x.planTypeName||x.planType)}</b></td>
+      <td>${esc(x.md_DealerCode)}</td><td>${esc(x.md_DealerName)}</td>
+      <td>${esc(x.areaNameDealer)}</td><td>${esc(x.htcStaffInCharge)}</td>
+      <td>${esc(x.mcm_ModelCode)}</td><td>${esc(x.mcm_ModelName)}</td>
+      ${tds}<td class="num"><b>${Number(x.total||0)}</b></td>
+    </tr>`;
+  }).join("")||'<tr><td colspan="20" class="muted">Không có dữ liệu kế hoạch kinh doanh.</td></tr>';
+  say(`Đã tải ${MATRIX.length} dòng tổng hợp.`,true);
+}
+
+F("btnCsv").addEventListener("click",()=>{
+  if(!MATRIX.length){ say("Không có dữ liệu để xuất.",false); return; }
+  const cols=["planType","md_DealerCode","md_DealerName","areaNameDealer","htcStaffInCharge","mcm_ModelCode","mcm_ModelName","m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m11","m12","total"];
+  const csv=[cols.join(",")].concat(MATRIX.map(r=>{
+    const row={...r,...(r.months||{})};
+    return cols.map(c=>`"${String(row[c]??"").replace(/"/g,'""')}"`).join(",");
+  })).join("\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"})); a.download="bc_tonghop_kh_kinhdoanh_dl.csv"; a.click();
+});
+F("btnQuery").addEventListener("click",load);
+load();
+</script>
+</body></html>
