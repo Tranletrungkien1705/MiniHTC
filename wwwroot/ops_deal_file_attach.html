@@ -62,7 +62,7 @@
 <script>
 let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
 const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-let curPage=1,totalPages=1;
+let curPage=1,totalPages=1,editingId=null;
 
 function el(tag,attrs,...kids){
   const n=document.createElement(tag);
@@ -123,6 +123,7 @@ async function loadFiles(page){
     return;
   }
   const trs=items.map(x=>{
+    const bEdit=el("button",{type:"button",class:"sm btnEdit","data-id":x.id,"data-deal":x.dealNo||"","data-idx":x.fileIndex||"","data-type":x.dlsFileType||"BILL","data-name":x.dlsFileName||"","data-path":x.dlsFilePath||"","data-remark":x.dlsRemark||""},"Sửa");
     const bDel=el("button",{type:"button",class:"sm bad btnDel","data-id":x.id},"Xóa");
     return el("tr",null,
       el("td",null,x.stt),
@@ -133,7 +134,7 @@ async function loadFiles(page){
       el("td",null,esc(x.dlsFileName||"—")),
       el("td",null,esc(x.dlsFilePath||"—")),
       el("td",null,esc(x.dlsRemark||"—")),
-      el("td",null,bDel)
+      el("td",null,el("div",{class:"bar"},bEdit,bDel))
     );
   });
   F("rows").replaceChildren(...trs);
@@ -141,6 +142,25 @@ async function loadFiles(page){
 
 async function saveFile(){
   await getToken();
+  const isHtc=F("chkIsHtc").checked?"1":"0";
+  if(editingId){
+    const r=await fetch("/api/ops/w7/deal-file-attach/"+encodeURIComponent(editingId),{
+      method:"PUT",headers:H(),
+      body:JSON.stringify({
+        dlsFileType:F("aType").value,
+        dlsFileName:F("aName").value.trim(),
+        dlsFilePath:F("aPath").value.trim()||null,
+        dlsRemark:F("aRemark").value.trim()||null,
+        isHTC:isHtc
+      })
+    });
+    const d=await r.json();
+    if(!r.ok){ msg("Lỗi ("+(d.error||r.status)+"): "+(d.message||"Cập nhật thất bại")); return; }
+    editingId=null; F("btnApply").textContent="Áp dụng";
+    msg("Đã cập nhật file #"+d.id+" ("+d.dealNo+")");
+    await loadFiles(curPage);
+    return;
+  }
   const idxVal=F("aIdx").value.trim();
   const r=await fetch("/api/ops/w7/deal-file-attach/save",{
     method:"POST",headers:H(),
@@ -151,7 +171,7 @@ async function saveFile(){
       dlsFileName:F("aName").value.trim(),
       dlsFilePath:F("aPath").value.trim()||null,
       dlsRemark:F("aRemark").value.trim()||null,
-      isHTC:F("chkIsHtc").checked?"1":"0"
+      isHTC:isHtc
     })
   });
   const d=await r.json();
@@ -165,10 +185,24 @@ F("btnSearch").addEventListener("click",()=>loadFiles(1));
 F("btnPrev").addEventListener("click",()=>{ if(curPage>1) loadFiles(curPage-1); });
 F("btnNext").addEventListener("click",()=>{ if(curPage<totalPages) loadFiles(curPage+1); });
 F("rows").addEventListener("click",async e=>{
+  const ed=e.target.closest(".btnEdit");
+  if(ed){
+    editingId=ed.dataset.id;
+    F("aDealNo").value=ed.dataset.deal;
+    F("aIdx").value=ed.dataset.idx;
+    F("aType").value=ed.dataset.type;
+    F("aName").value=ed.dataset.name;
+    F("aPath").value=ed.dataset.path;
+    F("aRemark").value=ed.dataset.remark;
+    F("btnApply").textContent="Cập nhật #"+editingId;
+    msg("Đang sửa bản ghi #"+editingId);
+    return;
+  }
   const dl=e.target.closest(".btnDel");
   if(!dl) return;
   await getToken();
-  const r=await fetch("/api/ops/w7/deal-file-attach/"+encodeURIComponent(dl.dataset.id),{method:"DELETE",headers:H()});
+  const isHtc=F("chkIsHtc").checked?"1":"0";
+  const r=await fetch("/api/ops/w7/deal-file-attach/"+encodeURIComponent(dl.dataset.id)+"?isHTC="+isHtc,{method:"DELETE",headers:H()});
   const d=await r.json();
   if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
   msg("Đã xóa file #"+dl.dataset.id);

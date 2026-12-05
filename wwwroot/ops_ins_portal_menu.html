@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Portal MDI Bảo hiểm (FrmInsMain)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1060px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:0 0 8px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:10px}
+  .kpi{border:1px solid var(--line);border-radius:10px;padding:10px} .kpi .v{font-size:18px;font-weight:700}
+  label{font-size:11.5px;opacity:.7;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Portal MDI Bảo hiểm <span class="muted">(port 1:1 FrmInsMain.cs — Mst_InsuranceCompany / Ins_InsuranceReq)</span></h1>
+<p class="muted">Điều hướng phân hệ bảo hiểm (<code>MDI_INS_REQ</code>) và tổng quan yêu cầu bảo hiểm theo hãng.</p>
+
+<div class="card">
+  <div class="bar">
+    <div><label for="uCode">UserCode</label><input id="uCode" placeholder="kien / ins01" style="width:180px"></div>
+    <div><label for="selIns">Hãng bảo hiểm</label><select id="selIns" style="min-width:220px"><option value="">Tất cả hãng BH</option></select></div>
+    <button id="btnLoad" class="primary" type="button">Tải Portal</button>
+  </div>
+  <div id="kpis" class="kpis"></div>
+  <div class="bar" style="margin-top:12px">
+    <div><label for="selStyle">Kiểu giao diện</label>
+      <select id="selStyle"><option value="Caramel">Caramel</option><option value="Office 2010 Blue">Office 2010 Blue</option><option value="Money Twins">Money Twins</option></select>
+    </div>
+    <div><label for="selTabMdi">Tab MDI</label>
+      <select id="selTabMdi"><option value="1">Bật</option><option value="0">Tắt</option></select>
+    </div>
+    <button id="btnSavePref" type="button">Lưu tùy chọn MDI</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <h2>Menu MDI InsClient</h2>
+  <table>
+    <thead><tr><th>STT</th><th>MDI ID</th><th>Mã Menu</th><th>Tên chức năng</th><th>Form nguồn</th><th>Liên kết</th></tr></thead>
+    <tbody id="menuRows"><tr><td colspan="6" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>Yêu cầu bảo hiểm gần đây</h2>
+  <table>
+    <thead><tr><th>Số ĐN BH</th><th>Hãng BH</th><th>Loại hình</th><th>Hiệu lực</th><th>Trạng thái</th><th>Ngày tạo</th></tr></thead>
+    <tbody id="reqRows"><tr><td colspan="6" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else if(k.startsWith("data-")) n.setAttribute(k,String(v));
+    else n[k]=v;
+  }
+  for(const k of kids){
+    if(k==null) continue;
+    n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k);
+  }
+  return n;
+}
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+async function loadPortal(){
+  await getToken();
+  const p=new URLSearchParams();
+  if(F("uCode").value.trim()) p.set("userCode",F("uCode").value.trim());
+  if(F("selIns").value) p.set("insCompanyCode",F("selIns").value);
+  const r=await fetch("/api/ops/w8/ins-portal/overview?"+p.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+
+  const cur=F("selIns").value;
+  const opts=[el("option",{value:""},"Tất cả hãng BH")].concat((d.companies||[]).map(c=>el("option",{value:c.insCompanyCode},c.insCompanyCode+" — "+(c.insCompanyName||""))));
+  F("selIns").replaceChildren(...opts);
+  if(cur) F("selIns").value=cur;
+  else if(d.insCompanyCode) F("selIns").value=d.insCompanyCode;
+
+  if(d.preferences){
+    try{
+      const pr=JSON.parse(d.preferences);
+      if(pr.layoutStyle) F("selStyle").value=pr.layoutStyle;
+      if(pr.useTabMdi!=null) F("selTabMdi").value=pr.useTabMdi;
+    }catch(e){}
+  }
+
+  const k=d.kpis||{};
+  F("kpis").replaceChildren(
+    el("div",{class:"kpi"},el("div",{class:"muted"},"Tổng ĐN BH"),el("div",{class:"v"},k.totalReq||0)),
+    el("div",{class:"kpi"},el("div",{class:"muted"},"Chờ duyệt (P)"),el("div",{class:"v"},k.pendingReq||0)),
+    el("div",{class:"kpi"},el("div",{class:"muted"},"Đã duyệt (A)"),el("div",{class:"v"},k.approvedReq||0)),
+    el("div",{class:"kpi"},el("div",{class:"muted"},"Từ chối (R)"),el("div",{class:"v"},k.rejectedReq||0))
+  );
+
+  F("menuRows").replaceChildren(...(d.items||[]).map(m=>el("tr",null,
+    el("td",null,m.stt),
+    el("td",null,m.mdiId),
+    el("td",null,el("code",null,m.objectCode)),
+    el("td",null,m.title),
+    el("td",null,m.physicalClass),
+    el("td",null,el("a",{href:m.targetHtml,target:"_blank"},m.targetHtml))
+  )));
+
+  const reqs=d.recentReqs||[];
+  if(!reqs.length){
+    F("reqRows").replaceChildren(el("tr",null,el("td",{colSpan:6,class:"muted"},"Chưa có yêu cầu bảo hiểm nào.")));
+  }else{
+    F("reqRows").replaceChildren(...reqs.map(x=>el("tr",null,
+      el("td",null,el("code",null,x.insReqNo)),
+      el("td",null,x.insCompanyCode),
+      el("td",null,x.insTypeCode),
+      el("td",null,x.effectiveDate?String(x.effectiveDate).slice(0,10):"—"),
+      el("td",null,x.status),
+      el("td",null,x.createdAt?String(x.createdAt).slice(0,19).replace("T"," "):"—")
+    )));
+  }
+  msg("Đã tải Portal InsClient"+(d.insCompanyCode?(" · Hãng BH: "+d.insCompanyCode):""));
+}
+
+async function savePref(){
+  await getToken();
+  const r=await fetch("/api/ops/w8/ins-portal/preferences",{
+    method:"PUT",headers:H(),
+    body:JSON.stringify({
+      userCode:F("uCode").value.trim()||null,
+      layoutStyle:F("selStyle").value,
+      useTabMdi:F("selTabMdi").value==="1",
+      defaultScopeCode:F("selIns").value||null
+    })
+  });
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg(d.message||"Đã lưu tùy chọn!");
+}
+
+F("btnLoad").addEventListener("click",loadPortal);
+F("btnSavePref").addEventListener("click",savePref);
+loadPortal();
+</script>
+</body></html>

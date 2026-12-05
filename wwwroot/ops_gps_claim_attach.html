@@ -19,7 +19,7 @@
 </style></head>
 <body>
 <h1>Ảnh đính kèm Khiếu nại GPS <span class="muted">(port 1:1 StoFGPS/FrmPopupAttachFile.cs — GPSF_GPSClaimAttachFile)</span></h1>
-<p class="muted">Quản lý ảnh <code>Error</code> (Ảnh ghi nhận lỗi) và <code>AfterRepair</code> (Ảnh sau sửa chữa). Theo nguồn, mỗi loại tối đa 1 ảnh khi thêm mới.</p>
+<p class="muted">Quản lý ảnh <code>ERROR</code> (Ảnh ghi nhận lỗi) và <code>FIX</code> (Ảnh sau sửa chữa). Theo nguồn, mỗi loại tối đa 1 ảnh khi thêm mới.</p>
 
 <div class="card">
   <h2>Đính kèm ảnh GPS Claim</h2>
@@ -27,8 +27,8 @@
     <div><label for="gClaim">Số phiếu KN GPS *</label><input id="gClaim" style="width:160px"></div>
     <div><label for="gType">Loại ảnh *</label>
       <select id="gType">
-        <option value="Error">Error (Ảnh ghi nhận lỗi)</option>
-        <option value="AfterRepair">AfterRepair (Ảnh sau sửa chữa)</option>
+        <option value="ERROR">ERROR (Ảnh ghi nhận lỗi)</option>
+        <option value="FIX">FIX (Ảnh sau sửa chữa)</option>
       </select>
     </div>
     <div><label for="gName">Tên file ảnh *</label><input id="gName" placeholder="gps_err_01.jpg" style="width:180px"></div>
@@ -43,7 +43,7 @@
   <div class="bar" style="margin-bottom:8px">
     <div><label for="fClaim">Lọc Số phiếu KN</label><input id="fClaim" style="width:160px"></div>
     <div><label for="fType">Lọc Loại</label>
-      <select id="fType"><option value="">Tất cả</option><option value="Error">Error</option><option value="AfterRepair">AfterRepair</option></select>
+      <select id="fType"><option value="">Tất cả</option><option value="ERROR">ERROR</option><option value="FIX">FIX</option></select>
     </div>
     <div style="flex:1"><label for="fQ">Tìm tự do</label><input id="fQ" placeholder="Tên ảnh / ghi chú..." style="width:220px"></div>
     <button id="btnSearch" class="ok" type="button">Tìm</button>
@@ -60,7 +60,7 @@
 <script>
 let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
 const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-let curPage=1,totalPages=1;
+let curPage=1,totalPages=1,editingId=null;
 
 function el(tag,attrs,...kids){
   const n=document.createElement(tag);
@@ -121,6 +121,7 @@ async function loadItems(page){
     return;
   }
   const trs=items.map(x=>{
+    const bEdit=el("button",{type:"button",class:"sm btnEdit","data-id":x.id,"data-claim":x.gpsClaimNo||"","data-type":x.gpsFileType||"ERROR","data-name":x.gpsFileName||"","data-path":x.gpsFilePath||"","data-remark":x.remark||""},"Sửa");
     const bDel=el("button",{type:"button",class:"sm bad btnDel","data-id":x.id},"Xóa");
     return el("tr",null,
       el("td",null,x.stt),
@@ -130,7 +131,7 @@ async function loadItems(page){
       el("td",null,esc(x.gpsFileName||"—")),
       el("td",null,esc(x.gpsFilePath||"—")),
       el("td",null,esc(x.remark||"—")),
-      el("td",null,bDel)
+      el("td",null,el("div",{class:"bar"},bEdit,bDel))
     );
   });
   F("rows").replaceChildren(...trs);
@@ -138,6 +139,23 @@ async function loadItems(page){
 
 async function saveItem(){
   await getToken();
+  if(editingId){
+    const r=await fetch("/api/ops/w7/gps-claim-attach/"+encodeURIComponent(editingId),{
+      method:"PUT",headers:H(),
+      body:JSON.stringify({
+        gpsFileType:F("gType").value,
+        gpsFileName:F("gName").value.trim(),
+        gpsFilePath:F("gPath").value.trim()||null,
+        remark:F("gRemark").value.trim()||null
+      })
+    });
+    const d=await r.json();
+    if(!r.ok){ msg("Lỗi ("+(d.error||r.status)+"): "+(d.message||"Cập nhật thất bại")); return; }
+    editingId=null; F("btnSave").textContent="Áp dụng";
+    msg("Đã cập nhật ảnh #"+d.id+" ("+d.gpsClaimNo+")");
+    await loadItems(curPage);
+    return;
+  }
   const r=await fetch("/api/ops/w7/gps-claim-attach/save",{
     method:"POST",headers:H(),
     body:JSON.stringify({
@@ -146,6 +164,7 @@ async function saveItem(){
       gpsFileName:F("gName").value.trim(),
       gpsFilePath:F("gPath").value.trim()||null,
       remark:F("gRemark").value.trim()||null,
+      requireExistingClaim:true,
       enforceSinglePerType:true
     })
   });
@@ -160,6 +179,18 @@ F("btnSearch").addEventListener("click",()=>loadItems(1));
 F("btnPrev").addEventListener("click",()=>{ if(curPage>1) loadItems(curPage-1); });
 F("btnNext").addEventListener("click",()=>{ if(curPage<totalPages) loadItems(curPage+1); });
 F("rows").addEventListener("click",async e=>{
+  const ed=e.target.closest(".btnEdit");
+  if(ed){
+    editingId=ed.dataset.id;
+    F("gClaim").value=ed.dataset.claim;
+    F("gType").value=ed.dataset.type;
+    F("gName").value=ed.dataset.name;
+    F("gPath").value=ed.dataset.path;
+    F("gRemark").value=ed.dataset.remark;
+    F("btnSave").textContent="Cập nhật #"+editingId;
+    msg("Đang sửa ảnh #"+editingId);
+    return;
+  }
   const dl=e.target.closest(".btnDel");
   if(!dl) return;
   await getToken();

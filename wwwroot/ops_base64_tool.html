@@ -26,10 +26,10 @@
   <h2>Chuyển đổi chuỗi</h2>
   <div style="margin-bottom:10px">
     <label for="txtInput">Đầu vào (txtInput)</label>
-    <textarea id="txtInput">http://118.70.129.122:12608/idocNet.Test.HTC.Bank.WS/WSBank.asmx|idocNet.WSBank|idocNet.WSBank</textarea>
+    <textarea id="txtInput" placeholder="https://ws.hyundai.vn/WSBank.asmx|wsUser|wsPass"></textarea>
   </div>
   <div class="bar" style="margin-bottom:10px">
-    <div><label for="txtSecret">Khóa bí mật (SMT)</label><input id="txtSecret" value="idocNet" style="width:160px"></div>
+    <div><label for="txtSecret">Khóa bí mật (để trống = dùng khóa server)</label><input id="txtSecret" type="password" placeholder="Khóa riêng (tùy chọn)" style="width:230px"></div>
     <button id="btnSmtEnc" class="primary" type="button">Mã hóa SMT</button>
     <button id="btnSmtDec" type="button">Giải mã SMT</button>
     <button id="btnB64Enc" type="button">Encode Base64</button>
@@ -135,7 +135,8 @@ async function loadPresets(){
 
 async function savePreset(){
   await getToken();
-  const val=F("txtOutput").value.trim()||F("txtInput").value.trim();
+  const val=F("txtOutput").value.trim();
+  if(!val){ msg("Hãy bấm Mã hóa SMT hoặc Encode Base64 trước khi lưu mẫu (không lưu plaintext)!"); return; }
   const r=await fetch("/api/ops/w7/base64/presets",{
     method:"POST",headers:H(),
     body:JSON.stringify({presetName:F("pName").value.trim(),value:val,description:F("pDesc").value.trim()||null})

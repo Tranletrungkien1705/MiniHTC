@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tìm VIN tổng quát (FrmSearchVin)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1200px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.7;display:block;margin-bottom:2px}
+  input,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Tìm VIN tổng quát dùng chung <span class="muted">(port 1:1 FrmSearchVin.cs — Car_VIN_Get / Car_Car / Mst_CarModel / Mst_CarSpec / Mst_CarColor)</span></h1>
+<p class="muted">Tra cứu VIN theo 6 tiêu chí WinForm (<code>VIN</code>, <code>ModelCode</code>, <code>SpecCode</code>, <code>ColorCode</code>, <code>PackingListNo</code>, <code>StorageCodeCurrent</code>) và xuất danh sách chọn.</p>
+
+<div class="card">
+  <div class="bar">
+    <div><label for="fVin">VIN</label><input id="fVin" placeholder="RLU..." style="width:160px"></div>
+    <div><label for="fModel">Mã Model</label><input id="fModel" placeholder="ACCENT" style="width:130px"></div>
+    <div><label for="fSpec">Đặc tả xe (Spec)</label><input id="fSpec" placeholder="SPEC..." style="width:140px"></div>
+    <div><label for="fColor">Mã màu</label><input id="fColor" placeholder="R3G" style="width:110px"></div>
+    <div><label for="fPl">Số Packing list</label><input id="fPl" placeholder="PL..." style="width:140px"></div>
+    <div><label for="fSto">Mã kho</label><input id="fSto" placeholder="KHO..." style="width:120px"></div>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnExport" class="ok" type="button">Xác nhận chọn (OK)</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr><th>Chọn</th><th>STT</th><th>VIN</th><th>Số khung/máy</th><th>Model</th><th>Spec / Thực tế</th><th>Màu (VN)</th><th>Kho</th><th>PackingList</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="9" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const SELECTED=new Set();
+
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else if(k.startsWith("data-")) n.setAttribute(k,String(v));
+    else n[k]=v;
+  }
+  for(const k of kids){
+    if(k==null) continue;
+    n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k);
+  }
+  return n;
+}
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+async function searchVins(){
+  await getToken();
+  const p=new URLSearchParams();
+  if(F("fVin").value.trim()) p.set("vin",F("fVin").value.trim());
+  if(F("fModel").value.trim()) p.set("modelCode",F("fModel").value.trim());
+  if(F("fSpec").value.trim()) p.set("specCode",F("fSpec").value.trim());
+  if(F("fColor").value.trim()) p.set("colorCode",F("fColor").value.trim());
+  if(F("fPl").value.trim()) p.set("plNo",F("fPl").value.trim());
+  if(F("fSto").value.trim()) p.set("storageCode",F("fSto").value.trim());
+  const r=await fetch("/api/ops/w8/search-vin?"+p.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  const items=d.items||[];
+  if(!items.length){
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:9,class:"muted"},"Không tìm thấy VIN nào.")));
+    msg("0 kết quả.");
+    return;
+  }
+  F("rows").replaceChildren(...items.map(x=>{
+    const cb=el("input",{type:"checkbox",class:"chkVin","data-vin":x.vin});
+    cb.checked=SELECTED.has(x.vin);
+    return el("tr",null,
+      el("td",null,cb),
+      el("td",null,x.stt),
+      el("td",null,el("code",null,x.vin)),
+      el("td",null,x.engineNo||"—"),
+      el("td",null,(x.modelCode||"—")+(x.modelName?(" ("+x.modelName+")"):"")),
+      el("td",null,(x.specCode||"—")+(x.actualSpec?(" / "+x.actualSpec):"")),
+      el("td",null,(x.colorCode||"—")+(x.colorNameVn?(" — "+x.colorNameVn):"")),
+      el("td",null,x.storageCodeCurrent||"—"),
+      el("td",null,x.packingListNo||"—")
+    );
+  }));
+  msg("Tìm thấy "+d.total+" VIN (hiển thị "+d.count+").");
+}
+
+F("btnSearch").addEventListener("click",searchVins);
+F("rows").addEventListener("change",e=>{
+  const cb=e.target.closest(".chkVin");
+  if(!cb) return;
+  if(cb.checked) SELECTED.add(cb.dataset.vin); else SELECTED.delete(cb.dataset.vin);
+});
+F("btnExport").addEventListener("click",async()=>{
+  await getToken();
+  const r=await fetch("/api/ops/w8/search-vin/export-selection",{method:"POST",headers:H(),body:JSON.stringify({vins:Array.from(SELECTED)})});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg("Đã xác nhận chọn "+d.count+" VIN: "+d.items.map(x=>x.vin).join(", "));
+});
+searchVins();
+</script>
+</body></html>

@@ -549,14 +549,23 @@ public static class OperationsWave7Endpoints
                     || (c.Description != null && EF.Functions.Like(c.Description, pat, "\\")));
             }
             var rows = await query.OrderBy(c => c.ConfigKey).Take(100).ToListAsync();
-            var items = rows.Select((c, idx) => new
+            var items = rows.Select((c, idx) =>
             {
-                stt = idx + 1,
-                c.ConfigKey,
-                presetName = c.ConfigKey.StartsWith("W7_BASE64:", StringComparison.Ordinal) ? c.ConfigKey["W7_BASE64:".Length..] : c.ConfigKey,
-                c.ConfigValue,
-                c.Description,
-                c.UpdatedAt
+                var rawVal = c.ConfigValue ?? "";
+                var isPlaintextConn = rawVal.Contains('|');
+                var maskedVal = isPlaintextConn
+                    ? string.Join("|", rawVal.Split('|').Select((seg, i) => i >= 2 ? "***REDACTED***" : seg))
+                    : rawVal;
+                return new
+                {
+                    stt = idx + 1,
+                    c.ConfigKey,
+                    presetName = c.ConfigKey.StartsWith("W7_BASE64:", StringComparison.Ordinal) ? c.ConfigKey["W7_BASE64:".Length..] : c.ConfigKey,
+                    configValue = maskedVal,
+                    isMasked = isPlaintextConn,
+                    c.Description,
+                    c.UpdatedAt
+                };
             }).ToList();
             return Results.Ok(new { count = items.Count, items });
         }).RequireAuthorization();
@@ -614,6 +623,8 @@ public static class OperationsWave7Endpoints
             var val = (dto.Value ?? "").Trim();
             if (val.Length == 0)
                 return Results.BadRequest(new { error = "CommonSaveMasterData_SpecialRecheck", message = "Giá trị không được để trống!" });
+            if (val.Contains('|'))
+                return Results.BadRequest(new { error = "CommonSaveMasterData_SpecialRecheck", message = "Không được lưu chuỗi kết nối plaintext (url|wsUser|wsPass)! Hãy mã hóa trước khi lưu." });
 
             var fullKey = "W7_BASE64:" + name;
             await UpsertConfigAsync(db, t.OrgId, fullKey, val, dto.Description?.Trim() ?? "Mẫu chuỗi cấu hình FrmBase64");
@@ -738,19 +749,35 @@ public static class OperationsWave7Endpoints
         app.MapPost("/api/ops/w7/log-carsv", async (
             W7CarSvLogCreateDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
-            var vin = dto.VIN?.Trim().ToUpperInvariant();
-            var carId = dto.CarId?.Trim().ToUpperInvariant();
+            var dealNo = (dto.DealNo ?? "").Trim().ToUpperInvariant();
+            var dealerCode = (dto.DealerCode ?? "").Trim().ToUpperInvariant();
+            var vin = (dto.VIN ?? "").Trim().ToUpperInvariant();
+            var carId = (dto.CarId ?? "").Trim().ToUpperInvariant();
             var funcCode = (dto.FuncCode ?? "").Trim();
             if (funcCode.Length == 0)
                 return Results.BadRequest(new { error = "DLS_LogCarSv_Create", message = "FuncCode không được để trống!" });
-            if (string.IsNullOrWhiteSpace(vin) && string.IsNullOrWhiteSpace(carId))
-                return Results.BadRequest(new { error = "DLS_LogCarSv_Create_InvalidVIN", message = "Phải có VIN hoặc CarId!" });
+            if (dealNo.Length < 5)
+                return Results.BadRequest(new { error = "DealerSalesDealCreate_InvalidDealNo", dealNo, message = "Số giao dịch (DealNo) phải có ít nhất 5 ký tự!" });
+            if (vin.Length == 0)
+                return Results.BadRequest(new { error = "DLS_LogCarSv_Create_InvalidVIN", message = "VIN không được để trống!" });
+            if (carId.Length == 0)
+                return Results.BadRequest(new { error = "DLS_LogCarSv_Create_InvalidCarId", message = "CarId không được để trống!" });
+            if (dealerCode.Length == 0)
+                return Results.BadRequest(new { error = "CommonAppData_MstDealerNotFound", message = "Mã đại lý (DealerCode) không được để trống!" });
+
+            var dealer = await db.Dealers.FirstOrDefaultAsync(d => d.OrgId == t.OrgId && d.DealerCode.ToUpper() == dealerCode);
+            if (dealer is null)
+                return Results.BadRequest(new { error = "CommonAppData_MstDealerNotFound", dealerCode });
+            var dlrActive = string.Equals(dealer.FlagActive, "1", StringComparison.Ordinal)
+                || (dealer.FlagActive is null && string.Equals(dealer.Status, "1", StringComparison.Ordinal));
+            if (!dlrActive)
+                return Results.BadRequest(new { error = "CommonAppData_MstDealerInvalidFlagActive", dealerCode });
 
             var row = new CarSvLog
             {
                 OrgId = t.OrgId,
-                DealNo = dto.DealNo?.Trim().ToUpperInvariant(),
-                DealerCode = dto.DealerCode?.Trim().ToUpperInvariant(),
+                DealNo = dealNo,
+                DealerCode = dealer.DealerCode,
                 CarId = carId,
                 VIN = vin,
                 FuncCode = funcCode,
@@ -815,12 +842,13 @@ public static class OperationsWave7Endpoints
             if (dayOfMonth < 1 || dayOfMonth > 31)
                 return Results.BadRequest(new { error = "JobAuto_Plan_EstimateOrderX_InvalidDate", message = "Ngày chạy không hợp lệ (1-31)!" });
 
-            // Guard nguồn FrmDMS40_2019_JobAuto.cs:94-99: chỉ duyệt ĐH theo tỉ lệ vào các ngày 01, 02, 03 hàng tháng!
+            // Guard nguồn FrmDMS40_2019_JobAuto.cs:94-99 & Biz.HTC.WH.My.cs:24014:
+            // chỉ duyệt ĐH theo tỉ lệ vào các ngày 01, 02, 03 hàng tháng!
             if (jobCode == "RATE_APPR_AUTO" && dayOfMonth > 3)
             {
                 return Results.BadRequest(new
                 {
-                    error = "JobAuto_Plan_EstimateOrderX_InvalidDate",
+                    error = "DMS40_Ord_SalesOrderRoot_FinishForSOTypePlan_NotAllowFinish",
                     dayOfMonth,
                     message = "Chỉ duyệt ĐH được vào các ngày 01, 02, 03 hàng tháng!"
                 });
@@ -828,9 +856,29 @@ public static class OperationsWave7Endpoints
 
             if (jobCode == "JOB_ESTIMATE_ORDER")
             {
+                // Guard nguồn BizHTC.zTemp.cs:48414-48428: JobAuto_Plan_EstimateOrder chỉ chạy ngày 06 hàng tháng!
+                if (dayOfMonth != 6)
+                {
+                    return Results.BadRequest(new
+                    {
+                        error = "JobAuto_Plan_EstimateOrderX_InvalidDate",
+                        dayOfMonth,
+                        message = "JobAuto_Plan_EstimateOrder chỉ chạy vào ngày 06 hàng tháng!"
+                    });
+                }
+
                 var sw = await db.MstSettingRunJobs
                     .FirstOrDefaultAsync(j => j.OrgId == t.OrgId && j.JobCode == "Auto_ApprOrd_AmplitudeApprOrd");
-                if (sw is not null && sw.FlagActive != "1")
+                if (sw is null)
+                {
+                    return Results.BadRequest(new
+                    {
+                        error = "Mst_SettingRunJob_CheckDB_JobCodeNotFound",
+                        jobCode = "Auto_ApprOrd_AmplitudeApprOrd",
+                        message = "Chưa khai báo công tắc Auto_ApprOrd_AmplitudeApprOrd trong Mst_SettingRunJob!"
+                    });
+                }
+                if (sw.FlagActive != "1")
                 {
                     return Results.BadRequest(new
                     {
@@ -846,7 +894,251 @@ public static class OperationsWave7Endpoints
             {
                 var who = Actor(user);
                 var runSeq = $"{jobCode}-{now:yyyyMMddHHmmss}";
-                var summary = $"OK ({runSeq}) by {who} at day={dayOfMonth}";
+                int processedCount = 0;
+                object? jobDetails = null;
+
+                switch (jobCode)
+                {
+                    case "CREATE_BBBG":
+                    {
+                        // Tái sử dụng logic thật Car_TransportMinutes_CreateAuto (Program.cs:3975-4140)
+                        var activeDealers = (await db.Dealers
+                            .Where(d => d.OrgId == t.OrgId && (d.FlagActive == "1" || d.Status == "1"))
+                            .Select(d => d.DealerCode)
+                            .ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                        var existingTmCarSet = (await db.TransportMinutesCars
+                            .Where(c => c.OrgId == t.OrgId && (c.DtlStatus == "A" || c.DtlStatus == "P"))
+                            .Select(c => c.Vin).Distinct().ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                        var validGrts = await (from gd in db.BankGuaranteeDtls
+                                               join g in db.BankGuarantees on gd.GuaranteeId equals g.Id
+                                               where gd.OrgId == t.OrgId && (gd.GuaranteeDetailStatus == "A" || gd.GuaranteeDetailStatus == "F")
+                                                     && g.BankCode != "TCGBANK"
+                                               select new { gd.VIN, g.BankCode, g.DealerCode }).ToListAsync();
+                        var validGrtByVin = validGrts
+                            .Where(g => !existingTmCarSet.Contains(g.VIN))
+                            .GroupBy(g => g.VIN, StringComparer.OrdinalIgnoreCase)
+                            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                        var eligibleVins = validGrtByVin.Keys.ToList();
+                        var validDos = eligibleVins.Count == 0 ? new() : await (from dc in db.DeliveryOrderCars
+                                               join d in db.DeliveryOrders on dc.DoId equals d.Id
+                                               where dc.OrgId == t.OrgId && eligibleVins.Contains(dc.Vin)
+                                                     && (dc.ConfirmStatus == "A" || dc.ConfirmStatus == "F")
+                                                     && dc.DeliveryEndDate != null
+                                               select new { dc.Vin, dc.CarId, DoNo = d.DoNo, d.DealerCode }).ToListAsync();
+                        var validDoByVin = validDos.GroupBy(d => d.Vin, StringComparer.OrdinalIgnoreCase)
+                            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                        var vinsWithDo = validDoByVin.Keys.ToList();
+                        var validReqCars = vinsWithDo.Count == 0 ? new() : await db.TransportReqCars
+                            .Where(r => r.OrgId == t.OrgId && vinsWithDo.Contains(r.Vin) && (r.TransportReqDtlStatus == "A" || r.TransportReqDtlStatus == "F"))
+                            .Select(r => new { r.Vin, r.DoNo }).ToListAsync();
+                        var validReqVinSet = validReqCars
+                            .Where(r => validDoByVin.TryGetValue(r.Vin, out var d) && (string.IsNullOrEmpty(r.DoNo) || string.Equals(r.DoNo, d.DoNo, StringComparison.OrdinalIgnoreCase)))
+                            .Select(r => r.Vin).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                        var candidates = new List<(string Vin, string? CarId, string DoNo, string DealerCode, string BankCode)>();
+                        foreach (var vin in vinsWithDo)
+                        {
+                            if (!validReqVinSet.Contains(vin)) continue;
+                            if (!validGrtByVin.TryGetValue(vin, out var grt)) continue;
+                            if (!validDoByVin.TryGetValue(vin, out var doItem)) continue;
+                            var dCode = !string.IsNullOrWhiteSpace(grt.DealerCode) ? grt.DealerCode : doItem.DealerCode;
+                            if (!activeDealers.Contains(dCode)) continue;
+                            candidates.Add((vin, doItem.CarId, doItem.DoNo, dCode, grt.BankCode));
+                        }
+
+                        int seq = 1, minutesCreated = 0;
+                        foreach (var grp in candidates.GroupBy(c => new { Dealer = c.DealerCode.Trim().ToUpperInvariant(), Bank = c.BankCode.Trim().ToUpperInvariant() }))
+                        {
+                            var tmNo = "TMA" + now.ToString("yyMMddHHmm") + (seq++).ToString("D2");
+                            var m = new TransportMinutes
+                            {
+                                OrgId = t.OrgId, TransportMinutesNo = tmNo, DealerCode = grp.Key.Dealer,
+                                TransporterCode = "AUTO", Status = "P", DLTransportMinutesStatus = "P",
+                                HTCTransportMinutesStatus = "P", TransportMinutesDate = now,
+                                DLCreatedDateTime = now, DLCreatedBy = who, FlagCreateAuto = "1",
+                                LogLUDateTime = now, LogLUBy = who
+                            };
+                            db.TransportMinutes.Add(m);
+                            await db.SaveChangesAsync();
+                            foreach (var car in grp)
+                            {
+                                db.TransportMinutesCars.Add(new TransportMinutesCar
+                                {
+                                    OrgId = t.OrgId, MinutesId = m.Id, Vin = car.Vin.Trim().ToUpperInvariant(),
+                                    DoNo = car.DoNo, CarId = car.CarId, DtlStatus = "P",
+                                    LogLUDateTime = now, LogLUBy = who
+                                });
+                            }
+                            minutesCreated++;
+                        }
+                        processedCount = candidates.Count;
+                        jobDetails = new { minutesCreated, carsAdded = candidates.Count };
+                        break;
+                    }
+                    case "RATE_APPR_AUTO":
+                    {
+                        var pendingRoots = await db.Dms40SoRoots
+                            .Where(r => r.OrgId == t.OrgId && r.Status == "P")
+                            .ToListAsync();
+                        var rootIds = pendingRoots.Select(r => r.Id).ToList();
+                        var rootLines = rootIds.Count == 0 ? new() : await db.Dms40SoRootDetails
+                            .Where(l => l.OrgId == t.OrgId && rootIds.Contains(l.SoRootId))
+                            .ToListAsync();
+                        var linesByRoot = rootLines.GroupBy(l => l.SoRootId).ToDictionary(g => g.Key, g => g.ToList());
+
+                        int linesApproved = 0;
+                        foreach (var h in pendingRoots)
+                        {
+                            if (linesByRoot.TryGetValue(h.Id, out var ls))
+                            {
+                                foreach (var l in ls)
+                                {
+                                    l.Approved1Quantity = l.RequestedQuantity;
+                                    l.Approved1Date = now;
+                                    l.SORStatusDtl = "A";
+                                    linesApproved++;
+                                }
+                            }
+                            h.Status = "A";
+                            h.ApprDTime = now;
+                            h.ApprBy = who;
+                            h.LogLUDateTime = now;
+                            h.LogLUBy = who;
+                        }
+                        if (pendingRoots.Count > 0)
+                        {
+                            db.Dms40SoRootApprovals.Add(new Dms40SoRootApproval
+                            {
+                                OrgId = t.OrgId,
+                                ApprovalNo = runSeq,
+                                RuleType = "RULEAPPRATE",
+                                AffectedCount = pendingRoots.Count,
+                                RunAt = now
+                            });
+                        }
+                        processedCount = pendingRoots.Count;
+                        jobDetails = new { soRootsApproved = pendingRoots.Count, linesApproved };
+                        break;
+                    }
+                    case "JOB_ESTIMATE_ORDER":
+                    {
+                        var activeDealers = (await db.Dealers
+                            .Where(d => d.OrgId == t.OrgId && (d.FlagActive == "1" || d.Status == "1"))
+                            .Select(d => d.DealerCode)
+                            .ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                        var estOrders = await db.EstimateOrders
+                            .Where(e => e.OrgId == t.OrgId && (e.Status == "P" || e.Status == "A1"))
+                            .ToListAsync();
+                        int approvedCount = 0;
+                        foreach (var eo in estOrders)
+                        {
+                            if (!string.IsNullOrWhiteSpace(eo.DealerCode) && !activeDealers.Contains(eo.DealerCode)) continue;
+                            eo.Appr1DTime ??= now;
+                            eo.Appr1By ??= who;
+                            eo.Appr2DTime = now;
+                            eo.Appr2By = who;
+                            eo.Status = "A2";
+                            approvedCount++;
+                        }
+                        processedCount = approvedCount;
+                        jobDetails = new { estimateOrdersApproved = approvedCount };
+                        break;
+                    }
+                    case "JOB_NHAC_NO_TT":
+                    {
+                        var today = now.Date;
+                        var activeDealers = await db.Dealers
+                            .Where(d => d.OrgId == t.OrgId && (d.FlagActive == "1" || d.Status == "1"))
+                            .Select(d => new { d.DealerCode, d.Email })
+                            .ToListAsync();
+                        var pendingPmts = await db.PmtPayments
+                            .Where(p => p.OrgId == t.OrgId && p.PaymentStatus == "P")
+                            .Select(p => new { p.DealerCode, p.TotalAmount })
+                            .ToListAsync();
+                        var dueGrts = await db.BankGuarantees
+                            .Where(g => g.OrgId == t.OrgId && g.Status == "A" && g.FlagSettled == "0" && g.DateEnd != null && g.DateEnd <= today.AddDays(7))
+                            .Select(g => new { g.BankCode, g.TotalAmount })
+                            .ToListAsync();
+
+                        var pmtTotal = pendingPmts.Sum(x => x.TotalAmount ?? 0m);
+                        var grtTotal = dueGrts.Sum(x => x.TotalAmount);
+                        processedCount = pendingPmts.Count + dueGrts.Count;
+                        jobDetails = new
+                        {
+                            activeDealers = activeDealers.Count,
+                            pendingPaymentCount = pendingPmts.Count,
+                            pendingPaymentAmount = pmtTotal,
+                            dueGuaranteeCount = dueGrts.Count,
+                            dueGuaranteeAmount = grtTotal,
+                            mailNotSent = true
+                        };
+                        break;
+                    }
+                    case "JOB_PAYMENT_FINISH":
+                    {
+                        var from = now.Date.AddDays(-5);
+                        var candidatePmts = await db.PmtPayments
+                            .Where(p => p.OrgId == t.OrgId && p.PaymentStatus == "P"
+                                && p.CreatedDate >= from && p.CreatedDate <= now)
+                            .ToListAsync();
+                        int finishedCount = 0;
+                        foreach (var p in candidatePmts)
+                        {
+                            // Kiểm hai lần đúng nguồn Job_Auto_PaymentFinish (BizHTC.TCFIntergration.cs:8165)
+                            if (!string.Equals(p.PaymentStatus, "P", StringComparison.Ordinal)) continue;
+                            p.PaymentStatus = "A";
+                            p.ApprovedDate = now;
+                            p.ApprovedBy = "HTC.JobAppPayment";
+                            p.PaymentEndDate ??= now;
+                            finishedCount++;
+                        }
+                        processedCount = finishedCount;
+                        jobDetails = new { paymentsApproved = finishedCount, jobUserCode = "HTC.JobAppPayment", tcfNotCalled = true, mailNotSent = true };
+                        break;
+                    }
+                    case "JOB_RPT_PLAN_RETAIL":
+                    {
+                        var plans = await db.PlanRetails
+                            .Where(p => p.OrgId == t.OrgId && (p.PRStatus == "P" || p.PRStatus == "A"))
+                            .ToListAsync();
+                        var planIds = plans.Select(p => p.Id).ToList();
+                        var dtls = planIds.Count == 0 ? new() : await db.PlanRetailDtls
+                            .Where(d => d.OrgId == t.OrgId && planIds.Contains(d.PlanRetailId))
+                            .ToListAsync();
+                        var existingModels = planIds.Count == 0 ? new() : await db.PlanRetailModels
+                            .Where(m => m.OrgId == t.OrgId && planIds.Contains(m.PlanRetailId))
+                            .ToListAsync();
+
+                        int syncedModels = 0;
+                        foreach (var pid in planIds)
+                        {
+                            var pDtls = dtls.Where(d => d.PlanRetailId == pid && !string.IsNullOrWhiteSpace(d.ModelCode)).ToList();
+                            var oldMods = existingModels.Where(m => m.PlanRetailId == pid).ToList();
+                            db.PlanRetailModels.RemoveRange(oldMods);
+                            foreach (var grp in pDtls.GroupBy(d => d.ModelCode!.Trim().ToUpperInvariant()))
+                            {
+                                db.PlanRetailModels.Add(new PlanRetailModel
+                                {
+                                    OrgId = t.OrgId,
+                                    PlanRetailId = pid,
+                                    ModelCode = grp.Key,
+                                    Quantity = grp.Sum(x => x.Quantity)
+                                });
+                                syncedModels++;
+                            }
+                        }
+                        processedCount = plans.Count;
+                        jobDetails = new { plansProcessed = plans.Count, modelSummaryRowsSynced = syncedModels };
+                        break;
+                    }
+                }
+
+                var summary = $"OK ({runSeq}) processed={processedCount} by {who} at day={dayOfMonth}";
                 await UpsertConfigAsync(db, t.OrgId, "W7_JOB_LAST:" + jobCode, summary, jobDef.Title);
 
                 db.CarSvLogs.Add(new CarSvLog
@@ -868,11 +1160,13 @@ public static class OperationsWave7Endpoints
                     jobCode,
                     runSeq,
                     dayOfMonth,
+                    processedCount,
+                    details = jobDetails,
                     executedAt = now,
                     summary,
                     message = jobCode == "RATE_APPR_AUTO"
-                        ? "Đã Duyệt ĐH theo tỉ lệ thành công!"
-                        : "Job chạy thành công!"
+                        ? $"Đã Duyệt ĐH theo tỉ lệ thành công ({processedCount} đơn)!"
+                        : $"Job chạy thành công (đã xử lý {processedCount} bản ghi)!"
                 });
             }
             catch
@@ -1155,7 +1449,12 @@ public static class OperationsWave7Endpoints
             W7DealFileAttachSaveDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
             // FrmPopFileAttach.cs:74-85: chỉ tài khoản Đại lý (!IsHTC) được sửa file đính kèm
-            if (string.Equals(dto.IsHTC, "1", StringComparison.Ordinal))
+            var actorCode = Actor(user);
+            var actorUser = await db.SysUsers.FirstOrDefaultAsync(u => u.OrgId == t.OrgId && u.UserCode.ToLower() == actorCode.ToLower());
+            var actorIsHtc = actorUser is not null
+                && string.Equals(actorUser.DealerCode, "HTC", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(actorUser.FlagSysAdmin, "1", StringComparison.Ordinal);
+            if (string.Equals(dto.IsHTC, "1", StringComparison.Ordinal) || actorIsHtc)
                 return Results.BadRequest(new { error = "CommonAppData_MstDealerCannotUpdate", message = "Tài khoản HTC chỉ được xem, không được sửa file đính kèm (FrmPopFileAttach.cs:74-85)!" });
 
             var dealNo = (dto.DealNo ?? "").Trim().ToUpperInvariant();
@@ -1165,6 +1464,10 @@ public static class OperationsWave7Endpoints
             var deal = await db.DealerDeals.FirstOrDefaultAsync(d => d.OrgId == t.OrgId && d.DealNo.ToUpper() == dealNo);
             if (deal is null)
                 return Results.BadRequest(new { error = "CommonAppData_DealerSalesDealNotFound", dealNo });
+            if (deal.FlagInitDeal is not null && !string.Equals(deal.FlagInitDeal, "0", StringComparison.Ordinal))
+                return Results.BadRequest(new { error = "CmApp_DealerSales_FlagInitDealNotMatched", dealNo, flagInitDeal = deal.FlagInitDeal });
+            if (!string.IsNullOrWhiteSpace(deal.DealerCodeBuyer))
+                return Results.BadRequest(new { error = "DealerSalesDealUpdateFile_CannotUpdateDealWithAnotherDealer", dealNo, dealerCodeBuyer = deal.DealerCodeBuyer });
 
             var fileType = string.IsNullOrWhiteSpace(dto.DlsFileType) ? "BILL" : dto.DlsFileType.Trim().ToUpperInvariant();
             if (fileType != "BILL" && fileType != "INSURRANCE")
@@ -1233,11 +1536,28 @@ public static class OperationsWave7Endpoints
 
         // Partial PUT anti-wipe cho DlsDealAttachFile
         app.MapPut("/api/ops/w7/deal-file-attach/{id:long}", async (
-            long id, W7DealFileAttachPatchDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+            long id, W7DealFileAttachPatchDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user, string? isHTC) =>
         {
+            var actorCode = Actor(user);
+            var actorUser = await db.SysUsers.FirstOrDefaultAsync(u => u.OrgId == t.OrgId && u.UserCode.ToLower() == actorCode.ToLower());
+            var actorIsHtc = actorUser is not null
+                && string.Equals(actorUser.DealerCode, "HTC", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(actorUser.FlagSysAdmin, "1", StringComparison.Ordinal);
+            if (string.Equals(isHTC, "1", StringComparison.Ordinal) || string.Equals(dto.IsHTC, "1", StringComparison.Ordinal) || actorIsHtc)
+                return Results.BadRequest(new { error = "CommonAppData_MstDealerCannotUpdate", message = "Tài khoản HTC chỉ được xem, không được sửa file đính kèm!" });
+
             var row = await db.DlsDealAttachFiles.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
             if (row is null)
                 return Results.NotFound(new { error = "CommonAppData_DealerSalesDealAttachFileNotFound", id });
+
+            var deal = await db.DealerDeals.FirstOrDefaultAsync(d => d.OrgId == t.OrgId && d.DealNo == row.DealNo);
+            if (deal is not null)
+            {
+                if (deal.FlagInitDeal is not null && !string.Equals(deal.FlagInitDeal, "0", StringComparison.Ordinal))
+                    return Results.BadRequest(new { error = "CmApp_DealerSales_FlagInitDealNotMatched", dealNo = deal.DealNo });
+                if (!string.IsNullOrWhiteSpace(deal.DealerCodeBuyer))
+                    return Results.BadRequest(new { error = "DealerSalesDealUpdateFile_CannotUpdateDealWithAnotherDealer", dealNo = deal.DealNo });
+            }
 
             if (dto.DlsFileType is not null)
             {
@@ -1259,16 +1579,44 @@ public static class OperationsWave7Endpoints
                 row.DlsRemark = dto.DlsRemark.Trim();
 
             row.LogLUDateTime = DateTime.Now;
-            row.LogLUBy = Actor(user);
+            row.LogLUBy = actorCode;
             await db.SaveChangesAsync();
             return Results.Ok(new { row.Id, row.DealNo, row.FileIndex, row.DlsFileType, row.DlsFileName, row.DlsFilePath, row.DlsRemark, row.LogLUDateTime, row.LogLUBy });
         }).RequireAuthorization();
 
-        app.MapDelete("/api/ops/w7/deal-file-attach/{id:long}", async (long id, AppDbContext db, ITenantContext t) =>
+        app.MapDelete("/api/ops/w7/deal-file-attach/{id:long}", async (
+            long id, AppDbContext db, ITenantContext t, ClaimsPrincipal user, string? isHTC) =>
         {
+            var actorCode = Actor(user);
+            var actorUser = await db.SysUsers.FirstOrDefaultAsync(u => u.OrgId == t.OrgId && u.UserCode.ToLower() == actorCode.ToLower());
+            var actorIsHtc = actorUser is not null
+                && string.Equals(actorUser.DealerCode, "HTC", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(actorUser.FlagSysAdmin, "1", StringComparison.Ordinal);
+            if (string.Equals(isHTC, "1", StringComparison.Ordinal) || actorIsHtc)
+                return Results.BadRequest(new { error = "CommonAppData_MstDealerCannotUpdate", message = "Tài khoản HTC chỉ được xem, không được xóa file đính kèm!" });
+
             var row = await db.DlsDealAttachFiles.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
             if (row is null)
                 return Results.NotFound(new { error = "CommonAppData_DealerSalesDealAttachFileNotFound", id });
+
+            var deal = await db.DealerDeals.FirstOrDefaultAsync(d => d.OrgId == t.OrgId && d.DealNo == row.DealNo);
+            if (deal is not null)
+            {
+                if (deal.FlagInitDeal is not null && !string.Equals(deal.FlagInitDeal, "0", StringComparison.Ordinal))
+                    return Results.BadRequest(new { error = "CmApp_DealerSales_FlagInitDealNotMatched", dealNo = deal.DealNo });
+                if (!string.IsNullOrWhiteSpace(deal.DealerCodeBuyer))
+                    return Results.BadRequest(new { error = "DealerSalesDealUpdateFile_CannotUpdateDealWithAnotherDealer", dealNo = deal.DealNo });
+                if (string.Equals(row.DlsFileType, "BILL", StringComparison.OrdinalIgnoreCase))
+                {
+                    var remainingBills = await db.DlsDealAttachFiles.CountAsync(x =>
+                        x.OrgId == t.OrgId && x.DealNo == row.DealNo && x.Id != id && x.DlsFileType == "BILL");
+                    var hasInvoice = await db.DealerDealDetails.AnyAsync(dd =>
+                        dd.OrgId == t.OrgId && dd.DealId == deal.Id && dd.CusInvoiceNo != null && dd.CusInvoiceNo != "");
+                    if (remainingBills == 0 && hasInvoice)
+                        return Results.BadRequest(new { error = "DealerSalesDealUpdateFile_TableAttachNotBlank", dealNo = deal.DealNo, message = "Giao dịch đã có số hóa đơn (CusInvoiceNo) — không được xóa hết file BILL!" });
+                }
+            }
+
             db.DlsDealAttachFiles.Remove(row);
             await db.SaveChangesAsync();
             return Results.Ok(new { deleted = true, id, row.DealNo, row.FileIndex });
@@ -1337,16 +1685,16 @@ public static class OperationsWave7Endpoints
             if (claimNo.Length == 0)
                 return Results.BadRequest(new { error = "GPSF_GPSClaim_CheckDB_GPSClaimNoNotExist", message = "Số phiếu khiếu nại GPS (GPSClaimNo) không được để trống!" });
 
-            if (dto.RequireExistingClaim == true)
+            if (dto.RequireExistingClaim != false)
             {
                 var hasClaim = await db.GpsClaims.AnyAsync(c => c.OrgId == t.OrgId && c.GpsClaimNo.ToUpper() == claimNo);
                 if (!hasClaim)
                     return Results.BadRequest(new { error = "GPSF_GPSClaim_CheckDB_GPSClaimNoNotExist", gpsClaimNo = claimNo });
             }
 
-            var fileType = string.IsNullOrWhiteSpace(dto.GPSFileType) ? "Error" : dto.GPSFileType.Trim();
-            if (fileType != "Error" && fileType != "AfterRepair")
-                return Results.BadRequest(new { error = "GPSF_GPSClaim_FinishGPSFix_InvalidGPSErrorType", gpsFileType = fileType, message = "Loại ảnh chỉ nhận Error hoặc AfterRepair!" });
+            var fileType = string.IsNullOrWhiteSpace(dto.GPSFileType) ? "ERROR" : dto.GPSFileType.Trim().ToUpperInvariant();
+            if (fileType != "ERROR" && fileType != "FIX")
+                return Results.BadRequest(new { error = "GPSF_GPSClaim_FinishGPSFix_InvalidGPSErrorType", gpsFileType = fileType, message = "Loại ảnh chỉ nhận ERROR hoặc FIX (TConst.GPSFileType)!" });
 
             var fileName = (dto.GPSFileName ?? "").Trim();
             if (fileName.Length == 0)
@@ -1430,8 +1778,8 @@ public static class OperationsWave7Endpoints
 
             if (dto.GPSFileType is not null)
             {
-                var ft = dto.GPSFileType.Trim();
-                if (ft != "Error" && ft != "AfterRepair")
+                var ft = dto.GPSFileType.Trim().ToUpperInvariant();
+                if (ft != "ERROR" && ft != "FIX")
                     return Results.BadRequest(new { error = "GPSF_GPSClaim_FinishGPSFix_InvalidGPSErrorType", gpsFileType = ft });
                 row.GPSFileType = ft;
             }
@@ -1625,6 +1973,15 @@ public static class OperationsWave7Endpoints
         {
             var portalFilter = (portal ?? "ALL").Trim().ToUpperInvariant();
             var objQuery = db.SysObjects.Where(o => o.OrgId == t.OrgId && o.FlagActive == "1");
+            if (portalFilter == "HTC")
+                objQuery = objQuery.Where(o => o.PartnerCode == null || o.PartnerCode == "DESKTOPAPPHTC" || o.ObjectCode.StartsWith("MNU_ADMIN") || o.ObjectCode.StartsWith("MNU_AUTO") || o.ObjectCode.StartsWith("MNU_SALES") || o.ObjectCode.StartsWith("BTN_"));
+            else if (portalFilter == "BANK")
+                objQuery = objQuery.Where(o => o.PartnerCode == "DESKTOPAPPBANK" || o.ObjectCode.Contains("BANK"));
+            else if (portalFilter == "INS")
+                objQuery = objQuery.Where(o => o.PartnerCode == "DESKTOPAPPINS" || o.ObjectCode.Contains("INS"));
+            else if (portalFilter == "TRANSP")
+                objQuery = objQuery.Where(o => o.PartnerCode == "DESKTOPAPPTRANSP" || o.ObjectCode.Contains("TRANSP"));
+
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var pat = EscapeLikePattern(q);
@@ -1648,7 +2005,16 @@ public static class OperationsWave7Endpoints
                     o.PartnerCode,
                     authorized = true
                 }).ToList();
-                return Results.Ok(new { userCode = (string?)null, isSysAdmin = false, portal = portalFilter, authorizedCount = items.Count, count = items.Count, items });
+                return Results.Ok(new
+                {
+                    userCode = (string?)null,
+                    isSysAdmin = false,
+                    portal = portalFilter,
+                    authorizedCount = items.Count,
+                    count = items.Count,
+                    gapNote = "StandardMdiMenus chỉ seed 12 menu đại diện chuẩn (không phải toàn bộ cây WinForm MDI đầy đủ).",
+                    items
+                });
             }
 
             var uc = userCode.Trim();
@@ -1656,14 +2022,22 @@ public static class OperationsWave7Endpoints
             if (u is null)
                 return Results.NotFound(new { error = "CommonAppData_SysUserNotFound", userCode = uc });
 
-            var isAdmin = string.Equals(u.FlagSysAdmin, "1", StringComparison.Ordinal);
-            var userGroups = await db.MapSysGroupSysUsers
-                .Where(m => m.OrgId == t.OrgId && m.UserCode.ToLower() == u.UserCode.ToLower())
-                .Select(m => m.GroupCode.ToUpper())
-                .Distinct()
-                .ToListAsync();
+            var userActive = string.Equals(u.FlagActive, "1", StringComparison.Ordinal);
+            var isAdmin = userActive && string.Equals(u.FlagSysAdmin, "1", StringComparison.Ordinal);
+            var activeGroupCodes = (await db.SysGroups
+                .Where(g => g.OrgId == t.OrgId && g.FlagActive == "1")
+                .Select(g => g.GroupCode.ToUpper())
+                .ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            var groupObjSet = userGroups.Count > 0
+            var userGroups = userActive
+                ? (await db.MapSysGroupSysUsers
+                    .Where(m => m.OrgId == t.OrgId && m.UserCode.ToLower() == u.UserCode.ToLower())
+                    .Select(m => m.GroupCode.ToUpper())
+                    .Distinct()
+                    .ToListAsync()).Where(gc => activeGroupCodes.Contains(gc)).ToList()
+                : new List<string>();
+
+            var groupObjSet = (userActive && userGroups.Count > 0)
                 ? (await db.MapSysGroupSysObjects
                     .Where(m => m.OrgId == t.OrgId && userGroups.Contains(m.GroupCode.ToUpper()))
                     .Select(m => m.ObjectCode.ToUpper())
@@ -1674,7 +2048,7 @@ public static class OperationsWave7Endpoints
 
             var projected = allObjects.Select((o, idx) =>
             {
-                var auth = isAdmin || groupObjSet.Contains(o.ObjectCode);
+                var auth = userActive && (isAdmin || groupObjSet.Contains(o.ObjectCode));
                 return new
                 {
                     stt = idx + 1,
@@ -1692,6 +2066,7 @@ public static class OperationsWave7Endpoints
             {
                 userCode = u.UserCode,
                 fullName = u.UserName,
+                flagActive = u.FlagActive,
                 dealerCode = u.DealerCode,
                 bankCode = u.BankCode,
                 insCompanyCode = u.InsCompanyCode,
@@ -1701,6 +2076,7 @@ public static class OperationsWave7Endpoints
                 groups = userGroups,
                 authorizedCount = projected.Count(x => x.authorized),
                 count = projected.Count,
+                gapNote = "StandardMdiMenus chỉ seed 12 menu đại diện chuẩn (không phải toàn bộ cây WinForm MDI đầy đủ).",
                 items = projected
             });
         }).RequireAuthorization();
@@ -1760,6 +2136,6 @@ public sealed record W7ServiceParamRowDto(string? DealerCode, string? ParamCode,
 public sealed record W7ServiceParamSaveDto(List<W7ServiceParamRowDto>? Rows, bool? CreateOnly = false);
 public sealed record W7ServiceParamPatchDto(string? ParamType, string? ParamValue, string? Description);
 public sealed record W7DealFileAttachSaveDto(string? DealNo, int? FileIndex, string? DlsFileType, string? DlsFileName, string? DlsFilePath, string? DlsRemark, string? IsHTC = "0");
-public sealed record W7DealFileAttachPatchDto(string? DlsFileType, string? DlsFileName, string? DlsFilePath, string? DlsRemark);
-public sealed record W7GpsClaimAttachSaveDto(string? GPSClaimNo, int? FileIndex, string? GPSFileType, string? GPSFileName, string? GPSFilePath, string? Remark, bool? RequireExistingClaim = false, bool? EnforceSinglePerType = true);
+public sealed record W7DealFileAttachPatchDto(string? DlsFileType, string? DlsFileName, string? DlsFilePath, string? DlsRemark, string? IsHTC = "0");
+public sealed record W7GpsClaimAttachSaveDto(string? GPSClaimNo, int? FileIndex, string? GPSFileType, string? GPSFileName, string? GPSFilePath, string? Remark, bool? RequireExistingClaim = true, bool? EnforceSinglePerType = true);
 public sealed record W7GpsClaimAttachPatchDto(string? GPSFileType, string? GPSFileName, string? GPSFilePath, string? Remark);
