@@ -1438,6 +1438,8 @@ public static class FinanceModuleWave3Endpoints
                     return Err(400, "ErrHTC.Pmt_PaymentAVN_Save_InvalidVIN", "Số VIN chi tiết AVN không được để trống.");
                 if (string.IsNullOrWhiteSpace(d.AVNCode))
                     return Err(400, "ErrHTC.Pmt_PaymentAVN_Save_InvalidAVNCode", $"Mã thiết bị AVNCode của xe '{d.VIN}' không được để trống.");
+                if ((d.UnitPriceAVN ?? 0m) < 0m)
+                    return Err(400, "ErrHTC.Pmt_PaymentAVN_Save", $"Đơn giá thiết bị AVN của xe '{d.VIN}' không được âm.");
             }
 
             var conn = await OpenConnAsync(db);
@@ -1448,7 +1450,27 @@ public static class FinanceModuleWave3Endpoints
             {
                 var dup = await QuerySingleTxAsync(conn, tx, "SELECT PaymentAVNNo FROM Fin_Pmt_PaymentAVN WHERE PaymentAVNNo = @no", ("@no", avnNo));
                 if (dup is not null)
+                {
+                    await tx.RollbackAsync();
                     return Err(400, "ErrHTC.Pmt_PaymentAVN_CheckDB_PaymentAVNNoExist", $"Bảng kê thanh toán AVN '{avnNo}' đã tồn tại.");
+                }
+
+                foreach (var d in details)
+                {
+                    var vin = d.VIN!.Trim().ToUpperInvariant();
+                    var existVin = await QuerySingleTxAsync(conn, tx, @"
+                        SELECT av.PaymentAVNNo
+                        FROM Fin_Pmt_PaymentAVNDetail av
+                        INNER JOIN Fin_Pmt_PaymentAVN m ON m.PaymentAVNNo = av.PaymentAVNNo
+                        WHERE UPPER(av.VIN) = @vin AND m.PaymentAVNStatus <> 'C'",
+                        ("@vin", vin));
+                    if (existVin is not null)
+                    {
+                        await tx.RollbackAsync();
+                        return Err(400, "ErrHTC.Pmt_PaymentAVN_Save_InvalidVIN",
+                            $"Xe VIN '{vin}' đã thuộc bảng kê thanh toán AVN '{S(existVin, "PaymentAVNNo")}'.");
+                    }
+                }
 
                 decimal amountTotal = 0m;
                 foreach (var d in details) amountTotal += d.UnitPriceAVN ?? 0m;
@@ -1749,8 +1771,8 @@ public static class FinanceModuleWave3Endpoints
         {
             await EnsureSchemaAsync(db);
             var reqNo = (dto.ReqIVNo ?? "").Trim().ToUpperInvariant();
-            if (string.IsNullOrEmpty(reqNo))
-                return Err(400, "ErrHTC.RD_ReqInvoiceCreate_InvalidReqIVNo", "Số đề nghị hóa đơn chuộc xe (ReqIVNo) không được để trống.");
+            if (string.IsNullOrEmpty(reqNo) || reqNo.Length < 5)
+                return Err(400, "ErrHTC.RD_ReqInvoiceCreate_InvalidReqIVNo", "Số đề nghị hóa đơn chuộc xe (ReqIVNo) không được để trống và phải tối thiểu 5 ký tự.");
             var details = dto.Details ?? new List<FinRdReqInvoiceDtlDto>();
             if (details.Count == 0)
                 return Err(400, "ErrHTC.RD_ReqInvoiceCreate_TableDetailBeBlank", "Danh sách xe đề nghị hóa đơn chuộc xe không được để trống.");
@@ -1776,7 +1798,24 @@ public static class FinanceModuleWave3Endpoints
             {
                 var dup = await QuerySingleTxAsync(conn, tx, "SELECT ReqIVNo FROM Fin_RD_ReqInvoice WHERE ReqIVNo = @no", ("@no", reqNo));
                 if (dup is not null)
+                {
+                    await tx.RollbackAsync();
                     return Err(400, "ErrHTC.CommonAppData_RD_ReqInvoiceDtlFound", $"Số đề nghị '{reqNo}' đã tồn tại.");
+                }
+
+                foreach (var d in details)
+                {
+                    var vin = d.VIN!.Trim().ToUpperInvariant();
+                    var otherVin = await QuerySingleTxAsync(conn, tx,
+                        "SELECT ReqIVNo FROM Fin_RD_ReqInvoiceDtl WHERE UPPER(VIN) = @vin AND RDReqIvDtlStatus NOT IN ('R', 'C')",
+                        ("@vin", vin));
+                    if (otherVin is not null)
+                    {
+                        await tx.RollbackAsync();
+                        return Err(400, "ErrHTC.RD_ReqInvoiceCreate_ExistOther",
+                            $"Xe VIN '{vin}' đang nằm trong đề nghị hóa đơn chuộc xe khác '{S(otherVin, "ReqIVNo")}'.");
+                    }
+                }
 
                 await ExecTxAsync(conn, tx, @"
                     INSERT INTO Fin_RD_ReqInvoice
@@ -1879,9 +1918,13 @@ public static class FinanceModuleWave3Endpoints
             if (S(cur, "ReqIVStatus") != "P")
                 return Err(400, "ErrHTC.CommonAppData_RD_ReqInvoiceDtl_RDReqIvDtlStatusNotMatched", "Chỉ được xóa chi tiết đề nghị ở trạng thái 'P'.");
 
-            var n = await ExecAsync(conn, "DELETE FROM Fin_RD_ReqInvoiceDtl WHERE ReqIVNo = @no AND UPPER(VIN) = @vin", ("@no", key), ("@vin", vKey));
-            if (n == 0)
+            var dtl = await QuerySingleAsync(conn, "SELECT RDReqIvDtlStatus FROM Fin_RD_ReqInvoiceDtl WHERE ReqIVNo = @no AND UPPER(VIN) = @vin", ("@no", key), ("@vin", vKey));
+            if (dtl is null)
                 return Err(404, "ErrHTC.CommonAppData_RD_ReqInvoiceDtlNotFound", $"Không tìm thấy VIN '{vKey}' trong đề nghị '{key}'.");
+            if (S(dtl, "RDReqIvDtlStatus") != "P")
+                return Err(400, "ErrHTC.CommonAppData_RD_ReqInvoiceDtl_RDReqIvDtlStatusNotMatched", $"Chi tiết VIN '{vKey}' phải ở trạng thái 'P' mới được xóa.");
+
+            await ExecAsync(conn, "DELETE FROM Fin_RD_ReqInvoiceDtl WHERE ReqIVNo = @no AND UPPER(VIN) = @vin", ("@no", key), ("@vin", vKey));
             return Results.Ok(new { deleted = true, reqIVNo = key, vin = vKey });
         });
 
@@ -2129,7 +2172,7 @@ public static class FinanceModuleWave3Endpoints
     // =========================================================================
     // Schema SQLite + Postgres idempotent + Seed dữ liệu chuẩn 2010.HTC
     // =========================================================================
-    private static async Task EnsureSchemaAsync(AppDbContext db)
+    internal static async Task EnsureSchemaAsync(AppDbContext db)
     {
         if (_schemaReady) return;
         await _schemaLock.WaitAsync();

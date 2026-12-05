@@ -1024,10 +1024,26 @@ public static class FinanceModuleWave2Endpoints
 
         g.MapPost("/guarantees", async (AppDbContext db, ClaimsPrincipal user, FinGuaranteeCreateDto dto) =>
         {
-            await EnsureSchemaAsync(db);
+            await FinanceModuleWave5Endpoints.EnsureSchemaAsync(db);
             var dealer = (dto.DealerCode ?? "").Trim();
             if (string.IsNullOrEmpty(dealer))
                 return Err(400, "ErrHTC.PaymentGuaranteeCreate_InvalidDetailDealerCode", "Mã đại lý (DealerCode) không được để trống.");
+
+            var conn = await OpenConnAsync(db);
+            var dlErr = await FinanceModuleEndpoints.CheckDealerAccessAsync(conn, user, dealer);
+            if (dlErr is not null) return dlErr;
+
+            var grtNo = string.IsNullOrWhiteSpace(dto.GuaranteeNo) ? $"GRT{DateTime.Now:yyMMddHHmmssfff}" : dto.GuaranteeNo.Trim();
+            if (grtNo.Length < 5)
+                return Err(400, "ErrHTC.PaymentGuaranteeCreate_InvalidGuaranteeNo", "Số bảo lãnh (GuaranteeNo) phải tối thiểu 5 ký tự.");
+
+            var bankGrtNo = (dto.BankGuaranteeNo ?? "").Trim();
+            if (string.IsNullOrEmpty(bankGrtNo))
+                return Err(400, "ErrHTC.PaymentGuaranteeCreate_InvalidBankGuaranteeNo", "Số bảo lãnh ngân hàng (BankGuaranteeNo) không được để trống.");
+
+            var bankCode = (dto.BankCode ?? "").Trim().ToUpperInvariant();
+            if (string.IsNullOrEmpty(bankCode))
+                return Err(400, "ErrHTC.CommonAppData_BankCodeNotFound", "Mã ngân hàng bảo lãnh (BankCode) không được để trống.");
 
             var grtType = string.IsNullOrWhiteSpace(dto.GuaranteeType) ? "BL" : dto.GuaranteeType.Trim().ToUpperInvariant();
             if (!ValidGrtTypes.Contains(grtType))
@@ -1039,6 +1055,34 @@ public static class FinanceModuleWave2Endpoints
             else if (flagisHtc == "HTV") flagisHtc = "2";
             if (flagisHtc != "1" && flagisHtc != "2")
                 return Err(400, "ErrHTC.PaymentGuaranteeCreate_LegalInvalid", "Pháp nhân (FlagisHTC) phải là '1' (HTC) hoặc '2' (HTCLD/HTV).");
+
+            var term = dto.Term ?? 30;
+            var termActual = dto.TermActual ?? term;
+            if (term < 3)
+                return Err(400, "ErrHTC.PaymentGuaranteeCreate_InvalidTerm", "Kỳ hạn bảo lãnh (Term) phải >= 3 ngày.");
+            if (termActual < 3)
+                return Err(400, "ErrHTC.PaymentGuaranteeCreate_InvalidTermActual", "Kỳ hạn thực tế (TermActual) phải >= 3 ngày.");
+
+            var typeFee = string.IsNullOrWhiteSpace(dto.TypeFee) ? "PERCENT" : dto.TypeFee.Trim().ToUpperInvariant();
+            if (typeFee != "PERCENT" && typeFee != "AMOUNT")
+                return Err(400, "ErrHTC.PaymentGuaranteeCreate_InvalidTypeFee", $"Loại phí '{typeFee}' không hợp lệ (chỉ chấp nhận PERCENT hoặc AMOUNT).");
+            var fee = dto.Fee ?? 0m;
+            if (fee < 0m)
+                return Err(400, typeFee == "PERCENT" ? "ErrHTC.PaymentGuaranteeCreate_InvalidPercentTypeFee" : "ErrHTC.PaymentGuaranteeCreate_InvalidValueTypeFee",
+                    "Phí bảo lãnh (Fee) không được âm.");
+
+            var actor = GetUser(user);
+            var now = NowStr();
+            var dateOpen = string.IsNullOrWhiteSpace(dto.DateOpen) ? now[..10] : dto.DateOpen.Trim();
+            var dateExpired = dto.DateExpired?.Trim() ?? "";
+            if (!string.IsNullOrEmpty(dateExpired) &&
+                DateTime.TryParse(dateOpen, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dtOpen) &&
+                DateTime.TryParse(dateExpired, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dtExp) &&
+                dtOpen.AddDays(termActual).Date > dtExp.Date)
+            {
+                return Err(400, "ErrHTC.PaymentGuaranteeCreate_InvalidDateExpired",
+                    $"Ngày hết hạn ({dateExpired}) phải >= Ngày mở ({dateOpen}) + Kỳ hạn thực tế ({termActual} ngày).");
+            }
 
             if (dto.Details is null || dto.Details.Count == 0)
                 return Err(400, "ErrHTC.PaymentGuaranteeCreate_TableDetailBeBlank", "Bảng chi tiết xe bảo lãnh (Pmt_GuaranteeDetail) không được rỗng.");
@@ -1063,8 +1107,10 @@ public static class FinanceModuleWave2Endpoints
                 return Err(400, "ErrHTC.PaymentGuaranteeCreate_CheckSumAmountFailed",
                     $"Tổng giá trị bảo lãnh ({dto.TotalAmount.Value:n2}) không khớp tổng chi tiết ({sumGrt:n2}).");
 
-            var conn = await OpenConnAsync(db);
-            var grtNo = string.IsNullOrWhiteSpace(dto.GuaranteeNo) ? $"GRT{DateTime.Now:yyMMddHHmmssfff}" : dto.GuaranteeNo.Trim();
+            var bankRow = await QuerySingleAsync(conn, "SELECT BankCode, BankName FROM Fin_Mst_Bank WHERE BankCode = @bk AND FlagActive = '1'", ("@bk", bankCode));
+            if (bankRow is null)
+                return Err(400, "ErrHTC.CommonAppData_BankCodeNotFound", $"Mã ngân hàng '{bankCode}' không tồn tại hoặc ngừng hoạt động.");
+
             var existGrt = await QuerySingleAsync(conn, "SELECT GuaranteeNo FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", grtNo));
             if (existGrt is not null)
                 return Err(400, "ErrHTC.CommonAppData_PaymentGuaranteeFound", $"Số bảo lãnh '{grtNo}' đã tồn tại.");
@@ -1078,11 +1124,6 @@ public static class FinanceModuleWave2Endpoints
                     return Err(400, "ErrHTC.PaymentGuaranteeCreate_CarIdBelongToAnotherGuarantee",
                         $"Mã xe '{d.CarID}' đang thuộc bảo lãnh '{S(other, "GuaranteeNo")}'.");
             }
-
-            var actor = GetUser(user);
-            var now = NowStr();
-            var dateOpen = string.IsNullOrWhiteSpace(dto.DateOpen) ? now[..10] : dto.DateOpen.Trim();
-            var dateExpired = dto.DateExpired?.Trim() ?? "";
 
             await using var tx = await conn.BeginTransactionAsync();
             try
@@ -1101,18 +1142,18 @@ public static class FinanceModuleWave2Endpoints
                             @DeferredDays, @FlagisHTC, @ActRecordNo, '', @Now, @Actor)",
                     ("@GrtNo", grtNo), ("@Now", now), ("@Actor", actor),
                     ("@DealerCode", dealer),
-                    ("@BankCode", dto.BankCode?.Trim() ?? ""),
-                    ("@BankName", dto.BankName?.Trim() ?? ""),
-                    ("@BankGrtNo", dto.BankGuaranteeNo?.Trim() ?? ""),
+                    ("@BankCode", bankCode),
+                    ("@BankName", string.IsNullOrWhiteSpace(dto.BankName) ? S(bankRow, "BankName") : dto.BankName.Trim()),
+                    ("@BankGrtNo", bankGrtNo),
                     ("@DateOpen", dateOpen), ("@DateExpired", dateExpired),
                     ("@DateEnd", dto.DateEnd?.Trim() ?? ""),
-                    ("@Term", dto.Term ?? 30), ("@TermActual", dto.TermActual ?? dto.Term ?? 30),
+                    ("@Term", term), ("@TermActual", termActual),
                     ("@TotalAmount", sumGrt),
                     ("@Remark", dto.Remark?.Trim() ?? ""),
                     ("@BankCodeMonitor", dto.BankCodeMonitor?.Trim() ?? ""),
                     ("@GrtType", grtType),
-                    ("@Fee", dto.Fee ?? 0m),
-                    ("@TypeFee", string.IsNullOrWhiteSpace(dto.TypeFee) ? "PERCENT" : dto.TypeFee.Trim().ToUpperInvariant()),
+                    ("@Fee", fee),
+                    ("@TypeFee", typeFee),
                     ("@DeferredDays", dto.NumberOfDaysDeferredPayment ?? 0),
                     ("@FlagisHTC", flagisHtc),
                     ("@ActRecordNo", dto.ActRecordNo?.Trim() ?? ""));
@@ -1170,14 +1211,17 @@ public static class FinanceModuleWave2Endpoints
 
                 if (dto.AttachFiles is not null)
                 {
+                    var fileIdx = 0;
                     foreach (var f in dto.AttachFiles)
                     {
                         if (string.IsNullOrWhiteSpace(f.GrtFileName)) continue;
+                        fileIdx++;
                         await ExecTxAsync(conn, tx, @"
-                            INSERT INTO Fin_Pmt_GuaranteeAttachFile (GuaranteeNo, GrtFileName, GrtFilePath, FileSizeBytes, LogLUDateTime, LogLUBy)
-                            VALUES (@g, @fn, @fp, @sz, @now, @by)",
+                            INSERT INTO Fin_Pmt_GuaranteeAttachFile (GuaranteeNo, GrtFileName, GrtFilePath, FileSizeBytes, FileIndex, GrtFileRemark, LogLUDateTime, LogLUBy)
+                            VALUES (@g, @fn, @fp, @sz, @idx, @rmk, @now, @by)",
                             ("@g", grtNo), ("@fn", f.GrtFileName.Trim()), ("@fp", f.GrtFilePath?.Trim() ?? ""),
-                            ("@sz", f.FileSizeBytes ?? 0), ("@now", now), ("@by", actor));
+                            ("@sz", f.FileSizeBytes ?? 0), ("@idx", f.FileIndex ?? fileIdx), ("@rmk", f.GrtFileRemark?.Trim() ?? ""),
+                            ("@now", now), ("@by", actor));
                     }
                 }
 
@@ -2269,7 +2313,7 @@ public record FinGuaranteeDetailCreateDto(
     string? TransportMinutesNo, string? TransportMinutesDate, string? VHHTCInvoiceDate,
     string? FlagDtlDiscount, int? NumberOfDaysDeferredPayment);
 
-public record FinGuaranteeAttachCreateDto(string? GrtFileName, string? GrtFilePath, long? FileSizeBytes);
+public record FinGuaranteeAttachCreateDto(string? GrtFileName, string? GrtFilePath, long? FileSizeBytes, int? FileIndex = null, string? GrtFileRemark = null);
 
 public record FinGuaranteeCreateDto(
     string? GuaranteeNo, string? DealerCode, string? BankCode, string? BankName, string? BankGuaranteeNo,

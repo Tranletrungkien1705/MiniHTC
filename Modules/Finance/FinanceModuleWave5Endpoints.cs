@@ -52,13 +52,13 @@ public static class FinanceModuleWave5Endpoints
     // =========================================================================
     // Helpers: Phân quyền Đại lý / HTC Direct & Redact
     // =========================================================================
-    private static string? GetClaimDealerCode(ClaimsPrincipal user)
+    internal static string? GetClaimDealerCode(ClaimsPrincipal user)
     {
         var raw = user.FindFirstValue("dealer_code") ?? user.FindFirstValue("DealerCode");
         return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
     }
 
-    private static bool IsHtcDirectUser(ClaimsPrincipal user)
+    internal static bool IsHtcDirectUser(ClaimsPrincipal user)
     {
         var flagDirect = user.FindFirstValue("flag_direct") ?? user.FindFirstValue("FlagDirect");
         if (string.Equals(flagDirect?.Trim(), "0", StringComparison.Ordinal)) return false;
@@ -75,7 +75,7 @@ public static class FinanceModuleWave5Endpoints
         return true;
     }
 
-    private static string? ResolveDealerScope(ClaimsPrincipal user, string? requestedDealerCode)
+    internal static string? ResolveDealerScope(ClaimsPrincipal user, string? requestedDealerCode)
     {
         if (!IsHtcDirectUser(user))
         {
@@ -85,7 +85,7 @@ public static class FinanceModuleWave5Endpoints
         return string.IsNullOrWhiteSpace(requestedDealerCode) ? null : requestedDealerCode.Trim();
     }
 
-    private static IResult? CheckHTCDirect(ClaimsPrincipal user)
+    internal static IResult? CheckHTCDirect(ClaimsPrincipal user)
     {
         if (!IsHtcDirectUser(user))
         {
@@ -95,7 +95,7 @@ public static class FinanceModuleWave5Endpoints
         return null;
     }
 
-    private static IResult? CheckDealerAccess(ClaimsPrincipal user, string recordDealerCode)
+    internal static IResult? CheckDealerAccess(ClaimsPrincipal user, string recordDealerCode)
     {
         if (IsHtcDirectUser(user)) return null;
         var claimDealer = GetClaimDealerCode(user);
@@ -133,7 +133,7 @@ public static class FinanceModuleWave5Endpoints
             if (cur is null)
                 return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeNotFound", $"Không tìm thấy bảo lãnh '{key}'.");
 
-            var dlErr = CheckDealerAccess(user, S(cur, "DealerCode"));
+            var dlErr = await FinanceModuleEndpoints.CheckDealerAccessAsync(conn, user, S(cur, "DealerCode"));
             if (dlErr is not null) return dlErr;
 
             if (dto.Files is null || dto.Files.Count == 0)
@@ -181,7 +181,7 @@ public static class FinanceModuleWave5Endpoints
             if (cur is null)
                 return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeNotFound", $"Không tìm thấy bảo lãnh '{key}'.");
 
-            var dlErr = CheckDealerAccess(user, S(cur, "DealerCode"));
+            var dlErr = await FinanceModuleEndpoints.CheckDealerAccessAsync(conn, user, S(cur, "DealerCode"));
             if (dlErr is not null) return dlErr;
 
             if (S(cur, "GuaranteeStatus") == "A")
@@ -206,16 +206,18 @@ public static class FinanceModuleWave5Endpoints
             var conn = await OpenConnAsync(db);
             var sql = @"SELECT DISTINCT p.PaymentNo, p.DealerCode, p.PaymentType, p.Funds, p.BankLending,
                                p.BankCodeSend, p.BankCodeReceive, p.TotalAmount, p.PaymentStatus,
-                               p.InterestRate, p.LoanPeriod, p.CreatedDate, p.LogLUDateTime, p.LogLUBy
+                               p.InterestRate, p.LoanPeriod, p.CreatedDate, p.LogLUDateTime, p.LogLUBy,
+                               COALESCE(d.CarId, '') AS CarId, COALESCE(d.VIN, '') AS VIN
                         FROM Fin_Pmt_Payment p
                         LEFT JOIN Fin_Pmt_PaymentDetail d ON d.PaymentNo = p.PaymentNo
                         WHERE 1=1";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(conn, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND p.DealerCode = @dl"; prms.Add(("@dl", effDealer)); }
             if (!string.IsNullOrWhiteSpace(paymentNo)) { sql += " AND p.PaymentNo LIKE @pm ESCAPE '\\'"; prms.Add(("@pm", LikePattern(paymentNo))); }
             if (!string.IsNullOrWhiteSpace(paymentStatus)) { sql += " AND p.PaymentStatus = @st"; prms.Add(("@st", paymentStatus.Trim())); }
-            if (!string.IsNullOrWhiteSpace(funds)) { sql += " AND p.Funds = @fn"; prms.Add(("@fn", funds.Trim())); }
+            var effFunds = string.IsNullOrWhiteSpace(funds) ? "0" : funds.Trim();
+            if (!string.Equals(effFunds, "ALL", StringComparison.OrdinalIgnoreCase)) { sql += " AND p.Funds = @fn"; prms.Add(("@fn", effFunds)); }
             if (!string.IsNullOrWhiteSpace(vin)) { sql += " AND UPPER(d.VIN) LIKE @vin ESCAPE '\\'"; prms.Add(("@vin", LikePattern(vin.ToUpperInvariant()))); }
             sql += " ORDER BY p.CreatedDate DESC, p.PaymentNo DESC LIMIT 500";
             var items = await QueryRowsAsync(conn, sql, prms);
@@ -269,6 +271,13 @@ public static class FinanceModuleWave5Endpoints
                         ("@rate", it.InterestRate!.Value),
                         ("@period", it.LoanPeriod!.Value),
                         ("@now", now), ("@by", actor), ("@pm", pmNo));
+                    await ExecTxAsync(conn, tx, @"
+                        UPDATE Fin_Pmt_PaymentDetail
+                        SET InterestRate = @rate, LoanPeriod = @period, LogLUDateTime = @now, LogLUBy = @by
+                        WHERE PaymentNo = @pm",
+                        ("@rate", it.InterestRate!.Value),
+                        ("@period", it.LoanPeriod!.Value),
+                        ("@now", now), ("@by", actor), ("@pm", pmNo));
                     updated.Add(pmNo);
                 }
                 await tx.CommitAsync();
@@ -317,7 +326,7 @@ public static class FinanceModuleWave5Endpoints
         g.MapGet("/rm-mortgages", async (
             AppDbContext db, ClaimsPrincipal user,
             string? reqRMNo, string? mortageBankCode, string? rmStatus, string? rmDtlStatus,
-            string? vin, string? createFrom, string? createTo) =>
+            string? vin, string? carId, string? createFrom, string? createTo, string? approveDateFrom, string? approveDateTo) =>
         {
             var htcErr = CheckHTCDirect(user);
             if (htcErr is not null) return htcErr;
@@ -326,7 +335,7 @@ public static class FinanceModuleWave5Endpoints
             var conn = await OpenConnAsync(db);
             var sql = @"SELECT DISTINCT m.ReqRMNo, m.MortageBankCode, b.BankName AS MortageBankName,
                                m.MortageDate, m.RMStatus, m.CreatedDate, m.CreatedBy,
-                               m.ApprovedDate, m.ApprovedBy, m.Remark, m.LogLUDateTime, m.LogLUBy
+                               m.ApprovedDate, m.ApprovedBy, m.Remark, m.LUDateTime, m.LUBy, m.LogLUDateTime, m.LogLUBy
                         FROM Fin_RM_ReqMortgage m
                         LEFT JOIN Fin_Mst_Bank b ON b.BankCode = m.MortageBankCode
                         LEFT JOIN Fin_RM_ReqMortgageDtl d ON d.ReqRMNo = m.ReqRMNo
@@ -337,8 +346,11 @@ public static class FinanceModuleWave5Endpoints
             if (!string.IsNullOrWhiteSpace(rmStatus)) { sql += " AND m.RMStatus = @st"; prms.Add(("@st", rmStatus.Trim())); }
             if (!string.IsNullOrWhiteSpace(rmDtlStatus)) { sql += " AND d.RMDtlStatus = @dst"; prms.Add(("@dst", rmDtlStatus.Trim())); }
             if (!string.IsNullOrWhiteSpace(vin)) { sql += " AND UPPER(d.VIN) LIKE @vin ESCAPE '\\'"; prms.Add(("@vin", LikePattern(vin.ToUpperInvariant()))); }
+            if (!string.IsNullOrWhiteSpace(carId)) { sql += " AND UPPER(d.CarID) LIKE @cid ESCAPE '\\'"; prms.Add(("@cid", LikePattern(carId.ToUpperInvariant()))); }
             if (!string.IsNullOrWhiteSpace(createFrom)) { sql += " AND m.CreatedDate >= @cf"; prms.Add(("@cf", createFrom.Trim())); }
             if (!string.IsNullOrWhiteSpace(createTo)) { sql += " AND m.CreatedDate <= @ct"; prms.Add(("@ct", createTo.Trim() + " 23:59:59")); }
+            if (!string.IsNullOrWhiteSpace(approveDateFrom)) { sql += " AND m.ApprovedDate >= @adf"; prms.Add(("@adf", approveDateFrom.Trim())); }
+            if (!string.IsNullOrWhiteSpace(approveDateTo)) { sql += " AND m.ApprovedDate <= @adt"; prms.Add(("@adt", approveDateTo.Trim() + " 23:59:59")); }
             sql += " ORDER BY m.CreatedDate DESC, m.ReqRMNo DESC LIMIT 500";
             var items = await QueryRowsAsync(conn, sql, prms);
             return Results.Ok(new { count = items.Count, items });
@@ -397,10 +409,25 @@ public static class FinanceModuleWave5Endpoints
             var bankRow = await QuerySingleAsync(conn, "SELECT BankCode, FlagMortageBank FROM Fin_Mst_Bank WHERE BankCode = @bk AND FlagActive = '1'", ("@bk", bankCode));
             if (bankRow is null)
                 return Err(400, "ErrHTC.CommonAppData_BankCodeNotFound", $"Không tìm thấy ngân hàng hoạt động '{bankCode}'.");
+            if (S(bankRow, "FlagMortageBank") != "1")
+                return Err(400, "ErrHTC.CommonAppData_BankCodeNotFound", $"Ngân hàng '{bankCode}' chưa được cấu hình nhận thế chấp (FlagMortageBank = '1').");
 
             var dupMaster = await QuerySingleAsync(conn, "SELECT ReqRMNo FROM Fin_RM_ReqMortgage WHERE ReqRMNo = @no", ("@no", reqRMNo));
             if (dupMaster is not null)
                 return Err(400, "ErrHTC.RM_ReqMortgage_CheckDB_ReqMortgageExist", $"Số đề nghị thế chấp '{reqRMNo}' đã tồn tại.");
+
+            foreach (var d in details)
+            {
+                var vin = d.VIN!.Trim().ToUpperInvariant();
+                var knownCar = await QuerySingleAsync(conn, @"
+                    SELECT VIN FROM Fin_Pmt_GuaranteeDetail WHERE UPPER(VIN) = @vin
+                    UNION ALL SELECT VIN FROM Fin_VAT_HTCInvoiceDetail WHERE UPPER(VIN) = @vin
+                    UNION ALL SELECT VIN FROM Fin_BankGpsDealer WHERE UPPER(VIN) = @vin
+                    LIMIT 1", ("@vin", vin));
+                if (knownCar is null)
+                    return Err(400, "ErrHTC.RM_ReqMortgageDtl_CheckDB_ReqMortgageDtlNotFound",
+                        $"Không tìm thấy dữ liệu xe VIN '{vin}' trong hệ thống bảo lãnh/hóa đơn/GPS để lập thế chấp.");
+            }
 
             var actor = GetUser(user);
             var now = NowStr();
@@ -425,8 +452,8 @@ public static class FinanceModuleWave5Endpoints
 
                 await ExecTxAsync(conn, tx, @"
                     INSERT INTO Fin_RM_ReqMortgage
-                    (ReqRMNo, MortageBankCode, MortageDate, RMStatus, CreatedDate, CreatedBy, ApprovedDate, ApprovedBy, Remark, LogLUDateTime, LogLUBy)
-                    VALUES (@no, @bk, @md, 'P', @now, @by, '', '', @rmk, @now, @by)",
+                    (ReqRMNo, MortageBankCode, MortageDate, RMStatus, CreatedDate, CreatedBy, ApprovedDate, ApprovedBy, Remark, LUDateTime, LUBy, LogLUDateTime, LogLUBy)
+                    VALUES (@no, @bk, @md, 'P', @now, @by, '', '', @rmk, @now, @by, @now, @by)",
                     ("@no", reqRMNo), ("@bk", bankCode), ("@md", mortageDate),
                     ("@now", now), ("@by", actor), ("@rmk", dto.Remark?.Trim() ?? ""));
 
@@ -436,14 +463,18 @@ public static class FinanceModuleWave5Endpoints
                     await ExecTxAsync(conn, tx, @"
                         INSERT INTO Fin_RM_ReqMortgageDtl
                         (ReqRMNo, VIN, CarID, ModelCode, EngineNo, CQNo, CONo, DeclarationNo, CODate,
-                         OrderNoMnfPlMMS, DRDtlStatus, RMDtlStatus, ApprovedDate, ApprovedBy, ReqDMNo, RedeemDate, LogLUDateTime, LogLUBy)
-                        VALUES (@no, @vin, @cid, @mc, @eng, @cq, @co, @dec, @cod, @ord, @dr, 'P', '', '', '', '', @now, @by)",
+                         OrderNoMnfPlMMS, DRDtlStatus, RMDtlStatus, ApprovedDate, ApprovedBy, ReqDMNo, RedeemDate,
+                         DealerCode, MortageBankCode, Remark, MMSDocReqIdx, LogLUDateTime, LogLUBy)
+                        VALUES (@no, @vin, @cid, @mc, @eng, @cq, @co, @dec, @cod, @ord, @dr, 'P', '', '', '', '',
+                                @dc, @bk, @drmk, @idx, @now, @by)",
                         ("@no", reqRMNo), ("@vin", vin),
                         ("@cid", string.IsNullOrWhiteSpace(d.CarID) ? vin : d.CarID.Trim()),
                         ("@mc", d.ModelCode?.Trim() ?? ""), ("@eng", d.EngineNo?.Trim() ?? ""),
                         ("@cq", d.CQNo?.Trim() ?? ""), ("@co", d.CONo?.Trim() ?? ""),
                         ("@dec", d.DeclarationNo?.Trim() ?? ""), ("@cod", d.CODate?.Trim() ?? ""),
                         ("@ord", d.OrderNoMnfPlMMS?.Trim() ?? ""), ("@dr", d.DRDtlStatus?.Trim() ?? "A"),
+                        ("@dc", d.DealerCode?.Trim() ?? ""), ("@bk", bankCode),
+                        ("@drmk", d.Remark?.Trim() ?? ""), ("@idx", d.MMSDocReqIdx?.Trim() ?? ""),
                         ("@now", now), ("@by", actor));
                 }
 
@@ -508,6 +539,8 @@ public static class FinanceModuleWave5Endpoints
             var master = await QuerySingleAsync(conn, "SELECT * FROM Fin_RM_ReqMortgage WHERE ReqRMNo = @no", ("@no", key));
             if (master is null)
                 return Err(404, "ErrHTC.RM_ReqMortgage_CheckDB_ReqMortgageNotFound", $"Không tìm thấy đề nghị thế chấp '{key}'.");
+            if (S(master, "RMStatus") != "P")
+                return Err(400, "ErrHTC.RM_ReqMortgage_CheckDB_RMStatusNotMatched", "Chỉ được duyệt chi tiết khi đề nghị thế chấp đang ở trạng thái 'P'.");
 
             var actor = GetUser(user);
             var now = NowStr();
@@ -545,7 +578,7 @@ public static class FinanceModuleWave5Endpoints
                     var nextStatus = allDtls.All(r => S(r, "RMDtlStatus") == "F") ? "F" : "A";
                     await ExecTxAsync(conn, tx, @"
                         UPDATE Fin_RM_ReqMortgage
-                        SET RMStatus = @st, ApprovedDate = @now, ApprovedBy = @by, LogLUDateTime = @now, LogLUBy = @by
+                        SET RMStatus = @st, ApprovedDate = @now, ApprovedBy = @by, LUDateTime = @now, LUBy = @by, LogLUDateTime = @now, LogLUBy = @by
                         WHERE ReqRMNo = @no",
                         ("@st", nextStatus), ("@now", now), ("@by", actor), ("@no", key));
                 }
@@ -612,7 +645,7 @@ public static class FinanceModuleWave5Endpoints
                 if (allDtls.Count > 0 && allDtls.All(r => S(r, "RMDtlStatus") == "F"))
                 {
                     await ExecTxAsync(conn, tx,
-                        "UPDATE Fin_RM_ReqMortgage SET RMStatus = 'F', LogLUDateTime = @now, LogLUBy = @by WHERE ReqRMNo = @no",
+                        "UPDATE Fin_RM_ReqMortgage SET RMStatus = 'F', FinishDate = @now, FinishBy = @by, LUDateTime = @now, LUBy = @by, LogLUDateTime = @now, LogLUBy = @by WHERE ReqRMNo = @no",
                         ("@now", now), ("@by", actor), ("@no", key));
                 }
 
@@ -730,7 +763,17 @@ public static class FinanceModuleWave5Endpoints
             if (master is null)
                 return Err(404, "ErrHTC.Car_BankBillMinutes_CheckDB_BankBillMinutesNotFound", $"Không tìm thấy biên bản bàn giao '{key}'.");
 
-            var details = await QueryRowsAsync(conn, "SELECT * FROM Fin_Car_BankBillMinutesDtl WHERE BankBillMnNo = @no ORDER BY Id ASC",
+            var details = await QueryRowsAsync(conn, @"
+                SELECT d.*,
+                       COALESCE(vh.OS_HDDT_InvoiceCode, '') AS vh_OS_HDDT_InvoiceCode,
+                       COALESCE(vt.OS_HDDT_InvoiceCode, '') AS vt_OS_HDDT_InvoiceCode
+                FROM Fin_Car_BankBillMinutesDtl d
+                LEFT JOIN Fin_VAT_HTCInvoice vh ON (d.HTCInvoiceCode <> '' AND vh.HTCInvoiceCode = d.HTCInvoiceCode)
+                                                OR (d.HTCInvoiceCode = '' AND d.HTCInvoiceNo <> '' AND vh.HTCInvoiceNo = d.HTCInvoiceNo)
+                LEFT JOIN Fin_VAT_TCGInvoice vt ON (d.TCGInvoiceCode <> '' AND vt.TCGInvoiceCode = d.TCGInvoiceCode)
+                                                OR (d.TCGInvoiceCode = '' AND d.TCGInvoiceNo <> '' AND vt.TCGInvoiceNo = d.TCGInvoiceNo)
+                WHERE d.BankBillMnNo = @no
+                ORDER BY d.Id ASC",
                 new List<(string, object?)> { ("@no", key) });
             return Results.Ok(new { master, details });
         });
@@ -767,7 +810,11 @@ public static class FinanceModuleWave5Endpoints
 
             var seenVins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var guaranteeBanks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var resolvedLines = new List<(FinBankBillMinutesDtlDto Dto, string Vin, string CarId, string GrtBank, string BankGrtNo, string SpecCode, string SpecDesc, string DlrCtrNo, string TmNo, string DateStart, decimal ClaimAmt)>();
+            var resolvedLines = new List<(
+                FinBankBillMinutesDtlDto Dto, string Vin, string CarId, string GrtBank, string BankGrtNo,
+                string SpecCode, string SpecDesc, string DlrCtrNo, string TmNo, string DateStart, decimal ClaimAmt,
+                string GuaranteeNo, string GrtDateOpen, decimal GrtAmt, decimal GrtPmtAf, int DefDays,
+                string HtcInvCode, string HtcInvNo, string HtcInvDate, string TcgInvCode, string TcgInvNo, string TcgInvDate)>();
 
             foreach (var d in dto.Details)
             {
@@ -776,18 +823,32 @@ public static class FinanceModuleWave5Endpoints
                     return Err(400, "ErrHTC.Car_BankBillMinutes_Save_Input_BankBillMinutesDtlTblInvalid", $"Số VIN rỗng hoặc trùng lặp: '{vin}'.");
 
                 var grt = await QuerySingleAsync(conn, @"
-                    SELECT gd.CarID, gd.SpecCode, gd.SpecDescription, gd.DlrCtrNo, gd.TransportMinutesNo, gd.DateStart, gd.GrtValue,
-                           g.BankCode, g.BankGuaranteeNo
+                    SELECT gd.GuaranteeNo, gd.CarID, gd.SpecCode, gd.SpecDescription, gd.DlrCtrNo, gd.TransportMinutesNo,
+                           gd.DateStart, gd.GrtValue, gd.PMPDAmount_SumForGuarantee, gd.NumberOfDaysDeferredPayment,
+                           g.BankCode, g.BankGuaranteeNo, g.DateOpen
                     FROM Fin_Pmt_GuaranteeDetail gd
                     INNER JOIN Fin_Pmt_Guarantee g ON g.GuaranteeNo = gd.GuaranteeNo
-                    WHERE UPPER(gd.VIN) = @vin AND gd.GrtDetailStatus IN ('P', 'A')
+                    WHERE UPPER(gd.VIN) = @vin AND gd.GrtDetailStatus = 'A'
                     ORDER BY gd.Id DESC LIMIT 1", ("@vin", vin));
                 if (grt is null)
                     return Err(400, "ErrHTC.Car_BankBillMinutes_Save_Input_NotExitsGuarantee",
-                        $"Xe VIN '{vin}' chưa có bảo lãnh hiệu lực (P/A) nên không thể lập BBBG theo hối phiếu.");
+                        $"Xe VIN '{vin}' chưa có bảo lãnh đã duyệt hiệu lực ('A') nên không thể lập BBBG theo hối phiếu.");
 
                 var gBank = S(grt, "BankCode");
                 if (!string.IsNullOrEmpty(gBank)) guaranteeBanks.Add(gBank);
+
+                var htcInv = await QuerySingleAsync(conn, @"
+                    SELECT vh.HTCInvoiceCode, vh.HTCInvoiceNo, vh.HTCInvoiceDate
+                    FROM Fin_VAT_HTCInvoiceDetail vd
+                    INNER JOIN Fin_VAT_HTCInvoice vh ON vh.HTCInvoiceCode = vd.HTCInvoiceCode
+                    WHERE UPPER(vd.VIN) = @vin AND vd.HTCStatusDetail IN ('P','A','F') AND vd.IsDeviceRow = 0
+                    ORDER BY vd.Id DESC LIMIT 1", ("@vin", vin));
+                var tcgInv = await QuerySingleAsync(conn, @"
+                    SELECT vt.TCGInvoiceCode, vt.TCGInvoiceNo, vt.TCGInvoiceDate
+                    FROM Fin_VAT_TCGInvoiceDetail vd
+                    INNER JOIN Fin_VAT_TCGInvoice vt ON vt.TCGInvoiceCode = vd.TCGInvoiceCode
+                    WHERE UPPER(vd.VIN) = @vin AND vd.TCGStatusDetail IN ('P','A','F')
+                    ORDER BY vd.Id DESC LIMIT 1", ("@vin", vin));
 
                 resolvedLines.Add((
                     d, vin,
@@ -799,7 +860,15 @@ public static class FinanceModuleWave5Endpoints
                     string.IsNullOrWhiteSpace(d.DlrCtrNo) ? S(grt, "DlrCtrNo") : d.DlrCtrNo.Trim(),
                     string.IsNullOrWhiteSpace(d.TransportMinutesNo) ? S(grt, "TransportMinutesNo") : d.TransportMinutesNo.Trim(),
                     string.IsNullOrWhiteSpace(d.GuarenteeDateStart) ? S(grt, "DateStart") : d.GuarenteeDateStart.Trim(),
-                    d.ClaimAmount ?? D(grt, "GrtValue")
+                    d.ClaimAmount ?? D(grt, "GrtValue"),
+                    S(grt, "GuaranteeNo"), S(grt, "DateOpen"),
+                    D(grt, "GrtValue"), D(grt, "PMPDAmount_SumForGuarantee"), I(grt, "NumberOfDaysDeferredPayment"),
+                    htcInv is not null ? S(htcInv, "HTCInvoiceCode") : "",
+                    !string.IsNullOrWhiteSpace(d.HTCInvoiceNo) ? d.HTCInvoiceNo.Trim() : (htcInv is not null ? S(htcInv, "HTCInvoiceNo") : ""),
+                    htcInv is not null ? S(htcInv, "HTCInvoiceDate") : "",
+                    tcgInv is not null ? S(tcgInv, "TCGInvoiceCode") : "",
+                    !string.IsNullOrWhiteSpace(d.TCGInvoiceNo) ? d.TCGInvoiceNo.Trim() : (tcgInv is not null ? S(tcgInv, "TCGInvoiceNo") : ""),
+                    tcgInv is not null ? S(tcgInv, "TCGInvoiceDate") : ""
                 ));
             }
 
@@ -828,17 +897,23 @@ public static class FinanceModuleWave5Endpoints
                     await ExecTxAsync(conn, tx, @"
                         INSERT INTO Fin_Car_BankBillMinutesDtl
                         (BankBillMnNo, VIN, CarId, SpecCode, SpecDescription, EngineNo, CabinCONo, CONo, DeclarationNo, CQNo,
-                         BankGuaranteeNo, GuaranteeBankCode, DlrCtrNo, HTCInvoiceNo, TCGInvoiceNo, InvoiceNoFactory,
-                         MD_CompanyName, TransportMinutesNo, GuarenteeDateStart, ClaimAmount, LogLUDateTime, LogLUBy)
+                         BankGuaranteeNo, GuaranteeBankCode, DlrCtrNo, HTCInvoiceCode, HTCInvoiceNo, HTCInvoiceDate,
+                         TCGInvoiceCode, TCGInvoiceNo, TCGInvoiceDate, InvoiceNoFactory,
+                         MD_CompanyName, TransportMinutesNo, GuaranteeNo, GuarenteeDateStart, GuarenteeDateOpen,
+                         GuarenteeAmont, GuarenteePmtAmount_AF, NumberOfDaysDeferredPayment, ClaimAmount, LogLUDateTime, LogLUBy)
                         VALUES (@no, @vin, @cid, @sc, @sd, @eng, @cab, @co, @dec, @cq,
-                                @bgno, @gbk, @ctr, @htc, @tcg, @inf, @md, @tm, @gds, @amt, @now, @by)",
+                                @bgno, @gbk, @ctr, @htcc, @htc, @htcd, @tcgc, @tcg, @tcgd, @inf,
+                                @md, @tm, @gno, @gds, @gdo, @gamt, @gpaf, @defd, @amt, @now, @by)",
                         ("@no", mnNo), ("@vin", x.Vin), ("@cid", x.CarId), ("@sc", x.SpecCode), ("@sd", x.SpecDesc),
                         ("@eng", x.Dto.EngineNo?.Trim() ?? ""), ("@cab", x.Dto.CabinCONo?.Trim() ?? ""),
                         ("@co", x.Dto.CONo?.Trim() ?? ""), ("@dec", x.Dto.DeclarationNo?.Trim() ?? ""), ("@cq", x.Dto.CQNo?.Trim() ?? ""),
                         ("@bgno", x.BankGrtNo), ("@gbk", x.GrtBank), ("@ctr", x.DlrCtrNo),
-                        ("@htc", x.Dto.HTCInvoiceNo?.Trim() ?? ""), ("@tcg", x.Dto.TCGInvoiceNo?.Trim() ?? ""),
+                        ("@htcc", x.HtcInvCode), ("@htc", x.HtcInvNo), ("@htcd", x.HtcInvDate),
+                        ("@tcgc", x.TcgInvCode), ("@tcg", x.TcgInvNo), ("@tcgd", x.TcgInvDate),
                         ("@inf", x.Dto.InvoiceNoFactory?.Trim() ?? ""), ("@md", x.Dto.MD_CompanyName?.Trim() ?? ""),
-                        ("@tm", x.TmNo), ("@gds", x.DateStart), ("@amt", x.ClaimAmt), ("@now", now), ("@by", actor));
+                        ("@tm", x.TmNo), ("@gno", x.GuaranteeNo), ("@gds", x.DateStart), ("@gdo", x.GrtDateOpen),
+                        ("@gamt", x.GrtAmt), ("@gpaf", x.GrtPmtAf), ("@defd", x.DefDays),
+                        ("@amt", x.ClaimAmt), ("@now", now), ("@by", actor));
                 }
 
                 await tx.CommitAsync();
@@ -997,7 +1072,7 @@ public static class FinanceModuleWave5Endpoints
             if (master is null)
                 return Err(404, "ErrHTC.RQ_BankingTransactions_CheckDB_BankingTransNoNotFound", $"Không tìm thấy đề nghị GD ngân hàng '{key}'.");
 
-            var dlErr = CheckDealerAccess(user, S(master, "DealerCode"));
+            var dlErr = await FinanceModuleEndpoints.CheckDealerAccessAsync(conn, user, S(master, "DealerCode"));
             if (dlErr is not null) return dlErr;
 
             var pmts = await QueryRowsAsync(conn, "SELECT * FROM Fin_RQ_BankingTransPmt WHERE RQ_BankingTransNo = @no ORDER BY Id ASC",
@@ -1013,27 +1088,45 @@ public static class FinanceModuleWave5Endpoints
         g.MapPost("/rq-banking-trans/save-full", async (AppDbContext db, ClaimsPrincipal user, FinRqBankingFullSaveDto dto) =>
         {
             await EnsureSchemaAsync(db);
-            var dealer = ResolveDealerScope(user, dto.DealerCode) ?? "";
+            var conn = await OpenConnAsync(db);
+            var dealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(conn, user, dto.DealerCode) ?? "";
             if (string.IsNullOrWhiteSpace(dealer))
                 return Err(400, "ErrHTC.CommonAppData_MstDealerNotFound", "Mã đại lý (DealerCode) không được để trống.");
 
-            var dlErr = CheckDealerAccess(user, dealer);
+            var dlErr = await FinanceModuleEndpoints.CheckDealerAccessAsync(conn, user, dealer);
             if (dlErr is not null) return dlErr;
 
             var bankCode = (dto.BankCode ?? "").Trim();
             if (string.IsNullOrEmpty(bankCode))
                 return Err(400, "ErrHTC.CommonAppData_BankCodeNotFound", "Mã ngân hàng (BankCode) không được để trống.");
 
-            var conn = await OpenConnAsync(db);
             var bankRow = await QuerySingleAsync(conn, "SELECT BankCode, BankName FROM Fin_Mst_Bank WHERE BankCode = @bk AND FlagActive = '1'", ("@bk", bankCode));
             if (bankRow is null)
                 return Err(400, "ErrHTC.CommonAppData_BankCodeNotFound", $"Mã ngân hàng '{bankCode}' không tồn tại hoặc ngừng hoạt động.");
 
-            if (dto.Pmt is not null && dto.Pmt.TransferAmount.HasValue && dto.Pmt.TransferAmount.Value <= 0m)
-                return Err(400, "ErrHTC.RQ_BankingTransPmt_CheckDB_TransferAmountInvalid", "Số tiền giải ngân / chuyển khoản (TransferAmount) phải lớn hơn 0.");
+            if (dto.Pmt is not null)
+            {
+                if (dto.Pmt.TransferAmount.HasValue && dto.Pmt.TransferAmount.Value <= 0m)
+                    return Err(400, "ErrHTC.RQ_BankingTransPmt_CheckDB_TransferAmountInvalid", "Số tiền giải ngân / chuyển khoản (TransferAmount) phải lớn hơn 0.");
+                if (!string.IsNullOrWhiteSpace(dto.Pmt.PaymentNo))
+                {
+                    var pmCheck = await QuerySingleAsync(conn, "SELECT PaymentNo FROM Fin_Pmt_Payment WHERE PaymentNo = @pm", ("@pm", dto.Pmt.PaymentNo.Trim()));
+                    if (pmCheck is null)
+                        return Err(400, "ErrHTC.CommonAppData_PaymentPaymentNotFound", $"Số thanh toán '{dto.Pmt.PaymentNo.Trim()}' không tồn tại.");
+                }
+            }
 
-            if (dto.Grt is not null && dto.Grt.TotalAmount.HasValue && dto.Grt.TotalAmount.Value <= 0m)
-                return Err(400, "ErrHTC.RQ_BankingTransGrt_CheckDB_TotalAmountInvalid", "Tổng số tiền đề nghị phát hành bảo lãnh phải lớn hơn 0.");
+            if (dto.Grt is not null)
+            {
+                if (dto.Grt.TotalAmount.HasValue && dto.Grt.TotalAmount.Value <= 0m)
+                    return Err(400, "ErrHTC.RQ_BankingTransGrt_CheckDB_TotalAmountInvalid", "Tổng số tiền đề nghị phát hành bảo lãnh phải lớn hơn 0.");
+                if (!string.IsNullOrWhiteSpace(dto.Grt.GuaranteeNo))
+                {
+                    var grtCheck = await QuerySingleAsync(conn, "SELECT GuaranteeNo FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", dto.Grt.GuaranteeNo.Trim()));
+                    if (grtCheck is null)
+                        return Err(400, "ErrHTC.CommonAppData_PaymentGuaranteeNotFound", $"Số bảo lãnh '{dto.Grt.GuaranteeNo.Trim()}' không tồn tại.");
+                }
+            }
 
             var transNo = string.IsNullOrWhiteSpace(dto.RQ_BankingTransNo)
                 ? $"BK.{dealer.ToUpperInvariant()}.{DateTime.Now:yyMMddHHmm}{Random.Shared.Next(100, 999)}"
@@ -1163,7 +1256,7 @@ public static class FinanceModuleWave5Endpoints
             if (cur is null)
                 return Err(404, "ErrHTC.RQ_BankingTransactions_CheckDB_BankingTransNoNotFound", $"Không tìm thấy đề nghị GD ngân hàng '{key}'.");
 
-            var dlErr = CheckDealerAccess(user, S(cur, "DealerCode"));
+            var dlErr = await FinanceModuleEndpoints.CheckDealerAccessAsync(conn, user, S(cur, "DealerCode"));
             if (dlErr is not null) return dlErr;
 
             var st = S(cur, "BkTransStatus");
@@ -1172,14 +1265,69 @@ public static class FinanceModuleWave5Endpoints
 
             var actor = GetUser(user);
             var now = NowStr();
-            await ExecAsync(conn, @"
-                UPDATE Fin_RQ_BankingTransactions
-                SET BizResNumber = @biz, LoanType = @lt, Remark = @rmk, LogLUDateTime = @now, LogLUBy = @by
-                WHERE RQ_BankingTransNo = @no",
-                ("@biz", dto.BizResNumber is not null ? dto.BizResNumber.Trim() : S(cur, "BizResNumber")),
-                ("@lt", dto.LoanType is not null ? dto.LoanType.Trim() : S(cur, "LoanType")),
-                ("@rmk", dto.Remark is not null ? dto.Remark.Trim() : S(cur, "Remark")),
-                ("@now", now), ("@by", actor), ("@no", key));
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_RQ_BankingTransactions
+                    SET BizResNumber = @biz, LoanType = @lt, Remark = @rmk, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE RQ_BankingTransNo = @no",
+                    ("@biz", dto.BizResNumber is not null ? dto.BizResNumber.Trim() : S(cur, "BizResNumber")),
+                    ("@lt", dto.LoanType is not null ? dto.LoanType.Trim() : S(cur, "LoanType")),
+                    ("@rmk", dto.Remark is not null ? dto.Remark.Trim() : S(cur, "Remark")),
+                    ("@now", now), ("@by", actor), ("@no", key));
+
+                if (dto.Pmt is not null)
+                {
+                    var curPmt = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_RQ_BankingTransPmt WHERE RQ_BankingTransNo = @no ORDER BY Id ASC LIMIT 1", ("@no", key));
+                    if (curPmt is not null)
+                    {
+                        await ExecTxAsync(conn, tx, @"
+                            UPDATE Fin_RQ_BankingTransPmt
+                            SET TransferAmount = @ta, LoanPeriod = @lp, DisbursementTerm = @dterm,
+                                DisbursementInterestRate = @drate, FirstInterestPmtDate = @fid,
+                                CreditContractNo = @ccno, CreditContractDate = @ccd, Purpose = @purp,
+                                PaymentAccount = @pacc, LogLUDateTime = @now, LogLUBy = @by
+                            WHERE Id = @id",
+                            ("@ta", dto.Pmt.TransferAmount ?? D(curPmt, "TransferAmount")),
+                            ("@lp", dto.Pmt.LoanPeriod ?? I(curPmt, "LoanPeriod")),
+                            ("@dterm", dto.Pmt.DisbursementTerm ?? I(curPmt, "DisbursementTerm")),
+                            ("@drate", dto.Pmt.DisbursementInterestRate ?? D(curPmt, "DisbursementInterestRate")),
+                            ("@fid", dto.Pmt.FirstInterestPmtDate is not null ? dto.Pmt.FirstInterestPmtDate.Trim() : S(curPmt, "FirstInterestPmtDate")),
+                            ("@ccno", dto.Pmt.CreditContractNo is not null ? dto.Pmt.CreditContractNo.Trim() : S(curPmt, "CreditContractNo")),
+                            ("@ccd", dto.Pmt.CreditContractDate is not null ? dto.Pmt.CreditContractDate.Trim() : S(curPmt, "CreditContractDate")),
+                            ("@purp", dto.Pmt.Purpose is not null ? dto.Pmt.Purpose.Trim() : S(curPmt, "Purpose")),
+                            ("@pacc", dto.Pmt.PaymentAccount is not null ? dto.Pmt.PaymentAccount.Trim() : S(curPmt, "PaymentAccount")),
+                            ("@now", now), ("@by", actor), ("@id", I(curPmt, "Id")));
+                    }
+                }
+
+                if (dto.Grt is not null)
+                {
+                    var curGrt = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_RQ_BankingTransGrt WHERE RQ_BankingTransNo = @no ORDER BY Id ASC LIMIT 1", ("@no", key));
+                    if (curGrt is not null)
+                    {
+                        await ExecTxAsync(conn, tx, @"
+                            UPDATE Fin_RQ_BankingTransGrt
+                            SET GrtReceive = @gr, GrtReceiveAddress = @gra, GrtTerm = @gt,
+                                GrtDateStart = @gds, GrtLatePmtDate = @glpd, TotalAmount = @ta, DateExpired = @dexp,
+                                LogLUDateTime = @now, LogLUBy = @by
+                            WHERE Id = @id",
+                            ("@gr", dto.Grt.GrtReceive is not null ? dto.Grt.GrtReceive.Trim() : S(curGrt, "GrtReceive")),
+                            ("@gra", dto.Grt.GrtReceiveAddress is not null ? dto.Grt.GrtReceiveAddress.Trim() : S(curGrt, "GrtReceiveAddress")),
+                            ("@gt", dto.Grt.GrtTerm ?? I(curGrt, "GrtTerm")),
+                            ("@gds", dto.Grt.GrtDateStart is not null ? dto.Grt.GrtDateStart.Trim() : S(curGrt, "GrtDateStart")),
+                            ("@glpd", dto.Grt.GrtLatePmtDate is not null ? dto.Grt.GrtLatePmtDate.Trim() : S(curGrt, "GrtLatePmtDate")),
+                            ("@ta", dto.Grt.TotalAmount ?? D(curGrt, "TotalAmount")),
+                            ("@dexp", dto.Grt.DateExpired is not null ? dto.Grt.DateExpired.Trim() : S(curGrt, "DateExpired")),
+                            ("@now", now), ("@by", actor), ("@id", I(curGrt, "Id")));
+                    }
+                }
+
+                await tx.CommitAsync();
+                db.ChangeTracker.Clear();
+            }
+            catch { await tx.RollbackAsync(); throw; }
 
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_RQ_BankingTransactions WHERE RQ_BankingTransNo = @no", ("@no", key)));
         });
@@ -1201,7 +1349,14 @@ public static class FinanceModuleWave5Endpoints
 
             await EnsureSchemaAsync(db);
             var conn = await OpenConnAsync(db);
-            var sql = @"SELECT DISTINCT d.VIN, d.CarID, d.ModelCode, d.SpecCode, d.SpecDescription
+            var sql = @"SELECT DISTINCT d.VIN, d.CarID, d.ModelCode, d.SpecCode, d.SpecDescription,
+                               COALESCE((SELECT rm.EngineNo FROM Fin_RM_ReqMortgageDtl rm WHERE UPPER(rm.VIN) = UPPER(d.VIN) AND rm.EngineNo <> '' ORDER BY rm.Id DESC LIMIT 1),
+                                        (SELECT vh.EngineNo FROM Fin_VAT_HTCInvoiceDetail vh WHERE UPPER(vh.VIN) = UPPER(d.VIN) AND vh.EngineNo <> '' ORDER BY vh.Id DESC LIMIT 1), '') AS EngineNo,
+                               d.VHHTCInvoiceDate AS InStorageDate,
+                               d.DateStart AS AVNDate,
+                               d.SO_Code AS SerialNo,
+                               COALESCE((SELECT u.AVNCode FROM Fin_Mst_UnitPriceAVN u WHERE u.FlagActive = '1' AND (UPPER(u.AVNCode) = UPPER(d.SpecCode) OR UPPER(u.AVNCode) = UPPER(d.ModelCode)) ORDER BY u.EffDateTime DESC LIMIT 1), d.SpecCode, '') AS AVNCode,
+                               COALESCE((SELECT u.UnitPriceAVN FROM Fin_Mst_UnitPriceAVN u WHERE u.FlagActive = '1' AND (UPPER(u.AVNCode) = UPPER(d.SpecCode) OR UPPER(u.AVNCode) = UPPER(d.ModelCode)) ORDER BY u.EffDateTime DESC LIMIT 1), 0) AS UnitPriceAVN
                         FROM Fin_Pmt_GuaranteeDetail d
                         WHERE d.VIN <> ''
                           AND NOT EXISTS (
@@ -1232,7 +1387,7 @@ public static class FinanceModuleWave5Endpoints
         {
             await EnsureSchemaAsync(db);
             var conn = await OpenConnAsync(db);
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(conn, user, dealerCode);
             var sql = @"SELECT gd.VIN, gd.CarID AS CarId, g.DealerCode, g.BankCode AS MortageBankCode,
                                g.BankCodeMonitor, gd.GuaranteeNo, gd.DateExpired AS PGDateExpired,
                                gd.SpecDescription, gd.DlrCtrNo, gd.TransportMinutesNo
@@ -1264,6 +1419,8 @@ public static class FinanceModuleWave5Endpoints
             var master = await QuerySingleAsync(conn, "SELECT * FROM Fin_RD_ReqInvoice WHERE ReqIVNo = @no", ("@no", key));
             if (master is null)
                 return Err(404, "ErrHTC.CommonAppData_RD_ReqInvoiceDtlNotFound", $"Không tìm thấy đề nghị hóa đơn chuộc xe '{key}'.");
+            if (S(master, "ReqIVStatus") != "P")
+                return Err(400, "ErrHTC.CommonAppData_RD_ReqInvoiceDtl_RDReqIvDtlStatusNotMatched", "Chỉ được duyệt chi tiết khi đề nghị ở trạng thái 'P'.");
 
             var actor = GetUser(user);
             var now = NowStr();
@@ -1463,6 +1620,9 @@ public static class FinanceModuleWave5Endpoints
                 if (fmo == "1" && !string.Equals(parent, "ALL", StringComparison.OrdinalIgnoreCase))
                     return Err(400, "ErrHTC.CommonSaveMasterData_SpecialRecheck",
                         $"Ngân hàng '{code}': chỉ hội sở (BankCodeParent = 'ALL') mới được gán FlagMonitorBank = '1'.");
+                if ((r.NumberOfGuaranteeExt ?? 0) < 0)
+                    return Err(400, "ErrHTC.CommonSaveMasterData_SpecialRecheck",
+                        $"Ngân hàng '{code}': số lần gia hạn bảo lãnh (NumberOfGuaranteeExt) không được âm.");
 
                 if (!string.IsNullOrWhiteSpace(r.PICEmail))
                 {
@@ -1489,6 +1649,16 @@ public static class FinanceModuleWave5Endpoints
                     var action = (r.Action ?? "UPSERT").Trim().ToUpperInvariant();
                     if (action == "DELETE")
                     {
+                        var refUse = await QuerySingleTxAsync(conn, tx, @"
+                            SELECT BankCode FROM Fin_Pmt_Guarantee WHERE BankCode = @bk
+                            UNION ALL SELECT BankCode FROM Fin_Mst_BankAccount WHERE BankCode = @bk
+                            UNION ALL SELECT BankCode FROM Fin_Mst_BankDealer WHERE BankCode = @bk
+                            LIMIT 1", ("@bk", code));
+                        if (refUse is not null)
+                        {
+                            await tx.RollbackAsync();
+                            return Err(400, "ErrHTC.Mst_Bank_CheckDB_BankExist", $"Ngân hàng '{code}' đang được sử dụng trong dữ liệu nghiệp vụ, không thể xóa.");
+                        }
                         deleted += await ExecTxAsync(conn, tx, "DELETE FROM Fin_Mst_Bank WHERE BankCode = @bk", ("@bk", code));
                         continue;
                     }
@@ -1571,6 +1741,8 @@ public static class FinanceModuleWave5Endpoints
                 return Err(400, "ErrHTC.CommonSaveMasterData_SpecialRecheck", "Các cờ Flag* phải là '0' hoặc '1'.");
             if (fmo == "1" && !string.Equals(parent, "ALL", StringComparison.OrdinalIgnoreCase))
                 return Err(400, "ErrHTC.CommonSaveMasterData_SpecialRecheck", "Chỉ hội sở (BankCodeParent = 'ALL') mới được làm ngân hàng giám sát.");
+            if ((dto.NumberOfGuaranteeExt ?? I(cur, "NumberOfGuaranteeExt")) < 0)
+                return Err(400, "ErrHTC.CommonSaveMasterData_SpecialRecheck", "Số lần gia hạn bảo lãnh (NumberOfGuaranteeExt) không được âm.");
 
             var emailStr = dto.PICEmail is not null ? dto.PICEmail.Trim() : S(cur, "PICEmail");
             if (!string.IsNullOrWhiteSpace(emailStr))
@@ -1619,6 +1791,14 @@ public static class FinanceModuleWave5Endpoints
             if (cur is null)
                 return Err(404, "ErrHTC.Mst_Bank_CheckDB_BankFound", $"Không tìm thấy ngân hàng '{key}'.");
 
+            var refUse = await QuerySingleAsync(conn, @"
+                SELECT BankCode FROM Fin_Pmt_Guarantee WHERE BankCode = @bk
+                UNION ALL SELECT BankCode FROM Fin_Mst_BankAccount WHERE BankCode = @bk
+                UNION ALL SELECT BankCode FROM Fin_Mst_BankDealer WHERE BankCode = @bk
+                LIMIT 1", ("@bk", key));
+            if (refUse is not null)
+                return Err(400, "ErrHTC.Mst_Bank_CheckDB_BankExist", $"Ngân hàng '{key}' đang phát sinh dữ liệu bảo lãnh/tài khoản, không thể xóa.");
+
             await ExecAsync(conn, "DELETE FROM Fin_Mst_Bank WHERE BankCode = @bk", ("@bk", key));
             return Results.Ok(new { deleted = true, bankCode = key });
         });
@@ -1634,18 +1814,20 @@ public static class FinanceModuleWave5Endpoints
             await EnsureSchemaAsync(db);
             var conn = await OpenConnAsync(db);
             var sql = @"SELECT a.AccountNo, a.AccountName, a.BankCode, COALESCE(b.BankName, '') AS BankName,
-                               a.DealerCode, a.FlagAccGrtClaim, a.FlagActive, a.FlagisHTC, a.LogLUDateTime, a.LogLUBy
+                               a.DealerCode,
+                               COALESCE((SELECT dl.DealerName FROM Fin_Mst_BankDealer dl WHERE dl.DealerCode = a.DealerCode AND dl.DealerName <> '' ORDER BY dl.Id DESC LIMIT 1), a.DealerCode) AS DealerName,
+                               a.FlagAccGrtClaim, a.FlagActive, a.FlagisHTC, a.LogLUDateTime, a.LogLUBy
                         FROM Fin_Mst_BankAccount a
                         LEFT JOIN Fin_Mst_Bank b ON b.BankCode = a.BankCode
                         WHERE 1=1";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(conn, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND a.DealerCode = @dl"; prms.Add(("@dl", effDealer)); }
             if (!string.IsNullOrWhiteSpace(accountNo)) { sql += " AND a.AccountNo LIKE @acc ESCAPE '\\'"; prms.Add(("@acc", LikePattern(accountNo))); }
             if (!string.IsNullOrWhiteSpace(bankCode)) { sql += " AND a.BankCode = @bk"; prms.Add(("@bk", bankCode.Trim().ToUpperInvariant())); }
             if (!string.IsNullOrWhiteSpace(flagAccGrtClaim)) { sql += " AND a.FlagAccGrtClaim = @fg"; prms.Add(("@fg", flagAccGrtClaim.Trim())); }
             if (!string.IsNullOrWhiteSpace(flagActive)) { sql += " AND a.FlagActive = @fa"; prms.Add(("@fa", flagActive.Trim())); }
-            sql += " ORDER BY a.DealerCode ASC, a.AccountNo ASC LIMIT 500";
+            sql += " ORDER BY a.DealerCode ASC, a.AccountNo ASC, a.BankCode ASC LIMIT 500";
             var items = await QueryRowsAsync(conn, sql, prms);
             return Results.Ok(new { count = items.Count, items });
         });
@@ -1668,7 +1850,7 @@ public static class FinanceModuleWave5Endpoints
                     "Bảng dữ liệu tài khoản ngân hàng (Mst_BankAccount) không được rỗng.");
 
             var conn = await OpenConnAsync(db);
-            var seenAcc = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenKey = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var r in rows)
             {
@@ -1676,11 +1858,15 @@ public static class FinanceModuleWave5Endpoints
                 if (string.IsNullOrEmpty(accNo))
                     return Err(400, "ErrHTC.Mst_BankAccount_Get", "Số tài khoản (AccountNo) không được để trống.");
 
+                var bkCode = (r.BankCode ?? "").Trim().ToUpperInvariant();
+                if (string.IsNullOrEmpty(bkCode))
+                    return Err(400, "ErrHTC.Mst_BankAccount_Save_InValidBankCode", $"Mã ngân hàng của tài khoản '{accNo}' không được để trống.");
+
                 var action = (r.Action ?? "UPSERT").Trim().ToUpperInvariant();
                 if (action == "DELETE") continue;
 
-                if (!seenAcc.Add(accNo))
-                    return Err(400, "ErrHTC.Mst_BankAccount_Save_DuplicateAccountNo", $"Trùng số tài khoản '{accNo}' trong danh sách lưu.");
+                if (!seenKey.Add($"{accNo}|{bkCode}"))
+                    return Err(400, "ErrHTC.Mst_BankAccount_Save_DuplicateAccountNo", $"Trùng cặp (AccountNo, BankCode) = ({accNo}, {bkCode}) trong danh sách lưu.");
 
                 var dl = (r.DealerCode ?? "").Trim();
                 if (string.IsNullOrEmpty(dl))
@@ -1690,9 +1876,13 @@ public static class FinanceModuleWave5Endpoints
                 if (!ValidFlags.Contains(fg))
                     return Err(400, "ErrHTC.Mst_BankAccount_Save_InvalidFlagAccGrtClaim", $"Cờ TK công văn (FlagAccGrtClaim) của '{accNo}' phải là '0' hoặc '1'.");
 
-                var bkCode = (r.BankCode ?? "").Trim().ToUpperInvariant();
-                if (string.IsNullOrEmpty(bkCode))
-                    return Err(400, "ErrHTC.Mst_BankAccount_Save_InValidBankCode", $"Mã ngân hàng của tài khoản '{accNo}' không được để trống.");
+                var fa = string.IsNullOrWhiteSpace(r.FlagActive) ? "1" : r.FlagActive.Trim();
+                if (!ValidFlags.Contains(fa))
+                    return Err(400, "ErrHTC.CommonSaveMasterData_SpecialRecheck", $"FlagActive của '{accNo}' phải là '0' hoặc '1'.");
+
+                var fhtc = string.IsNullOrWhiteSpace(r.FlagisHTC) ? "1" : r.FlagisHTC.Trim();
+                if (!ValidFlagisHTC.Contains(fhtc))
+                    return Err(400, "ErrHTC.CommonSaveMasterData_SpecialRecheck", $"FlagisHTC của '{accNo}' phải là '1' (HTC) hoặc '2' (HTCLD).");
 
                 var bk = await QuerySingleAsync(conn, "SELECT BankCode FROM Fin_Mst_Bank WHERE BankCode = @bk", ("@bk", bkCode));
                 if (bk is null)
@@ -1710,19 +1900,18 @@ public static class FinanceModuleWave5Endpoints
                 foreach (var r in rows)
                 {
                     var accNo = r.AccountNo!.Trim();
+                    var bkCode = r.BankCode!.Trim().ToUpperInvariant();
                     var action = (r.Action ?? "UPSERT").Trim().ToUpperInvariant();
                     if (action == "DELETE")
                     {
-                        deleted += await ExecTxAsync(conn, tx, "DELETE FROM Fin_Mst_BankAccount WHERE AccountNo = @acc", ("@acc", accNo));
+                        deleted += await ExecTxAsync(conn, tx, "DELETE FROM Fin_Mst_BankAccount WHERE AccountNo = @acc AND BankCode = @bk", ("@acc", accNo), ("@bk", bkCode));
                         continue;
                     }
 
-                    var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_Mst_BankAccount WHERE AccountNo = @acc", ("@acc", accNo));
-                    var bkCode = r.BankCode!.Trim().ToUpperInvariant();
+                    var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_Mst_BankAccount WHERE AccountNo = @acc AND BankCode = @bk", ("@acc", accNo), ("@bk", bkCode));
                     var fg = string.IsNullOrWhiteSpace(r.FlagAccGrtClaim) ? (cur is not null ? S(cur, "FlagAccGrtClaim") : "0") : r.FlagAccGrtClaim.Trim();
                     var fa = string.IsNullOrWhiteSpace(r.FlagActive) ? (cur is not null ? S(cur, "FlagActive") : "1") : r.FlagActive.Trim();
                     var fhtc = string.IsNullOrWhiteSpace(r.FlagisHTC) ? (cur is not null ? S(cur, "FlagisHTC") : "1") : r.FlagisHTC.Trim();
-                    if (!ValidFlagisHTC.Contains(fhtc)) fhtc = "1";
 
                     if (cur is null)
                     {
@@ -1738,13 +1927,13 @@ public static class FinanceModuleWave5Endpoints
                     {
                         await ExecTxAsync(conn, tx, @"
                             UPDATE Fin_Mst_BankAccount
-                            SET AccountName = @an, BankCode = @bk, DealerCode = @dl, FlagAccGrtClaim = @fg,
+                            SET AccountName = @an, DealerCode = @dl, FlagAccGrtClaim = @fg,
                                 FlagActive = @fa, FlagisHTC = @fhtc, LogLUDateTime = @now, LogLUBy = @by
-                            WHERE AccountNo = @acc",
+                            WHERE AccountNo = @acc AND BankCode = @bk",
                             ("@an", r.AccountName is not null ? r.AccountName.Trim() : S(cur, "AccountName")),
-                            ("@bk", bkCode), ("@dl", r.DealerCode!.Trim()),
+                            ("@dl", r.DealerCode!.Trim()),
                             ("@fg", fg), ("@fa", fa), ("@fhtc", fhtc),
-                            ("@now", now), ("@by", actor), ("@acc", accNo));
+                            ("@now", now), ("@by", actor), ("@acc", accNo), ("@bk", bkCode));
                     }
                     saved++;
                 }
@@ -1756,7 +1945,7 @@ public static class FinanceModuleWave5Endpoints
             return Results.Ok(new { saved, deleted });
         });
 
-        g.MapPut("/mst-bank-accounts/{accountNo}", async (string accountNo, AppDbContext db, ClaimsPrincipal user, FinMstBankAccountItemDto dto) =>
+        g.MapPut("/mst-bank-accounts/{accountNo}", async (string accountNo, string? bankCode, AppDbContext db, ClaimsPrincipal user, FinMstBankAccountItemDto dto) =>
         {
             var htcErr = CheckHTCDirect(user);
             if (htcErr is not null) return htcErr;
@@ -1764,11 +1953,24 @@ public static class FinanceModuleWave5Endpoints
             await EnsureSchemaAsync(db);
             var key = accountNo.Trim();
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_Mst_BankAccount WHERE AccountNo = @acc", ("@acc", key));
+            Dictionary<string, object?>? cur;
+            var keyBank = !string.IsNullOrWhiteSpace(bankCode) ? bankCode.Trim().ToUpperInvariant() : (dto.BankCode is not null ? dto.BankCode.Trim().ToUpperInvariant() : "");
+            if (!string.IsNullOrEmpty(keyBank))
+            {
+                cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_Mst_BankAccount WHERE AccountNo = @acc AND BankCode = @bk", ("@acc", key), ("@bk", keyBank));
+            }
+            else
+            {
+                var matches = await QueryRowsAsync(conn, "SELECT * FROM Fin_Mst_BankAccount WHERE AccountNo = @acc", new List<(string, object?)> { ("@acc", key) });
+                if (matches.Count > 1)
+                    return Err(400, "ErrHTC.Mst_BankAccount_Save_InValidBankCode", $"Số tài khoản '{key}' tồn tại ở nhiều ngân hàng, cần truyền thêm tham số bankCode.");
+                cur = matches.Count == 1 ? matches[0] : null;
+            }
             if (cur is null)
                 return Err(404, "ErrHTC.Mst_BankAccount_Get", $"Không tìm thấy tài khoản ngân hàng '{key}'.");
 
-            var bkCode = dto.BankCode is not null ? dto.BankCode.Trim().ToUpperInvariant() : S(cur, "BankCode");
+            var curBank = S(cur, "BankCode");
+            var bkCode = dto.BankCode is not null ? dto.BankCode.Trim().ToUpperInvariant() : curBank;
             if (dto.BankCode is not null)
             {
                 var bk = await QuerySingleAsync(conn, "SELECT BankCode FROM Fin_Mst_Bank WHERE BankCode = @bk", ("@bk", bkCode));
@@ -1784,24 +1986,27 @@ public static class FinanceModuleWave5Endpoints
             if (!ValidFlags.Contains(fa))
                 return Err(400, "ErrHTC.CommonSaveMasterData_SpecialRecheck", "FlagActive phải là '0' hoặc '1'.");
 
+            var fhtc = dto.FlagisHTC is not null ? dto.FlagisHTC.Trim() : S(cur, "FlagisHTC");
+            if (!ValidFlagisHTC.Contains(fhtc))
+                return Err(400, "ErrHTC.CommonSaveMasterData_SpecialRecheck", "FlagisHTC phải là '1' (HTC) hoặc '2' (HTCLD).");
+
             var actor = GetUser(user);
             var now = NowStr();
             await ExecAsync(conn, @"
                 UPDATE Fin_Mst_BankAccount
                 SET AccountName = @an, BankCode = @bk, DealerCode = @dl, FlagAccGrtClaim = @fg,
                     FlagActive = @fa, FlagisHTC = @fhtc, LogLUDateTime = @now, LogLUBy = @by
-                WHERE AccountNo = @acc",
+                WHERE AccountNo = @acc AND BankCode = @curBk",
                 ("@an", dto.AccountName is not null ? dto.AccountName.Trim() : S(cur, "AccountName")),
                 ("@bk", bkCode),
                 ("@dl", dto.DealerCode is not null ? dto.DealerCode.Trim() : S(cur, "DealerCode")),
-                ("@fg", fg), ("@fa", fa),
-                ("@fhtc", dto.FlagisHTC is not null ? dto.FlagisHTC.Trim() : S(cur, "FlagisHTC")),
-                ("@now", now), ("@by", actor), ("@acc", key));
+                ("@fg", fg), ("@fa", fa), ("@fhtc", fhtc),
+                ("@now", now), ("@by", actor), ("@acc", key), ("@curBk", curBank));
 
-            return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_Mst_BankAccount WHERE AccountNo = @acc", ("@acc", key)));
+            return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_Mst_BankAccount WHERE AccountNo = @acc AND BankCode = @bk", ("@acc", key), ("@bk", bkCode)));
         });
 
-        g.MapDelete("/mst-bank-accounts/{accountNo}", async (string accountNo, AppDbContext db, ClaimsPrincipal user) =>
+        g.MapDelete("/mst-bank-accounts/{accountNo}", async (string accountNo, string? bankCode, AppDbContext db, ClaimsPrincipal user) =>
         {
             var htcErr = CheckHTCDirect(user);
             if (htcErr is not null) return htcErr;
@@ -1809,12 +2014,24 @@ public static class FinanceModuleWave5Endpoints
             await EnsureSchemaAsync(db);
             var key = accountNo.Trim();
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn, "SELECT AccountNo FROM Fin_Mst_BankAccount WHERE AccountNo = @acc", ("@acc", key));
-            if (cur is null)
-                return Err(404, "ErrHTC.Mst_BankAccount_Get", $"Không tìm thấy tài khoản ngân hàng '{key}'.");
+            if (!string.IsNullOrWhiteSpace(bankCode))
+            {
+                var bk = bankCode.Trim().ToUpperInvariant();
+                var n = await ExecAsync(conn, "DELETE FROM Fin_Mst_BankAccount WHERE AccountNo = @acc AND BankCode = @bk", ("@acc", key), ("@bk", bk));
+                if (n == 0)
+                    return Err(404, "ErrHTC.Mst_BankAccount_Get", $"Không tìm thấy tài khoản ngân hàng '{key}' ({bk}).");
+                return Results.Ok(new { deleted = true, accountNo = key, bankCode = bk });
+            }
 
-            await ExecAsync(conn, "DELETE FROM Fin_Mst_BankAccount WHERE AccountNo = @acc", ("@acc", key));
-            return Results.Ok(new { deleted = true, accountNo = key });
+            var matches = await QueryRowsAsync(conn, "SELECT AccountNo, BankCode FROM Fin_Mst_BankAccount WHERE AccountNo = @acc", new List<(string, object?)> { ("@acc", key) });
+            if (matches.Count == 0)
+                return Err(404, "ErrHTC.Mst_BankAccount_Get", $"Không tìm thấy tài khoản ngân hàng '{key}'.");
+            if (matches.Count > 1)
+                return Err(400, "ErrHTC.Mst_BankAccount_Save_InValidBankCode", $"Số tài khoản '{key}' tồn tại ở nhiều ngân hàng, cần truyền thêm tham số bankCode.");
+
+            var onlyBk = S(matches[0], "BankCode");
+            await ExecAsync(conn, "DELETE FROM Fin_Mst_BankAccount WHERE AccountNo = @acc AND BankCode = @bk", ("@acc", key), ("@bk", onlyBk));
+            return Results.Ok(new { deleted = true, accountNo = key, bankCode = onlyBk });
         });
     }
 
@@ -1824,6 +2041,7 @@ public static class FinanceModuleWave5Endpoints
     internal static async Task EnsureSchemaAsync(AppDbContext db)
     {
         await FinanceModuleEndpoints.EnsureSchemaAsync(db);
+        await FinanceModuleWave3Endpoints.EnsureSchemaAsync(db);
         if (_wave5SchemaReady) return;
         await _wave5SchemaLock.WaitAsync();
         try
@@ -1858,7 +2076,7 @@ public static class FinanceModuleWave5Endpoints
                     LogLUBy TEXT NOT NULL DEFAULT ''
                 )",
                 @"CREATE TABLE IF NOT EXISTS Fin_Mst_BankAccount (
-                    AccountNo TEXT PRIMARY KEY,
+                    AccountNo TEXT NOT NULL,
                     AccountName TEXT NOT NULL DEFAULT '',
                     BankCode TEXT NOT NULL DEFAULT '',
                     DealerCode TEXT NOT NULL DEFAULT '',
@@ -1866,7 +2084,36 @@ public static class FinanceModuleWave5Endpoints
                     FlagActive TEXT NOT NULL DEFAULT '1',
                     FlagisHTC TEXT NOT NULL DEFAULT '1',
                     LogLUDateTime TEXT NOT NULL DEFAULT '',
+                    LogLUBy TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (AccountNo, BankCode)
+                )",
+                $@"CREATE TABLE IF NOT EXISTS Fin_Mst_BankDealer (
+                    Id {idCol},
+                    DealerCode TEXT NOT NULL DEFAULT '',
+                    DealerName TEXT NOT NULL DEFAULT '',
+                    BankCode TEXT NOT NULL DEFAULT '',
+                    BankName TEXT NOT NULL DEFAULT '',
+                    CreditContractNo TEXT NOT NULL DEFAULT '',
+                    CreditContractDate TEXT NOT NULL DEFAULT '',
+                    CreditAmount {numCol} NOT NULL DEFAULT 0,
+                    BankBranchCode TEXT NOT NULL DEFAULT '',
+                    BankBranchName TEXT NOT NULL DEFAULT '',
+                    FlagBankGrt TEXT NOT NULL DEFAULT '0',
+                    FlagBankPmt TEXT NOT NULL DEFAULT '0',
+                    FlagActive TEXT NOT NULL DEFAULT '1',
+                    Remark TEXT NOT NULL DEFAULT '',
+                    LogLUDateTime TEXT NOT NULL DEFAULT '',
                     LogLUBy TEXT NOT NULL DEFAULT ''
+                )",
+                $@"CREATE TABLE IF NOT EXISTS Fin_Mst_UnitPriceAVN (
+                    Id {idCol},
+                    AVNCode TEXT NOT NULL DEFAULT '',
+                    UnitPriceAVN {numCol} NOT NULL DEFAULT 0,
+                    EffDateTime TEXT NOT NULL DEFAULT '',
+                    FlagActive TEXT NOT NULL DEFAULT '1',
+                    LogLUDateTime TEXT NOT NULL DEFAULT '',
+                    LogLUBy TEXT NOT NULL DEFAULT '',
+                    UNIQUE(AVNCode, EffDateTime)
                 )",
                 @"CREATE TABLE IF NOT EXISTS Fin_RM_ReqMortgage (
                     ReqRMNo TEXT PRIMARY KEY,
@@ -1987,6 +2234,29 @@ public static class FinanceModuleWave5Endpoints
             foreach (var ddl in ddls)
                 await ExecAsync(conn, ddl);
 
+            // Idempotent ALTER bổ sung cột cho bảng dùng chung (AUDIT FIX QUEUE W5)
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Pmt_PaymentDetail", "InterestRate", $"{pctCol} NOT NULL DEFAULT 0");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Pmt_PaymentDetail", "LoanPeriod", "INT NOT NULL DEFAULT 0");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RM_ReqMortgage", "LUDateTime", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RM_ReqMortgage", "LUBy", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RM_ReqMortgage", "FinishDate", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RM_ReqMortgage", "FinishBy", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RM_ReqMortgageDtl", "DealerCode", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RM_ReqMortgageDtl", "MortageBankCode", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RM_ReqMortgageDtl", "FinishDate", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RM_ReqMortgageDtl", "FinishBy", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RM_ReqMortgageDtl", "Remark", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RM_ReqMortgageDtl", "MMSDocReqIdx", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Car_BankBillMinutesDtl", "HTCInvoiceCode", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Car_BankBillMinutesDtl", "HTCInvoiceDate", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Car_BankBillMinutesDtl", "TCGInvoiceCode", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Car_BankBillMinutesDtl", "TCGInvoiceDate", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Car_BankBillMinutesDtl", "GuaranteeNo", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Car_BankBillMinutesDtl", "GuarenteeDateOpen", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Car_BankBillMinutesDtl", "GuarenteeAmont", $"{numCol} NOT NULL DEFAULT 0");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Car_BankBillMinutesDtl", "GuarenteePmtAmount_AF", $"{numCol} NOT NULL DEFAULT 0");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Car_BankBillMinutesDtl", "NumberOfDaysDeferredPayment", "INT NOT NULL DEFAULT 0");
+
             // Seed idempotent dữ liệu mẫu Wave 5
             var now = NowStr();
             var today = DateTime.Now.ToString("yyyy-MM-dd");
@@ -2075,7 +2345,8 @@ public record FinUpdatePmInterestBatchDto(List<FinUpdatePmInterestItemDto>? Item
 public record FinRmReqMortgageDtlDto(
     string? VIN, string? CarID, string? ModelCode, string? EngineNo,
     string? CQNo, string? CONo, string? DeclarationNo, string? CODate,
-    string? OrderNoMnfPlMMS, string? DRDtlStatus);
+    string? OrderNoMnfPlMMS, string? DRDtlStatus,
+    string? DealerCode = null, string? Remark = null, string? MMSDocReqIdx = null);
 
 public record FinRmReqMortgageCreateDto(
     string? ReqRMNo, string? MortageBankCode, string? MortageDate, string? Remark,
@@ -2116,7 +2387,9 @@ public record FinRqBankingFullSaveDto(
     string? DealerCode, string? MD_DealerName, string? BizResNumber, string? LoanType, string? Remark,
     FinRqBankingPmtSubDto? Pmt, FinRqBankingGrtSubDto? Grt, List<FinRqAttachFileDto>? AttachFiles);
 
-public record FinRqBankingPatchDto(string? BizResNumber, string? LoanType, string? Remark);
+public record FinRqBankingPatchDto(
+    string? BizResNumber, string? LoanType, string? Remark,
+    FinRqBankingPmtSubDto? Pmt = null, FinRqBankingGrtSubDto? Grt = null);
 
 public record FinRdVinBatchDto(List<string>? VINs);
 

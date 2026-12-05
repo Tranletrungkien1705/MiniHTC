@@ -73,12 +73,12 @@ function render() {
       <td><b>${esc(o.AccountNo)}</b></td>
       <td><input data-name="${i}" value="${esc(o.AccountName)}" style="width:200px"></td>
       <td>${esc(o.BankCode)} - ${esc(o.BankName)}</td>
-      <td>${esc(o.DealerCode)}</td>
+      <td>${esc(o.DealerCode)}${o.DealerName && o.DealerName !== o.DealerCode ? " - " + esc(o.DealerName) : ""}</td>
       <td><select data-fg="${i}"><option value="1" ${o.FlagAccGrtClaim === "1" ? "selected" : ""}>1</option><option value="0" ${o.FlagAccGrtClaim === "0" ? "selected" : ""}>0</option></select></td>
       <td><select data-fa="${i}"><option value="1" ${o.FlagActive === "1" ? "selected" : ""}>1</option><option value="0" ${o.FlagActive === "0" ? "selected" : ""}>0</option></select></td>
       <td>
         <button type="button" data-save="${i}">Lưu</button>
-        <button type="button" data-del="${esc(o.AccountNo)}">Xóa</button>
+        <button type="button" data-del="${i}">Xóa</button>
       </td>
     </tr>`).join("") : '<tr><td colspan="7" class="muted">Không có tài khoản nào.</td></tr>';
 }
@@ -134,21 +134,21 @@ F("rows").addEventListener("click", async e => {
   await getToken();
   if (e.target.dataset.save !== undefined) {
     const o = DATA[parseInt(e.target.dataset.save, 10)];
-    const r = await fetch("/api/fin/mst-bank-accounts/" + encodeURIComponent(o.AccountNo), {
+    const r = await fetch("/api/fin/mst-bank-accounts/" + encodeURIComponent(o.AccountNo) + "?bankCode=" + encodeURIComponent(o.BankCode), {
       method: "PUT", headers: H({"Content-Type": "application/json"}),
-      body: JSON.stringify({ AccountName: o.AccountName, FlagAccGrtClaim: o.FlagAccGrtClaim, FlagActive: o.FlagActive })
+      body: JSON.stringify({ AccountName: o.AccountName, BankCode: o.BankCode, DealerCode: o.DealerCode, FlagAccGrtClaim: o.FlagAccGrtClaim, FlagActive: o.FlagActive, FlagisHTC: o.FlagisHTC })
     });
     const d = await r.json();
     if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
-    say("Đã cập nhật tài khoản " + o.AccountNo);
+    say("Đã cập nhật tài khoản " + o.AccountNo + " (" + o.BankCode + ")");
     load();
   }
-  if (e.target.dataset.del) {
-    const acc = e.target.dataset.del;
-    const r = await fetch("/api/fin/mst-bank-accounts/" + encodeURIComponent(acc), { method: "DELETE", headers: H() });
+  if (e.target.dataset.del !== undefined) {
+    const o = DATA[parseInt(e.target.dataset.del, 10)];
+    const r = await fetch("/api/fin/mst-bank-accounts/" + encodeURIComponent(o.AccountNo) + "?bankCode=" + encodeURIComponent(o.BankCode), { method: "DELETE", headers: H() });
     const d = await r.json();
     if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
-    say("Đã xóa tài khoản " + acc);
+    say("Đã xóa tài khoản " + o.AccountNo + " (" + o.BankCode + ")");
     load();
   }
 });

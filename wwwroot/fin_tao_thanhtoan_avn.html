@@ -105,8 +105,11 @@ F("btnLoadCars").addEventListener("click", async () => {
     if (!seen.has(c.VIN)) {
       LINES.push({
         VIN: c.VIN, CarID: c.CarID, ModelCode: c.ModelCode, SpecCode: c.SpecCode,
-        SpecDescription: c.SpecDescription, AVNCode: "AVN-" + c.VIN.slice(-6),
-        SerialNo: "SN-" + c.VIN.slice(-6), UnitPriceAVN: 8500000
+        SpecDescription: c.SpecDescription, EngineNo: c.EngineNo || "",
+        InStorageDate: c.InStorageDate || "", AVNDate: c.AVNDate || "",
+        AVNCode: c.AVNCode || ("AVN-" + c.VIN.slice(-6)),
+        SerialNo: c.SerialNo || ("SN-" + c.VIN.slice(-6)),
+        UnitPriceAVN: Number(c.UnitPriceAVN || 8500000)
       });
     }
   }

@@ -22,7 +22,7 @@
     <div><label>Số thanh toán</label><input id="fPm" placeholder="PM-SEED-2026-002"></div>
     <div><label>Mã đại lý</label><input id="fDealer" placeholder="VN049"></div>
     <div><label>VIN</label><input id="fVin" placeholder="RLUB..."></div>
-    <div><label>Nguồn tiền</label><select id="fFunds"><option value="">Tất cả</option><option value="1">1 - Vốn tự có</option><option value="0">0 - Vốn vay</option></select></div>
+    <div><label>Nguồn tiền</label><select id="fFunds"><option value="0" selected>0 - Vốn vay</option><option value="ALL">Tất cả</option><option value="1">1 - Vốn tự có</option></select></div>
     <div><label>Trạng thái</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P</option><option value="A">A</option><option value="F">F</option></select></div>
     <button id="btnSearch" type="button">Tìm kiếm</button>
     <button id="btnSaveAll" type="button" class="primary">Lưu thay đổi</button>
@@ -30,8 +30,8 @@
   </div>
   <div class="wrap">
     <table>
-      <thead><tr><th>Chọn</th><th>Số TT</th><th>Đại lý</th><th>Loại</th><th>Nguồn</th><th>NH vay</th><th>Tổng tiền</th><th>TT</th><th>Lãi suất (%)</th><th>Kỳ hạn (ngày)</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th>Chọn</th><th>Số TT</th><th>Đại lý</th><th>VIN / Mã xe</th><th>Loại</th><th>Nguồn</th><th>NH vay</th><th>Tổng tiền</th><th>TT</th><th>Lãi suất (%)</th><th>Kỳ hạn (ngày)</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -61,12 +61,12 @@ function render() {
   F("rows").innerHTML = DATA.length ? DATA.map((o, i) => `
     <tr>
       <td><input type="checkbox" data-chk="${i}" ${o._dirty ? "checked" : ""}></td>
-      <td><b>${esc(o.PaymentNo)}</b></td><td>${esc(o.DealerCode)}</td><td>${esc(o.PaymentType)}</td>
+      <td><b>${esc(o.PaymentNo)}</b></td><td>${esc(o.DealerCode)}</td><td>${esc(o.VIN || o.CarId || "")}</td><td>${esc(o.PaymentType)}</td>
       <td>${o.Funds === "0" ? "Vốn vay" : "Tự có"}</td><td>${esc(o.BankLending)}</td>
       <td>${Number(o.TotalAmount || 0).toLocaleString("vi-VN")}</td><td>${esc(o.PaymentStatus)}</td>
       <td><input type="number" step="0.01" data-rate="${i}" value="${esc(o.InterestRate)}" style="width:90px"></td>
       <td><input type="number" data-period="${i}" value="${esc(o.LoanPeriod)}" style="width:90px"></td>
-    </tr>`).join("") : '<tr><td colspan="10" class="muted">Không có phiếu thanh toán nào.</td></tr>';
+    </tr>`).join("") : '<tr><td colspan="11" class="muted">Không có phiếu thanh toán nào.</td></tr>';
 }
 
 async function load() {

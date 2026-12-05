@@ -414,6 +414,9 @@ public static class FinanceModuleEndpoints
 
         g.MapPost("/htc-invoices", async (AppDbContext db, ClaimsPrincipal user, FinHtcInvoiceCreateDto dto) =>
         {
+            var htcErr = FinanceModuleWave5Endpoints.CheckHTCDirect(user);
+            if (htcErr is not null) return htcErr;
+
             await EnsureSchemaAsync(db);
             var flagisHtc = string.IsNullOrWhiteSpace(dto.FlagisHTC) ? "1" : dto.FlagisHTC.Trim();
             if (flagisHtc != "1" && flagisHtc != "2")
@@ -429,12 +432,28 @@ public static class FinanceModuleEndpoints
 
             var conn = await OpenConnAsync(db);
             var code = string.IsNullOrWhiteSpace(dto.HTCInvoiceCode) ? $"HTCINV{DateTime.Now:yyMMddHHmmssfff}" : dto.HTCInvoiceCode.Trim();
+            if (code.Length < 5)
+                return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_InvalidHTCInvoiceCode", "Mã hóa đơn HTC (HTCInvoiceCode) phải có ít nhất 5 ký tự.");
             var existing = await QuerySingleAsync(conn, "SELECT HTCInvoiceCode FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", code));
             if (existing is not null)
                 return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_InvalidHTCInvoiceCode", $"Mã hóa đơn '{code}' đã tồn tại.");
 
+            var setups = await QueryRowsAsync(conn, "SELECT ModelCode, FlagInvoiceHTMV FROM Fin_Mst_InvoiceSetup", new List<(string, object?)>());
+            foreach (var d in dto.Details.Where(x => x.IsDeviceRow != 1))
+            {
+                var modelKey = (d.ModelCode ?? d.CarType ?? "").Trim();
+                if (!string.IsNullOrEmpty(modelKey))
+                {
+                    var stRow = setups.FirstOrDefault(s => string.Equals(S(s, "ModelCode"), modelKey, StringComparison.OrdinalIgnoreCase));
+                    if (stRow is not null && S(stRow, "FlagInvoiceHTMV") != "1")
+                        return Err(400, "ErrHTC.Mst_InvoiceSetup_CreateMulti_InvalidFlagInvoiceHTMV",
+                            $"Model '{modelKey}' chưa bật cờ xuất hóa đơn HTC/HTMV (FlagInvoiceHTMV = '1').");
+                }
+            }
+
             var vatRate = dto.VAT ?? 10m;
-            decimal congTienHang = dto.Details.Sum(x => x.DonGia ?? x.HTCUnitPrice ?? 0m);
+            decimal congTienHang = dto.Details.Sum(x => x.DonGia ?? x.HTCUnitPrice ?? 0m)
+                + (dto.DeviceDetails?.Sum(x => x.Price ?? 0m) ?? 0m);
             decimal congTienThue = Math.Round(congTienHang * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
             decimal congTienTT = congTienHang + congTienThue;
 
@@ -446,6 +465,23 @@ public static class FinanceModuleEndpoints
             await using var tx = await conn.BeginTransactionAsync();
             try
             {
+                if (string.IsNullOrWhiteSpace(dto.InvoiceAdjType))
+                {
+                    foreach (var d in dto.Details.Where(x => x.IsDeviceRow != 1))
+                    {
+                        var vin = (d.VIN ?? "").Trim().ToUpperInvariant();
+                        var existVin = await QuerySingleTxAsync(conn, tx,
+                            "SELECT HTCInvoiceCode FROM Fin_VAT_HTCInvoiceDetail WHERE UPPER(VIN) = @vin AND HTCStatusDetail IN ('P','A','F') AND IsDeviceRow = 0",
+                            ("@vin", vin));
+                        if (existVin is not null)
+                        {
+                            await tx.RollbackAsync();
+                            return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_ExistHTCInvoice",
+                                $"Xe VIN '{vin}' đã thuộc hóa đơn HTC hiệu lực '{S(existVin, "HTCInvoiceCode")}'.");
+                        }
+                    }
+                }
+
                 await ExecTxAsync(conn, tx, @"
                 INSERT INTO Fin_VAT_HTCInvoice
                 (HTCInvoiceCode, HTCInvoiceNo, HTCInvoiceDate, InvoiceIDCode, InvoiceIDType,
@@ -506,6 +542,27 @@ public static class FinanceModuleEndpoints
                         ("@DonGia", price), ("@HTCUnitPrice", d.HTCUnitPrice ?? price),
                         ("@HTCVAT", d.HTCVAT ?? vatRate), ("@ThanhTien", price),
                         ("@IsDeviceRow", d.IsDeviceRow ?? 0));
+                }
+
+                if (dto.DeviceDetails is not null)
+                {
+                    foreach (var dev in dto.DeviceDetails)
+                    {
+                        var devVat = dev.VAT ?? vatRate;
+                        var devPrice = dev.Price ?? 0m;
+                        var devVatTotal = Math.Round(devPrice * devVat / 100m, 0, MidpointRounding.AwayFromZero);
+                        await ExecTxAsync(conn, tx, @"
+                            INSERT INTO Fin_VAT_HTCInvoiceDeviceDetail
+                            (HTCInvoiceCode, VIN, SpecCode, SpecDescription, ActualSpec, ActualSpecDescription,
+                             DeviceTypeCode, DeviceName, VAT, Price, VATTotal, PriceVAT)
+                            VALUES (@code, @vin, @sc, @sd, @asc, @asd, @dtc, @dn, @vat, @price, @vtot, @pvat)",
+                            ("@code", code),
+                            ("@vin", (dev.VIN ?? "").Trim().ToUpperInvariant()),
+                            ("@sc", dev.SpecCode?.Trim() ?? ""), ("@sd", dev.SpecDescription?.Trim() ?? ""),
+                            ("@asc", dev.ActualSpec?.Trim() ?? ""), ("@asd", dev.ActualSpecDescription?.Trim() ?? ""),
+                            ("@dtc", dev.DeviceTypeCode?.Trim() ?? ""), ("@dn", dev.DeviceName?.Trim() ?? ""),
+                            ("@vat", devVat), ("@price", devPrice), ("@vtot", devVatTotal), ("@pvat", devPrice + devVatTotal));
+                    }
                 }
                 await tx.CommitAsync();
             }
@@ -683,6 +740,9 @@ public static class FinanceModuleEndpoints
 
         g.MapPost("/tcg-invoices", async (AppDbContext db, ClaimsPrincipal user, FinTcgInvoiceCreateDto dto) =>
         {
+            var htcErr = FinanceModuleWave5Endpoints.CheckHTCDirect(user);
+            if (htcErr is not null) return htcErr;
+
             await EnsureSchemaAsync(db);
             var flagisHtc = string.IsNullOrWhiteSpace(dto.FlagisHTC) ? "1" : dto.FlagisHTC.Trim();
             if (flagisHtc != "1" && flagisHtc != "2")
@@ -696,9 +756,24 @@ public static class FinanceModuleEndpoints
 
             var conn = await OpenConnAsync(db);
             var code = string.IsNullOrWhiteSpace(dto.TCGInvoiceCode) ? $"TCGINV{DateTime.Now:yyMMddHHmmssfff}" : dto.TCGInvoiceCode.Trim();
+            if (code.Length < 5)
+                return Err(400, "ErrHTC.VAT_TCGInvoiceCreate_InvalidTCGInvoiceCode", "Mã hóa đơn TCG (TCGInvoiceCode) phải có ít nhất 5 ký tự.");
             var existing = await QuerySingleAsync(conn, "SELECT TCGInvoiceCode FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", code));
             if (existing is not null)
                 return Err(400, "ErrHTC.VAT_TCGInvoice_Import", $"Mã hóa đơn TCG '{code}' đã tồn tại.");
+
+            var setups = await QueryRowsAsync(conn, "SELECT ModelCode, FlagInvoiceTCG FROM Fin_Mst_InvoiceSetup", new List<(string, object?)>());
+            foreach (var d in dto.Details)
+            {
+                var modelKey = (d.ModelCode ?? d.CarType ?? "").Trim();
+                if (!string.IsNullOrEmpty(modelKey))
+                {
+                    var stRow = setups.FirstOrDefault(s => string.Equals(S(s, "ModelCode"), modelKey, StringComparison.OrdinalIgnoreCase));
+                    if (stRow is not null && S(stRow, "FlagInvoiceTCG") != "1")
+                        return Err(400, "ErrHTC.Mst_InvoiceSetup_CreateMulti_InvalidFlagInvoiceTCG",
+                            $"Model '{modelKey}' chưa bật cờ xuất hóa đơn TCG (FlagInvoiceTCG = '1').");
+                }
+            }
 
             var vatRate = dto.VAT ?? 10m;
             decimal congTienHang = dto.Details.Sum(x => x.DonGia ?? x.TCGUnitPrice ?? 0m);
@@ -713,6 +788,23 @@ public static class FinanceModuleEndpoints
             await using var tx = await conn.BeginTransactionAsync();
             try
             {
+                if (string.IsNullOrWhiteSpace(dto.InvoiceAdjType))
+                {
+                    foreach (var d in dto.Details)
+                    {
+                        var vin = (d.VIN ?? "").Trim().ToUpperInvariant();
+                        var existVin = await QuerySingleTxAsync(conn, tx,
+                            "SELECT TCGInvoiceCode FROM Fin_VAT_TCGInvoiceDetail WHERE UPPER(VIN) = @vin AND TCGStatusDetail IN ('P','A','F')",
+                            ("@vin", vin));
+                        if (existVin is not null)
+                        {
+                            await tx.RollbackAsync();
+                            return Err(400, "ErrHTC.VAT_TCGInvoiceCreate_ExistTCGInvoice",
+                                $"Xe VIN '{vin}' đã thuộc hóa đơn TCG hiệu lực '{S(existVin, "TCGInvoiceCode")}'.");
+                        }
+                    }
+                }
+
                 await ExecTxAsync(conn, tx, @"
                 INSERT INTO Fin_VAT_TCGInvoice
                 (TCGInvoiceCode, TCGInvoiceNo, TCGInvoiceDate, InvoiceIDCode, InvoiceIDType,
@@ -1928,6 +2020,9 @@ public static class FinanceModuleEndpoints
 
         // Wave 5 — 14 màn Bảo lãnh / Thế chấp / BBBG / Giao dịch NH / AVN / Hóa đơn / Danh mục NH (cô lập hoàn toàn, 0 dòng sửa trong Program.cs)
         app.MapFinanceWave5Endpoints();
+
+        // Wave 6 — 14 màn Bảo lãnh / Hóa đơn / Danh mục NH-ĐL / Điều khoản TT / Chữ ký số / BankClient (cô lập hoàn toàn, 0 dòng sửa trong Program.cs)
+        app.MapFinanceWave6Endpoints();
     }
 
     // =========================================================================
@@ -2495,6 +2590,9 @@ public static class FinanceModuleEndpoints
             await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransAttachFile", "FlagDlrCtr", "TEXT NOT NULL DEFAULT '0'");
             await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransAttachFile", "FlagDeleted", "TEXT NOT NULL DEFAULT '0'");
 
+            await EnsureColumnAsync(conn, isPg, "Fin_Pmt_GuaranteeAttachFile", "FileIndex", "INT NOT NULL DEFAULT 0");
+            await EnsureColumnAsync(conn, isPg, "Fin_Pmt_GuaranteeAttachFile", "GrtFileRemark", "TEXT NOT NULL DEFAULT ''");
+
             await FinanceModuleWave4Endpoints.EnsureWave4SchemaAsync(conn, isPg);
 
             _schemaReady = true;
@@ -2674,6 +2772,112 @@ public static class FinanceModuleEndpoints
 
     internal static IResult Err(int status, string errorCode, string message)
         => Results.Json(new { errorCode, error = message }, statusCode: status);
+
+    internal static async Task<(string? DealerCode, string? BankCode)> ResolveUserOrgClaimsAsync(DbConnection conn, ClaimsPrincipal user)
+    {
+        var dc = user.FindFirstValue("dealer_code") ?? user.FindFirstValue("DealerCode");
+        var bc = user.FindFirstValue("bank_code") ?? user.FindFirstValue("BankCode");
+        dc = string.IsNullOrWhiteSpace(dc) ? null : dc.Trim();
+        bc = string.IsNullOrWhiteSpace(bc) ? null : bc.Trim();
+
+        if (dc is null || bc is null)
+        {
+            var sub = (user.FindFirstValue("sub") ?? user.Identity?.Name ?? "").Trim();
+            if (!string.IsNullOrEmpty(sub))
+            {
+                try
+                {
+                    var u = await QuerySingleAsync(conn,
+                        "SELECT DealerCode, BankCode FROM SysUsers WHERE UPPER(UserCode) = @u AND FlagActive = '1' LIMIT 1",
+                        ("@u", sub.ToUpperInvariant()));
+                    if (u is not null)
+                    {
+                        if (dc is null && !string.IsNullOrWhiteSpace(S(u, "DealerCode"))) dc = S(u, "DealerCode").Trim();
+                        if (bc is null && !string.IsNullOrWhiteSpace(S(u, "BankCode"))) bc = S(u, "BankCode").Trim();
+                    }
+                }
+                catch { /* Bảng SysUsers chưa tồn tại ở ngữ cảnh cô lập */ }
+            }
+        }
+        return (dc, bc);
+    }
+
+    internal static bool IsHtcDirectUser(ClaimsPrincipal user, string? resolvedDealer, string? resolvedBank)
+    {
+        var flagDirect = user.FindFirstValue("flag_direct") ?? user.FindFirstValue("FlagDirect");
+        if (string.Equals(flagDirect?.Trim(), "0", StringComparison.Ordinal)) return false;
+
+        if (!string.IsNullOrWhiteSpace(resolvedDealer) && !string.Equals(resolvedDealer, "HTC", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (!string.IsNullOrWhiteSpace(resolvedBank) &&
+            !string.Equals(resolvedBank, "HTC", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(resolvedBank, "ALL", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var roles = user.FindAll("role").Concat(user.FindAll(ClaimTypes.Role))
+            .Select(c => c.Value.Trim().ToLowerInvariant()).ToList();
+        if ((roles.Contains("dealer") || roles.Contains("bank")) && !roles.Contains("admin") && !roles.Contains("htc"))
+            return false;
+
+        return true;
+    }
+
+    internal static async Task<string?> ResolveDealerScopeAsync(DbConnection conn, ClaimsPrincipal user, string? requestedDealerCode)
+    {
+        var (dc, bc) = await ResolveUserOrgClaimsAsync(conn, user);
+        if (!IsHtcDirectUser(user, dc, bc))
+        {
+            var roles = user.FindAll("role").Concat(user.FindAll(ClaimTypes.Role))
+                .Select(c => c.Value.Trim().ToLowerInvariant()).ToList();
+            if (roles.Contains("bank") && !roles.Contains("dealer"))
+                return string.IsNullOrWhiteSpace(requestedDealerCode) ? null : requestedDealerCode.Trim();
+
+            return !string.IsNullOrWhiteSpace(dc) ? dc : "__NO_DEALER_CLAIM__";
+        }
+        return string.IsNullOrWhiteSpace(requestedDealerCode) ? null : requestedDealerCode.Trim();
+    }
+
+    internal static async Task<string?> ResolveBankScopeAsync(DbConnection conn, ClaimsPrincipal user, string? requestedBankCode)
+    {
+        var (_, bc) = await ResolveUserOrgClaimsAsync(conn, user);
+        var roles = user.FindAll("role").Concat(user.FindAll(ClaimTypes.Role))
+            .Select(c => c.Value.Trim().ToLowerInvariant()).ToList();
+
+        if (roles.Contains("bank") && !roles.Contains("admin") && !roles.Contains("htc"))
+            return !string.IsNullOrWhiteSpace(bc) ? bc : "__NO_BANK_CLAIM__";
+
+        if (!string.IsNullOrWhiteSpace(bc) &&
+            !string.Equals(bc, "HTC", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(bc, "ALL", StringComparison.OrdinalIgnoreCase))
+            return bc;
+
+        return string.IsNullOrWhiteSpace(requestedBankCode) ? null : requestedBankCode.Trim();
+    }
+
+    internal static async Task<IResult?> CheckHTCDirectAsync(DbConnection conn, ClaimsPrincipal user)
+    {
+        var (dc, bc) = await ResolveUserOrgClaimsAsync(conn, user);
+        if (!IsHtcDirectUser(user, dc, bc))
+        {
+            return Err(403, "ErrHTC.CommonAppData_MstDealerInvalidFlagDirect",
+                "Chỉ tài khoản trực thuộc HTC (FlagDirect = '1') mới được phép thực hiện thao tác này.");
+        }
+        return null;
+    }
+
+    internal static async Task<IResult?> CheckDealerAccessAsync(DbConnection conn, ClaimsPrincipal user, string recordDealerCode)
+    {
+        var (dc, bc) = await ResolveUserOrgClaimsAsync(conn, user);
+        if (IsHtcDirectUser(user, dc, bc)) return null;
+        if (string.IsNullOrWhiteSpace(dc) ||
+            !string.Equals(dc, (recordDealerCode ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return Err(403, "ErrHTC.CommonAppData_MstDealerCannotAccess",
+                $"Tài khoản đại lý không có quyền truy cập dữ liệu của đại lý '{recordDealerCode}'.");
+        }
+        return null;
+    }
 }
 
 // =========================================================================
@@ -2698,7 +2902,7 @@ public record FinHtcInvoiceDetailDto(
     string? VIN, string? EngineNo, string? BrandName, string? CarType,
     string? ProductionYear, string? ProductionMonth, string? CustomsClearanceDate,
     string? InvoiceNoFactory, string? SpecCode, decimal? DonGia, decimal? HTCUnitPrice,
-    decimal? HTCVAT, int? IsDeviceRow);
+    decimal? HTCVAT, int? IsDeviceRow, string? ModelCode = null);
 
 public record FinHtcInvoiceCreateDto(
     string? HTCInvoiceCode, string? HTCInvoiceNo, string? HTCInvoiceDate, string? InvoiceIDCode,
@@ -2706,7 +2910,7 @@ public record FinHtcInvoiceCreateDto(
     string? BuyerName, string? BuyerBankAccount, string? PaymentMethod, string? FlagisHTC,
     decimal? VAT, string? SourceInvoiceCode, string? SourceInvoiceName, string? InvoiceAdjType,
     string? RefNo, string? OS_HDDT_InvoiceCode, string? InvoicePrintNo, string? FlagInvoice,
-    List<FinHtcInvoiceDetailDto>? Details);
+    List<FinHtcInvoiceDetailDto>? Details, List<FinHtcInvoiceDeviceDto>? DeviceDetails = null);
 
 public record FinHtcInvoiceUpdateDto(
     string? HTCInvoiceNo, string? HTCInvoiceDate, string? InvoiceIDCode,
@@ -2717,7 +2921,8 @@ public record FinInvoiceApproveDto(string? FlagUnapprove);
 public record FinTcgInvoiceDetailDto(
     string? VIN, string? EngineNo, string? BrandName, string? CarType,
     string? ProductionYear, string? ProductionMonth, string? CustomsClearanceDate,
-    string? InvoiceNoFactory, string? SpecCode, decimal? DonGia, decimal? TCGUnitPrice, decimal? TCGVAT);
+    string? InvoiceNoFactory, string? SpecCode, decimal? DonGia, decimal? TCGUnitPrice, decimal? TCGVAT,
+    string? ModelCode = null);
 
 public record FinTcgInvoiceCreateDto(
     string? TCGInvoiceCode, string? TCGInvoiceNo, string? TCGInvoiceDate, string? InvoiceIDCode,
