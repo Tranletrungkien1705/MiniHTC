@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Quản lý đề nghị giao dịch ngân hàng</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.danger{color:var(--err);border-color:var(--err)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .pill{font-size:11px;padding:1px 7px;border-radius:14px;border:1px solid var(--line)} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Quản lý đề nghị giao dịch ngân hàng <span class="muted">(port 1:1 FrmQL_DeNghiGDNganHang.cs — RQ_BankingTransactions / RQ_BankingTransAttachFile)</span></h1>
+<p class="muted">Tra cứu, gửi sang ngân hàng (<code>VPBANK</code>/<code>VIETINBANK</code>/<code>VIB</code>), hủy đề nghị (chỉ khi <code>A</code> - <code>A1/A2/A3</code>), xóa đề nghị (chỉ khi <code>P</code> - <code>P</code>) và xem tệp đính kèm.</p>
+
+<div class="card">
+  <h3 style="margin:0 0 8px;font-size:14px">Lập đề nghị giao dịch ngân hàng mới</h3>
+  <div class="row">
+    <div><label>Ngân hàng *</label><select id="iBank"><option value="VPBANK">VPBANK — Ngân hàng VPBank</option><option value="VIETINBANK">VIETINBANK — Ngân hàng VietinBank</option><option value="VIB">VIB — Ngân hàng Quốc Tế VIB</option></select></div>
+    <div><label>Mã đại lý *</label><input id="iDealer" value="DL001"></div>
+    <div><label>Tên đại lý</label><input id="iDealerName" value="Hyundai Giải Phóng"></div>
+    <div><label>MST / ĐKKD</label><input id="iTax" value="0101234567"></div>
+    <div><label>Ghi chú</label><input id="iRemark" style="width:200px" placeholder="Đề nghị giải ngân lô xe T4"></div>
+    <div><label>Tệp đính kèm</label><input id="iFile" value="PLHD_2026_01.pdf"></div>
+    <button id="btnCreate" class="primary">Tạo đề nghị (P-P)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số đề nghị</label><input id="fNo"></div>
+    <div><label>Đại lý</label><input id="fDealer"></div>
+    <div><label>Ngân hàng</label><select id="fBank"><option value="">Tất cả</option><option value="VPBANK">VPBANK</option><option value="VIETINBANK">VIETINBANK</option><option value="VIB">VIB</option></select></div>
+    <div><label>Mã hồ sơ NH</label><input id="fRef"></div>
+    <div><label>TT Đề nghị</label><select id="fSt"><option value="">Tất cả</option><option value="P">P - Chưa gửi</option><option value="P1">P1 - Chờ phản hồi</option><option value="A">A - Đang xử lý</option><option value="F">F - Hoàn thành</option><option value="C">C - Hủy</option></select></div>
+    <div><label>TT Bank</label><select id="fBSt"><option value="">Tất cả</option><option value="P">P</option><option value="A0">A0</option><option value="A1">A1 - File lỗi</option><option value="A2">A2 - BS file</option><option value="A3">A3 - BS hồ sơ</option><option value="A4">A4 - Chờ ký số</option><option value="F">F</option><option value="C">C</option><option value="R">R</option></select></div>
+    <button id="btnSearch" class="primary">Tìm kiếm</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Số đề nghị</th><th>Đại lý</th><th>Ngân hàng</th><th>Ngày tạo</th><th>Mã HS Bank</th><th>TT ĐN</th><th>TT Bank</th><th>Ghi chú / Bank</th><th>Tệp đính kèm</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="10" class="muted">Nhấn Tìm kiếm.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+async function ensureToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { const t = (await r.text()).trim(); try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; } if (TOKEN) return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"},
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+async function load() {
+  await ensureToken();
+  const qs = new URLSearchParams();
+  if (F("fNo").value.trim()) qs.set("rqBankingTransNo", F("fNo").value.trim());
+  if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
+  if (F("fBank").value) qs.set("bankCode", F("fBank").value);
+  if (F("fRef").value.trim()) qs.set("refBankCode", F("fRef").value.trim());
+  if (F("fSt").value) qs.set("bkTransStatus", F("fSt").value);
+  if (F("fBSt").value) qs.set("bkTransBankStatus", F("fBSt").value);
+  const r = await fetch("/api/fin/rq-banking-trans?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  const items = d.items || [];
+  const filesByNo = {};
+  (d.files || []).forEach(f => {
+    (filesByNo[f.RQ_BankingTransNo] = filesByNo[f.RQ_BankingTransNo] || []).push(f.BkTransFileName);
+  });
+  F("rows").innerHTML = items.length ? items.map(o => `
+    <tr>
+      <td><b>${esc(o.RQ_BankingTransNo)}</b></td><td>${esc(o.DealerCode)} — ${esc(o.MD_DealerName)}</td>
+      <td>${esc(o.BankCode)}</td><td>${esc(o.CreatedDate)}</td><td>${esc(o.RefBankCode)}</td>
+      <td><span class="pill">${esc(o.BkTransStatus)}</span></td><td><span class="pill">${esc(o.BkTransBankStatus)}</span></td>
+      <td>${esc(o.Remark)}${o.BankRemark ? " | NH: " + esc(o.BankRemark) : ""}</td>
+      <td>${esc((filesByNo[o.RQ_BankingTransNo] || []).join(", "))}</td>
+      <td>
+        <button data-act="push" data-no="${esc(o.RQ_BankingTransNo)}">Gửi NH</button>
+        <button data-act="a2" data-no="${esc(o.RQ_BankingTransNo)}">NH YC BS (A2)</button>
+        <button data-act="cancel" data-no="${esc(o.RQ_BankingTransNo)}">Hủy ĐN</button>
+        <button class="danger" data-act="del" data-no="${esc(o.RQ_BankingTransNo)}">Xóa</button>
+      </td>
+    </tr>`).join("") : '<tr><td colspan="10" class="muted">Không có đề nghị giao dịch ngân hàng.</td></tr>';
+}
+
+F("btnCreate").addEventListener("click", async () => {
+  await ensureToken();
+  const fn = F("iFile").value.trim();
+  const body = {
+    FlagIsDelete: "0", BankCode: F("iBank").value, MB_BankName: F("iBank").value,
+    DealerCode: F("iDealer").value.trim(), MD_DealerName: F("iDealerName").value.trim(),
+    BizResNumber: F("iTax").value.trim(), Remark: F("iRemark").value.trim(),
+    AttachFiles: fn ? [{ BkTransFileType: "PLHD", BkTransFileName: fn, BkTransFilePath: "/uploads/" + fn, FileSizeKB: 120 }] : []
+  };
+  const r = await fetch("/api/fin/rq-banking-trans", { method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã tạo đề nghị: " + d.header.RQ_BankingTransNo);
+  load();
+});
+F("btnSearch").addEventListener("click", load);
+F("rows").addEventListener("click", async e => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  await ensureToken();
+  const no = btn.dataset.no;
+  let r, d;
+  if (btn.dataset.act === "push") {
+    r = await fetch("/api/fin/rq-banking-trans/" + encodeURIComponent(no) + "/push-bank", { method: "POST", headers: H() });
+  } else if (btn.dataset.act === "a2") {
+    r = await fetch("/api/fin/rq-banking-trans/" + encodeURIComponent(no) + "/bank-status", {
+      method: "PATCH", headers: H({"Content-Type": "application/json"}),
+      body: JSON.stringify({ BkTransStatus: "A", BkTransBankStatus: "A2", BankRemark: "Yêu cầu bổ sung file PLHĐ" })
+    });
+  } else if (btn.dataset.act === "cancel") {
+    r = await fetch("/api/fin/rq-banking-trans/" + encodeURIComponent(no) + "/cancel", { method: "POST", headers: H() });
+  } else if (btn.dataset.act === "del") {
+    r = await fetch("/api/fin/rq-banking-trans", {
+      method: "POST", headers: H({"Content-Type": "application/json"}),
+      body: JSON.stringify({ FlagIsDelete: "1", RQ_BankingTransNo: no })
+    });
+  }
+  d = await r.json();
+  say(r.ok ? ("Thành công (" + btn.dataset.act + "): " + no) : ((d.errorCode || r.status) + ": " + d.error));
+  load();
+});
+</script>
+</body></html>

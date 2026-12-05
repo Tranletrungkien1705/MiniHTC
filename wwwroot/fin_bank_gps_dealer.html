@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Định vị xe tại Đại lý (Bank GPS)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.danger{color:var(--err);border-color:var(--err)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .pill{font-size:11px;padding:1px 7px;border-radius:14px;border:1px solid var(--line)} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Quản lý định vị xe tại Đại lý <span class="muted">(port 1:1 FrmBank_MngQLDinhViXeTaiDaiLy.cs — Car_VIN / Sto_StoBalanceGPS)</span></h1>
+<p class="muted">Tra cứu tọa độ & trạng thái thiết bị GPS Veloca của xe bảo lãnh tại kho đại lý; hỗ trợ mở cổng Veloca theo <code>dealercode</code> & <code>usercode</code>.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Mã đại lý (DealerCode)</label><input id="fDealer" placeholder="VD: DL001"></div>
+    <div><label>Số VIN</label><input id="fVin" placeholder="VD: RLUG8W..."></div>
+    <div><label>Mã thiết bị GPS (GPSDvNo)</label><input id="fGps"></div>
+    <div><label>Ngân hàng (BankCode)</label><input id="fBank" placeholder="VD: VPBANK"></div>
+    <div><label>Trạng thái GPS</label><select id="fStatus"><option value="">Tất cả</option><option value="ONLINE">ONLINE</option><option value="OFFLINE">OFFLINE</option><option value="ALERT">ALERT</option></select></div>
+    <button id="btnSearch" class="primary">Tìm kiếm</button>
+    <a id="velocaLink" href="#" target="_blank" rel="noopener noreferrer" class="muted" style="margin-left:auto">Cổng Veloca</a>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin:0 0 8px;font-size:14px">Đăng ký / Cập nhật định vị xe tại Đại lý</h3>
+  <div class="row">
+    <div><label>VIN *</label><input id="iVin" placeholder="RLUG8W1DBHW010480"></div>
+    <div><label>GPSDvNo *</label><input id="iGps" placeholder="GPS-88001"></div>
+    <div><label>DealerCode</label><input id="iDealer" value="DL001"></div>
+    <div><label>Kho hiện tại</label><input id="iSto" placeholder="KHO-HN"></div>
+    <div><label>ModelCode</label><input id="iModel" placeholder="ACCENT"></div>
+    <div><label>Ngân hàng BL</label><input id="iBank" placeholder="VPBANK"></div>
+    <div><label>Số BL (GuaranteeNo)</label><input id="iGrt" placeholder="GRT-2026-01"></div>
+    <div><label>Vĩ độ (Lat)</label><input id="iLat" type="number" step="0.0001" value="21.0285"></div>
+    <div><label>Kinh độ (Lng)</label><input id="iLng" type="number" step="0.0001" value="105.8542"></div>
+    <div><label>Trạng thái</label><select id="iStatus"><option value="ONLINE">ONLINE</option><option value="OFFLINE">OFFLINE</option><option value="ALERT">ALERT</option></select></div>
+    <button id="btnSave" class="primary">Lưu định vị</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div id="kpi" class="muted"></div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>VIN</th><th>GPSDvNo</th><th>Đại lý</th><th>Kho</th><th>Model</th><th>NH BL / Giám sát</th><th>Số BL</th><th>Tọa độ</th><th>Trạng thái</th><th>Tín hiệu cuối</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="11" class="muted">Nhấn Tìm kiếm để tải dữ liệu.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+async function ensureToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { const t = (await r.text()).trim(); try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; } if (TOKEN) return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"},
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+async function load() {
+  await ensureToken();
+  const qs = new URLSearchParams();
+  if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
+  if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
+  if (F("fGps").value.trim()) qs.set("gpsDvNo", F("fGps").value.trim());
+  if (F("fBank").value.trim()) qs.set("bankCode", F("fBank").value.trim());
+  if (F("fStatus").value) qs.set("gpsStatus", F("fStatus").value);
+  const r = await fetch("/api/fin/bank-gps-dealer?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + (d.error || "Lỗi")); return; }
+  F("velocaLink").href = d.velocaUrl || "#";
+  F("velocaLink").textContent = "Mở Veloca (" + (d.velocaUrl || "") + ")";
+  F("kpi").textContent = "Tổng số xe định vị tại đại lý: " + (d.count || 0);
+  const items = d.items || [];
+  F("rows").innerHTML = items.length ? items.map(o => `
+    <tr>
+      <td><b>${esc(o.VIN)}</b></td><td>${esc(o.GPSDvNo)}</td><td>${esc(o.DealerCode)}</td>
+      <td>${esc(o.StorageCodeCurrent)}</td><td>${esc(o.ModelCode)}</td>
+      <td>${esc(o.BankCode)}${o.BankCodeMonitor ? " / " + esc(o.BankCodeMonitor) : ""}</td>
+      <td>${esc(o.GuaranteeNo)}</td><td>${esc(o.Latitude)}, ${esc(o.Longitude)}</td>
+      <td><span class="pill">${esc(o.GpsStatus)}</span></td><td>${esc(o.LastSignalTime)}</td>
+      <td>
+        <button data-act="alert" data-vin="${esc(o.VIN)}">Cảnh báo</button>
+        <button class="danger" data-act="del" data-vin="${esc(o.VIN)}">Xóa</button>
+      </td>
+    </tr>`).join("") : '<tr><td colspan="11" class="muted">Không có dữ liệu.</td></tr>';
+}
+
+async function save() {
+  await ensureToken();
+  const body = {
+    VIN: F("iVin").value.trim(), GPSDvNo: F("iGps").value.trim(), DealerCode: F("iDealer").value.trim(),
+    StorageCodeCurrent: F("iSto").value.trim(), ModelCode: F("iModel").value.trim(),
+    BankCode: F("iBank").value.trim(), GuaranteeNo: F("iGrt").value.trim(),
+    Latitude: parseFloat(F("iLat").value || "0"), Longitude: parseFloat(F("iLng").value || "0"),
+    GpsStatus: F("iStatus").value
+  };
+  const r = await fetch("/api/fin/bank-gps-dealer", { method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + (d.error || "Lỗi lưu")); return; }
+  say("Đã lưu định vị VIN " + d.VIN);
+  load();
+}
+
+F("btnSearch").addEventListener("click", load);
+F("btnSave").addEventListener("click", save);
+F("rows").addEventListener("click", async e => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  await ensureToken();
+  const vin = btn.dataset.vin;
+  if (btn.dataset.act === "alert") {
+    const r = await fetch("/api/fin/bank-gps-dealer/" + encodeURIComponent(vin), {
+      method: "PATCH", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ GpsStatus: "ALERT" })
+    });
+    if (r.ok) { say("Đã chuyển trạng thái ALERT cho " + vin); load(); }
+  } else if (btn.dataset.act === "del") {
+    const r = await fetch("/api/fin/bank-gps-dealer/" + encodeURIComponent(vin), { method: "DELETE", headers: H() });
+    if (r.ok) { say("Đã xóa VIN " + vin); load(); }
+  }
+});
+</script>
+</body></html>
