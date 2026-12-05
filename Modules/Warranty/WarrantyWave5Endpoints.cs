@@ -454,6 +454,100 @@ public static class WarrantyWave5Endpoints
             );
         }
 
+        if (!db.ServiceParts.Any(p => p.OrgId == orgId && p.PartCode == "OIL-5W30-01"))
+        {
+            db.ServiceParts.AddRange(
+                new ServicePart
+                {
+                    OrgId = orgId, PartCode = "OIL-5W30-01", PartName = "Dầu động cơ 5W-30",
+                    EngName = "Engine Oil 5W-30", Unit = "Lít", Price = 220000m, Cost = 150000m,
+                    FlagActive = "1", CreatedDate = now.AddDays(-30), CreatedBy = "system"
+                },
+                new ServicePart
+                {
+                    OrgId = orgId, PartCode = "FILTER-OIL-01", PartName = "Lọc dầu động cơ",
+                    EngName = "Oil Filter", Unit = "Cái", Price = 180000m, Cost = 110000m,
+                    FlagActive = "1", CreatedDate = now.AddDays(-30), CreatedBy = "system"
+                },
+                new ServicePart
+                {
+                    OrgId = orgId, PartCode = "CLOTH-W5-01", PartName = "Khăn lau chuyên dụng",
+                    EngName = "Microfiber Cloth", Unit = "Cái", Price = 35000m, Cost = 18000m,
+                    FlagActive = "1", CreatedDate = now.AddDays(-30), CreatedBy = "system"
+                }
+            );
+        }
+
+        if (!db.MtnTpParts.Any(m => m.OrgId == orgId && m.MtnTp == "DINHKY" && m.ModelCode == "TUCSON" && m.PartCode == "OIL-5W30-01"))
+        {
+            db.MtnTpParts.AddRange(
+                new MtnTpPart { OrgId = orgId, MtnTp = "DINHKY", ModelCode = "TUCSON", PartCode = "OIL-5W30-01", Qty = 4m, FlagActive = "1", LogLUDateTime = now, LogLUBy = "system" },
+                new MtnTpPart { OrgId = orgId, MtnTp = "DINHKY", ModelCode = "TUCSON", PartCode = "FILTER-OIL-01", Qty = 1m, FlagActive = "1", LogLUDateTime = now, LogLUBy = "system" },
+                new MtnTpPart { OrgId = orgId, MtnTp = "DINHKY", ModelCode = "ACCENT", PartCode = "OIL-5W30-01", Qty = 3.5m, FlagActive = "1", LogLUDateTime = now, LogLUBy = "system" },
+                new MtnTpPart { OrgId = orgId, MtnTp = "DINHKY", ModelCode = "ACCENT", PartCode = "CLOTH-W5-01", Qty = 2m, FlagActive = "1", LogLUDateTime = now, LogLUBy = "system" }
+            );
+        }
+
+        if (!db.StoFMaintains.Any(s => s.OrgId == orgId && s.SfMtnNo == "SFM-W5-APPR-01"))
+        {
+            var apprSlip = new StoFMaintain
+            {
+                OrgId = orgId, SfMtnNo = "SFM-W5-APPR-01", MtnType = "DINHKY",
+                Status = "Done", MtnStatus = "A", MtnEvalStatus = "P", QtyVIN = 2,
+                CreateDateTime = now.AddDays(-2), CreateBy = "system",
+                LUDateTime = now.AddDays(-1), LUBy = "system",
+                ApproveDateTime = now.AddDays(-1), ApproveBy = "system",
+                Remark = "Phiếu bảo dưỡng định kỳ đã duyệt (mẫu in xuất vật tư)",
+                LogLUDateTime = now.AddDays(-1), LogLUBy = "system"
+            };
+            db.StoFMaintains.Add(apprSlip);
+            db.SaveChanges();
+
+            db.StoFMaintainMains.AddRange(
+                new StoFMaintainMain
+                {
+                    OrgId = orgId, StoFMaintainId = apprSlip.Id, SfMtnNo = "SFM-W5-APPR-01",
+                    VIN = "RLUW5000000000001", MtnTp = "DINHKY", ModelCode = "TUCSON",
+                    UserCodeMtn = "KTV01", StorageCodeInit = "HTMV", StorageCodeCurrent = "HTMV",
+                    MtnStatusMain = "A", MtnExtStatusMain = "NG", LogLUDateTime = now.AddDays(-1), LogLUBy = "system"
+                },
+                new StoFMaintainMain
+                {
+                    OrgId = orgId, StoFMaintainId = apprSlip.Id, SfMtnNo = "SFM-W5-APPR-01",
+                    VIN = "RLUW5000000000002", MtnTp = "DINHKY", ModelCode = "ACCENT",
+                    UserCodeMtn = "KTV02", StorageCodeInit = "HTMV", StorageCodeCurrent = "HTMV",
+                    MtnStatusMain = "A", MtnExtStatusMain = "NG", LogLUDateTime = now.AddDays(-1), LogLUBy = "system"
+                }
+            );
+            db.StoFMaintainMixes.Add(new StoFMaintainMix
+            {
+                OrgId = orgId, SF_MtnNo = "SFM-W5-APPR-01", VIN = "RLUW5000000000001",
+                MtnTp = "DINHKY", ModelCode = "TUCSON", MtnTkCode = "DK01", MtnTkItemCode = "TIRE_CHK",
+                MtnVal = "OK", MtnStatusMix = "A", LogLUDateTime = now.AddDays(-1), LogLUBy = "system"
+            });
+        }
+
+        if (!db.StoFMaintains.Any(s => s.OrgId == orgId && s.SfMtnNo == "SFM-W5-PEND-01"))
+        {
+            var pendSlip = new StoFMaintain
+            {
+                OrgId = orgId, SfMtnNo = "SFM-W5-PEND-01", MtnType = "DINHKY",
+                Status = "Draft", MtnStatus = "P", MtnEvalStatus = "P", QtyVIN = 1,
+                CreateDateTime = now.AddDays(-1), CreateBy = "system",
+                Remark = "Phiếu chờ duyệt", LogLUDateTime = now.AddDays(-1), LogLUBy = "system"
+            };
+            db.StoFMaintains.Add(pendSlip);
+            db.SaveChanges();
+
+            db.StoFMaintainMains.Add(new StoFMaintainMain
+            {
+                OrgId = orgId, StoFMaintainId = pendSlip.Id, SfMtnNo = "SFM-W5-PEND-01",
+                VIN = "RLUW5000000000001", MtnTp = "DINHKY", ModelCode = "TUCSON",
+                UserCodeMtn = "KTV01", StorageCodeInit = "HTMV", StorageCodeCurrent = "HTMV",
+                MtnStatusMain = "P", MtnExtStatusMain = "NG", LogLUDateTime = now.AddDays(-1), LogLUBy = "system"
+            });
+        }
+
         db.SaveChanges();
     }
 
@@ -1259,10 +1353,12 @@ public static class WarrantyWave5Endpoints
             var ct = Norm(dto.CostType);
             var sc = Norm(dto.SupplierCode);
             var tc = Norm(dto.TelCoCode);
+            var bt = string.IsNullOrWhiteSpace(dto.BatchType) ? "CSKH" : Norm(dto.BatchType);
             var eff = dto.EffectDate.Value.Date;
+            var effNext = eff.AddDays(1);
 
-            if (await db.SmsPriceSends.AnyAsync(x => x.OrgId == t.OrgId && x.CostType == ct && x.SupplierCode == sc && x.TelCoCode == tc && x.EffectDate.Date == eff))
-                return Results.BadRequest(new { errorCode = "ErrCarSv.SmsAccount_Get", error = "Cấu hình giá cho bộ (CostType, Supplier, TelCo, EffectDate) đã tồn tại." });
+            if (await db.SmsPriceSends.AnyAsync(x => x.OrgId == t.OrgId && x.CostType == ct && x.SupplierCode == sc && x.TelCoCode == tc && x.BatchType == bt && x.EffectDate >= eff && x.EffectDate < effNext))
+                return Results.BadRequest(new { errorCode = "ErrCarSv.SmsAccount_Get", error = "Cấu hình giá cho bộ (CostType, Supplier, TelCo, BatchType, EffectDate) đã tồn tại." });
 
             var entity = new SmsPriceSend
             {
@@ -1273,7 +1369,7 @@ public static class WarrantyWave5Endpoints
                 SupplierName = dto.SupplierName?.Trim() ?? sc,
                 TelCoCode = tc,
                 TelCoName = dto.TelCoName?.Trim() ?? tc,
-                BatchType = string.IsNullOrWhiteSpace(dto.BatchType) ? "CSKH" : Norm(dto.BatchType),
+                BatchType = bt,
                 EffectDate = eff,
                 UnitPrice = dto.UnitPrice,
                 LuDTime = DateTime.Now,
@@ -1588,13 +1684,16 @@ public static class WarrantyWave5Endpoints
                 : await db.WarrantyClaimServiceItems.Where(s => s.OrgId == t.OrgId && ids.Contains(s.ClaimId)).ToListAsync();
 
             var vatFilter = Norm(vatOption);
+            var filterByVat = false;
             if (vatFilter == "8" || vatFilter == "VAT 8%")
             {
+                filterByVat = true;
                 parts = parts.Where(p => p.Vat == 8m).ToList();
                 services = services.Where(s => (s.VAT ?? 0m) == 8m).ToList();
             }
             else if (vatFilter == "10" || vatFilter == "VAT 10%")
             {
+                filterByVat = true;
                 parts = parts.Where(p => p.Vat == 10m).ToList();
                 services = services.Where(s => (s.VAT ?? 0m) == 10m).ToList();
             }
@@ -1602,26 +1701,28 @@ public static class WarrantyWave5Endpoints
             var partByClaim = parts.GroupBy(p => p.ClaimId).ToDictionary(g => g.Key, g => g.ToList());
             var serByClaim = services.GroupBy(s => s.ClaimId).ToDictionary(g => g.Key, g => g.ToList());
 
-            var items = claims.Select(c =>
-            {
-                var cp = partByClaim.GetValueOrDefault(c.Id, new List<WarrantyClaimPartItem>());
-                var cs = serByClaim.GetValueOrDefault(c.Id, new List<WarrantyClaimServiceItem>());
-                var partTotal = cp.Sum(p => p.Factor * p.Price * p.Quantity * (1m + p.Vat * 0.01m));
-                var serTotal = cs.Sum(s => (s.Factor ?? 1m) * (s.Price ?? 0m) * (1m + (s.VAT ?? 0m) * 0.01m));
-                return new
+            var items = claims
+                .Where(c => !filterByVat || partByClaim.ContainsKey(c.Id) || serByClaim.ContainsKey(c.Id))
+                .Select(c =>
                 {
-                    c.ROWNo,
-                    c.DealerCode,
-                    c.RONo,
-                    c.Vin,
-                    c.PlateNo,
-                    c.CusName,
-                    approvedDate = (c.ApprovedDate ?? c.CreatedAt).ToString("yyyy-MM-dd"),
-                    totalPartPrice = Math.Round(partTotal, 0),
-                    totalServicePrice = Math.Round(serTotal, 0),
-                    totalPrice = Math.Round(partTotal + serTotal, 0)
-                };
-            }).ToList();
+                    var cp = partByClaim.GetValueOrDefault(c.Id, new List<WarrantyClaimPartItem>());
+                    var cs = serByClaim.GetValueOrDefault(c.Id, new List<WarrantyClaimServiceItem>());
+                    var partTotal = cp.Sum(p => p.Factor * p.Price * p.Quantity * (1m + p.Vat * 0.01m));
+                    var serTotal = cs.Sum(s => (s.Factor ?? 1m) * (s.Price ?? 0m) * (1m + (s.VAT ?? 0m) * 0.01m));
+                    return new
+                    {
+                        c.ROWNo,
+                        c.DealerCode,
+                        c.RONo,
+                        c.Vin,
+                        c.PlateNo,
+                        c.CusName,
+                        approvedDate = (c.ApprovedDate ?? c.CreatedAt).ToString("yyyy-MM-dd"),
+                        totalPartPrice = Math.Round(partTotal, 0),
+                        totalServicePrice = Math.Round(serTotal, 0),
+                        totalPrice = Math.Round(partTotal + serTotal, 0)
+                    };
+                }).ToList();
 
             return Results.Ok(new
             {
@@ -1662,7 +1763,7 @@ public static class WarrantyWave5Endpoints
 
             var oldRos = string.IsNullOrWhiteSpace(claim.Vin)
                 ? new List<RepairOrder>()
-                : await db.RepairOrders.Where(r => r.OrgId == t.OrgId && r.Vin == claim.Vin && r.RONo != claim.RONo)
+                : await db.RepairOrders.Where(r => r.OrgId == t.OrgId && r.Vin == claim.Vin && r.RONo != claim.RONo && r.Status == "RPRD")
                     .OrderByDescending(r => r.CheckInDate).Take(20).ToListAsync();
 
             var totalPart = partItems.Sum(p => p.Factor * p.Price * p.Quantity * (1m + p.Vat * 0.01m));
@@ -1774,6 +1875,14 @@ public static class WarrantyWave5Endpoints
                 q = q.Where(v => v.ModelCode == mc);
             }
 
+            var pivotRaw = await q
+                .GroupBy(v => new { v.DealerCode, v.ModelCode, v.Gender, v.RangeAge })
+                .Select(g => new { g.Key.DealerCode, g.Key.ModelCode, g.Key.Gender, g.Key.RangeAge, total = g.Count() })
+                .ToListAsync();
+            var totalVisits = pivotRaw.Sum(x => x.total);
+            var maleCount = pivotRaw.Where(x => x.Gender == "0").Sum(x => x.total);
+            var femaleCount = pivotRaw.Where(x => x.Gender == "1").Sum(x => x.total);
+
             var visits = await q.OrderByDescending(v => v.VisitDTime ?? v.CreatedAt).Take(500).ToListAsync();
             var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
             var ages = await db.CtmRangeAgeMsts.Where(a => a.OrgId == t.OrgId).ToListAsync();
@@ -1800,7 +1909,17 @@ public static class WarrantyWave5Endpoints
                 visitDTime = (v.VisitDTime ?? v.CreatedAt).ToString("yyyy-MM-dd HH:mm")
             }).ToList();
 
-            var pivot = details
+            var pivot = pivotRaw
+                .Select(x => new
+                {
+                    dealerCode = x.DealerCode,
+                    dealerName = dlMap.GetValueOrDefault(Norm(x.DealerCode), x.DealerCode),
+                    modelCode = x.ModelCode,
+                    modelName = modMap.GetValueOrDefault(Norm(x.ModelCode), x.ModelCode),
+                    genderName = TransGender(x.Gender),
+                    rangeAgeName = ageMap.GetValueOrDefault(Norm(x.RangeAge), x.RangeAge),
+                    x.total
+                })
                 .GroupBy(d => new { d.dealerCode, d.dealerName, d.modelCode, d.modelName, d.genderName, d.rangeAgeName })
                 .Select(g => new
                 {
@@ -1810,7 +1929,7 @@ public static class WarrantyWave5Endpoints
                     g.Key.modelName,
                     g.Key.genderName,
                     g.Key.rangeAgeName,
-                    total = g.Count()
+                    total = g.Sum(x => x.total)
                 })
                 .OrderBy(x => x.dealerCode)
                 .ThenBy(x => x.modelCode)
@@ -1818,9 +1937,9 @@ public static class WarrantyWave5Endpoints
 
             return Results.Ok(new
             {
-                totalVisits = details.Count,
-                maleCount = details.Count(x => x.Gender == "0"),
-                femaleCount = details.Count(x => x.Gender == "1"),
+                totalVisits,
+                maleCount,
+                femaleCount,
                 pivot,
                 details
             });
@@ -1856,6 +1975,132 @@ public static class WarrantyWave5Endpoints
             await db.SaveChangesAsync();
             return Results.Ok(new { entity.Id, ctmVisitCode = entity.CusVisitCode, entity.DealerCode, entity.Gender, entity.RangeAge, entity.ModelCode });
         });
+
+        // =========================================================================
+        // MÀN 55: FrmPrintExportSupplies.cs (2010.HTC/Maintenance) — In phiếu xuất vật tư bảo dưỡng
+        // Nguồn: VIN_MaintainPeriod_CalcExportPart_New20181115 (BizHTC.StorageFG.cs:3003)
+        // =========================================================================
+        war.MapGet("/print-export-supplies/slips", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, string? mtnStatus, string? sfMtnNo) =>
+        {
+            var q = db.StoFMaintains.Where(x => x.OrgId == t.OrgId);
+            if (!string.IsNullOrWhiteSpace(mtnStatus))
+            {
+                var ms = Norm(mtnStatus);
+                q = q.Where(x => x.MtnStatus == ms);
+            }
+            if (!string.IsNullOrWhiteSpace(sfMtnNo))
+            {
+                var pat = LikePat(sfMtnNo);
+                q = q.Where(x => EF.Functions.Like(x.SfMtnNo, pat, "\\"));
+            }
+
+            var items = await q.OrderByDescending(x => x.Id).Take(200)
+                .Select(x => new
+                {
+                    x.SfMtnNo,
+                    stoFMtnType = x.MtnType,
+                    x.MtnStatus,
+                    x.MtnEvalStatus,
+                    x.QtyVIN,
+                    x.CreateBy,
+                    createDateTime = (x.CreateDateTime ?? x.CreatedAt).ToString("yyyy-MM-dd HH:mm"),
+                    approveDateTime = x.ApproveDateTime.HasValue ? x.ApproveDateTime.Value.ToString("yyyy-MM-dd HH:mm") : "",
+                    x.Remark
+                })
+                .ToListAsync();
+
+            return Results.Ok(new
+            {
+                creator = Who(user),
+                dateExport = DateTime.Today.ToString("yyyy-MM-dd"),
+                count = items.Count,
+                items
+            });
+        });
+
+        war.MapGet("/print-export-supplies/calc", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, string? sfMtnNo) =>
+        {
+            var no = Norm(sfMtnNo);
+            if (string.IsNullOrWhiteSpace(no))
+                return Results.BadRequest(new { errorCode = "ErrHTC.StoF_Maintain_CheckDB_StoFMaintainNotFound", error = "Chưa nhập số phiếu bảo dưỡng định kỳ (SF_MtnNo)." });
+
+            var slip = await db.StoFMaintains.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.SfMtnNo == no);
+            if (slip is null)
+                return Results.NotFound(new { errorCode = "ErrHTC.StoF_Maintain_CheckDB_StoFMaintainNotFound", error = $"Không tìm thấy phiếu bảo trì '{no}'." });
+
+            if (slip.MtnStatus != "A")
+                return Results.BadRequest(new { errorCode = "ErrHTC.StoF_Maintain_CheckDB_InvalidMtnStatusNotMatch", error = $"Phiếu '{no}' chưa được duyệt (MtnStatus='{slip.MtnStatus}', yêu cầu 'A')." });
+
+            var mainPairs = await db.StoFMaintainMains
+                .Where(x => x.OrgId == t.OrgId && (x.StoFMaintainId == slip.Id || x.SfMtnNo == no))
+                .Select(x => new { x.VIN, x.MtnTp, x.ModelCode })
+                .ToListAsync();
+            var mixPairs = await db.StoFMaintainMixes
+                .Where(x => x.OrgId == t.OrgId && x.SF_MtnNo == no)
+                .Select(x => new { x.VIN, x.MtnTp, x.ModelCode })
+                .ToListAsync();
+
+            var distinctVinRows = mainPairs.Concat(mixPairs)
+                .Select(x => (Vin: Norm(x.VIN), MtnTp: Norm(x.MtnTp), ModelCode: Norm(x.ModelCode)))
+                .Where(x => x.Vin.Length > 0 && x.MtnTp.Length > 0 && x.ModelCode.Length > 0)
+                .Distinct()
+                .ToList();
+
+            var totalVinMap = distinctVinRows
+                .GroupBy(x => (x.MtnTp, x.ModelCode))
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            var mtpParts = await db.MtnTpParts.Where(p => p.OrgId == t.OrgId).ToListAsync();
+            var qtyByPart = mtpParts
+                .Where(p => totalVinMap.ContainsKey((Norm(p.MtnTp), Norm(p.ModelCode))))
+                .GroupBy(p => Norm(p.PartCode))
+                .Select(g => new
+                {
+                    PartCode = g.Key,
+                    TotalQtyExport = g.Sum(p => p.Qty * totalVinMap[(Norm(p.MtnTp), Norm(p.ModelCode))])
+                })
+                .ToList();
+
+            var partCodes = qtyByPart.Select(x => x.PartCode).ToList();
+            var partsMaster = partCodes.Count == 0
+                ? new List<ServicePart>()
+                : await db.ServiceParts.Where(p => p.OrgId == t.OrgId && partCodes.Contains(p.PartCode)).ToListAsync();
+            var partMap = partsMaster.GroupBy(p => Norm(p.PartCode)).ToDictionary(g => g.Key, g => g.First());
+
+            var items = qtyByPart
+                .Where(x => partMap.ContainsKey(x.PartCode))
+                .OrderBy(x => x.PartCode)
+                .Select((x, idx) =>
+                {
+                    var mp = partMap[x.PartCode];
+                    var unit = mp.Unit ?? "";
+                    return new
+                    {
+                        stt = idx + 1,
+                        partCode = x.PartCode,
+                        mp_PartName = mp.PartName ?? "",
+                        mp_PartNameFS = mp.EngName ?? mp.PartName ?? "",
+                        mp_PartDesc = mp.Note ?? "",
+                        mp_PartUnitCodeStd = unit,
+                        mp_PartUnitCodeDefault = unit,
+                        mp_FlagActive = mp.FlagActive,
+                        totalQtyExport = x.TotalQtyExport
+                    };
+                })
+                .ToList();
+
+            return Results.Ok(new
+            {
+                sfMtnNo = slip.SfMtnNo,
+                stoFMtnType = slip.MtnType,
+                mtnStatus = slip.MtnStatus,
+                qtyVIN = slip.QtyVIN,
+                creator = Who(user),
+                dateExport = DateTime.Today.ToString("yyyy-MM-dd"),
+                count = items.Count,
+                items
+            });
+        });
     }
 
     private static async Task<IResult> CreateSmsBatchAsync(
@@ -1875,9 +2120,14 @@ public static class WarrantyWave5Endpoints
         var telCo = string.IsNullOrWhiteSpace(dto.TelCo) ? "VIETTEL" : Norm(dto.TelCo);
         var costType = senderKind == "BrandName" ? "BN" : "NM";
         var now = DateTime.Now;
+        var effDTime = dto.EffectDTime ?? now;
 
         var activePrices = await db.SmsPriceSends
-            .Where(p => p.OrgId == t.OrgId && p.EffectDate <= now && p.TelCoCode == telCo && (p.BatchType == null || p.BatchType == batchType))
+            .Where(p => p.OrgId == t.OrgId
+                && p.CostType == costType
+                && p.EffectDate <= effDTime
+                && p.TelCoCode == telCo
+                && (p.BatchType == null || p.BatchType == batchType))
             .OrderByDescending(p => p.EffectDate)
             .ToListAsync();
         var unitPrice = dto.UnitPrice ?? activePrices.FirstOrDefault()?.UnitPrice ?? (batchType == "QC" ? 850m : 550m);
@@ -1889,10 +2139,14 @@ public static class WarrantyWave5Endpoints
         {
             var ac = Norm(dto.AccountCode);
             account = await db.SmsAccounts.FirstOrDefaultAsync(a => a.OrgId == t.OrgId && a.AccountCode == ac && a.FlagActive == "1");
+            if (account is null)
+                return Results.NotFound(new { errorCode = "ErrCarSv.SmsAccount_Get", error = $"Không tìm thấy tài khoản SMS đang hoạt động '{ac}'." });
         }
         else
         {
             account = await db.SmsAccounts.FirstOrDefaultAsync(a => a.OrgId == t.OrgId && a.FlagActive == "1");
+            if (account is null)
+                return Results.BadRequest(new { errorCode = "ErrCarSv.SmsAccount_Get", error = "Không tìm thấy tài khoản SMS đang hoạt động." });
         }
 
         var seenPhones = new HashSet<string>();
@@ -1917,7 +2171,7 @@ public static class WarrantyWave5Endpoints
         }
 
         var totalCostInit = prepared.Sum(x => x.Cost);
-        if (account is not null && (account.Balance + account.OverdraftThreshold) < totalCostInit)
+        if ((account.Balance + account.OverdraftThreshold) < totalCostInit)
             return Results.BadRequest(new { errorCode = "ErrCarSv.SmsAccount_Get", error = $"Số dư tài khoản SMS ({account.Balance:N0}đ + thấu chi {account.OverdraftThreshold:N0}đ) không đủ cho lô {totalCostInit:N0}đ." });
 
         var batchId = $"SMS{now:yyMMddHHmmss}{Guid.NewGuid().ToString("N")[..3].ToUpperInvariant()}";

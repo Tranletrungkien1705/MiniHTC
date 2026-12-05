@@ -108,7 +108,7 @@ async function loadList() {
     <td class="num">${Number(x.costActual || 0).toLocaleString("vi-VN")}</td>
     <td>
       <button class="sm view-sms" data-id="${esc(x.batchId)}">Chi tiết</button>
-      ${x.effectStatus === "P" ? `<button class="sm cancel-sms" data-id="${esc(x.batchId)}">Hủy lô</button>` : ""}
+      ${x.effectStatus === "P" ? `<button class="sm cancel-sms" data-id="${esc(x.batchId)}" data-acc="${esc(x.accountCode)}">Hủy lô</button>` : ""}
     </td>
   </tr>`).join("") || '<tr><td colspan="16" class="muted">Không có lô SMS.</td></tr>';
 }
@@ -137,7 +137,9 @@ F("rows").addEventListener("click", async e => {
   const cb = e.target.closest(".cancel-sms");
   if (cb) {
     await getToken();
-    const r = await fetch(`/api/war/sms-mng/${encodeURIComponent(cb.dataset.id)}/cancel`, { method: "POST", headers: H(false) });
+    const acc = F("qAccount").value.trim() || cb.dataset.acc || "";
+    const qs = acc ? "?accountCode=" + encodeURIComponent(acc) : "";
+    const r = await fetch(`/api/war/sms-mng/${encodeURIComponent(cb.dataset.id)}/cancel${qs}`, { method: "POST", headers: H(false) });
     const d = await r.json();
     if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
     F("msg").className = "ok"; F("msg").textContent = `Đã hủy lô ${d.batchId} (${d.cancelledSends} tin).`;

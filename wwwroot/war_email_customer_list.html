@@ -44,8 +44,8 @@
   <b>Danh sách khách hàng</b>
   <div class="wrap">
     <table>
-      <thead><tr><th><input type="checkbox" id="chkAll"></th><th>STT</th><th>Mã KH</th><th>Họ tên</th><th>Email</th><th>Điện thoại</th><th>Biển số</th><th>Hiệu xe</th><th>Dòng xe</th><th>Ngày sinh</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th><input type="checkbox" id="chkAll"></th><th>STT</th><th>Mã KH</th><th>Họ tên</th><th>Email</th><th>Điện thoại</th><th>Địa chỉ</th><th>Biển số</th><th>Hiệu xe</th><th>Dòng xe</th><th>Ngày sinh</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -107,9 +107,9 @@ async function loadPage(p) {
     <td><input type="checkbox" class="row-chk" data-idx="${i}"></td>
     <td>${((d.page - 1) * d.pageSize) + i + 1}</td>
     <td>${esc(x.cusId)}</td><td><b>${esc(x.cusName)}</b></td><td>${esc(x.email)}</td>
-    <td>${esc(x.mobile)}</td><td>${esc(x.plateNo)}</td><td>${esc(x.tradeMarkCode)}</td>
+    <td>${esc(x.mobile)}</td><td>${esc(x.address)}</td><td>${esc(x.plateNo)}</td><td>${esc(x.tradeMarkCode)}</td>
     <td>${esc(x.modelName)}</td><td>${esc(x.dob)}</td>
-  </tr>`).join("") || '<tr><td colspan="10" class="muted">Không có khách hàng phù hợp.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="11" class="muted">Không có khách hàng phù hợp.</td></tr>';
 }
 
 F("chkAll").addEventListener("change", () => {

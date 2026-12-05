@@ -67,6 +67,11 @@
       <thead><tr><th>Mã công việc</th><th>Tên công việc</th><th>Loại</th><th class="num">Giờ công</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
       <tbody id="rSers"></tbody>
     </table>
+    <b style="display:block;margin-top:12px">Lịch sử sửa chữa trước đây (RO trạng thái RPRD)</b>
+    <table>
+      <thead><tr><th>Số RO</th><th>Đại lý</th><th class="num">Km</th><th>Ngày vào xưởng</th><th>Yêu cầu khách hàng</th></tr></thead>
+      <tbody id="rOldRos"></tbody>
+    </table>
   </div>
 </div>
 <script>
@@ -146,6 +151,7 @@ F("rows").addEventListener("click", async e => {
   F("rMeta").textContent = `VIN: ${c.vin} · Biển số: ${c.plateNo} · KH: ${c.cusName} · Ảnh trước/sau: ${(d.imageNatural || []).length}/${(d.imageCause || []).length} · Tổng: ${Number(c.totalPrice || 0).toLocaleString("vi-VN")}đ`;
   F("rParts").innerHTML = (d.partItems || []).map(p => `<tr><td>${esc(p.partCode)}</td><td>${esc(p.partName)}</td><td class="num">${p.quantity}</td><td class="num">${Number(p.price || 0).toLocaleString("vi-VN")}</td><td class="num">${p.vat}</td><td class="num">${Number(p.amount || 0).toLocaleString("vi-VN")}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Không có phụ tùng.</td></tr>';
   F("rSers").innerHTML = (d.serviceItems || []).map(s => `<tr><td>${esc(s.serCode)}</td><td>${esc(s.serName)}</td><td>${esc(s.rowSerType)}</td><td class="num">${s.stdManHour || 0}</td><td class="num">${Number(s.price || 0).toLocaleString("vi-VN")}</td><td class="num">${Number(s.amount || 0).toLocaleString("vi-VN")}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Không có công việc.</td></tr>';
+  F("rOldRos").innerHTML = (d.oldRepairOrders || []).map(r => `<tr><td>${esc(r.roNo)}</td><td>${esc(r.dealerCode)}</td><td class="num">${esc(r.km)}</td><td>${esc(r.checkInDate)}</td><td>${esc(r.cusRequest)}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Không có lịch sử RO cũ (RPRD).</td></tr>';
 });
 
 F("btnList").addEventListener("click", loadList);
