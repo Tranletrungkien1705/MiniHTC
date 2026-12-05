@@ -608,35 +608,65 @@ public static class MasterModuleWave2Endpoints
                 {
                     var comp = (r.InsCompanyCode ?? "").Trim().ToUpperInvariant();
                     if (comp.Length == 0)
+                    {
+                        await tx.RollbackAsync(); db.ChangeTracker.Clear();
                         return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidstrInsCompanyCode", message = "Mã công ty bảo hiểm không được trống." });
+                    }
                     if (!await db.MstInsuranceCompanies.AnyAsync(x => x.OrgId == t.OrgId && x.InsCompanyCode == comp))
+                    {
+                        await tx.RollbackAsync(); db.ChangeTracker.Clear();
                         return Results.BadRequest(new { error = "ErrHTC.CommonAppData_Mst_InsuranceCompanyNotFound", message = $"Công ty bảo hiểm '{comp}' không tồn tại." });
+                    }
                     if (!r.Rate.HasValue)
+                    {
+                        await tx.RollbackAsync(); db.ChangeTracker.Clear();
                         return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_RateNotFormat", message = "Tỉ lệ phí (Rate) phải là số hợp lệ." });
+                    }
                     if (r.Rate.Value > 100m)
+                    {
+                        await tx.RollbackAsync(); db.ChangeTracker.Clear();
                         return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidRate", message = "Tỉ lệ phí (Rate) không được > 100." });
+                    }
 
                     var code = (r.InsTypeCode ?? "").Trim().ToUpperInvariant();
                     if (code.Length < 5)
+                    {
+                        await tx.RollbackAsync(); db.ChangeTracker.Clear();
                         return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidInsTypeCode", message = "Mã loại bảo hiểm phải >= 5 ký tự." });
+                    }
                     if (!CanonicalInsTypeCodes.Contains(code))
+                    {
+                        await tx.RollbackAsync(); db.ChangeTracker.Clear();
                         return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidInsTypeCode01", message = "Mã loại bảo hiểm chỉ nhận MATERIALINS hoặc TRANSPORTATIONINS." });
+                    }
 
                     var name = (r.InsTypeName ?? "").Trim();
                     if (name.Length < 5)
+                    {
+                        await tx.RollbackAsync(); db.ChangeTracker.Clear();
                         return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidInsTypeName", message = "Tên loại bảo hiểm phải >= 5 ký tự." });
+                    }
 
                     if (!r.EffectiveDate.HasValue)
+                    {
+                        await tx.RollbackAsync(); db.ChangeTracker.Clear();
                         return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate", message = "Thiếu ngày hiệu lực (EffectiveDate)." });
+                    }
                     var effDate = r.EffectiveDate.Value.Date;
                     var batchKey = $"{comp}|{code}|{effDate:yyyy-MM-dd}";
                     if (!batchKeys.Add(batchKey))
+                    {
+                        await tx.RollbackAsync(); db.ChangeTracker.Clear();
                         return Results.BadRequest(new { error = "ErrHTC.CommonAppData_Mst_InsuranceTypeFound", message = $"Trùng khóa trong danh sách import ({comp}, {code}, {effDate:yyyy-MM-dd})." });
+                    }
 
                     var dup = await db.MstInsuranceTypes.AnyAsync(x =>
                         x.OrgId == t.OrgId && x.InsCompanyCode == comp && x.InsTypeCode == code && x.EffectiveDate == effDate);
                     if (dup)
+                    {
+                        await tx.RollbackAsync(); db.ChangeTracker.Clear();
                         return Results.BadRequest(new { error = "ErrHTC.CommonAppData_Mst_InsuranceTypeFound", message = $"Đã tồn tại ({comp}, {code}, {effDate:yyyy-MM-dd})." });
+                    }
 
                     // Side-effect Biz.HTC.WH.cs:120924-120955: ngừng hiệu lực các dòng cũ cùng (InsCompanyCode, InsTypeCode)
                     var oldActives = await db.MstInsuranceTypes
@@ -675,6 +705,7 @@ public static class MasterModuleWave2Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         }).RequireAuthorization();

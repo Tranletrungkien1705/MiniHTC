@@ -76,7 +76,7 @@ const KEY = "demo-htc";
 let TOKEN = null;
 let DB_ROWS = [];
 const F = id => document.getElementById(id);
-const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 async function getToken() {
   if (TOKEN) return TOKEN;
@@ -129,6 +129,7 @@ function renderDb() {
     btn.addEventListener("click", ev => {
       const o = DB_ROWS[Number(ev.currentTarget.dataset.idx)];
       F("cCode").value = o.departmentCode || "";
+      F("cCode").dataset.editing = o.departmentCode || "";
       F("cName").value = o.departmentName || "";
       F("cDesc").value = o.departmentDesc || "";
       F("cFlag").value = o.flagActive || "1";
@@ -166,11 +167,15 @@ async function load() {
 
 F("btnSave").addEventListener("click", async () => {
   await getToken();
-  const r = await fetch("/api/mst/departments", {
-    method: "POST",
+  const code = F("cCode").value.trim();
+  const isEdit = F("cCode").dataset.editing && F("cCode").dataset.editing.toUpperCase() === code.toUpperCase();
+  const url = isEdit ? ("/api/mst/departments/" + encodeURIComponent(code)) : "/api/mst/departments";
+  const method = isEdit ? "PUT" : "POST";
+  const r = await fetch(url, {
+    method,
     headers: hdr({ "Content-Type": "application/json" }),
     body: JSON.stringify({
-      departmentCode: F("cCode").value.trim(),
+      departmentCode: code,
       departmentName: F("cName").value.trim(),
       departmentDesc: F("cDesc").value.trim(),
       flagActive: F("cFlag").value
@@ -178,7 +183,8 @@ F("btnSave").addEventListener("click", async () => {
   });
   const d = await r.json();
   if (!r.ok) { setMsg("cMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
-  setMsg("cMsg", d.updated ? "Đã cập nhật phòng ban." : "Đã thêm phòng ban.", false);
+  delete F("cCode").dataset.editing;
+  setMsg("cMsg", isEdit ? "Đã cập nhật phòng ban." : "Đã thêm phòng ban.", false);
   ["cCode", "cName", "cDesc"].forEach(id => { F(id).value = ""; });
   await load();
 });

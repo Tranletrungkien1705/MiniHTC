@@ -1656,6 +1656,7 @@ public static class MasterModuleEndpoints
 
         app.MapMasterModuleWave2Endpoints();
         app.MapMasterWave3Endpoints();
+        app.MapMasterWave4Endpoints();
     }
 
     private static async Task SyncSalesManCertificateCodeAsync(AppDbContext db, Guid orgId, IEnumerable<string> smHyundaiCodes)

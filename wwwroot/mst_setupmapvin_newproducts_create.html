@@ -53,7 +53,7 @@ let TOKEN = null;
 let LOOKUPS = { models: [], specs: [] };
 let LINES = [];
 const F = id => document.getElementById(id);
-const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 async function getToken() {
   if (TOKEN) return TOKEN;

@@ -64,7 +64,7 @@ const KEY = "demo-htc";
 let TOKEN = null;
 let DB_ROWS = [];
 const F = id => document.getElementById(id);
-const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const fmtDate = d => d ? new Date(d).toLocaleDateString("vi-VN") : "";
 
 async function getToken() {

@@ -79,7 +79,7 @@ let TOKEN = null;
 let DB_ROWS = [];
 let GROUPS = [];
 const F = id => document.getElementById(id);
-const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 async function getToken() {
   if (TOKEN) return TOKEN;
@@ -125,10 +125,15 @@ function renderDb() {
     tb.innerHTML = '<tr><td colspan="9" class="muted">Không có dữ liệu.</td></tr>';
     return;
   }
+  const optsHtml = GROUPS.map(g => `<option value="${esc(g.salesGroupType)}">${esc(g.salesGroupType)} - ${esc(g.salesGroupTypeName)}</option>`).join("");
   tb.innerHTML = DB_ROWS.map((o, i) => `
     <tr>
       <td>${o.index ?? (i + 1)}</td>
-      <td><input data-idx="${i}" data-field="salesGroupType" value="${esc(o.salesGroupType)}" style="width:95px"></td>
+      <td>
+        <select data-idx="${i}" data-field="salesGroupType" style="width:140px">
+          ${GROUPS.map(g => `<option value="${esc(g.salesGroupType)}" ${o.salesGroupType === g.salesGroupType ? "selected" : ""}>${esc(g.salesGroupType)} - ${esc(g.salesGroupTypeName)}</option>`).join("")}
+        </select>
+      </td>
       <td><b>${esc(o.salesType)}</b></td>
       <td><input data-idx="${i}" data-field="salesTypeName" value="${esc(o.salesTypeName)}"></td>
       <td><input data-idx="${i}" data-field="salesTypeNameVN" value="${esc(o.salesTypeNameVN)}"></td>

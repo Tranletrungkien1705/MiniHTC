@@ -45,7 +45,7 @@ const Q_DEALER = (qs.get("dealerCode") || "").trim();
 const Q_CODE = (qs.get("code") || "").trim();
 const IS_UPDATE = !!(Q_DEALER && Q_CODE);
 const F = id => document.getElementById(id);
-const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 async function getToken() {
   if (TOKEN) return TOKEN;

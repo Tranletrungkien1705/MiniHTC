@@ -53,7 +53,7 @@
 const KEY = "demo-htc";
 let TOKEN = null;
 const F = id => document.getElementById(id);
-const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const dshow = v => v ? String(v).slice(0, 10) : "";
 
 async function getToken() {
