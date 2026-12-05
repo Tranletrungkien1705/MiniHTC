@@ -48,8 +48,8 @@
 <div class="card">
   <div class="wrap">
     <table>
-      <thead><tr><th><input type="checkbox" id="chkAll"></th><th>Số PM</th><th>Đại lý</th><th>Loại TT</th><th>Nguồn TCF</th><th>Khớp TCF</th><th>Số tiền</th><th>Ngày tiền về</th><th>Số bút toán</th><th>Mã GD TCF</th><th>Trạng thái</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="11" class="muted">Nhấn Lấy TT Sổ phụ.</td></tr></tbody>
+      <thead><tr><th><input type="checkbox" id="chkAll"></th><th>Số PM</th><th>Đại lý</th><th>Loại TT</th><th>Nguồn TCF</th><th>Khớp TCF</th><th>Số tiền</th><th>Ngày tiền về</th><th>Số bút toán</th><th>Mã GD TCF</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="12" class="muted">Nhấn Lấy TT Sổ phụ.</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -86,10 +86,14 @@ function render() {
       <td>${esc(o.StatusMapTCF)}</td>
       <td>${Number(o.TotalAmount || 0).toLocaleString("vi-VN")}</td>
       <td>${esc(o.PaymentEndDate)}</td>
-      <td>${esc(o.AccountingRecordNo)}</td>
+      <td><input data-acc="${i}" value="${esc(o.AccountingRecordNo)}" style="width:110px"></td>
       <td>${esc(o.TCF_MaGiaoDich)}</td>
       <td><span class="pill">${esc(o.PaymentStatus)}</span></td>
-    </tr>`).join("") : '<tr><td colspan="11" class="muted">Không có chứng từ thanh toán khớp bộ lọc.</td></tr>';
+      <td>
+        ${o.PaymentStatus !== "F" ? `<button type="button" data-save="${i}">Lưu TCF</button>` : ""}
+        ${o.PaymentStatus === "P" ? `<button type="button" data-del="${esc(o.PaymentNo)}">Xóa</button>` : ""}
+      </td>
+    </tr>`).join("") : '<tr><td colspan="12" class="muted">Không có chứng từ thanh toán khớp bộ lọc.</td></tr>';
 }
 
 async function load() {
@@ -133,6 +137,29 @@ F("btnAutoF").addEventListener("click", () => runAuto("F"));
 F("chkAll").addEventListener("change", e => { DATA.forEach(x => x._sel = e.target.checked); render(); });
 F("rows").addEventListener("change", e => {
   if (e.target.dataset.sel !== undefined) DATA[parseInt(e.target.dataset.sel, 10)]._sel = e.target.checked;
+  if (e.target.dataset.acc !== undefined) DATA[parseInt(e.target.dataset.acc, 10)].AccountingRecordNo = e.target.value;
+});
+F("rows").addEventListener("click", async e => {
+  await ensureToken();
+  if (e.target.dataset.save !== undefined) {
+    const o = DATA[parseInt(e.target.dataset.save, 10)];
+    const r = await fetch("/api/fin/pm-approve-auto/" + encodeURIComponent(o.PaymentNo), {
+      method: "PUT", headers: H({"Content-Type": "application/json"}),
+      body: JSON.stringify({ AccountingRecordNo: o.AccountingRecordNo })
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã cập nhật TCF cho " + o.PaymentNo);
+    load();
+  }
+  if (e.target.dataset.del) {
+    const no = e.target.dataset.del;
+    const r = await fetch("/api/fin/pm-approve-auto/" + encodeURIComponent(no), { method: "DELETE", headers: H() });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã xóa " + no);
+    load();
+  }
 });
 F("btnCreate").addEventListener("click", async () => {
   await ensureToken();

@@ -1922,6 +1922,9 @@ public static class FinanceModuleEndpoints
 
         // Wave 3 — 10 màn Ngân hàng / Hóa đơn / Thanh toán / Bảo lãnh / Kế toán (cô lập hoàn toàn, 0 dòng sửa trong Program.cs)
         app.MapFinanceWave3Endpoints();
+
+        // Wave 4 — 12 màn Bảo lãnh / Thanh toán / Đòi nợ BL / Hóa đơn & Thiết lập (cô lập hoàn toàn, 0 dòng sửa trong Program.cs)
+        app.MapFinanceWave4Endpoints();
     }
 
     // =========================================================================
@@ -2489,6 +2492,8 @@ public static class FinanceModuleEndpoints
             await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransAttachFile", "FlagDlrCtr", "TEXT NOT NULL DEFAULT '0'");
             await EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransAttachFile", "FlagDeleted", "TEXT NOT NULL DEFAULT '0'");
 
+            await FinanceModuleWave4Endpoints.EnsureWave4SchemaAsync(conn, isPg);
+
             _schemaReady = true;
         }
         finally
@@ -2497,7 +2502,7 @@ public static class FinanceModuleEndpoints
         }
     }
 
-    private static async Task EnsureColumnAsync(DbConnection conn, bool isPg, string table, string column, string colDef)
+    internal static async Task EnsureColumnAsync(DbConnection conn, bool isPg, string table, string column, string colDef)
     {
         if (isPg)
         {
@@ -2594,7 +2599,7 @@ public static class FinanceModuleEndpoints
             row["AuthCode"] = "***REDACTED***";
     }
 
-    private static async Task<List<Dictionary<string, object?>>> QueryRowsAsync(DbConnection conn, string sql, List<(string Name, object? Value)> prms)
+    internal static async Task<List<Dictionary<string, object?>>> QueryRowsAsync(DbConnection conn, string sql, List<(string Name, object? Value)> prms)
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = sql;
@@ -2617,7 +2622,7 @@ public static class FinanceModuleEndpoints
         return list;
     }
 
-    private static async Task<Dictionary<string, object?>?> QuerySingleAsync(DbConnection conn, string sql, params (string Name, object? Value)[] prms)
+    internal static async Task<Dictionary<string, object?>?> QuerySingleAsync(DbConnection conn, string sql, params (string Name, object? Value)[] prms)
     {
         var list = await QueryRowsAsync(conn, sql, prms.ToList());
         return list.Count > 0 ? list[0] : null;
@@ -2653,18 +2658,18 @@ public static class FinanceModuleEndpoints
         return list.Count > 0 ? list[0] : null;
     }
 
-    private static string S(Dictionary<string, object?> row, string key)
+    internal static string S(Dictionary<string, object?> row, string key)
         => row.TryGetValue(key, out var v) && v is not null ? Convert.ToString(v, CultureInfo.InvariantCulture) ?? "" : "";
 
-    private static decimal D(Dictionary<string, object?> row, string key)
+    internal static decimal D(Dictionary<string, object?> row, string key)
         => row.TryGetValue(key, out var v) && v is not null && decimal.TryParse(Convert.ToString(v, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : 0m;
 
-    private static string GetUser(ClaimsPrincipal user)
+    internal static string GetUser(ClaimsPrincipal user)
         => user.FindFirstValue("sub") ?? user.Identity?.Name ?? "system";
 
-    private static string NowStr() => DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+    internal static string NowStr() => DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
 
-    private static IResult Err(int status, string errorCode, string message)
+    internal static IResult Err(int status, string errorCode, string message)
         => Results.Json(new { errorCode, error = message }, statusCode: status);
 }
 

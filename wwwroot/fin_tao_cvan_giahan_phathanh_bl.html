@@ -30,9 +30,11 @@
   <div class="row" style="margin-top:8px">
     <div><label>VIN xe *</label><input id="dVin" placeholder="RLUB1234567893001"></div>
     <div><label>Mã xe (CarID)</label><input id="dCarId" placeholder="CAR-GCE-01"></div>
-    <div><label>Số BL gốc</label><input id="dGrtNo" placeholder="GRT-2026-001"></div>
+    <div><label>Số BL gốc</label><input id="dGrtNo" placeholder="GRT-SEED-2026-001"></div>
     <div><label>Giá trị BL</label><input id="dGrtVal" type="number" value="500000000"></div>
-    <div><label>Ngày hết hạn BL</label><input id="dDateEnd" type="date"></div>
+    <div><label>Ngày hiệu lực BL</label><input id="dDateStart" type="date"></div>
+    <div><label>Ngày hết hạn BL</label><input id="dDateExpired" type="date"></div>
+    <div><label>Ngày kết thúc BL</label><input id="dDateEnd" type="date"></div>
     <button id="btnAddCar">Thêm xe</button>
     <button id="btnSave" class="primary">Lưu công văn</button>
     <button id="btnGenAuto">Gen tự động (GenAuto)</button>
@@ -68,6 +70,8 @@ let TOKEN = localStorage.getItem("minihtc_token") || null;
 let DRAFT = [];
 const F = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+F("dDateStart").value = new Date().toISOString().slice(0, 10);
+F("dDateExpired").value = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
 F("dDateEnd").value = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
 
 async function ensureToken() {
@@ -100,6 +104,8 @@ F("btnAddCar").addEventListener("click", () => {
     DealerCode: F("cDealer").value.trim(),
     BankCode: F("cBank").value.trim(),
     GuaranteeNo: F("dGrtNo").value.trim(),
+    GrtDateStart: F("dDateStart").value,
+    GrtDateExpired: F("dDateExpired").value,
     GrtDateEnd: F("dDateEnd").value,
     GrtValue: parseFloat(F("dGrtVal").value || "0")
   });

@@ -21,7 +21,11 @@
   <div class="row">
     <div><label>Đại lý</label><input id="fDealer"></div>
     <div><label>Số đơn hàng (SOCode)</label><input id="fSo"></div>
-    <div><label>Trạng thái tính phạt</label><select id="fDone"><option value="">Tất cả</option><option value="0">0 - Chưa tính phạt</option><option value="1">1 - Đã tính phạt</option></select></div>
+    <div><label>Pháp nhân</label><select id="fFlag"><option value="">Tất cả</option><option value="1">1 - HTC</option><option value="0">0 - Khác</option></select></div>
+    <div><label>Duyệt ĐH từ</label><input id="fApprFrom" type="date"></div>
+    <div><label>Duyệt ĐH đến</label><input id="fApprTo" type="date"></div>
+    <div><label>Hạn TT đến</label><input id="fPayEndTo" type="date"></div>
+    <div><label>Trạng thái tính phạt</label><select id="fDone"><option value="">Tất cả</option><option value="0">0 - Chưa tính phạt</option><option value="1">1 - Đã tính phạt</option><option value="C">C - Hủy sớm</option></select></div>
     <button id="btnSearch" class="primary">Lấy dữ liệu</button>
     <span id="msg" class="msg"></span>
   </div>
@@ -71,6 +75,10 @@ async function load() {
   const qs = new URLSearchParams();
   if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
   if (F("fSo").value.trim()) qs.set("soCode", F("fSo").value.trim());
+  if (F("fFlag").value) qs.set("flagisHTC", F("fFlag").value);
+  if (F("fApprFrom").value) qs.set("apprDateFrom", F("fApprFrom").value);
+  if (F("fApprTo").value) qs.set("apprDateTo", F("fApprTo").value);
+  if (F("fPayEndTo").value) qs.set("paymentEndDateTo", F("fPayEndTo").value);
   if (F("fDone").value) qs.set("flagPmtDelayDone", F("fDone").value);
   const r = await fetch("/api/fin/penalty-pmt-delay?" + qs.toString(), { headers: H() });
   const d = await r.json();
@@ -86,7 +94,9 @@ async function load() {
       <td><b>${Number(o.PenalizeActual || 0).toLocaleString("vi-VN")}</b></td>
       <td><span class="pill">${esc(o.FlagPmtDelayDone)}</span></td>
       <td>
+        <button data-edit="${esc(o.SOCode)}" data-cur="${Number(o.PenalizeActual || 0)}">Sửa phạt</button>
         <button data-done="${esc(o.SOCode)}" data-val="${o.FlagPmtDelayDone === "1" ? "0" : "1"}">${o.FlagPmtDelayDone === "1" ? "Hoàn tác" : "Đánh dấu đã tính"}</button>
+        ${o.FlagPmtDelayDone !== "C" ? `<button data-early="${esc(o.SOCode)}" class="danger">Hủy sớm</button>` : ""}
       </td>
     </tr>`).join("") : '<tr><td colspan="14" class="muted">Không có dữ liệu phạt thanh toán chậm.</td></tr>';
   say("Tìm thấy " + items.length + " đơn hàng (Tổng phạt thực tế: " + Number(d.totalPenalizeActual || 0).toLocaleString("vi-VN") + ").");
@@ -115,10 +125,36 @@ F("btnCreate").addEventListener("click", async () => {
 });
 
 F("rows").addEventListener("click", async e => {
+  const editSo = e.target.dataset.edit;
+  const earlySo = e.target.dataset.early;
   const so = e.target.dataset.done;
   const val = e.target.dataset.val;
-  if (!so) return;
+  if (!editSo && !earlySo && !so) return;
   await ensureToken();
+  if (editSo) {
+    const raw = prompt("Nhập số tiền phạt thực tế mới (VND >= 0):", e.target.dataset.cur || "0");
+    if (raw === null) return;
+    const valNum = parseFloat(raw);
+    if (isNaN(valNum) || valNum < 0) { say("Số tiền phạt không hợp lệ (>= 0)."); return; }
+    const r = await fetch("/api/fin/penalty-pmt-delay/" + encodeURIComponent(editSo), {
+      method: "PUT", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ PenalizeActual: valNum })
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã cập nhật PenalizeActual cho " + editSo);
+    load();
+    return;
+  }
+  if (earlySo) {
+    const r = await fetch("/api/fin/penalty-pmt-delay/" + encodeURIComponent(earlySo) + "/early-cancel", {
+      method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Remark: "Hủy sớm" })
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã hủy sớm " + earlySo);
+    load();
+    return;
+  }
   const r = await fetch("/api/fin/penalty-pmt-delay/" + encodeURIComponent(so) + "/mark-done", {
     method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ FlagPmtDelayDone: val })
   });

@@ -39,6 +39,7 @@
     <div><label>Loại ĐNHS</label><select id="cType"><option value="BANKBL">BANKBL</option><option value="DEALER">DEALER</option><option value="BANKLC">BANKLC</option></select></div>
     <div><label>Khu vực</label><select id="cProv"><option value="4">Hà Nội</option><option value="8">TP Hồ Chí Minh</option><option value="99">Khác</option></select></div>
     <div><label>Số bảo lãnh</label><input id="cGrt" value="GRT-2026-002"></div>
+    <div><label>Số bản in mặc định</label><input id="pCopies" type="number" min="1" value="1" style="width:75px"></div>
     <button id="btnCreate" class="primary">Tạo ĐNHS</button>
   </div>
 </div>
@@ -88,8 +89,10 @@ async function load() {
       <td>${o.PrintCount || 0} (x${o.NumberCopy || 1})</td>
       <td><span class="pill">${esc(o.RDReqIvDtlStatus)}</span></td>
       <td>
+        ${o.RDReqIvDtlStatus === "P" ? `<button data-edit="${esc(o.ReqIVNo)}">Sửa</button>` : ""}
         ${o.RDReqIvDtlStatus === "P" ? `<button data-app="${esc(o.ReqIVNo)}">Duyệt</button>` : ""}
-        <button data-print="${esc(o.ReqIVNo)}" class="primary">In HĐ</button>
+        ${o.RDReqIvDtlStatus === "P" ? `<button data-del="${esc(o.ReqIVNo)}" class="danger">Xóa</button>` : ""}
+        ${o.RDReqIvDtlStatus === "A" ? `<button data-print="${esc(o.ReqIVNo)}" class="primary">In HĐ</button>` : ""}
       </td>
     </tr>`).join("") : '<tr><td colspan="13" class="muted">Không tìm thấy đề nghị hóa đơn chuộc xe.</td></tr>';
   say("Tìm thấy " + items.length + " dòng đề nghị hóa đơn chuộc xe.");
@@ -119,21 +122,40 @@ F("btnCreate").addEventListener("click", async () => {
 
 F("rows").addEventListener("click", async e => {
   await ensureToken();
+  const editNo = e.target.dataset.edit;
   const appNo = e.target.dataset.app;
+  const delNo = e.target.dataset.del;
   const printNo = e.target.dataset.print;
-  if (appNo) {
+  if (editNo) {
+    const remark = prompt("Ghi chú ĐNHS mới:", "");
+    if (remark === null) return;
+    const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(editNo), {
+      method: "PUT", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Remark: remark.trim() })
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã cập nhật ĐNHS " + editNo);
+    load();
+  } else if (appNo) {
     const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(appNo) + "/approve", { method: "POST", headers: H() });
     const d = await r.json();
     if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
     say("Đã duyệt ĐNHS " + appNo);
     load();
+  } else if (delNo) {
+    const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(delNo), { method: "DELETE", headers: H() });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã xóa ĐNHS " + delNo);
+    load();
   } else if (printNo) {
+    const nCopy = Math.max(1, parseInt(F("pCopies").value || "1", 10) || 1);
     const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(printNo) + "/print", {
-      method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ NumberCopy: 2 })
+      method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ NumberCopy: nCopy })
     });
     const d = await r.json();
     if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
-    say("Đã ghi nhận in " + printNo + " (lần thứ " + d.PrintCount + ").");
+    say("Đã ghi nhận in " + printNo + " (lần thứ " + d.PrintCount + ", " + nCopy + " bản).");
     load();
   }
 });

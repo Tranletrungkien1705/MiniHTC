@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Tạo Công Văn Đòi Nợ Bảo Lãnh</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Tạo Công Văn Đòi Nợ Bảo Lãnh <span class="muted">(port 1:1 FrmNewGrtClaim.cs — Pmt_GrtClaim, Pmt_GrtClaimDetail)</span></h1>
+<p class="muted">Lập công văn đề nghị thực hiện BL (<code>DN</code>) hoặc yêu cầu thực hiện BL thanh toán (<code>YC</code>), kiểm tra cùng ngân hàng phát hành / giám sát và chống trùng xe chưa hủy.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số công văn *</label><input id="cNo" placeholder="GC.VN049.261205"></div>
+    <button id="btnGenNo">Sinh số CV</button>
+    <div><label>Mã đại lý *</label><input id="cDealer" value="VN049"></div>
+    <div><label>Pháp nhân *</label><select id="cFlagHtc"><option value="1">1 - HTC</option><option value="2">2 - HTCLD</option></select></div>
+    <div><label>Loại công văn *</label><select id="cType"><option value="DN">DN - ĐN thực hiện bảo lãnh</option><option value="YC">YC - YC thực hiện BL thanh toán</option></select></div>
+    <div><label>NH phát hành</label><input id="cBank" value="TCB"></div>
+    <div><label>NH giám sát</label><input id="cMon" value="VCB"></div>
+    <div><label>Ghi chú</label><input id="cRemark" placeholder="Công văn đòi nợ BL"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin:0 0 8px;font-size:14px">Thêm xe vào công văn đòi nợ bảo lãnh</h3>
+  <div class="row">
+    <div><label>Mã xe (CarId) *</label><input id="dCarId" placeholder="CAR-W4-020"></div>
+    <div><label>Số VIN *</label><input id="dVin" placeholder="RLUB123456789W420"></div>
+    <div><label>Số BL hệ thống</label><input id="dGrt" value="GRT-SEED-2026-001"></div>
+    <div><label>Số BL ngân hàng</label><input id="dBg" value="BL-TCB-2026-001"></div>
+    <div><label>Giá trị BL</label><input id="dVal" type="number" value="500000000"></div>
+    <div><label>NH phát hành</label><input id="dBank" value="TCB"></div>
+    <div><label>NH giám sát</label><input id="dMon" value="VCB"></div>
+    <button id="btnAdd">Thêm xe</button>
+    <button id="btnCreate" class="primary">Tạo công văn</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Mã xe</th><th>VIN</th><th>Số BL HT</th><th>Số BL NH</th><th>NH PH</th><th>NH GS</th><th>Giá trị BL</th><th>Xóa</th></tr></thead>
+      <tbody id="lines"><tr><td colspan="8" class="muted">Chưa có xe nào.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let LINES = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const t = (await r.text()).trim();
+      try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; }
+      if (TOKEN) { localStorage.setItem("minihtc_token", TOKEN); return TOKEN; }
+    }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+function render() {
+  F("lines").innerHTML = LINES.length ? LINES.map((x, i) => `<tr>
+    <td><b>${esc(x.CarId)}</b></td><td>${esc(x.VIN)}</td><td>${esc(x.GuaranteeNo)}</td>
+    <td>${esc(x.BankGuaranteeNo)}</td><td>${esc(x.BankCode)}</td><td>${esc(x.BankCodeMonitor)}</td>
+    <td>${Number(x.GuaranteeValue || 0).toLocaleString("vi-VN")}</td>
+    <td><button type="button" data-del="${i}">Xóa</button></td>
+  </tr>`).join("") : '<tr><td colspan="8" class="muted">Chưa có xe nào.</td></tr>';
+}
+
+async function genNo() {
+  await getToken();
+  const dl = F("cDealer").value.trim() || "VN049";
+  const r = await fetch("/api/fin/grt-claims/next-no?dealerCode=" + encodeURIComponent(dl), { headers: H() });
+  const d = await r.json();
+  if (r.ok && d.grtClaimNo) F("cNo").value = d.grtClaimNo;
+}
+
+F("btnGenNo").addEventListener("click", genNo);
+F("btnAdd").addEventListener("click", () => {
+  const cid = F("dCarId").value.trim();
+  if (!cid) { say("Mã xe không được trống."); return; }
+  LINES.push({
+    CarId: cid, VIN: F("dVin").value.trim().toUpperCase(),
+    GuaranteeNo: F("dGrt").value.trim(), BankGuaranteeNo: F("dBg").value.trim(),
+    BankCode: F("dBank").value.trim(), BankCodeMonitor: F("dMon").value.trim(),
+    GuaranteeValue: parseFloat(F("dVal").value || "0")
+  });
+  render();
+});
+F("lines").addEventListener("click", e => {
+  if (e.target.dataset.del !== undefined) {
+    LINES.splice(parseInt(e.target.dataset.del, 10), 1);
+    render();
+  }
+});
+F("btnCreate").addEventListener("click", async () => {
+  await getToken();
+  const body = {
+    GrtClaimNo: F("cNo").value.trim(),
+    DealerCode: F("cDealer").value.trim(),
+    FlagisHTC: F("cFlagHtc").value,
+    GrtClaimTypeCode: F("cType").value,
+    BankCode: F("cBank").value.trim(),
+    BankCodeMonitor: F("cMon").value.trim(),
+    Remark: F("cRemark").value.trim(),
+    Details: LINES
+  };
+  const r = await fetch("/api/fin/grt-claims", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã tạo công văn " + d.header.GrtClaimNo + " (trạng thái " + d.header.SignStatus + ").");
+});
+
+genNo();
+render();
+</script>
+</body></html>

@@ -21,12 +21,18 @@
   <h3 style="margin:0 0 8px;font-size:14px">Khai báo Hóa đơn GTGT đặc biệt</h3>
   <div class="row">
     <div><label>Mã HĐ HTC</label><input id="cCode" placeholder="Tự sinh nếu trống"></div>
+    <div><label>Số HĐ (7 chữ số)</label><input id="cInvNo" placeholder="0000123"></div>
+    <div><label>Ngày HĐ</label><input id="cInvDate" type="date"></div>
     <div><label>Mã đại lý *</label><input id="cDealer" value="VN049"></div>
     <div><label>Ngân hàng</label><input id="cBank" value="VCB"></div>
+    <div><label>Loại ký hiệu</label><select id="cIdType"><option value="OTHER">OTHER</option><option value="HTC">HTC</option><option value="HTCLD">HTCLD</option></select></div>
     <div><label>Ký hiệu HĐ (InvoiceIDCode)</label><input id="cIdCode" value="1C26TYY-OTHER"></div>
     <div><label>Pháp nhân</label><select id="cFlagHtc"><option value="1">1 - HTC</option><option value="2">2 - HTCLD</option></select></div>
     <div><label>Thuế suất (%)</label><input id="cVat" type="number" value="10" style="width:80px"></div>
     <div><label>Tên đơn vị mua</label><input id="cCompany" placeholder="Đại lý Hyundai Đông Đô"></div>
+    <div><label>MST mua</label><input id="cTax" placeholder="0101234567"></div>
+    <div><label>Người mua</label><input id="cBuyer" placeholder="Nguyễn Văn A"></div>
+    <div><label>HTTT</label><select id="cPm"><option value="CK">CK</option><option value="TM">TM</option><option value="TM/CK">TM/CK</option></select></div>
   </div>
   <div class="row" style="margin-top:8px">
     <div><label>VIN *</label><input id="dVin" placeholder="RLUB1234567899001"></div>
@@ -94,7 +100,7 @@ function renderList() {
   F("rows").innerHTML = LIST.length ? LIST.map(o => `
     <tr>
       <td><b>${esc(o.HTCInvoiceCode)}</b></td>
-      <td>${esc(o.HTCInvoiceNo)}</td>
+      <td><input data-invno="${esc(o.HTCInvoiceCode)}" value="${esc(o.HTCInvoiceNo)}" style="width:90px"></td>
       <td>${esc(o.HTCInvoiceDate)}</td>
       <td>${esc(o.DealerCode)}</td>
       <td>${esc(o.BankCode)}</td>
@@ -104,7 +110,7 @@ function renderList() {
       <td>${Number(o.CONGTIEN_TT || 0).toLocaleString("vi-VN")}</td>
       <td><span class="pill">${esc(o.VatHTCStatus)}</span></td>
       <td>
-        ${o.VatHTCStatus === "P" ? `<button data-app="${esc(o.HTCInvoiceCode)}">Xác nhận</button> <button data-rej="${esc(o.HTCInvoiceCode)}">Từ chối</button>` : ""}
+        ${o.VatHTCStatus === "P" ? `<button data-upd="${esc(o.HTCInvoiceCode)}">Sửa</button> <button data-app="${esc(o.HTCInvoiceCode)}">Xác nhận</button> <button data-rej="${esc(o.HTCInvoiceCode)}">Từ chối</button> <button data-del="${esc(o.HTCInvoiceCode)}">Xóa</button>` : ""}
       </td>
     </tr>`).join("") : '<tr><td colspan="11" class="muted">Không có hóa đơn đặc biệt HTC.</td></tr>';
 }
@@ -139,13 +145,18 @@ F("btnCreate").addEventListener("click", async () => {
   await ensureToken();
   const body = {
     HTCInvoiceCode: F("cCode").value.trim() || null,
+    HTCInvoiceNo: F("cInvNo").value.trim() || null,
+    HTCInvoiceDate: F("cInvDate").value || null,
     DealerCode: F("cDealer").value.trim(),
     BankCode: F("cBank").value.trim(),
     InvoiceIDCode: F("cIdCode").value.trim(),
-    InvoiceIDType: "OTHER",
+    InvoiceIDType: F("cIdType").value,
     FlagisHTC: F("cFlagHtc").value,
     VAT: parseFloat(F("cVat").value || "10"),
     CompanyName: F("cCompany").value.trim() || null,
+    TaxCode: F("cTax").value.trim() || null,
+    BuyerName: F("cBuyer").value.trim() || null,
+    PaymentMethod: F("cPm").value,
     Details: DRAFT
   };
   const r = await fetch("/api/fin/htc-special-invoices", {
@@ -160,10 +171,32 @@ F("btnCreate").addEventListener("click", async () => {
 });
 F("btnSearch").addEventListener("click", load);
 F("rows").addEventListener("click", async e => {
+  const updCode = e.target.dataset.upd;
+  const delCode = e.target.dataset.del;
   const appCode = e.target.dataset.app;
   const rejCode = e.target.dataset.rej;
-  if (!appCode && !rejCode) return;
+  if (!appCode && !rejCode && !updCode && !delCode) return;
   await ensureToken();
+  if (updCode) {
+    const inp = F("rows").querySelector('input[data-invno="' + CSS.escape(updCode) + '"]');
+    const r = await fetch("/api/fin/htc-special-invoices/" + encodeURIComponent(updCode), {
+      method: "PUT", headers: H({"Content-Type": "application/json"}),
+      body: JSON.stringify({ HTCInvoiceNo: inp ? inp.value.trim() : undefined, BuyerName: F("cBuyer").value.trim() || undefined, TaxCode: F("cTax").value.trim() || undefined })
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã sửa hóa đơn " + updCode);
+    load();
+    return;
+  }
+  if (delCode) {
+    const r = await fetch("/api/fin/htc-special-invoices/" + encodeURIComponent(delCode), { method: "DELETE", headers: H() });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã xóa hóa đơn " + delCode);
+    load();
+    return;
+  }
   const code = appCode || rejCode;
   const r = await fetch("/api/fin/htc-special-invoices/" + encodeURIComponent(code) + "/approve", {
     method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Reject: Boolean(rejCode) })

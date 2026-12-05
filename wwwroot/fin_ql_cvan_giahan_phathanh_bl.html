@@ -24,6 +24,14 @@
     <div><label>Ngân hàng</label><input id="fBank"></div>
     <div><label>Pháp nhân</label><select id="fFlag"><option value="">Tất cả</option><option value="1">1 - HTC</option><option value="2">2 - HTCLD</option></select></div>
     <div><label>Trạng thái</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P - Mới tạo</option><option value="A">A - Đã ký &amp; gửi</option><option value="C">C - Đã hủy</option></select></div>
+    <div><label>Ngày tạo từ</label><input id="fCreatedFrom" type="date"></div>
+    <div><label>Ngày tạo đến</label><input id="fCreatedTo" type="date"></div>
+    <div><label>Ngày ký từ</label><input id="fSignFrom" type="date"></div>
+    <div><label>Ngày ký đến</label><input id="fSignTo" type="date"></div>
+    <div><label>Số BL</label><input id="fGrtNo"></div>
+    <div><label>VIN</label><input id="fVin"></div>
+    <div><label>Số HĐBL</label><input id="fDlrCtr"></div>
+    <div><label>CarID</label><input id="fCarId"></div>
     <button id="btnSearch" class="primary">Tìm kiếm</button>
     <span id="msg" class="msg"></span>
   </div>
@@ -71,6 +79,14 @@ async function load() {
   if (F("fBank").value.trim()) qs.set("bankCode", F("fBank").value.trim());
   if (F("fFlag").value) qs.set("flagisHTC", F("fFlag").value);
   if (F("fStatus").value) qs.set("status", F("fStatus").value);
+  if (F("fCreatedFrom").value) qs.set("createdFrom", F("fCreatedFrom").value);
+  if (F("fCreatedTo").value) qs.set("createdTo", F("fCreatedTo").value);
+  if (F("fSignFrom").value) qs.set("signDateFrom", F("fSignFrom").value);
+  if (F("fSignTo").value) qs.set("signDateTo", F("fSignTo").value);
+  if (F("fGrtNo").value.trim()) qs.set("guaranteeNo", F("fGrtNo").value.trim());
+  if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
+  if (F("fDlrCtr").value.trim()) qs.set("dlrCtrNo", F("fDlrCtr").value.trim());
+  if (F("fCarId").value.trim()) qs.set("carId", F("fCarId").value.trim());
   const r = await fetch("/api/fin/cvan-giahan-bl?" + qs.toString(), { headers: H() });
   const d = await r.json();
   if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
@@ -83,7 +99,9 @@ async function load() {
       <td>${esc(o.EmailSentTo)}</td><td><span class="pill">${esc(o.GrtClaimExtStatus)}</span></td>
       <td>
         <button data-dtl="${esc(o.GrtClaimExtNo)}">Chi tiết</button>
+        ${o.GrtClaimExtStatus === "P" ? `<button data-edit="${esc(o.GrtClaimExtNo)}">Sửa</button>` : ""}
         ${o.GrtClaimExtStatus === "P" ? `<button data-sign="${esc(o.GrtClaimExtNo)}" class="primary">Ký &amp; gửi</button>` : ""}
+        ${o.GrtClaimExtStatus === "P" ? `<button data-del="${esc(o.GrtClaimExtNo)}" class="danger">Xóa</button>` : ""}
         ${o.GrtClaimExtStatus !== "C" ? `<button data-cancel="${esc(o.GrtClaimExtNo)}" class="danger">Hủy</button>` : ""}
       </td>
     </tr>`).join("") : '<tr><td colspan="11" class="muted">Không có công văn bảo lãnh.</td></tr>';
@@ -94,7 +112,9 @@ F("btnSearch").addEventListener("click", load);
 F("rows").addEventListener("click", async e => {
   await ensureToken();
   const dtlNo = e.target.dataset.dtl;
+  const editNo = e.target.dataset.edit;
   const signNo = e.target.dataset.sign;
+  const delNo = e.target.dataset.del;
   const cancelNo = e.target.dataset.cancel;
   if (dtlNo) {
     const r = await fetch("/api/fin/cvan-giahan-bl/" + encodeURIComponent(dtlNo), { headers: H() });
@@ -107,6 +127,19 @@ F("rows").addEventListener("click", async e => {
         <td>${esc(x.GrtDateStart)}</td><td>${esc(x.GrtDateEnd)}</td>
         <td>${Number(x.GrtValue || 0).toLocaleString("vi-VN")}</td><td><span class="pill">${esc(x.GrtClaimExtStatusDtl)}</span></td>
       </tr>`).join("") : '<tr><td colspan="7" class="muted">Không có xe chi tiết.</td></tr>';
+  } else if (editNo) {
+    const email = prompt("Email nhận mới (để trống nếu giữ nguyên):", "");
+    if (email === null) return;
+    const remark = prompt("Ghi chú công văn:", "");
+    if (remark === null) return;
+    const r = await fetch("/api/fin/cvan-giahan-bl/" + encodeURIComponent(editNo), {
+      method: "PUT", headers: H({"Content-Type": "application/json"}),
+      body: JSON.stringify({ EmailSentTo: email.trim() || null, Remark: remark.trim() || null })
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã cập nhật công văn " + editNo);
+    load();
   } else if (signNo) {
     const r = await fetch("/api/fin/cvan-giahan-bl/" + encodeURIComponent(signNo) + "/sign-send", {
       method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({})
@@ -115,9 +148,19 @@ F("rows").addEventListener("click", async e => {
     if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
     say("Đã ký & gửi email công văn " + signNo);
     load();
+  } else if (delNo) {
+    const r = await fetch("/api/fin/cvan-giahan-bl/" + encodeURIComponent(delNo), {
+      method: "DELETE", headers: H()
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã xóa công văn " + delNo);
+    load();
   } else if (cancelNo) {
+    const reason = prompt("Lý do hủy công văn:", "Hủy theo yêu cầu");
+    if (reason === null) return;
     const r = await fetch("/api/fin/cvan-giahan-bl/" + encodeURIComponent(cancelNo) + "/cancel", {
-      method: "POST", headers: H()
+      method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Remark: reason.trim() })
     });
     const d = await r.json();
     if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }

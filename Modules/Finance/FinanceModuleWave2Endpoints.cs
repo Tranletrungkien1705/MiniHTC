@@ -681,8 +681,9 @@ public static class FinanceModuleWave2Endpoints
             await EnsureSchemaAsync(db);
             // Ép DealerCode theo claim user nếu người dùng thuộc đại lý (tránh truy cập chéo đại lý)
             var claimDealer = user.FindFirstValue("dealer_code") ?? user.FindFirstValue("DealerCode");
-            var effDealer = !string.IsNullOrWhiteSpace(claimDealer) ? claimDealer.Trim() : dealerCode;
-            return await QueryCancelBankMdAsync(db, cancelBankMDNo, dlrCtrNo, effDealer, bankCodeMD, status, createDTimeFrom, createDTimeTo, excludeBankCancel: false);
+            var hasClaimDealer = !string.IsNullOrWhiteSpace(claimDealer);
+            var effDealer = hasClaimDealer ? claimDealer!.Trim() : dealerCode;
+            return await QueryCancelBankMdAsync(db, cancelBankMDNo, dlrCtrNo, effDealer, bankCodeMD, status, createDTimeFrom, createDTimeTo, excludeBankCancel: false, exactDealer: hasClaimDealer);
         });
 
         g.MapGet("/cancel-bank-md/htc", async (
@@ -1656,10 +1657,11 @@ public static class FinanceModuleWave2Endpoints
                 var invIdCode = S(cur, "InvoiceIDCode");
                 if (!string.IsNullOrWhiteSpace(invIdCode))
                 {
+                    var invIdType = string.IsNullOrWhiteSpace(S(cur, "InvoiceIDType")) ? "HTC" : S(cur, "InvoiceIDType");
                     var peers = await QueryRowsTxAsync(conn, tx, @"
                         SELECT HTCInvoiceNo, HTCInvoiceDate FROM Fin_VAT_HTCInvoice
-                        WHERE InvoiceIDCode = @idCode AND InvoiceIDType = 'HTC' AND VatHTCStatus NOT IN ('R','C') AND HTCInvoiceCode <> @c",
-                        ("@idCode", invIdCode), ("@c", key));
+                        WHERE InvoiceIDCode = @idCode AND InvoiceIDType = @invType AND VatHTCStatus NOT IN ('R','C') AND HTCInvoiceCode <> @c",
+                        ("@idCode", invIdCode), ("@invType", invIdType), ("@c", key));
                     var (canDuoiOk, canDuoiMsg, canTrenOk, canTrenMsg) = FinanceModuleEndpoints.CheckInvoiceDateBounds(
                         peers, "HTCInvoiceNo", "HTCInvoiceDate", curInvNum, curInvDt);
                     if (!canDuoiOk)
@@ -2120,14 +2122,18 @@ public static class FinanceModuleWave2Endpoints
 
     private static async Task<IResult> QueryCancelBankMdAsync(
         AppDbContext db, string? cancelBankMDNo, string? dlrCtrNo, string? dealerCode,
-        string? bankCodeMD, string? status, string? createDTimeFrom, string? createDTimeTo, bool excludeBankCancel)
+        string? bankCodeMD, string? status, string? createDTimeFrom, string? createDTimeTo, bool excludeBankCancel, bool exactDealer = false)
     {
         var conn = await OpenConnAsync(db);
         var sql = "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE 1=1";
         var prms = new List<(string, object?)>();
         if (!string.IsNullOrWhiteSpace(cancelBankMDNo)) { sql += " AND CancelBankMDNo LIKE @no ESCAPE '\\'"; prms.Add(("@no", LikePattern(cancelBankMDNo))); }
         if (!string.IsNullOrWhiteSpace(dlrCtrNo)) { sql += " AND DlrCtrNo LIKE @ctr ESCAPE '\\'"; prms.Add(("@ctr", LikePattern(dlrCtrNo))); }
-        if (!string.IsNullOrWhiteSpace(dealerCode)) { sql += " AND DealerCode LIKE @dl ESCAPE '\\'"; prms.Add(("@dl", LikePattern(dealerCode))); }
+        if (!string.IsNullOrWhiteSpace(dealerCode))
+        {
+            if (exactDealer) { sql += " AND DealerCode = @dl"; prms.Add(("@dl", dealerCode.Trim())); }
+            else { sql += " AND DealerCode LIKE @dl ESCAPE '\\'"; prms.Add(("@dl", LikePattern(dealerCode))); }
+        }
         if (!string.IsNullOrWhiteSpace(bankCodeMD)) { sql += " AND BankCodeMD LIKE @bk ESCAPE '\\'"; prms.Add(("@bk", LikePattern(bankCodeMD))); }
         if (!string.IsNullOrWhiteSpace(status))
         {

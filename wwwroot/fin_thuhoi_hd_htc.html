@@ -59,7 +59,7 @@
 
 <script>
 let TOKEN = localStorage.getItem("minihtc_token") || null;
-let FILE_NAME = "", FILE_B64 = "";
+let FILE_NAME = "", FILE_B64 = "", FILE_READ_PROMISE = null;
 const F = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 F("rDate").value = new Date().toISOString().slice(0, 16);
@@ -77,11 +77,14 @@ function say(t) { F("msg").textContent = t; }
 
 F("rFile").addEventListener("change", e => {
   const file = e.target.files[0];
-  if (!file) { FILE_NAME = ""; FILE_B64 = ""; return; }
+  if (!file) { FILE_NAME = ""; FILE_B64 = ""; FILE_READ_PROMISE = null; return; }
   FILE_NAME = file.name;
-  const rd = new FileReader();
-  rd.onload = () => { FILE_B64 = String(rd.result || "").split(",")[1] || ""; };
-  rd.readAsDataURL(file);
+  FILE_READ_PROMISE = new Promise(resolve => {
+    const rd = new FileReader();
+    rd.onload = () => { FILE_B64 = String(rd.result || "").split(",")[1] || ""; resolve(); };
+    rd.onerror = () => { FILE_B64 = ""; resolve(); };
+    rd.readAsDataURL(file);
+  });
 });
 
 async function load() {
@@ -120,6 +123,7 @@ F("rows").addEventListener("click", e => {
 });
 F("btnRevoke").addEventListener("click", async () => {
   await ensureToken();
+  if (FILE_READ_PROMISE) await FILE_READ_PROMISE;
   const body = {
     HTCInvoiceCode: F("rCode").value.trim(),
     FlagisHTC: F("rFlag").value,
@@ -134,6 +138,7 @@ F("btnRevoke").addEventListener("click", async () => {
   });
   const d = await r.json();
   if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  FILE_NAME = ""; FILE_B64 = ""; FILE_READ_PROMISE = null; F("rFile").value = "";
   say("Thu hồi thành công!");
   load();
 });

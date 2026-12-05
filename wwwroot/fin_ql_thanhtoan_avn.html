@@ -24,6 +24,9 @@
     <div><label>Trạng thái TT</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P - Mới tạo</option><option value="A1">A1 - Duyệt cấp 1</option><option value="A2">A2 - Duyệt cấp 2</option><option value="F">F - Đã ký đủ</option><option value="C">C - Đã hủy</option></select></div>
     <div><label>Ký HTV</label><select id="fHtv"><option value="">Tất cả</option><option value="P">P - Chưa ký</option><option value="A">A - Đã ký</option></select></div>
     <div><label>Ký TCMS</label><select id="fTcms"><option value="">Tất cả</option><option value="P">P - Chưa ký</option><option value="A">A - Đã ký</option></select></div>
+    <div><label>Ngày tạo từ</label><input id="fCreatedFrom" type="date"></div>
+    <div><label>Ngày tạo đến</label><input id="fCreatedTo" type="date"></div>
+    <div><label>VIN</label><input id="fVin"></div>
     <button id="btnSearch" class="primary">Tìm kiếm</button>
     <span id="msg" class="msg"></span>
   </div>
@@ -83,6 +86,9 @@ async function load() {
   if (F("fStatus").value) qs.set("paymentAVNStatus", F("fStatus").value);
   if (F("fHtv").value) qs.set("htvSignStatus", F("fHtv").value);
   if (F("fTcms").value) qs.set("tcmsSignStatus", F("fTcms").value);
+  if (F("fCreatedFrom").value) qs.set("createdFrom", F("fCreatedFrom").value);
+  if (F("fCreatedTo").value) qs.set("createdTo", F("fCreatedTo").value);
+  if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
   const r = await fetch("/api/fin/payment-avn?" + qs.toString(), { headers: H() });
   const d = await r.json();
   if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
@@ -96,11 +102,13 @@ async function load() {
       <td><span class="pill">${esc(o.PaymentAVNStatus)}</span></td>
       <td>
         <button data-dtl="${esc(o.PaymentAVNNo)}">Chi tiết</button>
+        ${o.PaymentAVNStatus === "P" ? `<button data-edit="${esc(o.PaymentAVNNo)}">Sửa</button>` : ""}
         ${o.PaymentAVNStatus === "P" ? `<button data-act="approve1" data-no="${esc(o.PaymentAVNNo)}">Duyệt A1</button>` : ""}
         ${o.PaymentAVNStatus === "A1" ? `<button data-act="approve2" data-no="${esc(o.PaymentAVNNo)}">Duyệt A2</button>` : ""}
-        ${o.PaymentAVNStatus === "A2" && o.HTVSignStatus !== "A" ? `<button data-act="htv-sign" data-no="${esc(o.PaymentAVNNo)}" class="primary">HTV Ký</button>` : ""}
         ${o.PaymentAVNStatus === "A2" && o.TCMSSignStatus !== "A" ? `<button data-act="tcms-sign" data-no="${esc(o.PaymentAVNNo)}" class="primary">TCMS Ký</button>` : ""}
-        ${o.PaymentAVNStatus !== "F" && o.PaymentAVNStatus !== "C" ? `<button data-act="cancel" data-no="${esc(o.PaymentAVNNo)}" class="danger">Hủy</button>` : ""}
+        ${o.PaymentAVNStatus === "A2" && o.TCMSSignStatus === "A" && o.HTVSignStatus !== "A" ? `<button data-act="htv-sign" data-no="${esc(o.PaymentAVNNo)}" class="primary">HTV Ký</button>` : ""}
+        ${o.PaymentAVNStatus === "P" ? `<button data-act="cancel" data-no="${esc(o.PaymentAVNNo)}" class="danger">Hủy</button>` : ""}
+        ${o.PaymentAVNStatus === "P" ? `<button data-del="${esc(o.PaymentAVNNo)}" class="danger">Xóa</button>` : ""}
       </td>
     </tr>`).join("") : '<tr><td colspan="8" class="muted">Không có bảng kê thanh toán AVN.</td></tr>';
   say("Tìm thấy " + items.length + " bảng kê AVN.");
@@ -126,6 +134,8 @@ F("btnCreate").addEventListener("click", async () => {
 F("rows").addEventListener("click", async e => {
   await ensureToken();
   const dtlNo = e.target.dataset.dtl;
+  const editNo = e.target.dataset.edit;
+  const delNo = e.target.dataset.del;
   const act = e.target.dataset.act;
   const no = e.target.dataset.no;
   if (dtlNo) {
@@ -139,6 +149,22 @@ F("rows").addEventListener("click", async e => {
         <td>${esc(x.AVNCode)}</td><td>${esc(x.SerialNo)}</td>
         <td>${Number(x.UnitPriceAVN || 0).toLocaleString("vi-VN")}</td><td><span class="pill">${esc(x.PaymentAVNDtlStatus)}</span></td>
       </tr>`).join("") : '<tr><td colspan="7" class="muted">Không có chi tiết.</td></tr>';
+  } else if (editNo) {
+    const remark = prompt("Ghi chú bảng kê AVN mới:", "");
+    if (remark === null) return;
+    const r = await fetch("/api/fin/payment-avn/" + encodeURIComponent(editNo), {
+      method: "PUT", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Remark: remark.trim() })
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã cập nhật bảng kê " + editNo);
+    load();
+  } else if (delNo) {
+    const r = await fetch("/api/fin/payment-avn/" + encodeURIComponent(delNo), { method: "DELETE", headers: H() });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã xóa bảng kê " + delNo);
+    load();
   } else if (act && no) {
     const r = await fetch("/api/fin/payment-avn/" + encodeURIComponent(no) + "/" + act, {
       method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({})
