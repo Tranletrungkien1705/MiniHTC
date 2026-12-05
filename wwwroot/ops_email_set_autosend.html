@@ -24,7 +24,8 @@
     <div><label for="fType">Loại Email (EmailType)</label><input id="fType" value="MAINTENANCE_REMIND" style="width:200px"></div>
     <div><label for="fDate">Ngày gửi</label><input id="fDate" type="date"></div>
     <div><label for="fTime">Giờ gửi (HH:mm)</label><input id="fTime" type="time" value="08:30"></div>
-    <div><label for="fMode">Chế độ</label><select id="fMode"><option value="AUTO">AUTO</option><option value="MANUAL">MANUAL</option></select></div>
+    <div><label for="fMode">Chế độ gửi (SendMode)</label><select id="fMode"><option value="1">1 — Gửi một lần</option><option value="2">2 — Gửi hàng ngày</option><option value="3">3 — Gửi hàng tuần</option></select></div>
+    <div><label for="fBatch">Mã lô Email (BatchNo, tùy chọn)</label><input id="fBatch" placeholder="BATCH-..." style="width:160px"></div>
     <div><label for="fDesc">Mô tả</label><input id="fDesc" placeholder="Nhắc bảo dưỡng tự động..." style="width:220px"></div>
     <button id="btnSave" class="ok" type="button">Lưu lịch gửi</button>
   </div>
@@ -85,7 +86,7 @@ async function loadConfigs(){
       el("td",null,el("code",null,x.emailType)),
       el("td",null,x.autoTime||"—"),
       el("td",null,(x.startDate||"").slice(0,10)||"—"),
-      el("td",null,x.sendMode||"—"),
+      el("td",null,x.sendMode==="1"?"1 — Một lần":x.sendMode==="2"?"2 — Hàng ngày":x.sendMode==="3"?"3 — Hàng tuần":(x.sendMode||"—")),
       el("td",null,x.flagActive==="1"?"Bật":"Tắt"),
       el("td",null,x.description||"—"),
       el("td",null,(x.updatedAt||"").slice(0,19).replace("T"," "))
@@ -101,6 +102,7 @@ F("btnSave").addEventListener("click",async()=>{
     autoDate:F("fDate").value||null,
     autoTime:F("fTime").value||null,
     sendMode:F("fMode").value,
+    batchNo:F("fBatch").value.trim()||null,
     description:F("fDesc").value.trim()||null
   })});
   const d=await r.json();

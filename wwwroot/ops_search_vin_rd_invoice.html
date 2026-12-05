@@ -35,8 +35,8 @@
 
 <div class="card">
   <table>
-    <thead><tr><th><input id="chkAll" type="checkbox"></th><th>STT</th><th>VIN</th><th>Số máy</th><th>Model</th><th>Spec</th><th>Đại lý</th><th>Số TKHQ</th><th>Số bảo lãnh</th><th>NH bàn giao TS</th><th>HĐ nhà máy</th><th>HĐ đại lý</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải…</td></tr></tbody>
+    <thead><tr><th><input id="chkAll" type="checkbox"></th><th>STT</th><th>VIN</th><th>Số máy</th><th>Model</th><th>Spec</th><th>Đại lý</th><th>Số CO</th><th>Số CQ</th><th>Số ĐNGT</th><th>Số TKHQ</th><th>Số bảo lãnh</th><th>NH phát hành BL</th><th>Hạn BL</th><th>NH bàn giao TS</th><th>HĐ HTC</th><th>HĐ TCG</th><th>HĐ nhà máy</th><th>HĐ đại lý</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="19" class="muted">Đang tải…</td></tr></tbody>
   </table>
 </div>
 
@@ -89,7 +89,7 @@ async function searchRows(){
   if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
   const items=d.items||[];
   if(!items.length){
-    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:12,class:"muted"},"Không có VIN phù hợp.")));
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:19,class:"muted"},"Không có VIN phù hợp.")));
     msg("0 kết quả.");
     return;
   }
@@ -101,9 +101,16 @@ async function searchRows(){
     el("td",null,x.modelCode||"—"),
     el("td",null,x.specCode||"—"),
     el("td",null,x.dealerCode||"—"),
+    el("td",null,x.coNo||"—"),
+    el("td",null,x.cqNo||"—"),
+    el("td",null,x.drListCode||"—"),
     el("td",null,x.declarationNo||"—"),
     el("td",null,x.guaranteeNo||"—"),
+    el("td",null,x.pgBankCode||"—"),
+    el("td",null,(x.pgdDateExpired||"").slice(0,10)||"—"),
     el("td",null,x.mortageBankCode||"—"),
+    el("td",null,x.htcInvoiceNo||"—"),
+    el("td",null,x.tcgInvoiceNo||"—"),
     el("td",null,x.invoiceNoFactory||"—"),
     el("td",null,x.dealerContractNo||"—")
   )));

@@ -25,11 +25,11 @@
 <div class="card">
   <div class="bar">
     <div><label for="fRo">Số RO</label><input id="fRo" placeholder="RO-..." style="width:160px"></div>
-    <div><label for="fStatusFilter">Lọc trạng thái</label><select id="fStatusFilter"><option value="">Tất cả</option><option value="WAIT">WAIT</option><option value="ING">ING</option><option value="FNS">FNS</option><option value="PAID">PAID</option></select></div>
+    <div><label for="fStatusFilter">Lọc trạng thái</label><select id="fStatusFilter"><option value="">Tất cả</option><option value="CRE">CRE — Lập báo giá</option><option value="PRT">PRT — In báo giá</option><option value="W4P">W4P — Đợi phụ tùng</option><option value="HPA">HPA — Đã có phụ tùng</option><option value="HRO">HRO — Lập lệnh sửa chữa</option><option value="INGA">INGA — Vào sửa chữa</option><option value="CEND">CEND — Kiểm tra cuối</option><option value="RPRD">RPRD — Sửa xong</option><option value="PAID">PAID — Đã thanh toán</option><option value="FNS">FNS — Đã hoàn thành</option><option value="REJ">REJ — Hủy</option><option value="NORE">NORE — Chưa dùng</option></select></div>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
     <label class="chk-inline"><input id="rKeep" type="radio" name="roMode" value="keep" checked> Giữ nguyên trạng thái</label>
     <label class="chk-inline"><input id="rEdit" type="radio" name="roMode" value="edit"> Cho sửa / Chuyển trạng thái:</label>
-    <select id="fTarget"><option value="ING">ING — Đang sửa</option><option value="WAIT">WAIT — Chờ sửa</option><option value="FNS">FNS — Hoàn thành</option><option value="PAID">PAID — Đã thanh toán</option></select>
+    <select id="fTarget"><option value="HRO">HRO — Cho sửa (quay về Lệnh SC)</option><option value="CRE">CRE — Lập báo giá</option><option value="PRT">PRT — In báo giá</option><option value="W4P">W4P — Đợi phụ tùng</option><option value="HPA">HPA — Đã có phụ tùng</option><option value="INGA">INGA — Vào sửa chữa</option><option value="CEND">CEND — Kiểm tra cuối</option><option value="RPRD">RPRD — Sửa xong</option><option value="PAID">PAID — Đã thanh toán</option><option value="FNS">FNS — Đã hoàn thành</option><option value="REJ">REJ — Hủy</option><option value="NORE">NORE — Chưa dùng</option></select>
     <div><label for="fReason">Lý do</label><input id="fReason" placeholder="Xác nhận RO..." style="width:180px"></div>
     <button id="btnConfirm" class="ok" type="button">OK / Xác nhận</button>
   </div>

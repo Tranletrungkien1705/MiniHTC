@@ -31,7 +31,7 @@
       <option value="sua_salestype">3. Sửa SalesType</option>
       <option value="sua_dealdate">4. Sửa DealDate (yyyy-MM-dd)</option>
       <option value="sua_plateno">5. Sửa Biển số (PlateNo)</option>
-      <option value="sua_so_baohanh">6. Sửa Hạn bảo hành (yyyy-MM-dd)</option>
+      <option value="sua_so_baohanh">6. Sửa Sổ bảo hành (File INSURRANCE)</option>
     </select></div>
     <div><label for="fVal">Giá trị mới</label><input id="fVal" placeholder="Nhập giá trị mới..." style="width:180px"></div>
     <button id="btnExec" class="ok" type="button">Áp dụng thao tác</button>
@@ -41,7 +41,7 @@
 
 <div class="card">
   <table>
-    <thead><tr><th>Chọn</th><th>DealNo</th><th>Đại lý</th><th>KHGD</th><th>SalesType</th><th>Ngày GD</th><th>Kiểm chứng</th><th>VIN</th><th>Biển số</th><th>Hạn BH</th></tr></thead>
+    <thead><tr><th>Chọn</th><th>DealNo</th><th>Đại lý</th><th>KHGD</th><th>SalesType</th><th>Ngày GD</th><th>Kiểm chứng</th><th>VIN</th><th>Biển số</th><th>File Sổ BH (INSURRANCE)</th></tr></thead>
     <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
   </table>
 </div>
@@ -105,7 +105,7 @@ async function loadDeals(){
       el("td",null,x.ctmCareFlag||"—"),
       el("td",null,x.vin||"—"),
       el("td",null,x.plateNo||"—"),
-      el("td",null,(x.warrantyExpiresDate||"").slice(0,10)||"—")
+      el("td",null,x.insurranceFileName||"—")
     );
   }));
   msg("Hiển thị "+items.length+" dòng.");

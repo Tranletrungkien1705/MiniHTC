@@ -150,6 +150,7 @@ F("btnCsv").addEventListener("click",async()=>{
   await getToken();
   const p=new URLSearchParams(); p.set("export","csv");
   if(F("fQ").value.trim()) p.set("q",F("fQ").value.trim());
+  if(F("fFunc").value.trim()) p.set("funcCode",F("fFunc").value.trim());
   const r=await fetch("/api/ops/w11/common-error-diagnostics?"+p.toString(),{headers:H()});
   if(!r.ok){ msg("Lỗi xuất CSV: "+r.status); return; }
   const blob=await r.blob();

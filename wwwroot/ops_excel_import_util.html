@@ -24,12 +24,13 @@
 
 <div class="card">
   <div class="bar">
-    <div><label for="fType">Loại dữ liệu Import</label><select id="fType"><option value="PART">PART — Danh mục Phụ tùng</option><option value="SERVICE">SERVICE — Công việc sửa chữa</option><option value="MODEL">MODEL — Model xe dịch vụ</option></select></div>
+    <div><label for="fType">Loại dữ liệu Import</label><select id="fType"><option value="PART">PART — Danh mục Phụ tùng</option><option value="SERVICE">SERVICE — Công việc sửa chữa</option><option value="MODEL">MODEL — Model xe dịch vụ</option><option value="STOCKIN">STOCKIN — Nhập kho phụ tùng (SerImpPartInstance)</option></select></div>
+    <div><label for="fDealer">Đại lý (DealerCode, nếu có)</label><input id="fDealer" placeholder="Mặc định theo user" style="width:150px"></div>
     <button id="btnValidate" class="primary" type="button">Kiểm tra dữ liệu</button>
     <button id="btnCommit" class="ok" type="button">Thực hiện Import</button>
   </div>
   <div style="margin-top:10px">
-    <label for="txtCsv">Dữ liệu CSV (mỗi dòng 1 bản ghi: <code>Code,Name,Unit,Price,Extra</code>)</label>
+    <label for="txtCsv">Dữ liệu CSV (<code>Code,Name,Unit,Price,Extra,Vat,StdManHour/Cost,MinQty/Qty,Location</code>)</label>
     <textarea id="txtCsv" rows="5">PT-W11-01,Lọc dầu động cơ,Cái,250000,HYUNDAI
 PT-W11-02,Má phanh trước,Bộ,850000,HYUNDAI</textarea>
   </div>
@@ -77,15 +78,24 @@ function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-T
 function msg(t){ F("msg").textContent=t; }
 
 function parseCsvRows(){
+  const tp=F("fType").value;
   return F("txtCsv").value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(line=>{
-    const parts=line.split(",").map(x=>x.trim());
-    return {code:parts[0]||"",name:parts[1]||"",unit:parts[2]||"",price:parts[3]?Number(parts[3]):0,extra:parts[4]||""};
+    const p=line.split(",").map(x=>x.trim());
+    const num=v=>(v!==undefined&&v!==""&&!Number.isNaN(Number(v)))?Number(v):null;
+    const row={code:p[0]||"",name:p[1]||"",unit:p[2]||"",price:num(p[3])??0,extra:p[4]||""};
+    if(p[5]!==undefined&&p[5]!=="") row.vat=num(p[5]);
+    if(tp==="SERVICE"){ if(p[6]!==undefined&&p[6]!=="") row.stdManHour=num(p[6]); }
+    else if(tp==="PART"){ if(p[6]!==undefined&&p[6]!=="") row.cost=num(p[6]); if(p[7]!==undefined&&p[7]!=="") row.minQuantity=num(p[7]); }
+    else if(tp==="MODEL"){ row.tradeMarkCode=p[4]||"HYUNDAI"; }
+    else if(tp==="STOCKIN"){ row.quantity=num(p[6])??num(p[2])??1; if(p[7]!==undefined&&p[7]!=="") row.location=p[7]; }
+    if(F("fDealer").value.trim()) row.dealerCode=F("fDealer").value.trim();
+    return row;
   });
 }
 
 F("btnValidate").addEventListener("click",async()=>{
   await getToken();
-  const r=await fetch("/api/ops/w11/excel-import-util/validate",{method:"POST",headers:H(),body:JSON.stringify({importType:F("fType").value,rows:parseCsvRows()})});
+  const r=await fetch("/api/ops/w11/excel-import-util/validate",{method:"POST",headers:H(),body:JSON.stringify({importType:F("fType").value,dealerCode:F("fDealer").value.trim()||null,rows:parseCsvRows()})});
   const d=await r.json();
   if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
   const items=d.rows||[];
@@ -103,7 +113,7 @@ F("btnValidate").addEventListener("click",async()=>{
 
 F("btnCommit").addEventListener("click",async()=>{
   await getToken();
-  const r=await fetch("/api/ops/w11/excel-import-util/commit",{method:"POST",headers:H(),body:JSON.stringify({importType:F("fType").value,rows:parseCsvRows()})});
+  const r=await fetch("/api/ops/w11/excel-import-util/commit",{method:"POST",headers:H(),body:JSON.stringify({importType:F("fType").value,dealerCode:F("fDealer").value.trim()||null,rows:parseCsvRows()})});
   const d=await r.json();
   if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
   msg("Import "+d.importType+" thành công: thêm mới "+d.inserted+", cập nhật "+d.updated+".");
