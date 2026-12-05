@@ -42,7 +42,7 @@ public static class ReportModuleWave4Endpoints
         {
             return Results.Json(new
             {
-                error = $"{errNamespace}.CommonNoAbilityForUser",
+                error = $"{errNamespace}.CommonAppData_MstDealerCannotAccess",
                 message = $"Tài khoản đại lý {effUserDealer} không được phép tra cứu dữ liệu của đại lý {requestedDealer}!"
             }, statusCode: 403);
         }
@@ -795,6 +795,7 @@ public static class ReportModuleWave4Endpoints
 
                     if (matchingLines.Count > 0)
                     {
+                        var usedInstIds = new HashSet<long>();
                         foreach (var ln in matchingLines)
                         {
                             var factor = roPartList.FirstOrDefault(p => string.Equals(p.PartCode, ln.PartCode, StringComparison.OrdinalIgnoreCase))?.Factor ?? 1m;
@@ -802,11 +803,22 @@ public static class ReportModuleWave4Endpoints
 
                             if (isFifo)
                             {
+                                var lnLoc = Clean(ln.ActualLocationID);
                                 var matchingInsts = partInstances.Where(pi =>
-                                    pi.StockOutId == ln.ServiceStockOutId
-                                    && string.Equals(pi.PartCode, ln.PartCode, StringComparison.OrdinalIgnoreCase)).ToList();
+                                    !usedInstIds.Contains(pi.Id)
+                                    && pi.StockOutId == ln.ServiceStockOutId
+                                    && string.Equals(pi.PartCode, ln.PartCode, StringComparison.OrdinalIgnoreCase)
+                                    && (lnLoc is null || string.IsNullOrWhiteSpace(pi.LocationID) || string.Equals(pi.LocationID.Trim(), lnLoc, StringComparison.OrdinalIgnoreCase))).ToList();
+                                if (matchingInsts.Count == 0 && lnLoc is not null)
+                                {
+                                    matchingInsts = partInstances.Where(pi =>
+                                        !usedInstIds.Contains(pi.Id)
+                                        && pi.StockOutId == ln.ServiceStockOutId
+                                        && string.Equals(pi.PartCode, ln.PartCode, StringComparison.OrdinalIgnoreCase)).ToList();
+                                }
                                 foreach (var inst in matchingInsts)
                                 {
+                                    usedInstIds.Add(inst.Id);
                                     var inLn = inst.StockInId.HasValue
                                         ? stockInLines.FirstOrDefault(si => si.ServiceStockInId == inst.StockInId.Value
                                             && string.Equals(si.PartCode, ln.PartCode, StringComparison.OrdinalIgnoreCase))
@@ -1075,7 +1087,7 @@ public static class ReportModuleWave4Endpoints
                     index = idx,
                     cusId = ro.CusID ?? cus?.CusCode ?? "",
                     cusName = cus?.CusName ?? ro.CusName ?? "",
-                    address = cus?.Address ?? ro.CusAddress ?? "",
+                    address = Clean(ro.CusAddress) ?? Clean(cus?.Address) ?? "",
                     phone,
                     carId = car?.CarID ?? ro.CarID ?? "",
                     plateNo = plateClean,
@@ -1183,7 +1195,7 @@ public static class ReportModuleWave4Endpoints
                     dealerCode = ro.DealerCode ?? "",
                     cusId = ro.CusID ?? cus?.CusCode ?? "",
                     cusName = cus?.CusName ?? ro.CusName ?? "",
-                    address = cus?.Address ?? ro.CusAddress ?? "",
+                    address = Clean(ro.CusAddress) ?? Clean(cus?.Address) ?? "",
                     phone = Clean(cus?.Tel) ?? Clean(cus?.Mobile) ?? ro.CusTel ?? ro.CusMobile ?? "",
                     carId = car?.CarID ?? ro.CarID ?? "",
                     plateNo = Clean(car?.PlateNo) ?? ro.LicensePlate,
@@ -1290,12 +1302,29 @@ public static class ReportModuleWave4Endpoints
                 if (p is null) continue;
 
                 var locKey = Clean(pi.LocationID) ?? "";
+                var locCode = locKey.Length > 0 && locById.TryGetValue(locKey, out var lc) ? lc : locKey;
                 var inLine = pi.StockInId.HasValue
                     ? stockInLines.FirstOrDefault(si => si.ServiceStockInId == pi.StockInId.Value
-                        && string.Equals(si.PartCode, p.PartCode, StringComparison.OrdinalIgnoreCase))
+                        && (
+                            (!string.IsNullOrWhiteSpace(si.PartID) && !string.IsNullOrWhiteSpace(p.PartID) && string.Equals(si.PartID.Trim(), p.PartID.Trim(), StringComparison.OrdinalIgnoreCase))
+                            || (!string.IsNullOrWhiteSpace(si.PartID) && !string.IsNullOrWhiteSpace(pi.PartID) && string.Equals(si.PartID.Trim(), pi.PartID.Trim(), StringComparison.OrdinalIgnoreCase))
+                            || (string.IsNullOrWhiteSpace(si.PartID) && string.Equals(si.PartCode, p.PartCode, StringComparison.OrdinalIgnoreCase))
+                        )
+                        && (
+                            locKey.Length == 0
+                            || string.Equals(Clean(si.ActualLocationCode), locKey, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(Clean(si.ActualLocationCode), locCode, StringComparison.OrdinalIgnoreCase)
+                        ))
+                      ?? (locKey.Length > 0 ? stockInLines.FirstOrDefault(si => si.ServiceStockInId == pi.StockInId.Value
+                        && string.IsNullOrWhiteSpace(si.ActualLocationCode)
+                        && (
+                            (!string.IsNullOrWhiteSpace(si.PartID) && !string.IsNullOrWhiteSpace(p.PartID) && string.Equals(si.PartID.Trim(), p.PartID.Trim(), StringComparison.OrdinalIgnoreCase))
+                            || string.Equals(si.PartCode, p.PartCode, StringComparison.OrdinalIgnoreCase)
+                        )) : null)
                     : null;
                 var unitInCost = inLine?.Price ?? pi.SIPrice ?? 0m;
-                var inVat = inLine?.Vat ?? pi.SIVAT ?? 0m;
+                // Khớp BizCarSv.Inventory.Report.cs:804,831,914: dùng pi.SIVAT trên PartInstance
+                var inVat = pi.SIVAT ?? 0m;
                 var inVal = isFifo ? pi.Quantity * unitInCost * (1m + inVat * 0.01m) : 0m;
 
                 // Tồn đầu kỳ: DateIn < dtFrom và chưa xuất trước dtFrom
@@ -1318,7 +1347,17 @@ public static class ReportModuleWave4Endpoints
 
                     var outLine = pi.StockOutId.HasValue
                         ? stockOutLines.FirstOrDefault(sol => sol.ServiceStockOutId == pi.StockOutId.Value
-                            && string.Equals(sol.PartCode, p.PartCode, StringComparison.OrdinalIgnoreCase))
+                            && (
+                                (!string.IsNullOrWhiteSpace(sol.PartID) && !string.IsNullOrWhiteSpace(p.PartID) && string.Equals(sol.PartID.Trim(), p.PartID.Trim(), StringComparison.OrdinalIgnoreCase))
+                                || string.Equals(sol.PartCode, p.PartCode, StringComparison.OrdinalIgnoreCase)
+                            )
+                            && (
+                                locKey.Length == 0
+                                || string.Equals(Clean(sol.ActualLocationID), locKey, StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(Clean(sol.ActualLocationID), locCode, StringComparison.OrdinalIgnoreCase)
+                            ))
+                          ?? stockOutLines.FirstOrDefault(sol => sol.ServiceStockOutId == pi.StockOutId.Value
+                              && string.Equals(sol.PartCode, p.PartCode, StringComparison.OrdinalIgnoreCase))
                         : null;
                     var outUnit = pi.SOPrice ?? outLine?.Price ?? 0m;
                     var outVat = outLine?.Vat ?? 0m;
@@ -1528,6 +1567,7 @@ public static class ReportModuleWave4Endpoints
             var customers = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync();
             var insurances = await db.SerInsurances.Where(i => i.OrgId == t.OrgId).ToListAsync();
             var suppliers = await db.ServiceSuppliers.Where(s => s.OrgId == t.OrgId).ToListAsync();
+            var repairOrders = await db.RepairOrders.Where(r => r.OrgId == t.OrgId).ToListAsync();
 
             var cusDebById = cusDebits.ToDictionary(d => d.Id);
             var insDebById = insDebits.ToDictionary(d => d.Id);
@@ -1536,6 +1576,9 @@ public static class ReportModuleWave4Endpoints
             var insByNo = insurances.GroupBy(i => i.InsNo, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var sppByCode = suppliers.GroupBy(s => s.SupplierCode, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var roByNo = repairOrders.Where(r => !string.IsNullOrWhiteSpace(r.RONo))
+                .GroupBy(r => r.RONo.Trim(), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
             var rawRows = new List<(DateTime sortDt, SerPaymentRow row)>();
@@ -1580,14 +1623,15 @@ public static class ReportModuleWave4Endpoints
             foreach (var p in insPayments)
             {
                 insDebById.TryGetValue(p.InsDebitId, out var deb);
-                var pDealer = Clean(p.DealerCode);
+                SerInsurance? ins = null;
+                if (!string.IsNullOrWhiteSpace(deb?.InsNo)) insByNo.TryGetValue(deb.InsNo.Trim(), out ins);
+                var pDealer = Clean(p.DealerCode)
+                    ?? (!string.IsNullOrWhiteSpace(deb?.RONo) && roByNo.TryGetValue(deb.RONo.Trim(), out var ro) ? Clean(ro.DealerCode) : null)
+                    ?? Clean(ins?.DealerCode);
                 if (effDealer is not null && !string.Equals(pDealer, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
                 var payDt = p.PayDate ?? p.CreatedAt;
                 if (dtStart.HasValue && payDt < dtStart.Value) continue;
                 if (dtEnd.HasValue && payDt > dtEnd.Value) continue;
-
-                SerInsurance? ins = null;
-                if (!string.IsNullOrWhiteSpace(deb?.InsNo)) insByNo.TryGetValue(deb.InsNo.Trim(), out ins);
 
                 rawRows.Add((payDt, new SerPaymentRow(
                     pDealer ?? "",

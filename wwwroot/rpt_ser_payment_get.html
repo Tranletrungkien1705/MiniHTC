@@ -51,19 +51,19 @@
 </div>
 
 <div class="card">
-  <h3 style="margin-top:0">Danh sách phiếu thu dịch vụ (18 cột)</h3>
+  <h3 style="margin-top:0">Danh sách phiếu thu dịch vụ (20 cột)</h3>
   <div class="wrap">
     <table>
       <thead>
         <tr>
-          <th class="num">STT</th><th>Đại lý</th><th>Loại thu</th><th>Số phiếu thu</th><th>Ngày thu</th>
+          <th class="num">STT</th><th>Đại lý</th><th>Loại thu</th><th class="num">PAYMENTID</th><th>Số phiếu thu</th><th>Ngày thu</th>
           <th class="num">Số tiền thu</th><th>Người nộp</th><th>CMND/CCCD</th>
           <th>Mã KH</th><th>Tên khách hàng</th><th>ĐT KH</th>
           <th>Số BH</th><th>Hãng bảo hiểm</th><th>ĐT BH</th>
-          <th>Mã NCC</th><th>Tên NCC</th><th>ĐT NCC</th><th>Ghi chú</th>
+          <th>SUPPLIERID</th><th>Mã NCC</th><th>Tên NCC</th><th>ĐT NCC</th><th>Ghi chú</th>
         </tr>
       </thead>
-      <tbody id="tbody"><tr><td colspan="18" class="muted">Nhấn "Tìm kiếm" để tra cứu.</td></tr></tbody>
+      <tbody id="tbody"><tr><td colspan="20" class="muted">Nhấn "Tìm kiếm" để tra cứu.</td></tr></tbody>
       <tfoot id="tfoot"></tfoot>
     </table>
   </div>
@@ -122,7 +122,7 @@ async function searchData() {
 
 function render(totalAmt) {
   if (!ITEMS.length) {
-    F("tbody").innerHTML = '<tr><td colspan="18" class="muted">Không có phiếu thu nào trong điều kiện tìm kiếm.</td></tr>';
+    F("tbody").innerHTML = '<tr><td colspan="20" class="muted">Không có phiếu thu nào trong điều kiện tìm kiếm.</td></tr>';
     F("tfoot").innerHTML = "";
     return;
   }
@@ -130,6 +130,7 @@ function render(totalAmt) {
     <td class="num">${esc(x.index)}</td>
     <td>${esc(x.dealerCode)}</td>
     <td>${esc(x.paymentTypeText)}</td>
+    <td class="num">${esc(x.paymentId)}</td>
     <td><b>${esc(x.paymentNo)}</b></td>
     <td>${esc(x.payDate || "")}</td>
     <td class="num"><b>${esc(fmtNum(x.paymentAmount))}</b></td>
@@ -141,22 +142,23 @@ function render(totalAmt) {
     <td>${esc(x.insNo)}</td>
     <td>${esc(x.insVieName)}</td>
     <td>${esc(x.insPhone)}</td>
+    <td>${esc(x.supplierId)}</td>
     <td>${esc(x.supplierCode)}</td>
     <td>${esc(x.supplierName)}</td>
     <td>${esc(x.sppPhone)}</td>
     <td>${esc(x.note)}</td>
   </tr>`).join("");
   F("tfoot").innerHTML = `<tr>
-    <td colspan="5">Tổng cộng</td>
+    <td colspan="6">Tổng cộng</td>
     <td class="num">${esc(fmtNum(totalAmt))}</td>
-    <td colspan="12"></td>
+    <td colspan="13"></td>
   </tr>`;
 }
 
 function exportCsv() {
   if (!ITEMS.length) { setMsg("Không có dữ liệu để xuất!", true); return; }
-  const cols = ["index","dealerCode","paymentTypeText","paymentNo","payDate","paymentAmount","payPersonName","payPersonIdCar","cusId","cusName","cusPhone","insNo","insVieName","insPhone","supplierCode","supplierName","sppPhone","note"];
-  const headers = ["STT","Đại lý","Loại thu","Số phiếu thu","Ngày thu","Số tiền thu","Người nộp","CMND/CCCD","Mã KH","Tên KH","ĐT KH","Số BH","Hãng BH","ĐT BH","Mã NCC","Tên NCC","ĐT NCC","Ghi chú"];
+  const cols = ["index","dealerCode","paymentTypeText","paymentId","paymentNo","payDate","paymentAmount","payPersonName","payPersonIdCar","cusId","cusName","cusPhone","insNo","insVieName","insPhone","supplierId","supplierCode","supplierName","sppPhone","note"];
+  const headers = ["STT","Đại lý","Loại thu","PAYMENTID","Số phiếu thu","Ngày thu","Số tiền thu","Người nộp","CMND/CCCD","Mã KH","Tên KH","ĐT KH","Số BH","Hãng BH","ĐT BH","SUPPLIERID","Mã NCC","Tên NCC","ĐT NCC","Ghi chú"];
   const lines = [headers.join(",")].concat(ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
   const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
   const a = document.createElement("a");

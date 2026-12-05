@@ -54,10 +54,10 @@
         <tr>
           <th class="num">STT</th><th>Mã KH</th><th>Tên khách hàng</th><th>Địa chỉ</th><th>Điện thoại</th>
           <th>CarID</th><th>Biển số</th><th>Model</th><th>Số VIN</th><th>Số R/O</th>
-          <th>Ngày vào xưởng</th><th>Nội dung bảo dưỡng/sửa chữa</th><th>Ngày hoàn thành</th>
+          <th>Ngày vào xưởng</th><th>Nội dung bảo dưỡng/sửa chữa</th><th>Ngày hoàn thành</th><th>Ghi chú</th>
         </tr>
       </thead>
-      <tbody id="tbody"><tr><td colspan="13" class="muted">Chọn đại lý và nhấn "Tìm kiếm".</td></tr></tbody>
+      <tbody id="tbody"><tr><td colspan="14" class="muted">Chọn đại lý và nhấn "Tìm kiếm".</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -121,7 +121,7 @@ async function searchData() {
 
 function render() {
   if (!ITEMS.length) {
-    F("tbody").innerHTML = '<tr><td colspan="13" class="muted">Không có dữ liệu phù hợp.</td></tr>';
+    F("tbody").innerHTML = '<tr><td colspan="14" class="muted">Không có dữ liệu phù hợp.</td></tr>';
     return;
   }
   F("tbody").innerHTML = ITEMS.map(x => `<tr>
@@ -138,13 +138,14 @@ function render() {
     <td>${esc(x.checkInDate || "")}</td>
     <td>${esc(x.cusRequest)}</td>
     <td>${esc(x.finishedDate || "")}</td>
+    <td>${esc(x.ghiChu || "")}</td>
   </tr>`).join("");
 }
 
 function exportCsv() {
   if (!ITEMS.length) { setMsg("Không có dữ liệu để xuất!", true); return; }
-  const cols = ["index","cusId","cusName","address","phone","plateNo","roNo","tradeMarkNameModel","frameNo","checkInDate","cusRequest"];
-  const headers = ["STT","Mã KH","Tên Khách hàng","Địa chỉ liên hệ","Điện thoại","Biển số","Số R/O","Model","Số Vin","Ngày sửa chữa xe","Nội dung bảo dưỡng/ sửa chữa"];
+  const cols = ["index","cusId","cusName","address","phone","plateNo","roNo","tradeMarkNameModel","frameNo","checkInDate","cusRequest","finishedDate","ghiChu"];
+  const headers = ["STT","Mã KH","Tên Khách hàng","Địa chỉ liên hệ","Điện thoại","Biển số","Số R/O","Model","Số Vin","Ngày sửa chữa xe","Nội dung bảo dưỡng/ sửa chữa","Ngày hoàn thành","Ghi chú"];
   const lines = [headers.join(",")].concat(ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
   const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
   const a = document.createElement("a");

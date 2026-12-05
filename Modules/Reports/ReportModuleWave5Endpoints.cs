@@ -46,7 +46,7 @@ public static class ReportModuleWave5Endpoints
         {
             return Results.Json(new
             {
-                error = $"{errNamespace}.CommonNoAbilityForUser",
+                error = $"{errNamespace}.CommonAppData_MstDealerCannotAccess",
                 message = $"Tài khoản đại lý {effUserDealer} không được phép tra cứu dữ liệu của đại lý {requestedDealer}!"
             }, statusCode: 403);
         }
@@ -326,7 +326,7 @@ public static class ReportModuleWave5Endpoints
 
                     var vKey = Clean(ga.VIN) ?? Clean(sdm.RefOrdNo);
                     if (vKey is null) continue;
-                    if (fVin is not null && !string.Equals(vKey, fVin, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (fVin is not null && !vKey.Contains(fVin, StringComparison.OrdinalIgnoreCase)) continue;
 
                     if (!carByVin.TryGetValue(vKey.ToUpperInvariant(), out var cv)) continue;
                     modelMap.TryGetValue(cv.ModelCode ?? "", out var mc);
@@ -522,20 +522,19 @@ public static class ReportModuleWave5Endpoints
                 foreach (var v in vinList)
                 {
                     var vKey = v.Trim().ToUpperInvariant();
-                    if (fVin is not null && !string.Equals(vKey, fVin.ToUpperInvariant(), StringComparison.OrdinalIgnoreCase)) continue;
+                    if (fVin is not null && !vKey.Contains(fVin, StringComparison.OrdinalIgnoreCase)) continue;
 
                     var gpsVinKey = $"{sdm.GPSDvNo.Trim().ToUpperInvariant()}|{vKey}";
                     if (!stogpsByGpsVin.ContainsKey(gpsVinKey)) continue;
                     if (!carByVin.TryGetValue(vKey, out var cv)) continue;
 
-                    // Đối chiếu DeliveryOrderDetail ConfirmStatus IN ('A','F')
+                    // Đối chiếu DeliveryOrderDetail ConfirmStatus IN ('A','F') — INNER JOIN bắt buộc (BizHTC.ZTempGPS.cs:9090-9093)
                     var refOrder = Clean(sdm.RefOrdNo) ?? Clean(sdm.DeliveryOrderNo);
-                    if (refOrder is not null && doByNo.TryGetValue(refOrder, out var doHdr))
-                    {
-                        var carIdKey = (cv.CarId ?? vKey).Trim().ToUpperInvariant();
-                        if (!doCarSet.Contains($"{doHdr.Id}|{carIdKey}") && !doCarVinSet.Contains($"{doHdr.Id}|{vKey}"))
-                            continue;
-                    }
+                    if (refOrder is null || !doByNo.TryGetValue(refOrder, out var doHdr))
+                        continue;
+                    var carIdKey = (cv.CarId ?? vKey).Trim().ToUpperInvariant();
+                    if (!doCarSet.Contains($"{doHdr.Id}|{carIdKey}") && !doCarVinSet.Contains($"{doHdr.Id}|{vKey}"))
+                        continue;
 
                     // Dealer bán lẻ (Dls_DealDetail -> DLS_Deal FlagInitDeal='0' -> Mst_Dealer) hoặc sdm.DealerCode
                     string dealDealerCode = sdm.DealerCode;
@@ -716,19 +715,19 @@ public static class ReportModuleWave5Endpoints
                     depositPaidByCar[cid] = depositPaidByCar.GetValueOrDefault(cid) + amt;
             }
 
-            // Các xe có yêu cầu đóng thùng chưa hoàn thành (CBReqDtlStatus != 'R','C' và != 'Y')
+            // Các xe có yêu cầu đóng thùng chưa hoàn thành (CBReqDtlStatus in ('P','A') khi chưa xác nhận đóng thùng TypeCB == 'Y')
             var blockedCbVins = stoCbDtls
-                .Where(c => c.CBReqDtlStatus is not ("R" or "C" or "Y") && !string.IsNullOrWhiteSpace(c.VIN))
+                .Where(c => c.CBReqDtlStatus is "P" or "A" && !string.IsNullOrWhiteSpace(c.VIN))
                 .Select(c => c.VIN.Trim().ToUpperInvariant())
                 .Concat(cbDtls
-                    .Where(c => c.CBReqDtlStatus is not ("R" or "C" or "Y") && !string.IsNullOrWhiteSpace(c.VIN))
+                    .Where(c => c.CBReqDtlStatus is "P" or "A" && !string.IsNullOrWhiteSpace(c.VIN))
                     .Select(c => c.VIN.Trim().ToUpperInvariant()))
                 .ToHashSet();
 
-            // Các xe đang ĐCNB dở dang (Sto_StorageRearrangeDetail RearrangeDtlStatus NOT IN ('R','C'))
+            // Các xe đang ĐCNB dở dang (Sto_StorageRearrangeDetail RearrangeDtlStatus NOT IN ('R','C') && RearrangeEndDate is null)
             var hdrById = rearrangeHdrs.ToDictionary(h => h.Id);
             var activeDcnbByVin = rearrangeDtls
-                .Where(d => d.RearrangeDtlStatus is not ("R" or "C") && !string.IsNullOrWhiteSpace(d.VIN))
+                .Where(d => d.RearrangeDtlStatus is not ("R" or "C") && !d.RearrangeEndDate.HasValue && !string.IsNullOrWhiteSpace(d.VIN))
                 .GroupBy(d => d.VIN.Trim().ToUpperInvariant())
                 .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Id).First());
 
@@ -774,7 +773,7 @@ public static class ReportModuleWave5Endpoints
                 if (string.IsNullOrWhiteSpace(cc.DealerCode) || !activeDealerSet.Contains(cc.DealerCode.Trim().ToUpperInvariant())) continue;
                 if (cc.FlagActive != "1") continue;
                 if (activeDoVins.Contains(vUp)) continue;
-                if (blockedCbVins.Contains(vUp)) continue;
+                if (blockedCbVins.Contains(vUp) && !string.Equals(Clean(cc.TypeCB), "Y", StringComparison.OrdinalIgnoreCase)) continue;
 
                 // Bắt buộc phải đang có lệnh ĐCNB dở dang (g.CarId is null trên #tbl_Car_Car_Filter_LDC)
                 if (!activeDcnbByVin.TryGetValue(vUp, out var dcnbDtl)) continue;
@@ -1439,7 +1438,7 @@ public static class ReportModuleWave5Endpoints
                 var iNo = Clean(d.InsNo);
                 if (iNo is null) continue;
                 var dDealer = ResolveInsDebitDealer(d);
-                if (effDealer is not null && dDealer is not null && !string.Equals(dDealer, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
+                if (effDealer is not null && !string.Equals(dDealer, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
 
                 var dt = d.DebitDate ?? d.CreatedAt;
                 if (dt < dtFrom)
@@ -1460,7 +1459,7 @@ public static class ReportModuleWave5Endpoints
                 var iNo = Clean(deb.InsNo);
                 if (iNo is null) continue;
                 var pDealer = Clean(p.DealerCode) ?? ResolveInsDebitDealer(deb);
-                if (effDealer is not null && pDealer is not null && !string.Equals(pDealer, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
+                if (effDealer is not null && !string.Equals(pDealer, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
 
                 var dt = p.PayDate ?? p.CreatedAt;
                 if (dt < dtFrom)
@@ -1611,7 +1610,7 @@ public static class ReportModuleWave5Endpoints
                 var iNo = Clean(d.InsNo);
                 if (iNo is null || (d.DebitDate ?? d.CreatedAt) > dtTo) continue;
                 var dd = ResolveInsDebitDealer(d);
-                if (effDealer is not null && dd is not null && !string.Equals(dd, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
+                if (effDealer is not null && !string.Equals(dd, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
                 insDebSum[iNo] = insDebSum.GetValueOrDefault(iNo) + d.DebitAmount;
             }
             foreach (var p in insPays)
@@ -1620,7 +1619,7 @@ public static class ReportModuleWave5Endpoints
                 var iNo = Clean(deb.InsNo);
                 if (iNo is null) continue;
                 var pd = Clean(p.DealerCode) ?? ResolveInsDebitDealer(deb);
-                if (effDealer is not null && pd is not null && !string.Equals(pd, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
+                if (effDealer is not null && !string.Equals(pd, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
                 insPaySum[iNo] = insPaySum.GetValueOrDefault(iNo) + p.PaymentAmount;
             }
             foreach (var d in cusDebits.Where(x => x.DebitType == "2"))

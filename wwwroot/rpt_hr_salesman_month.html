@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo biến động nhân sự theo tháng</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  tfoot td{font-weight:700;background:var(--bg-soft);border-top:2px solid var(--line)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo biến động nhân sự theo tháng <span class="muted">(port 1:1 FrmReportHRSalesManOfMonth.cs — HR_SalesManOfMonth / HR_SalesManOfMonthDtl)</span></h1>
+<p class="muted">Nguồn LIVE: ReportService.Rpt_HRSalesMan_TypeDealer_New20230306 / _TypeArea_New20230306 → TERP.BizHTC/BizHTC.zzzzCode.cs:14509,15921.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện lọc (tối đa 12 tháng)</h3>
+  <div class="row">
+    <div><label>Tùy chọn (lueReportType)</label><select id="reportType"><option value="DEALER" selected>Theo Đại lý</option><option value="AREA">Theo Khu vực</option></select></div>
+    <div id="boxDealer"><label>Đại lý (lueDealer)</label><select id="dealerCode" style="min-width:200px"><option value="">All</option></select></div>
+    <div id="boxArea" style="display:none"><label>Khu vực (lueArea *)</label><select id="areaCode" style="min-width:180px"><option value="">-- Chọn khu vực --</option></select></div>
+    <div><label>Loại nhân viên (lueSMType)</label><select id="smType" style="min-width:170px"><option value="">All</option></select></div>
+    <div><label>Từ tháng (dMonthFrom *)</label><input id="hrMonthFrom" type="month"></div>
+    <div><label>Đến tháng (dMonthTo *)</label><input id="hrMonthTo" type="month"></div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Biến động nhân sự làm việc &amp; nghỉ việc theo tháng</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Loại BC</th><th>Mã ĐL / KV</th><th>Tên ĐL / KV</th>
+          <th>Loại NV</th><th>Tháng</th><th class="num">SL làm việc</th><th class="num">SL nghỉ việc</th><th class="num">Tỉ lệ nghỉ (%)</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="9" class="muted">Chọn khoảng tháng và nhấn "Tìm kiếm".</td></tr></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+async function loadLookups() {
+  const now = new Date();
+  const prev = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+  F("hrMonthFrom").value = `${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,"0")}`;
+  F("hrMonthTo").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+  await getToken();
+  const r = await fetch("/api/mod/reports/hr-salesman-month/lookups", {headers: H()});
+  if (!r.ok) return;
+  const d = await r.json();
+  F("dealerCode").innerHTML = '<option value="">All</option>' + (d.dealers || []).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} — ${esc(x.dealerName)}</option>`).join("");
+  F("areaCode").innerHTML = '<option value="">-- Chọn khu vực --</option>' + (d.areas || []).map(a => `<option value="${esc(a.areaCode)}">${esc(a.areaCode)} — ${esc(a.areaName)}</option>`).join("");
+  F("smType").innerHTML = '<option value="">All</option>' + (d.smTypes || []).map(s => `<option value="${esc(s.smType)}">${esc(s.smType)} — ${esc(s.smTypeName)}</option>`).join("");
+  if (d.lockedDealerCode) { F("dealerCode").value = d.lockedDealerCode; F("dealerCode").disabled = true; }
+}
+
+function toggleMode() {
+  const isArea = F("reportType").value === "AREA";
+  F("boxDealer").style.display = isArea ? "none" : "block";
+  F("boxArea").style.display = isArea ? "block" : "none";
+}
+
+async function searchData() {
+  await getToken();
+  const qs = new URLSearchParams();
+  qs.set("reportType", F("reportType").value);
+  if (F("reportType").value === "DEALER" && F("dealerCode").value) qs.set("dealerCode", F("dealerCode").value);
+  if (F("reportType").value === "AREA" && F("areaCode").value) qs.set("areaCode", F("areaCode").value);
+  if (F("smType").value) qs.set("smType", F("smType").value);
+  if (F("hrMonthFrom").value) qs.set("hrMonthFrom", F("hrMonthFrom").value);
+  if (F("hrMonthTo").value) qs.set("hrMonthTo", F("hrMonthTo").value);
+
+  const r = await fetch("/api/mod/reports/hr-salesman-month?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  render();
+  setMsg(`Tìm thấy ${ITEMS.length} dòng (${d.sourceMethod || ""}).`, false);
+}
+
+function render() {
+  if (!ITEMS.length) {
+    F("tbody").innerHTML = '<tr><td colspan="9" class="muted">Không có dữ liệu phù hợp.</td></tr>';
+    F("tfoot").innerHTML = "";
+    return;
+  }
+  let sumW = 0, sumNW = 0;
+  F("tbody").innerHTML = ITEMS.map(x => {
+    sumW += Number(x.totalQtySMWorking || 0);
+    sumNW += Number(x.totalQtySMNoWorking || 0);
+    return `<tr>
+      <td class="num">${esc(x.index)}</td><td>${esc(x.reportType)}</td><td><b>${esc(x.code)}</b></td>
+      <td>${esc(x.name)}</td><td>${esc(x.smType)}</td><td>${esc(x.hrMonth)}</td>
+      <td class="num">${esc(x.totalQtySMWorking)}</td><td class="num">${esc(x.totalQtySMNoWorking)}</td>
+      <td class="num">${esc(Number(x.ratio || 0).toFixed(2))}%</td>
+    </tr>`;
+  }).join("");
+  const avgRatio = sumW > 0 ? (sumNW * 100 / sumW).toFixed(2) : "0.00";
+  F("tfoot").innerHTML = `<tr><td colspan="6">Tổng cộng</td><td class="num">${esc(sumW)}</td><td class="num">${esc(sumNW)}</td><td class="num">${esc(avgRatio)}%</td></tr>`;
+}
+
+function exportCsv() {
+  if (!ITEMS.length) { setMsg("Không có dữ liệu để xuất!", true); return; }
+  const cols = ["index","reportType","code","name","smType","hrMonth","totalQtySMWorking","totalQtySMNoWorking","ratio"];
+  const headers = ["STT","Loại BC","Mã ĐL/KV","Tên ĐL/KV","Loại NV","Tháng","SL làm việc","SL nghỉ việc","Tỉ lệ nghỉ (%)"];
+  const lines = [headers.join(",")].concat(ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "HRSalesManOfMonth.csv"; a.click();
+}
+
+F("reportType").addEventListener("change", toggleMode);
+F("btnSearch").addEventListener("click", searchData);
+F("btnExport").addEventListener("click", exportCsv);
+loadLookups();
+</script>
+</body>
+</html>

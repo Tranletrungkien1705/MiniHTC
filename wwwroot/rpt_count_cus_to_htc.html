@@ -49,16 +49,16 @@
 </div>
 
 <div class="card">
-  <h3 style="margin-top:0">Chi tiết khách hàng gửi HTC (13 cột)</h3>
+  <h3 style="margin-top:0">Chi tiết khách hàng gửi HTC (14 cột)</h3>
   <div class="wrap">
     <table>
       <thead>
         <tr>
           <th class="num">STT</th><th>Đại lý</th><th>Mã KH</th><th>Tên khách hàng</th><th>Địa chỉ</th><th>Điện thoại</th>
-          <th>CarID</th><th>Biển số</th><th>Model</th><th>Số VIN</th><th>Số R/O</th><th>Ngày vào xưởng</th><th>Yêu cầu KH</th>
+          <th>CarID</th><th>Biển số</th><th>Model</th><th>Số VIN</th><th>Số R/O</th><th>Ngày vào xưởng</th><th>Yêu cầu KH</th><th>Ghi chú</th>
         </tr>
       </thead>
-      <tbody id="tbody"><tr><td colspan="13" class="muted">Nhấn "Tìm kiếm" để tra cứu.</td></tr></tbody>
+      <tbody id="tbody"><tr><td colspan="14" class="muted">Nhấn "Tìm kiếm" để tra cứu.</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -111,7 +111,7 @@ async function searchData() {
 
 function render() {
   if (!ITEMS.length) {
-    F("tbody").innerHTML = '<tr><td colspan="13" class="muted">Không có dữ liệu phù hợp.</td></tr>';
+    F("tbody").innerHTML = '<tr><td colspan="14" class="muted">Không có dữ liệu phù hợp.</td></tr>';
     return;
   }
   F("tbody").innerHTML = ITEMS.map(x => `<tr>
@@ -128,13 +128,14 @@ function render() {
     <td><b>${esc(x.roNo)}</b></td>
     <td>${esc(x.checkInDate || "")}</td>
     <td>${esc(x.cusRequest)}</td>
+    <td>${esc(x.ghiChu || "")}</td>
   </tr>`).join("");
 }
 
 function exportCsv() {
   if (!ITEMS.length) { setMsg("Không có dữ liệu để xuất!", true); return; }
-  const cols = ["index","dealerCode","cusId","cusName","address","phone","carId","plateNo","tradeMarkNameModel","frameNo","roNo","checkInDate","cusRequest"];
-  const headers = ["STT","Đại lý","Mã KH","Tên khách hàng","Địa chỉ","Điện thoại","CarID","Biển số","Model","Số VIN","Số R/O","Ngày vào xưởng","Yêu cầu KH"];
+  const cols = ["index","dealerCode","cusId","cusName","address","phone","carId","plateNo","tradeMarkNameModel","frameNo","roNo","checkInDate","cusRequest","ghiChu"];
+  const headers = ["STT","Đại lý","Mã KH","Tên khách hàng","Địa chỉ","Điện thoại","CarID","Biển số","Model","Số VIN","Số R/O","Ngày vào xưởng","Yêu cầu KH","Ghi chú"];
   const lines = [headers.join(",")].concat(ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
   const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
   const a = document.createElement("a");
