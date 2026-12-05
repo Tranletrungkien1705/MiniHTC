@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tra cứu lịch sử gửi Email CSKH</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1260px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:3px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .num{text-align:right} .ok{color:#16a34a;font-weight:600} .err{color:#dc2626;font-weight:600}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Tra cứu lô &amp; chi tiết gửi Email CSKH <span class="muted">(port 1:1 FrmEmail_Search.cs — Temp_Email_Get / _Detail)</span></h1>
+<p class="muted">Tra cứu các lô gửi Email tự động/thủ công, thống kê số lượng đã gửi / chưa gửi / lỗi và xem danh sách người nhận + nội dung thư.</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Từ ngày</label><input type="date" id="qFrom"></div>
+    <div><label>Đến ngày</label><input type="date" id="qTo"></div>
+    <div><label>Loại email</label><select id="qType"><option value="">Tất cả</option><option value="1">1 - Chiến dịch</option><option value="2">2 - Nhắc bảo dưỡng</option><option value="3">3 - Mừng sinh nhật</option><option value="4">4 - Hẹn KH</option><option value="5">5 - Khuyến mại</option><option value="6">6 - Sửa xong</option><option value="7">7 - Khác</option></select></div>
+    <div><label>Số lô (BatchNo)</label><input id="qBatch" placeholder="EML-W4-001"></div>
+    <div><label>Đại lý</label><input id="qDealer"></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button id="btnCsv">Xuất CSV</button>
+    <span class="muted">Đã gửi: <b id="kSent" class="ok">0</b> · Chưa gửi: <b id="kPend">0</b> · Lỗi: <b id="kErr" class="err">0</b></span>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <b>Danh sách lô Email (<span id="tot">0</span>)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Số lô</th><th>Đại lý</th><th>Loại email</th><th>Kiểu gửi</th><th>Người gửi</th><th>Ngày tạo</th><th>Ngày gửi</th><th class="num">SL KH</th><th class="num">Đã gửi</th><th class="num">Chưa gửi</th><th class="num">Lỗi</th><th>Chi tiết</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="13" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<div class="card" id="detailBox" style="display:none">
+  <b>Chi tiết lô <span id="dBatch"></span> — <span id="dType"></span></b>
+  <p style="margin:6px 0"><b>Tiêu đề:</b> <span id="dSubject"></span> | <b>Đính kèm:</b> <span id="dAttach"></span></p>
+  <p style="margin:6px 0" class="muted"><b>Nội dung:</b> <span id="dBody"></span></p>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Mã KH</th><th>Khách hàng</th><th>Email</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
+      <tbody id="dRows"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null, LAST_EMAILS = []; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; }
+
+async function loadList() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qFrom").value) p.set("fromDate", F("qFrom").value);
+  if (F("qTo").value) p.set("toDate", F("qTo").value);
+  if (F("qType").value) p.set("typeEmail", F("qType").value);
+  if (F("qBatch").value.trim()) p.set("batchNo", F("qBatch").value.trim());
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+
+  const r = await fetch("/api/war/email-search/list?" + p.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("msg").textContent = "";
+  F("kSent").textContent = d.totalSent || 0;
+  F("kPend").textContent = d.totalPending || 0;
+  F("kErr").textContent = d.totalError || 0;
+  const items = d.items || [];
+  LAST_EMAILS = items;
+  F("tot").textContent = items.length;
+  F("rows").innerHTML = items.map((x, i) => `<tr>
+    <td>${i + 1}</td><td><b>${esc(x.batchNo)}</b></td><td>${esc(x.dealerCode)}</td>
+    <td>${esc(x.typeEmailName)}</td><td>${esc(x.sendType)}</td><td>${esc(x.userName)}</td><td>${esc(x.createdDate)}</td><td>${esc(x.sendDate)}</td>
+    <td class="num">${x.slKhachGui}</td><td class="num ok">${x.slDaGui}</td><td class="num">${x.slChuaGui}</td><td class="num err">${x.slLoi}</td>
+    <td><button class="sm view-batch" data-id="${esc(x.batchId)}">Xem</button></td>
+  </tr>`).join("") || '<tr><td colspan="13" class="muted">Không có lô email.</td></tr>';
+}
+
+async function loadDetail(batchId) {
+  await getToken();
+  const r = await fetch("/api/war/email-search/" + encodeURIComponent(batchId), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("detailBox").style.display = "block";
+  F("dBatch").textContent = d.batchNo;
+  F("dType").textContent = d.typeEmail;
+  F("dSubject").textContent = d.subject || "";
+  F("dAttach").textContent = d.attachmentName || "(Không có)";
+  F("dBody").textContent = d.body || "";
+  F("dRows").innerHTML = (d.recipients || []).map((x, i) => `<tr>
+    <td>${i + 1}</td><td>${esc(x.cusID)}</td><td>${esc(x.cusName)}</td><td>${esc(x.cusEmail)}</td>
+    <td class="${x.status === "1" ? "ok" : "err"}">${esc(x.statusText)}</td><td>${esc(x.remark)}</td>
+  </tr>`).join("") || '<tr><td colspan="6" class="muted">Không có người nhận.</td></tr>';
+}
+
+F("rows").addEventListener("click", e => {
+  const b = e.target.closest(".view-batch");
+  if (b) loadDetail(b.dataset.id);
+});
+F("btnSearch").addEventListener("click", loadList);
+F("btnCsv").addEventListener("click", () => {
+  if (!LAST_EMAILS.length) return;
+  const cols = ["batchNo","dealerCode","typeEmailName","sendType","userName","createdDate","sendDate","slKhachGui","slDaGui","slChuaGui","slLoi"];
+  const lines = [cols.join(","), ...LAST_EMAILS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(","))];
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" })); a.download = "email_search.csv"; a.click();
+});
+loadList();
+</script>
+</body>
+</html>

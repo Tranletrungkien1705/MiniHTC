@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Cấu hình SMTP Email đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  input[type=checkbox]{width:auto}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:3px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .ok{color:#16a34a;font-weight:600} .err{color:#dc2626;font-weight:600} #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Cấu hình SMTP máy chủ gửi Email <span class="muted">(port 1:1 FrmEmail_ConfigCreate.cs — Email_Config)</span></h1>
+<p class="muted">Thiết lập máy chủ gửi Email đại lý; mật khẩu luôn được che trên giao diện và bảo vệ khi cập nhật từng phần.</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Mã cấu hình (IdConfig)</label><input id="fIdConfig" placeholder="(Tự sinh hoặc nhập)"></div>
+    <div><label>Mã đại lý</label><input id="fDealer" placeholder="VN001"></div>
+    <div><label>Địa chỉ Mail Server *</label><input id="fAddr" placeholder="smtp.domain.vn"></div>
+    <div><label>Port *</label><input id="fPort" type="number" value="587"></div>
+    <div><label>TimeOut (ms) *</label><input id="fTimeOut" type="number" value="30000"></div>
+    <div><label>User *</label><input id="fUser" placeholder="cskh@domain.vn"></div>
+    <div><label>Mật khẩu (bỏ trống khi sửa để giữ nguyên)</label><input id="fPass" type="password" placeholder="********"></div>
+    <div style="display:flex;align-items:end;gap:6px;padding-bottom:6px"><input id="fSsl" type="checkbox" checked><label for="fSsl" style="margin:0;opacity:1">Enable SSL</label></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnSave">Tạo mới cấu hình</button>
+    <button id="btnReset">Làm mới</button>
+    <input id="qDealer" style="width:160px" placeholder="Lọc mã đại lý...">
+    <button id="btnSearch">Tải danh sách</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <b>Danh sách cấu hình Email (<span id="tot">0</span>)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>IdConfig</th><th>Đại lý</th><th>Mail Server</th><th>Port</th><th>TimeOut</th><th>User</th><th>Mật khẩu</th><th>SSL</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null, EDIT_ID = null; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H(json) { const h = { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; if (json) h["Content-Type"] = "application/json"; return h; }
+
+function resetForm() {
+  EDIT_ID = null;
+  F("fIdConfig").value = ""; F("fIdConfig").disabled = false;
+  F("fDealer").value = ""; F("fAddr").value = ""; F("fPort").value = "587";
+  F("fTimeOut").value = "30000"; F("fUser").value = ""; F("fPass").value = "";
+  F("fSsl").checked = true; F("btnSave").textContent = "Tạo mới cấu hình";
+}
+
+async function loadList() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+  const r = await fetch("/api/war/email-config/list?" + p.toString(), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  const items = d.items || [];
+  F("tot").textContent = items.length;
+  F("rows").innerHTML = items.map((x, i) => `<tr>
+    <td>${i + 1}</td><td><b>${esc(x.idConfig)}</b></td><td>${esc(x.dealerCode)}</td>
+    <td>${esc(x.mailServerAddress)}</td><td>${esc(x.port)}</td><td>${esc(x.timeOut)}</td>
+    <td>${esc(x.mailServerUser)}</td><td>${esc(x.mailServerPasswordMasked)}</td><td>${x.enableSSL ? "True" : "False"}</td>
+    <td>
+      <button class="sm edit-cfg" data-id="${esc(x.idConfig)}">Sửa</button>
+      <button class="sm del-cfg" data-id="${esc(x.idConfig)}">Xóa</button>
+    </td>
+  </tr>`).join("") || '<tr><td colspan="10" class="muted">Chưa có cấu hình Email.</td></tr>';
+}
+
+F("btnSave").addEventListener("click", async () => {
+  await getToken();
+  const body = {
+    idConfig: F("fIdConfig").value.trim() || null,
+    dealerCode: F("fDealer").value.trim(),
+    mailServerAddress: F("fAddr").value.trim(),
+    port: F("fPort").value.trim(),
+    timeOut: F("fTimeOut").value.trim(),
+    mailServerUser: F("fUser").value.trim(),
+    mailServerPassword: F("fPass").value.trim() || null,
+    enableSSL: F("fSsl").checked
+  };
+  const url = EDIT_ID ? "/api/war/email-config/" + encodeURIComponent(EDIT_ID) : "/api/war/email-config";
+  const r = await fetch(url, { method: EDIT_ID ? "PUT" : "POST", headers: H(true), body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("msg").className = "ok"; F("msg").textContent = (EDIT_ID ? "Đã cập nhật " : "Đã tạo ") + d.idConfig;
+  resetForm();
+  await loadList();
+});
+
+F("rows").addEventListener("click", async e => {
+  const eb = e.target.closest(".edit-cfg");
+  if (eb) {
+    await getToken();
+    const r = await fetch("/api/war/email-config/" + encodeURIComponent(eb.dataset.id), { headers: H(false) });
+    const d = await r.json();
+    if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+    EDIT_ID = d.idConfig;
+    F("fIdConfig").value = d.idConfig; F("fIdConfig").disabled = true;
+    F("fDealer").value = d.dealerCode || ""; F("fAddr").value = d.mailServerAddress || "";
+    F("fPort").value = d.port || ""; F("fTimeOut").value = d.timeOut || "";
+    F("fUser").value = d.mailServerUser || ""; F("fPass").value = "";
+    F("fSsl").checked = !!d.enableSSL; F("btnSave").textContent = "Lưu cập nhật";
+    return;
+  }
+  const db = e.target.closest(".del-cfg");
+  if (db) {
+    await getToken();
+    const r = await fetch("/api/war/email-config/" + encodeURIComponent(db.dataset.id), { method: "DELETE", headers: H(false) });
+    const d = await r.json();
+    if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+    F("msg").className = "ok"; F("msg").textContent = "Đã xóa cấu hình " + d.deleted;
+    await loadList();
+  }
+});
+
+F("btnReset").addEventListener("click", resetForm);
+F("btnSearch").addEventListener("click", loadList);
+loadList();
+</script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý bản tin kỹ thuật HTC</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .cols2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:820px){.cols2{grid-template-columns:1fr}}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:left}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  tr.sel{background:#2563eb1a} .hit{background:#facc1544}
+  .pill{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--line)} .p-P{color:var(--warn)} .p-F{color:var(--ok)}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Quản lý bản tin kỹ thuật HTC <span class="muted">(port 1:1 FrmBulletinHTCSearch.cs — Btl_Bulletin / Btl_Bulletin_VIN / Btl_BulletinDtl)</span></h1>
+<p class="muted">Tra cứu danh sách bản tin theo khoảng ngày tạo, số bản tin, số VIN. Nhấn 1 dòng bản tin để xem chi tiết VIN và chi tiết công việc/phụ tùng.</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Từ ngày tạo</label><input id="qFrom" type="date"></div>
+    <div><label>Đến ngày tạo</label><input id="qTo" type="date"></div>
+    <div><label>Số bản tin</label><input id="qNo" style="width:150px"></div>
+    <div><label>Số VIN</label><input id="qVin" style="width:180px"></div>
+    <label style="display:flex;align-items:center;gap:6px"><input id="qAll" type="checkbox" style="width:auto"> Hiện bản đã ẩn</label>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button id="btnExport">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <b>Danh sách bản tin (<span id="bCnt">0</span>)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Số bản tin</th><th>Số BT HMC</th><th>Ngày tạo</th><th>Ngày hết hạn</th><th>File đính kèm</th><th>Mô tả</th><th>TT</th><th></th></tr></thead>
+      <tbody id="bRows"><tr><td colspan="9" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<div class="cols2">
+  <div class="card">
+    <b>Chi tiết bản tin (VIN) — <span id="selNo1">—</span></b>
+    <div class="wrap">
+      <table><thead><tr><th>STT</th><th>Số VIN</th><th>Đại lý thực hiện</th><th>Trạng thái</th></tr></thead>
+      <tbody id="vRows"><tr><td colspan="4" class="muted">Chọn 1 bản tin.</td></tr></tbody></table>
+    </div>
+  </div>
+  <div class="card">
+    <b>Chi tiết công việc — <span id="selNo2">—</span></b>
+    <div class="wrap">
+      <table><thead><tr><th>STT</th><th>Mã CV</th><th>Tên công việc</th><th>Mã PT</th><th>Tên phụ tùng</th></tr></thead>
+      <tbody id="dRows"><tr><td colspan="5" class="muted">Chọn 1 bản tin.</td></tr></tbody></table>
+    </div>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const D = s => s ? String(s).slice(0, 10) : "";
+let TOKEN = null; const KEY = "demo-htc";
+let BULLETINS = [], VINS = [], DETAILS = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function hdr() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; }
+
+function renderSub(no) {
+  F("selNo1").textContent = no || "—";
+  F("selNo2").textContent = no || "—";
+  const qv = F("qVin").value.trim().toUpperCase();
+  const vs = VINS.filter(v => v.bulletinNo === no);
+  F("vRows").innerHTML = vs.map((v, i) => `<tr class="${qv && v.vinNo.toUpperCase() === qv ? "hit" : ""}">
+    <td>${i + 1}</td><td><b>${esc(v.vinNo)}</b></td><td>${esc(v.dealerCode)}</td><td><span class="pill p-${esc(v.status)}">${esc(v.status)}</span></td>
+  </tr>`).join("") || '<tr><td colspan="4" class="muted">Không có VIN.</td></tr>';
+
+  const ds = DETAILS.filter(d => d.bulletinNo === no);
+  F("dRows").innerHTML = ds.map((d, i) => `<tr>
+    <td>${i + 1}</td><td><b>${esc(d.serCode)}</b></td><td>${esc(d.serName)}</td><td>${esc(d.partCode)}</td><td>${esc(d.partName)}</td>
+  </tr>`).join("") || '<tr><td colspan="5" class="muted">Không có công việc.</td></tr>';
+}
+
+async function search() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qFrom").value) p.set("createDateFrom", F("qFrom").value);
+  if (F("qTo").value) p.set("createDateTo", F("qTo").value);
+  if (F("qNo").value.trim()) p.set("bulletinNo", F("qNo").value.trim());
+  if (F("qVin").value.trim()) p.set("vin", F("qVin").value.trim());
+  if (F("qAll").checked) p.set("includeInactive", "true");
+  const r = await fetch("/api/war/bulletin-htc/search?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  BULLETINS = d.bulletins || [];
+  VINS = d.vins || [];
+  DETAILS = d.details || [];
+  F("bCnt").textContent = BULLETINS.length;
+  F("msg").textContent = "";
+  F("bRows").innerHTML = BULLETINS.map(b => `<tr class="b-row" data-no="${esc(b.bulletinNo)}">
+    <td>${b.index}</td><td><b>${esc(b.bulletinNo)}</b></td><td>${esc(b.bulletinNoHMC)}</td>
+    <td>${D(b.createDate)}</td><td>${D(b.dateExpired)}</td><td>${esc(b.fileNameAttachment)}</td>
+    <td>${esc(b.remark)}</td><td>${b.flagActive === "1" ? "Bật" : "Ẩn"}</td>
+    <td><a href="/war_bulletin_htc_modify.html?no=${encodeURIComponent(b.bulletinNo)}">Sửa</a></td>
+  </tr>`).join("") || '<tr><td colspan="9" class="muted">Không có bản tin.</td></tr>';
+  if (BULLETINS.length) renderSub(BULLETINS[0].bulletinNo);
+  else renderSub(null);
+}
+
+F("bRows").addEventListener("click", e => {
+  const tr = e.target.closest(".b-row"); if (!tr) return;
+  for (const r of F("bRows").querySelectorAll("tr")) r.classList.remove("sel");
+  tr.classList.add("sel");
+  renderSub(tr.dataset.no);
+});
+F("btnExport").addEventListener("click", () => {
+  if (!BULLETINS.length) return;
+  const cols = ["bulletinNo","bulletinNoHMC","createDate","dateExpired","fileNameAttachment","remark","flagActive"];
+  const lines = [cols.join(",")].concat(BULLETINS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Ban_tin_ky_thuat.csv"; a.click();
+});
+F("btnSearch").addEventListener("click", search);
+search();
+</script>
+</body>
+</html>

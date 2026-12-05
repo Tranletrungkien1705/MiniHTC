@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Danh sách khách hàng CSKH</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1260px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  input[type=checkbox]{width:auto}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .ok{color:#16a34a;font-weight:600} .err{color:#dc2626;font-weight:600}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Danh sách khách hàng &amp; tạo phiếu chăm sóc <span class="muted">(port 1:1 FrmCustomerList.cs — SerCustomerCarGet)</span></h1>
+<p class="muted">Lọc khách hàng theo tên, SĐT, biển số, VIN, model, tháng sinh nhật và đưa hàng loạt vào hàng đợi CSKH.</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Tên / Mã KH</label><input id="qName"></div>
+    <div><label>Di động</label><input id="qMobile"></div>
+    <div><label>Biển số</label><input id="qPlate"></div>
+    <div><label>Số khung (VIN)</label><input id="qFrame"></div>
+    <div><label>Hiệu xe</label><input id="qBrand" placeholder="HYUNDAI"></div>
+    <div><label>Model</label><input id="qModel" placeholder="ACCENT"></div>
+    <div><label>Tháng sinh</label><select id="qDob"><option value="">Tất cả</option><option value="1">Tháng 1</option><option value="2">Tháng 2</option><option value="3">Tháng 3</option><option value="4">Tháng 4</option><option value="5">Tháng 5</option><option value="6">Tháng 6</option><option value="7">Tháng 7</option><option value="8">Tháng 8</option><option value="9">Tháng 9</option><option value="10">Tháng 10</option><option value="11">Tháng 11</option><option value="12">Tháng 12</option></select></div>
+    <div><label>Đại lý</label><input id="qDealer"></div>
+    <div><label>Địa chỉ</label><input id="qAddr"></div>
+    <div><label>CMND/CCCD</label><input id="qIdCard"></div>
+    <div><label>Mã số thuế</label><input id="qTax"></div>
+    <div><label>Trạng thái</label><select id="qActive"><option value="1">Hoạt động</option><option value="0">Ngừng</option><option value="ALL">Tất cả</option></select></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button id="btnPrev">Trang trước</button>
+    <span id="lblPage">1/1</span>
+    <button id="btnNext">Trang sau</button>
+    <button id="btnCsv">Xuất CSV</button>
+    <select id="careType" style="width:auto"><option value="man">Nhắc bảo dưỡng (man)</option><option value="dob">Sinh nhật (dob)</option><option value="24h">CSKH 24h</option><option value="72h">CSKH 72h</option></select>
+    <input id="careNote" placeholder="Ghi chú phiếu CSKH..." style="max-width:220px">
+    <button class="primary" id="btnAddCare">Đưa vào CSKH</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <b>Kết quả (<span id="tot">0</span> khách hàng)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th><input type="checkbox" id="chkAll"></th><th>STT</th><th>Mã KH</th><th>Họ tên</th><th>Giới tính</th><th>Di động</th><th>ĐT bàn</th><th>Email</th><th>Ngày sinh</th><th>Biển số</th><th>Số khung</th><th>Số máy</th><th>Năm SX</th><th>Màu</th><th>MemberCarID</th><th>Dòng xe</th><th>Liên hệ</th><th>SĐT LH</th><th>Đại lý</th><th>Địa chỉ</th><th>Cập nhật</th><th>TT</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="22" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null, CUR_PAGE = 1, PAGE_CNT = 1, ITEMS = []; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H(json) { const h = { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; if (json) h["Content-Type"] = "application/json"; return h; }
+
+async function loadPage(pg) {
+  CUR_PAGE = Math.max(1, pg);
+  await getToken();
+  const p = new URLSearchParams({ page: CUR_PAGE, pageSize: 30 });
+  if (F("qName").value.trim()) p.set("cusName", F("qName").value.trim());
+  if (F("qMobile").value.trim()) p.set("mobile", F("qMobile").value.trim());
+  if (F("qPlate").value.trim()) p.set("plateNo", F("qPlate").value.trim());
+  if (F("qFrame").value.trim()) p.set("frameNo", F("qFrame").value.trim());
+  if (F("qBrand").value.trim()) p.set("tradeMark", F("qBrand").value.trim());
+  if (F("qModel").value.trim()) p.set("modelCode", F("qModel").value.trim());
+  if (F("qDob").value) p.set("dobMonth", F("qDob").value);
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+  if (F("qAddr").value.trim()) p.set("address", F("qAddr").value.trim());
+  if (F("qIdCard").value.trim()) p.set("idCardNo", F("qIdCard").value.trim());
+  if (F("qTax").value.trim()) p.set("taxCode", F("qTax").value.trim());
+  p.set("isActive", F("qActive").value);
+
+  const r = await fetch("/api/war/customer-list/search?" + p.toString(), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  ITEMS = d.items || [];
+  PAGE_CNT = Math.max(1, d.pageCount || 1);
+  F("lblPage").textContent = `${d.page}/${PAGE_CNT}`;
+  F("tot").textContent = d.totalCount || 0;
+  F("chkAll").checked = false;
+  F("rows").innerHTML = ITEMS.map((x, i) => `<tr>
+    <td><input type="checkbox" class="row-chk" data-idx="${i}"></td>
+    <td>${(d.page - 1) * d.pageSize + i + 1}</td>
+    <td><b>${esc(x.cusCode)}</b></td><td>${esc(x.cusName)}</td><td>${x.sex === "1" ? "Nam" : x.sex === "0" ? "Nữ" : esc(x.sex)}</td>
+    <td>${esc(x.mobile)}</td><td>${esc(x.tel)}</td><td>${esc(x.email)}</td><td>${esc(x.dob)}</td>
+    <td>${esc(x.plateNo)}</td><td>${esc(x.frameNo)}</td><td>${esc(x.engineNo)}</td><td>${esc(x.productYear ?? "")}</td>
+    <td>${esc(x.colorCode)}</td><td>${esc(x.memberCarID)}</td><td>${esc(x.modelName)}</td>
+    <td>${esc(x.contName)}</td><td>${esc(x.contMobile)}</td><td>${esc(x.dealerCode)}</td>
+    <td>${esc(x.address)}</td><td>${esc(x.logLUDateTime)}</td><td>${x.flagActive === "1" ? "Hoạt động" : "Ngưng"}</td>
+  </tr>`).join("") || '<tr><td colspan="22" class="muted">Không có khách hàng phù hợp.</td></tr>';
+}
+
+async function addToCare() {
+  await getToken();
+  const customers = [];
+  document.querySelectorAll("#rows .row-chk:checked").forEach(cb => {
+    const x = ITEMS[Number(cb.dataset.idx)];
+    customers.push({
+      cusCode: x.cusCode, carID: x.carId, plateNo: x.plateNo,
+      cusName: x.cusName, mobile: x.mobile, dealerCode: x.dealerCode
+    });
+  });
+  const r = await fetch("/api/war/customer-list/add-to-care", {
+    method: "POST", headers: H(true),
+    body: JSON.stringify({ careType: F("careType").value, note: F("careNote").value.trim() || null, customers })
+  });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("msg").className = "ok";
+  F("msg").textContent = `Đã tạo ${d.added} phiếu CSKH (${d.careType}).`;
+}
+
+F("chkAll").addEventListener("change", () => {
+  const on = F("chkAll").checked;
+  document.querySelectorAll("#rows .row-chk").forEach(cb => { cb.checked = on; });
+});
+F("btnSearch").addEventListener("click", () => loadPage(1));
+F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) loadPage(CUR_PAGE - 1); });
+F("btnNext").addEventListener("click", () => { if (CUR_PAGE < PAGE_CNT) loadPage(CUR_PAGE + 1); });
+F("btnAddCare").addEventListener("click", addToCare);
+F("btnCsv").addEventListener("click", () => {
+  if (!ITEMS.length) return;
+  const cols = ["cusCode","cusName","sex","mobile","tel","email","plateNo","frameNo","engineNo","modelName","dealerCode","address","flagActive"];
+  const lines = [cols.join(","), ...ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(","))];
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" })); a.download = "customer_list.csv"; a.click();
+});
+loadPage(1);
+</script>
+</body>
+</html>

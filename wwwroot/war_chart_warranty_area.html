@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Thống kê bảo hành theo khu vực (nguồn gốc)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:960px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .bar-vis{height:10px;background:var(--accent);border-radius:4px;min-width:2px}
+  tfoot td{font-weight:700;border-top:2px solid var(--line)} #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Thống kê bảo hành theo khu vực / nguồn gốc <span class="muted">(port 1:1 FrmChartWarrantyArea.cs — Ser_ROWarrantyReport / Mst_VINModelOrginal)</span></h1>
+<p class="muted">Tổng hợp tiền phụ tùng, tiền nhân công và tổng tiền báo cáo bảo hành (WarrantyStatus = ACCE) theo nguồn gốc VIN (HMC / HMI / HTMV).</p>
+<div class="bar">
+  <div><label>Tháng *</label><input id="fMonth" type="month"></div>
+  <label style="display:flex;align-items:center;gap:6px"><input id="fWh" type="checkbox" style="width:auto"> Truy vấn lịch sử (WH)</label>
+  <button class="primary" id="btnSearch">Tìm kiếm</button>
+  <button id="btnExport">Xuất CSV</button>
+  <span id="msg"></span>
+</div>
+<table>
+  <thead><tr><th>Nguồn gốc</th><th class="num">Tổng tiền phụ tùng</th><th class="num">Tổng tiền nhân công</th><th class="num">Tổng tiền BC bảo hành</th><th>Biểu đồ</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="5" class="muted">Chọn tháng và nhấn "Tìm kiếm".</td></tr></tbody>
+  <tfoot id="foot"></tfoot>
+</table>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const N0 = n => Math.round(Number(n) || 0).toLocaleString("vi-VN");
+let TOKEN = null; const KEY = "demo-htc";
+let LAST = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function hdr() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; }
+
+async function load() {
+  await getToken();
+  const p = new URLSearchParams({ month: F("fMonth").value, fullHistory: String(F("fWh").checked) });
+  const r = await fetch("/api/war/chart-warranty/area?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  F("msg").textContent = "";
+  LAST = d.rows || [];
+  const max = Math.max(1, ...LAST.map(x => x.totalAmount || 0));
+  F("rows").innerHTML = LAST.map(x => `<tr>
+    <td><b>${esc(x.orginal)}</b></td>
+    <td class="num">${N0(x.totalAmount_Part)}</td>
+    <td class="num">${N0(x.totalAmount_Service)}</td>
+    <td class="num"><b>${N0(x.totalAmount)}</b></td>
+    <td><div class="bar-vis" style="width:${Math.round((x.totalAmount || 0) * 100 / max)}%"></div></td>
+  </tr>`).join("") || '<tr><td colspan="5" class="muted">Không có dữ liệu trong tháng.</td></tr>';
+  F("foot").innerHTML = LAST.length ? `<tr><td>Tổng</td><td class="num">${N0(LAST.reduce((s,x)=>s+x.totalAmount_Part,0))}</td><td class="num">${N0(LAST.reduce((s,x)=>s+x.totalAmount_Service,0))}</td><td class="num">${N0(LAST.reduce((s,x)=>s+x.totalAmount,0))}</td><td></td></tr>` : "";
+}
+
+F("btnExport").addEventListener("click", () => {
+  if (!LAST.length) return;
+  const cols = ["orginal","totalAmount_Part","totalAmount_Service","totalAmount"];
+  const lines = [cols.join(",")].concat(LAST.map(r => cols.map(c => `"${String(r[c] ?? "")}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Bao_cao_Thong_ke_theo_khu_vuc.csv"; a.click();
+});
+F("fMonth").value = new Date().toISOString().slice(0, 7);
+F("btnSearch").addEventListener("click", load);
+</script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý lô &amp; lịch sử gửi SMS CSKH</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1260px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:3px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .num{text-align:right} .ok{color:#16a34a;font-weight:600} .err{color:#dc2626;font-weight:600}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Quản lý lô &amp; lịch sử gửi tin nhắn SMS CSKH <span class="muted">(port 1:1 FrmSMSMng.cs — SMS_Batch_Get / _Cancel)</span></h1>
+<p class="muted">Theo dõi lô SMS, chi phí ước tính / thực tế, hủy lô đang chờ gửi (P) và tạo lô gửi lại cho tin nhắn lỗi/từ chối (R).</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Mã lô (BatchId)</label><input id="qBatch" placeholder="SMS-W4-001"></div>
+    <div><label>Tài khoản SMS</label><input id="qAccount" placeholder="ACC-W5-01"></div>
+    <div><label>Từ ngày</label><input type="date" id="qFrom"></div>
+    <div><label>Đến ngày</label><input type="date" id="qTo"></div>
+    <div><label>Trạng thái</label><select id="qStatus"><option value="">Tất cả</option><option value="P">P - Chờ gửi</option><option value="G">G - Đang gửi</option><option value="F">F - Hoàn thành</option><option value="C">C - Đã hủy</option><option value="R">R - Từ chối/Lỗi</option></select></div>
+    <div><label>Loại lô</label><select id="qType"><option value="">Tất cả</option><option value="CSKH">CSKH</option><option value="QC">Quảng cáo (QC)</option></select></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <span class="muted">Tổng tin: <b id="kMsgs">0</b> · Dự kiến: <b id="kInit">0</b> đ · Thực tế: <b id="kActual">0</b> đ</span>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <b>Danh sách lô SMS (<span id="tot">0</span>)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Mã lô</th><th>Tài khoản</th><th>Loại</th><th>Kiểu gửi</th><th>Trạng thái</th><th>Người gửi</th><th>Ngày hiệu lực</th><th>Ngày tạo</th><th class="num">Tổng</th><th class="num">Xong</th><th class="num">Chờ</th><th class="num">Lỗi/Hủy</th><th class="num">Dự kiến</th><th class="num">Tiền thực</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="16" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<div class="card" id="detailBox" style="display:none">
+  <div class="bar" style="margin-top:0">
+    <b>Chi tiết lô <span id="dBatch"></span> (<span id="dStatus"></span>)</b>
+    <button id="btnResend" class="primary sm">Gửi lại tin lỗi (R)</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Mã gửi</th><th>SĐT</th><th>Khách hàng</th><th>Biển số</th><th>Dòng xe</th><th>Nội dung</th><th>Trạng thái</th><th class="num">Số phần</th><th class="num">Chi phí</th><th>Thử lại</th></tr></thead>
+      <tbody id="dRows"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null, CUR_BATCH = null; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H(json) { const h = { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; if (json) h["Content-Type"] = "application/json"; return h; }
+
+async function loadList() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qBatch").value.trim()) p.set("batchId", F("qBatch").value.trim());
+  if (F("qAccount").value.trim()) p.set("accountCode", F("qAccount").value.trim());
+  if (F("qFrom").value) p.set("fromDate", F("qFrom").value);
+  if (F("qTo").value) p.set("toDate", F("qTo").value);
+  if (F("qStatus").value) p.set("effectStatus", F("qStatus").value);
+  if (F("qType").value) p.set("batchType", F("qType").value);
+
+  const r = await fetch("/api/war/sms-mng/list?" + p.toString(), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("kMsgs").textContent = d.totalMessages || 0;
+  F("kInit").textContent = Number(d.totalCostInit || 0).toLocaleString("vi-VN");
+  F("kActual").textContent = Number(d.totalCostActual || 0).toLocaleString("vi-VN");
+  const items = d.items || [];
+  F("tot").textContent = items.length;
+  F("rows").innerHTML = items.map((x, i) => `<tr>
+    <td>${i + 1}</td><td><b>${esc(x.batchId)}</b></td><td>${esc(x.accountCode)}</td><td>${esc(x.batchType)}</td><td>${esc(x.sendType)}</td>
+    <td>${esc(x.effectStatusName)}</td><td>${esc(x.senderKind)}</td><td>${esc(x.effectDTime)}</td><td>${esc(x.createdDTime)}</td>
+    <td class="num">${x.countAll}</td><td class="num ok">${x.countFinish}</td><td class="num">${x.countProgress}</td><td class="num err">${x.countCancelAndReject}</td>
+    <td class="num">${Number(x.costInit || 0).toLocaleString("vi-VN")}</td>
+    <td class="num">${Number(x.costActual || 0).toLocaleString("vi-VN")}</td>
+    <td>
+      <button class="sm view-sms" data-id="${esc(x.batchId)}">Chi tiết</button>
+      ${x.effectStatus === "P" ? `<button class="sm cancel-sms" data-id="${esc(x.batchId)}" data-acc="${esc(x.accountCode)}">Hủy lô</button>` : ""}
+    </td>
+  </tr>`).join("") || '<tr><td colspan="16" class="muted">Không có lô SMS.</td></tr>';
+}
+
+async function loadDetail(batchId) {
+  await getToken();
+  CUR_BATCH = batchId;
+  const r = await fetch("/api/war/sms-mng/" + encodeURIComponent(batchId), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("detailBox").style.display = "block";
+  F("dBatch").textContent = d.batchId;
+  F("dStatus").textContent = d.effectStatusName;
+  F("dRows").innerHTML = (d.items || []).map((x, i) => `<tr>
+    <td>${i + 1}</td><td>${esc(x.sendId)}</td><td>${esc(x.customerPhoneNo)}</td>
+    <td>${esc(x.cusName)}</td><td>${esc(x.plateNo)}</td><td>${esc(x.tradeModel)}</td>
+    <td>${esc(x.contents)}</td>
+    <td class="${x.sendStatus === "F" ? "ok" : x.sendStatus === "R" ? "err" : ""}">${esc(x.sendStatusName)}</td>
+    <td class="num">${x.msgParts}</td><td class="num">${Number(x.cost || 0).toLocaleString("vi-VN")}</td><td class="num">${x.tryCount}</td>
+  </tr>`).join("") || '<tr><td colspan="11" class="muted">Lô không có tin nhắn.</td></tr>';
+}
+
+F("rows").addEventListener("click", async e => {
+  const vb = e.target.closest(".view-sms");
+  if (vb) { await loadDetail(vb.dataset.id); return; }
+  const cb = e.target.closest(".cancel-sms");
+  if (cb) {
+    await getToken();
+    const acc = F("qAccount").value.trim() || cb.dataset.acc || "";
+    const qs = acc ? "?accountCode=" + encodeURIComponent(acc) : "";
+    const r = await fetch(`/api/war/sms-mng/${encodeURIComponent(cb.dataset.id)}/cancel${qs}`, { method: "POST", headers: H(false) });
+    const d = await r.json();
+    if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+    F("msg").className = "ok"; F("msg").textContent = `Đã hủy lô ${d.batchId} (${d.cancelledSends} tin).`;
+    await loadList();
+  }
+});
+
+F("btnResend").addEventListener("click", async () => {
+  if (!CUR_BATCH) return;
+  await getToken();
+  const r = await fetch(`/api/war/sms-mng/${encodeURIComponent(CUR_BATCH)}/resend-failed`, { method: "POST", headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("msg").className = "ok"; F("msg").textContent = `Đã tạo lô gửi lại ${d.newBatchId} (${d.queued} tin).`;
+  await loadList();
+});
+F("btnSearch").addEventListener("click", loadList);
+loadList();
+</script>
+</body>
+</html>

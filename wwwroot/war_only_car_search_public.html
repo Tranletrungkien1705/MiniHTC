@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tra cứu xe toàn hệ thống</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1260px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .num{text-align:right}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Tra cứu thông tin xe &amp; bảo hành toàn hệ thống <span class="muted">(port 1:1 FrmOnlyCarSearchPublic.cs — SerCustomerCarGetPaging)</span></h1>
+<p class="muted">Tra cứu biển số, số khung, số máy, hiệu xe, model, đại lý quản lý và các mốc bảo hành xe với phân trang server-side.</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Biển số</label><input id="qPlate" placeholder="30K..."></div>
+    <div><label>Số khung (VIN)</label><input id="qFrame" placeholder="RLU..."></div>
+    <div><label>Số máy</label><input id="qEngine"></div>
+    <div><label>Chủ xe</label><input id="qCus"></div>
+    <div><label>Hiệu xe</label><input id="qBrand" placeholder="HYUNDAI"></div>
+    <div><label>Đại lý</label><input id="qDealer" placeholder="VN001"></div>
+    <div><label>Dòng/trang</label><select id="qSize"><option value="20">20</option><option value="30" selected>30</option><option value="50">50</option></select></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button id="btnPrev">Trang trước</button>
+    <span id="lblPage">1/1</span>
+    <button id="btnNext">Trang sau</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <b>Danh sách xe (<span id="tot">0</span> xe)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Biển số</th><th>Số khung (VIN)</th><th>Số máy</th><th>Màu</th><th>Hiệu xe</th><th>Model</th><th>Ngày ĐK BH</th><th>Hết hạn BH</th><th>KH xác nhận BH</th><th class="num">Km hiện tại</th><th>Đại lý</th><th>Chủ xe</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="13" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null, CUR_PAGE = 1, PAGE_CNT = 1; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; }
+
+async function loadPage(pg) {
+  CUR_PAGE = Math.max(1, pg);
+  await getToken();
+  const p = new URLSearchParams({ page: CUR_PAGE, pageSize: F("qSize").value });
+  if (F("qPlate").value.trim()) p.set("plateNo", F("qPlate").value.trim());
+  if (F("qFrame").value.trim()) p.set("frameNo", F("qFrame").value.trim());
+  if (F("qEngine").value.trim()) p.set("engineNo", F("qEngine").value.trim());
+  if (F("qCus").value.trim()) p.set("cusName", F("qCus").value.trim());
+  if (F("qBrand").value.trim()) p.set("tradeMark", F("qBrand").value.trim());
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+  const r = await fetch("/api/war/only-car-public/search?" + p.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  PAGE_CNT = Math.max(1, d.pageCount || 1);
+  F("lblPage").textContent = `${d.page}/${PAGE_CNT}`;
+  F("tot").textContent = d.totalCount || 0;
+  const items = d.items || [];
+  F("rows").innerHTML = items.map((x, i) => `<tr>
+    <td>${(d.page - 1) * d.pageSize + i + 1}</td>
+    <td><b>${esc(x.plateNo)}</b></td><td>${esc(x.frameNo)}</td><td>${esc(x.engineNo)}</td>
+    <td>${esc(x.colorCode)}</td><td>${esc(x.tradeMark)}</td><td>${esc(x.modelName)}</td>
+    <td>${esc(x.warrantyRegistrationDate)}</td><td>${esc(x.warrantyExpiresDate)}</td><td>${esc(x.cusConfirmedWarrantyDate)}</td>
+    <td class="num">${Number(x.currentKm || 0).toLocaleString("vi-VN")}</td>
+    <td>${esc(x.dealerCode)} - ${esc(x.dealerName)}</td><td>${esc(x.cusName)}</td>
+  </tr>`).join("") || '<tr><td colspan="13" class="muted">Không có xe phù hợp.</td></tr>';
+}
+
+F("btnSearch").addEventListener("click", () => loadPage(1));
+F("qSize").addEventListener("change", () => loadPage(1));
+F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) loadPage(CUR_PAGE - 1); });
+F("btnNext").addEventListener("click", () => { if (CUR_PAGE < PAGE_CNT) loadPage(CUR_PAGE + 1); });
+loadPage(1);
+</script>
+</body>
+</html>

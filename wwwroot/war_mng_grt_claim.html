@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý công văn nhận nợ bảo lãnh (Bank)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:3px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+  th,td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--line)}
+  .p-P{color:var(--warn)} .p-A{color:var(--ok)} .p-C{color:var(--bad)}
+  tr.sel{background:#2563eb1a} #msg{font-size:13px;margin-left:8px}
+</style>
+</head>
+<body>
+<h1>Quản lý công văn nhận nợ (Bank) <span class="muted">(port 1:1 FrmMngGrtClaim.cs — Pmt_GrtClaim / Pmt_GrtClaimDetail)</span></h1>
+<p class="muted">Tra cứu công văn nhận nợ 12 tiêu chí (Số CV, Đại lý, ngày tạo/ký, NH bảo lãnh, NH giám sát, số BL, VIN, mã xe, số HĐ đại lý) + lưới chi tiết xe theo công văn.</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Số công văn</label><input id="qNo"></div>
+    <div><label>Đại lý</label><select id="qDealer"><option value="">Tất cả</option></select></div>
+    <div><label>Ngày tạo từ</label><input id="qCFrom" type="date"></div>
+    <div><label>Ngày tạo đến</label><input id="qCTo" type="date"></div>
+    <div><label>Ngày ký từ</label><input id="qSFrom" type="date"></div>
+    <div><label>Ngày ký đến</label><input id="qSTo" type="date"></div>
+    <div><label>NH bảo lãnh</label><select id="qBank"><option value="">Tất cả</option></select></div>
+    <div><label>NH giám sát</label><select id="qMon"><option value="">Tất cả</option></select></div>
+    <div><label>Số BL hệ thống</label><input id="qGrtNo"></div>
+    <div><label>Số BL ngân hàng</label><input id="qBankGrtNo"></div>
+    <div><label>VIN</label><input id="qVin"></div>
+    <div><label>Mã xe (CarId)</label><input id="qCarId"></div>
+    <div><label>Số HĐ đại lý</label><input id="qCtr"></div>
+  </div>
+  <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button id="btnExport">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <b>Công văn NN (<span id="mCount">0</span>)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Số công văn</th><th>Ngày tạo</th><th>Mã đại lý</th><th>Tên đại lý</th><th>Ngày ký</th><th>Trạng thái</th><th>File ký</th><th class="num">Số xe</th><th class="num">Tổng GT BL</th></tr></thead>
+      <tbody id="mRows"><tr><td colspan="10" class="muted">Nhấn "Tìm kiếm".</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<div class="card">
+  <b>Chi tiết xe thuộc công văn: <span id="selNo">—</span></b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Số HĐ</th><th>HĐĐT</th><th>Mã xe</th><th>VIN</th><th>Mã model</th><th>Đặc tả</th><th>Mã màu</th><th>Tên màu</th><th class="num">Giá xe</th><th>Số BL NH</th><th>Ngày giao GT</th><th>Ngày mở BL</th><th>NH bảo lãnh</th><th>Hết hạn TT</th><th class="num">Giá trị BL</th><th>NH giám sát</th><th>TT VIN</th></tr></thead>
+      <tbody id="dRows"><tr><td colspan="18" class="muted">Chọn 1 dòng công văn ở trên.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const N0 = n => Math.round(Number(n) || 0).toLocaleString("vi-VN");
+const D = s => s ? String(s).slice(0, 10) : "";
+let TOKEN = null; const KEY = "demo-htc";
+let MASTERS = [], DETAILS = [], SEL_ID = null;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function hdr() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; }
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/war/grt-claim/lookups", { headers: hdr() });
+  if (!r.ok) return;
+  const d = await r.json();
+  F("qDealer").innerHTML = `<option value="">Tất cả</option>` + (d.dealers || []).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} — ${esc(x.dealerName)}</option>`).join("");
+  F("qBank").innerHTML = `<option value="">Tất cả</option>` + (d.banks || []).map(x => `<option value="${esc(x.bankCode)}">${esc(x.bankCode)} — ${esc(x.bankName)}</option>`).join("");
+  F("qMon").innerHTML = `<option value="">Tất cả</option>` + (d.monitorBanks || []).map(x => `<option value="${esc(x.bankCode)}">${esc(x.bankCode)} — ${esc(x.bankName)}</option>`).join("");
+}
+
+function renderDetails(id, no) {
+  SEL_ID = id;
+  F("selNo").textContent = no || "—";
+  const rows = DETAILS.filter(x => x.grtClaimId === id);
+  F("dRows").innerHTML = rows.map((x, i) => `<tr>
+    <td>${i + 1}</td><td>${esc(x.dlrCtrNo)}</td><td>${esc(x.flagDealerContractDMS40)}</td><td>${esc(x.carId)}</td>
+    <td><b>${esc(x.vin)}</b></td><td>${esc(x.modelCode)}</td><td>${esc(x.specDesc || x.specCode)}</td>
+    <td>${esc(x.colorCode)}</td><td>${esc(x.colorName)}</td><td class="num">${N0(x.unitPriceActual)}</td>
+    <td>${esc(x.bankGuaranteeNo)}</td><td>${D(x.dateStart)}</td><td>${D(x.dateOpen)}</td>
+    <td>${esc(x.bankName)}</td><td>${D(x.dateEnd)}</td><td class="num">${N0(x.grtValue)}</td>
+    <td>${esc(x.bankCodeMonitor)}</td><td><span class="pill p-${esc(x.vinSignStatus)}">${esc(x.vinSignStatus)}</span></td>
+  </tr>`).join("") || '<tr><td colspan="18" class="muted">Không có chi tiết xe.</td></tr>';
+}
+
+async function search() {
+  await getToken();
+  F("msg").textContent = "Đang tìm...";
+  const p = new URLSearchParams();
+  const map = { grtClaimNo:"qNo", dealerCode:"qDealer", createdDateFrom:"qCFrom", createdDateTo:"qCTo", signDateFrom:"qSFrom", signDateTo:"qSTo", bankCode:"qBank", bankCodeMonitor:"qMon", guaranteeNo:"qGrtNo", bankGuaranteeNo:"qBankGrtNo", vin:"qVin", carId:"qCarId", dlrContractNo:"qCtr" };
+  for (const [k, fid] of Object.entries(map)) { const v = F(fid).value.trim(); if (v) p.set(k, v); }
+  const r = await fetch("/api/war/grt-claim/search?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  MASTERS = d.masters || [];
+  DETAILS = d.details || [];
+  F("mCount").textContent = MASTERS.length;
+  F("msg").textContent = "";
+  F("mRows").innerHTML = MASTERS.map((m, i) => `<tr class="m-row" data-id="${m.id}" data-no="${esc(m.grtClaimNo)}">
+    <td>${i + 1}</td><td><b>${esc(m.grtClaimNo)}</b></td><td>${D(m.createdDate)}</td>
+    <td>${esc(m.dealerCode)}</td><td>${esc(m.dealerName)}</td><td>${D(m.signDate)}</td>
+    <td><span class="pill p-${esc(m.signStatus)}">${esc(m.signStatus)}</span></td>
+    <td>${esc(m.fileName)}</td><td class="num">${m.cars}</td><td class="num">${N0(m.totalGrtValue)}</td>
+  </tr>`).join("") || '<tr><td colspan="10" class="muted">Không tìm thấy kết quả.</td></tr>';
+  if (MASTERS.length) renderDetails(MASTERS[0].id, MASTERS[0].grtClaimNo);
+  else renderDetails(null, "—");
+}
+
+F("mRows").addEventListener("click", e => {
+  const tr = e.target.closest(".m-row");
+  if (!tr) return;
+  for (const r of F("mRows").querySelectorAll("tr")) r.classList.remove("sel");
+  tr.classList.add("sel");
+  renderDetails(Number(tr.dataset.id), tr.dataset.no);
+});
+
+F("btnExport").addEventListener("click", () => {
+  if (!DETAILS.length) { F("msg").textContent = "Chưa có dữ liệu xuất."; return; }
+  const cols = ["grtClaimId","carId","vin","modelCode","specCode","colorCode","unitPriceActual","bankGuaranteeNo","bankName","grtValue","bankCodeMonitor","vinSignStatus"];
+  const lines = [cols.join(",")].concat(DETAILS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "GrtClaim.csv"; a.click();
+});
+
+F("btnSearch").addEventListener("click", search);
+loadLookups();
+</script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Cập nhật ngày bảo hành đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1260px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  input[type=checkbox]{width:auto}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .ok{color:#16a34a;font-weight:600} .err{color:#dc2626;font-weight:600}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Cập nhật ngày bảo hành &amp; hết hạn bảo hành đại lý <span class="muted">(port 1:1 FrmShowPopupWarrantyDate.cs — Inv_CarWarrantyUpdate)</span></h1>
+<p class="muted">Tra cứu xe bảo hành đại lý sắp hết hạn và cập nhật hàng loạt ngày bắt đầu / hết hạn bảo hành theo VIN.</p>
+<div class="card">
+  <div class="grid">
+    <div><label>VIN</label><input id="qVin" placeholder="RLUW4..."></div>
+    <div><label>Đại lý</label><input id="qDealer" placeholder="VN001"></div>
+    <div><label>Model</label><input id="qModel" placeholder="ACCENT"></div>
+    <div><label>Trạng thái</label><select id="qStatus"><option value="">Tất cả</option><option value="P">P - Chờ kích hoạt</option><option value="A">A - Đã kích hoạt</option></select></div>
+    <div><label>Sắp hết hạn trong (ngày)</label><input type="number" id="qDays" placeholder="30"></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button id="btnApply" class="primary">Lưu thay đổi hàng loạt</button>
+    <input id="csvInput" placeholder="Import nhanh: VIN,YYYY-MM-DD,YYYY-MM-DD,Ghi chú" style="max-width:340px">
+    <button id="btnCsvApply">Nhập nhanh &amp; Lưu</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <b>Danh sách xe bảo hành (<span id="tot">0</span>)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Chọn</th><th>STT</th><th>VIN</th><th>Biển số</th><th>Model</th><th>Đại lý</th><th>Trạng thái</th><th>Ngày BH *</th><th>Hết hạn ĐL *</th><th>Ghi chú</th><th>Khách hàng</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null, ITEMS = []; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H(json) { const h = { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; if (json) h["Content-Type"] = "application/json"; return h; }
+
+async function loadList() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qVin").value.trim()) p.set("vin", F("qVin").value.trim());
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+  if (F("qModel").value.trim()) p.set("modelCode", F("qModel").value.trim());
+  if (F("qStatus").value) p.set("status", F("qStatus").value);
+  if (F("qDays").value) p.set("expiringDays", F("qDays").value);
+
+  const r = await fetch("/api/war/inv-car-warranty/list?" + p.toString(), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  ITEMS = d.items || [];
+  F("tot").textContent = ITEMS.length;
+  F("rows").innerHTML = ITEMS.map((x, i) => `<tr data-idx="${i}">
+    <td><input type="checkbox" class="row-chk" data-idx="${i}"></td>
+    <td>${i + 1}</td>
+    <td><b>${esc(x.vin)}</b></td>
+    <td>${esc(x.plateNo)}</td>
+    <td>${esc(x.modelCode)}</td>
+    <td>${esc(x.dealerCode)}</td>
+    <td>${esc(x.carWarrantyStatus)}</td>
+    <td><input type="date" class="row-wardate" value="${esc(x.warrantyDate || "")}"></td>
+    <td><input type="date" class="row-expdate" value="${esc(x.dealerDateExpired || "")}"></td>
+    <td><input class="row-remark" value="${esc(x.remark || "")}" style="min-width:180px"></td>
+    <td>${esc(x.customerName)} (${esc(x.customerPhoneNo)})</td>
+  </tr>`).join("") || '<tr><td colspan="11" class="muted">Không có dữ liệu.</td></tr>';
+}
+
+async function applyBatch() {
+  await getToken();
+  const rows = [];
+  document.querySelectorAll("#rows tr[data-idx]").forEach(tr => {
+    const chk = tr.querySelector(".row-chk");
+    if (!chk || !chk.checked) return;
+    const idx = Number(tr.dataset.idx);
+    rows.push({
+      vin: ITEMS[idx].vin,
+      warrantyDate: tr.querySelector(".row-wardate").value || null,
+      dealerDateExpired: tr.querySelector(".row-expdate").value || null,
+      remark: tr.querySelector(".row-remark").value
+    });
+  });
+  const r = await fetch("/api/war/inv-car-warranty/batch-update", {
+    method: "POST", headers: H(true), body: JSON.stringify({ rows })
+  });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = (d.errorCode ? `[${d.errorCode}] ` : "") + (d.error || r.status); return; }
+  F("msg").className = "ok";
+  F("msg").textContent = d.message || `Đã cập nhật ${d.updated} VIN.`;
+  await loadList();
+}
+
+F("btnSearch").addEventListener("click", loadList);
+F("btnApply").addEventListener("click", applyBatch);
+F("btnCsvApply").addEventListener("click", async () => {
+  const raw = F("csvInput").value.trim();
+  if (!raw) return;
+  await getToken();
+  const rows = raw.split(";").map(s => s.trim()).filter(Boolean).map(line => {
+    const p = line.split(",");
+    return { vin: (p[0] || "").trim(), warrantyDate: (p[1] || "").trim() || null, dealerDateExpired: (p[2] || "").trim() || null, remark: (p[3] || "").trim() || null };
+  });
+  const r = await fetch("/api/war/inv-car-warranty/batch-update", { method: "POST", headers: H(true), body: JSON.stringify({ rows }) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = (d.errorCode ? `[${d.errorCode}] ` : "") + (d.error || r.status); return; }
+  F("msg").className = "ok"; F("msg").textContent = d.message || `Đã cập nhật ${d.updated} VIN.`;
+  await loadList();
+});
+loadList();
+</script>
+</body>
+</html>
