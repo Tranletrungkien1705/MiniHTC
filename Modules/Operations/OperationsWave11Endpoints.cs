@@ -85,7 +85,7 @@ public static class OperationsWave11Endpoints
                 ?? principal.FindFirst("DealerCode")?.Value
                 ?? "").Trim();
             if (claimDealer.Length > 0 && !string.Equals(claimDealer, "HTC", StringComparison.OrdinalIgnoreCase) && !string.Equals(claimDealer, "HTC.PUBLIC", StringComparison.OrdinalIgnoreCase))
-                return (claimDealer, false);
+                return (claimDealer.ToUpperInvariant(), false);
             return (null, true);
         }
         if (string.Equals(user.FlagSysAdmin, "1", StringComparison.OrdinalIgnoreCase))
@@ -97,7 +97,7 @@ public static class OperationsWave11Endpoints
             .FirstOrDefaultAsync(d => d.OrgId == orgId && d.DealerCode.ToUpper() == dc.ToUpperInvariant());
         if (dealer is not null && string.Equals(dealer.FlagDirect, "1", StringComparison.OrdinalIgnoreCase))
             return (null, true);
-        return (dc, false);
+        return (dc.ToUpperInvariant(), false);
     }
 
     private static IResult ForbiddenDealer(
@@ -294,7 +294,7 @@ public static class OperationsWave11Endpoints
             var (userDealer, isHtc) = await ResolveHtcScopeAsync(db, t.OrgId, principal);
             var q = db.CarVinMasters.AsNoTracking().Where(c => c.OrgId == t.OrgId);
             if (!isHtc && !string.IsNullOrWhiteSpace(userDealer))
-                q = q.Where(c => c.DealerCode == userDealer);
+                q = q.Where(c => c.DealerCode != null && c.DealerCode.ToUpper() == userDealer);
             else if (!string.IsNullOrWhiteSpace(dealerCode))
             {
                 var dc = dealerCode.Trim().ToUpperInvariant();
@@ -401,7 +401,7 @@ public static class OperationsWave11Endpoints
             var mQuery = db.TranspDlvConfirms.AsNoTracking()
                 .Where(m => m.OrgId == t.OrgId && m.DlvMinutesNo.ToUpper() == keyMn);
             if (!isHtc && !string.IsNullOrWhiteSpace(userDealer))
-                mQuery = mQuery.Where(m => m.DealerCode == userDealer);
+                mQuery = mQuery.Where(m => m.DealerCode != null && m.DealerCode.ToUpper() == userDealer);
             if (!string.IsNullOrWhiteSpace(deliveryOrderNo))
             {
                 var doPat = EscapeLikePattern(deliveryOrderNo.ToUpperInvariant());
@@ -644,7 +644,7 @@ public static class OperationsWave11Endpoints
 
             var cQuery = db.DlrContracts.AsNoTracking().Where(c => c.OrgId == t.OrgId);
             if (!isHtc && !string.IsNullOrWhiteSpace(userDealer))
-                cQuery = cQuery.Where(c => c.DealerCode == userDealer);
+                cQuery = cQuery.Where(c => c.DealerCode != null && c.DealerCode.ToUpper() == userDealer);
             else if (!string.IsNullOrWhiteSpace(dealerCode))
             {
                 var dc = dealerCode.Trim().ToUpperInvariant();
@@ -997,7 +997,7 @@ public static class OperationsWave11Endpoints
             var (userDealer, isHtc) = await ResolveHtcScopeAsync(db, t.OrgId, principal);
             var q = db.DealerDeals.AsNoTracking().Where(d => d.OrgId == t.OrgId);
             if (!isHtc && !string.IsNullOrWhiteSpace(userDealer))
-                q = q.Where(d => d.DealerCode == userDealer);
+                q = q.Where(d => d.DealerCode != null && d.DealerCode.ToUpper() == userDealer);
             else if (!string.IsNullOrWhiteSpace(dealerCode))
             {
                 var dc = dealerCode.Trim().ToUpperInvariant();
@@ -1118,8 +1118,11 @@ public static class OperationsWave11Endpoints
                             return Results.BadRequest(new { error = "ErrHTC.DealerSalesDealUpdate_CustomerNotFound", message = "Chưa nhập mã khách hàng mới." });
                         }
                         var custCode = dto.Value.Trim().ToUpperInvariant();
+                        var dealDealer = (deal.DealerCode ?? "").Trim().ToUpperInvariant();
                         var custExists = await db.DealerCustomers.AsNoTracking()
-                            .AnyAsync(c => c.OrgId == t.OrgId && c.CustomerCode.ToUpper() == custCode);
+                            .AnyAsync(c => c.OrgId == t.OrgId
+                                && c.CustomerCode.ToUpper() == custCode
+                                && (dealDealer.Length == 0 || c.DealerCode.ToUpper() == dealDealer));
                         if (!custExists)
                         {
                             await tx.RollbackAsync();
@@ -1856,7 +1859,7 @@ public static class OperationsWave11Endpoints
             var (userDealer, isHtc) = await ResolveHtcScopeAsync(db, t.OrgId, principal);
             var q = db.RepairOrders.AsNoTracking().Where(r => r.OrgId == t.OrgId);
             if (!isHtc && !string.IsNullOrWhiteSpace(userDealer))
-                q = q.Where(r => r.DealerCode == userDealer);
+                q = q.Where(r => r.DealerCode != null && r.DealerCode.ToUpper() == userDealer);
             if (!string.IsNullOrWhiteSpace(roNo))
             {
                 var pat = EscapeLikePattern(roNo.ToUpperInvariant());
@@ -2248,6 +2251,28 @@ public static class OperationsWave11Endpoints
                             VAT = vat,
                             BeforeTax = beforeTax,
                             AfterTax = afterTax,
+                            LogLUDateTime = now,
+                            LogLUBy = who
+                        });
+
+                        // Tạo thêm lô tồn kho PartInstance tương ứng phiếu nhập (SerImpPartInstance)
+                        db.PartInstances.Add(new PartInstance
+                        {
+                            OrgId = t.OrgId,
+                            DealerCode = rowDealer,
+                            PartCode = part.PartCode,
+                            PartID = part.PartID,
+                            Status = "1",
+                            StockInNo = stockInHeader.StockInNo,
+                            StockInId = stockInHeader.Id,
+                            LocationID = loc,
+                            Quantity = qty,
+                            SIPrice = price,
+                            SIVAT = vat,
+                            DateIn = now,
+                            CreatedAt = now,
+                            CreatedDate = now,
+                            CreatedBy = who,
                             LogLUDateTime = now,
                             LogLUBy = who
                         });

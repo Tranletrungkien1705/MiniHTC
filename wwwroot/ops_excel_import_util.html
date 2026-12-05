@@ -87,7 +87,7 @@ function parseCsvRows(){
     if(tp==="SERVICE"){ if(p[6]!==undefined&&p[6]!=="") row.stdManHour=num(p[6]); }
     else if(tp==="PART"){ if(p[6]!==undefined&&p[6]!=="") row.cost=num(p[6]); if(p[7]!==undefined&&p[7]!=="") row.minQuantity=num(p[7]); }
     else if(tp==="MODEL"){ row.tradeMarkCode=p[4]||"HYUNDAI"; }
-    else if(tp==="STOCKIN"){ row.quantity=num(p[6])??num(p[2])??1; if(p[7]!==undefined&&p[7]!=="") row.location=p[7]; }
+    else if(tp==="STOCKIN"){ row.quantity=num(p[7])??num(p[6])??num(p[2])??1; if(p[8]!==undefined&&p[8]!=="") row.location=p[8]; else if(p[7]!==undefined&&p[7]!==""&&num(p[7])===null) row.location=p[7]; }
     if(F("fDealer").value.trim()) row.dealerCode=F("fDealer").value.trim();
     return row;
   });
