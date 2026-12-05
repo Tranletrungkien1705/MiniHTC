@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Thiết lập Map VIN sản phẩm mới</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1160px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+  input,button,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer}button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.wrap{overflow-x:auto}
+  tr.sel{background:#2563eb18}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Thiết lập Map VIN sản phẩm mới <span class="muted">(port 1:1 FrmMstSetUpMapVinForNewProducts.cs — Mst_ATMV_NewSpec)</span></h1>
+
+<div class="card">
+  <div class="row">
+    <select id="fFlag" style="width:160px"><option value="">Tất cả trạng thái</option><option value="1">1 - Hoạt động</option><option value="0">0 - Ngừng</option></select>
+    <button id="btnReload" class="primary" type="button">Tải lại</button>
+    <button id="btnNew" type="button">Tạo mới</button>
+    <button id="btnSave" class="primary" type="button">Lưu tắt thiết lập (FlagActive=0)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <h3>Danh sách bộ thiết lập (Mst_ATMV_NewSpec)</h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Mã thiết lập (ATMVNSCode)</th><th>Ngày tạo</th><th>Người tạo</th><th>Số Spec</th><th>FlagActive</th></tr></thead>
+      <tbody id="mstRows"><tr><td colspan="6" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Chi tiết Spec áp dụng (<span id="dtlTitle">chưa chọn dòng</span>)</h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Model</th><th>SpecCode</th><th>Mô tả Spec</th><th>Số lượng Map (QtyMap)</th><th>Từ ngày</th><th>Đến ngày</th></tr></thead>
+      <tbody id="dtlRows"><tr><td colspan="7" class="muted">Chọn 1 dòng bên trên để xem chi tiết.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+let ITEMS = [];
+let SEL_IDX = -1;
+const F = id => document.getElementById(id);
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+const dstr = v => v ? String(v).slice(0, 10) : "";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) { const txt = (await r.text()).trim(); try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch { TOKEN = txt; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+const setMsg = (text, isErr) => { F("msg").textContent = text || ""; F("msg").className = "msg " + (isErr ? "err" : "ok"); };
+
+function renderDetail(idx) {
+  SEL_IDX = idx;
+  const item = ITEMS[idx];
+  renderMaster();
+  if (!item) {
+    F("dtlTitle").textContent = "chưa chọn dòng";
+    F("dtlRows").innerHTML = '<tr><td colspan="7" class="muted">Không có chi tiết.</td></tr>';
+    return;
+  }
+  F("dtlTitle").textContent = item.atmvnsCode;
+  const lines = item.lines || [];
+  F("dtlRows").innerHTML = lines.map((l, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td>${esc(l.modelCode)}</td>
+      <td><b>${esc(l.specCode)}</b></td>
+      <td>${esc(l.specDescription)}</td>
+      <td>${l.qtyMap}</td>
+      <td>${dstr(l.effDateStart)}</td>
+      <td>${dstr(l.effDateEnd)}</td>
+    </tr>`).join("") || '<tr><td colspan="7" class="muted">Không có dòng chi tiết.</td></tr>';
+}
+
+function renderMaster() {
+  const tb = F("mstRows");
+  if (!ITEMS.length) {
+    tb.innerHTML = '<tr><td colspan="6" class="muted">Không có dữ liệu.</td></tr>';
+    return;
+  }
+  tb.innerHTML = ITEMS.map((o, i) => `
+    <tr class="${i === SEL_IDX ? "sel" : ""}" data-idx="${i}" style="cursor:pointer">
+      <td>${o.index ?? (i + 1)}</td>
+      <td><b>${esc(o.atmvnsCode)}</b></td>
+      <td>${dstr(o.createdDate)}</td>
+      <td>${esc(o.createBy)}</td>
+      <td>${(o.lines || []).length}</td>
+      <td>
+        <select class="flag-sel" data-idx="${i}" ${o.flagActive === "0" ? "disabled" : ""}>
+          <option value="1" ${o.flagActive === "1" ? "selected" : ""}>1</option>
+          <option value="0" ${o.flagActive === "0" ? "selected" : ""}>0</option>
+        </select>
+      </td>
+    </tr>`).join("");
+
+  tb.querySelectorAll("tr[data-idx]").forEach(tr => {
+    tr.addEventListener("click", ev => renderDetail(Number(ev.currentTarget.dataset.idx)));
+  });
+  tb.querySelectorAll(".flag-sel").forEach(sel => {
+    sel.addEventListener("click", ev => ev.stopPropagation());
+    sel.addEventListener("change", ev => {
+      ITEMS[Number(ev.currentTarget.dataset.idx)]._newFlag = ev.currentTarget.value;
+    });
+  });
+}
+
+async function load() {
+  await getToken();
+  const fa = F("fFlag").value;
+  const r = await fetch("/api/mst/atmv-newspec" + (fa ? "?flagActive=" + encodeURIComponent(fa) : ""), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg(d.message || d.error || ("HTTP " + r.status), true); return; }
+  ITEMS = d.items || [];
+  SEL_IDX = ITEMS.length ? 0 : -1;
+  renderDetail(SEL_IDX);
+  setMsg(`Tổng ${ITEMS.length} bộ thiết lập.`, false);
+}
+
+F("btnSave").addEventListener("click", async () => {
+  if (SEL_IDX < 0 || !ITEMS[SEL_IDX]) { setMsg("Chưa chọn dòng để lưu.", true); return; }
+  const cur = ITEMS[SEL_IDX];
+  const val = cur._newFlag ?? cur.flagActive;
+  await getToken();
+  const r = await fetch(`/api/mst/atmv-newspec/${encodeURIComponent(cur.atmvnsCode)}/update`, {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ ftColsUpd: "Mst_ATMV_NewSpec.FlagActive", flagActive: val })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg(d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg(d.message || "Lưu thành công!", false);
+  await load();
+});
+
+F("btnNew").addEventListener("click", () => { location.href = "/mst_setupmapvin_newproducts_create.html"; });
+F("btnReload").addEventListener("click", load);
+F("fFlag").addEventListener("change", load);
+load();
+</script>
+</body>
+</html>

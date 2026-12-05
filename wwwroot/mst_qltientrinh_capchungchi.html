@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tiến trình cấp chứng chỉ NVĐL</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1220px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.72;display:block;margin-bottom:2px}
+  input,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box}
+  input{width:100%}button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.wrap{overflow-x:auto}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Quản lý tiến trình cấp chứng chỉ NVĐL <span class="muted">(port 1:1 FrmQLTienTrinhCapChungChi.cs — Mst_SalesManCertificate)</span></h1>
+
+<div class="card">
+  <h3>Tra cứu lịch sử cấp chứng chỉ</h3>
+  <div class="grid">
+    <div><label>Mã NV Hyundai (SMHyundaiCode)</label><input id="fSm" placeholder="VD: HYU001"></div>
+    <div><label>Mã đại lý (DealerCode)</label><input id="fDealer" placeholder="VD: DL01"></div>
+  </div>
+  <div class="row">
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Tiến trình cấp chứng chỉ</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>STT</th>
+          <th>Mã NV Hyundai</th>
+          <th>Tên nhân viên</th>
+          <th>Loại NV (SMType)</th>
+          <th>Mã chứng chỉ</th>
+          <th>Tên chứng chỉ</th>
+          <th>Hiệu lực từ</th>
+          <th>Hiệu lực đến</th>
+          <th>Đại lý</th>
+          <th>Cập nhật lúc</th>
+        </tr>
+      </thead>
+      <tbody id="dbRows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+let DB_ROWS = [];
+const F = id => document.getElementById(id);
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+const fmtDate = d => d ? new Date(d).toLocaleDateString("vi-VN") : "";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) {
+        const txt = (await r.text()).trim();
+        try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch { TOKEN = txt; }
+        if (TOKEN) return TOKEN;
+      }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+const setMsg = (id, text, isErr) => { const el = F(id); el.textContent = text || ""; el.className = "msg " + (isErr ? "err" : "ok"); };
+
+function renderDb() {
+  const tb = F("dbRows");
+  if (!DB_ROWS.length) {
+    tb.innerHTML = '<tr><td colspan="10" class="muted">Không tìm thấy kết quả.</td></tr>';
+    return;
+  }
+  tb.innerHTML = DB_ROWS.map((o, i) => `
+    <tr>
+      <td>${o.index ?? (i + 1)}</td>
+      <td><b>${esc(o.smHyundaiCode)}</b></td>
+      <td>${esc(o.smName)}</td>
+      <td>${esc(o.smType)}</td>
+      <td>${esc(o.certificateCode)}</td>
+      <td>${esc(o.certificateName)}</td>
+      <td>${esc(fmtDate(o.effStartCertificate))}</td>
+      <td>${esc(fmtDate(o.effEndCertificate))}</td>
+      <td>${esc(o.dealerCode)}</td>
+      <td>${esc(fmtDate(o.logLUDateTime))}</td>
+    </tr>`).join("");
+}
+
+async function load() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fSm").value.trim()) p.set("smHyundaiCode", F("fSm").value.trim());
+  if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
+  const r = await fetch("/api/mst/cert-progress?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  DB_ROWS = d.items || [];
+  renderDb();
+  setMsg("msg", DB_ROWS.length ? `Tổng ${DB_ROWS.length} bản ghi.` : "Không tìm thấy kết quả.", DB_ROWS.length === 0);
+}
+
+F("btnExport").addEventListener("click", () => {
+  if (!DB_ROWS.length) { setMsg("msg", "Không có dữ liệu để xuất.", true); return; }
+  const lines = ["\uFEFFSTT,SMHyundaiCode,SMName,SMType,CertificateCode,CertificateName,EffStartCertificate,EffEndCertificate,DealerCode,LogLUDateTime"];
+  DB_ROWS.forEach((o, i) => {
+    lines.push([i + 1, o.smHyundaiCode || "", o.smName || "", o.smType || "", o.certificateCode || "", o.certificateName || "", fmtDate(o.effStartCertificate), fmtDate(o.effEndCertificate), o.dealerCode || "", fmtDate(o.logLUDateTime)].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
+  });
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Quan_ly_LS_cap_chung_chi.csv";
+  a.click();
+});
+
+F("btnSearch").addEventListener("click", load);
+load();
+</script>
+</body>
+</html>

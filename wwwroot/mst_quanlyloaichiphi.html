@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý loại chi phí</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:780px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  input,button,select{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer}button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.pill{font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid var(--line)}
+  .y{color:var(--ok);border-color:var(--ok)}.n{color:var(--warn);border-color:var(--warn)}.err{color:var(--bad);font-size:13px}
+</style>
+</head>
+<body>
+<h1>Quản lý loại chi phí <span class="muted">(port 1:1 FrmMst_QuanLyLoaiChiPhi.cs — Mst_CostType)</span></h1>
+<div class="card">
+  <div class="bar">
+    <input id="qCode" placeholder="Mã loại chi phí" style="width:180px">
+    <select id="qFlag"><option value="">Tất cả trạng thái</option><option value="1">1 - Hoạt động</option><option value="0">0 - Ngừng</option></select>
+    <button id="btnReload" class="primary" type="button">Tải lại</button>
+    <span id="msg" class="muted"></span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:160px">Mã loại chi phí</th>
+        <th>Tên loại chi phí</th>
+        <th style="width:120px">Trạng thái</th>
+      </tr>
+    </thead>
+    <tbody id="rows"><tr><td colspan="3" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+const F = id => document.getElementById(id);
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) { const txt = (await r.text()).trim(); try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch { TOKEN = txt; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+async function load() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qCode").value.trim()) p.set("costTypeCode", F("qCode").value.trim());
+  if (F("qFlag").value) p.set("flagActive", F("qFlag").value);
+  const url = "/api/mst/cost-types" + (p.toString() ? "?" + p.toString() : "");
+  const r = await fetch(url, { headers: { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY } });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = d.message || d.error || ("HTTP " + r.status); F("msg").className = "err"; return; }
+  const items = d.items || [];
+  F("msg").textContent = `Tổng: ${items.length} loại chi phí (chỉ đọc)`;
+  F("msg").className = "muted";
+  F("rows").innerHTML = items.map(o => `
+    <tr>
+      <td><b>${esc(o.costTypeCode)}</b></td>
+      <td>${esc(o.costTypeName)}</td>
+      <td><span class="pill ${o.flagActive === "1" ? "y" : "n"}">${o.flagActive === "1" ? "1 - Hoạt động" : "0 - Ngừng"}</span></td>
+    </tr>`).join("") || '<tr><td colspan="3" class="muted">Không có dữ liệu.</td></tr>';
+}
+
+F("btnReload").addEventListener("click", load);
+F("qCode").addEventListener("keydown", e => { if (e.key === "Enter") load(); });
+load();
+</script>
+</body>
+</html>

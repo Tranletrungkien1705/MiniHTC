@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý giá xe TCG</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.72;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box}
+  input,select{width:100%}button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.danger{border:none;background:none;color:var(--bad);padding:2px 6px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.wrap{overflow-x:auto}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Quản lý giá xe TCG <span class="muted">(port 1:1 FrmTCGCarPrice.cs — Mst_TCGCarPrice)</span></h1>
+
+<div class="card">
+  <h3>Tra cứu &amp; thêm mới giá xe TCG</h3>
+  <div class="grid">
+    <div><label>Loại đơn hàng (SOType)</label><select id="fSoType"><option value="">Tất cả SOType</option></select></div>
+    <div><label>SpecCode</label><select id="fSpec"><option value="">Tất cả Spec</option></select></div>
+    <div><label>Trạng thái</label><select id="fFlag"><option value="">Tất cả</option><option value="1">1 - Hoạt động</option><option value="0">0 - Ngừng</option></select></div>
+    <div><label>Mốc ngày hiệu lực</label><input id="fAsOf" type="date"></div>
+    <div><label>Chế độ</label><select id="fLatest"><option value="0">Tất cả dòng</option><option value="1">Giá hiệu lực mới nhất</option></select></div>
+  </div>
+  <div class="row">
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnReload" type="button">Tải lại</button>
+    <button id="btnApply" class="primary" type="button">Lưu thay đổi (Apply)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="grid" style="margin-top:10px">
+    <div><label>SOType *</label><select id="cSoType"><option value="">-- Chọn SOType --</option></select></div>
+    <div><label>SpecCode *</label><select id="cSpec"><option value="">-- Chọn Spec --</option></select></div>
+    <div><label>Ngày hiệu lực *</label><input id="cEff" type="date"></div>
+    <div><label>Đơn giá TCG *</label><input id="cPrice" type="number" step="1000" value="500000000"></div>
+    <div><label>Ghi chú</label><input id="cRemark" placeholder="Ghi chú"></div>
+  </div>
+  <div class="row">
+    <button id="btnCreate" class="primary" type="button">Thêm / Cập nhật giá</button>
+    <span id="cMsg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Nhập Excel (CSV/TSV: SOType, SpecCode, EffectiveDate [yyyy-MM-dd >= hôm nay], Price, FlagActive, Remark)</h3>
+  <div class="row">
+    <button id="btnTpl" type="button">Xuất file mẫu CSV</button>
+    <input id="fileImport" type="file" accept=".csv,.txt,.tsv" style="width:auto">
+    <button id="btnImportSave" class="primary" type="button">Áp dụng Import</button>
+    <span id="impMsg" class="msg"></span>
+  </div>
+  <div class="wrap" style="margin-top:8px">
+    <table>
+      <thead><tr><th>STT</th><th>SOType</th><th>SpecCode</th><th>Ngày hiệu lực</th><th>Đơn giá TCG</th><th>FlagActive</th><th>Ghi chú</th></tr></thead>
+      <tbody id="exRows"><tr><td colspan="7" class="muted">Chưa nạp dữ liệu import.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Bảng giá xe TCG</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr><th>STT</th><th>SOType</th><th>Tên SOType</th><th>Model</th><th>SpecCode</th><th>Ngày hiệu lực</th><th>Đơn giá TCG</th><th>Trạng thái</th><th>Ghi chú</th><th>Thao tác</th></tr>
+      </thead>
+      <tbody id="dbRows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="row">
+    <button id="btnPrev" type="button">Trang trước</button>
+    <span id="pageInfo" class="muted">Trang 1/1</span>
+    <button id="btnNext" type="button">Trang sau</button>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+let DB_ROWS = [];
+let EX_ROWS = [];
+let CUR_PAGE = 1, TOTAL_PAGES = 1;
+const PAGE_SIZE = 50;
+const F = id => document.getElementById(id);
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+function el(tag, attrs, children) {
+  const n = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(k => {
+    if (k === "text") n.textContent = attrs[k];
+    else if (k === "className") n.className = attrs[k];
+    else if (k === "value") n.value = attrs[k];
+    else n.setAttribute(k, attrs[k]);
+  });
+  if (children) children.forEach(c => n.appendChild(c));
+  return n;
+}
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) {
+        const txt = (await r.text()).trim();
+        if (/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(txt)) TOKEN = txt;
+        else { try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch {} }
+        if (TOKEN) return TOKEN;
+      }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+const setMsg = (id, text, isErr) => { const n = F(id); n.textContent = text || ""; n.className = "msg " + (isErr ? "err" : "ok"); };
+const fmtDate = v => v ? String(v).slice(0, 10) : "";
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/mst/tcg-car-prices/lookups", { headers: hdr() });
+  if (!r.ok) return;
+  const d = await r.json();
+  const fill = (id, rows, vk, lf, empty) => {
+    const s = F(id); s.replaceChildren(el("option", { value: "", text: empty }));
+    rows.forEach(x => s.appendChild(el("option", { value: x[vk], text: lf(x) })));
+  };
+  fill("fSoType", d.soTypes || [], "soType", x => `${x.soType} - ${x.soTypeName || ""}`, "Tất cả SOType");
+  fill("cSoType", d.soTypes || [], "soType", x => `${x.soType} - ${x.soTypeName || ""}`, "-- Chọn SOType --");
+  fill("fSpec", d.specs || [], "specCode", x => `${x.specCode} - ${x.specDesc || ""}`, "Tất cả Spec");
+  fill("cSpec", d.specs || [], "specCode", x => `${x.specCode} - ${x.specDesc || ""}`, "-- Chọn Spec --");
+  F("cEff").value = new Date().toISOString().slice(0, 10);
+}
+
+function renderDb() {
+  const tb = F("dbRows");
+  tb.replaceChildren();
+  if (!DB_ROWS.length) {
+    tb.appendChild(el("tr", null, [el("td", { colspan: "10", className: "muted", text: "Không có dữ liệu." })]));
+    return;
+  }
+  DB_ROWS.forEach((o, i) => {
+    const inpPrice = el("input", { type: "number", step: "1000", style: "width:130px", value: String(o.price ?? 0) });
+    const selFlag = el("select", { style: "width:80px" }, [el("option", { value: "1", text: "1" }), el("option", { value: "0", text: "0" })]);
+    selFlag.value = o.flagActive === "0" ? "0" : "1";
+    const inpRemark = el("input", { style: "width:150px", value: o.remark || "" });
+
+    inpPrice.addEventListener("change", () => { DB_ROWS[i].price = Number(inpPrice.value || 0); DB_ROWS[i]._dirty = true; });
+    selFlag.addEventListener("change", () => { DB_ROWS[i].flagActive = selFlag.value; DB_ROWS[i]._dirty = true; });
+    inpRemark.addEventListener("change", () => { DB_ROWS[i].remark = inpRemark.value; DB_ROWS[i]._dirty = true; });
+
+    const btnDel = el("button", { className: "danger", type: "button", text: "Xóa" });
+    btnDel.addEventListener("click", async () => {
+      if (!confirm("Xóa giá TCG " + (o.soType || "") + "/" + (o.specCode || "") + "/" + fmtDate(o.effectiveDate) + "?")) return;
+      await getToken();
+      const r = await fetch("/api/mst/tcg-car-prices/save", {
+        method: "POST",
+        headers: hdr({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ rows: [{ action: "DELETE", soType: o.soType, specCode: o.specCode, effectiveDate: fmtDate(o.effectiveDate) }] })
+      });
+      const d = await r.json();
+      if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+      setMsg("msg", d.message || "Đã xóa.", false);
+      await load(CUR_PAGE);
+    });
+
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(o.index ?? (i + 1)) }),
+      el("td", null, [el("b", { text: o.soType || "" })]),
+      el("td", { text: o.soTypeName || "" }),
+      el("td", { text: o.modelCode || "" }),
+      el("td", { text: o.specCode || "" }),
+      el("td", { text: fmtDate(o.effectiveDate) }),
+      el("td", null, [inpPrice]),
+      el("td", null, [selFlag]),
+      el("td", null, [inpRemark]),
+      el("td", null, [btnDel])
+    ]));
+  });
+}
+
+async function load(page) {
+  CUR_PAGE = Math.max(1, Number(page) || 1);
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fSoType").value) p.set("soType", F("fSoType").value);
+  if (F("fSpec").value) p.set("specCode", F("fSpec").value);
+  if (F("fFlag").value) p.set("flagActive", F("fFlag").value);
+  if (F("fAsOf").value) p.set("asOfDate", F("fAsOf").value);
+  if (F("fLatest").value === "1") p.set("latestOnly", "true");
+  p.set("page", String(CUR_PAGE));
+  p.set("pageSize", String(PAGE_SIZE));
+  const r = await fetch("/api/mst/tcg-car-prices?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  DB_ROWS = d.items || [];
+  TOTAL_PAGES = d.totalPages || 1;
+  F("pageInfo").textContent = `Trang ${d.page || CUR_PAGE}/${TOTAL_PAGES} (Tổng ${d.total ?? DB_ROWS.length})`;
+  renderDb();
+  setMsg("msg", `Hiển thị ${DB_ROWS.length}/${d.total ?? DB_ROWS.length} dòng giá.`, false);
+}
+
+F("btnSearch").addEventListener("click", () => load(1));
+F("btnReload").addEventListener("click", () => load(CUR_PAGE));
+F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) load(CUR_PAGE - 1); });
+F("btnNext").addEventListener("click", () => { if (CUR_PAGE < TOTAL_PAGES) load(CUR_PAGE + 1); });
+
+F("btnCreate").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mst/tcg-car-prices/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      rows: [{
+        action: "UPSERT",
+        soType: F("cSoType").value,
+        specCode: F("cSpec").value,
+        effectiveDate: F("cEff").value,
+        price: Number(F("cPrice").value || 0),
+        flagActive: "1",
+        remark: F("cRemark").value.trim()
+      }]
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("cMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("cMsg", d.message || "Đã lưu giá.", false);
+  await load(1);
+});
+
+F("btnApply").addEventListener("click", async () => {
+  const dirty = DB_ROWS.filter(x => x._dirty);
+  if (!dirty.length) { setMsg("msg", "Chưa có thay đổi.", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/tcg-car-prices/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      rows: dirty.map(x => ({
+        action: "UPSERT",
+        soType: x.soType,
+        specCode: x.specCode,
+        effectiveDate: fmtDate(x.effectiveDate),
+        price: x.price,
+        flagActive: x.flagActive,
+        remark: x.remark
+      }))
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("msg", d.message || "Đã lưu thay đổi.", false);
+  await load(CUR_PAGE);
+});
+
+function localTodayIso() {
+  return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function renderEx() {
+  const tb = F("exRows");
+  tb.replaceChildren();
+  if (!EX_ROWS.length) {
+    tb.appendChild(el("tr", null, [el("td", { colspan: "7", className: "muted", text: "Chưa nạp dữ liệu import." })]));
+    return;
+  }
+  EX_ROWS.forEach((o, i) => {
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(i + 1) }),
+      el("td", { text: o.soType }),
+      el("td", { text: o.specCode }),
+      el("td", { text: o.effectiveDate }),
+      el("td", { text: String(o.price) }),
+      el("td", { text: o.flagActive }),
+      el("td", { text: o.remark || "" })
+    ]));
+  });
+}
+
+F("btnTpl").addEventListener("click", () => {
+  const today = localTodayIso();
+  const csv = `\uFEFFSOType,SpecCode,EffectiveDate,Price,FlagActive,Remark\nSO01,ACC15AT,${today},500000000,1,Bảng giá mẫu\n`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "Import_Mst_TCGCarPrice.csv";
+  a.click();
+});
+
+F("fileImport").addEventListener("change", async ev => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const lines = (await file.text()).replace(/^\uFEFF/, "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const today = localTodayIso();
+  const parsed = [];
+  for (let i = 1; i < lines.length; i++) {
+    const c = lines[i].split(/[,\t;]/).map(v => v.replace(/^"|"$/g, "").trim());
+    if (!c[0]) continue;
+    const eff = (c[2] || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(eff) || eff < today) {
+      EX_ROWS = [];
+      renderEx();
+      setMsg("impMsg", `Dòng ${i + 1}: EffectiveDate '${c[2] || ""}' phải đúng định dạng yyyy-MM-dd và >= hôm nay (${today}).`, true);
+      return;
+    }
+    parsed.push({
+      action: "UPSERT",
+      soType: c[0],
+      specCode: c[1] || "",
+      effectiveDate: eff,
+      price: Number(c[3] || 0),
+      flagActive: c[4] === "0" ? "0" : "1",
+      remark: c[5] || ""
+    });
+  }
+  EX_ROWS = parsed;
+  renderEx();
+  setMsg("impMsg", `Đã nạp ${EX_ROWS.length} dòng hợp lệ từ file.`, false);
+});
+
+F("btnImportSave").addEventListener("click", async () => {
+  if (!EX_ROWS.length) { setMsg("impMsg", "Chưa có dữ liệu import.", true); return; }
+  const today = localTodayIso();
+  const bad = EX_ROWS.find(r => !r.effectiveDate || r.effectiveDate < today);
+  if (bad) { setMsg("impMsg", `EffectiveDate '${bad.effectiveDate || ""}' phải >= hôm nay (${today}).`, true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/tcg-car-prices/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: EX_ROWS })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("impMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  EX_ROWS = [];
+  renderEx();
+  setMsg("impMsg", d.message || "Import thành công.", false);
+  await load(1);
+});
+
+(async () => { await loadLookups(); await load(1); })();
+</script>
+</body>
+</html>

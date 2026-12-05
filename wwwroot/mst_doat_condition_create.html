@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Thiết lập điều kiện tạo LXX tự động</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.72;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box}
+  input,select{width:100%}button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.danger{border:none;background:none;color:var(--bad);padding:2px 6px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.wrap{overflow-x:auto}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+  .chk{display:flex;align-items:center;gap:6px}.chk input{width:auto}
+</style>
+</head>
+<body>
+<h1>Tạo mới điều kiện tạo LXX tự động <span class="muted">(port 1:1 FrmMst_DOATConditionCreate.cs — Mst_DOATCondition &amp; Mst_DOATConditionDtl)</span></h1>
+
+<div class="card">
+  <h3>Thiết lập điều kiện DOAT mới</h3>
+  <div class="grid">
+    <div><label>Mã điều kiện (tự sinh nếu trống)</label><input id="cCode" placeholder="VD: DOAT2612"></div>
+    <div><label>Hiệu lực từ *</label><input id="cStart" type="date"></div>
+    <div><label>Hiệu lực đến *</label><input id="cEnd" type="date"></div>
+  </div>
+  <div class="row" style="gap:16px">
+    <label class="chk"><input id="chkLXX" type="checkbox" checked> FlagLXX</label>
+    <label class="chk"><input id="chkLDC" type="checkbox" checked> FlagLDC</label>
+    <label class="chk"><input id="chkYCDT" type="checkbox" checked> FlagYCDT</label>
+    <label class="chk"><input id="chkMapVIN" type="checkbox" checked> FlagMapVIN</label>
+    <label class="chk"><input id="chkDealer" type="checkbox" checked> FlagDealerActive</label>
+    <label class="chk"><input id="chkQC" type="checkbox"> FlagQCEndDate</label>
+    <label class="chk"><input id="chkTax" type="checkbox"> FlagTaxPaymentDate</label>
+    <label class="chk"><input id="chkDuty" type="checkbox"> FlagDutyCompletePercent</label>
+  </div>
+  <div class="row">
+    <button id="btnAddDtl" type="button">+ Thêm dòng chi tiết Model</button>
+    <button id="btnCreate" class="primary" type="button">Lưu điều kiện DOAT</button>
+    <span id="cMsg" class="msg"></span>
+  </div>
+  <div class="wrap" style="margin-top:8px">
+    <table>
+      <thead><tr><th>STT</th><th>ModelCode *</th><th>PmtMethodNo</th><th>% Hoàn thành từ [0..100]</th><th>% Hoàn thành đến [0..100]</th><th>Xóa</th></tr></thead>
+      <tbody id="dtRows"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Danh sách điều kiện DOAT đã thiết lập</h3>
+  <div class="grid">
+    <div><label>Mã điều kiện</label><input id="fCode" placeholder="DOATConditionCode"></div>
+    <div><label>Trạng thái</label><select id="fFlag"><option value="">Tất cả</option><option value="1">1 - Hoạt động</option><option value="0">0 - Ngừng</option></select></div>
+  </div>
+  <div class="row">
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnReload" type="button">Tải lại</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="wrap" style="margin-top:8px">
+    <table>
+      <thead><tr><th>STT</th><th>Mã ĐK</th><th>Hiệu lực từ</th><th>Hiệu lực đến</th><th>LXX/LDC/YCDT/MapVIN</th><th>Duty%</th><th>Số Dtl</th><th>FlagActive</th><th>Thao tác</th></tr></thead>
+      <tbody id="dbRows"><tr><td colspan="9" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+let MODELS = [], PMT_METHODS = [], DETAILS = [], DB_ROWS = [];
+const F = id => document.getElementById(id);
+
+function el(tag, attrs, children) {
+  const n = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(k => {
+    if (k === "text") n.textContent = attrs[k];
+    else if (k === "className") n.className = attrs[k];
+    else if (k === "value") n.value = attrs[k];
+    else n.setAttribute(k, attrs[k]);
+  });
+  if (children) children.forEach(c => n.appendChild(c));
+  return n;
+}
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) {
+        const txt = (await r.text()).trim();
+        if (/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(txt)) TOKEN = txt;
+        else { try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch {} }
+        if (TOKEN) return TOKEN;
+      }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+const setMsg = (id, text, isErr) => { const n = F(id); n.textContent = text || ""; n.className = "msg " + (isErr ? "err" : "ok"); };
+const fmtDate = v => v ? String(v).slice(0, 10) : "";
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/mst/doat-conditions/lookups", { headers: hdr() });
+  if (!r.ok) return;
+  const d = await r.json();
+  MODELS = d.models || [];
+  PMT_METHODS = d.paymentMethods || [];
+  const today = new Date().toISOString().slice(0, 10);
+  const nextMonth = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  F("cStart").value = today;
+  F("cEnd").value = nextMonth;
+}
+
+function renderDtls() {
+  const tb = F("dtRows");
+  tb.replaceChildren();
+  if (!DETAILS.length) {
+    tb.appendChild(el("tr", null, [el("td", { colspan: "6", className: "muted", text: "Chưa có dòng chi tiết Model." })]));
+    return;
+  }
+  DETAILS.forEach((d, i) => {
+    const selM = el("select", {}, [el("option", { value: "", text: "-- Chọn Model --" })]);
+    MODELS.forEach(m => selM.appendChild(el("option", { value: m.modelCode, text: `${m.modelCode} - ${m.modelName || ""}` })));
+    selM.value = d.modelCode || "";
+
+    const selPmt = el("select", {}, [el("option", { value: "", text: "-- Chọn HTTT --" })]);
+    PMT_METHODS.forEach(pm => selPmt.appendChild(el("option", { value: pm.pmtMethodNo, text: `${pm.pmtMethodNo} - ${pm.pmtMethodName || ""}` })));
+    selPmt.value = d.pmtMethodNo || "";
+    const inpF = el("input", { type: "number", step: "0.01", style: "width:100px", value: String(d.dutyCompletePercentFrom ?? 0) });
+    const inpT = el("input", { type: "number", step: "0.01", style: "width:100px", value: String(d.dutyCompletePercentTo ?? 100) });
+
+    selM.addEventListener("change", () => { DETAILS[i].modelCode = selM.value; });
+    selPmt.addEventListener("change", () => { DETAILS[i].pmtMethodNo = selPmt.value; });
+    inpF.addEventListener("change", () => { DETAILS[i].dutyCompletePercentFrom = Number(inpF.value || 0); });
+    inpT.addEventListener("change", () => { DETAILS[i].dutyCompletePercentTo = Number(inpT.value || 0); });
+
+    const btnDel = el("button", { className: "danger", type: "button", text: "Xóa" });
+    btnDel.addEventListener("click", () => { DETAILS.splice(i, 1); renderDtls(); });
+
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(i + 1) }),
+      el("td", null, [selM]),
+      el("td", null, [selPmt]),
+      el("td", null, [inpF]),
+      el("td", null, [inpT]),
+      el("td", null, [btnDel])
+    ]));
+  });
+}
+
+function renderDb() {
+  const tb = F("dbRows");
+  tb.replaceChildren();
+  if (!DB_ROWS.length) {
+    tb.appendChild(el("tr", null, [el("td", { colspan: "9", className: "muted", text: "Không có dữ liệu." })]));
+    return;
+  }
+  DB_ROWS.forEach((o, i) => {
+    const inpEnd = el("input", { type: "date", style: "width:140px", value: fmtDate(o.effDateEnd) });
+    const selFlag = el("select", { style: "width:80px" }, [el("option", { value: "1", text: "1" }), el("option", { value: "0", text: "0" })]);
+    selFlag.value = o.flagActive === "0" ? "0" : "1";
+
+    const btnSave = el("button", { className: "primary", type: "button", text: "Lưu" });
+    btnSave.addEventListener("click", async () => {
+      await getToken();
+      const r = await fetch("/api/mst/doat-conditions/" + encodeURIComponent(o.doatConditionCode), {
+        method: "PUT",
+        headers: hdr({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ effDateEnd: inpEnd.value || null, flagActive: selFlag.value, ftColsUpd: "EffDateEnd,FlagActive" })
+      });
+      const d = await r.json();
+      if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+      setMsg("msg", d.message || "Đã cập nhật.", false);
+      await load();
+    });
+
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(o.index ?? (i + 1)) }),
+      el("td", null, [el("b", { text: o.doatConditionCode || "" })]),
+      el("td", { text: fmtDate(o.effDateStart) }),
+      el("td", null, [inpEnd]),
+      el("td", { text: `${o.flagLXX}/${o.flagLDC}/${o.flagYCDT}/${o.flagMapVIN}` }),
+      el("td", { text: o.flagDutyCompletePercent || "0" }),
+      el("td", { text: String(o.detailCount ?? 0) }),
+      el("td", null, [selFlag]),
+      el("td", null, [btnSave])
+    ]));
+  });
+}
+
+async function load() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fCode").value.trim()) p.set("doatConditionCode", F("fCode").value.trim());
+  if (F("fFlag").value) p.set("flagActive", F("fFlag").value);
+  const r = await fetch("/api/mst/doat-conditions?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  DB_ROWS = d.items || [];
+  renderDb();
+  setMsg("msg", `Hiển thị ${DB_ROWS.length} điều kiện DOAT.`, false);
+}
+
+F("btnAddDtl").addEventListener("click", () => {
+  DETAILS.push({ modelCode: MODELS[0]?.modelCode || "", pmtMethodNo: PMT_METHODS[0]?.pmtMethodNo || "", dutyCompletePercentFrom: 0, dutyCompletePercentTo: 100 });
+  renderDtls();
+});
+
+F("btnCreate").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mst/doat-conditions", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      doatConditionCode: F("cCode").value.trim() || null,
+      effDateStart: F("cStart").value || null,
+      effDateEnd: F("cEnd").value || null,
+      flagLXX: F("chkLXX").checked ? "1" : "0",
+      flagLDC: F("chkLDC").checked ? "1" : "0",
+      flagYCDT: F("chkYCDT").checked ? "1" : "0",
+      flagMapVIN: F("chkMapVIN").checked ? "1" : "0",
+      flagDealerActive: F("chkDealer").checked ? "1" : "0",
+      flagQCEndDate: F("chkQC").checked ? "1" : "0",
+      flagTaxPaymentDate: F("chkTax").checked ? "1" : "0",
+      flagDutyCompletePercent: F("chkDuty").checked ? "1" : "0",
+      details: DETAILS
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("cMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("cMsg", d.message || "Lưu thành công.", false);
+  await load();
+});
+
+F("btnSearch").addEventListener("click", load);
+F("btnReload").addEventListener("click", load);
+
+(async () => { await loadLookups(); renderDtls(); await load(); })();
+</script>
+</body>
+</html>

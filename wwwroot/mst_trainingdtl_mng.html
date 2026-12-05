@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý chi tiết khóa đào tạo</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.72;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box}
+  input,select{width:100%}button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.link{border:none;background:none;color:var(--accent);padding:2px 6px}
+  button.danger{border:none;background:none;color:var(--bad);padding:2px 6px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.wrap{overflow-x:auto}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Quản lý chi tiết khóa đào tạo <span class="muted">(port 1:1 FrmMst_TrainingDtlMng.cs — Mst_TrainingDtl)</span></h1>
+
+<div class="card">
+  <h3>Tra cứu chi tiết tham gia đào tạo</h3>
+  <div class="grid">
+    <div><label>Mã khóa đào tạo</label><select id="fTrainingCode"><option value="">Tất cả</option></select></div>
+    <div><label>Tên khóa đào tạo</label><select id="fTrainingName"><option value="">Tất cả</option></select></div>
+    <div><label>Mã nhân sự (Hyundai)</label><input id="fSMCode" placeholder="SMHyundaiCode"></div>
+    <div><label>Tên nhân sự</label><input id="fSMName" placeholder="SMName"></div>
+  </div>
+  <div class="row">
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnReload" type="button">Tải lại</button>
+    <button id="btnNew" type="button">Tạo mới</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Danh sách trong hệ thống</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>STT</th>
+          <th>Mã CT</th>
+          <th>Mã khóa</th>
+          <th>Tên khóa</th>
+          <th>Mã NS</th>
+          <th>Tên NS</th>
+          <th>Hình thức</th>
+          <th>Ngày tổ chức</th>
+          <th>Địa điểm</th>
+          <th>Đầu vào</th>
+          <th>Đầu ra</th>
+          <th>Cập nhật</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody id="dbRows"><tr><td colspan="13" class="muted">Nhấn "Tìm kiếm".</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Nhập excel (CSV/TSV: Mã_khóa_đào_tạo, Mã_nhân_sự, Hình_thức_đào_tạo, Thời_gian_tổ_chức, Địa_điểm, KQ_vào, KQ_ra)</h3>
+  <div class="row" style="margin-top:0;margin-bottom:8px">
+    <button id="btnExportTpl" type="button">Xuất file mẫu</button>
+    <input id="fileImport" type="file" accept=".csv,.txt,.tsv" style="width:auto">
+    <button id="btnApplyNew" class="primary" type="button">Lưu tạo mới (Import)</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>STT</th>
+          <th>Mã khóa</th>
+          <th>Mã NS</th>
+          <th>Hình thức</th>
+          <th>Ngày tổ chức</th>
+          <th>Địa điểm</th>
+          <th>Đầu vào</th>
+          <th>Đầu ra</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="exlRows"><tr><td colspan="9" class="muted">Chưa nạp dữ liệu import.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+let DB_ROWS = [];
+let EXL_ROWS = [];
+const F = id => document.getElementById(id);
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+const dshow = v => v ? String(v).slice(0, 10) : "";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) { const txt = (await r.text()).trim(); try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch { TOKEN = txt; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+function hdr(extra) {
+  return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+}
+
+function setMsg(text, isErr) {
+  const el = F("msg");
+  el.textContent = text || "";
+  el.className = "msg " + (isErr ? "err" : "ok");
+}
+
+async function loadCourses() {
+  await getToken();
+  const r = await fetch("/api/mst/trainings", { headers: hdr() });
+  if (!r.ok) return;
+  const d = await r.json();
+  const list = d.items || [];
+  F("fTrainingCode").innerHTML = '<option value="">Tất cả</option>' + list.map(c => `<option value="${c.trainingCode}">${esc(c.trainingUserCode)}</option>`).join("");
+  F("fTrainingName").innerHTML = '<option value="">Tất cả</option>' + list.map(c => `<option value="${c.trainingCode}">${esc(c.trainingName)}</option>`).join("");
+}
+
+function renderDb() {
+  const tb = F("dbRows");
+  if (!DB_ROWS.length) {
+    tb.innerHTML = '<tr><td colspan="13" class="muted">Không tìm thấy kết quả.</td></tr>';
+    return;
+  }
+  tb.innerHTML = DB_ROWS.map((o, i) => `
+    <tr>
+      <td>${o.index ?? (i + 1)}</td>
+      <td>${esc(o.trainingDtlCode)}</td>
+      <td><b>${esc(o.mstTrainingUserCode)}</b></td>
+      <td>${esc(o.mstTrainingName)}</td>
+      <td>${esc(o.msSMHyundaiCode)}</td>
+      <td>${esc(o.msSMName)}</td>
+      <td>${esc(o.formalityTraining)}</td>
+      <td>${dshow(o.organizeDate)}</td>
+      <td>${esc(o.place)}</td>
+      <td>${esc(o.resultIn)}</td>
+      <td>${esc(o.resultOut)}</td>
+      <td>${dshow(o.logLUDateTime)}</td>
+      <td>
+        <button class="link btn-edit" type="button" data-code="${esc(o.trainingDtlCode)}">Sửa</button>
+        <button class="danger btn-del" type="button" data-code="${esc(o.trainingDtlCode)}">Xóa</button>
+      </td>
+    </tr>`).join("");
+
+  tb.querySelectorAll(".btn-edit").forEach(btn => {
+    btn.addEventListener("click", ev => {
+      location.href = "/mst_trainingdtl_update.html?trainingDtlCode=" + encodeURIComponent(ev.currentTarget.dataset.code);
+    });
+  });
+  tb.querySelectorAll(".btn-del").forEach(btn => {
+    btn.addEventListener("click", async ev => {
+      const code = ev.currentTarget.dataset.code;
+      if (!confirm("Bạn muốn xóa chi tiết khóa đào tạo này?")) return;
+      await getToken();
+      const r = await fetch("/api/mst/training-dtl/" + encodeURIComponent(code) + "/delete", { method: "POST", headers: hdr() });
+      const d = await r.json();
+      if (!r.ok) { setMsg(d.message || d.error || ("HTTP " + r.status), true); return; }
+      setMsg(d.message || "Xóa chi tiết khóa đào tạo thành công!", false);
+      await search();
+    });
+  });
+}
+
+async function search() {
+  await getToken();
+  const tid = F("fTrainingCode").value || F("fTrainingName").value || "";
+  const p = new URLSearchParams();
+  if (tid) p.set("trainingCode", tid);
+  if (F("fSMCode").value.trim()) p.set("smHyundaiCode", F("fSMCode").value.trim());
+  if (F("fSMName").value.trim()) p.set("smName", F("fSMName").value.trim());
+
+  const r = await fetch("/api/mst/training-dtl?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg(d.message || d.error || ("HTTP " + r.status), true); return; }
+  DB_ROWS = d.items || [];
+  renderDb();
+  setMsg(d.notFound ? "Không tìm thấy kết quả." : `Tìm thấy ${DB_ROWS.length} dòng.`, false);
+}
+
+function renderExl() {
+  const tb = F("exlRows");
+  if (!EXL_ROWS.length) {
+    tb.innerHTML = '<tr><td colspan="9" class="muted">Chưa nạp dữ liệu import.</td></tr>';
+    return;
+  }
+  tb.innerHTML = EXL_ROWS.map((r, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td>${esc(r.trainingUserCode)}</td>
+      <td>${esc(r.smHyundaiCode)}</td>
+      <td>${esc(r.formalityTraining)}</td>
+      <td>${esc(r.organizeDate)}</td>
+      <td>${esc(r.place)}</td>
+      <td>${esc(r.resultIn)}</td>
+      <td>${esc(r.resultOut)}</td>
+      <td><button class="danger btn-exl-del" type="button" data-idx="${i}">Xóa</button></td>
+    </tr>`).join("");
+  tb.querySelectorAll(".btn-exl-del").forEach(btn => {
+    btn.addEventListener("click", ev => { EXL_ROWS.splice(Number(ev.currentTarget.dataset.idx), 1); renderExl(); });
+  });
+}
+
+function downloadCsv(filename, lines) {
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+F("fTrainingCode").addEventListener("change", () => { F("fTrainingName").value = F("fTrainingCode").value; });
+F("fTrainingName").addEventListener("change", () => { F("fTrainingCode").value = F("fTrainingName").value; });
+F("btnSearch").addEventListener("click", search);
+F("btnReload").addEventListener("click", search);
+F("btnNew").addEventListener("click", () => { location.href = "/mst_trainingdtl_create.html"; });
+
+F("btnExport").addEventListener("click", () => {
+  if (!DB_ROWS.length) return;
+  const header = "TrainingUserCode,TrainingName,SMHyundaiCode,SMName,FormalityTraining,OrganizeDate,Place,ResultIn,ResultOut";
+  const rows = DB_ROWS.map(r => [r.mstTrainingUserCode, r.mstTrainingName, r.msSMHyundaiCode, r.msSMName, r.formalityTraining, dshow(r.organizeDate), r.place, r.resultIn, r.resultOut].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
+  downloadCsv("Quan_ly_chi_tiet_khoa_dao_tao.csv", [header].concat(rows));
+});
+
+F("btnExportTpl").addEventListener("click", () => {
+  downloadCsv("Import_Mst_TrainingDtl.csv", [
+    "Mã_khóa_đào_tạo,Mã_nhân_sự,Hình_thức_đào_tạo,Thời_gian_tổ_chức,Địa_điểm,Kết_quả_Điểm_đầu_vào,Kết_quả_Điểm_đầu_ra",
+    "TRAININGUSERCODE,SMHYUNDAICODE,FORMALITYTRAINING,ORGANIZEDATE,PLACE,RESULTIN,RESULTOUT"
+  ]);
+});
+
+F("fileImport").addEventListener("change", async ev => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  const lines = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  EXL_ROWS = [];
+  for (let i = 2; i < lines.length; i++) {
+    const cols = lines[i].split(/[,\t;]/).map(c => c.replace(/^"|"$/g, "").trim());
+    if (!cols[0] && !cols[1]) continue;
+    EXL_ROWS.push({
+      trainingUserCode: cols[0] || "",
+      smHyundaiCode: cols[1] || "",
+      formalityTraining: cols[2] || "",
+      organizeDate: cols[3] || "",
+      place: cols[4] || "",
+      resultIn: cols[5] || "",
+      resultOut: cols[6] || ""
+    });
+  }
+  renderExl();
+});
+
+F("btnApplyNew").addEventListener("click", async () => {
+  if (!EXL_ROWS.length) { setMsg("Chưa có dữ liệu import.", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/training-dtl/create-multi", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: EXL_ROWS })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg(d.message || d.error || ("HTTP " + r.status), true); return; }
+  EXL_ROWS = [];
+  renderExl();
+  setMsg(d.message || "Thao tác thành công.", false);
+  await search();
+});
+
+loadCourses().then(search);
+</script>
+</body>
+</html>

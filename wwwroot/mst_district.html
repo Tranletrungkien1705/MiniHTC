@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý Quận/Huyện</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1200px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.72;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box}
+  input,select{width:100%}button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.danger{border:none;background:none;color:var(--bad);padding:2px 6px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.wrap{overflow-x:auto}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Quản lý Quận/Huyện <span class="muted">(port 1:1 FrmDistrict.cs — Mst_District)</span></h1>
+
+<div class="card">
+  <h3>Tra cứu &amp; thêm mới</h3>
+  <div class="grid">
+    <div><label>Tỉnh/Thành phố</label><select id="fProv"><option value="">Tất cả tỉnh</option></select></div>
+    <div><label>Mã quận/huyện</label><input id="fCode" placeholder="DistrictCode"></div>
+    <div><label>Tên quận/huyện</label><input id="fName" placeholder="DistrictName"></div>
+    <div><label>Trạng thái</label><select id="fStatus"><option value="">Tất cả</option><option value="1">1 - Hoạt động</option><option value="0">0 - Ngừng</option></select></div>
+  </div>
+  <div class="row">
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnReload" type="button">Tải lại</button>
+    <button id="btnApplyDb" class="primary" type="button">Lưu sửa đổi (Apply)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="grid" style="margin-top:10px">
+    <div><label>Tỉnh/Thành phố *</label><select id="cProv"><option value="">-- Chọn tỉnh --</option></select></div>
+    <div><label>Mã quận/huyện mới *</label><input id="cCode" placeholder="VD: 002"></div>
+    <div><label>Tên quận/huyện mới *</label><input id="cName" placeholder="VD: Quận Hoàn Kiếm"></div>
+  </div>
+  <div class="row">
+    <button id="btnCreate" class="primary" type="button">Thêm mới</button>
+    <span id="cMsg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Danh sách Quận/Huyện</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>STT</th><th>Mã tỉnh</th><th>Mã quận/huyện</th><th>Tên quận/huyện</th><th>Trạng thái</th><th>Người tạo</th><th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody id="dbRows"><tr><td colspan="7" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="row">
+    <button id="btnPrev" type="button">Trang trước</button>
+    <span id="pageInfo" class="muted">Trang 1/1</span>
+    <button id="btnNext" type="button">Trang sau</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Nhập Excel (CSV/TSV: Mã_tỉnh, Mã_huyện, Tên_huyện, FlagActive)</h3>
+  <div class="row" style="margin-top:0;margin-bottom:8px">
+    <button id="btnTpl" type="button">Xuất file mẫu</button>
+    <input id="fileImport" type="file" accept=".csv,.txt,.tsv" style="width:auto">
+    <button id="btnImportSave" class="primary" type="button">Áp dụng Import</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Mã tỉnh</th><th>Mã quận/huyện</th><th>Tên quận/huyện</th><th>FlagActive</th></tr></thead>
+      <tbody id="exRows"><tr><td colspan="5" class="muted">Chưa nạp dữ liệu import.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+let DB_ROWS = [];
+let EX_ROWS = [];
+let PROVINCES = [];
+let CUR_PAGE = 1;
+let TOTAL_PAGES = 1;
+const PAGE_SIZE = 50;
+const F = id => document.getElementById(id);
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+function el(tag, attrs, children) {
+  const n = document.createElement(tag);
+  if (attrs) {
+    Object.keys(attrs).forEach(k => {
+      if (k === "text") n.textContent = attrs[k];
+      else if (k === "className") n.className = attrs[k];
+      else if (k === "value") n.value = attrs[k];
+      else n.setAttribute(k, attrs[k]);
+    });
+  }
+  if (children) children.forEach(c => n.appendChild(c));
+  return n;
+}
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) {
+        const txt = (await r.text()).trim();
+        if (/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(txt)) {
+          TOKEN = txt;
+        } else {
+          try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch {}
+        }
+        if (TOKEN) return TOKEN;
+      }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+const setMsg = (id, text, isErr) => { const n = F(id); n.textContent = text || ""; n.className = "msg " + (isErr ? "err" : "ok"); };
+
+function renderProvOptions(selectEl, selectedVal, defaultLabel) {
+  selectEl.replaceChildren();
+  selectEl.appendChild(el("option", { value: "", text: defaultLabel }));
+  PROVINCES.forEach(p => {
+    const opt = el("option", { value: p.provinceCode, text: `${p.provinceCode} - ${p.provinceName || ""}` });
+    if (p.provinceCode === selectedVal) opt.selected = true;
+    selectEl.appendChild(opt);
+  });
+}
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/mst/districts/lookups", { headers: hdr() });
+  if (!r.ok) return;
+  const d = await r.json();
+  PROVINCES = d.provinces || [];
+  renderProvOptions(F("fProv"), F("fProv").value, "Tất cả tỉnh");
+  renderProvOptions(F("cProv"), F("cProv").value, "-- Chọn tỉnh --");
+}
+
+function renderDb() {
+  const tb = F("dbRows");
+  tb.replaceChildren();
+  if (!DB_ROWS.length) {
+    tb.appendChild(el("tr", null, [el("td", { colspan: "7", className: "muted", text: "Không có dữ liệu." })]));
+    return;
+  }
+  DB_ROWS.forEach((o, i) => {
+    const inpName = el("input", { "data-idx": String(i), "data-field": "districtName", value: o.districtName || "" });
+    const selFlag = el("select", { "data-idx": String(i), "data-field": "flagActive", style: "width:90px" }, [
+      el("option", { value: "1", text: "1" }),
+      el("option", { value: "0", text: "0" })
+    ]);
+    selFlag.value = o.flagActive === "0" ? "0" : "1";
+
+    [inpName, selFlag].forEach(ctrl => {
+      ctrl.addEventListener("change", ev => {
+        const idx = Number(ev.currentTarget.dataset.idx);
+        const fld = ev.currentTarget.dataset.field;
+        DB_ROWS[idx][fld] = ev.currentTarget.value;
+        DB_ROWS[idx]._dirty = true;
+      });
+    });
+
+    const btnDel = el("button", { className: "danger", type: "button", text: "Xóa" });
+    btnDel.addEventListener("click", async () => {
+      if (!confirm("Xóa quận/huyện " + (o.districtCode || "") + " (" + (o.provinceCode || "") + ")?")) return;
+      await getToken();
+      const r = await fetch("/api/mst/districts/save", {
+        method: "POST",
+        headers: hdr({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ rows: [{ provinceCode: o.provinceCode, districtCode: o.districtCode, action: "DELETE" }] })
+      });
+      const d = await r.json();
+      if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+      setMsg("msg", d.message || "Đã xóa.", false);
+      await load(CUR_PAGE);
+    });
+
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(o.index ?? (i + 1)) }),
+      el("td", { text: o.provinceCode || "" }),
+      el("td", null, [el("b", { text: o.districtCode || "" })]),
+      el("td", null, [inpName]),
+      el("td", null, [selFlag]),
+      el("td", { text: o.createdBy || "" }),
+      el("td", null, [btnDel])
+    ]));
+  });
+}
+
+async function load(page) {
+  CUR_PAGE = Math.max(1, Number(page) || 1);
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fProv").value) p.set("provinceCode", F("fProv").value);
+  if (F("fCode").value.trim()) p.set("districtCode", F("fCode").value.trim());
+  if (F("fName").value.trim()) p.set("districtName", F("fName").value.trim());
+  if (F("fStatus").value) p.set("flagActive", F("fStatus").value);
+  p.set("page", String(CUR_PAGE));
+  p.set("pageSize", String(PAGE_SIZE));
+  const r = await fetch("/api/mst/districts?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  DB_ROWS = d.items || [];
+  TOTAL_PAGES = d.totalPages || 1;
+  F("pageInfo").textContent = `Trang ${d.page || CUR_PAGE}/${TOTAL_PAGES} (Tổng ${d.total ?? DB_ROWS.length})`;
+  renderDb();
+  setMsg("msg", `Hiển thị ${DB_ROWS.length}/${d.total ?? DB_ROWS.length} bản ghi.`, false);
+}
+
+F("btnCreate").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mst/districts/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      rows: [{
+        provinceCode: F("cProv").value.trim(),
+        districtCode: F("cCode").value.trim(),
+        districtName: F("cName").value.trim(),
+        flagActive: "1"
+      }]
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("cMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("cMsg", d.message || "Đã thêm.", false);
+  ["cCode", "cName"].forEach(id => { F(id).value = ""; });
+  await load(1);
+});
+
+F("btnApplyDb").addEventListener("click", async () => {
+  const dirty = DB_ROWS.filter(x => x._dirty);
+  if (!dirty.length) { setMsg("msg", "Chưa có dòng nào chỉnh sửa.", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/districts/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: dirty })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("msg", `Đã lưu (${d.updated} sửa, ${d.added} thêm).`, false);
+  await load(CUR_PAGE);
+});
+
+F("btnTpl").addEventListener("click", () => {
+  const blob = new Blob(["\uFEFFMã_tỉnh,Mã_huyện,Tên_huyện,FlagActive\nPROVINCECODE,DISTRICTCODE,DISTRICTNAME,FLAGACTIVE\n"], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Import_Mst_District.csv";
+  a.click();
+});
+
+F("fileImport").addEventListener("change", async ev => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const lines = (await file.text()).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  EX_ROWS = [];
+  for (let i = 2; i < lines.length; i++) {
+    const c = lines[i].split(/[,\t;]/).map(v => v.replace(/^"|"$/g, "").trim());
+    if (!c[0] || !c[1]) continue;
+    EX_ROWS.push({ provinceCode: c[0], districtCode: c[1], districtName: c[2] || "", flagActive: c[3] || "1" });
+  }
+  const exTb = F("exRows");
+  exTb.replaceChildren();
+  if (!EX_ROWS.length) {
+    exTb.appendChild(el("tr", null, [el("td", { colspan: "5", className: "muted", text: "Không có dòng dữ liệu." })]));
+    return;
+  }
+  EX_ROWS.forEach((o, i) => {
+    exTb.appendChild(el("tr", null, [
+      el("td", { text: String(i + 1) }),
+      el("td", { text: o.provinceCode }),
+      el("td", { text: o.districtCode }),
+      el("td", { text: o.districtName }),
+      el("td", { text: o.flagActive })
+    ]));
+  });
+});
+
+F("btnImportSave").addEventListener("click", async () => {
+  if (!EX_ROWS.length) { setMsg("msg", "Chưa có dữ liệu import.", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/districts/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: EX_ROWS })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  EX_ROWS = [];
+  F("exRows").replaceChildren(el("tr", null, [el("td", { colspan: "5", className: "muted", text: "Đã nạp xong." })]));
+  setMsg("msg", d.message || "Import thành công.", false);
+  await load(1);
+});
+
+F("btnSearch").addEventListener("click", () => load(1));
+F("btnReload").addEventListener("click", () => load(CUR_PAGE));
+F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) load(CUR_PAGE - 1); });
+F("btnNext").addEventListener("click", () => { if (CUR_PAGE < TOTAL_PAGES) load(CUR_PAGE + 1); });
+loadLookups().then(() => load(1));
+</script>
+</body>
+</html>

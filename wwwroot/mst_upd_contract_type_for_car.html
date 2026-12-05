@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Cập nhật mã mẫu PLHĐ cho xe</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1200px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.72;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box}
+  input,select{width:100%}button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.wrap{overflow-x:auto}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Cập nhật mã mẫu PLHĐ cho xe <span class="muted">(port 1:1 FrmUpdContractTypeForCar.cs — Car_Car &amp; Mst_ContractType)</span></h1>
+
+<div class="card">
+  <h3>Tra cứu &amp; cập nhật hàng loạt mã mẫu PLHĐ</h3>
+  <div class="grid">
+    <div><label>CarID / VIN</label><input id="fCarId" placeholder="VIN hoặc CarID"></div>
+    <div><label>Model</label><select id="fModel"><option value="">Tất cả Model</option></select></div>
+    <div><label>Mã PLHĐ hiện tại</label><select id="fContractType"><option value="">Tất cả</option></select></div>
+  </div>
+  <div class="row">
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnReload" type="button">Tải lại</button>
+    <button id="btnApply" class="primary" type="button">Lưu cập nhật (Apply)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Danh sách xe</h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>CarID</th><th>VIN</th><th>Model</th><th>Spec</th><th>Màu</th><th>Số SO</th><th>Mã PLHĐ cũ</th><th>Mã PLHĐ mới</th></tr></thead>
+      <tbody id="dbRows"><tr><td colspan="9" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="row">
+    <button id="btnPrev" type="button">Trang trước</button>
+    <span id="pageInfo" class="muted">Trang 1/1</span>
+    <button id="btnNext" type="button">Trang sau</button>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+let DB_ROWS = [], CONTRACT_TYPES = [];
+let CUR_PAGE = 1, TOTAL_PAGES = 1;
+const PAGE_SIZE = 50;
+const F = id => document.getElementById(id);
+
+function el(tag, attrs, children) {
+  const n = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(k => {
+    if (k === "text") n.textContent = attrs[k];
+    else if (k === "className") n.className = attrs[k];
+    else if (k === "value") n.value = attrs[k];
+    else n.setAttribute(k, attrs[k]);
+  });
+  if (children) children.forEach(c => n.appendChild(c));
+  return n;
+}
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) {
+        const txt = (await r.text()).trim();
+        if (/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(txt)) TOKEN = txt;
+        else { try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch {} }
+        if (TOKEN) return TOKEN;
+      }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+const setMsg = (id, text, isErr) => { const n = F(id); n.textContent = text || ""; n.className = "msg " + (isErr ? "err" : "ok"); };
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/mst/upd-contract-type-for-car/lookups", { headers: hdr() });
+  if (!r.ok) return;
+  const d = await r.json();
+  CONTRACT_TYPES = d.contractTypes || [];
+  const sM = F("fModel"); sM.replaceChildren(el("option", { value: "", text: "Tất cả Model" }));
+  (d.models || []).forEach(m => sM.appendChild(el("option", { value: m.modelCode, text: `${m.modelCode} - ${m.modelName || ""}` })));
+  const sC = F("fContractType"); sC.replaceChildren(el("option", { value: "", text: "Tất cả" }));
+  CONTRACT_TYPES.forEach(c => sC.appendChild(el("option", { value: c.contractType, text: `${c.contractType} - ${c.contractTypeDesc || ""}` })));
+}
+
+function renderDb() {
+  const tb = F("dbRows");
+  tb.replaceChildren();
+  if (!DB_ROWS.length) {
+    tb.appendChild(el("tr", null, [el("td", { colspan: "9", className: "muted", text: "Không có dữ liệu xe." })]));
+    return;
+  }
+  DB_ROWS.forEach((o, i) => {
+    const selNew = el("select", { style: "width:170px" }, [el("option", { value: "", text: "-- Giữ nguyên --" })]);
+    CONTRACT_TYPES.forEach(c => selNew.appendChild(el("option", { value: c.contractType, text: `${c.contractType} - ${c.contractTypeDesc || ""}` })));
+    selNew.addEventListener("change", () => {
+      DB_ROWS[i].contractTypeNew = selNew.value;
+      DB_ROWS[i]._dirty = Boolean(selNew.value);
+    });
+
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(o.index ?? (i + 1)) }),
+      el("td", null, [el("b", { text: o.carId || "" })]),
+      el("td", { text: o.vin || "" }),
+      el("td", { text: o.modelCode || "" }),
+      el("td", { text: o.specCode || "" }),
+      el("td", { text: o.colorCode || "" }),
+      el("td", { text: o.soCode || "" }),
+      el("td", { text: o.contractType || "" }),
+      el("td", null, [selNew])
+    ]));
+  });
+}
+
+async function load(page) {
+  CUR_PAGE = Math.max(1, Number(page) || 1);
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fCarId").value.trim()) p.set("carId", F("fCarId").value.trim());
+  if (F("fModel").value) p.set("modelCode", F("fModel").value);
+  if (F("fContractType").value) p.set("contractType", F("fContractType").value);
+  p.set("page", String(CUR_PAGE));
+  p.set("pageSize", String(PAGE_SIZE));
+  const r = await fetch("/api/mst/upd-contract-type-for-car?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  DB_ROWS = d.items || [];
+  TOTAL_PAGES = d.totalPages || 1;
+  F("pageInfo").textContent = `Trang ${d.page || CUR_PAGE}/${TOTAL_PAGES} (Tổng ${d.total ?? DB_ROWS.length})`;
+  renderDb();
+  setMsg("msg", `Hiển thị ${DB_ROWS.length}/${d.total ?? DB_ROWS.length} xe.`, false);
+}
+
+F("btnApply").addEventListener("click", async () => {
+  const dirty = DB_ROWS.filter(x => x._dirty && x.contractTypeNew);
+  if (!dirty.length) { setMsg("msg", "Chưa chọn mã PLHĐ mới cho xe nào.", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/upd-contract-type-for-car/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: dirty.map(x => ({ carId: x.carId, contractTypeNew: x.contractTypeNew })) })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("msg", d.message || "Đã cập nhật.", false);
+  await load(CUR_PAGE);
+});
+
+F("btnSearch").addEventListener("click", () => load(1));
+F("btnReload").addEventListener("click", () => load(CUR_PAGE));
+F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) load(CUR_PAGE - 1); });
+F("btnNext").addEventListener("click", () => { if (CUR_PAGE < TOTAL_PAGES) load(CUR_PAGE + 1); });
+
+(async () => { await loadLookups(); await load(1); })();
+</script>
+</body>
+</html>

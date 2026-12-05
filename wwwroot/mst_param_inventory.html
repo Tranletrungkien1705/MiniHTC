@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Cấu hình phương pháp tính giá vốn kho</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1120px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.72;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box}
+  input,select{width:100%}button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.wrap{overflow-x:auto}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Cấu hình phương pháp tính giá vốn kho <span class="muted">(port 1:1 FrmParamInventory.cs — Mst_Param)</span></h1>
+
+<div class="card">
+  <h3>Thiết lập phương pháp &amp; thời điểm tính giá vốn</h3>
+  <div class="grid">
+    <div><label>Đại lý (DealerCode)</label><select id="cDealer"><option value="DL01">DL01</option></select></div>
+    <div>
+      <label>Phương pháp tính giá vốn (MCC)</label>
+      <select id="cMcc">
+        <option value="FIFO">FIFO - Nhập trước xuất trước</option>
+        <option value="AVERAGE">AVERAGE - Bình quân gia quyền</option>
+      </select>
+    </div>
+    <div>
+      <label>Thời điểm tính giá vốn (DateMCC)</label>
+      <select id="cDateMcc" disabled>
+        <option value="">-- Không áp dụng (FIFO) --</option>
+        <option value="BIS">BIS - Tự động tính sau mỗi lần nhập</option>
+        <option value="BM">BM - Người dùng chỉ định tính giá vốn</option>
+      </select>
+    </div>
+  </div>
+  <div class="row">
+    <button id="btnSave" class="primary" type="button">Lưu cấu hình</button>
+    <button id="btnReload" type="button">Tải lại</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Danh sách tham số kho (Mst_Param)</h3>
+  <div class="row" style="margin-top:0;margin-bottom:8px">
+    <select id="fDealer" style="max-width:220px"><option value="">Tất cả đại lý</option></select>
+    <input id="fQ" placeholder="Tìm theo ParamCode / Value" style="max-width:240px">
+    <button id="btnSearch" type="button">Tìm</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Đại lý</th><th>ParamCode</th><th>ParamType</th><th>ParamValue</th><th>Mô tả</th><th>Người cập nhật</th><th>Cập nhật lúc</th></tr></thead>
+      <tbody id="dbRows"><tr><td colspan="8" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="row">
+    <button id="btnPrev" type="button">Trang trước</button>
+    <span id="pageInfo" class="muted">Trang 1/1</span>
+    <button id="btnNext" type="button">Trang sau</button>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+let DB_ROWS = [];
+let CUR_PAGE = 1;
+let TOTAL_PAGES = 1;
+const PAGE_SIZE = 50;
+const F = id => document.getElementById(id);
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+const fmtDate = d => d ? new Date(d).toLocaleString("vi-VN") : "";
+
+function el(tag, attrs, children) {
+  const n = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(k => {
+    if (k === "text") n.textContent = attrs[k];
+    else if (k === "className") n.className = attrs[k];
+    else n.setAttribute(k, attrs[k]);
+  });
+  if (children) children.forEach(c => n.appendChild(c));
+  return n;
+}
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) {
+        const txt = (await r.text()).trim();
+        if (/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(txt)) TOKEN = txt;
+        else { try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch {} }
+        if (TOKEN) return TOKEN;
+      }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+const setMsg = (id, text, isErr) => { const n = F(id); n.textContent = text || ""; n.className = "msg " + (isErr ? "err" : "ok"); };
+
+function syncMccUi() {
+  const isAvg = F("cMcc").value === "AVERAGE";
+  F("cDateMcc").disabled = !isAvg;
+  if (!isAvg) F("cDateMcc").value = "";
+  else if (!F("cDateMcc").value) F("cDateMcc").value = "BIS";
+}
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/mst/param-inventory/lookups", { headers: hdr() });
+  if (!r.ok) return;
+  const d = await r.json();
+  const dealers = d.dealers || [];
+  const fSel = F("fDealer");
+  fSel.replaceChildren(el("option", { value: "", text: "Tất cả đại lý" }));
+  const cSel = F("cDealer");
+  cSel.replaceChildren();
+  (dealers.length ? dealers : [{ dealerCode: "DL01", dealerName: "DL01" }]).forEach(dl => {
+    fSel.appendChild(el("option", { value: dl.dealerCode, text: `${dl.dealerCode} - ${dl.dealerName || ""}` }));
+    cSel.appendChild(el("option", { value: dl.dealerCode, text: `${dl.dealerCode} - ${dl.dealerName || ""}` }));
+  });
+}
+
+function renderDb() {
+  const tb = F("dbRows");
+  tb.replaceChildren();
+  if (!DB_ROWS.length) { tb.appendChild(el("tr", null, [el("td", { colspan: "8", className: "muted", text: "Không có dữ liệu." })])); return; }
+  DB_ROWS.forEach((o, i) => {
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(o.index ?? (i + 1)) }),
+      el("td", null, [el("b", { text: o.dealerCode || "" })]),
+      el("td", null, [el("b", { text: o.paramCode || "" })]),
+      el("td", { text: o.paramType || "" }),
+      el("td", { text: o.paramValue || "" }),
+      el("td", { text: o.description || "" }),
+      el("td", { text: o.logLUBy || "" }),
+      el("td", { text: fmtDate(o.logLUDateTime) })
+    ]));
+  });
+}
+
+async function load(page) {
+  CUR_PAGE = Math.max(1, Number(page) || 1);
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fDealer").value) p.set("dealerCode", F("fDealer").value);
+  if (F("fQ").value.trim()) p.set("q", F("fQ").value.trim());
+  p.set("page", String(CUR_PAGE));
+  p.set("pageSize", String(PAGE_SIZE));
+  const r = await fetch("/api/mst/param-inventory?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  DB_ROWS = d.items || [];
+  TOTAL_PAGES = d.totalPages || 1;
+  F("pageInfo").textContent = `Trang ${d.page || CUR_PAGE}/${TOTAL_PAGES} (Tổng ${d.total ?? DB_ROWS.length})`;
+
+  const selDealer = F("cDealer").value;
+  const mccRow = DB_ROWS.find(x => x.dealerCode === selDealer && x.paramCode === "MCC");
+  const dateRow = DB_ROWS.find(x => x.dealerCode === selDealer && (x.paramCode === "DateMCC" || x.paramCode === "DATEMCC"));
+  if (mccRow) {
+    F("cMcc").value = mccRow.paramValue === "AVERAGE" ? "AVERAGE" : "FIFO";
+    F("cDateMcc").value = (dateRow && dateRow.paramValue) ? dateRow.paramValue : "";
+    syncMccUi();
+  }
+  renderDb();
+  setMsg("msg", `Tổng ${d.total ?? DB_ROWS.length} tham số (${esc(F("cMcc").value)}).`, false);
+}
+
+F("cMcc").addEventListener("change", syncMccUi);
+F("cDealer").addEventListener("change", () => load(1));
+
+F("btnSave").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mst/param-inventory/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      dealerCode: F("cDealer").value,
+      methodCostCapital: F("cMcc").value,
+      dateCostCapital: F("cDateMcc").value
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("msg", d.message || "Đã lưu cấu hình!", false);
+  await load(1);
+});
+
+F("btnSearch").addEventListener("click", () => load(1));
+F("btnReload").addEventListener("click", () => load(CUR_PAGE));
+F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) load(CUR_PAGE - 1); });
+F("btnNext").addEventListener("click", () => { if (CUR_PAGE < TOTAL_PAGES) load(CUR_PAGE + 1); });
+syncMccUi();
+loadLookups().then(() => load(1));
+</script>
+</body>
+</html>
