@@ -125,7 +125,7 @@ async function loadPaymentTypes() {
 
 function renderLines() {
   F("lineCount").textContent = String(LINES.length);
-  F("lueDCPType").disabled = LINES.length > 0 && F("txtDlrCtrNo").value.trim() !== "";
+  F("lueDCPType").disabled = LINES.length > 0;
   if (!LINES.length) {
     F("lineRows").innerHTML = '<tr><td colspan="19" class="muted">Chưa có xe. Nhấn "+ Thêm xe".</td></tr>';
     return;

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Điều chỉnh Hợp đồng đại lý (DMS40 - HTC)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--warn:#d97706}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  .grid input,.grid select{width:100%}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.danger{color:var(--err);border-color:var(--err)} button.sm{padding:4px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase} .num{text-align:right;font-variant-numeric:tabular-nums}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Lập / Sửa Hợp đồng điều chỉnh đại lý (DMS40 — HTC) <span class="muted">(port 1:1 FrmDMS40_CT_DealerContractHTC.cs — DMS40_CT_DealerContract)</span></h1>
+
+<div class="card">
+  <div class="bar" style="margin-bottom:10px">
+    <div><label>Nạp HĐ điều chỉnh sẵn có</label><input id="loadCtrNo" placeholder="Số HĐ ĐC..." style="width:180px"></div>
+    <button id="btnLoad" type="button">Nạp hợp đồng</button>
+    <div><label>Lọc ĐL cho HĐ gốc</label><input id="fDealer" placeholder="Mã đại lý" style="width:120px"></div>
+    <button id="btnLoadParents" type="button">Tải HĐ gốc đủ ĐK</button>
+    <span id="msg"></span>
+  </div>
+  <div class="grid">
+    <div><label>Số HĐ gốc (A / A2 / S) *</label><select id="selParent"><option value="">-- Chọn HĐ gốc --</option></select></div>
+    <div><label>Số HĐ điều chỉnh *</label><div class="bar" style="gap:6px"><input id="txtDlrCtrNo" placeholder="Tự sinh hoặc nhập" style="flex:1"><button id="btnGenNo" type="button">Sinh mã</button></div></div>
+    <div><label>Mã đại lý</label><input id="txtDealer" readonly></div>
+    <div><label>Loại TT (DCPType)</label><input id="txtDcp" readonly></div>
+    <div style="grid-column:span 4"><label>Ghi chú hợp đồng điều chỉnh</label><input id="txtRemark"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="bar" style="margin-bottom:8px">
+    <b>Danh sách xe điều chỉnh (<span id="lineCount">0</span>)</b>
+    <button id="btnAddCarOpen" type="button">+ Tìm & Thêm xe</button>
+    <button id="btnDelLine" type="button">Xóa dòng chọn</button>
+    <button id="btnSave" class="primary" type="button">Lưu HĐ điều chỉnh</button>
+    <button id="btnDeleteCtr" class="danger" type="button">Xóa HĐ điều chỉnh</button>
+  </div>
+  <div id="searchCarBox" style="display:none;border:1px dashed var(--line);border-radius:10px;padding:10px;margin:8px 0">
+    <div class="bar" style="margin-bottom:8px">
+      <div><label>SO Code</label><input id="qSo" style="width:140px"></div>
+      <div><label>VIN / CarId</label><input id="qVin" style="width:160px"></div>
+      <button id="btnFindCars" class="primary" type="button">Tìm xe hợp lệ</button>
+      <button id="btnPickCars" type="button">Đưa xe đã chọn vào HĐ</button>
+      <button id="btnCloseCars" type="button">Đóng</button>
+    </div>
+    <div class="wrap">
+      <table>
+        <thead><tr><th>Chọn</th><th>SO</th><th>SOType</th><th>CarId</th><th>VIN</th><th>Model</th><th>Spec</th><th>Màu</th><th class="num">Đơn giá</th></tr></thead>
+        <tbody id="carRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Chọn</th><th>STT</th><th>SO</th><th>CarId</th><th>Model</th><th>Spec</th><th>Màu</th><th class="num">Đơn giá</th><th>Xuất xứ *</th><th>Năm SX *</th><th>Ghi chú</th></tr></thead>
+      <tbody id="lineRows"><tr><td colspan="11" class="muted">Chưa có dòng xe.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const N = v => v == null ? "" : Number(v).toLocaleString("vi-VN");
+let PARENTS = [];
+let LINES = [];
+let FOUND_CARS = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const saved = localStorage.getItem("minihtc_token");
+  if (saved) { TOKEN = saved; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { TOKEN = (await r.text()).trim(); return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadParents() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
+  const r = await fetch("/api/sales/dms40-dealer-contracts/eligible-parents?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi tải HĐ gốc: " + (d.message || d.error || r.status), false); return; }
+  PARENTS = d.items || [];
+  F("selParent").innerHTML = '<option value="">-- Chọn HĐ gốc --</option>' + PARENTS.map(x =>
+    `<option value="${esc(x.dlrCtrNo)}">${esc(x.dlrCtrNo)} (${esc(x.dealerCode)} / ${esc(x.dcpType)})</option>`
+  ).join("");
+  say(`Tìm thấy ${PARENTS.length} HĐ gốc đủ điều kiện điều chỉnh.`, true);
+}
+
+F("selParent").addEventListener("change", () => {
+  const p = PARENTS.find(x => x.dlrCtrNo === F("selParent").value);
+  if (p) { F("txtDealer").value = p.dealerCode; F("txtDcp").value = p.dcpType; }
+});
+
+F("btnGenNo").addEventListener("click", async () => {
+  const pNo = F("selParent").value;
+  if (!pNo) { say("Chưa chọn HĐ gốc.", false); return; }
+  await getToken();
+  const r = await fetch("/api/sales/dms40-dealer-contracts/generate-adjust-no?parentNo=" + encodeURIComponent(pNo), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi sinh mã: " + (d.message || d.error), false); return; }
+  F("txtDlrCtrNo").value = d.dlrCtrNo;
+  say("Đã sinh số HĐ điều chỉnh: " + d.dlrCtrNo, true);
+});
+
+function renderLines() {
+  F("lineCount").textContent = String(LINES.length);
+  F("lineRows").innerHTML = LINES.map((l, idx) => `<tr>
+    <td><input type="checkbox" class="ln-chk" data-i="${idx}" ${l._chk ? "checked" : ""}></td>
+    <td>${idx + 1}</td>
+    <td>${esc(l.soCode)}</td><td><b>${esc(l.carID)}</b></td><td>${esc(l.modeL_CODE)}</td><td>${esc(l.spec_Code)}</td><td>${esc(l.color_Code)}</td>
+    <td class="num">${N(l.unitPrice)}</td>
+    <td><input class="ln-orig" data-i="${idx}" value="${esc(l.originNo || "")}" style="width:110px"></td>
+    <td><input class="ln-year" data-i="${idx}" type="number" value="${esc(l.productionYear || "")}" style="width:80px"></td>
+    <td><input class="ln-rem" data-i="${idx}" value="${esc(l.remark || "")}" style="width:150px"></td>
+  </tr>`).join("") || '<tr><td colspan="11" class="muted">Chưa có dòng xe.</td></tr>';
+}
+
+F("lineRows").addEventListener("change", e => { const c = e.target.closest(".ln-chk"); if (c) LINES[Number(c.dataset.i)]._chk = c.checked; });
+F("lineRows").addEventListener("input", e => {
+  const o = e.target.closest(".ln-orig"); if (o) { LINES[Number(o.dataset.i)].originNo = o.value; return; }
+  const y = e.target.closest(".ln-year"); if (y) { LINES[Number(y.dataset.i)].productionYear = Number(y.value) || 0; return; }
+  const r = e.target.closest(".ln-rem"); if (r) { LINES[Number(r.dataset.i)].remark = r.value; }
+});
+
+F("btnAddCarOpen").addEventListener("click", () => { F("searchCarBox").style.display = "block"; });
+F("btnCloseCars").addEventListener("click", () => { F("searchCarBox").style.display = "none"; });
+
+F("btnFindCars").addEventListener("click", async () => {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("txtDcp").value) p.set("dcpType", F("txtDcp").value);
+  if (F("txtDealer").value) p.set("dealerCode", F("txtDealer").value);
+  if (F("qSo").value.trim()) p.set("soCode", F("qSo").value.trim());
+  if (F("qVin").value.trim()) p.set("vin", F("qVin").value.trim());
+  const r = await fetch("/api/sales/dms40-dealer-contracts/search-cars?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  FOUND_CARS = d.items || [];
+  F("carRows").innerHTML = FOUND_CARS.map((c, idx) => `<tr>
+    <td><input type="checkbox" class="fc-chk" data-i="${idx}"></td>
+    <td>${esc(c.soCode)}</td><td>${esc(c.ososotype)}</td><td><b>${esc(c.carID)}</b></td><td>${esc(c.vin)}</td>
+    <td>${esc(c.modeL_CODE)}</td><td>${esc(c.spec_Code)}</td><td>${esc(c.color_Code)}</td><td class="num">${N(c.unitPriceActual)}</td>
+  </tr>`).join("") || '<tr><td colspan="9" class="muted">Không có xe hợp lệ.</td></tr>';
+});
+
+F("btnPickCars").addEventListener("click", () => {
+  const idxs = [...document.querySelectorAll(".fc-chk:checked")].map(x => Number(x.dataset.i));
+  const exist = new Set(LINES.map(x => x.carID));
+  idxs.forEach(i => {
+    const c = FOUND_CARS[i];
+    if (!c || exist.has(c.carID)) return;
+    LINES.push({
+      soCode: c.soCode, carID: c.carID, modeL_CODE: c.modeL_CODE, spec_Code: c.spec_Code, color_Code: c.color_Code,
+      unitPrice: c.unitPriceActual, originNo: c.originNo || "Việt Nam", productionYear: Number(c.productionYear) || new Date().getFullYear(), remark: "", _chk: false
+    });
+  });
+  F("searchCarBox").style.display = "none";
+  renderLines();
+});
+
+F("btnDelLine").addEventListener("click", () => { LINES = LINES.filter(x => !x._chk); renderLines(); });
+
+F("btnLoad").addEventListener("click", async () => {
+  const no = F("loadCtrNo").value.trim();
+  if (!no) return;
+  await getToken();
+  const r = await fetch("/api/sales/dms40-dealer-contracts/" + encodeURIComponent(no), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Không tìm thấy HĐ: " + (d.error || r.status), false); return; }
+  const h = d.header || {};
+  F("txtDlrCtrNo").value = h.dlrCtrNo || "";
+  if (h.dlrCtrNoParent) {
+    if (![...F("selParent").options].some(o => o.value === h.dlrCtrNoParent)) {
+      const opt = document.createElement("option"); opt.value = h.dlrCtrNoParent; opt.textContent = h.dlrCtrNoParent;
+      F("selParent").appendChild(opt);
+    }
+    F("selParent").value = h.dlrCtrNoParent;
+  }
+  F("txtDealer").value = h.dealerCode || "";
+  F("txtDcp").value = h.dcpType || "";
+  F("txtRemark").value = h.remark || "";
+  LINES = (d.lines || []).map(l => Object.assign({ _chk: false }, l));
+  renderLines();
+  say("Đã nạp HĐ " + h.dlrCtrNo, true);
+});
+
+async function saveAdjust(flagIsDelete) {
+  await getToken();
+  const body = {
+    flagIsDelete,
+    dlrCtrNo: F("txtDlrCtrNo").value.trim() || null,
+    dlrCtrNoParent: F("selParent").value || null,
+    remark: F("txtRemark").value.trim() || null,
+    lines: LINES.map(l => ({ carId: l.carID, originNo: l.originNo, productionYear: Number(l.productionYear) || 0, unitPrice: Number(l.unitPrice) || 0, remark: l.remark || "" }))
+  };
+  const r = await fetch("/api/sales/dms40-dealer-contracts/save-adjust", {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  if (flagIsDelete === "1") {
+    LINES = []; F("txtDlrCtrNo").value = ""; renderLines();
+    say("Đã xóa HĐ điều chỉnh " + d.dlrCtrNo, true);
+  } else {
+    F("txtDlrCtrNo").value = d.dlrCtrNo;
+    say("Đã lưu HĐ điều chỉnh " + d.dlrCtrNo + ` (${d.lines} xe).`, true);
+  }
+}
+
+F("btnSave").addEventListener("click", () => saveAdjust("0"));
+F("btnDeleteCtr").addEventListener("click", () => saveAdjust("1"));
+F("btnLoadParents").addEventListener("click", loadParents);
+loadParents();
+</script>
+</body></html>

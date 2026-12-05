@@ -42,8 +42,8 @@
 <div class="card wrap">
   <b>Danh sách Biên bản giao nhận</b>
   <table style="margin-top:8px">
-    <thead><tr><th>STT</th><th>Số BBGN</th><th>ĐVVT</th><th>Đại lý</th><th>YCVT</th><th>TT Gửi</th><th>TT Nhận</th><th>Kho xuất</th><th>Kho nhận</th><th>Ngày xuất</th><th>Ngày đến</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="13" class="muted">Nhấn "Tìm kiếm".</td></tr></tbody>
+    <thead><tr><th>STT</th><th>Số BBGN</th><th>ĐVVT</th><th>Tên ĐVVT</th><th>Đại lý</th><th>YCVT</th><th>TT Gửi</th><th>Ngày gửi duyệt</th><th>TT Nhận</th><th>Kho xuất</th><th>Kho nhận</th><th>Ngày xuất</th><th>Ngày đến</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="15" class="muted">Nhấn "Tìm kiếm".</td></tr></tbody>
   </table>
 </div>
 
@@ -65,6 +65,7 @@
     <div style="grid-column:span 2"><label>Ghi chú nhận</label><input id="cRemark"></div>
     <label style="display:flex;gap:6px;align-items:center;opacity:1;margin-top:16px"><input id="cGps" type="checkbox" checked style="width:auto"> GPS đầu nhận</label>
   </div>
+  <div id="cChecklistWrap" style="margin-top:10px"></div>
   <div class="bar" style="margin-top:10px">
     <button id="btnSubmitConfirm" class="primary" type="button">Xác nhận nhận xe</button>
     <button id="btnCancelConfirm" type="button">Đóng</button>
@@ -81,6 +82,7 @@ const esc = s => (s == null ? "" : String(s)).replace(/&/g, "&amp;").replace(/</
 const d10 = d => d ? String(d).slice(0, 10) : "—";
 let ITEMS = [];
 let CONFIRM_NO = null;
+let CONFIRM_CHECKLIST = [];
 
 async function getToken() {
   if (TOKEN) return TOKEN;
@@ -124,10 +126,11 @@ async function search() {
     return `<tr class="hdr-row" data-idx="${idx}">
       <td>${idx + 1}</td>
       <td><b>${esc(o.dlvMinutesNo)}</b></td>
-      <td>${esc(o.transporterCode)}</td><td>${esc(o.dealerCode)}</td><td>${esc(o.transpReqNo || "")}</td>
+      <td>${esc(o.transporterCode)}</td><td>${esc(o.transporterName || "")}</td><td>${esc(o.dealerCode)}</td><td>${esc(o.transpReqNo || "")}</td>
       <td><span class="pill p-${esc(o.fDlvMnStatus)}">${esc(o.fDlvMnStatus)}</span></td>
+      <td>${d10(o.fApprovedDate)}</td>
       <td><span class="pill p-${esc(o.tDlvMnStatus)}">${esc(o.tDlvMnStatus)}</span></td>
-      <td>${esc(o.fProvinceCode || "")}</td><td>${esc(o.tProvinceCode || "")}</td>
+      <td>${esc(o.fStorageCode || "")}</td><td>${esc(o.tStorageCode || "")}</td>
       <td>${d10(o.dlvStartDate)}</td><td>${d10(o.dlvEndDate)}</td><td>${d10(o.createdAt)}</td>
       <td>
         <button class="sm act-view" data-idx="${idx}" type="button">Xem xe</button>
@@ -135,7 +138,7 @@ async function search() {
         <button class="sm act-print" data-no="${esc(o.dlvMinutesNo)}" type="button">In</button>
       </td>
     </tr>`;
-  }).join("") || '<tr><td colspan="13" class="muted">Không có biên bản.</td></tr>';
+  }).join("") || '<tr><td colspan="15" class="muted">Không có biên bản.</td></tr>';
   if (ITEMS.length) showDetail(0);
   say(`Tìm thấy ${ITEMS.length} biên bản.`, true);
 }
@@ -159,6 +162,21 @@ F("rows").addEventListener("click", async e => {
     CONFIRM_NO = cf.dataset.no;
     F("cNo").textContent = CONFIRM_NO;
     F("cEndDate").value = new Date().toISOString().slice(0, 10);
+    CONFIRM_CHECKLIST = [];
+    F("cChecklistWrap").innerHTML = "";
+    try {
+      await getToken();
+      const pr = await fetch("/api/sales/dealer-dlv-minutes/" + encodeURIComponent(CONFIRM_NO) + "/print-data", { headers: headers() });
+      if (pr.ok) {
+        const pd = await pr.json();
+        CONFIRM_CHECKLIST = (pd.checklist || []).map(x => ({ itemGroup: x.itemGroup, itemCode: x.itemCode, fStatus: x.fStatus || "", tStatus: x.tStatus || "1" }));
+        if (CONFIRM_CHECKLIST.length) {
+          F("cChecklistWrap").innerHTML = "<b>Checklist nơi nhận:</b> " + CONFIRM_CHECKLIST.map((x, idx) =>
+            `<label style="display:inline-flex;gap:4px;align-items:center;margin:4px 10px 0 0;opacity:1"><input type="checkbox" class="chk-t" data-i="${idx}" ${x.tStatus === "1" ? "checked" : ""}> ${esc(x.itemGroup)}:${esc(x.itemCode)}</label>`
+          ).join("");
+        }
+      }
+    } catch (_) {}
     F("confirmBox").style.display = "block";
     return;
   }
@@ -177,6 +195,11 @@ F("rows").addEventListener("click", async e => {
   }
 });
 
+F("cChecklistWrap").addEventListener("change", e => {
+  const c = e.target.closest(".chk-t");
+  if (c) CONFIRM_CHECKLIST[Number(c.dataset.i)].tStatus = c.checked ? "1" : "0";
+});
+
 F("btnSubmitConfirm").addEventListener("click", async () => {
   if (!CONFIRM_NO) return;
   await getToken();
@@ -186,7 +209,8 @@ F("btnSubmitConfirm").addEventListener("click", async () => {
     tDriverName: F("cDrvName").value.trim(),
     dlvEndDate: F("cEndDate").value || null,
     tRemark: F("cRemark").value.trim() || null,
-    tGPSDvStatus: F("cGps").checked ? "1" : "0"
+    tGPSDvStatus: F("cGps").checked ? "1" : "0",
+    checklist: CONFIRM_CHECKLIST.map(x => ({ itemGroup: x.itemGroup, itemCode: x.itemCode, tStatus: x.tStatus }))
   };
   const r = await fetch("/api/sales/dealer-dlv-minutes/" + encodeURIComponent(CONFIRM_NO) + "/confirm", {
     method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body)

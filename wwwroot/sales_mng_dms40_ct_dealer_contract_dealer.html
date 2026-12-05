@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý Hợp đồng đại lý (DMS40 - Đại lý)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--warn:#d97706}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.danger{color:var(--err);border-color:var(--err)} button.sm{padding:4px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase} .num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)} .p-P,.p-NS{color:var(--warn)} .p-A,.p-A2,.p-S{color:var(--ok)} .p-C,.p-R{color:var(--err)}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Quản lý Hợp đồng đại lý DMS40 (Đại lý) <span class="muted">(port 1:1 FrmMngDMS40_CT_DealerContractDealer.cs — DMS40_CT_DealerContract)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số HĐ</label><input id="fNo" style="width:140px"></div>
+    <div><label>Đại lý</label><input id="fDealer" style="width:110px"></div>
+    <div><label>CarId / VIN</label><input id="fCar" style="width:140px"></div>
+    <div><label>ĐL ký</label><select id="fDlrSign"><option value="">Tất cả</option><option value="P">P - Chờ ký</option><option value="A">A - Đã ký</option><option value="C">C - Hủy</option></select></div>
+    <div><label>HTC ký</label><select id="fHtcSign"><option value="">Tất cả</option><option value="P">P</option><option value="A1">A1</option><option value="A2">A2</option><option value="R">R</option></select></div>
+    <div><label>TT HĐ</label><select id="fStatus"><option value="">Tất cả</option><option value="NS">NS</option><option value="S">S</option><option value="C">C</option></select></div>
+    <div><label>Loại TT</label><input id="fDcp" style="width:90px"></div>
+    <div><label>Từ ngày HĐ</label><input id="fFrom" type="date"></div>
+    <div><label>Đến ngày</label><input id="fTo" type="date"></div>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách Hợp đồng đại lý (<span id="cnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>Số HĐ</th><th>Đại lý</th><th>Loại TT</th><th>Ngày HĐ</th><th>ĐL ký</th><th>HTC ký</th><th>TT HĐ</th><th>ĐC</th><th>HĐ gốc</th><th>Bank MD</th><th class="num">Tổng tiền</th><th>Số xe</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="14" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card" id="bankBox" style="display:none">
+  <b>Chọn ngân hàng mặc định cho HĐ: <span id="bNo"></span></b>
+  <div class="bar" style="margin-top:8px">
+    <div><label>Mã ngân hàng (BankCodeMD)</label><input id="bCode" placeholder="VD: VCB, TCB, VPB" style="width:180px"></div>
+    <button id="btnSaveBank" class="primary" type="button">Lưu Bank MD</button>
+    <button id="btnCloseBank" type="button">Đóng</button>
+  </div>
+</div>
+
+<div class="card wrap" id="dtlBox" style="display:none">
+  <b>Chi tiết hợp đồng <span id="selNo"></span></b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>SO</th><th>CarId</th><th>Model</th><th>Spec</th><th>Màu</th><th class="num">Đơn giá</th><th>Xuất xứ</th><th>Năm SX</th><th>Ghi chú</th></tr></thead>
+    <tbody id="dtlRows"></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const d10 = d => d ? String(d).slice(0,10) : "—";
+const N = v => v == null ? "" : Number(v).toLocaleString("vi-VN");
+let BANK_NO = null;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const saved = localStorage.getItem("minihtc_token");
+  if (saved) { TOKEN = saved; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { TOKEN = (await r.text()).trim(); return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadData() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fNo").value.trim()) p.set("dlrCtrNo", F("fNo").value.trim());
+  if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
+  if (F("fCar").value.trim()) p.set("carId", F("fCar").value.trim());
+  if (F("fDlrSign").value) p.set("dlrSignStatus", F("fDlrSign").value);
+  if (F("fHtcSign").value) p.set("htcSignStatus", F("fHtcSign").value);
+  if (F("fStatus").value) p.set("dlrCtrStatus", F("fStatus").value);
+  if (F("fDcp").value.trim()) p.set("dcpType", F("fDcp").value.trim());
+  if (F("fFrom").value) p.set("contractDateFrom", F("fFrom").value);
+  if (F("fTo").value) p.set("contractDateTo", F("fTo").value);
+  const r = await fetch("/api/sales/dms40-dealer-contracts/manage?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  const items = d.items || [];
+  F("cnt").textContent = String(items.length);
+  F("rows").innerHTML = items.map(x => `<tr>
+    <td>${x.index}</td>
+    <td><b>${esc(x.dlrCtrNo)}</b></td><td>${esc(x.dealerCode)}</td><td>${esc(x.dcpType)}</td><td>${d10(x.contractDate)}</td>
+    <td><span class="pill p-${esc(x.dlrSignStatus)}">${esc(x.dlrSignStatus)}</span></td>
+    <td><span class="pill p-${esc(x.htcSignStatus)}">${esc(x.htcSignStatus)}</span></td>
+    <td><span class="pill p-${esc(x.dlrCtrStatus)}">${esc(x.dlrCtrStatus)}</span></td>
+    <td>${esc(x.flagDlrCtrAdjust || "0")}</td><td>${esc(x.dlrCtrNoParent || "")}</td><td>${esc(x.bankCodeMD || "")}</td>
+    <td class="num">${N(x.totalAmount)}</td><td class="num">${x.lines}</td>
+    <td>
+      <button class="sm act-view" data-no="${esc(x.dlrCtrNo)}" type="button">Chi tiết</button>
+      ${x.dlrSignStatus === "P" ? `<button class="sm primary act-act" data-act="dlr-approve" data-no="${esc(x.dlrCtrNo)}" type="button">ĐL Ký</button>` : ""}
+      ${x.dlrSignStatus === "P" ? `<button class="sm act-act" data-act="dlr-cancel" data-no="${esc(x.dlrCtrNo)}" type="button">ĐL Hủy</button>` : ""}
+      ${x.dlrSignStatus === "P" && x.dlrCtrStatus === "NS" ? `<button class="sm danger act-act" data-act="delete" data-no="${esc(x.dlrCtrNo)}" type="button">Xóa</button>` : ""}
+      <button class="sm act-bank" data-no="${esc(x.dlrCtrNo)}" data-bank="${esc(x.bankCodeMD || "")}" type="button">Bank MD</button>
+    </td>
+  </tr>`).join("") || '<tr><td colspan="14" class="muted">Không có hợp đồng.</td></tr>';
+  say(`Tìm thấy ${items.length} hợp đồng DMS40.`, true);
+}
+
+F("rows").addEventListener("click", async e => {
+  const v = e.target.closest(".act-view");
+  if (v) {
+    await getToken();
+    const r = await fetch("/api/sales/dms40-dealer-contracts/" + encodeURIComponent(v.dataset.no), { headers: headers() });
+    const d = await r.json();
+    if (!r.ok) { say("Lỗi tải chi tiết.", false); return; }
+    F("dtlBox").style.display = "block";
+    F("selNo").textContent = "— " + v.dataset.no;
+    F("dtlRows").innerHTML = (d.lines || []).map((l, i) => `<tr>
+      <td>${i + 1}</td><td>${esc(l.soCode)}</td><td><b>${esc(l.carID)}</b></td><td>${esc(l.modeL_CODE)}</td><td>${esc(l.spec_Code)}</td>
+      <td>${esc(l.color_Code)}</td><td class="num">${N(l.unitPrice)}</td><td>${esc(l.originNo)}</td><td>${l.productionYear}</td><td>${esc(l.remark || "")}</td>
+    </tr>`).join("");
+    return;
+  }
+  const bk = e.target.closest(".act-bank");
+  if (bk) {
+    BANK_NO = bk.dataset.no;
+    F("bNo").textContent = BANK_NO;
+    F("bCode").value = bk.dataset.bank || "";
+    F("bankBox").style.display = "block";
+    return;
+  }
+  const ac = e.target.closest(".act-act");
+  if (ac) {
+    await getToken();
+    const r = await fetch("/api/sales/dms40-dealer-contracts/" + encodeURIComponent(ac.dataset.no) + "/" + ac.dataset.act, {
+      method: "POST", headers: headers({ "Content-Type": "application/json" }), body: "{}"
+    });
+    const d = await r.json();
+    if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+    say(`Thao tác ${ac.dataset.act} thành công trên ${ac.dataset.no}.`, true);
+    loadData();
+  }
+});
+
+F("btnSaveBank").addEventListener("click", async () => {
+  if (!BANK_NO) return;
+  await getToken();
+  const r = await fetch("/api/sales/dms40-dealer-contracts/" + encodeURIComponent(BANK_NO) + "/select-bank-md", {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify({ bankCodeMD: F("bCode").value.trim() })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi Bank MD: " + (d.message || d.error || r.status), false); return; }
+  F("bankBox").style.display = "none";
+  say(`Đã cập nhật BankCodeMD=${d.bankCodeMD} cho ${d.dlrCtrNo}.`, true);
+  loadData();
+});
+F("btnCloseBank").addEventListener("click", () => { F("bankBox").style.display = "none"; });
+F("btnSearch").addEventListener("click", loadData);
+loadData();
+</script>
+</body></html>

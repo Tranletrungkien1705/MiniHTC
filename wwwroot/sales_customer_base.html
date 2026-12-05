@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý Nguồn khách hàng</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)} .p-1{color:var(--ok)} .p-0{color:var(--err)}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Quản lý Nguồn khách hàng <span class="muted">(port 1:1 FrmCustomerBase.cs — Mst_CustomerBase)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Mã nguồn</label><input id="fCode" placeholder="VD: WALKIN" style="width:140px"></div>
+    <div><label>Từ khóa</label><input id="fQuery" placeholder="Mã hoặc tên..." style="width:180px"></div>
+    <div><label>Trạng thái</label><select id="fActive"><option value="">Tất cả</option><option value="1">Hoạt động (1)</option><option value="0">Ngừng (0)</option></select></div>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <b>Thêm mới / Cập nhật Nguồn khách hàng</b>
+  <div class="bar" style="margin-top:8px">
+    <div><label>Mã nguồn khách hàng *</label><input id="eCode" style="width:160px"></div>
+    <div><label>Tên nguồn khách hàng *</label><input id="eName" style="width:260px"></div>
+    <div><label>Trạng thái</label><select id="eActive"><option value="1">1 - Hoạt động</option><option value="0">0 - Ngừng</option></select></div>
+    <label style="display:flex;gap:6px;align-items:center;opacity:1;margin-bottom:6px"><input id="eCreateOnly" type="checkbox"> Chỉ tạo mới (chặn trùng)</label>
+    <button id="btnSave" class="primary" type="button">Lưu</button>
+    <button id="btnClear" type="button">Làm mới</button>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách Mst_CustomerBase (<span id="cnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>Mã nguồn</th><th>Tên nguồn khách hàng</th><th>Trạng thái</th><th>Cập nhật lúc</th><th>Người cập nhật</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="7" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+let ITEMS = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const saved = localStorage.getItem("minihtc_token");
+  if (saved) { TOKEN = saved; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { TOKEN = (await r.text()).trim(); return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadData() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fCode").value.trim()) p.set("customerBaseCode", F("fCode").value.trim());
+  if (F("fQuery").value.trim()) p.set("q", F("fQuery").value.trim());
+  if (F("fActive").value) p.set("flagActive", F("fActive").value);
+  const r = await fetch("/api/sales/customer-bases?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  ITEMS = d.items || [];
+  F("cnt").textContent = String(ITEMS.length);
+  F("rows").innerHTML = ITEMS.map((x, idx) => `<tr>
+    <td>${x.index}</td>
+    <td><b>${esc(x.customerBaseCode)}</b></td>
+    <td>${esc(x.customerBaseName)}</td>
+    <td><span class="pill p-${esc(x.flagActive)}">${x.flagActive === "1" ? "Hoạt động" : "Ngừng"}</span></td>
+    <td>${esc(x.logLUDate || "—")}</td>
+    <td>${esc(x.logLUBy || "")}</td>
+    <td><button class="sm act-edit" data-i="${idx}" type="button">Sửa</button></td>
+  </tr>`).join("") || '<tr><td colspan="7" class="muted">Không có dữ liệu.</td></tr>';
+  say(`Tìm thấy ${ITEMS.length} nguồn khách hàng.`, true);
+}
+
+F("rows").addEventListener("click", e => {
+  const b = e.target.closest(".act-edit");
+  if (!b) return;
+  const x = ITEMS[Number(b.dataset.i)];
+  F("eCode").value = x.customerBaseCode;
+  F("eName").value = x.customerBaseName;
+  F("eActive").value = x.flagActive;
+  F("eCreateOnly").checked = false;
+});
+
+F("btnSave").addEventListener("click", async () => {
+  await getToken();
+  const body = {
+    customerBaseCode: F("eCode").value.trim(),
+    customerBaseName: F("eName").value.trim(),
+    flagActive: F("eActive").value,
+    createOnly: F("eCreateOnly").checked
+  };
+  const r = await fetch("/api/sales/customer-bases", {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`Đã lưu ${d.customerBaseCode} (${d.flagActive}).`, true);
+  loadData();
+});
+
+F("btnClear").addEventListener("click", () => {
+  F("eCode").value = ""; F("eName").value = ""; F("eActive").value = "1"; F("eCreateOnly").checked = false;
+});
+F("btnSearch").addEventListener("click", loadData);
+F("btnExport").addEventListener("click", () => {
+  if (!ITEMS.length) { say("Chưa có dữ liệu.", false); return; }
+  const lines = ["CustomerBaseCode,CustomerBaseName,FlagActive,LogLUDate,LogLUBy"];
+  ITEMS.forEach(x => lines.push([x.customerBaseCode,x.customerBaseName,x.flagActive,x.logLUDate,x.logLUBy].map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "CustomerBase.csv"; a.click();
+});
+loadData();
+</script>
+</body></html>

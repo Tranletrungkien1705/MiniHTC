@@ -170,8 +170,10 @@ F("btnExport").addEventListener("click", () => {
 
 F("btnExportDetail").addEventListener("click", () => {
   if (!LAST) { say("Chưa có dữ liệu.", false); return; }
-  const d2 = LAST.detail2 || [];
-  toCsv(["Type","DealerCode","CarId","Date"], d2.map(x => [x.type, x.dealerCode, x.carId, x.date]), "Bao_cao_kinh_doanh_DL_chitiet.csv");
+  const d1 = (LAST.detail1 || []).map(x => ["DETAIL1_ORDER", x.dealerCode, x.status, x.modelCode, x.specCode, x.requestedQuantity, x.approvedQuantity, "", ""]);
+  const d2 = (LAST.detail2 || []).map(x => ["DETAIL2_CAR", x.dealerCode, x.type, "", "", "", "", x.carId, x.date]);
+  toCsv(["Section","DealerCode","TypeOrStatus","ModelCode","SpecCode","RequestedQuantity","ApprovedQuantity","CarId","Date"],
+    d1.concat(d2), "Bao_cao_kinh_doanh_DL_chitiet.csv");
 });
 
 F("cmbType").addEventListener("change", syncPeriodInputs);

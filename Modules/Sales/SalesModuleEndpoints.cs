@@ -43,14 +43,64 @@ public static class SalesModuleEndpoints
 
             if (st == 7)
             {
-                // Sửa thông tin khách hàng: đọc DealerCustomerUpdLogs
+                // Sửa thông tin khách hàng: đọc SalesDealerCustomerUpds + DealerCustomerUpdLogs
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = $@"SELECT {Q(pg, "CustomerCode")},{Q(pg, "UpdDTime")},{Q(pg, "UpdBy")},
+                        {Q(pg, "FullName")},{Q(pg, "FullNameOLD")},{Q(pg, "FullNameEN")},{Q(pg, "FullNameENOLD")},
+                        {Q(pg, "Address")},{Q(pg, "AddressOLD")},{Q(pg, "Gender")},{Q(pg, "GenderOLD")},
+                        {Q(pg, "PhoneNo")},{Q(pg, "PhoneNoOLD")},{Q(pg, "TaxCode")},{Q(pg, "TaxCodeOLD")},
+                        {Q(pg, "ProvinceCode")},{Q(pg, "ProvinceCodeOLD")},{Q(pg, "CustomerBaseCode")},{Q(pg, "CustomerBaseCodeOLD")},
+                        {Q(pg, "DateOfBirth")},{Q(pg, "DateOfBirthOLD")},{Q(pg, "Email")},{Q(pg, "EmailOLD")},
+                        {Q(pg, "IDCardType")},{Q(pg, "IDCardTypeOLD")},{Q(pg, "IDCardNo")},{Q(pg, "IDCardNoOLD")},
+                        {Q(pg, "DistrictCode")},{Q(pg, "DistrictCodeOLD")},{Q(pg, "RepresentName")},{Q(pg, "RepresentNameOLD")},
+                        {Q(pg, "Position")},{Q(pg, "PositionOLD")},{Q(pg, "CusAccountBank")},{Q(pg, "CusAccountBankOLD")}
+                        FROM {Q(pg, "SalesDealerCustomerUpds")} WHERE {Q(pg, "OrgId")} = @org ORDER BY {Q(pg, "Id")} DESC";
+                    AddParam(cmd, "@org", pg ? t.OrgId : t.OrgId.ToString());
+                    using var rdr = await cmd.ExecuteReaderAsync();
+                    while (await rdr.ReadAsync())
+                    {
+                        var cc = rdr.GetString(0);
+                        var dt = ParseDt(rdr.GetValue(1));
+                        if (dFrom != null && dt < dFrom) continue;
+                        if (dTo != null && dt > dTo) continue;
+                        if (ctmFilter != null && !cc.ToUpperInvariant().Contains(ctmFilter)) continue;
+                        string? S(int i) => rdr.IsDBNull(i) ? null : rdr.GetString(i);
+                        rows.Add(new Dictionary<string, object?>
+                        {
+                            ["CustomerCode"] = cc,
+                            ["UpdDTime"] = dt,
+                            ["UpdBy"] = S(2) ?? "",
+                            ["FullName"] = S(3), ["FullNameOLD"] = S(4),
+                            ["FullNameEN"] = S(5), ["FullNameENOLD"] = S(6),
+                            ["Address"] = S(7), ["AddressOLD"] = S(8),
+                            ["Gender"] = S(9), ["GenderOLD"] = S(10),
+                            ["PhoneNo"] = S(11), ["PhoneNoOLD"] = S(12),
+                            ["TaxCode"] = S(13), ["TaxCodeOLD"] = S(14),
+                            ["ProvinceCode"] = S(15), ["ProvinceCodeOLD"] = S(16),
+                            ["CustomerBaseCode"] = S(17), ["CustomerBaseCodeOLD"] = S(18),
+                            ["DateOfBirth"] = S(19), ["DateOfBirthOLD"] = S(20),
+                            ["Email"] = S(21), ["EmailOLD"] = S(22),
+                            ["IDCardType"] = S(23), ["IDCardTypeOLD"] = S(24),
+                            ["IDCardNo"] = S(25), ["IDCardNoOLD"] = S(26),
+                            ["DistrictCode"] = S(27), ["DistrictCodeOLD"] = S(28),
+                            ["RepresentName"] = S(29), ["RepresentNameOLD"] = S(30),
+                            ["Position"] = S(31), ["PositionOLD"] = S(32),
+                            ["CusAccountBank"] = S(33), ["CusAccountBankOLD"] = S(34)
+                        });
+                    }
+                }
+
                 var logs = await db.DealerCustomerUpdLogs
                     .Where(x => x.OrgId == t.OrgId)
-                    .OrderByDescending(x => x.LoggedAt)
+                    .OrderBy(x => x.LoggedAt).ThenBy(x => x.Id)
                     .Take(500)
                     .ToListAsync();
+                var prevByCust = new Dictionary<string, DealerCustomerUpdLog>(StringComparer.OrdinalIgnoreCase);
                 foreach (var l in logs)
                 {
+                    prevByCust.TryGetValue(l.CustomerCode, out var prev);
+                    prevByCust[l.CustomerCode] = l;
                     if (dFrom != null && l.LoggedAt < dFrom) continue;
                     if (dTo != null && l.LoggedAt > dTo) continue;
                     if (ctmFilter != null && !l.CustomerCode.ToUpperInvariant().Contains(ctmFilter)) continue;
@@ -60,39 +110,40 @@ public static class SalesModuleEndpoints
                         ["UpdDTime"] = l.LoggedAt,
                         ["UpdBy"] = l.LoggedBy ?? "",
                         ["FullName"] = l.FullName,
-                        ["FullNameOLD"] = null,
+                        ["FullNameOLD"] = prev?.FullName,
                         ["FullNameEN"] = l.FullNameEN,
-                        ["FullNameENOLD"] = null,
+                        ["FullNameENOLD"] = prev?.FullNameEN,
                         ["Address"] = l.Address,
-                        ["AddressOLD"] = null,
+                        ["AddressOLD"] = prev?.Address,
                         ["Gender"] = l.Gender,
-                        ["GenderOLD"] = null,
+                        ["GenderOLD"] = prev?.Gender,
                         ["PhoneNo"] = l.PhoneNo,
-                        ["PhoneNoOLD"] = null,
+                        ["PhoneNoOLD"] = prev?.PhoneNo,
                         ["TaxCode"] = l.TaxCode,
-                        ["TaxCodeOLD"] = null,
+                        ["TaxCodeOLD"] = prev?.TaxCode,
                         ["ProvinceCode"] = l.ProvinceCode,
-                        ["ProvinceCodeOLD"] = null,
+                        ["ProvinceCodeOLD"] = prev?.ProvinceCode,
                         ["CustomerBaseCode"] = l.CusBaseCode,
-                        ["CustomerBaseCodeOLD"] = null,
+                        ["CustomerBaseCodeOLD"] = prev?.CusBaseCode,
                         ["DateOfBirth"] = l.DateOfBirth?.ToString("yyyy-MM-dd"),
-                        ["DateOfBirthOLD"] = null,
+                        ["DateOfBirthOLD"] = prev?.DateOfBirth?.ToString("yyyy-MM-dd"),
                         ["Email"] = l.Email,
-                        ["EmailOLD"] = null,
+                        ["EmailOLD"] = prev?.Email,
                         ["IDCardType"] = l.IDCardType,
-                        ["IDCardTypeOLD"] = null,
+                        ["IDCardTypeOLD"] = prev?.IDCardType,
                         ["IDCardNo"] = l.IDCardNo,
-                        ["IDCardNoOLD"] = null,
+                        ["IDCardNoOLD"] = prev?.IDCardNo,
                         ["DistrictCode"] = l.DistrictCode,
-                        ["DistrictCodeOLD"] = null,
+                        ["DistrictCodeOLD"] = prev?.DistrictCode,
                         ["RepresentName"] = l.RepresentName,
-                        ["RepresentNameOLD"] = null,
+                        ["RepresentNameOLD"] = prev?.RepresentName,
                         ["Position"] = l.Position,
-                        ["PositionOLD"] = null,
+                        ["PositionOLD"] = prev?.Position,
                         ["CusAccountBank"] = l.CusAccountBank,
-                        ["CusAccountBankOLD"] = null
+                        ["CusAccountBankOLD"] = prev?.CusAccountBank
                     });
                 }
+                rows = rows.OrderByDescending(r => r["UpdDTime"] is DateTime d ? d : DateTime.MinValue).ToList();
             }
             else if (st == 3 || st == 5)
             {
@@ -211,9 +262,14 @@ public static class SalesModuleEndpoints
         app.MapPost("/api/sales/bc-support-dealer-sales/log", async (
             SalesSupportLogDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
-            if (dto.SupportType < 0 || dto.SupportType > 6)
-                return Results.BadRequest(new { error = "ErrHTC.Rpt_SupportDealHistory", message = "SupportType log phải từ 0 đến 6." });
-            if (string.IsNullOrWhiteSpace(dto.DealNo))
+            if (dto.SupportType < 0 || dto.SupportType > 7)
+                return Results.BadRequest(new { error = "ErrHTC.Rpt_SupportDealHistory", message = "SupportType log phải từ 0 đến 7." });
+            if (dto.SupportType == 7)
+            {
+                if (string.IsNullOrWhiteSpace(dto.CustomerCode))
+                    return Results.BadRequest(new { error = "MSG_WARNING_EMPTY_VALUE", message = "Cần CustomerCode." });
+            }
+            else if (string.IsNullOrWhiteSpace(dto.DealNo))
                 return Results.BadRequest(new { error = "MSG_WARNING_EMPTY_VALUE", message = "Cần DealNo." });
 
             await EnsureSalesTablesAsync(db);
@@ -222,7 +278,62 @@ public static class SalesModuleEndpoints
             var pg = db.Database.IsNpgsql();
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
-            var dealNo = dto.DealNo.Trim().ToUpperInvariant();
+            var dealNo = (dto.DealNo ?? "").Trim().ToUpperInvariant();
+
+            if (dto.SupportType == 7)
+            {
+                var custCode = dto.CustomerCode!.Trim().ToUpperInvariant();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = $@"INSERT INTO {Q(pg, "SalesDealerCustomerUpds")}
+                    ({Q(pg, "OrgId")},{Q(pg, "CustomerCode")},{Q(pg, "UpdDTime")},{Q(pg, "UpdBy")},
+                     {Q(pg, "FullName")},{Q(pg, "FullNameOLD")},{Q(pg, "FullNameEN")},{Q(pg, "FullNameENOLD")},
+                     {Q(pg, "Address")},{Q(pg, "AddressOLD")},{Q(pg, "Gender")},{Q(pg, "GenderOLD")},
+                     {Q(pg, "PhoneNo")},{Q(pg, "PhoneNoOLD")},{Q(pg, "TaxCode")},{Q(pg, "TaxCodeOLD")},
+                     {Q(pg, "ProvinceCode")},{Q(pg, "ProvinceCodeOLD")},{Q(pg, "CustomerBaseCode")},{Q(pg, "CustomerBaseCodeOLD")},
+                     {Q(pg, "DateOfBirth")},{Q(pg, "DateOfBirthOLD")},{Q(pg, "Email")},{Q(pg, "EmailOLD")},
+                     {Q(pg, "IDCardType")},{Q(pg, "IDCardTypeOLD")},{Q(pg, "IDCardNo")},{Q(pg, "IDCardNoOLD")},
+                     {Q(pg, "DistrictCode")},{Q(pg, "DistrictCodeOLD")},{Q(pg, "RepresentName")},{Q(pg, "RepresentNameOLD")},
+                     {Q(pg, "Position")},{Q(pg, "PositionOLD")},{Q(pg, "CusAccountBank")},{Q(pg, "CusAccountBankOLD")})
+                    VALUES (@org,@cc,@dt,@by,@fn,@fnOld,@fne,@fneOld,@addr,@addrOld,@g,@gOld,@ph,@phOld,@tx,@txOld,@pr,@prOld,@cb,@cbOld,@dob,@dobOld,@em,@emOld,@idt,@idtOld,@idn,@idnOld,@di,@diOld,@rep,@repOld,@pos,@posOld,@bk,@bkOld)";
+                AddParam(cmd, "@org", pg ? t.OrgId : t.OrgId.ToString());
+                AddParam(cmd, "@cc", custCode);
+                AddParam(cmd, "@dt", pg ? now : now.ToString("O"));
+                AddParam(cmd, "@by", who);
+                AddParam(cmd, "@fn", (object?)dto.FullName ?? DBNull.Value);
+                AddParam(cmd, "@fnOld", (object?)dto.FullNameOLD ?? DBNull.Value);
+                AddParam(cmd, "@fne", (object?)dto.FullNameEN ?? DBNull.Value);
+                AddParam(cmd, "@fneOld", (object?)dto.FullNameENOLD ?? DBNull.Value);
+                AddParam(cmd, "@addr", (object?)dto.Address ?? DBNull.Value);
+                AddParam(cmd, "@addrOld", (object?)dto.AddressOLD ?? DBNull.Value);
+                AddParam(cmd, "@g", (object?)dto.Gender ?? DBNull.Value);
+                AddParam(cmd, "@gOld", (object?)dto.GenderOLD ?? DBNull.Value);
+                AddParam(cmd, "@ph", (object?)dto.PhoneNo ?? DBNull.Value);
+                AddParam(cmd, "@phOld", (object?)dto.PhoneNoOLD ?? DBNull.Value);
+                AddParam(cmd, "@tx", (object?)dto.TaxCode ?? DBNull.Value);
+                AddParam(cmd, "@txOld", (object?)dto.TaxCodeOLD ?? DBNull.Value);
+                AddParam(cmd, "@pr", (object?)dto.ProvinceCode ?? DBNull.Value);
+                AddParam(cmd, "@prOld", (object?)dto.ProvinceCodeOLD ?? DBNull.Value);
+                AddParam(cmd, "@cb", (object?)dto.CustomerBaseCode ?? DBNull.Value);
+                AddParam(cmd, "@cbOld", (object?)dto.CustomerBaseCodeOLD ?? DBNull.Value);
+                AddParam(cmd, "@dob", (object?)dto.DateOfBirth ?? DBNull.Value);
+                AddParam(cmd, "@dobOld", (object?)dto.DateOfBirthOLD ?? DBNull.Value);
+                AddParam(cmd, "@em", (object?)dto.Email ?? DBNull.Value);
+                AddParam(cmd, "@emOld", (object?)dto.EmailOLD ?? DBNull.Value);
+                AddParam(cmd, "@idt", (object?)dto.IDCardType ?? DBNull.Value);
+                AddParam(cmd, "@idtOld", (object?)dto.IDCardTypeOLD ?? DBNull.Value);
+                AddParam(cmd, "@idn", (object?)dto.IDCardNo ?? DBNull.Value);
+                AddParam(cmd, "@idnOld", (object?)dto.IDCardNoOLD ?? DBNull.Value);
+                AddParam(cmd, "@di", (object?)dto.DistrictCode ?? DBNull.Value);
+                AddParam(cmd, "@diOld", (object?)dto.DistrictCodeOLD ?? DBNull.Value);
+                AddParam(cmd, "@rep", (object?)dto.RepresentName ?? DBNull.Value);
+                AddParam(cmd, "@repOld", (object?)dto.RepresentNameOLD ?? DBNull.Value);
+                AddParam(cmd, "@pos", (object?)dto.Position ?? DBNull.Value);
+                AddParam(cmd, "@posOld", (object?)dto.PositionOLD ?? DBNull.Value);
+                AddParam(cmd, "@bk", (object?)dto.CusAccountBank ?? DBNull.Value);
+                AddParam(cmd, "@bkOld", (object?)dto.CusAccountBankOLD ?? DBNull.Value);
+                await cmd.ExecuteNonQueryAsync();
+                return Results.Ok(new { logged = true, customerCode = custCode, supportType = dto.SupportType, updDTime = now, updBy = who });
+            }
 
             if (dto.SupportType == 3 || dto.SupportType == 5)
             {
@@ -374,21 +485,22 @@ public static class SalesModuleEndpoints
                                    select new { f.CarId, d.DealDate, f.DeliveryDate, d.DealerCode }).ToListAsync();
             HashSet<string> SoldBy(DateTime at) => soldLines.Where(x => (x.DeliveryDate ?? x.DealDate) <= at).Select(x => x.CarId).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+            string CarKey(CarVinMaster c) => string.IsNullOrWhiteSpace(c.CarId) ? c.VIN : c.CarId;
             var cdod = await db.DeliveryOrderCars.Where(x => x.OrgId == t.OrgId)
-                .Select(x => new { Key = x.CarId ?? x.Vin, x.Vin, x.ConfirmStatus, x.DeliveryOutDate, x.DeliveryEndDate }).ToListAsync();
+                .Select(x => new { Key = string.IsNullOrWhiteSpace(x.CarId) ? x.Vin : x.CarId, x.Vin, x.ConfirmStatus, x.DeliveryOutDate, x.DeliveryEndDate }).ToListAsync();
 
             List<string> DealerInStock(List<CarVinMaster> pool, DateTime at)
             {
                 var sold = SoldBy(at);
                 var received = cdod.Where(x => x.ConfirmStatus == "F" && x.DeliveryEndDate != null && x.DeliveryEndDate <= at)
                     .Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                return pool.Where(c => received.Contains(c.VIN) && !sold.Contains(c.VIN)).Select(c => c.VIN).ToList();
+                return pool.Where(c => { var k = CarKey(c); return received.Contains(k) && !sold.Contains(k); }).Select(CarKey).ToList();
             }
             List<string> BackOrder(List<CarVinMaster> pool, DateTime at)
             {
                 var outed = cdod.Where(x => (x.ConfirmStatus == "A" || x.ConfirmStatus == "F") && x.DeliveryOutDate != null && x.DeliveryOutDate <= at)
                     .Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                return pool.Where(c => !outed.Contains(c.VIN)).Select(c => c.VIN).ToList();
+                return pool.Where(c => !outed.Contains(CarKey(c))).Select(CarKey).ToList();
             }
 
             var stockFromSet = DealerInStock(fromCars, dFrom).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -405,15 +517,15 @@ public static class SalesModuleEndpoints
                                   select new { o.DealerCode, o.Status, l.ModelCode, l.SpecCode, l.RequestedQuantity, l.ApprovedQuantity }).ToListAsync();
             orderAll = orderAll.Where(o => scopeSet.Contains(o.DealerCode)).ToList();
 
-            var carDealerMap = cars.GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().DealerCode ?? "", StringComparer.OrdinalIgnoreCase);
+            var carDealerMap = cars.GroupBy(CarKey, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().DealerCode ?? "", StringComparer.OrdinalIgnoreCase);
 
             var items = scopeDealers.Select(d =>
             {
-                var inFrom = stockFromSet.Count(v => carDealerMap.TryGetValue(v, out var dc) && dc.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase));
-                var inTo = stockToSet.Count(v => carDealerMap.TryGetValue(v, out var dc) && dc.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase));
-                var bFrom = boFromSet.Count(v => carDealerMap.TryGetValue(v, out var dc) && dc.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase));
-                var bTo = boToSet.Count(v => carDealerMap.TryGetValue(v, out var dc) && dc.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase));
-                var ordReq = orderAll.Where(o => o.DealerCode.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase)).Sum(o => o.RequestedQuantity);
+                var inFrom = stockFromSet.Count(k => carDealerMap.TryGetValue(k, out var dc) && dc.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase));
+                var inTo = stockToSet.Count(k => carDealerMap.TryGetValue(k, out var dc) && dc.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase));
+                var bFrom = boFromSet.Count(k => carDealerMap.TryGetValue(k, out var dc) && dc.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase));
+                var bTo = boToSet.Count(k => carDealerMap.TryGetValue(k, out var dc) && dc.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase));
+                var ordReq = orderAll.Where(o => o.DealerCode.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase) && o.Status == "A2").Sum(o => o.RequestedQuantity);
                 var ordAppr = orderAll.Where(o => o.DealerCode.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase) && o.Status == "A2").Sum(o => o.ApprovedQuantity ?? o.RequestedQuantity);
                 var dlv = receivedInPeriod.Count(r => carDealerMap.TryGetValue(r.Key, out var dc) && dc.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase));
                 var sold = soldInPeriod.Count(s => s.DealerCode.Equals(d.DealerCode, StringComparison.OrdinalIgnoreCase));
@@ -480,22 +592,32 @@ public static class SalesModuleEndpoints
             var cdod = await db.DeliveryOrderCars
                 .Where(x => x.OrgId == t.OrgId && (x.ConfirmStatus == "A" || x.ConfirmStatus == "F")
                             && x.DeliveryOutDate != null && x.DeliveryOutDate <= asOf.AddDays(1).AddTicks(-1))
-                .Select(x => new { Key = x.CarId ?? x.Vin, x.Vin, x.DeliveryOutDate })
+                .Select(x => new { Key = string.IsNullOrWhiteSpace(x.CarId) ? x.Vin : x.CarId, x.CarId, x.Vin, x.DeliveryOutDate })
                 .ToListAsync();
-            if (dFrom != null)
-                cdod = cdod.Where(x => x.DeliveryOutDate >= dFrom.Value).ToList();
 
             var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+            var carByCarId = cars.GroupBy(c => string.IsNullOrWhiteSpace(c.CarId) ? c.VIN : c.CarId, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var carByVin = cars.GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
             var rows = cdod
-                .Where(x => carByVin.ContainsKey(x.Vin))
-                .Select(x => new { Cdod = x, Car = carByVin[x.Vin] })
-                .Where(z => z.Car.DealerCode != null && dealerMap.ContainsKey(z.Car.DealerCode))
+                .Select(x =>
+                {
+                    CarVinMaster? car = null;
+                    if (!string.IsNullOrWhiteSpace(x.CarId)) carByCarId.TryGetValue(x.CarId, out car);
+                    if (car == null) carByVin.TryGetValue(x.Vin, out car);
+                    return new { Cdod = x, Car = car };
+                })
+                .Where(z => z.Car != null && z.Car.DealerCode != null && dealerMap.ContainsKey(z.Car.DealerCode))
+                .Select(z => new { z.Cdod, Car = z.Car! })
                 .ToList();
+            if (dFrom != null)
+                rows = rows.Where(z => z.Car.CreatedDate != null && z.Car.CreatedDate >= dFrom.Value).ToList();
+            if (dateTo != null)
+                rows = rows.Where(z => z.Car.CreatedDate != null && z.Car.CreatedDate <= asOf.AddDays(1).AddTicks(-1)).ToList();
 
             var carIds = rows.Select(x => x.Cdod.Key).Distinct().ToList();
-            var deposits = await ComputePaymentTotalsAsync(db, t.OrgId, carIds, new[] { "A", "F" }, depositOnly: true);
+            var deposits = await ComputePaymentTotalsAsync(db, t.OrgId, carIds, new[] { "F" }, depositOnly: true);
             var grts = await (from g in db.BankGuaranteeDtls.Where(x => x.OrgId == t.OrgId && (x.GuaranteeDetailStatus == "A" || x.GuaranteeDetailStatus == "F") && x.CarId != null && carIds.Contains(x.CarId))
                               join h in db.BankGuarantees.Where(x => x.OrgId == t.OrgId && (x.Status == "A" || x.Status == "F")) on g.GuaranteeId equals h.Id
                               select new { g.CarId, g.GrtValue }).ToListAsync();
@@ -546,7 +668,7 @@ public static class SalesModuleEndpoints
                     SUM181_360 = g.Sum(x => x.B181_360),
                     SUM361 = g.Sum(x => x.B361),
                     UNCATEGORIZED = g.Sum(x => x.Uncategorized),
-                    TOTALCAR = g.Count()
+                    TOTALCAR = g.Sum(x => x.B1_15 + x.B16_30 + x.B31_60 + x.B61_180 + x.B181_360 + x.B361)
                 }).OrderBy(x => x.DEALERCODE).ToList();
 
             return Results.Ok(new
@@ -1149,12 +1271,12 @@ public static class SalesModuleEndpoints
             if (!string.IsNullOrWhiteSpace(fStorageCode))
             {
                 var fs = fStorageCode.Trim().ToUpperInvariant();
-                qy = qy.Where(m => m.FProvinceCode != null && m.FProvinceCode.ToUpper().Contains(fs));
+                qy = qy.Where(m => m.FStorageCode != null && m.FStorageCode.ToUpper().Contains(fs));
             }
             if (!string.IsNullOrWhiteSpace(tStorageCode))
             {
                 var ts = tStorageCode.Trim().ToUpperInvariant();
-                qy = qy.Where(m => m.TProvinceCode != null && m.TProvinceCode.ToUpper().Contains(ts));
+                qy = qy.Where(m => m.TStorageCode != null && m.TStorageCode.ToUpper().Contains(ts));
             }
             if (!string.IsNullOrWhiteSpace(tDlvMnStatus))
             {
@@ -1175,6 +1297,8 @@ public static class SalesModuleEndpoints
             var vinList = cars.Select(c => c.VIN).Distinct().ToList();
             var carVins = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vinList.Contains(v.VIN)).ToListAsync())
                 .GroupBy(v => v.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var transporterMap = (await db.Transporters.Where(x => x.OrgId == t.OrgId).ToListAsync())
+                .GroupBy(x => x.TransporterCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().TransporterName ?? "", StringComparer.OrdinalIgnoreCase);
 
             var vinFilter = string.IsNullOrWhiteSpace(vin) ? null : vin.Trim().ToUpperInvariant();
             var modelFilter = string.IsNullOrWhiteSpace(modelCode) ? null : modelCode.Trim().ToUpperInvariant();
@@ -1207,6 +1331,7 @@ public static class SalesModuleEndpoints
             {
                 x.Header.DlvMinutesNo,
                 x.Header.TransporterCode,
+                TransporterName = transporterMap.TryGetValue(x.Header.TransporterCode, out var tn) ? tn : "",
                 x.Header.DealerCode,
                 x.Header.TranspReqNo,
                 x.Header.TranspReqType,
@@ -1216,6 +1341,8 @@ public static class SalesModuleEndpoints
                 x.Header.TApprovedDate,
                 x.Header.DlvStartDate,
                 x.Header.DlvEndDate,
+                x.Header.FStorageCode,
+                x.Header.TStorageCode,
                 x.Header.FProvinceCode,
                 x.Header.TProvinceCode,
                 x.Header.TPlateNo,
@@ -1256,6 +1383,8 @@ public static class SalesModuleEndpoints
                 return Results.BadRequest(new { error = "ErrHTC.Sto_Dlv_Confirm_InvalidTTVanTai", message = "Cần đủ Biển số xe, CMND/CCCD và Họ tên lái xe nơi nhận." });
 
             var dlvEnd = dto.DlvEndDate ?? DateTime.Now;
+            if (dlvEnd.Date > DateTime.Today)
+                return Results.BadRequest(new { error = "ErrHTC.CarDeliveryOrderDetailConfirm_InvalidDeliveryEndDate", message = "Ngày nhận xe phải <= ngày hiện tại." });
             if (m.DlvStartDate != null && dlvEnd.Date < m.DlvStartDate.Value.Date)
                 return Results.BadRequest(new { error = "ErrHTC.Sto_DlvMinutes_Confirm_InvalidDateEnd", message = "Ngày nhận xe phải >= Ngày xuất kho." });
 
@@ -1275,6 +1404,47 @@ public static class SalesModuleEndpoints
 
             var dlvCars = await db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId && c.TranspDlvConfirmId == m.Id).ToListAsync();
             foreach (var c in dlvCars) c.DlvEndDate = dlvEnd;
+
+            // Cascade DeliveryOrderCars & CarVinMasters.DeliveryStatus = "F"
+            var vinKeys = dlvCars.Select(c => c.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (vinKeys.Count > 0)
+            {
+                long? refDoId = null;
+                if (!string.IsNullOrWhiteSpace(m.RefOrdNo))
+                    refDoId = await db.DeliveryOrders.Where(o => o.OrgId == t.OrgId && o.DoNo == m.RefOrdNo).Select(o => (long?)o.Id).FirstOrDefaultAsync();
+                var doCars = await db.DeliveryOrderCars.Where(d => d.OrgId == t.OrgId && vinKeys.Contains(d.Vin) && (refDoId == null || d.DoId == refDoId.Value)).ToListAsync();
+                foreach (var dc in doCars)
+                {
+                    dc.ConfirmStatus = "F";
+                    dc.DeliveryEndDate = dlvEnd;
+                    dc.ConfirmDate = now;
+                    dc.ConfirmBy = who;
+                    dc.LogLUDateTime = now;
+                    dc.LogLUBy = who;
+                }
+                var vinCars = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vinKeys.Contains(v.VIN)).ToListAsync();
+                foreach (var vc in vinCars)
+                {
+                    vc.DeliveryStatus = "F";
+                    vc.LogLUDateTime = now;
+                    vc.LogLUBy = who;
+                }
+            }
+
+            // Lưu TStatus checklist nơi nhận
+            if (dto.Checklist != null && dto.Checklist.Count > 0)
+            {
+                var existingChecks = await db.DlvMinutesCheckItems.Where(x => x.OrgId == t.OrgId && x.TranspDlvConfirmId == m.Id).ToListAsync();
+                foreach (var chk in dto.Checklist)
+                {
+                    if (string.IsNullOrWhiteSpace(chk.ItemCode)) continue;
+                    var grp = (chk.ItemGroup ?? "").Trim().ToUpperInvariant();
+                    var code = chk.ItemCode.Trim();
+                    var row = existingChecks.FirstOrDefault(x => string.Equals(x.ItemGroup, grp, StringComparison.OrdinalIgnoreCase) && string.Equals(x.ItemCode, code, StringComparison.OrdinalIgnoreCase));
+                    if (row != null) row.TStatus = chk.TStatus;
+                    else db.DlvMinutesCheckItems.Add(new DlvMinutesCheckItem { OrgId = t.OrgId, TranspDlvConfirmId = m.Id, ItemGroup = grp, ItemCode = code, TStatus = chk.TStatus });
+                }
+            }
             await db.SaveChangesAsync();
 
             return Results.Ok(new { m.DlvMinutesNo, m.FDlvMnStatus, m.TDlvMnStatus, m.DlvEndDate, m.TPlateNo, m.TDriverId, m.TDriverName, m.TApprovedDate, m.TApprovedBy });
@@ -1344,7 +1514,7 @@ public static class SalesModuleEndpoints
             if (!string.IsNullOrWhiteSpace(colorCode)) cars = cars.Where(c => (c.ColorCode ?? "").Contains(colorCode, StringComparison.OrdinalIgnoreCase)).ToList();
             if (!string.IsNullOrWhiteSpace(storage)) cars = cars.Where(c => (c.StorageCodeCurrent ?? "").Contains(storage, StringComparison.OrdinalIgnoreCase)).ToList();
             if (!string.IsNullOrWhiteSpace(plNo)) cars = cars.Where(c => (c.PackingListNo ?? "").Contains(plNo, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (mappedVin == "1") cars = cars.Where(c => !string.IsNullOrWhiteSpace(c.VIN)).ToList();
+            if (mappedVin == "1") cars = cars.Where(c => !string.IsNullOrWhiteSpace(c.MappedVin)).ToList();
             else if (mappedVin == "0") cars = cars.Where(c => string.IsNullOrWhiteSpace(c.MappedVin)).ToList();
             if (!string.IsNullOrWhiteSpace(cancelStatus)) cars = cars.Where(c => (c.FlagActive ?? "1") == cancelStatus).ToList();
             if (dealerInHtcStorage == "1") cars = cars.Where(c => !string.IsNullOrWhiteSpace(c.StorageCodeCurrent)).ToList();
@@ -1364,13 +1534,16 @@ public static class SalesModuleEndpoints
             var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync();
             var pls = (await db.PackingLists.Where(p => p.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(p => p.PLNo, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var ctLcs = (await db.CtLcs.Where(l => l.OrgId == t.OrgId).ToListAsync())
+                .GroupBy(l => l.LCNo, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().ContractNo, StringComparer.OrdinalIgnoreCase);
             var sos = (await db.SalesOrders.Where(o => o.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(o => o.SoCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var dods = (await db.DeliveryOrderCars.Where(d => d.OrgId == t.OrgId && vinList.Contains(d.Vin)).ToListAsync())
                 .GroupBy(d => d.Vin, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
             var payTotals = await ComputePaymentTotalsAsync(db, t.OrgId, carKeys, new[] { "A", "F" }, depositOnly: false);
-            var payDeposits = await ComputePaymentTotalsAsync(db, t.OrgId, carKeys, new[] { "A", "F" }, depositOnly: true);
+            var payDepositsA = await ComputePaymentTotalsAsync(db, t.OrgId, carKeys, new[] { "A", "F" }, depositOnly: true);
+            var payDepositsF = await ComputePaymentTotalsAsync(db, t.OrgId, carKeys, new[] { "F" }, depositOnly: true);
             var grtRows = await (from d in db.BankGuaranteeDtls.Where(x => x.OrgId == t.OrgId && x.CarId != null && carKeys.Contains(x.CarId) && x.GuaranteeDetailStatus != "R" && x.GuaranteeDetailStatus != "C")
                                  join h in db.BankGuarantees.Where(x => x.OrgId == t.OrgId) on d.GuaranteeId equals h.Id
                                  select new { d.CarId, d.GrtValue, d.DateStart, d.DateEnd, h.BankGuaranteeNo, h.DateOpen }).ToListAsync();
@@ -1380,6 +1553,8 @@ public static class SalesModuleEndpoints
             var dealIds = dealDtls.Select(d => d.DealId).Distinct().ToList();
             var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && dealIds.Contains(d.Id)).ToListAsync()).ToDictionary(d => d.Id);
 
+            if (!string.IsNullOrWhiteSpace(contractNo))
+                cars = cars.Where(c => c.PackingListNo != null && pls.TryGetValue(c.PackingListNo, out var pl) && ctLcs.TryGetValue(pl.LcNo, out var cn) && cn.Contains(contractNo, StringComparison.OrdinalIgnoreCase)).ToList();
             if (!string.IsNullOrWhiteSpace(lcNo))
                 cars = cars.Where(c => c.PackingListNo != null && pls.TryGetValue(c.PackingListNo, out var pl) && pl.LcNo.Contains(lcNo, StringComparison.OrdinalIgnoreCase)).ToList();
             if (!string.IsNullOrWhiteSpace(dealerContractNo))
@@ -1407,13 +1582,18 @@ public static class SalesModuleEndpoints
                 grtMap.TryGetValue(key, out var grt);
 
                 var price = (double)(c.UnitPriceActual ?? 0m);
+                var priceInit = (double)(c.UnitPriceInit ?? c.UnitPriceActual ?? 0m);
                 var pmTotal = (double)(payTotals.TryGetValue(key, out var pt) ? pt : 0m);
-                var pmDep = (double)(payDeposits.TryGetValue(key, out var pd) ? pd : 0m);
+                var pmDepA = (double)(payDepositsA.TryGetValue(key, out var pda) ? pda : 0m);
+                var pmDepF = (double)(payDepositsF.TryGetValue(key, out var pdf) ? pdf : 0m);
+                var pmGrt = pmTotal - pmDepA;
                 var grtVal = (double)(grt?.GrtValue ?? 0m);
+                var grtLeft = grtVal - pmGrt;
                 var pctPm = price > 0 ? Math.Round(pmTotal * 100.0 / price, 1) : 0.0;
                 var pctGrt = price > 0 ? Math.Round(grtVal * 100.0 / price, 1) : 0.0;
-                var pctDep = price > 0 ? Math.Round(pmDep * 100.0 / price, 1) : 0.0;
-                var dutyPct = price > 0 ? Math.Round((pmDep + grtVal) * 100.0 / price, 1) : 0.0;
+                var pctDep = price > 0 ? Math.Round(pmDepA * 100.0 / price, 1) : 0.0;
+                var dutyPct = price > 0 ? Math.Round((pmDepF + grtVal) * 100.0 / price, 1) : 0.0;
+                var dutyPctAF = price > 0 ? Math.Round((pmDepA + grtVal) * 100.0 / price, 1) : 0.0;
 
                 return new
                 {
@@ -1435,13 +1615,18 @@ public static class SalesModuleEndpoints
                     ColorIntCode = col?.ColorIntCode ?? "",
                     ColorIntNameVN = col?.ColorIntNameVN ?? "",
                     CVStorageCodeCurrent = c.StorageCodeCurrent ?? "",
+                    UnitPriceInit = priceInit,
                     UnitPriceActual = price,
                     PMPDAMOUNTTOTAL = pmTotal,
+                    PMPDAMOUNTTOTAL_DEPOSIT = pmDepA,
+                    PMPDAMOUNTTOTAL_GUARANTEE = pmGrt,
                     PAYMENT_PERCENT = pctPm,
                     PMGDGUARANTEEVALUE = grtVal,
+                    GRT_PAYMENT_LEFT = grtLeft,
                     GRT_PERCENT = pctGrt,
                     PAYMENT_DEPOSIT_PERCENT = pctDep,
                     DutyCompletePercent = dutyPct,
+                    DutyCompletePercent_AF = dutyPctAF,
                     PMGBankGuaranteeNo = grt?.BankGuaranteeNo ?? "",
                     PMGDateOpen = grt?.DateOpen,
                     PMGDDateStart = grt?.DateStart,
@@ -1929,6 +2114,9 @@ public static class SalesModuleEndpoints
             var no = string.IsNullOrWhiteSpace(dto.DlrCtrNo) ? "DLC40" + now.ToString("yyMMddHHmmss") : dto.DlrCtrNo.Trim().ToUpperInvariant();
             var existing = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo.ToUpper() == no);
 
+            if (existing != null && (existing.DlrSignStatus != "P" || existing.DlrCtrStatus != "NS"))
+                return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_Save_InvalidDlrSignStatus", message = "Hợp đồng đã ký/duyệt, không thể sửa hoặc xóa." });
+
             if (dto.FlagIsDelete == "1")
             {
                 if (existing == null) return Results.Ok(new { dlrCtrNo = no, deleted = 0 });
@@ -1938,9 +2126,6 @@ public static class SalesModuleEndpoints
                 await db.SaveChangesAsync();
                 return Results.Ok(new { dlrCtrNo = no, deleted = 1 });
             }
-
-            if (existing != null && existing.DlrSignStatus != "P" && existing.DlrCtrStatus != "NS")
-                return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_Save_InvalidDlrSignStatus", message = "Hợp đồng đã ký/duyệt, không thể sửa." });
 
             var dcp = (dto.DCPType ?? "").Trim().ToUpperInvariant();
             if (string.IsNullOrEmpty(dcp))
@@ -1965,6 +2150,9 @@ public static class SalesModuleEndpoints
             var built = new List<DmsDealerContractDtl>();
             string? pmTermNo = null;
             PaymentTerm? pmTerm = null;
+            string? firstSoType = null;
+            DateTime? maxApprovedDate = null;
+            var seenCarIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var l in linesIn)
             {
@@ -1979,25 +2167,52 @@ public static class SalesModuleEndpoints
                     return Results.BadRequest(new { error = "MSG_WARNING_NOT_NUMERIC", message = "Năm sản xuất > 0." });
 
                 var carId = l.CarId.Trim().ToUpperInvariant();
+                if (!seenCarIds.Add(carId))
+                    return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_Save_Input_DMS40_CT_DealerContractDetailTblInvalid", message = $"Trùng mã xe '{carId}' trong hợp đồng." });
+
                 var car = await db.CarVinMasters.FirstOrDefaultAsync(v => v.OrgId == t.OrgId && (v.VIN == carId || v.CarId == carId));
                 if (car == null)
                     return Results.BadRequest(new { error = "ErrHTC.CommonAppData_CarCarIdNotFound", message = $"Xe '{carId}' không tồn tại." });
                 if (!string.IsNullOrWhiteSpace(car.DealerCode) && !string.Equals(car.DealerCode, dealerCode, StringComparison.OrdinalIgnoreCase))
                     return Results.BadRequest(new { error = "ErrHTC.CommonAppData_CarDealerAccessDeny", message = $"Xe '{carId}' thuộc đại lý '{car.DealerCode}', không phải '{dealerCode}'." });
 
-                var soLine = await db.SalesOrderLines.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && (x.CarId == carId || x.CarId == car.VIN));
+                // Guard xe đã thuộc hợp đồng khác chưa hủy
+                var otherDtl = await (from d in db.DmsDealerContractDtls.Where(x => x.OrgId == t.OrgId && x.CarId.ToUpper() == carId && x.DlrCtrNo.ToUpper() != no)
+                                      join h in db.DmsDealerContracts.Where(x => x.OrgId == t.OrgId && x.DlrCtrStatus != "C") on d.DlrCtrNo equals h.DlrCtrNo
+                                      select d.DlrCtrNo).FirstOrDefaultAsync();
+                if (otherDtl != null)
+                    return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_Save_Input_ExistDlrCtrNo", message = $"Xe '{carId}' đã thuộc hợp đồng '{otherDtl}'." });
+                if (!string.IsNullOrWhiteSpace(car.DlrCtrNo) && !string.Equals(car.DlrCtrNo, no, StringComparison.OrdinalIgnoreCase))
+                {
+                    var carCtr = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo.ToUpper() == car.DlrCtrNo.ToUpper());
+                    if (carCtr == null || carCtr.DlrCtrStatus != "C")
+                        return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_Save_Input_ExistDlrCtrNo", message = $"Xe '{carId}' đã gắn vào hợp đồng '{car.DlrCtrNo}'." });
+                }
+
+                var soLine = await db.SalesOrderLines.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && (x.CarId == carId || x.CarId == car.VIN || (car.CarId != null && x.CarId == car.CarId)));
                 if (soLine == null)
                     return Results.BadRequest(new { error = "ErrHTC.CommonAppData_OrdSOCodeNotFound", message = $"Xe '{carId}' chưa có dòng đơn bán (Ord_SalesOrderDetail)." });
 
+                var so = await db.SalesOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == soLine.SalesOrderId);
+                var soType = so?.OrderType ?? "";
+                if (firstSoType == null) firstSoType = soType;
+                else if (!string.Equals(firstSoType, soType, StringComparison.OrdinalIgnoreCase))
+                    return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_Save_InvalidOneSOType", message = $"Các xe trong hợp đồng phải cùng loại đơn hàng ('{firstSoType}' vs '{soType}')." });
+
+                if (soLine.ApprovedDate != null && (maxApprovedDate == null || soLine.ApprovedDate.Value > maxApprovedDate.Value))
+                    maxApprovedDate = soLine.ApprovedDate.Value;
+
                 var eff = soLine.ApprovedDate ?? now;
-                var terms = await db.PaymentTerms.Where(x => x.OrgId == t.OrgId && x.SpecCode == car.SpecCode && x.FlagActive == "1"
-                    && x.EffectiveDateFrom <= eff && x.EffectiveDateTo >= eff).ToListAsync();
-                if (terms.Count == 1)
-                {
-                    if (pmTermNo == null) { pmTermNo = terms[0].PMTermNo; pmTerm = terms[0]; }
-                    else if (pmTermNo != terms[0].PMTermNo)
-                        return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_Save_Input_PaymentTermNotMatch", message = $"Xe '{carId}' có điều khoản thanh toán '{terms[0].PMTermNo}' khác '{pmTermNo}'." });
-                }
+                var dtlTermNos = await db.PaymentTermDetails.Where(d => d.OrgId == t.OrgId && d.ModelCode == car.ModelCode).Select(d => d.PMTermNo).Distinct().ToListAsync();
+                var terms = await db.PaymentTerms.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1"
+                    && x.EffectiveDateFrom <= eff && x.EffectiveDateTo >= eff
+                    && (x.ModelCode == car.ModelCode || dtlTermNos.Contains(x.PMTermNo))).ToListAsync();
+                if (terms.Count != 1)
+                    return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_Save_Input_InvalidPaymentTerm", message = $"Xe '{carId}' (model '{car.ModelCode}') phải khớp đúng 1 điều khoản thanh toán hiệu lực (tìm thấy {terms.Count})." });
+
+                if (pmTermNo == null) { pmTermNo = terms[0].PMTermNo; pmTerm = terms[0]; }
+                else if (pmTermNo != terms[0].PMTermNo)
+                    return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_Save_Input_PaymentTermNotMatch", message = $"Xe '{carId}' có điều khoản thanh toán '{terms[0].PMTermNo}' khác '{pmTermNo}'." });
 
                 built.Add(new DmsDealerContractDtl
                 {
@@ -2019,7 +2234,7 @@ public static class SalesModuleEndpoints
             var c = existing ?? new DmsDealerContract { OrgId = t.OrgId, DlrCtrNo = no };
             c.DealerCode = dealerCode;
             c.DCPType = dcp;
-            c.ContractDate = now.Date;
+            c.ContractDate = maxApprovedDate?.Date ?? now.Date;
             c.TotalAmount = built.Sum(x => x.UnitPrice);
             c.FlagDlrCtrAdjust = existing?.FlagDlrCtrAdjust ?? "0";
             c.DlrSignStatus = "P";
@@ -2047,6 +2262,8 @@ public static class SalesModuleEndpoints
 
             return Results.Ok(new { dlrCtrNo = c.DlrCtrNo, c.DealerCode, c.DCPType, c.ContractDate, c.TotalAmount, c.DlrCtrStatus, lines = built.Count });
         }).RequireAuthorization();
+
+        app.MapSalesModuleWave2Endpoints();
 
         return app;
     }
@@ -2105,7 +2322,8 @@ public static class SalesModuleEndpoints
                     "CREATE TABLE IF NOT EXISTS public.\"MstContractUpdateTypes\" (\"Id\" bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ContractUpdateType\" text NOT NULL DEFAULT '', \"ContractUpdateTypeName\" text NOT NULL DEFAULT '', \"LogLUDateTime\" timestamp NULL, \"LogLUBy\" text NULL)",
                     "CREATE TABLE IF NOT EXISTS public.\"SalesDealUpds\" (\"Id\" bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"DealNo\" text NOT NULL DEFAULT '', \"UpdDTime\" timestamp NOT NULL DEFAULT now(), \"UpdBy\" text NULL, \"CtmCareFlag\" text NULL, \"CtmCareFlagOLD\" text NULL, \"CustomerCodeBuyer\" text NULL, \"BuyerName\" text NULL, \"CustomerCodeHolder\" text NULL, \"HolderName\" text NULL, \"CustomerCodeDriver\" text NULL, \"DriverName\" text NULL, \"CustomerCodeBuyerOLD\" text NULL, \"BuyerNameOLD\" text NULL, \"CustomerCodeHolderOLD\" text NULL, \"HolderNameOLD\" text NULL, \"CustomerCodeDriverOLD\" text NULL, \"DriverNameOLD\" text NULL, \"SalesType\" text NULL, \"SalesTypeOLD\" text NULL, \"FlagDel\" text NULL)",
                     "CREATE TABLE IF NOT EXISTS public.\"SalesDealDetailUpds\" (\"Id\" bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"DealNo\" text NOT NULL DEFAULT '', \"CarId\" text NOT NULL DEFAULT '', \"DealDate\" text NULL, \"DealDateOLD\" text NULL, \"PlateNo\" text NULL, \"PlateNoOLD\" text NULL, \"UpdDTime\" timestamp NOT NULL DEFAULT now(), \"UpdBy\" text NULL)",
-                    "CREATE TABLE IF NOT EXISTS public.\"SalesDealAttachFileUpds\" (\"Id\" bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"DealNo\" text NOT NULL DEFAULT '', \"DlsFileName\" text NULL, \"DlsFileNameOLD\" text NULL, \"UpdDTime\" timestamp NOT NULL DEFAULT now(), \"UpdBy\" text NULL)"
+                    "CREATE TABLE IF NOT EXISTS public.\"SalesDealAttachFileUpds\" (\"Id\" bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"DealNo\" text NOT NULL DEFAULT '', \"DlsFileName\" text NULL, \"DlsFileNameOLD\" text NULL, \"UpdDTime\" timestamp NOT NULL DEFAULT now(), \"UpdBy\" text NULL)",
+                    "CREATE TABLE IF NOT EXISTS public.\"SalesDealerCustomerUpds\" (\"Id\" bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"CustomerCode\" text NOT NULL DEFAULT '', \"UpdDTime\" timestamp NOT NULL DEFAULT now(), \"UpdBy\" text NULL, \"FullName\" text NULL, \"FullNameOLD\" text NULL, \"FullNameEN\" text NULL, \"FullNameENOLD\" text NULL, \"Address\" text NULL, \"AddressOLD\" text NULL, \"Gender\" text NULL, \"GenderOLD\" text NULL, \"PhoneNo\" text NULL, \"PhoneNoOLD\" text NULL, \"TaxCode\" text NULL, \"TaxCodeOLD\" text NULL, \"ProvinceCode\" text NULL, \"ProvinceCodeOLD\" text NULL, \"CustomerBaseCode\" text NULL, \"CustomerBaseCodeOLD\" text NULL, \"DateOfBirth\" text NULL, \"DateOfBirthOLD\" text NULL, \"Email\" text NULL, \"EmailOLD\" text NULL, \"IDCardType\" text NULL, \"IDCardTypeOLD\" text NULL, \"IDCardNo\" text NULL, \"IDCardNoOLD\" text NULL, \"DistrictCode\" text NULL, \"DistrictCodeOLD\" text NULL, \"RepresentName\" text NULL, \"RepresentNameOLD\" text NULL, \"Position\" text NULL, \"PositionOLD\" text NULL, \"CusAccountBank\" text NULL, \"CusAccountBankOLD\" text NULL)"
                 }
                 : new[]
                 {
@@ -2113,7 +2331,8 @@ public static class SalesModuleEndpoints
                     "CREATE TABLE IF NOT EXISTS \"MstContractUpdateTypes\" (\"Id\" INTEGER PRIMARY KEY AUTOINCREMENT, \"OrgId\" TEXT NOT NULL, \"ContractUpdateType\" TEXT NOT NULL DEFAULT '', \"ContractUpdateTypeName\" TEXT NOT NULL DEFAULT '', \"LogLUDateTime\" TEXT NULL, \"LogLUBy\" TEXT NULL)",
                     "CREATE TABLE IF NOT EXISTS \"SalesDealUpds\" (\"Id\" INTEGER PRIMARY KEY AUTOINCREMENT, \"OrgId\" TEXT NOT NULL, \"DealNo\" TEXT NOT NULL DEFAULT '', \"UpdDTime\" TEXT NOT NULL, \"UpdBy\" TEXT NULL, \"CtmCareFlag\" TEXT NULL, \"CtmCareFlagOLD\" TEXT NULL, \"CustomerCodeBuyer\" TEXT NULL, \"BuyerName\" TEXT NULL, \"CustomerCodeHolder\" TEXT NULL, \"HolderName\" TEXT NULL, \"CustomerCodeDriver\" TEXT NULL, \"DriverName\" TEXT NULL, \"CustomerCodeBuyerOLD\" TEXT NULL, \"BuyerNameOLD\" TEXT NULL, \"CustomerCodeHolderOLD\" TEXT NULL, \"HolderNameOLD\" TEXT NULL, \"CustomerCodeDriverOLD\" TEXT NULL, \"DriverNameOLD\" TEXT NULL, \"SalesType\" TEXT NULL, \"SalesTypeOLD\" TEXT NULL, \"FlagDel\" TEXT NULL)",
                     "CREATE TABLE IF NOT EXISTS \"SalesDealDetailUpds\" (\"Id\" INTEGER PRIMARY KEY AUTOINCREMENT, \"OrgId\" TEXT NOT NULL, \"DealNo\" TEXT NOT NULL DEFAULT '', \"CarId\" TEXT NOT NULL DEFAULT '', \"DealDate\" TEXT NULL, \"DealDateOLD\" TEXT NULL, \"PlateNo\" TEXT NULL, \"PlateNoOLD\" TEXT NULL, \"UpdDTime\" TEXT NOT NULL, \"UpdBy\" TEXT NULL)",
-                    "CREATE TABLE IF NOT EXISTS \"SalesDealAttachFileUpds\" (\"Id\" INTEGER PRIMARY KEY AUTOINCREMENT, \"OrgId\" TEXT NOT NULL, \"DealNo\" TEXT NOT NULL DEFAULT '', \"DlsFileName\" TEXT NULL, \"DlsFileNameOLD\" TEXT NULL, \"UpdDTime\" TEXT NOT NULL, \"UpdBy\" TEXT NULL)"
+                    "CREATE TABLE IF NOT EXISTS \"SalesDealAttachFileUpds\" (\"Id\" INTEGER PRIMARY KEY AUTOINCREMENT, \"OrgId\" TEXT NOT NULL, \"DealNo\" TEXT NOT NULL DEFAULT '', \"DlsFileName\" TEXT NULL, \"DlsFileNameOLD\" TEXT NULL, \"UpdDTime\" TEXT NOT NULL, \"UpdBy\" TEXT NULL)",
+                    "CREATE TABLE IF NOT EXISTS \"SalesDealerCustomerUpds\" (\"Id\" INTEGER PRIMARY KEY AUTOINCREMENT, \"OrgId\" TEXT NOT NULL, \"CustomerCode\" TEXT NOT NULL DEFAULT '', \"UpdDTime\" TEXT NOT NULL, \"UpdBy\" TEXT NULL, \"FullName\" TEXT NULL, \"FullNameOLD\" TEXT NULL, \"FullNameEN\" TEXT NULL, \"FullNameENOLD\" TEXT NULL, \"Address\" TEXT NULL, \"AddressOLD\" TEXT NULL, \"Gender\" TEXT NULL, \"GenderOLD\" TEXT NULL, \"PhoneNo\" TEXT NULL, \"PhoneNoOLD\" TEXT NULL, \"TaxCode\" TEXT NULL, \"TaxCodeOLD\" TEXT NULL, \"ProvinceCode\" TEXT NULL, \"ProvinceCodeOLD\" TEXT NULL, \"CustomerBaseCode\" TEXT NULL, \"CustomerBaseCodeOLD\" TEXT NULL, \"DateOfBirth\" TEXT NULL, \"DateOfBirthOLD\" TEXT NULL, \"Email\" TEXT NULL, \"EmailOLD\" TEXT NULL, \"IDCardType\" TEXT NULL, \"IDCardTypeOLD\" TEXT NULL, \"IDCardNo\" TEXT NULL, \"IDCardNoOLD\" TEXT NULL, \"DistrictCode\" TEXT NULL, \"DistrictCodeOLD\" TEXT NULL, \"RepresentName\" TEXT NULL, \"RepresentNameOLD\" TEXT NULL, \"Position\" TEXT NULL, \"PositionOLD\" TEXT NULL, \"CusAccountBank\" TEXT NULL, \"CusAccountBankOLD\" TEXT NULL)"
                 };
 
             foreach (var sql in ddl)
@@ -2145,7 +2364,24 @@ public record SalesSupportLogDto(
     string? DealDate = null, string? DealDateOLD = null,
     string? DlsFileName = null, string? DlsFileNameOLD = null,
     string? PlateNo = null, string? PlateNoOLD = null,
-    string? FlagDel = null);
+    string? FlagDel = null,
+    string? CustomerCode = null,
+    string? FullName = null, string? FullNameOLD = null,
+    string? FullNameEN = null, string? FullNameENOLD = null,
+    string? Address = null, string? AddressOLD = null,
+    string? Gender = null, string? GenderOLD = null,
+    string? PhoneNo = null, string? PhoneNoOLD = null,
+    string? TaxCode = null, string? TaxCodeOLD = null,
+    string? ProvinceCode = null, string? ProvinceCodeOLD = null,
+    string? CustomerBaseCode = null, string? CustomerBaseCodeOLD = null,
+    string? DateOfBirth = null, string? DateOfBirthOLD = null,
+    string? Email = null, string? EmailOLD = null,
+    string? IDCardType = null, string? IDCardTypeOLD = null,
+    string? IDCardNo = null, string? IDCardNoOLD = null,
+    string? DistrictCode = null, string? DistrictCodeOLD = null,
+    string? RepresentName = null, string? RepresentNameOLD = null,
+    string? Position = null, string? PositionOLD = null,
+    string? CusAccountBank = null, string? CusAccountBankOLD = null);
 
 public record ContractCancelTypeItemDto(string? ContractUpdateType, string? ContractUpdateTypeName, string? Action = "SAVE");
 public record ContractCancelTypeBatchDto(string? ContractUpdateType = null, string? ContractUpdateTypeName = null, string? Action = null, List<ContractCancelTypeItemDto>? Items = null);
@@ -2153,7 +2389,8 @@ public record ContractCancelTypeBatchDto(string? ContractUpdateType = null, stri
 public record DealerTypeItemDto(string? DealerType, string? DealerTypeName, string? Action = "SAVE");
 public record DealerTypeBatchDto(string? DealerType = null, string? DealerTypeName = null, string? Action = null, List<DealerTypeItemDto>? Items = null);
 
-public record DealerDlvConfirmDto(string? TPlateNo, string? TDriverId, string? TDriverName, DateTime? DlvEndDate, string? TRemark, string? TGPSDvStatus, string? CurrentDealerCode = null);
+public record DealerDlvCheckItemDto(string? ItemGroup, string? ItemCode, string? TStatus);
+public record DealerDlvConfirmDto(string? TPlateNo, string? TDriverId, string? TDriverName, DateTime? DlvEndDate, string? TRemark, string? TGPSDvStatus, string? CurrentDealerCode = null, List<DealerDlvCheckItemDto>? Checklist = null);
 
 public record SalesDms40ContractLineDto(string? CarId, string? OriginNo, double? ProductionYear, decimal? UnitPrice, string? Remark);
 public record SalesDms40ContractSaveDto(string? FlagIsDelete, string? DlrCtrNo, string? DealerCode, string? DCPType, string? Remark, List<SalesDms40ContractLineDto>? Lines);
