@@ -36,8 +36,8 @@
 <div class="wrap"><table><thead><tr><th>Số phiếu BT</th><th>VIN</th><th>Model</th><th>Kho hiện tại</th><th>TT phiếu BT</th><th>Sau BT</th><th>Người BD</th><th>Vào BD</th><th>Ra BD</th><th>Ghi chú BD</th><th>TT gia hạn</th><th></th></tr></thead>
 <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải…</td></tr></tbody></table></div>
 <script>
-let TOKEN=null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
-const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+let TOKEN=null; let ITEMS=[]; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const ST={NG:"Chưa BD",IN:"Đang BD gia hạn",OUT:"Đã xong"};
 const dt=d=>d? new Date(d).toLocaleString("vi-VN"):"—";
 async function token(){ if(TOKEN) return TOKEN;
@@ -59,18 +59,24 @@ async function load(){ await token();
   if(F("qsf").value.trim()) qs.set("sfMtnNo",F("qsf").value.trim());
   const d=await (await fetch("/api/maintext?"+qs.toString(),{headers:H()})).json();
   F("kt").textContent=d.count; F("ki").textContent=d.inProgress; F("kd").textContent=d.done;
-  F("rows").innerHTML=(d.items||[]).map(m=>{
+  ITEMS=d.items||[];
+  F("rows").innerHTML=ITEMS.map((m,i)=>{
     // Guard nguồn Program.cs:123909-123914: ẩn hoàn toàn nút khi đã OUT / có MtnExtEndDTime; chỉ hiện Vào BD khi NG + MtnStatusMain==="A" + AfterMtnStatusMain==="0"
     let act="";
     const canOperate=!m.mtnExtEndDTime && m.mtnStatusMain==="A" && (m.afterMtnStatusMain||"0")==="0";
-    if(m.mtnExtStatusMain==="NG" && canOperate) act=`<button class="sm" onclick="act('${esc(m.vin)}','${esc(m.sfMtnNo||"")}','in')">Vào BD</button>`;
-    else if(m.mtnExtStatusMain==="IN" && canOperate) act=`<button class="sm" onclick="act('${esc(m.vin)}','${esc(m.sfMtnNo||"")}','out')">Ra BD</button>`;
+    if(m.mtnExtStatusMain==="NG" && canOperate) act=`<button class="sm" data-act="in" data-idx="${i}">Vào BD</button>`;
+    else if(m.mtnExtStatusMain==="IN" && canOperate) act=`<button class="sm" data-act="out" data-idx="${i}">Ra BD</button>`;
     return `<tr><td>${esc(m.sfMtnNo||"—")}</td><td><b>${esc(m.vin)}</b></td><td>${esc(m.modelCode||"—")}</td><td>${esc(m.storageCodeCurrent||"—")}</td>
       <td>${esc(m.mtnStatusMain||"—")}</td><td>${esc(m.afterMtnStatusMain??"0")}</td><td>${esc(m.userCodeMtnExt||"—")}</td>
       <td>${dt(m.mtnExtStartDTime)}</td><td>${dt(m.mtnExtEndDTime)}</td><td>${esc(m.mtnExtRemark||"—")}</td>
       <td><span class="pill s-${esc(m.mtnExtStatusMain)}">${ST[m.mtnExtStatusMain]||esc(m.mtnExtStatusMain)}</span></td><td>${act}</td></tr>`;
   }).join("")||'<tr><td colspan="12" class="muted">Chưa có xe.</td></tr>';
 }
+F("rows").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-act]"); if(!b) return;
+  const it=ITEMS[Number(b.dataset.idx)]; if(!it) return;
+  act(it.vin, it.sfMtnNo||"", b.dataset.act);
+});
 async function act(vin,sfMtnNo,a){ await token();
   const payload={sfMtnNo, userCodeMtnExt:F("uext").value.trim()||null};
   const r=await fetch(`/api/maintext/${encodeURIComponent(vin)}/${a}`,{method:"POST",headers:H(),body:JSON.stringify(payload)});

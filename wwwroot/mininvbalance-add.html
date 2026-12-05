@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Thêm định mức tồn kho tối thiểu (Frm_St_MinInvBalance_Add)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h2{font-size:15px;margin:0 0 8px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:860px){.split{grid-template-columns:1fr}}
+  .scroll{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+  label{font-size:11.5px;opacity:.7;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.sm{padding:4px 9px;font-size:12px} button.bad{color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:10.5px;text-transform:uppercase;position:sticky;top:0;background:Canvas}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .chk-inline{display:flex;align-items:center;gap:6px;font-size:13px;opacity:1;cursor:pointer}
+  .chk-inline input{width:auto}
+  .off{opacity:.5} .wrap{overflow-x:auto} #msg{font-size:13px;font-weight:500}
+</style></head>
+<body>
+<h1>Thêm định mức tồn kho tối thiểu <span class="muted">(port 1:1 Frm_St_MinInvBalance_Add.cs — St_MinInvBalance / St_MinInvBalanceSpec / St_MinInvBalanceDealer)</span></h1>
+<p class="muted">Ghi đồng bộ 3 bảng chuẩn nguồn (<code>St_MinInvBalance</code>, <code>St_MinInvBalanceSpec</code>, <code>St_MinInvBalanceDealer</code>). Khi tích <b>Tất cả đại lý</b> (hoặc tích chọn toàn bộ đại lý), hệ thống đặt <code>FlagAllDealer='1'</code> và để bảng con đại lý rỗng đúng guard nguồn.</p>
+
+<div class="card">
+  <h2 id="formTitle">Tạo mới định mức tồn tối thiểu</h2>
+  <div class="bar" style="margin-bottom:10px">
+    <div><label>Số định mức (StMinInvNo)</label><input id="fNo" placeholder="Tự sinh nếu để trống" style="width:190px"></div>
+    <div><label>Tổng SL tồn tối thiểu (TotalQty) *</label><input id="fQty" type="number" min="1" step="1" placeholder="> 0" style="width:160px"></div>
+    <div><label>Ghi chú (Remark)</label><input id="fRemark" placeholder="Ghi chú tùy chọn" style="width:240px"></div>
+    <label class="chk-inline"><input type="checkbox" id="chkAllDealer"> Áp dụng tất cả đại lý (FlagAllDealer)</label>
+    <button id="btnSave" class="primary">Lưu định mức</button>
+    <button id="btnReset">Làm mới</button>
+    <span id="msg"></span>
+  </div>
+
+  <div class="split">
+    <div>
+      <div class="bar" style="justify-content:space-between;align-items:center">
+        <b>Danh sách Spec hiệu lực (<span id="specSelCnt">0</span> đã chọn)</b>
+        <input id="qSpec" placeholder="Lọc Spec / Model" style="width:170px">
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th><input type="checkbox" id="chkAllSpec" title="Chọn tất cả Spec"></th><th>STT</th><th>Mã Spec</th><th>Mô tả Spec</th><th>Mã Model</th></tr></thead>
+          <tbody id="specRows"><tr><td colspan="5" class="muted">Đang tải…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      <div class="bar" style="justify-content:space-between;align-items:center">
+        <b>Danh sách Đại lý hiệu lực (<span id="dlrSelCnt">0</span> đã chọn)</b>
+        <input id="qDealer" placeholder="Lọc mã/tên đại lý" style="width:170px">
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th><input type="checkbox" id="chkAllDealerGrid" title="Chọn tất cả Đại lý"></th><th>STT</th><th>Mã đại lý</th><th>Tên đại lý</th></tr></thead>
+          <tbody id="dealerRows"><tr><td colspan="4" class="muted">Đang tải…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Danh sách định mức tồn tối thiểu đã cấu hình</h2>
+  <div class="bar" style="margin-bottom:8px">
+    <div><label>Số định mức</label><input id="sNo" placeholder="STMIN..." style="width:140px"></div>
+    <div><label>Mã Spec</label><input id="sSpec" placeholder="SpecCode" style="width:120px"></div>
+    <div><label>Mã đại lý</label><input id="sDealer" placeholder="DealerCode" style="width:120px"></div>
+    <div><label>Trạng thái</label>
+      <select id="sActive"><option value="">Tất cả</option><option value="1">Hiệu lực (1)</option><option value="0">Ngừng (0)</option></select>
+    </div>
+    <button id="btnSearchList">Tìm kiếm</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Số định mức</th><th class="num">TotalQty</th><th>Tất cả ĐL</th><th>Danh sách Spec</th><th>Danh sách Đại lý</th><th>Ghi chú</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+      <tbody id="listRows"><tr><td colspan="8" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN=null; let SPECS=[]; let DEALERS=[]; let LIST=[]; let EDIT_NO=null;
+const SEL_SPEC=new Set(); const SEL_DEALER=new Set();
+const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+function updateCounts(){
+  F("specSelCnt").textContent=String(SEL_SPEC.size);
+  F("dlrSelCnt").textContent=F("chkAllDealer").checked?`Tất cả (${DEALERS.length})`:String(SEL_DEALER.size);
+}
+
+function renderSpecs(){
+  const q=F("qSpec").value.trim().toUpperCase();
+  const filtered=SPECS.filter(s=>!q || (s.specCode||"").toUpperCase().includes(q) || (s.modelCode||"").toUpperCase().includes(q) || (s.specDescription||"").toUpperCase().includes(q));
+  F("specRows").innerHTML=filtered.map((s,i)=>`<tr>
+    <td><input type="checkbox" class="spChk" data-code="${esc(s.specCode)}"${SEL_SPEC.has(s.specCode)?" checked":""}></td>
+    <td>${i+1}</td>
+    <td><b>${esc(s.specCode)}</b></td>
+    <td>${esc(s.specDescription||"—")}</td>
+    <td>${esc(s.modelCode||"—")}</td>
+  </tr>`).join("")||'<tr><td colspan="5" class="muted">Không có Spec hiệu lực.</td></tr>';
+  updateCounts();
+}
+
+function renderDealers(){
+  const q=F("qDealer").value.trim().toUpperCase();
+  const filtered=DEALERS.filter(d=>!q || (d.dealerCode||"").toUpperCase().includes(q) || (d.dealerName||"").toUpperCase().includes(q));
+  F("dealerRows").innerHTML=filtered.map((d,i)=>`<tr>
+    <td><input type="checkbox" class="dlChk" data-code="${esc(d.dealerCode)}"${SEL_DEALER.has(d.dealerCode)?" checked":""}></td>
+    <td>${i+1}</td>
+    <td><b>${esc(d.dealerCode)}</b></td>
+    <td>${esc(d.dealerName||"—")}</td>
+  </tr>`).join("")||'<tr><td colspan="4" class="muted">Không có Đại lý hiệu lực.</td></tr>';
+  updateCounts();
+}
+
+function syncAllDealerCheckbox(){
+  const allChecked=DEALERS.length>0 && DEALERS.every(d=>SEL_DEALER.has(d.dealerCode));
+  F("chkAllDealer").checked=allChecked;
+  F("chkAllDealerGrid").checked=allChecked;
+  updateCounts();
+}
+
+async function loadMaster(){
+  await token();
+  const r=await fetch("/api/ops/mininvbalance/master",{headers:H()});
+  const d=await r.json();
+  SPECS=d.specs||[]; DEALERS=d.dealers||[];
+  renderSpecs(); renderDealers();
+}
+
+async function loadList(){
+  await token();
+  const qs=new URLSearchParams();
+  if(F("sNo").value.trim()) qs.set("stMinInvNo",F("sNo").value.trim());
+  if(F("sSpec").value.trim()) qs.set("specCode",F("sSpec").value.trim());
+  if(F("sDealer").value.trim()) qs.set("dealerCode",F("sDealer").value.trim());
+  if(F("sActive").value) qs.set("flagActive",F("sActive").value);
+  const r=await fetch("/api/ops/mininvbalance?"+qs.toString(),{headers:H()});
+  const d=await r.json();
+  LIST=d.items||[];
+  F("listRows").innerHTML=LIST.map((o,i)=>`<tr class="${o.flagActive==="1"?"":"off"}">
+    <td><b>${esc(o.stMinInvNo)}</b></td>
+    <td class="num">${o.totalQty}</td>
+    <td>${o.flagAllDealer==="1"?"Có (1)":"Không (0)"}</td>
+    <td>${esc((o.specs||[]).join(", ")||"—")}</td>
+    <td>${o.flagAllDealer==="1"?"<i>Tất cả đại lý</i>":esc((o.dealers||[]).join(", ")||"—")}</td>
+    <td>${esc(o.remark||"—")}</td>
+    <td>${o.flagActive==="1"?"Hiệu lực":"Ngừng"}</td>
+    <td>
+      <button class="sm" data-act="edit" data-idx="${i}">Sửa</button>
+      ${o.flagActive==="1"?`<button class="sm bad" data-act="inact" data-idx="${i}">Ngừng HL</button>`:""}
+    </td>
+  </tr>`).join("")||'<tr><td colspan="8" class="muted">Chưa có định mức tồn tối thiểu nào.</td></tr>';
+}
+
+function resetForm(){
+  EDIT_NO=null;
+  F("formTitle").textContent="Tạo mới định mức tồn tối thiểu";
+  F("fNo").value=""; F("fNo").disabled=false;
+  F("fQty").value=""; F("fRemark").value="";
+  SEL_SPEC.clear(); SEL_DEALER.clear();
+  F("chkAllSpec").checked=false; F("chkAllDealer").checked=false; F("chkAllDealerGrid").checked=false;
+  renderSpecs(); renderDealers(); msg("");
+}
+
+async function save(){
+  const totalQty=parseInt(F("fQty").value,10);
+  if(!Number.isFinite(totalQty)||totalQty<=0){ msg("Tổng số lượng tồn tối thiểu không hợp lệ"); return; }
+  const specs=[...SEL_SPEC];
+  if(!specs.length){ msg("Không có Spec nào được chọn!"); return; }
+  const flagAll=F("chkAllDealer").checked;
+  const dealers=[...SEL_DEALER];
+  if(!flagAll && !dealers.length){ msg("Không có Đại lý nào được chọn!"); return; }
+
+  await token();
+  const payload={
+    stMinInvNo:F("fNo").value.trim()||null,
+    totalQty,
+    flagAllDealer:flagAll?"1":"0",
+    specs,
+    dealers:flagAll?[]:dealers,
+    remark:F("fRemark").value.trim()||null
+  };
+  const url=EDIT_NO?"/api/ops/mininvbalance/"+encodeURIComponent(EDIT_NO):"/api/ops/mininvbalance/add";
+  const method=EDIT_NO?"PUT":"POST";
+  const r=await fetch(url,{method,headers:H(),body:JSON.stringify(payload)});
+  const j=await r.json();
+  if(r.ok){
+    msg(`${EDIT_NO?"Cập nhật":"Tạo dữ liệu"} thành công: ${j.stMinInvNo} (${j.specsCount} spec, FlagAllDealer=${j.flagAllDealer})`);
+    resetForm(); await loadList();
+  } else {
+    msg("Lỗi: "+(j.message||j.error||r.status));
+  }
+}
+
+async function editRow(o){
+  EDIT_NO=o.stMinInvNo;
+  F("formTitle").textContent="Đang sửa định mức "+o.stMinInvNo;
+  F("fNo").value=o.stMinInvNo; F("fNo").disabled=true;
+  F("fQty").value=o.totalQty; F("fRemark").value=o.remark||"";
+  SEL_SPEC.clear(); (o.specs||[]).forEach(s=>SEL_SPEC.add(s));
+  SEL_DEALER.clear();
+  if(o.flagAllDealer==="1"){ DEALERS.forEach(d=>SEL_DEALER.add(d.dealerCode)); F("chkAllDealer").checked=true; F("chkAllDealerGrid").checked=true; }
+  else { (o.dealers||[]).forEach(d=>SEL_DEALER.add(d)); F("chkAllDealer").checked=false; F("chkAllDealerGrid").checked=false; }
+  renderSpecs(); renderDealers();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+async function inactivateRow(o){
+  if(!confirm("Ngừng hiệu lực định mức "+o.stMinInvNo+"?")) return;
+  await token();
+  const r=await fetch("/api/ops/mininvbalance/"+encodeURIComponent(o.stMinInvNo)+"/inactivate",{method:"POST",headers:H()});
+  const j=await r.json();
+  if(r.ok){ msg("Đã ngừng hiệu lực "+j.stMinInvNo); await loadList(); }
+  else msg("Lỗi: "+(j.message||j.error||r.status));
+}
+
+F("btnSave").addEventListener("click",save);
+F("btnReset").addEventListener("click",resetForm);
+F("btnSearchList").addEventListener("click",loadList);
+F("qSpec").addEventListener("input",renderSpecs);
+F("qDealer").addEventListener("input",renderDealers);
+F("chkAllSpec").addEventListener("change",e=>{
+  if(e.target.checked) SPECS.forEach(s=>SEL_SPEC.add(s.specCode)); else SEL_SPEC.clear();
+  renderSpecs();
+});
+const onAllDealerToggle=checked=>{
+  if(checked) DEALERS.forEach(d=>SEL_DEALER.add(d.dealerCode)); else SEL_DEALER.clear();
+  F("chkAllDealer").checked=checked; F("chkAllDealerGrid").checked=checked;
+  renderDealers();
+};
+F("chkAllDealer").addEventListener("change",e=>onAllDealerToggle(e.target.checked));
+F("chkAllDealerGrid").addEventListener("change",e=>onAllDealerToggle(e.target.checked));
+F("specRows").addEventListener("change",e=>{
+  const c=e.target.closest(".spChk"); if(!c) return;
+  if(c.checked) SEL_SPEC.add(c.dataset.code); else SEL_SPEC.delete(c.dataset.code);
+  updateCounts();
+});
+F("dealerRows").addEventListener("change",e=>{
+  const c=e.target.closest(".dlChk"); if(!c) return;
+  if(c.checked) SEL_DEALER.add(c.dataset.code); else SEL_DEALER.delete(c.dataset.code);
+  syncAllDealerCheckbox();
+});
+F("listRows").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-act]"); if(!b) return;
+  const o=LIST[Number(b.dataset.idx)]; if(!o) return;
+  if(b.dataset.act==="edit") editRow(o);
+  else if(b.dataset.act==="inact") inactivateRow(o);
+});
+
+(async()=>{ await loadMaster(); await loadList(); })();
+</script>
+</body></html>

@@ -30,7 +30,7 @@
 </div>
 
 <div id="paneB" style="display:none">
-  <p class="muted">FrmSupport_BBGN_UpdateProvinceAndDistrict: tra khách đại lý, sửa mã tỉnh/huyện.</p>
+  <p class="muted">Phạm vi thật: sửa mã tỉnh/huyện trên khách hàng đại lý (<b>DealerCustomer</b> qua <code>/api/support/customer-region</code>). <i>Ghi chú GAP:</i> form gốc <code>FrmSupport_BBGN_UpdateProvinceAndDistrict</code> sửa tỉnh/huyện trên biên bản giao nhận <b>Sto_DlvMinutes</b> (API riêng tại <code>POST /api/dlvminutes/update-province</code>).</p>
   <div class="row"><div><label>Tìm KH</label><input id="bQ" style="width:150px"></div><label class="cb"><input type="checkbox" id="bMiss"> Chỉ KH thiếu tỉnh/huyện</label><button class="primary" onclick="searchB()">Tìm</button><button onclick="saveB()">Lưu</button><span id="msgB" class="msg"></span></div>
   <div class="wrap"><table><thead><tr><th>Mã KH</th><th>Tên KH</th><th>Tỉnh HT</th><th>Huyện HT</th><th>Tỉnh mới</th><th>Huyện mới</th></tr></thead><tbody id="bRows"><tr><td colspan="6" class="muted">Nhấn "Tìm".</td></tr></tbody></table></div>
   <div class="res" id="bRes"></div>

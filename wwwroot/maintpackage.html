@@ -42,8 +42,8 @@
 <div class="card" id="det" style="display:none"><h3 style="margin-top:0">Chi tiết <span id="detName" class="muted"></span></h3><div id="detBody"></div></div>
 
 <script>
-let TOKEN=null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
-const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+let TOKEN=null; let ITEMS=[]; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 async function token(){ if(TOKEN) return TOKEN;
   const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
     body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
@@ -92,7 +92,16 @@ async function detail(id,name){ await token();
 async function load(){ await token();
   const p=new URLSearchParams(); if(F("qModel").value.trim()) p.set("model",F("qModel").value.trim()); if(F("qType").value.trim()) p.set("type",F("qType").value.trim());
   const r=await fetch("/api/maintpackages?"+p.toString(),{headers:H()}); const d=await r.json();
-  F("rows").innerHTML=(d.items||[]).map(o=>`<tr class="${o.flagActive==='1'?'':'off'}"><td><b>${esc(o.typeCode)}</b></td><td>${esc(o.typeName)}</td><td>${esc(o.modelCode)}</td><td>${o.times}</td><td>${o.works}</td><td>${o.supplies}</td><td>${o.flagActive==='1'?'Bật':'Tắt'}</td><td><button class="link" onclick="detail(${o.id},'${esc(o.typeCode)}')">Chi tiết</button><button class="link" onclick="editPkg(${o.id})">Sửa</button><button class="link" onclick="toggle(${o.id})">Đổi</button><button class="link danger" onclick="delPkg(${o.id},'${esc(o.typeCode)}')">Xóa</button></td></tr>`).join("")||'<tr><td colspan="8" class="muted">Chưa có gói.</td></tr>';
+  ITEMS=d.items||[];
+  F("rows").innerHTML=ITEMS.map((o,i)=>`<tr class="${o.flagActive==='1'?'':'off'}"><td><b>${esc(o.typeCode)}</b></td><td>${esc(o.typeName)}</td><td>${esc(o.modelCode)}</td><td>${o.times}</td><td>${o.works}</td><td>${o.supplies}</td><td>${o.flagActive==='1'?'Bật':'Tắt'}</td><td><button class="link" data-act="detail" data-idx="${i}">Chi tiết</button><button class="link" data-act="edit" data-idx="${i}">Sửa</button><button class="link" data-act="toggle" data-idx="${i}">Đổi</button><button class="link danger" data-act="del" data-idx="${i}">Xóa</button></td></tr>`).join("")||'<tr><td colspan="8" class="muted">Chưa có gói.</td></tr>';
 }
+F("rows").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-act]"); if(!b) return;
+  const o=ITEMS[Number(b.dataset.idx)]; if(!o) return;
+  if(b.dataset.act==="detail") detail(o.id, o.typeCode||"");
+  else if(b.dataset.act==="edit") editPkg(o.id);
+  else if(b.dataset.act==="toggle") toggle(o.id);
+  else if(b.dataset.act==="del") delPkg(o.id, o.typeCode||"");
+});
 </script>
 </body></html>

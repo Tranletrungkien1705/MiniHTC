@@ -1,53 +1,280 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MiniHTC — Đổi màu xe</title>
+<title>MiniHTC — Đổi màu xe (FrmChange_CarColor)</title>
 <style>
-  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--warn:#d97706;--ok:#16a34a}
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;line-height:1.5}
-  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--warn:#d97706;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h2{font-size:15px;margin:0 0 8px} .muted{opacity:.65;font-size:13px}
   .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
-  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.7;display:block;margin-bottom:2px}
   input,button,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
-  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 9px;font-size:12px}
-  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
-  th{opacity:.7;font-size:11px;text-transform:uppercase} #ctbl td,#ctbl th{padding:4px 6px}
-  #msg{font-size:13px}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.bad{color:var(--bad)} button.sm{padding:4px 9px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:10.5px;text-transform:uppercase}
+  .wrap{overflow-x:auto} #msg,#pmsg{font-size:13px;font-weight:500}
 </style></head>
 <body>
-<h1>Đổi màu xe <span class="muted">(port 1:1 FrmChange_CarColor — CarColorChange)</span></h1>
+<h1>Đổi màu xe <span class="muted">(port 1:1 FrmChange_CarColor.cs — Rpt_CarColorChangeHistory / Car_Car)</span></h1>
+<p class="muted">Chỉ xe đang hoạt động và <b>chưa map VIN</b> (<code>MAPPED_VIN_SEARCH=0</code>) được phép đổi màu; màu mới lọc theo <b>ModelCode + FlagActive='1'</b>. Lưu đồng thời cập nhật <code>Car_Car.ColorCode</code>, ghi đủ 11 cột <code>Rpt_CarColorChangeHistory</code> và cân đối lại dòng đơn hàng.</p>
+
 <div class="card">
-  <b>Đổi màu (batch)</b> <span class="muted">— nhập VIN + màu cũ + màu mới</span>
-  <div class="bar" style="margin:10px 0"><span style="flex:1"></span><button class="primary" onclick="save()">Lưu sửa màu</button><span id="msg"></span></div>
-  <table id="ctbl"><thead><tr><th>VIN/CarID *</th><th>Đại lý</th><th>Model</th><th>Spec</th><th>Màu cũ</th><th>Màu mới *</th><th></th></tr></thead><tbody id="ctb"></tbody></table>
-  <button class="sm" style="margin-top:6px" onclick="addRow()">+ Thêm xe</button>
+  <h2>1. Tìm &amp; chọn xe chưa map VIN (FrmSearchCar)</h2>
+  <div class="bar">
+    <div><label>CarID / VIN</label><input id="sCar" placeholder="Mã xe" style="width:140px"></div>
+    <div><label>Đại lý</label><input id="sDealer" placeholder="Mã đại lý" style="width:110px"></div>
+    <div><label>Model</label><input id="sModel" placeholder="Mã model" style="width:110px"></div>
+    <div><label>Số SO</label><input id="sSo" placeholder="Số đơn hàng" style="width:130px"></div>
+    <button id="btnSearchCar">Tìm xe hợp lệ</button>
+    <button id="btnAddSelected" class="primary">+ Thêm xe đã chọn vào lưới</button>
+    <span id="pmsg"></span>
+  </div>
+  <div class="wrap" style="margin-top:8px">
+    <table>
+      <thead><tr><th><input type="checkbox" id="chkAllPick"></th><th>CarID</th><th>Đại lý</th><th>Số SO</th><th>Model</th><th>Spec</th><th>Mô tả Spec</th><th>Mã màu</th><th>Tên màu (TV)</th></tr></thead>
+      <tbody id="pickRows"><tr><td colspan="9" class="muted">Nhấn "Tìm xe hợp lệ" để chọn xe chưa map VIN.</td></tr></tbody>
+    </table>
+  </div>
 </div>
-<div class="bar" style="margin:10px 0"><input id="q" placeholder="Lọc VIN" oninput="load()" style="width:150px"></div>
-<table><thead><tr><th>VIN</th><th>Đại lý</th><th>Model</th><th>Màu cũ → mới</th><th>Thời điểm</th></tr></thead>
-<tbody id="rows"><tr><td colspan="5" class="muted">Đang tải…</td></tr></tbody></table>
+
+<div class="card">
+  <div class="bar" style="justify-content:space-between;align-items:center">
+    <h2>2. Lưới xe đổi màu</h2>
+    <div class="bar">
+      <button id="btnAddManual" class="sm">+ Thêm dòng tay</button>
+      <button id="btnSave" class="primary">Lưu sửa màu</button>
+      <span id="msg"></span>
+    </div>
+  </div>
+  <div class="wrap" style="margin-top:8px">
+    <table>
+      <thead><tr><th>STT</th><th>CarID *</th><th>Đại lý</th><th>Số SO</th><th>Model</th><th>Spec</th><th>Mô tả Spec</th><th>Mã màu cũ</th><th>Tên màu cũ (TV)</th><th>Mã màu mới *</th><th>Tên màu mới (TV)</th><th></th></tr></thead>
+      <tbody id="draftRows"><tr><td colspan="12" class="muted">Chưa có xe trong lưới đổi màu.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>3. Lịch sử đổi màu xe (Rpt_CarColorChangeHistory)</h2>
+  <div class="bar" style="margin-bottom:8px">
+    <div><label>CarID</label><input id="hCar" placeholder="Lọc mã xe" style="width:130px"></div>
+    <div><label>Đại lý</label><input id="hDealer" placeholder="Lọc đại lý" style="width:100px"></div>
+    <div><label>Model</label><input id="hModel" placeholder="Lọc model" style="width:100px"></div>
+    <div><label>Số SO</label><input id="hSo" placeholder="Lọc SO" style="width:120px"></div>
+    <div><label>Từ ngày</label><input id="hFrom" type="date"></div>
+    <div><label>Đến ngày</label><input id="hTo" type="date"></div>
+    <button id="btnLoadHist">Tìm lịch sử</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>CarID</th><th>Đại lý</th><th>Số SO</th><th>Model</th><th>Tên Model</th><th>Spec</th><th>RootSpec</th><th>Mô tả Spec</th><th>Màu cũ → Màu mới</th><th>Người đổi</th><th>Thời điểm</th></tr></thead>
+      <tbody id="histRows"><tr><td colspan="11" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
 <script>
-let TOKEN=null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
-const day=d=>d? new Date(d).toLocaleString("vi-VN"):"";
-async function token(){ if(TOKEN) return TOKEN;
+let TOKEN=null; let COLORS=[]; let PICK_CARS=[]; let DRAFT=[];
+const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const dt=d=>d?new Date(d).toLocaleString("vi-VN"):"—";
+
+async function token(){
+  if(TOKEN) return TOKEN;
   const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
     body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
-  TOKEN=(await r.json()).access_token; return TOKEN; }
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
 function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
 function msg(t){ F("msg").textContent=t; }
-function addRow(){ const tr=document.createElement("tr");
-  tr.innerHTML=`<td><input class="vin" style="width:130px"></td><td><input class="dl" style="width:70px"></td><td><input class="md" style="width:65px"></td><td><input class="sp" style="width:55px"></td><td><input class="co" style="width:65px"></td><td><input class="cn" style="width:65px"></td><td><button class="sm" onclick="this.closest('tr').remove()">×</button></td>`;
-  F("ctb").appendChild(tr); }
+function pmsg(t){ F("pmsg").textContent=t; }
+
+async function loadColors(){
+  await token();
+  const r=await fetch("/api/ops/carcolor/colors",{headers:H()});
+  const d=await r.json();
+  COLORS=d.items||[];
+}
+
+function colorsForModel(modelCode){
+  if(!modelCode) return COLORS;
+  const list=COLORS.filter(c=>String(c.modelCode||"").toUpperCase()===String(modelCode).toUpperCase());
+  return list.length?list:COLORS;
+}
+
+function findColorNameTv(modelCode, colorCode){
+  if(!colorCode) return "";
+  const hit=COLORS.find(c=>String(c.colorCode||"").toUpperCase()===String(colorCode).toUpperCase()
+    && (!modelCode || String(c.modelCode||"").toUpperCase()===String(modelCode).toUpperCase()));
+  return hit?(hit.colorNameTv||""):"Unknown";
+}
+
+async function searchCars(){
+  await token(); pmsg("");
+  const qs=new URLSearchParams();
+  if(F("sCar").value.trim()) qs.set("carId",F("sCar").value.trim());
+  if(F("sDealer").value.trim()) qs.set("dealer",F("sDealer").value.trim());
+  if(F("sModel").value.trim()) qs.set("model",F("sModel").value.trim());
+  if(F("sSo").value.trim()) qs.set("soCode",F("sSo").value.trim());
+  const r=await fetch("/api/ops/carcolor/eligible-cars?"+qs.toString(),{headers:H()});
+  const d=await r.json();
+  PICK_CARS=d.items||[];
+  F("chkAllPick").checked=false;
+  F("pickRows").innerHTML=PICK_CARS.map((c,i)=>`<tr>
+    <td><input type="checkbox" class="pickChk" data-idx="${i}"></td>
+    <td><b>${esc(c.carId)}</b></td>
+    <td>${esc(c.dealerCode||"—")}</td>
+    <td>${esc(c.soCode||"—")}</td>
+    <td>${esc(c.modelCode||"—")}</td>
+    <td>${esc(c.specCode||"—")}</td>
+    <td>${esc(c.specDescription||"—")}</td>
+    <td>${esc(c.colorCode||"—")}</td>
+    <td>${esc(c.colorNameTv||"—")}</td>
+  </tr>`).join("")||'<tr><td colspan="9" class="muted">Không có xe chưa map VIN phù hợp.</td></tr>';
+}
+
+function addSelectedToDraft(){
+  const idxs=[...F("pickRows").querySelectorAll(".pickChk:checked")].map(x=>Number(x.dataset.idx));
+  if(!idxs.length){ pmsg("Chưa chọn xe nào."); return; }
+  const existing=new Set(DRAFT.map(x=>String(x.carId||"").toUpperCase()));
+  let dup=0, added=0;
+  for(const idx of idxs){
+    const c=PICK_CARS[idx]; if(!c) continue;
+    const key=String(c.carId||"").toUpperCase();
+    if(existing.has(key)){ dup++; continue; }
+    existing.add(key);
+    DRAFT.push({
+      carId:c.carId, dealerCode:c.dealerCode||"", soCode:c.soCode||"",
+      modelCode:c.modelCode||"", modelName:c.modelName||"", specCode:c.specCode||"",
+      rootSpec:c.rootSpec||c.specCode||"", specDescription:c.specDescription||"",
+      colorCodeOld:c.colorCode||"", colorNameTv:c.colorNameTv||"", colorCodeNew:"", colorNameNew:""
+    });
+    added++;
+  }
+  if(dup>0) pmsg(`Có ${dup} xe không được thêm vào do trùng mã xe (đã thêm ${added} xe).`);
+  else pmsg(`Đã thêm ${added} xe vào lưới.`);
+  renderDraft();
+}
+
+function addManualRow(){
+  DRAFT.push({carId:"",dealerCode:"",soCode:"",modelCode:"",modelName:"",specCode:"",rootSpec:"",specDescription:"",colorCodeOld:"",colorNameTv:"",colorCodeNew:"",colorNameNew:""});
+  renderDraft();
+}
+
+function renderDraft(){
+  if(!DRAFT.length){
+    F("draftRows").innerHTML='<tr><td colspan="12" class="muted">Chưa có xe trong lưới đổi màu.</td></tr>';
+    return;
+  }
+  F("draftRows").innerHTML=DRAFT.map((r,i)=>{
+    const opts=colorsForModel(r.modelCode);
+    const optHtml=['<option value="">-- Chọn màu mới --</option>'].concat(
+      opts.map(c=>`<option value="${esc(c.colorCode)}"${c.colorCode===r.colorCodeNew?" selected":""}>${esc(c.colorCode)} — ${esc(c.colorNameTv)}</option>`)
+    ).join("");
+    return `<tr data-idx="${i}">
+      <td>${i+1}</td>
+      <td><input class="d-car" data-field="carId" data-idx="${i}" value="${esc(r.carId)}" style="width:125px"></td>
+      <td><input data-field="dealerCode" data-idx="${i}" value="${esc(r.dealerCode)}" style="width:75px"></td>
+      <td><input data-field="soCode" data-idx="${i}" value="${esc(r.soCode)}" style="width:100px"></td>
+      <td><input data-field="modelCode" data-idx="${i}" value="${esc(r.modelCode)}" style="width:85px"></td>
+      <td><input data-field="specCode" data-idx="${i}" value="${esc(r.specCode)}" style="width:85px"></td>
+      <td>${esc(r.specDescription||"—")}</td>
+      <td><input data-field="colorCodeOld" data-idx="${i}" value="${esc(r.colorCodeOld)}" style="width:68px"></td>
+      <td>${esc(r.colorNameTv||"—")}</td>
+      <td><select data-field="colorCodeNew" data-idx="${i}" style="width:185px">${optHtml}</select></td>
+      <td class="cname-new">${esc(r.colorNameNew||"—")}</td>
+      <td><button class="sm bad" data-act="rm" data-idx="${i}">×</button></td>
+    </tr>`;
+  }).join("");
+}
+
 async function save(){
-  const rows=[...F("ctb").querySelectorAll("tr")].map(tr=>({carId:tr.querySelector(".vin").value,dealerCode:tr.querySelector(".dl").value,modelCode:tr.querySelector(".md").value,specCode:tr.querySelector(".sp").value,colorCodeOld:tr.querySelector(".co").value,colorCodeNew:tr.querySelector(".cn").value})).filter(r=>r.carId);
-  const r=await fetch("/api/carcolorchanges",{method:"POST",headers:H(),body:JSON.stringify(rows)});
+  if(!DRAFT.length){ msg("Lưới dữ liệu trống!"); return; }
+  for(const r of DRAFT){
+    if(!String(r.carId||"").trim()){ msg("Có dòng chưa nhập CarID!"); return; }
+    if(!String(r.colorCodeNew||"").trim()){ msg(`Xe ${r.carId} chưa nhập thông tin màu mới!`); return; }
+    if(String(r.colorCodeNew).trim().toUpperCase()===String(r.colorCodeOld||"").trim().toUpperCase()){
+      msg(`Xe ${r.carId} nhập thông tin màu mới trùng với màu cũ!`); return;
+    }
+  }
+  await token();
+  const payload={
+    flagDirect:"1",
+    rows:DRAFT.map(r=>({
+      carId:r.carId, dealerCode:r.dealerCode||null, soCode:r.soCode||null,
+      modelCode:r.modelCode||null, modelName:r.modelName||null,
+      specCode:r.specCode||null, rootSpec:r.rootSpec||null, specDescription:r.specDescription||null,
+      colorCodeOld:r.colorCodeOld||null, colorCodeNew:r.colorCodeNew
+    }))
+  };
+  const r=await fetch("/api/ops/carcolor/save",{method:"POST",headers:H(),body:JSON.stringify(payload)});
   const j=await r.json();
-  if(r.ok){ msg(`${j.message} (${j.changed} xe).`); F("ctb").innerHTML="";addRow(); load(); } else msg("Lỗi: "+(j.error||r.status));
+  if(r.ok){
+    msg(`${j.message||"Lưu sửa màu thành công!"} (${j.changed} xe)`);
+    DRAFT=[]; renderDraft(); await loadHistory(); await searchCars();
+  } else {
+    msg("Lỗi: "+(j.message||j.error||r.status));
+  }
 }
-async function load(){ await token();
-  const d=await (await fetch(`/api/carcolorchanges?car=${F("q").value}`,{headers:H()})).json();
-  F("rows").innerHTML=(d.items||[]).map(o=>
-    `<tr><td><b>${o.carId}</b></td><td>${o.dealerCode||""}</td><td>${o.modelCode||""}</td><td>${o.colorCodeOld||"—"} → <b>${o.colorCodeNew}</b></td><td>${day(o.changedAt)}</td></tr>`
-  ).join("")||'<tr><td colspan="5" class="muted">Chưa có lịch sử đổi màu.</td></tr>';
+
+async function loadHistory(){
+  await token();
+  const qs=new URLSearchParams();
+  if(F("hCar").value.trim()) qs.set("car",F("hCar").value.trim());
+  if(F("hDealer").value.trim()) qs.set("dealer",F("hDealer").value.trim());
+  if(F("hModel").value.trim()) qs.set("model",F("hModel").value.trim());
+  if(F("hSo").value.trim()) qs.set("soCode",F("hSo").value.trim());
+  if(F("hFrom").value) qs.set("from",F("hFrom").value);
+  if(F("hTo").value) qs.set("to",F("hTo").value);
+  const r=await fetch("/api/ops/carcolor/history?"+qs.toString(),{headers:H()});
+  const d=await r.json();
+  F("histRows").innerHTML=(d.items||[]).map(o=>`<tr>
+    <td><b>${esc(o.carId)}</b></td>
+    <td>${esc(o.dealerCode||"—")}</td>
+    <td>${esc(o.soCode||"—")}</td>
+    <td>${esc(o.modelCode||"—")}</td>
+    <td>${esc(o.modelName||"—")}</td>
+    <td>${esc(o.specCode||"—")}</td>
+    <td>${esc(o.rootSpec||"—")}</td>
+    <td>${esc(o.specDescription||"—")}</td>
+    <td>${esc(o.colorCodeOld||"—")} → <b>${esc(o.colorCodeNew)}</b></td>
+    <td>${esc(o.changeBy||"—")}</td>
+    <td>${dt(o.changedAt)}</td>
+  </tr>`).join("")||'<tr><td colspan="11" class="muted">Chưa có lịch sử đổi màu.</td></tr>';
 }
-addRow(); load();
+
+F("btnSearchCar").addEventListener("click",searchCars);
+F("btnAddSelected").addEventListener("click",addSelectedToDraft);
+F("btnAddManual").addEventListener("click",addManualRow);
+F("btnSave").addEventListener("click",save);
+F("btnLoadHist").addEventListener("click",loadHistory);
+F("chkAllPick").addEventListener("change",e=>{
+  F("pickRows").querySelectorAll(".pickChk").forEach(c=>{ c.checked=e.target.checked; });
+});
+F("draftRows").addEventListener("change",e=>{
+  const el=e.target; const idx=Number(el.dataset.idx); const field=el.dataset.field;
+  if(Number.isNaN(idx)||!field||!DRAFT[idx]) return;
+  DRAFT[idx][field]=el.value;
+  if(field==="colorCodeNew"){
+    DRAFT[idx].colorNameNew=findColorNameTv(DRAFT[idx].modelCode, el.value);
+    const td=el.closest("tr")?.querySelector(".cname-new");
+    if(td) td.textContent=DRAFT[idx].colorNameNew||"—";
+  }
+  if(field==="modelCode") renderDraft();
+});
+F("draftRows").addEventListener("input",e=>{
+  const el=e.target; const idx=Number(el.dataset.idx); const field=el.dataset.field;
+  if(Number.isNaN(idx)||!field||!DRAFT[idx]||el.tagName==="SELECT") return;
+  DRAFT[idx][field]=el.value;
+});
+F("draftRows").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-act='rm']"); if(!b) return;
+  const idx=Number(b.dataset.idx);
+  if(!Number.isNaN(idx)){ DRAFT.splice(idx,1); renderDraft(); }
+});
+
+(async()=>{ await loadColors(); await loadHistory(); })();
 </script>
 </body></html>

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tùy chọn cập nhật thanh toán (Frm_OptionUpdatePmt)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1220px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h2{font-size:15px;margin:0 0 8px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.7;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:10.5px;text-transform:uppercase} td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+  .opt-box{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+  .opt-btn{flex:1;min-width:260px;padding:12px 16px;border:1px solid var(--accent);border-radius:10px;text-align:left}
+  .opt-btn b{display:block;font-size:14px} .opt-btn span{font-size:12px;opacity:.75}
+  .wrap{overflow-x:auto} #msg,#wmsg{font-size:13px;font-weight:500}
+</style></head>
+<body>
+<h1>Tùy chọn cập nhật phiếu thanh toán <span class="muted">(port 1:1 Frm_OptionUpdatePmt.cs — Pmt_Payment)</span></h1>
+<p class="muted">Chọn 1 hoặc nhiều phiếu thanh toán rồi chọn một trong hai nhánh nguồn: <b>UpdateCTKT</b> (<code>BTN_MNG_PM_UPDATE_CTKT</code> → chỉ phiếu đã hoàn tất <code>F</code>) hoặc <b>UpdateInterestLoan</b> (<code>BTN_MNG_PM_UPDATE_INTEREST_LOAN</code> → chặn phiếu <code>Funds='Vốn Tự có'/'1'</code> theo <code>FrmMngPM.cs:2521</code>, không giới hạn trạng thái phiếu).</p>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số phiếu TT</label><input id="fNo" placeholder="PTT..." style="width:150px"></div>
+    <div><label>Đại lý</label><input id="fDealer" placeholder="Mã đại lý" style="width:110px"></div>
+    <div><label>Trạng thái</label>
+      <select id="fStatus">
+        <option value="">Tất cả</option>
+        <option value="P">Chờ duyệt (P)</option>
+        <option value="A">Đã duyệt (A)</option>
+        <option value="F">Hoàn tất (F)</option>
+        <option value="R">Từ chối (R)</option>
+        <option value="C">Hủy (C)</option>
+      </select>
+    </div>
+    <div><label>Nguồn tiền (Funds)</label><input id="fFunds" placeholder="VD: Vay / Vốn Tự có" style="width:150px"></div>
+    <button id="btnSearch" class="primary">Tìm kiếm</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Chọn tùy chọn cập nhật (Frm_OptionUpdatePmt)</h2>
+  <div class="opt-box">
+    <button id="btnOptCtkt" class="opt-btn" data-opt="UpdateCTKT">
+      <b>1. Cập nhật chứng từ kế toán (UpdateCTKT)</b>
+      <span>Mở lưới sửa Số CTKT mới cho các phiếu đã chọn — bắt buộc PaymentStatus = 'F'.</span>
+    </button>
+    <button id="btnOptInterest" class="opt-btn" data-opt="UpdateInterestLoan">
+      <b>2. Cập nhật lãi suất &amp; kỳ hạn vay (UpdateInterestLoan)</b>
+      <span>Mở lưới sửa Lãi suất (0–100%) &amp; Kỳ hạn (&gt;0) — từ chối phiếu nguồn tiền Vốn Tự có.</span>
+    </button>
+  </div>
+</div>
+
+<div class="wrap">
+  <table>
+    <thead><tr>
+      <th><input type="checkbox" id="chkAll" title="Chọn tất cả"></th>
+      <th>Số phiếu TT</th><th>Đại lý</th><th>Loại TT</th><th>Trạng thái</th><th>Nguồn tiền</th>
+      <th class="num">Tổng tiền</th><th>Số CTKT hiện tại</th><th class="num">Lãi suất %</th><th class="num">Kỳ hạn</th>
+    </tr></thead>
+    <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card" id="workPane" style="display:none">
+  <div class="bar" style="justify-content:space-between;align-items:center">
+    <h2 id="workTitle">Cập nhật theo lô</h2>
+    <div class="bar">
+      <button id="btnSaveWork" class="ok">Lưu cập nhật</button>
+      <button id="btnCloseWork">Đóng</button>
+    </div>
+  </div>
+  <div id="wmsg" style="margin:6px 0"></div>
+  <div class="wrap">
+    <table>
+      <thead id="workHead"></thead>
+      <tbody id="workRows"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN=null; let ITEMS=[]; let ACTIVE_OPT=""; let WORK_ITEMS=[];
+const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const money=n=>Math.round(Number(n)||0).toLocaleString("vi-VN");
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+function wmsg(t){ F("wmsg").textContent=t; }
+
+async function load(){
+  await token();
+  const qs=new URLSearchParams();
+  if(F("fNo").value.trim()) qs.set("paymentNo",F("fNo").value.trim());
+  if(F("fDealer").value.trim()) qs.set("dealer",F("fDealer").value.trim());
+  if(F("fStatus").value) qs.set("status",F("fStatus").value);
+  if(F("fFunds").value.trim()) qs.set("funds",F("fFunds").value.trim());
+  const r=await fetch("/api/ops/pmt-update/payments?"+qs.toString(),{headers:H()});
+  const d=await r.json();
+  ITEMS=d.items||[];
+  F("chkAll").checked=false;
+  F("rows").innerHTML=ITEMS.map((o,i)=>`<tr>
+    <td><input type="checkbox" class="pmtChk" data-idx="${i}"></td>
+    <td><b>${esc(o.paymentNo)}</b></td>
+    <td>${esc(o.dealerCode||"—")}</td>
+    <td>${esc(o.paymentType_TTCORTTBL||o.paymentType||"—")}</td>
+    <td><span class="pill">${esc(o.paymentStatus||"—")}</span></td>
+    <td>${esc(o.funds||"—")}</td>
+    <td class="num">${money(o.totalAmount)}</td>
+    <td>${esc(o.accountingRecordNo||"—")}</td>
+    <td class="num">${o.interestRate==null?"—":o.interestRate}</td>
+    <td class="num">${o.loanPeriod==null?"—":o.loanPeriod}</td>
+  </tr>`).join("")||'<tr><td colspan="10" class="muted">Không có phiếu thanh toán nào.</td></tr>';
+}
+
+async function openOption(opt){
+  const selected=[...F("rows").querySelectorAll(".pmtChk:checked")].map(c=>ITEMS[Number(c.dataset.idx)]).filter(Boolean);
+  if(!selected.length){ msg("Chưa có thanh toán nào được chọn!"); return; }
+  await token(); msg(""); wmsg("");
+  const r=await fetch("/api/ops/pmt-update/validate-option",{
+    method:"POST",headers:H(),
+    body:JSON.stringify({optionSelect:opt, paymentNos:selected.map(x=>x.paymentNo)})
+  });
+  const d=await r.json();
+  if(!r.ok){ msg("Không hợp lệ: "+(d.message||d.error||r.status)); return; }
+
+  ACTIVE_OPT=opt;
+  WORK_ITEMS=d.items||[];
+  F("workPane").style.display="block";
+  if(opt==="UpdateCTKT"){
+    F("workTitle").textContent="Cập nhật chứng từ kế toán (FrmUpdateChungTuKT — UpdateCTKT)";
+    F("workHead").innerHTML="<tr><th>Số phiếu TT</th><th>Đại lý</th><th>Trạng thái</th><th>Số CTKT cũ</th><th>Số CTKT mới *</th></tr>";
+    F("workRows").innerHTML=WORK_ITEMS.map((o,i)=>`<tr data-idx="${i}">
+      <td><b>${esc(o.paymentNo)}</b></td>
+      <td>${esc(o.dealerCode||"—")}</td>
+      <td>${esc(o.paymentStatus)}</td>
+      <td>${esc(o.accountingRecordNo||"—")}</td>
+      <td><input class="w-ctkt" data-idx="${i}" value="${esc(o.accountingRecordNo||"")}" placeholder="Nhập số CTKT mới" style="width:220px"></td>
+    </tr>`).join("");
+  } else {
+    F("workTitle").textContent="Cập nhật lãi suất & kỳ hạn vay (FrmUpdate_Pmt_Payment — UpdateInterestLoan)";
+    F("workHead").innerHTML="<tr><th>Số phiếu TT</th><th>Đại lý</th><th>Nguồn tiền</th><th>Trạng thái</th><th>Lãi suất (%) [0–100] *</th><th>Kỳ hạn vay (tháng) [&gt;0] *</th></tr>";
+    F("workRows").innerHTML=WORK_ITEMS.map((o,i)=>`<tr data-idx="${i}">
+      <td><b>${esc(o.paymentNo)}</b></td>
+      <td>${esc(o.dealerCode||"—")}</td>
+      <td>${esc(o.funds||"—")}</td>
+      <td>${esc(o.paymentStatus)}</td>
+      <td><input type="number" step="0.01" class="w-rate" data-idx="${i}" value="${o.interestRate??""}" style="width:140px"></td>
+      <td><input type="number" step="1" class="w-period" data-idx="${i}" value="${o.loanPeriod??""}" style="width:140px"></td>
+    </tr>`).join("");
+  }
+  F("workPane").scrollIntoView({behavior:"smooth"});
+}
+
+async function saveWork(){
+  if(!ACTIVE_OPT || !WORK_ITEMS.length) return;
+  await token(); wmsg("");
+  if(ACTIVE_OPT==="UpdateCTKT"){
+    const rows=WORK_ITEMS.map((o,i)=>({
+      paymentNo:o.paymentNo,
+      newAccountingRecordNo:F("workRows").querySelector(`.w-ctkt[data-idx="${i}"]`)?.value.trim()||""
+    }));
+    const r=await fetch("/api/ops/pmt-update/ctkt-batch",{method:"POST",headers:H(),body:JSON.stringify({rows})});
+    const d=await r.json();
+    if(r.ok){ wmsg(`Đã cập nhật chứng từ kế toán cho ${d.updated} phiếu.`); await load(); }
+    else wmsg("Lỗi: "+(d.message||d.error||r.status));
+  } else {
+    const rows=WORK_ITEMS.map((o,i)=>{
+      const rv=F("workRows").querySelector(`.w-rate[data-idx="${i}"]`)?.value;
+      const pv=F("workRows").querySelector(`.w-period[data-idx="${i}"]`)?.value;
+      return {
+        paymentNo:o.paymentNo,
+        interestRate:rv===""||rv==null?null:Number(rv),
+        loanPeriod:pv===""||pv==null?null:Number(pv)
+      };
+    });
+    const r=await fetch("/api/ops/pmt-update/interest-loan-batch",{method:"POST",headers:H(),body:JSON.stringify({rows})});
+    const d=await r.json();
+    if(r.ok){ wmsg(`Đã cập nhật lãi suất & kỳ hạn vay cho ${d.updated} phiếu.`); await load(); }
+    else wmsg("Lỗi: "+(d.message||d.error||r.status));
+  }
+}
+
+F("btnSearch").addEventListener("click",load);
+F("fStatus").addEventListener("change",load);
+F("btnOptCtkt").addEventListener("click",()=>openOption("UpdateCTKT"));
+F("btnOptInterest").addEventListener("click",()=>openOption("UpdateInterestLoan"));
+F("btnSaveWork").addEventListener("click",saveWork);
+F("btnCloseWork").addEventListener("click",()=>{ F("workPane").style.display="none"; ACTIVE_OPT=""; WORK_ITEMS=[]; });
+F("chkAll").addEventListener("change",e=>{
+  F("rows").querySelectorAll(".pmtChk").forEach(c=>{ c.checked=e.target.checked; });
+});
+load();
+</script>
+</body></html>

@@ -25380,7 +25380,7 @@ app.MapGet("/api/emailtemplates", async (AppDbContext db, ITenantContext t, stri
 {
     var query = db.EmailTemplates.Where(x => x.OrgId == t.OrgId);
     // #438 phạm vi đại lý — nguồn LUÔN truyền, cả lúc nạp lẫn lúc tìm.
-    if (!string.IsNullOrWhiteSpace(dealer)) query = query.Where(x => x.DealerCode == dealer!.Trim());
+    if (!string.IsNullOrWhiteSpace(dealer)) query = query.Where(x => x.DealerCode == dealer!.Trim().ToUpperInvariant());
     if (!string.IsNullOrWhiteSpace(q)) query = query.Where(x => x.TempTypeEmail.Contains(q!.ToUpper()) || (x.TempSubject != null && x.TempSubject.Contains(q!)) || (x.TempName != null && x.TempName.Contains(q!)));
     // #438 sáu bộ lọc riêng của nguồn (bản port cũ gộp hết vào `q`).
     if (!string.IsNullOrWhiteSpace(tempType)) query = query.Where(x => x.TempTypeEmail == tempType!.Trim().ToUpperInvariant());
@@ -48942,8 +48942,14 @@ app.MapPost("/api/womappings", async (WOMappingDto dto, AppDbContext db, ITenant
     if (string.IsNullOrWhiteSpace(dto.WorkOrderNoTemp)) return Results.BadRequest(new { error = "Chưa nhập WorkOrder tạm cho xe này." });
     var w = await db.WOMappings.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.CarId == cid);
     if (w is null) { w = new WOMapping { OrgId = t.OrgId, CarId = cid }; db.WOMappings.Add(w); }
-    w.ColorCode = dto.ColorCode; w.ColorNameVN = dto.ColorNameVN; w.ColorNameEL = dto.ColorNameEL; w.Description = dto.Description; w.SoCode = dto.SoCode;
-    w.SpecCode = dto.SpecCode; w.DealerCode = dto.DealerCode; w.DealerName = dto.DealerName;
+    if (dto.ColorCode is not null) w.ColorCode = dto.ColorCode;
+    if (dto.ColorNameVN is not null) w.ColorNameVN = dto.ColorNameVN;
+    if (dto.ColorNameEL is not null) w.ColorNameEL = dto.ColorNameEL;
+    if (dto.Description is not null) w.Description = dto.Description;
+    if (dto.SoCode is not null) w.SoCode = dto.SoCode;
+    if (dto.SpecCode is not null) w.SpecCode = dto.SpecCode;
+    if (dto.DealerCode is not null) w.DealerCode = dto.DealerCode;
+    if (dto.DealerName is not null) w.DealerName = dto.DealerName;
     w.WorkOrderNoTemp = dto.WorkOrderNoTemp!.Trim(); w.UpdatedAt = DateTime.Now;
     await db.SaveChangesAsync();
     return Results.Ok(new { w.Id, w.CarId, w.ColorNameEL, w.WorkOrderNoTemp, w.SpecCode, w.DealerCode, w.DealerName });
@@ -127384,6 +127390,7 @@ app.MapGet("/api/reports/dms40-estimate-delivery-plan", async (
     });
 }).RequireAuthorization();
 
+app.MapOperationsEndpoints();
 app.Run();
 
 record AreaDto(string AreaCode, string AreaName, string? AreaRootCode, string? Status, string? AreaBUPattern = null, DateTime? CreatedDate = null, string? CreatedBy = null);
