@@ -969,18 +969,21 @@ public static class ServiceModuleWave6Endpoints
         // =========================================================================
         // MÀN 9, 10, 11: FrmChartWarrantyArea / FrmChartWarrantyModel / FrmChartWarrantyMonth
         // =========================================================================
-        g.MapGet("/chart-warranty/area", async (AppDbContext db, ITenantContext t, string? month) =>
+        g.MapGet("/chart-warranty/area", async (AppDbContext db, ITenantContext t, string? month, bool? queryFullHistory) =>
         {
+            var errCode = queryFullHistory == true
+                ? "ErrCarSv_WH.Rpt_DMSSer_Chart_ThongKeBaoHanh_WH"
+                : "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate";
             if (!TryParseMonthRange(month, out var dFrom, out var dTo))
             {
                 return Results.BadRequest(new
                 {
-                    errorCode = "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate",
+                    errorCode = errCode,
                     message = "Tháng báo cáo bắt buộc nhập đúng định dạng yyyy-MM!"
                 });
             }
 
-            var raw = await BuildWarrantyChartBaseAsync(db, t.OrgId, dFrom, dTo);
+            var raw = await BuildWarrantyChartBaseAsync(db, t.OrgId, dFrom, dTo, queryFullHistory);
             var items = raw
                 .Where(x => !string.IsNullOrWhiteSpace(x.Orginal) && !string.Equals(x.Orginal, "Unknown", StringComparison.OrdinalIgnoreCase))
                 .GroupBy(x => x.Orginal!, StringComparer.OrdinalIgnoreCase)
@@ -995,6 +998,7 @@ public static class ServiceModuleWave6Endpoints
             return Results.Ok(new
             {
                 month = dFrom.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                queryFullHistory = queryFullHistory == true,
                 total = items.Count,
                 sumPart = items.Sum(x => x.TotalAmountPart),
                 sumService = items.Sum(x => x.TotalAmountService),
@@ -1003,17 +1007,20 @@ public static class ServiceModuleWave6Endpoints
             });
         });
 
-        g.MapGet("/chart-warranty/area/export", async (AppDbContext db, ITenantContext t, string? month) =>
+        g.MapGet("/chart-warranty/area/export", async (AppDbContext db, ITenantContext t, string? month, bool? queryFullHistory) =>
         {
+            var errCode = queryFullHistory == true
+                ? "ErrCarSv_WH.Rpt_DMSSer_Chart_ThongKeBaoHanh_WH"
+                : "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate";
             if (!TryParseMonthRange(month, out var dFrom, out var dTo))
             {
                 return Results.BadRequest(new
                 {
-                    errorCode = "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate",
+                    errorCode = errCode,
                     message = "Tháng báo cáo bắt buộc nhập đúng định dạng yyyy-MM!"
                 });
             }
-            var raw = await BuildWarrantyChartBaseAsync(db, t.OrgId, dFrom, dTo);
+            var raw = await BuildWarrantyChartBaseAsync(db, t.OrgId, dFrom, dTo, queryFullHistory);
             var items = raw
                 .Where(x => !string.IsNullOrWhiteSpace(x.Orginal) && !string.Equals(x.Orginal, "Unknown", StringComparison.OrdinalIgnoreCase))
                 .GroupBy(x => x.Orginal!, StringComparer.OrdinalIgnoreCase)
@@ -1028,18 +1035,21 @@ public static class ServiceModuleWave6Endpoints
             return BuildChartCsv(items, "Nguon goc", "Bao_cao_Thong_ke_theo_khu_vuc.csv");
         });
 
-        g.MapGet("/chart-warranty/model", async (AppDbContext db, ITenantContext t, string? month) =>
+        g.MapGet("/chart-warranty/model", async (AppDbContext db, ITenantContext t, string? month, bool? queryFullHistory) =>
         {
+            var errCode = queryFullHistory == true
+                ? "ErrCarSv_WH.Rpt_DMSSer_Chart_ThongKeBaoHanh_WH"
+                : "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate";
             if (!TryParseMonthRange(month, out var dFrom, out var dTo))
             {
                 return Results.BadRequest(new
                 {
-                    errorCode = "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate",
+                    errorCode = errCode,
                     message = "Tháng báo cáo bắt buộc nhập đúng định dạng yyyy-MM!"
                 });
             }
 
-            var raw = await BuildWarrantyChartBaseAsync(db, t.OrgId, dFrom, dTo);
+            var raw = await BuildWarrantyChartBaseAsync(db, t.OrgId, dFrom, dTo, queryFullHistory);
             var items = raw
                 .Where(x => !string.IsNullOrWhiteSpace(x.ModelCarSv))
                 .GroupBy(x => x.ModelCarSv!, StringComparer.OrdinalIgnoreCase)
@@ -1054,6 +1064,7 @@ public static class ServiceModuleWave6Endpoints
             return Results.Ok(new
             {
                 month = dFrom.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                queryFullHistory = queryFullHistory == true,
                 total = items.Count,
                 sumPart = items.Sum(x => x.TotalAmountPart),
                 sumService = items.Sum(x => x.TotalAmountService),
@@ -1062,17 +1073,20 @@ public static class ServiceModuleWave6Endpoints
             });
         });
 
-        g.MapGet("/chart-warranty/model/export", async (AppDbContext db, ITenantContext t, string? month) =>
+        g.MapGet("/chart-warranty/model/export", async (AppDbContext db, ITenantContext t, string? month, bool? queryFullHistory) =>
         {
+            var errCode = queryFullHistory == true
+                ? "ErrCarSv_WH.Rpt_DMSSer_Chart_ThongKeBaoHanh_WH"
+                : "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate";
             if (!TryParseMonthRange(month, out var dFrom, out var dTo))
             {
                 return Results.BadRequest(new
                 {
-                    errorCode = "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate",
+                    errorCode = errCode,
                     message = "Tháng báo cáo bắt buộc nhập đúng định dạng yyyy-MM!"
                 });
             }
-            var raw = await BuildWarrantyChartBaseAsync(db, t.OrgId, dFrom, dTo);
+            var raw = await BuildWarrantyChartBaseAsync(db, t.OrgId, dFrom, dTo, queryFullHistory);
             var items = raw
                 .Where(x => !string.IsNullOrWhiteSpace(x.ModelCarSv))
                 .GroupBy(x => x.ModelCarSv!, StringComparer.OrdinalIgnoreCase)
@@ -1087,13 +1101,16 @@ public static class ServiceModuleWave6Endpoints
             return BuildChartCsv(items, "Model", "Bao_cao_Thong_ke_theo_model.csv");
         });
 
-        g.MapGet("/chart-warranty/month", async (AppDbContext db, ITenantContext t, string? fromMonth, string? toMonth) =>
+        g.MapGet("/chart-warranty/month", async (AppDbContext db, ITenantContext t, string? fromMonth, string? toMonth, bool? queryFullHistory) =>
         {
+            var errCode = queryFullHistory == true
+                ? "ErrCarSv_WH.Rpt_DMSSer_Chart_ThongKeBaoHanh_WH"
+                : "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate";
             if (!TryParseMonthRange(fromMonth, out var mFrom, out _) || !TryParseMonthRange(toMonth, out var mToStart, out var mToEnd))
             {
                 return Results.BadRequest(new
                 {
-                    errorCode = "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate",
+                    errorCode = errCode,
                     message = "Từ tháng và Đến tháng bắt buộc nhập đúng định dạng yyyy-MM!"
                 });
             }
@@ -1101,7 +1118,7 @@ public static class ServiceModuleWave6Endpoints
             {
                 return Results.BadRequest(new
                 {
-                    errorCode = "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate",
+                    errorCode = errCode,
                     message = "Từ tháng không được lớn hơn Đến tháng!"
                 });
             }
@@ -1109,12 +1126,12 @@ public static class ServiceModuleWave6Endpoints
             {
                 return Results.BadRequest(new
                 {
-                    errorCode = "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate",
+                    errorCode = errCode,
                     message = "Không xem báo cáo quá 12 tháng!"
                 });
             }
 
-            var raw = await BuildWarrantyChartBaseAsync(db, t.OrgId, mFrom, mToEnd);
+            var raw = await BuildWarrantyChartBaseAsync(db, t.OrgId, mFrom, mToEnd, queryFullHistory);
             var items = raw
                 .GroupBy(x => x.CreatedMonth)
                 .OrderBy(gg => gg.Key)
@@ -1129,6 +1146,7 @@ public static class ServiceModuleWave6Endpoints
             {
                 fromMonth = mFrom.ToString("yyyy-MM", CultureInfo.InvariantCulture),
                 toMonth = mToStart.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                queryFullHistory = queryFullHistory == true,
                 total = items.Count,
                 sumPart = items.Sum(x => x.TotalAmountPart),
                 sumService = items.Sum(x => x.TotalAmountService),
@@ -1137,19 +1155,22 @@ public static class ServiceModuleWave6Endpoints
             });
         });
 
-        g.MapGet("/chart-warranty/month/export", async (AppDbContext db, ITenantContext t, string? fromMonth, string? toMonth) =>
+        g.MapGet("/chart-warranty/month/export", async (AppDbContext db, ITenantContext t, string? fromMonth, string? toMonth, bool? queryFullHistory) =>
         {
+            var errCode = queryFullHistory == true
+                ? "ErrCarSv_WH.Rpt_DMSSer_Chart_ThongKeBaoHanh_WH"
+                : "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate";
             if (!TryParseMonthRange(fromMonth, out var mFrom, out _) || !TryParseMonthRange(toMonth, out var mToStart, out var mToEnd)
                 || mToStart < mFrom || (mToEnd - mFrom).TotalDays > 367)
             {
                 return Results.BadRequest(new
                 {
-                    errorCode = "ErrCarSv.Rpt_DMSSer_Chart_ThongKeBaoHanh_InputReportDate",
+                    errorCode = errCode,
                     message = "Khoảng tháng không hợp lệ hoặc vượt quá 12 tháng!"
                 });
             }
 
-            var raw = await BuildWarrantyChartBaseAsync(db, t.OrgId, mFrom, mToEnd);
+            var raw = await BuildWarrantyChartBaseAsync(db, t.OrgId, mFrom, mToEnd, queryFullHistory);
             var items = raw
                 .GroupBy(x => x.CreatedMonth)
                 .OrderBy(gg => gg.Key)
@@ -1585,7 +1606,7 @@ public static class ServiceModuleWave6Endpoints
     private static async Task<List<SharePartHtcRow>> BuildSharePartsHtcAsync(
         AppDbContext db, Guid orgId, string? partCode, string? partName, string? dealerCode)
     {
-        var q = db.ShareParts.Where(s => s.OrgId == orgId);
+        var q = db.ShareParts.Where(s => s.OrgId == orgId && s.QuantityShare > 0m);
 
         if (!string.IsNullOrWhiteSpace(partCode))
         {
@@ -1667,6 +1688,11 @@ public static class ServiceModuleWave6Endpoints
                 || (p.EngName != null && EF.Functions.Like(p.EngName, pat, "\\")));
         }
 
+        if (dlF.Length > 0)
+        {
+            q = q.Where(p => p.DealerCode != null && p.DealerCode.ToUpper() == dlF.ToUpper());
+        }
+
         var parts = await q.OrderByDescending(p => p.Id).ToListAsync();
         var balances = await db.SerInvStockBalances
             .Where(sb => sb.OrgId == orgId && sb.InStockQuantity > 0m)
@@ -1681,8 +1707,17 @@ public static class ServiceModuleWave6Endpoints
             .Where(pp => pp.OrgId == orgId && pp.EffectiveDate <= now && (pp.IsActive == null || pp.IsActive == "1") && pp.Status == "1")
             .OrderByDescending(pp => pp.EffectiveDate).ThenByDescending(pp => pp.Id)
             .ToListAsync();
-        var priceMap = prices.GroupBy(pp => pp.PartCode, StringComparer.OrdinalIgnoreCase)
+        var globalPriceMap = prices.GroupBy(pp => pp.PartCode, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(gg => gg.Key, gg => gg.First().Price, StringComparer.OrdinalIgnoreCase);
+        var priceMap = new Dictionary<(string DealerCode, string PartCode), decimal>();
+        foreach (var p in parts)
+        {
+            var pk = ((p.DealerCode ?? "").Trim().ToUpperInvariant(), p.PartCode.Trim().ToUpperInvariant());
+            if (!priceMap.ContainsKey(pk))
+            {
+                priceMap[pk] = globalPriceMap.TryGetValue(p.PartCode, out var ep) ? ep : p.Price;
+            }
+        }
 
         var groupMap = (await db.PartGroups.Where(g => g.OrgId == orgId).ToListAsync())
             .GroupBy(g => g.GroupCode, StringComparer.OrdinalIgnoreCase)
@@ -1695,11 +1730,13 @@ public static class ServiceModuleWave6Endpoints
         foreach (var p in parts)
         {
             var pKey = p.PartID ?? p.Id.ToString(CultureInfo.InvariantCulture);
+            var pDealer = (p.DealerCode ?? "").Trim();
             var matchedBals = balances.Where(sb =>
-                string.Equals(sb.PartID, pKey, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sb.PartID, p.PartCode, StringComparison.OrdinalIgnoreCase)).ToList();
+                string.Equals((sb.DealerCode ?? "").Trim(), pDealer, StringComparison.OrdinalIgnoreCase)
+                && (string.Equals(sb.PartID, pKey, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(sb.PartID, p.PartCode, StringComparison.OrdinalIgnoreCase))).ToList();
 
-            var effPrice = priceMap.TryGetValue(p.PartCode, out var ep) ? ep : p.Price;
+            var effPrice = priceMap.TryGetValue((pDealer.ToUpperInvariant(), p.PartCode.Trim().ToUpperInvariant()), out var ep) ? ep : p.Price;
             var grpName = !string.IsNullOrWhiteSpace(p.PartGroupCode) && groupMap.TryGetValue(p.PartGroupCode, out var gn) ? gn : (p.PartGroupCode ?? "");
             var typName = p.PartTypeID.HasValue && typeMap.TryGetValue(p.PartTypeID.Value, out var tn) ? tn : "";
 
@@ -1843,7 +1880,7 @@ public static class ServiceModuleWave6Endpoints
 
         var instances = await db.PartInstances
             .Where(pi => pi.OrgId == orgId && pi.Status != "4" && pi.Status != "5"
-                && (pi.DealerCode == null || pi.DealerCode == "" || pi.DealerCode.ToUpper() == dl))
+                && pi.DealerCode != null && pi.DealerCode.ToUpper() == dl)
             .ToListAsync();
 
         var siLines = await db.PartStockInLines.Where(l => l.OrgId == orgId).ToListAsync();
@@ -1865,7 +1902,7 @@ public static class ServiceModuleWave6Endpoints
 
         // Bổ sung tồn từ SerInvStockBalances nếu chưa có PartInstance
         var balances = await db.SerInvStockBalances
-            .Where(sb => sb.OrgId == orgId && (sb.DealerCode == null || sb.DealerCode == "" || sb.DealerCode.ToUpper() == dl))
+            .Where(sb => sb.OrgId == orgId && sb.DealerCode != null && sb.DealerCode.ToUpper() == dl)
             .ToListAsync();
         foreach (var sb in balances)
         {
@@ -1905,7 +1942,10 @@ public static class ServiceModuleWave6Endpoints
                 && string.Equals(pi.LocationID ?? "", loc, StringComparison.OrdinalIgnoreCase)).ToList();
 
             var inBefore = groupInst.Where(pi => pi.DateIn.HasValue && pi.DateIn.Value < fromDate).ToList();
-            var outBefore = groupInst.Where(pi => pi.DateOut.HasValue && pi.DateOut.Value < fromDate).ToList();
+            var outBefore = groupInst.Where(pi =>
+                (pi.Status == "2" || string.Equals(pi.Status, "OUTSTOCK", StringComparison.OrdinalIgnoreCase))
+                && pi.DateOut.HasValue && pi.DateOut.Value < fromDate
+                && (!pi.StockOutId.HasValue || !soHeaders.TryGetValue(pi.StockOutId.Value, out var soh) || (soh.Status != "4" && soh.Status != "5"))).ToList();
             var sld = inBefore.Sum(x => x.Quantity) - outBefore.Sum(x => x.Quantity);
             var tgd = inBefore.Sum(CalcInVal) - outBefore.Sum(CalcInVal);
 
@@ -2027,11 +2067,26 @@ public static class ServiceModuleWave6Endpoints
     );
 
     private static async Task<List<ChartWarrantyBaseItem>> BuildWarrantyChartBaseAsync(
-        AppDbContext db, Guid orgId, DateTime fromDate, DateTime toDate)
+        AppDbContext db, Guid orgId, DateTime fromDate, DateTime toDate, bool? queryFullHistory = null)
     {
-        var claims = await db.ServiceWarrantyClaims
-            .Where(c => c.OrgId == orgId && c.CreatedAt >= fromDate && c.CreatedAt <= toDate)
-            .ToListAsync();
+        var htcDealerCodes = (await db.Dealers
+            .Where(d => d.OrgId == orgId && d.FlagDealerHTC == "1")
+            .Select(d => d.DealerCode)
+            .ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var effectiveFrom = fromDate;
+        if (queryFullHistory == false)
+        {
+            var cutoff = DateTime.Today.AddYears(-1);
+            if (cutoff > effectiveFrom) effectiveFrom = cutoff;
+        }
+
+        var claims = (await db.ServiceWarrantyClaims
+            .Where(c => c.OrgId == orgId && c.CreatedAt >= effectiveFrom && c.CreatedAt <= toDate && c.DealerCode != null)
+            .ToListAsync())
+            .Where(c => htcDealerCodes.Contains(c.DealerCode!))
+            .ToList();
 
         if (claims.Count == 0) return new List<ChartWarrantyBaseItem>();
 

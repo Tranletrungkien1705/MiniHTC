@@ -735,11 +735,15 @@ public static class ServiceModuleWave6FinalEndpoints
         // RPTVIEW_TOTAL_STOCKINOUTBALANCE — dùng lại logic nhập xuất tồn qua PartInstance + SerInvStockBalance
         var instQuery = db.PartInstances.Where(pi => pi.OrgId == orgId && pi.Status != "4" && pi.Status != "5");
         if (dlF.Length > 0)
-            instQuery = instQuery.Where(pi => pi.DealerCode == null || pi.DealerCode == "" || pi.DealerCode.ToUpper() == dlF.ToUpper());
+            instQuery = instQuery.Where(pi => pi.DealerCode != null && pi.DealerCode.ToUpper() == dlF.ToUpper());
         var instances = await instQuery.ToListAsync();
         var balances = await db.SerInvStockBalances
-            .Where(sb => sb.OrgId == orgId && (dlF.Length == 0 || sb.DealerCode == null || sb.DealerCode == "" || sb.DealerCode.ToUpper() == dlF.ToUpper()))
+            .Where(sb => sb.OrgId == orgId && (dlF.Length == 0 || (sb.DealerCode != null && sb.DealerCode.ToUpper() == dlF.ToUpper())))
             .ToListAsync();
+        var soCancelledIds = (await db.PartStockOuts
+            .Where(so => so.OrgId == orgId && (so.Status == "4" || so.Status == "5"))
+            .Select(so => so.Id)
+            .ToListAsync()).ToHashSet();
 
         var partKeys = instances.Select(pi => pi.PartCode.ToUpperInvariant()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var sb in balances)
@@ -753,22 +757,31 @@ public static class ServiceModuleWave6FinalEndpoints
         {
             partByCode.TryGetValue(pc, out var mp);
             var list = instances.Where(pi => string.Equals(pi.PartCode, pc, StringComparison.OrdinalIgnoreCase)).ToList();
-            decimal sld, tgd, sln = 0m, tgn = 0m, slx = 0m, tgx = 0m;
+            decimal sld, tgd, sln = 0m, tgn = 0m, slx = 0m, tgx = 0m, tgson = 0m;
             if (list.Count > 0)
             {
+                decimal CalcInCost(PartInstance x) =>
+                    (x.SIPrice ?? mp?.Cost ?? 0m) * x.Quantity * (1m + (x.SIVAT ?? 0m) * 0.01m);
+
                 var inBef = list.Where(pi => pi.DateIn.HasValue && pi.DateIn.Value < fromDate).ToList();
-                var outBef = list.Where(pi => pi.DateOut.HasValue && pi.DateOut.Value < fromDate).ToList();
+                var outBef = list.Where(pi =>
+                    (pi.Status == "2" || string.Equals(pi.Status, "OUTSTOCK", StringComparison.OrdinalIgnoreCase))
+                    && pi.DateOut.HasValue && pi.DateOut.Value < fromDate
+                    && (!pi.StockOutId.HasValue || !soCancelledIds.Contains(pi.StockOutId.Value))).ToList();
                 sld = inBef.Sum(x => x.Quantity) - outBef.Sum(x => x.Quantity);
-                tgd = inBef.Sum(x => (x.SIPrice ?? mp?.Cost ?? 0m) * x.Quantity) - outBef.Sum(x => (x.SIPrice ?? mp?.Cost ?? 0m) * x.Quantity);
+                tgd = inBef.Sum(CalcInCost) - outBef.Sum(CalcInCost);
 
                 var inPer = list.Where(pi => pi.DateIn.HasValue && pi.DateIn.Value >= fromDate && pi.DateIn.Value <= endBound).ToList();
                 sln = inPer.Sum(x => x.Quantity);
-                tgn = inPer.Sum(x => (x.SIPrice ?? mp?.Cost ?? 0m) * x.Quantity);
+                tgn = inPer.Sum(CalcInCost);
 
-                var outPer = list.Where(pi => (pi.Status == "2" || string.Equals(pi.Status, "OUTSTOCK", StringComparison.OrdinalIgnoreCase))
-                    && pi.DateOut.HasValue && pi.DateOut.Value >= fromDate && pi.DateOut.Value <= endBound).ToList();
+                var outPer = list.Where(pi =>
+                    (pi.Status == "2" || string.Equals(pi.Status, "OUTSTOCK", StringComparison.OrdinalIgnoreCase))
+                    && pi.DateOut.HasValue && pi.DateOut.Value >= fromDate && pi.DateOut.Value <= endBound
+                    && (!pi.StockOutId.HasValue || !soCancelledIds.Contains(pi.StockOutId.Value))).ToList();
                 slx = outPer.Sum(x => x.Quantity);
                 tgx = outPer.Sum(x => (x.SOPrice ?? mp?.Price ?? 0m) * x.Quantity);
+                tgson = outPer.Sum(CalcInCost);
             }
             else
             {
@@ -777,7 +790,7 @@ public static class ServiceModuleWave6FinalEndpoints
                 tgd = sld * (mp?.Cost ?? 0m);
             }
             var slc = sld + sln - slx;
-            var tgc = tgd + tgn - tgx;
+            var tgc = tgd + tgn - tgson;
             balRows.Add(new Dictionary<string, object?>
             {
                 ["partCode"] = pc,
@@ -1235,12 +1248,34 @@ public static class ServiceModuleWave6FinalEndpoints
             e.UpdatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
         )).ToList();
 
+        var provinceName = "";
+        if (!string.IsNullOrWhiteSpace(cus?.ProvinceCode))
+        {
+            var provCode = cus.ProvinceCode.Trim().ToUpperInvariant();
+            provinceName = (await db.MstProvinces
+                .Where(p => p.OrgId == orgId && p.ProvinceCode.ToUpper() == provCode)
+                .Select(p => p.ProvinceName)
+                .FirstOrDefaultAsync()) ?? cus.ProvinceCode;
+        }
+        var districtName = "";
+        if (!string.IsNullOrWhiteSpace(cus?.DistrictCode))
+        {
+            var distCode = cus.DistrictCode.Trim().ToUpperInvariant();
+            var provCode = (cus.ProvinceCode ?? "").Trim().ToUpperInvariant();
+            districtName = (await db.MstDistricts
+                .Where(d => d.OrgId == orgId
+                    && d.DistrictCode.ToUpper() == distCode
+                    && (provCode.Length == 0 || d.ProvinceCode.ToUpper() == provCode))
+                .Select(d => d.DistrictName)
+                .FirstOrDefaultAsync()) ?? cus.DistrictCode;
+        }
+
         return new CarWarrantyInfoPayload(
             FirstNonEmpty(cus?.CusName, car?.CusName, invCar?.CustomerName, ro?.CusName),
             FirstNonEmpty(cus?.Mobile, cus?.Tel, car?.CusMobile, invCar?.CustomerPhoneNo, ro?.CusMobile),
             cus?.IDCardNo ?? "",
-            cus?.ProvinceCode ?? "",
-            cus?.DistrictCode ?? "",
+            provinceName,
+            districtName,
             FirstNonEmpty(cus?.Address, ro?.CusAddress),
             FirstNonEmpty(car?.PlateNo, invCar?.PlateNo, ro?.LicensePlate),
             effVin,

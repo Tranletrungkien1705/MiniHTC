@@ -531,7 +531,7 @@ public static class ServiceModuleWave5Endpoints
                 db, t.OrgId, dealerCode,
                 hasFrom ? dtFrom : null,
                 hasTo ? dtTo : null,
-                null, null, statuses, plateNo, frameNo, cusName, isHistory ?? false);
+                null, null, statuses, plateNo, frameNo, cusName, isHistory ?? false, isExport: true);
 
             var sb = new StringBuilder();
             sb.AppendLine("STT,Biển số,Số khung VIN,Số BG/RO,Khách hàng,Model/Nhãn hiệu,Màu,Người tạo,Ngày vào xưởng,Dự kiến giao,Thanh toán xong,Trạng thái,Yêu cầu KH");
@@ -763,6 +763,7 @@ public static class ServiceModuleWave5Endpoints
                 if (rows.Count == 0)
                 {
                     await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
                     return Results.NotFound(new
                     {
                         error = "ErrCarSv.Ser_App_UpdateStatus",
@@ -774,6 +775,7 @@ public static class ServiceModuleWave5Endpoints
                 if (nextStatus == "4" && rows.Any(r => string.Equals(r.AppStatus, "3", StringComparison.OrdinalIgnoreCase)))
                 {
                     await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
                     return Results.BadRequest(new
                     {
                         error = "ErrCarSv.Ser_App_UpdateStatus_StatusReceptionNotCancel",
@@ -857,7 +859,7 @@ public static class ServiceModuleWave5Endpoints
                 hasAppTo ? dtAppTo : null,
                 hasCreFrom ? dtCreFrom : null,
                 hasCreTo ? dtCreTo : null,
-                statuses, dealerCode, creator, plateNo, cusName, queryFullHistory);
+                statuses, dealerCode, creator, plateNo, cusName, queryFullHistory, isExport: true);
 
             var sb = new StringBuilder();
             sb.AppendLine("STT,AppID,Số lịch hẹn,Đại lý,Biển số,Số khung VIN,Khách hàng,Điện thoại,Model,Ngày hẹn,Giờ hẹn,Trạng thái,CVDV,Người tạo,Ngày tạo,Phiếu tiếp nhận,Nguồn,Liên hệ đầu,Liên hệ cuối,Ghi chú");
@@ -962,7 +964,7 @@ public static class ServiceModuleWave5Endpoints
                 hasInTo ? dtInTo : null,
                 hasOutFrom ? dtOutFrom : null,
                 hasOutTo ? dtOutTo : null,
-                statuses, plateNo, frameNo, null, isHistory ?? false);
+                statuses, plateNo, frameNo, null, isHistory ?? false, isExport: true);
 
             var sb = new StringBuilder();
             sb.AppendLine("STT,Đại lý,Biển số,Số khung VIN,Số BG/RO,Khách hàng,Màu,Model/Nhãn hiệu,Người tạo,Ngày vào xưởng,Dự kiến giao,Thanh toán xong,Giao xe thực tế,Trạng thái,Yêu cầu KH");
@@ -1040,7 +1042,7 @@ public static class ServiceModuleWave5Endpoints
                 });
             }
 
-            var data = await QueryInventoryMinByBomAsync(db, t.OrgId, dealerCode, bom);
+            var data = await QueryInventoryMinByBomAsync(db, t.OrgId, dealerCode, bom, isExport: true);
             var sb = new StringBuilder();
             sb.AppendLine("STT,Mã đại lý,Tên đại lý,Mã phụ tùng,Tên phụ tùng,ĐVT,Tồn kho hiện tại,Định mức tối thiểu,Thiếu hụt,Cảnh báo");
             for (var i = 0; i < data.Count; i++)
@@ -1609,7 +1611,7 @@ public static class ServiceModuleWave5Endpoints
         AppDbContext db, Guid orgId, string? dealerCode,
         DateTime? checkInFrom, DateTime? checkInTo,
         DateTime? deliveryFrom, DateTime? deliveryTo,
-        string? statuses, string? plateNo, string? frameNo, string? cusName, bool isHistory)
+        string? statuses, string? plateNo, string? frameNo, string? cusName, bool isHistory, bool isExport = false)
     {
         var q = db.RepairOrders.Where(r => r.OrgId == orgId);
 
@@ -1681,7 +1683,7 @@ public static class ServiceModuleWave5Endpoints
             if (!string.IsNullOrWhiteSpace(frameNo) && !effVin.Contains(frameNo.Trim(), StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            if (result.Count >= 500) break;
+            if (!isExport && result.Count >= 500) break;
 
             var mdlCode = FirstNonEmpty(r.ModelID, car?.ModelCode);
             var mdl = models.FirstOrDefault(m => string.Equals(m.ModelID, mdlCode, StringComparison.OrdinalIgnoreCase)
@@ -1749,7 +1751,8 @@ public static class ServiceModuleWave5Endpoints
         DateTime? appDateFrom, DateTime? appDateTo,
         DateTime? createdDateFrom, DateTime? createdDateTo,
         string? statuses, string? dealerCode, string? creator, string? plateNo, string? cusName,
-        bool? queryFullHistory = null)
+        bool? queryFullHistory = null,
+        bool isExport = false)
     {
         var q = db.ServiceAppointments.Where(a => a.OrgId == orgId);
 
@@ -1821,12 +1824,13 @@ public static class ServiceModuleWave5Endpoints
             q = q.Where(a => a.AppFrom >= whCutoff);
         }
 
-        // Lọc trước .Take(500)
-        var list = await q
+        // Lọc trước .Take(500) khi xem màn hình; bỏ giới hạn khi xuất CSV
+        var ordered = q
             .OrderByDescending(a => a.AppFrom)
-            .ThenByDescending(a => a.Id)
-            .Take(500)
-            .ToListAsync();
+            .ThenByDescending(a => a.Id);
+        var list = isExport
+            ? await ordered.ToListAsync()
+            : await ordered.Take(500).ToListAsync();
 
         var users = await db.SysUsers.Where(u => u.OrgId == orgId).ToListAsync();
         var ros = await db.RepairOrders.Where(r => r.OrgId == orgId && r.AppId.HasValue && r.ReceptionFNo != null).ToListAsync();
@@ -1882,13 +1886,14 @@ public static class ServiceModuleWave5Endpoints
         decimal ShortageQty,
         bool IsBelowMin);
 
-    private static async Task<List<InventoryMinRow>> QueryInventoryMinByBomAsync(AppDbContext db, Guid orgId, string? dealerCode, Bom bom)
+    private static async Task<List<InventoryMinRow>> QueryInventoryMinByBomAsync(AppDbContext db, Guid orgId, string? dealerCode, Bom bom, bool isExport = false)
     {
-        var lines = await db.BomLines
+        var linesQ = db.BomLines
             .Where(l => l.OrgId == orgId && (l.BomId == bom.Id || (l.BOMCode != null && l.BOMCode.ToUpper() == bom.BomCode.ToUpper())))
-            .OrderBy(l => l.PartCode)
-            .Take(500)
-            .ToListAsync();
+            .OrderBy(l => l.PartCode);
+        var lines = isExport
+            ? await linesQ.ToListAsync()
+            : await linesQ.Take(500).ToListAsync();
 
         var dealersQ = db.Dealers.Where(d => d.OrgId == orgId && (d.Status == "1" || d.FlagActive == "1"));
         if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -1942,7 +1947,7 @@ public static class ServiceModuleWave5Endpoints
                     shortage,
                     stockQty < qtyMin));
 
-                if (rows.Count >= 500) return rows;
+                if (!isExport && rows.Count >= 500) return rows;
             }
         }
         return rows;

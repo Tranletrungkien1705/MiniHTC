@@ -405,6 +405,15 @@ public static class ServiceModuleSeeder
                     db.ShareParts.Add(new Models.SharePart { OrgId = orgId, ShareNo = "SP-VN055-001", DealerCode = "VN055", PartCode = "26300-35505", PartName = "Lọc dầu động cơ", Unit = "Cái", InStock = 18m, MinQuantity = 5m, QuantityShare = 10m, Remark = "Sẵn sàng điều chuyển", Status = "Open" });
                 }
 
+                if (!await db.MstProvinces.AnyAsync(x => x.OrgId == orgId && x.ProvinceCode == "HN"))
+                {
+                    db.MstProvinces.Add(new Models.MstProvince { OrgId = orgId, ProvinceCode = "HN", ProvinceName = "Hà Nội", AreaCode = "MB", FlagActive = "1", CreatedBy = "SEED", CreatedDate = DateTime.Now });
+                }
+                if (!await db.MstDistricts.AnyAsync(x => x.OrgId == orgId && x.ProvinceCode == "HN" && x.DistrictCode == "CG"))
+                {
+                    db.MstDistricts.Add(new Models.MstDistrict { OrgId = orgId, ProvinceCode = "HN", DistrictCode = "CG", DistrictName = "Cầu Giấy", FlagActive = "1", CreatedBy = "SEED", CreatedDate = DateTime.Now });
+                }
+
                 if (!await db.ServiceCustomers.AnyAsync(x => x.OrgId == orgId))
                 {
                     db.ServiceCustomers.Add(new Models.ServiceCustomer { OrgId = orgId, CusCode = "CUS-001", CusName = "Nguyễn Văn An", DealerCode = "VN054", Mobile = "0912345678", Address = "123 Cầu Giấy, Hà Nội", IDCardNo = "001090001234", ProvinceCode = "HN", DistrictCode = "CG", CreatedBy = "SEED", CreatedDate = DateTime.Now });

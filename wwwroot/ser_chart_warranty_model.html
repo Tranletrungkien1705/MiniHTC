@@ -52,6 +52,7 @@
     <div class="card-title"><span>Điều kiện thống kê</span><span id="msgBox" class="msg"></span></div>
     <div class="bar">
       <div class="field"><label>Tháng báo cáo *</label><input id="dMonth" type="month"></div>
+      <label><input type="checkbox" id="chkHistory"> Truy vấn lịch sử toàn bộ (WH)</label>
       <button class="primary" id="btnSearch">Xem thống kê</button>
       <button id="btnExport">Xuất CSV</button>
       <span class="tag" style="margin-left:auto">Tổng tiền BH: <b id="sumTotal">0</b></span>
@@ -110,7 +111,8 @@ async function doSearch() {
   await getToken();
   F("msgBox").className = "msg";
   const m = F("dMonth").value;
-  const r = await fetch("/api/mod-service/chart-warranty/model?month=" + encodeURIComponent(m), { headers: hdrs() });
+  const qh = F("chkHistory").checked ? "true" : "false";
+  const r = await fetch("/api/mod-service/chart-warranty/model?month=" + encodeURIComponent(m) + "&queryFullHistory=" + qh, { headers: hdrs() });
   const j = await r.json();
   if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
   const rows = j.items || [];
@@ -128,9 +130,11 @@ async function doSearch() {
 }
 
 F("btnSearch").addEventListener("click", doSearch);
+F("chkHistory").addEventListener("change", doSearch);
 F("btnExport").addEventListener("click", async () => {
   await getToken();
-  const r = await fetch("/api/mod-service/chart-warranty/model/export?month=" + encodeURIComponent(F("dMonth").value), { headers: hdrs() });
+  const qh = F("chkHistory").checked ? "true" : "false";
+  const r = await fetch("/api/mod-service/chart-warranty/model/export?month=" + encodeURIComponent(F("dMonth").value) + "&queryFullHistory=" + qh, { headers: hdrs() });
   if (!r.ok) { const j = await r.json(); showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
   const blob = await r.blob();
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Bao_cao_Thong_ke_theo_model.csv"; a.click();

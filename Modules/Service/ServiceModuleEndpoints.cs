@@ -1011,7 +1011,7 @@ public static class ServiceModuleEndpoints
                 }
             }
 
-            var orders = await q.OrderBy(o => o.OrderPartNo).Take(500).ToListAsync();
+            var orders = await q.OrderBy(o => o.OrderPartNo).ToListAsync();
             var suppliers = await db.SerMstSuppliers.Where(s => s.OrgId == t.OrgId).ToListAsync();
             var orderIds = orders.Select(o => o.Id).ToList();
             var allLines = orderIds.Count == 0
