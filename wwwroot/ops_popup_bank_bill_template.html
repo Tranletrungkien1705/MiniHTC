@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Chọn mẫu Ngân hàng in hối phiếu (FrmPopupChonMauNHInHoiPhieu)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1080px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  .chk-inline{display:flex;align-items:center;gap:6px;padding:6px 0;font-size:13px}
+  .chk-inline input{width:auto}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)} button.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Chọn mẫu Ngân hàng in hối phiếu <span class="muted">(port 1:1 FrmPopupChonMauNHInHoiPhieu.cs — Configs)</span></h1>
+<p class="muted">Cấu hình mẫu in hối phiếu cho 6 ngân hàng chuẩn (<code>BIDV</code>, <code>EXIMBANK</code>, <code>MBBANK</code>, <code>VIETINBANK</code>, <code>VIETCOMBANK</code>, <code>VPBANK</code>) ở chế độ in đơn hoặc in nhiều.</p>
+
+<div class="card">
+  <div class="bar">
+    <div><label for="fBank">Mẫu ngân hàng</label><select id="fBank"><option value="">-- Chọn mẫu --</option></select></div>
+    <label class="chk-inline"><input id="chkMulti" type="checkbox"> In nhiều hối phiếu (IsPrintMulti)</label>
+    <div id="wrapBillNo"><label for="fBillNo">Số hối phiếu (BankBillMnNo)</label><input id="fBillNo" placeholder="HP-2026-001" style="width:180px"></div>
+    <div><label for="fDesc">Ghi chú</label><input id="fDesc" placeholder="Ghi chú in..." style="width:200px"></div>
+    <button id="btnSave" class="primary" type="button">Lưu cấu hình in</button>
+    <button id="btnUpdate" class="ok" type="button">Cập nhật (PUT)</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr><th>Mã NH</th><th>Tên Ngân hàng</th><th>Chế độ in</th><th>Số hối phiếu</th><th>Ghi chú</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="6" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else if(k.startsWith("data-")) n.setAttribute(k,String(v));
+    else n[k]=v;
+  }
+  for(const k of kids){ if(k==null) continue; n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k); }
+  return n;
+}
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+function syncMode(){ F("wrapBillNo").style.display=F("chkMulti").checked?"none":"block"; }
+F("chkMulti").addEventListener("change",syncMode);
+
+async function loadTemplates(){
+  await getToken();
+  const r=await fetch("/api/ops/w9/bank-bill-templates",{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  if(F("fBank").options.length<=1){
+    for(const t of (d.templates||[])){
+      F("fBank").appendChild(el("option",{value:t.bankCode},t.bankCode+" — "+t.bankName));
+    }
+  }
+  const items=d.items||[];
+  if(!items.length){
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:6,class:"muted"},"Chưa có cấu hình in hối phiếu nào.")));
+    return;
+  }
+  F("rows").replaceChildren(...items.map(x=>{
+    const bUse=el("button",{type:"button",class:"btn-use","data-code":x.bankCodeTemp,"data-multi":x.isPrintMulti?"1":"0","data-bill":x.bankBillMnNo||"","data-desc":x.description||""},"Nạp");
+    const bDel=el("button",{type:"button",class:"bad btn-del","data-code":x.bankCodeTemp},"Xóa");
+    return el("tr",null,
+      el("td",null,el("code",null,x.bankCodeTemp)),
+      el("td",null,x.bankNameTemp||"—"),
+      el("td",null,x.isPrintMulti?"In nhiều":"In đơn lẻ"),
+      el("td",null,x.bankBillMnNo||"—"),
+      el("td",null,x.description||"—"),
+      el("td",null,bUse," ",bDel)
+    );
+  }));
+}
+
+F("btnSave").addEventListener("click",async()=>{
+  await getToken();
+  const body={bankCodeTemp:F("fBank").value,isPrintMulti:F("chkMulti").checked,bankBillMnNo:F("fBillNo").value.trim(),description:F("fDesc").value||null};
+  const r=await fetch("/api/ops/w9/bank-bill-templates/print-config",{method:"POST",headers:H(),body:JSON.stringify(body)});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg("Đã lưu mẫu in "+d.bankCodeTemp);
+  loadTemplates();
+});
+
+F("btnUpdate").addEventListener("click",async()=>{
+  await getToken();
+  const code=F("fBank").value;
+  if(!code){ msg("Chọn mẫu ngân hàng trước khi cập nhật!"); return; }
+  const body={isPrintMulti:F("chkMulti").checked,bankBillMnNo:F("fBillNo").value.trim(),description:F("fDesc").value||null};
+  const r=await fetch("/api/ops/w9/bank-bill-templates/print-config/"+encodeURIComponent(code),{method:"PUT",headers:H(),body:JSON.stringify(body)});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg("Đã cập nhật mẫu "+d.bankCodeTemp);
+  loadTemplates();
+});
+
+F("rows").addEventListener("click",async e=>{
+  const u=e.target.closest(".btn-use");
+  if(u){
+    F("fBank").value=u.dataset.code;
+    F("chkMulti").checked=(u.dataset.multi==="1");
+    F("fBillNo").value=u.dataset.bill;
+    F("fDesc").value=u.dataset.desc;
+    syncMode();
+    return;
+  }
+  const del=e.target.closest(".btn-del");
+  if(del){
+    await getToken();
+    const r=await fetch("/api/ops/w9/bank-bill-templates/print-config/"+encodeURIComponent(del.dataset.code),{method:"DELETE",headers:H()});
+    if(r.ok){ msg("Đã xóa "+del.dataset.code); loadTemplates(); }
+  }
+});
+syncMode();
+loadTemplates();
+</script>
+</body></html>
