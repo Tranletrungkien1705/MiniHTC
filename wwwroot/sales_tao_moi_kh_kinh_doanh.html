@@ -31,10 +31,18 @@
 </div>
 
 <div class="card wrap">
-  <b>Nhập chỉ tiêu Kế hoạch bán lẻ (Rtl) &amp; Đặt hàng (Ord) theo tháng</b>
+  <b>Nhập chỉ tiêu Kế hoạch bán lẻ (Rtl), Đặt hàng (Ord) &amp; Backorder (BO) theo tháng</b>
   <table style="margin-top:8px">
-    <thead><tr><th>Model</th><th>Tên Model</th><th>Rtl T1</th><th>Rtl T2</th><th>Rtl T3</th><th>Rtl T4</th><th>Rtl T5</th><th>Rtl T6</th><th>Rtl T7</th><th>Rtl T8</th><th>Rtl T9</th><th>Rtl T10</th><th>Rtl T11</th><th>Rtl T12</th><th>Ord T1</th><th>Ord T2</th><th>BO T1</th></tr></thead>
-    <tbody id="modelRows"><tr><td colspan="17" class="muted">Đang tải model...</td></tr></tbody>
+    <thead><tr><th>Model</th><th>Tên Model</th><th>Rtl T1</th><th>Rtl T2</th><th>Rtl T3</th><th>Rtl T4</th><th>Rtl T5</th><th>Rtl T6</th><th>Rtl T7</th><th>Rtl T8</th><th>Rtl T9</th><th>Rtl T10</th><th>Rtl T11</th><th>Rtl T12</th><th class="num">Rtl_TotalQtyDeal</th><th>Ord T1</th><th>Ord T2</th><th>Ord T3</th><th>Ord T4</th><th>Ord T5</th><th>Ord T6</th><th>Ord T7</th><th>Ord T8</th><th>Ord T9</th><th>Ord T10</th><th>Ord T11</th><th>Ord T12</th><th>BO_TotalQtyBO</th><th>BO T1</th><th>BO T2</th><th>BO T3</th><th>BO T4</th><th>BO T5</th><th>BO T6</th><th>BO T7</th><th>BO T8</th><th>BO T9</th><th>BO T10</th><th>BO T11</th><th>BO T12</th></tr></thead>
+    <tbody id="modelRows"><tr><td colspan="40" class="muted">Đang tải model...</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <b>Bảng tổng hợp 4 Quý (Q1..Q4)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>Model</th><th class="num">Rtl Q1</th><th class="num">Rtl Q2</th><th class="num">Rtl Q3</th><th class="num">Rtl Q4</th><th class="num">Ord Q1</th><th class="num">Ord Q2</th><th class="num">Ord Q3</th><th class="num">Ord Q4</th><th class="num">BO Q1 (T3)</th><th class="num">BO Q2 (T6)</th><th class="num">BO Q3 (T9)</th><th class="num">BO Q4 (T12)</th></tr></thead>
+    <tbody id="qRows"><tr><td colspan="13" class="muted">Chưa có dữ liệu quý.</td></tr></tbody>
   </table>
 </div>
 
@@ -53,23 +61,50 @@ const F = id => document.getElementById(id);
 const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");
 let MODELS = [];
 
-async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+const MS = [1,2,3,4,5,6,7,8,9,10,11,12];
+
+function recalcRowAndQuarters() {
+  const qHtml = MODELS.map((m, idx) => {
+    const getVal = f => Number(document.querySelector(`#modelRows input[data-idx="${idx}"][data-f="${f}"]`)?.value) || 0;
+    const setVal = (f, v) => { const el = document.querySelector(`#modelRows input[data-idx="${idx}"][data-f="${f}"]`); if (el) el.value = String(v); };
+    let rSum = 0;
+    let prevBo = getVal("bO_TotalQtyBO");
+    for (const n of MS) {
+      const r = getVal("rtl_QtyM" + n);
+      const o = getVal("ord_QtyM" + n);
+      rSum += r;
+      const bo = prevBo + o - r;
+      setVal("bO_QtyM" + n, bo);
+      prevBo = bo;
+    }
+    setVal("rtl_TotalQtyDeal", rSum);
+    const rq = q => [q*3-2, q*3-1, q*3].reduce((s, n) => s + getVal("rtl_QtyM" + n), 0);
+    const oq = q => [q*3-2, q*3-1, q*3].reduce((s, n) => s + getVal("ord_QtyM" + n), 0);
+    return `<tr><td><b>${esc(m.modelCode)}</b></td><td class="num">${rq(1)}</td><td class="num">${rq(2)}</td><td class="num">${rq(3)}</td><td class="num">${rq(4)}</td><td class="num">${oq(1)}</td><td class="num">${oq(2)}</td><td class="num">${oq(3)}</td><td class="num">${oq(4)}</td><td class="num">${getVal("bO_QtyM3")}</td><td class="num">${getVal("bO_QtyM6")}</td><td class="num">${getVal("bO_QtyM9")}</td><td class="num">${getVal("bO_QtyM12")}</td></tr>`;
+  }).join("") || '<tr><td colspan="13" class="muted">Chưa có dữ liệu quý.</td></tr>';
+  F("qRows").innerHTML = qHtml;
+}
 
 async function loadModels() {
   await getToken();
   const r = await fetch("/api/sales/business-plans/models", { headers: headers() });
   const d = await r.json();
-  MODELS = (d.items || []).slice(0, 30);
+  MODELS = d.items || [];
   F("modelRows").innerHTML = MODELS.map((m, idx) => `<tr>
     <td><b>${esc(m.modelCode)}</b></td><td>${esc(m.modelName)}</td>
-    ${[1,2,3,4,5,6,7,8,9,10,11,12].map(n => `<td><input class="qty" type="number" min="0" value="0" data-idx="${idx}" data-f="rtl_QtyM${n}"></td>`).join("")}
-    <td><input class="qty" type="number" min="0" value="0" data-idx="${idx}" data-f="ord_QtyM1"></td>
-    <td><input class="qty" type="number" min="0" value="0" data-idx="${idx}" data-f="ord_QtyM2"></td>
-    <td><input class="qty" type="number" min="0" value="0" data-idx="${idx}" data-f="bO_QtyM1"></td>
-  </tr>`).join("") || '<tr><td colspan="17" class="muted">Không có model.</td></tr>';
+    ${MS.map(n => `<td><input class="qty calc-in" type="number" min="0" value="0" data-idx="${idx}" data-f="rtl_QtyM${n}"></td>`).join("")}
+    <td><input class="qty" type="number" min="0" value="0" data-idx="${idx}" data-f="rtl_TotalQtyDeal" readonly></td>
+    ${MS.map(n => `<td><input class="qty calc-in" type="number" min="0" value="0" data-idx="${idx}" data-f="ord_QtyM${n}"></td>`).join("")}
+    <td><input class="qty calc-in" type="number" min="0" value="0" data-idx="${idx}" data-f="bO_TotalQtyBO"></td>
+    ${MS.map(n => `<td><input class="qty" type="number" value="0" data-idx="${idx}" data-f="bO_QtyM${n}" readonly></td>`).join("")}
+  </tr>`).join("") || '<tr><td colspan="40" class="muted">Không có model.</td></tr>';
+  recalcRowAndQuarters();
 }
+F("modelRows").addEventListener("input", e => { if (e.target.classList.contains("calc-in")) recalcRowAndQuarters(); });
 
 async function loadPlans() {
   await getToken();

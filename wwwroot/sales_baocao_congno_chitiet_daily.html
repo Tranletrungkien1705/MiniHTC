@@ -21,10 +21,13 @@
 <div class="card">
   <div class="bar">
     <div><label>Đại lý</label><input id="fDealer" style="width:110px"></div>
+    <div><label>Năm BC</label><input id="fYear" type="number" placeholder="2026" style="width:90px"></div>
     <div><label>Pháp nhân</label><select id="fHtc"><option value="">Tất cả</option><option value="HTV">HTV</option><option value="HTC">HTC</option></select></div>
     <div><label>Từ ngày</label><input id="fFrom" type="date"></div>
     <div><label>Đến ngày</label><input id="fTo" type="date"></div>
     <button id="btnQuery" class="primary" type="button">Truy vấn</button>
+    <button id="btnToggleDetail" type="button">Chi tiết TT</button>
+    <button id="btnExport" type="button">Xuất Excel</button>
     <span id="msg"></span>
   </div>
 </div>
@@ -32,8 +35,16 @@
 <div class="card wrap">
   <b>Bảng công nợ chi tiết theo xe (<span id="cnt">0</span>)</b>
   <table style="margin-top:8px">
-    <thead><tr><th>STT</th><th>Đại lý</th><th>Mã xe</th><th>VIN</th><th>Mô tả xe</th><th>Số SO</th><th>Ngày XN ĐH</th><th>Xuất kho</th><th>Xuất HĐ</th><th class="num">Giá xe</th><th class="num">Còn phải thu ĐK</th><th class="num">TT trong kỳ</th><th class="num">Cọc VTC</th><th class="num">Cọc VV</th><th class="num">BL đã TT</th><th class="num">Giá trị BL</th><th class="num">BL TCG</th><th>Hạn hỗ trợ vay</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="18" class="muted">Đang tải...</td></tr></tbody>
+    <thead><tr><th>STT</th><th>Đại lý</th><th>Mã xe</th><th>VIN</th><th>Mô tả xe</th><th>Số SO</th><th>XN ĐH (ĐK)</th><th>Xuất kho (ĐK)</th><th>Xuất HĐ (ĐK)</th><th class="num">Giá xe</th><th class="num">Còn phải thu ĐK</th><th class="num">TT trong kỳ</th><th>XN ĐH (CK)</th><th>Xuất kho (CK)</th><th>Xuất HĐ (CK)</th><th>Giao HS (CK)</th><th class="num">Tổng TT (CK)</th><th class="num">Cọc VTC</th><th class="num">Cọc VV</th><th class="num">BL đã TT</th><th class="num">Giá trị BL</th><th class="num">BL TCG</th><th>Hạn hỗ trợ vay</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="23" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap" id="detailCard" style="display:none">
+  <b>Chi tiết chứng từ thanh toán (<span id="cntDtl">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>Đại lý</th><th>CarId</th><th>Số phiếu TT</th><th>Loại TT</th><th>Nguồn vốn</th><th>Số bảo lãnh</th><th>Ngày TT</th><th class="num">Số tiền</th></tr></thead>
+    <tbody id="dtlRows"><tr><td colspan="8" class="muted">Chưa có chi tiết.</td></tr></tbody>
   </table>
 </div>
 
@@ -44,8 +55,9 @@ const F = id => document.getElementById(id);
 const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");
 const d10 = d => d ? String(d).slice(0,10) : "—";
 const nf = v => Number(v || 0).toLocaleString("vi-VN");
+let LAST_ITEMS = [], LAST_DETAIL = [];
 
-async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
@@ -53,6 +65,7 @@ async function loadData() {
   await getToken();
   const p = new URLSearchParams();
   if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
+  if (F("fYear").value.trim()) p.set("dateYear", F("fYear").value.trim());
   if (F("fHtc").value) p.set("flagIsHTC", F("fHtc").value);
   if (F("fFrom").value) p.set("dateFrom", F("fFrom").value);
   if (F("fTo").value) p.set("dateTo", F("fTo").value);
@@ -60,18 +73,38 @@ async function loadData() {
   const d = await r.json();
   if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
   const items = d.items || [];
+  LAST_ITEMS = items;
+  LAST_DETAIL = d.detail || [];
   F("cnt").textContent = String(items.length);
+  F("cntDtl").textContent = String(LAST_DETAIL.length);
   F("rows").innerHTML = items.map(x => `<tr>
     <td>${x.stt}</td><td><b>${esc(x.cC_DEALERCODE)}</b></td><td>${esc(x.carid)}</td><td>${esc(x.vin)}</td><td>${esc(x.mcS_SPECDESCRIPTION)}</td><td>${esc(x.osoD_SOCODE)}</td>
     <td>${d10(x.periodbegiN_OSOD_APPROVEDDATE)}</td><td>${d10(x.periodbegiN_CDOD_DELIVERYOUTDATE)}</td><td>${d10(x.periodbegiN_VHI_HTCINVOICEDATE)}</td>
     <td class="num">${nf(x.unitpriceactual)}</td><td class="num">${nf(x.periodbegiN_NOPMT)}</td><td class="num">${nf(x.totalamountin)}</td>
+    <td>${d10(x.periodenD_OSOD_APPROVEDDATE)}</td><td>${d10(x.periodenD_CDOD_DELIVERYOUTDATE)}</td><td>${d10(x.periodenD_VHI_HTCINVOICEDATE)}</td><td>${d10(x.periodenD_CV_MORTAGEENDDATE)}</td>
+    <td class="num">${nf(x.periodenD_TOTALAMONT)}</td>
     <td class="num">${nf(x.periodenD_TOTALPMTCOC_VTC)}</td><td class="num">${nf(x.periodenD_TOTALPMTCOC_VV)}</td>
     <td class="num">${nf(x.periodenD_TOTALAMONTGUARANTEE)}</td><td class="num">${nf(x.periodenD_GUARANTEEVALUE)}</td><td class="num">${nf(x.periodenD_GUARANTEEVALUETCG)}</td>
     <td>${d10(x.loansupportdateend)}</td>
-  </tr>`).join("") || '<tr><td colspan="18" class="muted">Không có công nợ xe.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="23" class="muted">Không có công nợ xe.</td></tr>';
+  F("dtlRows").innerHTML = LAST_DETAIL.map(p => `<tr>
+    <td>${esc(p.dealerCode)}</td><td>${esc(p.carId)}</td><td><b>${esc(p.paymentNo)}</b></td><td>${esc(p.paymentType || "")}</td>
+    <td>${esc(p.funds ?? "")}</td><td>${esc(p.guaranteeNo || "")}</td><td>${d10(p.pmtDate)}</td><td class="num">${nf(p.amount)}</td>
+  </tr>`).join("") || '<tr><td colspan="8" class="muted">Không có chi tiết thanh toán.</td></tr>';
   say(`Tải báo cáo công nợ thành công (${items.length} xe).`, true);
 }
 
+F("btnToggleDetail").addEventListener("click", () => {
+  const el = F("detailCard");
+  el.style.display = el.style.display === "none" ? "block" : "none";
+});
+F("btnExport").addEventListener("click", () => {
+  if (!LAST_ITEMS.length) { say("Chưa có dữ liệu công nợ.", false); return; }
+  const hdr = ["STT","DaiLy","CarId","VIN","Spec","SOCode","GiaXe","ConPhaiThuDK","TTTrongKy","TongTTCK","CocVTC","CocVV","BLDaTT","GiaTriBL","BLTCG"];
+  const rows = LAST_ITEMS.map(x => [x.stt,x.cC_DEALERCODE,x.carid,x.vin,x.mcS_SPECDESCRIPTION,x.osoD_SOCODE,x.unitpriceactual,x.periodbegiN_NOPMT,x.totalamountin,x.periodenD_TOTALAMONT,x.periodenD_TOTALPMTCOC_VTC,x.periodenD_TOTALPMTCOC_VV,x.periodenD_TOTALAMONTGUARANTEE,x.periodenD_GUARANTEEVALUE,x.periodenD_GUARANTEEVALUETCG].map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(","));
+  const b = new Blob(["\uFEFF" + [hdr.join(","), ...rows].join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "CongNoChiTietDaiLy.csv"; a.click();
+});
 F("btnQuery").addEventListener("click", loadData);
 loadData();
 </script>

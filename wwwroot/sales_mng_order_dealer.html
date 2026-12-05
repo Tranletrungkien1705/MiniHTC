@@ -24,10 +24,11 @@
   <div class="bar" style="margin-top:8px">
     <div><label>Số đơn (tùy chọn)</label><input id="cCode" placeholder="Tự sinh" style="width:130px"></div>
     <div><label>Đại lý *</label><input id="cDealer" placeholder="HTC01" style="width:110px"></div>
-    <div><label>Loại đơn</label><select id="cType"><option value="Plan">Plan</option><option value="UnPlan">UnPlan</option></select></div>
+    <div><label>Loại đơn</label><select id="cType"><option value="P">P - Plan</option><option value="U">U - UnPlan</option></select></div>
     <div><label>Model *</label><input id="cModel" placeholder="I10" style="width:100px"></div>
     <div><label>Spec</label><input id="cSpec" placeholder="I10-12AT" style="width:120px"></div>
     <div><label>Màu</label><input id="cColor" placeholder="RHM" style="width:80px"></div>
+    <div><label>Đơn giá</label><input id="cPrice" type="number" value="500000000" min="1" style="width:120px"></div>
     <div><label>SL đặt *</label><input id="cQty" type="number" value="1" min="1" style="width:70px"></div>
     <button id="btnCreate" class="primary" type="button">Tạo đơn đại lý</button>
     <span id="msg"></span>
@@ -37,7 +38,7 @@
 <div class="card">
   <div class="bar">
     <div><label>Số đơn hàng</label><input id="fCode" style="width:140px"></div>
-    <div><label>Loại đơn</label><select id="fType"><option value="">Tất cả</option><option value="Plan">Plan</option><option value="UnPlan">UnPlan</option></select></div>
+    <div><label>Loại đơn</label><select id="fType"><option value="">Tất cả</option><option value="P">P - Plan</option><option value="U">U - UnPlan</option></select></div>
     <div><label>Trạng thái</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P - Chờ duyệt</option><option value="A1">A1</option><option value="A2">A2</option><option value="R">R</option><option value="C">C - Đã hủy</option></select></div>
     <div><label>Đại lý</label><input id="fDealer" style="width:110px"></div>
     <div><label>Từ ngày</label><input id="fFrom" type="date"></div>
@@ -71,7 +72,7 @@ const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g
 const d10 = d => d ? String(d).slice(0,10) : "—";
 let DETAILS = [];
 
-async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
@@ -122,7 +123,7 @@ F("btnCreate").addEventListener("click", async () => {
     soCode: F("cCode").value.trim() || null,
     dealerCode: F("cDealer").value.trim(),
     orderType: F("cType").value,
-    lines: [{ modelCode: F("cModel").value.trim(), specCode: F("cSpec").value.trim() || null, colorCode: F("cColor").value.trim() || null, requestedQuantity: Number(F("cQty").value) || 1 }]
+    lines: [{ modelCode: F("cModel").value.trim(), specCode: F("cSpec").value.trim() || null, colorCode: F("cColor").value.trim() || null, unitPrice: Number(F("cPrice").value) || 0, requestedQuantity: Number(F("cQty").value) || 1 }]
   };
   const r = await fetch("/api/sales/order-dealers", {
     method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body)

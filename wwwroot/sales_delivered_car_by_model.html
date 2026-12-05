@@ -25,6 +25,8 @@
     <div><label>Ngày chốt</label><input id="fDate" type="date"></div>
     <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fWh" type="checkbox"> Dữ liệu WH</label>
     <button id="btnQuery" class="primary" type="button">Truy vấn</button>
+    <button id="btnExport" type="button">Xuất Excel</button>
+    <button id="btnExportDetail" type="button">Xuất Excel chi tiết</button>
     <span id="msg"></span>
   </div>
 </div>
@@ -51,8 +53,9 @@ const KEY = "demo-htc";
 const F = id => document.getElementById(id);
 const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");
 const nz = v => v ? v : "";
+let LAST_ITEMS = [], LAST_DTLS = [];
 
-async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
@@ -68,6 +71,7 @@ async function loadData() {
   if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
   const items = d.items || [];
   const dtls = d.detail || [];
+  LAST_ITEMS = items; LAST_DTLS = dtls;
   F("cnt").textContent = String(items.length);
   F("cntDtl").textContent = String(dtls.length);
   F("rows").innerHTML = items.map(x => `<tr>
@@ -84,6 +88,20 @@ async function loadData() {
   say(`Tải báo cáo thành công (${items.length} dòng spec).`, true);
 }
 
+function dlCsv(fn, hdr, rows) {
+  const b = new Blob(["\uFEFF" + [hdr.join(","), ...rows].join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = fn; a.click();
+}
+F("btnExport").addEventListener("click", () => {
+  if (!LAST_ITEMS.length) { say("Chưa có dữ liệu tổng hợp.", false); return; }
+  dlCsv("DeliveredCarByModel.csv", ["Model","Spec","MoTa","InMonth","InYear","InStock","BoMapVIN","BoN2","BoN1","BoN","TongBO","TonVaBO","GiaoVaMapVIN","YTDVaBO"],
+    LAST_ITEMS.map(x => [x.ccmodelcode,x.ccspeccode,x.speC_DESC,x.z_CAR_DLV_INMONTH,x.z_CAR_DLV_INYEAR,x.z_CAR_DEALERINSTOCK,x.z_CAR_BO_MAPVIN,x.z_CAR_BO_FREEN2,x.z_CAR_BO_FREEN1,x.z_CAR_BO_FREEN,x.z_CAR_BO,x.z_CAR_DLSINSTOCKANDBO,x.fielD_DP_DELIVERED_AND_MAPPED,x.fielD_DP_YTD_AND_BO].map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")));
+});
+F("btnExportDetail").addEventListener("click", () => {
+  if (!LAST_DTLS.length) { say("Chưa có dữ liệu chi tiết.", false); return; }
+  dlCsv("DeliveredCarByModel_Detail.csv", ["DaiLy","VIN","Model","Spec","Mau","InMonth","InYear","InStock","BoMapVin"],
+    LAST_DTLS.map(c => [c.ccDealerCode,c.vin,c.modelCode,c.specCode,c.colorCode,c.inMonth,c.inYear,c.inStock,c.boMapVin].map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")));
+});
 F("btnQuery").addEventListener("click", loadData);
 loadData();
 </script>

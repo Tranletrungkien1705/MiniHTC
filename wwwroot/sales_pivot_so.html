@@ -23,11 +23,14 @@
   <div class="bar">
     <div><label>Số SO/SOR</label><input id="fSo" style="width:130px"></div>
     <div><label>Đại lý</label><input id="fDealer" style="width:100px"></div>
-    <div><label>Loại đơn</label><select id="fType"><option value="">Tất cả</option><option value="Plan">Plan</option><option value="Spot">Spot</option><option value="Extra">Extra</option></select></div>
-    <div><label>Trạng thái</label><select id="fSt"><option value="">Tất cả</option><option value="P">P</option><option value="A1">A1</option><option value="A2">A2</option><option value="C">C</option><option value="R">R</option></select></div>
+    <div><label>Loại đơn</label><select id="fType"><option value="">Tất cả</option><option value="P">P - Plan</option><option value="U">U - UnPlan</option></select></div>
+    <div><label>Trạng thái</label><select id="fSt"><option value="">Tất cả</option><option value="P">P</option><option value="A">A</option><option value="F">F</option><option value="C">C</option></select></div>
+    <div><label>Tháng đặt từ</label><input id="fMFrom" type="month"></div>
+    <div><label>Tháng đặt đến</label><input id="fMTo" type="month"></div>
     <div><label>Đặt từ</label><input id="fFrom" type="date"></div>
     <div><label>Đặt đến</label><input id="fTo" type="date"></div>
     <button id="btnSearch" class="primary" type="button">Tổng hợp</button>
+    <button id="btnExport" type="button">Xuất Excel</button>
     <span id="msg"></span>
   </div>
 </div>
@@ -53,8 +56,9 @@ const KEY = "demo-htc";
 const F = id => document.getElementById(id);
 const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");
 const nf = v => Number(v || 0).toLocaleString("vi-VN");
+let LAST_ITEMS = [];
 
-async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
@@ -67,10 +71,13 @@ async function loadData() {
   if (F("fSt").value) p.set("soStatus", F("fSt").value);
   if (F("fFrom").value) p.set("dateFrom", F("fFrom").value);
   if (F("fTo").value) p.set("dateTo", F("fTo").value);
+  if (F("fMFrom").value) p.set("monthOrderFrom", F("fMFrom").value + "-01");
+  if (F("fMTo").value) p.set("monthOrderTo", F("fMTo").value + "-01");
   const r = await fetch("/api/sales/pivot-so?" + p.toString(), { headers: headers() });
   const d = await r.json();
   if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
   const items = d.items || [];
+  LAST_ITEMS = items;
   F("cnt").textContent = String(items.length);
   F("kReq").textContent = nf(d.totalRequested);
   F("kApr").textContent = nf(d.totalApproved);
@@ -88,6 +95,13 @@ async function loadData() {
   say(`Đã tổng hợp ${items.length} nhóm.`, true);
 }
 
+F("btnExport").addEventListener("click", () => {
+  if (!LAST_ITEMS.length) { say("Chưa có dữ liệu để xuất.", false); return; }
+  const hdr = ["STT","DaiLy","Model","Spec","MoTa","Mau","TrangThai","SLDat","SLDuyet","SLHuy","ConLai","GiaTri"];
+  const rows = LAST_ITEMS.map(x => [x.index, x.dealerCode, x.modelCode, x.specCode, x.description, x.colorCode, x.status, x.rqQuantity, x.aprvQuantity, x.cancelQuantityTotal, x.unApprovedQuantityTotal, x.totalAmount].map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(","));
+  const blob = new Blob(["\uFEFF" + [hdr.join(","), ...rows].join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "PivotSO.csv"; a.click();
+});
 F("btnSearch").addEventListener("click", loadData);
 loadData();
 </script>

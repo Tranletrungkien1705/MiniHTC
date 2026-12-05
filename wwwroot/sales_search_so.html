@@ -29,6 +29,7 @@
     <div><label>Duyệt từ</label><input id="fAFrom" type="date"></div>
     <div><label>Duyệt đến</label><input id="fATo" type="date"></div>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnSelect" type="button">Chọn SO đã tích</button>
     <span id="msg"></span>
   </div>
 </div>
@@ -36,8 +37,8 @@
 <div class="card wrap">
   <b>Danh sách Đơn đặt hàng (<span id="cnt">0</span>)</b>
   <table style="margin-top:8px">
-    <thead><tr><th>STT</th><th>Số SO</th><th>Đại lý</th><th>Loại đơn</th><th>TT</th><th>Ngày tạo</th><th>Ngày duyệt</th><th>Hạn nghĩa vụ cọc</th><th>Hạn bảo lãnh</th><th>Hạn giao xe</th><th class="num">SL đặt</th><th class="num">SL duyệt</th><th>Chi tiết</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="13" class="muted">Đang tải...</td></tr></tbody>
+    <thead><tr><th>Chọn</th><th>STT</th><th>Số SO</th><th>Đại lý</th><th>Loại đơn</th><th>TT</th><th>Ngày tạo</th><th>Ngày duyệt</th><th>Hạn nghĩa vụ cọc</th><th>Hạn bảo lãnh</th><th>Hạn giao xe</th><th class="num">SL đặt</th><th class="num">SL duyệt</th><th>Chi tiết</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="14" class="muted">Đang tải...</td></tr></tbody>
   </table>
 </div>
 
@@ -58,7 +59,7 @@ const d10 = d => d ? String(d).slice(0,10) : "—";
 const nf = v => v == null ? "—" : Number(v).toLocaleString("vi-VN");
 let DETAILS = [];
 
-async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
@@ -90,12 +91,13 @@ async function loadData() {
   DETAILS = d.details || [];
   F("cnt").textContent = String(items.length);
   F("rows").innerHTML = items.map(x => `<tr>
+    <td><input type="checkbox" class="so-chk" data-code="${esc(x.soCode)}"></td>
     <td>${x.index}</td><td><b>${esc(x.soCode)}</b></td><td>${esc(x.dealerCode)} ${esc(x.dealerName ? "— " + x.dealerName : "")}</td>
     <td>${esc(x.orderType)}</td><td><span class="pill p-${esc(x.status)}">${esc(x.status)}</span></td>
     <td>${d10(x.createdDate)}</td><td>${d10(x.approvedDate)}</td><td>${d10(x.depositDutyEndDate)}</td><td>${d10(x.grtEndDate)}</td><td>${d10(x.carDueDate)}</td>
     <td class="num">${x.requestedQty}</td><td class="num">${x.approvedQty}</td>
     <td><button class="sm act-view" data-code="${esc(x.soCode)}" type="button">Xem</button></td>
-  </tr>`).join("") || '<tr><td colspan="13" class="muted">Không có đơn hàng.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="14" class="muted">Không có đơn hàng.</td></tr>';
   renderDetails(items[0]?.soCode || null);
   say(`Tìm thấy ${items.length} đơn đặt hàng.`, true);
 }
@@ -103,6 +105,13 @@ async function loadData() {
 F("rows").addEventListener("click", e => {
   const b = e.target.closest(".act-view");
   if (b) renderDetails(b.dataset.code);
+});
+F("btnSelect").addEventListener("click", () => {
+  const picked = [...document.querySelectorAll(".so-chk:checked")].map(x => x.dataset.code);
+  if (!picked.length) { say("Chưa tích chọn đơn hàng SO nào.", false); return; }
+  localStorage.setItem("minihtc_selected_sos", JSON.stringify(picked));
+  renderDetails(picked[0]);
+  say(`Đã chọn ${picked.length} SO: ${picked.join(", ")}`, true);
 });
 F("btnSearch").addEventListener("click", loadData);
 loadData();

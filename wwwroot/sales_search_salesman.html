@@ -35,8 +35,8 @@
 <div class="card wrap">
   <b>Danh sách Nhân viên bán hàng (<span id="cnt">0</span>)</b>
   <table style="margin-top:8px">
-    <thead><tr><th>STT</th><th>Mã NV</th><th>Tên NV</th><th>Đại lý</th><th>Loại NV</th><th>Chức vụ</th><th>Mã Hyundai</th><th>CCCD</th><th>SĐT</th><th>Email</th><th>Tỉnh</th><th>Ngày vào</th><th>Ngày nghỉ</th><th class="num">Số năm</th><th class="num">Chứng chỉ</th><th class="num">Đào tạo</th><th>TT</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="17" class="muted">Đang tải...</td></tr></tbody>
+    <thead><tr><th>STT</th><th>Mã NV</th><th>Tên NV</th><th>Đại lý</th><th>Loại NV</th><th>Chức vụ</th><th>Mã Hyundai</th><th>ĐL Hyundai đã LV</th><th>CCCD</th><th>SĐT</th><th>Email</th><th>Tỉnh</th><th>Ngày vào</th><th>Ngày nghỉ</th><th class="num">Số năm</th><th class="num">Chứng chỉ</th><th>Ngày hết hạn CC</th><th class="num">Đào tạo</th><th>TT</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="19" class="muted">Đang tải...</td></tr></tbody>
   </table>
 </div>
 
@@ -47,7 +47,7 @@ const F = id => document.getElementById(id);
 const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");
 const d10 = d => d ? String(d).slice(0,10) : "—";
 
-async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
@@ -67,12 +67,12 @@ async function loadData() {
   F("cnt").textContent = String(items.length);
   F("rows").innerHTML = items.map(x => `<tr>
     <td>${x.index}</td><td><b>${esc(x.smCode)}</b></td><td>${esc(x.smName)}</td><td>${esc(x.dealerCode)}</td>
-    <td>${esc(x.smType || "")}</td><td>${esc(x.smPosition || "")}</td><td>${esc(x.smHyundaiCode || "")}</td>
+    <td>${esc(x.smType || "")}</td><td>${esc(x.smPosition || "")}</td><td>${esc(x.smHyundaiCode || "")}</td><td>${esc(x.listDealerHyundai || "")}</td>
     <td>${esc(x.identityCardNo || "")}</td><td>${esc(x.smPhoneNo || "")}</td><td>${esc(x.smEmail || "")}</td>
     <td>${esc(x.provinceName || x.provinceCode || "")}</td><td>${d10(x.startDate)}</td><td>${d10(x.endDate)}</td>
-    <td class="num">${x.yearsOfService}</td><td class="num">${x.totalCertificate}</td><td class="num">${x.totalTraining}</td>
+    <td class="num">${x.yearsOfService}</td><td class="num">${x.totalCertificate}</td><td>${d10(x.certificateEndDate)}</td><td class="num">${x.totalTraining}</td>
     <td>${esc(x.flagActive)}</td>
-  </tr>`).join("") || '<tr><td colspan="17" class="muted">Không có nhân viên bán hàng.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="19" class="muted">Không có nhân viên bán hàng.</td></tr>';
   say(`Tìm thấy ${items.length} nhân sự bán hàng.`, true);
 }
 

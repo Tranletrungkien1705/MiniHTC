@@ -29,6 +29,7 @@
     <div><label>TT Biên bản</label><select id="fSt"><option value="">Tất cả</option><option value="NS">NS - Chưa ký</option><option value="S">S - Đã ký</option><option value="C">C - Đã hủy</option></select></div>
     <div><label>Từ ngày</label><input id="fFrom" type="date"></div>
     <div><label>Đến ngày</label><input id="fTo" type="date"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fCheckWh" type="checkbox"> Dữ liệu WH (checkWH)</label>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
     <button id="btnAppr1" class="primary" type="button">Duyệt A1 đã chọn</button>
     <button id="btnAppr2" class="primary" type="button">Ký BB hủy (A2)</button>
@@ -51,7 +52,7 @@ const F = id => document.getElementById(id);
 const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");
 const d10 = d => d ? String(d).slice(0,10) : "—";
 
-async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
@@ -66,6 +67,7 @@ async function loadData() {
   if (F("fSt").value) p.set("cancelMinutesStatus", F("fSt").value);
   if (F("fFrom").value) p.set("createDTimeFrom", F("fFrom").value);
   if (F("fTo").value) p.set("createDTimeTo", F("fTo").value);
+  if (F("fCheckWh").checked) p.set("checkWH", "true");
   const r = await fetch("/api/sales/dms40-cancel-minutes-htc?" + p.toString(), { headers: headers() });
   const d = await r.json();
   if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }

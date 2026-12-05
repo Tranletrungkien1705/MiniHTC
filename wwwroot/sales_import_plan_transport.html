@@ -58,7 +58,7 @@ const d10 = d => d ? String(d).slice(0,10) : "—";
 let ITEMS = [];
 let PARSED = [];
 
-async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
@@ -140,7 +140,7 @@ F("btnSearch").addEventListener("click", loadData);
 F("btnExport").addEventListener("click", () => {
   if (!ITEMS.length) { say("Chưa có dữ liệu.", false); return; }
   const lines = ["VINPlan,Vin,FlagRealVin,ModelCode,SpecCode,ColorCode,StorageCode,DealerCode,CQStartDate,ExpectedDate,RefNo,CarId,TPStatus"];
-  ITEMS.forEach(x => lines.push([x.vinPlan,x.vin,x.flagRealVin,x.modelCode,x.specCode,x.colorCode,x.storageCode,x.dealerCode,x.cqStartDate,x.expectedDate,x.refNo,x.carId,x.tpStatus].map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")));
+  ITEMS.forEach(x => lines.push([x.viNPlan ?? x.vinPlan ?? "",x.vin,x.flagRealVin,x.modelCode,x.specCode,x.colorCode,x.storageCode,x.dealerCode,x.cqStartDate,x.expectedDate,x.refNo,x.carId,x.tpStatus].map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")));
   const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "PlanTransport.csv"; a.click();
 });
