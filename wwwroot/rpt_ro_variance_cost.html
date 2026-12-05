@@ -57,13 +57,13 @@
     <table>
       <thead>
         <tr>
-          <th class="num">STT</th><th>Đại lý</th><th>Số phiếu</th><th>Ngày vào</th><th>Biển số</th><th>Model</th>
+          <th class="num">STT</th><th>Đại lý</th><th>Số phiếu</th><th>Ngày vào</th><th>Ngày giao</th><th>Biển số</th><th>Model</th>
           <th>Loại</th><th>Mã VT/CV</th><th>Tên VT/CV</th><th class="num">SL</th><th class="num">Hệ số</th>
           <th class="num">Giá bán</th><th class="num">VAT bán</th><th class="num">Giá chuẩn</th><th class="num">VAT chuẩn</th>
           <th class="num">Trị giá</th><th class="num">Chênh lệch</th><th>Người lập</th>
         </tr>
       </thead>
-      <tbody id="tbody"><tr><td colspan="18" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
+      <tbody id="tbody"><tr><td colspan="19" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
       <tfoot id="tfoot"></tfoot>
     </table>
   </div>
@@ -134,13 +134,13 @@ async function searchData() {
 
 function render(totTriGia, totDiff) {
   if (!ITEMS.length) {
-    F("tbody").innerHTML = '<tr><td colspan="18" class="muted">Không có dữ liệu chênh lệch giá trong kỳ.</td></tr>';
+    F("tbody").innerHTML = '<tr><td colspan="19" class="muted">Không có dữ liệu chênh lệch giá trong kỳ.</td></tr>';
     F("tfoot").innerHTML = "";
     return;
   }
   F("tbody").innerHTML = ITEMS.map(x => `<tr>
     <td class="num">${esc(x.index)}</td><td>${esc(x.dealerCode)}</td><td><b>${esc(x.roNo)}</b></td>
-    <td>${esc(x.checkInDate)}</td><td>${esc(x.plateNo)}</td><td>${esc(x.modelName)}</td>
+    <td>${esc(x.checkInDate)}</td><td>${esc(x.actualDeliveryDate)}</td><td>${esc(x.plateNo)}</td><td>${esc(x.modelName)}</td>
     <td>${esc(x.spIndexName)}</td><td>${esc(x.paSeCode)}</td><td>${esc(x.paSeName)}</td>
     <td class="num">${x.quantity == null ? "" : esc(fmtNum(x.quantity))}</td><td class="num">${esc(fmtNum(x.factor))}</td>
     <td class="num">${esc(fmtNum(x.giaBan))}</td><td class="num">${esc(fmtNum(x.vatBan))}</td>
@@ -148,7 +148,7 @@ function render(totTriGia, totDiff) {
     <td class="num">${esc(fmtNum(x.triGia01))}</td><td class="num"><b>${esc(fmtNum(x.chenhLech))}</b></td>
     <td>${esc(x.creator)}</td>
   </tr>`).join("");
-  F("tfoot").innerHTML = `<tr><td colspan="15">Tổng cộng</td><td class="num">${esc(fmtNum(totTriGia))}</td><td class="num">${esc(fmtNum(totDiff))}</td><td></td></tr>`;
+  F("tfoot").innerHTML = `<tr><td colspan="16">Tổng cộng</td><td class="num">${esc(fmtNum(totTriGia))}</td><td class="num">${esc(fmtNum(totDiff))}</td><td></td></tr>`;
 }
 
 async function exportCsv() {

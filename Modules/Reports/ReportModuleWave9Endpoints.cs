@@ -45,9 +45,10 @@ public static class ReportModuleWave9Endpoints
             && !string.Equals(requestedDealer.Trim(), effUserDealer, StringComparison.OrdinalIgnoreCase)
             && !string.Equals(requestedDealer.Trim(), "All", StringComparison.OrdinalIgnoreCase))
         {
+            var safeNs = string.Equals(errNamespace, "ErrCarSv_WH", StringComparison.OrdinalIgnoreCase) ? "ErrCarSv" : errNamespace;
             return Results.Json(new
             {
-                error = $"{errNamespace}.CommonAppData_MstDealerCannotAccess",
+                error = $"{safeNs}.CommonAppData_MstDealerCannotAccess",
                 message = $"Tài khoản đại lý {effUserDealer} không được phép tra cứu dữ liệu của đại lý {requestedDealer}!"
             }, statusCode: 403);
         }
@@ -246,10 +247,10 @@ public static class ReportModuleWave9Endpoints
             if (err is not null) return err;
             var rows = data!.Items.Select(x => new object?[]
             {
-                x.Index, x.DealerCode, x.PartID, x.PartCode, x.VieName, x.Unit, x.MinPrice, x.MaxPrice, x.CountPrice
+                x.Index, x.DealerCode, x.PartID, x.PartCode, x.VieName, x.Location, x.Unit, x.MinPrice, x.MaxPrice, x.CountPrice
             });
             return CsvResult("PartVariationPrice.csv",
-                new[] { "STT", "Đại lý", "PartID", "Mã phụ tùng", "Tên phụ tùng", "ĐVT", "Giá thấp nhất", "Giá cao nhất", "Số lần biến động" },
+                new[] { "STT", "Đại lý", "PartID", "Mã phụ tùng", "Tên phụ tùng", "Vị trí", "ĐVT", "Giá thấp nhất", "Giá cao nhất", "Số lần biến động" },
                 rows);
         }).RequireAuthorization();
 
@@ -345,10 +346,10 @@ public static class ReportModuleWave9Endpoints
             if (err is not null) return err;
             var rows = data!.Items.Select(x => new object?[]
             {
-                x.Index, x.DealerCode, x.GroupNo, x.GroupName, x.CusID, x.CusName, x.Phone, x.Tgd, x.Pst, x.Psg, x.Tgc
+                x.Index, x.DealerCode, x.GroupNo, x.GroupName, x.GroupAddress, x.CusID, x.CusName, x.Phone, x.Tgd, x.Pst, x.Psg, x.Tgc
             });
             return CsvResult("TotalCusDebit.csv",
-                new[] { "STT", "Đại lý", "Mã nhóm KH", "Tên nhóm KH", "Mã KH", "Tên khách hàng", "Điện thoại", "Nợ đầu kỳ", "Phát sinh tăng", "Phát sinh giảm", "Nợ cuối kỳ" },
+                new[] { "STT", "Đại lý", "Mã nhóm KH", "Tên nhóm KH", "Địa chỉ nhóm KH", "Mã KH", "Tên khách hàng", "Điện thoại", "Nợ đầu kỳ", "Phát sinh tăng", "Phát sinh giảm", "Nợ cuối kỳ" },
                 rows);
         }).RequireAuthorization();
 
@@ -491,11 +492,12 @@ public static class ReportModuleWave9Endpoints
             if (err is not null) return err;
             var rows = data!.Items.Select(x => new object?[]
             {
-                x.Index, x.DealerCode, x.DealerName, x.DriveTestCode, x.DriveDate, x.DriverLicenseNo,
-                x.CustomerName, x.GenderName, x.RangeAgeName, x.ModelCode, x.ModelName, x.DrvTestPlateNo, x.Total
+                x.Index, x.DealerCode, x.DealerName, x.DriveTestCode, x.DriverTestType, x.DriveDate, x.DriverLicenseNo,
+                x.CustomerName, x.DDCIDCardNo, x.DDCIDCardType, x.DDCEmail, x.DDCPhoneNo, x.DDCAddress,
+                x.GenderName, x.RangeAgeName, x.ModelCode, x.ModelName, x.DrvTestPlateNo, x.Total
             });
             return CsvResult("PivotDriverTest.csv",
-                new[] { "STT", "Mã ĐL", "Tên ĐL", "Mã lái thử", "Ngày lái thử", "Số GPLX", "Khách hàng", "Giới tính", "Độ tuổi", "Mã Model", "Tên Model", "Biển số xe thử", "SL" },
+                new[] { "STT", "Mã ĐL", "Tên ĐL", "Mã lái thử", "Loại lái thử", "Ngày lái thử", "Số GPLX", "Khách hàng", "Số CMND/CCCD", "Loại CMND", "Email", "SĐT", "Địa chỉ", "Giới tính", "Độ tuổi", "Mã Model", "Tên Model", "Biển số xe thử", "SL" },
                 rows);
         }).RequireAuthorization();
 
@@ -703,23 +705,25 @@ public static class ReportModuleWave9Endpoints
         var ssiByNo = svcStockIns.GroupBy(s => s.StockInNo.Trim(), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var psiByNo = partStockIns.GroupBy(s => s.StockInNo.Trim(), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-        var vatByInPart = new Dictionary<(string siNo, string pKey), decimal>();
+        var vatByInPart = new Dictionary<(string dl, string siNo, string pKey), decimal>();
         foreach (var ln in svcStockInLines)
         {
             if (ssiById.TryGetValue(ln.ServiceStockInId, out var hdr))
             {
+                var hdl = (Clean(hdr.DealerCode) ?? "").ToUpperInvariant();
                 var k1 = Clean(ln.PartID) ?? ln.PartCode;
-                vatByInPart[(hdr.StockInNo.Trim().ToUpperInvariant(), k1.Trim().ToUpperInvariant())] = ln.Vat;
-                vatByInPart[(hdr.StockInNo.Trim().ToUpperInvariant(), ln.PartCode.Trim().ToUpperInvariant())] = ln.Vat;
+                vatByInPart[(hdl, hdr.StockInNo.Trim().ToUpperInvariant(), k1.Trim().ToUpperInvariant())] = ln.Vat;
+                vatByInPart[(hdl, hdr.StockInNo.Trim().ToUpperInvariant(), ln.PartCode.Trim().ToUpperInvariant())] = ln.Vat;
             }
         }
         foreach (var ln in partStockInLines)
         {
             if (psiById.TryGetValue(ln.StockInId, out var hdr))
             {
+                var hdl = (Clean(hdr.DealerCode) ?? "").ToUpperInvariant();
                 var k1 = Clean(ln.PartID) ?? ln.PartCode;
-                vatByInPart[(hdr.StockInNo.Trim().ToUpperInvariant(), k1.Trim().ToUpperInvariant())] = ln.VAT;
-                vatByInPart[(hdr.StockInNo.Trim().ToUpperInvariant(), ln.PartCode.Trim().ToUpperInvariant())] = ln.VAT;
+                vatByInPart[(hdl, hdr.StockInNo.Trim().ToUpperInvariant(), k1.Trim().ToUpperInvariant())] = ln.VAT;
+                vatByInPart[(hdl, hdr.StockInNo.Trim().ToUpperInvariant(), ln.PartCode.Trim().ToUpperInvariant())] = ln.VAT;
             }
         }
 
@@ -738,13 +742,18 @@ public static class ReportModuleWave9Endpoints
             if (dtEnd.HasValue && pi.DateIn.Value > dtEnd.Value) continue;
 
             var siNo = Clean(pi.StockInNo) ?? "";
-            var validHeader = (pi.StockInId.HasValue && (ssiById.ContainsKey(pi.StockInId.Value) || psiById.ContainsKey(pi.StockInId.Value)))
-                || (!string.IsNullOrEmpty(siNo) && (ssiByNo.ContainsKey(siNo) || psiByNo.ContainsKey(siNo)));
-            if (!validHeader && (svcStockIns.Count > 0 || partStockIns.Count > 0)) continue;
+            var validHeader = (pi.StockInId.HasValue
+                    && ((ssiById.TryGetValue(pi.StockInId.Value, out var sh) && string.Equals(Clean(sh.DealerCode) ?? "", dl, StringComparison.OrdinalIgnoreCase))
+                        || (psiById.TryGetValue(pi.StockInId.Value, out var ph) && string.Equals(Clean(ph.DealerCode) ?? "", dl, StringComparison.OrdinalIgnoreCase))))
+                || (!string.IsNullOrEmpty(siNo)
+                    && ((ssiByNo.TryGetValue(siNo, out var sh2) && string.Equals(Clean(sh2.DealerCode) ?? "", dl, StringComparison.OrdinalIgnoreCase))
+                        || (psiByNo.TryGetValue(siNo, out var ph2) && string.Equals(Clean(ph2.DealerCode) ?? "", dl, StringComparison.OrdinalIgnoreCase))));
+            if (!validHeader) continue;
 
+            var dlUp = dl.ToUpperInvariant();
             var vat = pi.SIVAT
-                ?? (vatByInPart.TryGetValue((siNo.ToUpperInvariant(), targetPartId.ToUpperInvariant()), out var v1) ? v1
-                    : (vatByInPart.TryGetValue((siNo.ToUpperInvariant(), part.PartCode.Trim().ToUpperInvariant()), out var v2) ? v2 : 0m));
+                ?? (vatByInPart.TryGetValue((dlUp, siNo.ToUpperInvariant(), targetPartId.ToUpperInvariant()), out var v1) ? v1
+                    : (vatByInPart.TryGetValue((dlUp, siNo.ToUpperInvariant(), part.PartCode.Trim().ToUpperInvariant()), out var v2) ? v2 : 0m));
             var price = pi.SIPrice ?? 0m;
             var amt = pi.Quantity * price + pi.Quantity * price * 0.01m * vat;
             var refId = pi.StockInId?.ToString(CultureInfo.InvariantCulture) ?? siNo;
@@ -855,7 +864,7 @@ public static class ReportModuleWave9Endpoints
             var pid = Clean(p.PartID) ?? p.PartCode;
             var instock = balByPart.TryGetValue((dl.ToUpperInvariant(), pid.ToUpperInvariant()), out var bVal)
                 ? bVal
-                : (p.InventoryQuantity ?? p.Quantity);
+                : 0m;
             var diff = instock - p.MinQuantity;
             if (diff > 0m) continue;
             items.Add(new InvPartOrderRow(
@@ -871,7 +880,7 @@ public static class ReportModuleWave9Endpoints
     // =========================================================================
 
     private sealed record PartVariationPriceRow(
-        int Index, string DealerCode, string PartID, string PartCode, string VieName,
+        int Index, string DealerCode, string PartID, string PartCode, string VieName, string Location,
         string Unit, decimal MinPrice, decimal MaxPrice, int CountPrice);
 
     private sealed record PartVariationPriceResponse(
@@ -906,13 +915,13 @@ public static class ReportModuleWave9Endpoints
         var psiById = partStockIns.ToDictionary(s => s.Id);
         var ssiById = svcStockIns.ToDictionary(s => s.Id);
 
-        var pricesByPart = new Dictionary<(string dl, string pid, string pCode, string vie, string unit), HashSet<decimal>>();
+        var pricesByPart = new Dictionary<(string dl, string pid, string pCode, string vie, string loc, string unit), HashSet<decimal>>();
 
         void Collect(string dl, string? partId, string partCode, decimal price)
         {
             var part = FindPart(partByCode, partById, dl, partId, partCode);
             if (part is null) return;
-            var key = (dl.ToUpperInvariant(), part.PartID ?? part.PartCode, part.PartCode, part.PartName ?? "", part.Unit ?? "");
+            var key = (dl.ToUpperInvariant(), part.PartID ?? part.PartCode, part.PartCode, part.PartName ?? "", part.Location ?? "", part.Unit ?? "");
             if (!pricesByPart.TryGetValue(key, out var set))
             {
                 set = new HashSet<decimal>();
@@ -957,7 +966,7 @@ public static class ReportModuleWave9Endpoints
             .ThenBy(x => x.Key.pCode)
             .Take(top)
             .Select((x, i) => new PartVariationPriceRow(
-                i + 1, x.Key.dl, x.Key.pid, x.Key.pCode, x.Key.vie, x.Key.unit,
+                i + 1, x.Key.dl, x.Key.pid, x.Key.pCode, x.Key.vie, x.Key.loc, x.Key.unit,
                 Math.Round(x.MinPrice, 2), Math.Round(x.MaxPrice, 2), x.CountPrice))
             .ToList();
 
@@ -1002,9 +1011,15 @@ public static class ReportModuleWave9Endpoints
         if (!DateTime.TryParseExact(pmClean, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var pmDate))
             return (Results.BadRequest(new { error = errCode, message = $"Tháng báo cáo '{periodMonth}' không đúng định dạng yyyy-MM!" }), null);
 
-        var respNorm = (Clean(respondType) ?? "ALL").ToUpperInvariant();
+        var respRaw = (Clean(respondType) ?? "ALL").ToUpperInvariant();
+        var respNorm = respRaw switch
+        {
+            "RESPONSE" => "YES",
+            "NOTRESPONSE" => "NO",
+            _ => respRaw
+        };
         if (respNorm is not ("ALL" or "YES" or "NO"))
-            return (Results.BadRequest(new { error = errCode, message = $"Loại phản hồi '{respondType}' không hợp lệ (ALL/YES/NO)!" }), null);
+            return (Results.BadRequest(new { error = errCode, message = $"Loại phản hồi '{respondType}' không hợp lệ (ALL/YES/NO/Response/NotResponse)!" }), null);
 
         var mStart = new DateTime(pmDate.Year, pmDate.Month, 1);
         var mEnd = mStart.AddMonths(1).AddTicks(-1);
@@ -1039,8 +1054,8 @@ public static class ReportModuleWave9Endpoints
         var partOutLines = await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId).ToListAsync();
 
         var sooByRoNo = soos.Where(o => !string.IsNullOrWhiteSpace(o.RONo))
-            .GroupBy(o => o.RONo!.Trim(), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Select(x => x.Id).ToList(), StringComparer.OrdinalIgnoreCase);
+            .GroupBy(o => ((Clean(o.DealerCode) ?? "").ToUpperInvariant(), o.RONo!.Trim().ToUpperInvariant()))
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Id).ToList());
         var linkBySooId = sooLinks.GroupBy(l => l.StockOutOrderId).ToDictionary(g => g.Key, g => g.Select(x => x.StockOutId).ToList());
         var svcOutById = svcOuts.ToDictionary(s => s.Id);
         var partOutById = partOuts.ToDictionary(s => s.Id);
@@ -1052,24 +1067,26 @@ public static class ReportModuleWave9Endpoints
         var respondedRoIds = new HashSet<long>();
         int respPartCount = 0;
 
+        var totalFilteredReqParts = 0;
+
         foreach (var rp in roParts)
         {
             if (!roById.TryGetValue(rp.RoId, out var ro)) continue;
             var dl = Clean(ro.DealerCode) ?? "";
             var part = FindPart(partByCode, partById, dl, null, rp.PartCode);
-            if (part is not null && part.PartTypeID.HasValue && partTypes.TryGetValue(part.PartTypeID.Value, out var tName))
-            {
-                if (!allowedTypeNames.Contains(tName.Trim())) continue;
-            }
+            if (part is null || !part.PartTypeID.HasValue || !partTypes.TryGetValue(part.PartTypeID.Value, out var tName)
+                || !allowedTypeNames.Contains(tName.Trim()))
+                continue;
             if (pCodeFilter is not null && !string.Equals(rp.PartCode.Trim(), pCodeFilter, StringComparison.OrdinalIgnoreCase)) continue;
-            var pVie = part?.PartName ?? rp.PartName ?? "";
+            var pVie = part.PartName ?? rp.PartName ?? "";
             if (vieFilter is not null && !string.Equals(pVie.Trim(), vieFilter, StringComparison.OrdinalIgnoreCase)) continue;
 
             distinctRoIds.Add(ro.Id);
+            totalFilteredReqParts++;
             decimal respQty = 0m;
             string outTimeStr = "";
 
-            if (sooByRoNo.TryGetValue(ro.RONo.Trim(), out var sooIds))
+            if (sooByRoNo.TryGetValue((dl.ToUpperInvariant(), ro.RONo.Trim().ToUpperInvariant()), out var sooIds))
             {
                 foreach (var sooId in sooIds)
                 {
@@ -1117,10 +1134,7 @@ public static class ReportModuleWave9Endpoints
                 Math.Round(reqQty, 2), Math.Round(respQty, 2), Math.Round(notRespQty, 2)));
         }
 
-        var totalReqParts = distinctRoIds.Count > 0
-            ? roParts.Count(rp => roById.ContainsKey(rp.RoId)
-                && (pCodeFilter is null || string.Equals(rp.PartCode.Trim(), pCodeFilter, StringComparison.OrdinalIgnoreCase)))
-            : 0;
+        var totalReqParts = totalFilteredReqParts;
         var rateByPart = $"{respPartCount}/{totalReqParts}";
         var rateByRo = $"{respondedRoIds.Count}/{distinctRoIds.Count}";
 
@@ -1234,7 +1248,7 @@ public static class ReportModuleWave9Endpoints
                 (not null, not null) => lastOut.Value > lastIn.Value ? lastOut : lastIn,
                 (not null, null) => lastIn,
                 (null, not null) => lastOut,
-                _ => p.CreatedDate ?? p.CreatedAt
+                _ => null
             };
             if (!txDate.HasValue) continue;
 
@@ -1303,11 +1317,14 @@ public static class ReportModuleWave9Endpoints
         var pays = await db.CusDebitPayments.Where(p => p.OrgId == t.OrgId).ToListAsync();
 
         var groupById = groups.ToDictionary(g => g.Id);
-        var groupByCus = new Dictionary<string, CustomerGroup>(StringComparer.OrdinalIgnoreCase);
+        var groupByCus = new Dictionary<(string dl, string cus), CustomerGroup>();
         foreach (var gm in groupMembers)
         {
             if (groupById.TryGetValue(gm.CustomerGroupId, out var grp) && !string.IsNullOrWhiteSpace(gm.CusId))
-                groupByCus[gm.CusId.Trim()] = grp;
+            {
+                var gdl = (Clean(grp.DealerCode) ?? "").ToUpperInvariant();
+                groupByCus[(gdl, gm.CusId.Trim().ToUpperInvariant())] = grp;
+            }
         }
 
         var debById = debits.ToDictionary(d => d.Id);
@@ -1367,7 +1384,9 @@ public static class ReportModuleWave9Endpoints
             var tgc = tgd + pst - psg;
 
             cusByCode.TryGetValue($"{k.dl}|{k.cus}", out var cObj);
-            groupByCus.TryGetValue(cObj?.CusCode ?? k.cus, out var grp);
+            var cCodeKey = (cObj?.CusCode ?? k.cus).Trim().ToUpperInvariant();
+            if (!groupByCus.TryGetValue((k.dl, cCodeKey), out var grp))
+                groupByCus.TryGetValue(("", cCodeKey), out grp);
 
             var cName = cObj?.CusName ?? fallbackName.GetValueOrDefault(k, k.cus);
             var phone = cObj?.Tel ?? cObj?.Mobile ?? "";
@@ -1440,7 +1459,7 @@ public static class ReportModuleWave9Endpoints
             {
                 if (effDealer is not null && !string.Equals(Clean(r.DealerCode), effDealer, StringComparison.OrdinalIgnoreCase)) return false;
                 if (!r.CheckInDate.HasValue || r.CheckInDate.Value < dtFrom || r.CheckInDate.Value > dtTo) return false;
-                if (r.ActualDeliveryDate.HasValue && (r.ActualDeliveryDate.Value < dtFrom || r.ActualDeliveryDate.Value > dtTo)) return false;
+                if (!r.ActualDeliveryDate.HasValue || r.ActualDeliveryDate.Value < dtFrom || r.ActualDeliveryDate.Value > dtTo) return false;
                 if (plateFilter is not null && !(r.LicensePlate ?? "").Contains(plateFilter, StringComparison.OrdinalIgnoreCase)) return false;
                 var bgRo = "BG-" + r.RONo;
                 if (roFilter is not null && !bgRo.Contains(roFilter, StringComparison.OrdinalIgnoreCase) && !r.RONo.Contains(roFilter, StringComparison.OrdinalIgnoreCase)) return false;
@@ -1457,10 +1476,9 @@ public static class ReportModuleWave9Endpoints
 
             var svcByKey = mstSvcs.GroupBy(s => $"{(Clean(s.DealerCode) ?? "").ToUpperInvariant()}|{s.SerCode.Trim().ToUpperInvariant()}")
                 .ToDictionary(g => g.Key, g => g.First());
-            var svcByCode = mstSvcs.GroupBy(s => s.SerCode.Trim().ToUpperInvariant())
-                .ToDictionary(g => g.Key, g => g.First());
             var carByPlate = svcCars.Where(c => !string.IsNullOrWhiteSpace(c.PlateNo))
-                .GroupBy(c => c.PlateNo!.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First());
+                .GroupBy(c => $"{(Clean(c.DealerCode) ?? "").ToUpperInvariant()}|{c.PlateNo!.Trim().ToUpperInvariant()}")
+                .ToDictionary(g => g.Key, g => g.First());
             var modelByCode = svcModels.GroupBy(m => m.ModelCode.Trim().ToUpperInvariant())
                 .ToDictionary(g => g.Key, g => g.First().ModelName ?? "");
 
@@ -1469,14 +1487,14 @@ public static class ReportModuleWave9Endpoints
                 if (!roById.TryGetValue(sv.RoId, out var ro)) continue;
                 var dl = Clean(ro.DealerCode) ?? "";
                 svcByKey.TryGetValue($"{dl.ToUpperInvariant()}|{sv.SerCode.Trim().ToUpperInvariant()}", out var std);
-                std ??= svcByCode.GetValueOrDefault(sv.SerCode.Trim().ToUpperInvariant());
+                std ??= svcByKey.GetValueOrDefault($"|{sv.SerCode.Trim().ToUpperInvariant()}");
                 var giaChuan = std?.Price ?? sv.Price;
                 var vatChuan = std?.Vat ?? sv.Vat;
                 var triGia = sv.Price * sv.Factor * (1m + sv.Vat * 0.01m);
                 var stdTotal = giaChuan * (1m + vatChuan * 0.01m);
                 var diff = triGia - stdTotal;
 
-                carByPlate.TryGetValue((ro.LicensePlate ?? "").Trim().ToUpperInvariant(), out var car);
+                carByPlate.TryGetValue($"{dl.ToUpperInvariant()}|{(ro.LicensePlate ?? "").Trim().ToUpperInvariant()}", out var car);
                 var mName = car?.ModelCode is not null ? modelByCode.GetValueOrDefault(car.ModelCode.Trim().ToUpperInvariant(), car.ModelCode) : "";
 
                 items.Add(new RoVarianceCostRow(
@@ -1498,7 +1516,7 @@ public static class ReportModuleWave9Endpoints
                 var stdTotal = giaChuan * pt.NeedQty * (1m + vatChuan * 0.01m);
                 var diff = triGia - stdTotal;
 
-                carByPlate.TryGetValue((ro.LicensePlate ?? "").Trim().ToUpperInvariant(), out var car);
+                carByPlate.TryGetValue($"{dl.ToUpperInvariant()}|{(ro.LicensePlate ?? "").Trim().ToUpperInvariant()}", out var car);
                 var mName = car?.ModelCode is not null ? modelByCode.GetValueOrDefault(car.ModelCode.Trim().ToUpperInvariant(), car.ModelCode) : "";
 
                 items.Add(new RoVarianceCostRow(
@@ -1539,7 +1557,7 @@ public static class ReportModuleWave9Endpoints
                     0, dl, hdr.StockOutNo, (hdr.StockOutDate ?? hdr.CreatedAt).ToString("yyyy-MM-dd"),
                     "", "", "", "1", "Xuất kho", ln.PartCode, ln.PartName ?? std?.PartName ?? "",
                     ln.Quantity == 0m ? null : ln.Quantity, 1m, ln.Price, ln.Vat, giaChuan, vatChuan,
-                    Math.Round(triGia, 0), Math.Round(diff, 0), hdr.UserCode ?? ""));
+                    Math.Round(triGia, 0), Math.Round(diff, 0), Clean(ln.LogLUBy) ?? hdr.UserCode ?? ""));
             }
         }
 
@@ -1575,7 +1593,7 @@ public static class ReportModuleWave9Endpoints
     {
         var errNs = isWh ? "ErrCarSv_WH" : "ErrCarSv";
         var errDateCode = isWh
-            ? "ErrCarSv_WH.Rpt_Vehicle_Service_Frequency_WH_InvalidCheckInDateConditionList"
+            ? "ErrCarSv.Rpt_Vehicle_Service_Frequency_WH_InvalidCheckInDateConditionList"
             : "ErrCarSv.Rpt_Vehicle_Service_Frequency_InvalidCheckInDateConditionList";
         if (!fromDate.HasValue || !toDate.HasValue)
             return (Results.BadRequest(new { error = errDateCode, message = "Phải nhập khoảng ngày Check-in!" }), null);
@@ -1600,37 +1618,39 @@ public static class ReportModuleWave9Endpoints
         var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).ToListAsync();
         var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).ToListAsync();
         var carByPlate = cars.Where(c => !string.IsNullOrWhiteSpace(c.PlateNo))
-            .GroupBy(c => c.PlateNo!.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First());
+            .GroupBy(c => $"{(Clean(c.DealerCode) ?? "").ToUpperInvariant()}|{c.PlateNo!.Trim().ToUpperInvariant()}")
+            .ToDictionary(g => g.Key, g => g.First());
         var modelByCode = models.GroupBy(m => m.ModelCode.Trim().ToUpperInvariant())
             .ToDictionary(g => g.Key, g => g.First().ModelName ?? "");
 
         var roPlates = ros.Where(r => !string.IsNullOrWhiteSpace(r.LicensePlate)).ToList();
         var totalRo = ros.Count;
-        var totalCar = roPlates.Select(r => r.LicensePlate.Trim().ToUpperInvariant()).Distinct().Count();
+        var totalCar = roPlates.Select(r => $"{(Clean(r.DealerCode) ?? "").ToUpperInvariant()}|{r.LicensePlate.Trim().ToUpperInvariant()}").Distinct().Count();
 
         var grouped = roPlates
-            .GroupBy(r => r.LicensePlate.Trim().ToUpperInvariant())
+            .GroupBy(r => (dl: (Clean(r.DealerCode) ?? "").ToUpperInvariant(), plate: r.LicensePlate.Trim().ToUpperInvariant()))
             .Where(g => g.Count() >= 2)
-            .OrderBy(g => g.First().DealerCode)
+            .OrderBy(g => g.Key.dl)
             .ThenByDescending(g => g.Count())
             .ToList();
 
-        var repeatPlates = grouped.Select(g => g.Key).ToHashSet();
+        var repeatKeys = grouped.Select(g => g.Key).ToHashSet();
         var summary = grouped.Select((g, i) =>
         {
             var first = g.OrderBy(r => r.CheckInDate).First();
-            carByPlate.TryGetValue(g.Key, out var c);
+            carByPlate.TryGetValue($"{g.Key.dl}|{g.Key.plate}", out var c);
             return new VehicleFreqSummaryRow(
                 i + 1, first.DealerCode ?? "", first.LicensePlate,
                 c?.FrameNo ?? first.Vin ?? "", first.CusName ?? "", g.Count());
         }).ToList();
 
         var details = roPlates
-            .Where(r => repeatPlates.Contains(r.LicensePlate.Trim().ToUpperInvariant()))
+            .Where(r => repeatKeys.Contains(((Clean(r.DealerCode) ?? "").ToUpperInvariant(), r.LicensePlate.Trim().ToUpperInvariant())))
             .OrderBy(r => r.DealerCode).ThenBy(r => r.LicensePlate).ThenBy(r => r.CheckInDate)
             .Select((r, i) =>
             {
-                carByPlate.TryGetValue(r.LicensePlate.Trim().ToUpperInvariant(), out var c);
+                var rdl = (Clean(r.DealerCode) ?? "").ToUpperInvariant();
+                carByPlate.TryGetValue($"{rdl}|{r.LicensePlate.Trim().ToUpperInvariant()}", out var c);
                 var mName = c?.ModelCode is not null ? modelByCode.GetValueOrDefault(c.ModelCode.Trim().ToUpperInvariant(), c.ModelCode) : "";
                 return new VehicleFreqDetailRow(
                     i + 1, r.DealerCode ?? "", "BG-" + r.RONo, r.CusName ?? "", r.LicensePlate,
@@ -1682,47 +1702,129 @@ public static class ReportModuleWave9Endpoints
             return (Results.BadRequest(new { error = errCode, message = "Tháng báo cáo phải nằm trong khoảng 1..12!" }), null);
 
         var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToDictionaryAsync(d => d.DealerCode.ToUpperInvariant(), d => d.DealerName);
-        var kpis = await db.ReportKpis.Where(k => k.OrgId == t.OrgId).ToListAsync();
         var stFilter = Clean(status);
-
         var items = new List<ReportKpiRow>();
-        foreach (var rk in kpis.OrderBy(x => x.DealerCode).ThenBy(x => x.DateReport))
+
+        if (modeNorm == "REAL")
         {
-            var dl = Clean(rk.DealerCode) ?? "";
-            if (effDealer is not null && !string.Equals(dl, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
-            if (stFilter is not null && !string.Equals(Clean(rk.Status), stFilter, StringComparison.OrdinalIgnoreCase)) continue;
+            var targetDl = effDealer!;
+            var targetDlUp = targetDl.ToUpperInvariant();
+            var targetYr = year ?? DateTime.UtcNow.Year;
+            var targetMonths = month.HasValue ? new List<int> { month.Value } : Enumerable.Range(1, 12).ToList();
 
-            var dt = rk.DateReport;
-            var rYear = dt?.Year ?? (int.TryParse(rk.RptYear, out var py) ? py : 0);
-            var rMonth = dt?.Month ?? (int.TryParse(rk.RptMonth, out var pm) ? pm : 0);
-            if (year.HasValue && rYear != year.Value) continue;
-            if (month.HasValue && rMonth != month.Value) continue;
+            var mstParams = await db.MstParams.Where(p => p.OrgId == t.OrgId && (p.DealerCode == targetDl || p.DealerCode == null)).ToListAsync();
+            decimal GetParam(string code) => decimal.TryParse(
+                mstParams.Where(p => string.Equals(p.ParamCode, code, StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(p => !string.IsNullOrWhiteSpace(p.DealerCode)).FirstOrDefault()?.ParamValue,
+                NumberStyles.Any, CultureInfo.InvariantCulture, out var pv) ? pv : 0m;
+            var unitPrice = GetParam("UnitPriceBDN") + GetParam("UnitPriceSCC") + GetParam("UnitPriceSCD") + GetParam("UnitPriceSCS");
 
-            var empNum = (rk.AdvisoryNumber ?? 0m) + (rk.EnginerNumber ?? 0m) + (rk.EnginerBP ?? 0m) + (rk.StaffOrther ?? 0m)
-                + (rk.ServiceTechnicianQty ?? 0m) + (rk.PaintingTechnicianQty ?? 0m) + (rk.SparePartsStaff ?? 0m);
-            var cavNum = (rk.CavityRONumber ?? 0m) + (rk.CavityBPNumber ?? 0m) + (rk.CavityParkingNumber ?? 0m)
-                + (rk.CavityMaintainNumber ?? 0m) + (rk.CavityOtherNumber ?? 0m) + (rk.CavityCopperNumber ?? 0m) + (rk.CabinetPaintNumber ?? 0m);
-            var unitPrice = (rk.UnitPriceBDN ?? 0m) + (rk.UnitPriceSCC ?? 0m) + (rk.UnitPriceSCD ?? 0m) + (rk.UnitPriceSCS ?? 0m);
-            var workHour = (rk.WorkDayQty ?? 0m) + (rk.WorkHourQty ?? 0m) + (rk.WorkHourFeeQty ?? 0m) + (rk.WorkHourActualQty ?? 0m);
+            var allEngineers = await db.ServiceEngineers.Where(e => e.OrgId == t.OrgId && e.DealerCode == targetDl && e.IsActive == "1").ToListAsync();
+            var allCavities = await db.Cavities.Where(c => c.OrgId == t.OrgId && c.DealerCode == targetDl && (c.FlagActive == "1" || c.FlagActive == null)).ToListAsync();
+            var allRos = await db.RepairOrders.Where(r => r.OrgId == t.OrgId && r.DealerCode == targetDl && r.Status == "FNS" && r.ActualDeliveryDate != null).ToListAsync();
+            var roIdsAll = allRos.Select(r => r.Id).ToHashSet();
+            var allSvcs = roIdsAll.Count == 0 ? new() : await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && roIdsAll.Contains(s.RoId)).ToListAsync();
+            var allParts = roIdsAll.Count == 0 ? new() : await db.RoPartItems.Where(p => p.OrgId == t.OrgId && roIdsAll.Contains(p.RoId)).ToListAsync();
+            var sOuts = await db.ServiceStockOuts.Where(s => s.OrgId == t.OrgId && s.DealerCode == targetDl && s.Status == "3" && s.StockOutType == "2").ToListAsync();
+            var soIdsAll = sOuts.Select(s => s.Id).ToHashSet();
+            var soLines = soIdsAll.Count == 0 ? new() : await db.ServiceStockOutLines.Where(l => l.OrgId == t.OrgId && soIdsAll.Contains(l.ServiceStockOutId)).ToListAsync();
 
-            var svcAmt = (rk.ServiceAmountBDDRoRepair ?? 0m) + (rk.ServiceAmountBDDLocal ?? 0m)
-                + (rk.ServiceAmountSCCRoRepair ?? 0m) + (rk.ServiceAmountSCCRoWarranty ?? 0m) + (rk.ServiceAmountSCCRoInsurance ?? 0m) + (rk.ServiceAmountSCCLocal ?? 0m)
-                + (rk.ServiceAmountSCDRoRepair ?? 0m) + (rk.ServiceAmountSCDRoWarranty ?? 0m) + (rk.ServiceAmountSCDRoInsurance ?? 0m) + (rk.ServiceAmountSCDLocal ?? 0m)
-                + (rk.ServiceAmountSCSRoRepair ?? 0m) + (rk.ServiceAmountSCSRoWarranty ?? 0m) + (rk.ServiceAmountSCSRoInsurance ?? 0m) + (rk.ServiceAmountSCSLocal ?? 0m)
-                + (rk.ServiceAmountPDIRoRepair ?? 0m) + (rk.ServiceAmountPDILocal ?? 0m);
+            foreach (var mo in targetMonths)
+            {
+                var pStart = new DateTime(targetYr, mo, 1);
+                var pEnd = pStart.AddMonths(1).AddTicks(-1);
 
-            var partAmt = (rk.PartAmountRoRepair ?? 0m) + (rk.PartAmountRoWarranty ?? 0m) + (rk.PartAmountRoInsurance ?? 0m)
-                + (rk.PartAmountLocal ?? 0m) + (rk.PartAmountShell ?? 0m) + (rk.PartAmountOut ?? 0m) + (rk.ShellAmountOut ?? 0m)
-                + (rk.AccessoryAmountAfterVAT ?? 0m) + (rk.AccessoryAmountOut ?? 0m);
+                var mRos = allRos.Where(r => r.ActualDeliveryDate!.Value >= pStart && r.ActualDeliveryDate.Value <= pEnd).ToList();
+                var mSoIds = sOuts.Where(s => { var d = s.StockOutDate ?? s.CreatedAt; return d >= pStart && d <= pEnd; }).Select(s => s.Id).ToHashSet();
+                if (!month.HasValue && mRos.Count == 0 && mSoIds.Count == 0) continue;
 
-            items.Add(new ReportKpiRow(
-                items.Count + 1, dl, dealers.GetValueOrDefault(dl.ToUpperInvariant(), dl),
-                dt?.ToString("yyyy-MM-dd") ?? $"{rYear:D4}-{rMonth:D2}-01",
-                rMonth, rMonth > 0 ? $"Tháng {rMonth}" : "", rk.Status ?? "",
-                Math.Round(empNum, 2), Math.Round(cavNum, 2), Math.Round(unitPrice, 2), Math.Round(workHour, 2),
-                rk.CountCarService ?? 0m, rk.CountBDD ?? 0m, rk.CountSCC ?? 0m, rk.CountSCD ?? 0m, rk.CountSCS ?? 0m, rk.CountPDI ?? 0m, rk.CountSPK ?? 0m,
-                Math.Round(svcAmt, 2), Math.Round(partAmt, 2),
-                rk.CarPerAdviserDay ?? 0m, rk.LaborProductivity ?? 0m, rk.ServiceProductivity ?? 0m, rk.EmploymentRate ?? 0m));
+                var engs = allEngineers.Where(e =>
+                    (!e.StartWorkDate.HasValue && !e.FinishWorkDate.HasValue)
+                    || (e.StartWorkDate <= pStart && (!e.FinishWorkDate.HasValue || e.FinishWorkDate >= pEnd))).ToList();
+                var cavs = allCavities.Where(c =>
+                {
+                    DateTime? sd = DateTime.TryParse(c.StartUseDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var sdv) ? sdv : null;
+                    DateTime? fd = DateTime.TryParse(c.FinishUseDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var fdv) ? fdv : null;
+                    return (!sd.HasValue && !fd.HasValue) || (sd <= pStart && (!fd.HasValue || fd >= pEnd));
+                }).ToList();
+
+                var mRoIds = mRos.Select(r => r.Id).ToHashSet();
+                var mRoById = mRos.ToDictionary(r => r.Id);
+                var mSvcs = allSvcs.Where(s => mRoIds.Contains(s.RoId)).ToList();
+                var mParts = allParts.Where(p => mRoIds.Contains(p.RoId)).ToList();
+                var mSoLines = soLines.Where(l => mSoIds.Contains(l.ServiceStockOutId)).ToList();
+
+                string NormRoType(RoServiceItem s) => (Clean(s.ROType) ?? Clean(mRoById[s.RoId].ROType) ?? "").ToUpperInvariant();
+                int CountType(string rt) => mSvcs.Where(s => NormRoType(s) == rt).Select(s => s.RoId).Distinct().Count();
+
+                var cBdd = CountType("BDD"); var cScc = CountType("SCC"); var cScd = CountType("SCD");
+                var cScs = CountType("SCS"); var cPdi = CountType("PDI"); var cSpk = CountType("SPK");
+
+                var svcAmt = mSvcs.Where(s => NormRoType(s) is "BDD" or "SCC" or "SCD" or "SCS" or "PDI" or "SPK")
+                    .Sum(s => s.Factor * s.Price * (1m + s.Vat * 0.01m));
+                var partAmt = mParts.Sum(p => p.Factor * p.NeedQty * p.UnitPrice * (1m + p.Vat * 0.01m))
+                    + mSoLines.Sum(l => l.Quantity * l.Price * (1m + l.Vat * 0.01m));
+                var workHours = mRos.Sum(r => r.TotalActHours ?? 0m);
+                if (workHours == 0m) workHours = mSvcs.Sum(s => s.ActManHour ?? 0m);
+                var workDays = Math.Max(1, mRos.Select(r => r.ActualDeliveryDate!.Value.Date).Distinct().Count());
+                decimal advCnt = engs.Count(e => e.IsEngineer == "0" || string.Equals(e.IsEngineer, "CVDV", StringComparison.OrdinalIgnoreCase));
+                decimal ktvCnt = Math.Max(0, engs.Count - advCnt);
+                var workHourAvail = Math.Max(1m, ktvCnt * workDays * 8m);
+
+                var carPerAdvDay = advCnt > 0 ? Math.Round(mRos.Count / (advCnt * workDays), 2) : 0m;
+                var empRate = ktvCnt > 0 ? Math.Round(workHours / workHourAvail * 100m, 2) : 0m;
+
+                items.Add(new ReportKpiRow(
+                    items.Count + 1, targetDl, dealers.GetValueOrDefault(targetDlUp, targetDl),
+                    pStart.ToString("yyyy-MM-dd"), mo, $"Tháng {mo}", "REAL",
+                    engs.Count, cavs.Count, Math.Round(unitPrice, 2), Math.Round(workHours, 2),
+                    mRos.Count, cBdd, cScc, cScd, cScs, cPdi, cSpk,
+                    Math.Round(svcAmt, 0), Math.Round(partAmt, 0),
+                    carPerAdvDay, empRate, empRate, empRate));
+            }
+        }
+        else
+        {
+            var kpis = await db.ReportKpis.Where(k => k.OrgId == t.OrgId).ToListAsync();
+            foreach (var rk in kpis.OrderBy(x => x.DealerCode).ThenBy(x => x.DateReport))
+            {
+                var dl = Clean(rk.DealerCode) ?? "";
+                if (effDealer is not null && !string.Equals(dl, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
+                if (stFilter is not null && !string.Equals(Clean(rk.Status), stFilter, StringComparison.OrdinalIgnoreCase)) continue;
+
+                var dt = rk.DateReport;
+                var rYear = dt?.Year ?? (int.TryParse(rk.RptYear, out var py) ? py : 0);
+                var rMonth = dt?.Month ?? (int.TryParse(rk.RptMonth, out var pm) ? pm : 0);
+                if (year.HasValue && rYear != year.Value) continue;
+                if (month.HasValue && rMonth != month.Value) continue;
+
+                var empNum = (rk.AdvisoryNumber ?? 0m) + (rk.EnginerNumber ?? 0m) + (rk.EnginerBP ?? 0m) + (rk.StaffOrther ?? 0m)
+                    + (rk.ServiceTechnicianQty ?? 0m) + (rk.PaintingTechnicianQty ?? 0m) + (rk.SparePartsStaff ?? 0m);
+                var cavNum = (rk.CavityRONumber ?? 0m) + (rk.CavityBPNumber ?? 0m) + (rk.CavityParkingNumber ?? 0m)
+                    + (rk.CavityMaintainNumber ?? 0m) + (rk.CavityOtherNumber ?? 0m) + (rk.CavityCopperNumber ?? 0m) + (rk.CabinetPaintNumber ?? 0m);
+                var unitPrice = (rk.UnitPriceBDN ?? 0m) + (rk.UnitPriceSCC ?? 0m) + (rk.UnitPriceSCD ?? 0m) + (rk.UnitPriceSCS ?? 0m);
+                var workHour = (rk.WorkDayQty ?? 0m) + (rk.WorkHourQty ?? 0m) + (rk.WorkHourFeeQty ?? 0m) + (rk.WorkHourActualQty ?? 0m);
+
+                var svcAmt = (rk.ServiceAmountBDDRoRepair ?? 0m) + (rk.ServiceAmountBDDLocal ?? 0m)
+                    + (rk.ServiceAmountSCCRoRepair ?? 0m) + (rk.ServiceAmountSCCRoWarranty ?? 0m) + (rk.ServiceAmountSCCRoInsurance ?? 0m) + (rk.ServiceAmountSCCLocal ?? 0m)
+                    + (rk.ServiceAmountSCDRoRepair ?? 0m) + (rk.ServiceAmountSCDRoWarranty ?? 0m) + (rk.ServiceAmountSCDRoInsurance ?? 0m) + (rk.ServiceAmountSCDLocal ?? 0m)
+                    + (rk.ServiceAmountSCSRoRepair ?? 0m) + (rk.ServiceAmountSCSRoWarranty ?? 0m) + (rk.ServiceAmountSCSRoInsurance ?? 0m) + (rk.ServiceAmountSCSLocal ?? 0m)
+                    + (rk.ServiceAmountPDIRoRepair ?? 0m) + (rk.ServiceAmountPDILocal ?? 0m)
+                    + (rk.ServiceAmountSPKRoRepair ?? 0m) + (rk.ServiceAmountSPKLocal ?? 0m);
+
+                var partAmt = (rk.PartAmountRoRepair ?? 0m) + (rk.PartAmountRoWarranty ?? 0m) + (rk.PartAmountRoInsurance ?? 0m)
+                    + (rk.PartAmountLocal ?? 0m) + (rk.PartAmountShell ?? 0m) + (rk.PartAmountOut ?? 0m) + (rk.ShellAmountOut ?? 0m)
+                    + (rk.AccessoryAmountAfterVAT ?? 0m) + (rk.AccessoryAmountOut ?? 0m);
+
+                items.Add(new ReportKpiRow(
+                    items.Count + 1, dl, dealers.GetValueOrDefault(dl.ToUpperInvariant(), dl),
+                    dt?.ToString("yyyy-MM-dd") ?? $"{rYear:D4}-{rMonth:D2}-01",
+                    rMonth, rMonth > 0 ? $"Tháng {rMonth}" : "", rk.Status ?? "",
+                    Math.Round(empNum, 2), Math.Round(cavNum, 2), Math.Round(unitPrice, 2), Math.Round(workHour, 2),
+                    rk.CountCarService ?? 0m, rk.CountBDD ?? 0m, rk.CountSCC ?? 0m, rk.CountSCD ?? 0m, rk.CountSCS ?? 0m, rk.CountPDI ?? 0m, rk.CountSPK ?? 0m,
+                    Math.Round(svcAmt, 2), Math.Round(partAmt, 2),
+                    rk.CarPerAdviserDay ?? 0m, rk.LaborProductivity ?? 0m, rk.ServiceProductivity ?? 0m, rk.EmploymentRate ?? 0m));
+            }
         }
 
         var srcMethod = modeNorm == "REAL"
@@ -1736,9 +1838,10 @@ public static class ReportModuleWave9Endpoints
     // =========================================================================
 
     private sealed record PivotDriverTestRow(
-        int Index, string DealerCode, string DealerName, string DriveTestCode, string DriveDate,
-        string DriverLicenseNo, string CustomerCode, string CustomerName, string GenderName,
-        string RangeAgeCode, string RangeAgeName, string ModelCode, string ModelName, string DrvTestPlateNo, int Total);
+        int Index, string DealerCode, string DealerName, string DriveTestCode, string DriverTestType, string DriveDate,
+        string DriverLicenseNo, string CustomerCode, string CustomerName,
+        string DDCIDCardNo, string DDCIDCardType, string DDCEmail, string DDCPhoneNo, string DDCAddress,
+        string GenderName, string RangeAgeCode, string RangeAgeName, string ModelCode, string ModelName, string DrvTestPlateNo, int Total);
 
     private sealed record PivotDriverTestResponse(
         string SourceMethod, bool CheckWH, int Count, List<PivotDriverTestRow> Items);
@@ -1764,7 +1867,9 @@ public static class ReportModuleWave9Endpoints
         var models = await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToDictionaryAsync(m => m.ModelCode.Trim().ToUpperInvariant(), m => m.ModelName ?? "");
         var ages = await db.CtmRangeAgeMsts.Where(a => a.OrgId == t.OrgId).ToDictionaryAsync(a => a.RangeAgeCode.Trim().ToUpperInvariant(), a => a.RangeAgeName);
         var custs = await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync();
-        var custByCode = custs.GroupBy(c => c.CustomerCode.Trim().ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First());
+        var custByCode = custs
+            .GroupBy(c => $"{(Clean(c.DealerCode) ?? "").ToUpperInvariant()}|{c.CustomerCode.Trim().ToUpperInvariant()}")
+            .ToDictionary(g => g.Key, g => g.First());
 
         var items = new List<PivotDriverTestRow>();
         foreach (var dt in drives.OrderBy(x => x.DealerCode).ThenBy(x => x.DriveDate))
@@ -1776,7 +1881,7 @@ public static class ReportModuleWave9Endpoints
             if (dtEnd.HasValue && dt.DriveDate > dtEnd.Value) continue;
 
             var cCode = Clean(dt.CustomerCode) ?? "";
-            custByCode.TryGetValue(cCode.ToUpperInvariant(), out var cus);
+            custByCode.TryGetValue($"{dl.ToUpperInvariant()}|{cCode.ToUpperInvariant()}", out var cus);
             var gender = (cus?.Gender ?? "").Trim() switch { "0" => "Nam", "1" => "Nữ", _ => "" };
             var ageCode = Clean(dt.RangeAge) ?? "";
             var ageName = ageCode.Length > 0 ? ages.GetValueOrDefault(ageCode.ToUpperInvariant(), ageCode) : "";
@@ -1784,9 +1889,10 @@ public static class ReportModuleWave9Endpoints
             var modName = modCode.Length > 0 ? models.GetValueOrDefault(modCode.ToUpperInvariant(), modCode) : "";
 
             items.Add(new PivotDriverTestRow(
-                items.Count + 1, dl, dName, dt.DriveTestCode, dt.DriveDate.ToString("yyyy-MM-dd"),
-                dt.DriverLicenseNo, cCode, cus?.FullName ?? dt.CustomerName, gender,
-                ageCode, ageName, modCode, modName, dt.DrvTestPlateNo ?? "", 1));
+                items.Count + 1, dl, dName, dt.DriveTestCode, dt.DriverTestType ?? "", dt.DriveDate.ToString("yyyy-MM-dd"),
+                dt.DriverLicenseNo, cCode, cus?.FullName ?? dt.CustomerName,
+                cus?.IDCardNo ?? "", cus?.IDCardType ?? "", cus?.Email ?? dt.Email ?? "", cus?.PhoneNo ?? dt.PhoneNo ?? "", cus?.Address ?? dt.Address ?? "",
+                gender, ageCode, ageName, modCode, modName, dt.DrvTestPlateNo ?? "", 1));
         }
 
         var srcMethod = isWh
@@ -1923,7 +2029,10 @@ public static class ReportModuleWave9Endpoints
                     discVal += amt * rate;
                 }
 
-                if (includeDetail && effCarSet.Contains(cKey) && (!ph.PaymentEndDate.HasValue || ph.PaymentEndDate.Value <= effPmtCutoff))
+                var passPmtCutoff = paymentEndDateTo.HasValue
+                    ? (ph.PaymentEndDate.HasValue && ph.PaymentEndDate.Value <= effPmtCutoff)
+                    : (!ph.PaymentEndDate.HasValue || ph.PaymentEndDate.Value <= effPmtCutoff);
+                if (includeDetail && effCarSet.Contains(cKey) && passPmtCutoff)
                 {
                     details.Add(new BaocaoBaolanhDetailRow(
                         details.Count + 1, g.GuaranteeNo, dl, dtl.CarId ?? "", dtl.VIN, dtl.GrtValue,
@@ -1931,9 +2040,6 @@ public static class ReportModuleWave9Endpoints
                         dtl.GuaranteeDetailStatus, pd.PaymentNo, amt, ph.PaymentEndDate?.ToString("yyyy-MM-dd") ?? ""));
                 }
             }
-
-            if (discVal == 0m)
-                discVal = g.DiscountPmtValue ?? actDtls.Sum(x => x.DiscountValue);
 
             var effRemain = effVal - effReceived;
             totAll += allVal; totEff += effVal; totRec += effReceived; totRem += effRemain; totDisc += discVal;
@@ -2009,12 +2115,13 @@ public static class ReportModuleWave9Endpoints
         {
             var dl = Clean(cv.DealerCode) ?? "";
             if (effDealer is not null && !string.Equals(dl, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
-            if (vinClean is not null && !string.Equals(cv.VIN.Trim(), vinClean, StringComparison.OrdinalIgnoreCase)) continue;
+            if (vinClean is not null && !cv.VIN.Contains(vinClean, StringComparison.OrdinalIgnoreCase)) continue;
             if (stClean is not null && !string.Equals(Clean(cv.StatusMortageEnd), stClean, StringComparison.OrdinalIgnoreCase)) continue;
             if (dtStart.HasValue && (!cv.MortageEndDate.HasValue || cv.MortageEndDate.Value < dtStart.Value)) continue;
             if (dtEnd.HasValue && (!cv.MortageEndDate.HasValue || cv.MortageEndDate.Value > dtEnd.Value)) continue;
 
-            docCarByVin.TryGetValue(cv.VIN.Trim().ToUpperInvariant(), out var drc);
+            if (!docCarByVin.TryGetValue(cv.VIN.Trim().ToUpperInvariant(), out var drc) && !string.IsNullOrWhiteSpace(cv.CarId))
+                docCarByVin.TryGetValue(cv.CarId.Trim().ToUpperInvariant(), out drc);
             CarDocRequest? hdr = (drc is not null && docReqs.TryGetValue(drc.RequestId, out var dh)) ? dh : null;
 
             BankGuaranteeDtl? gd = null;

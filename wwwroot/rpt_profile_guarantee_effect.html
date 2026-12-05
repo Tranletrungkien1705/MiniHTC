@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tình trạng hồ sơ &amp; hiệu lực bảo lãnh</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  tfoot td{font-weight:700;background:var(--bg-soft);border-top:2px solid var(--line)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo tình trạng hồ sơ &amp; hiệu lực bảo lãnh <span class="muted">(port 1:1 FrmBCTinhTrangHoSoHieuLucBaoLanh.cs — CarVinMasters / SalesOrders / BankGuarantees / CarDocRequests)</span></h1>
+<p class="muted">Nguồn LIVE: BizHTC.Rpt_ProfileGuaranteeEffect / _WH.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Duyệt ĐH từ (*)</label><input id="approvedDateFrom" type="date"></div>
+    <div><label>Duyệt ĐH đến</label><input id="approvedDateTo" type="date"></div>
+    <div><label>Đại lý</label><input id="dealerCode" type="text" placeholder="Tất cả"></div>
+    <div><label>Ngân hàng BL</label><input id="grtBankCode" type="text" placeholder="VD: TCB"></div>
+    <div><label>VIN</label><input id="vin" type="text" placeholder="Tùy chọn"></div>
+    <div><label>Loại hồ sơ</label>
+      <select id="typeReport"><option value="">Tất cả</option><option value="0">Quản lý nguồn (QĐN)</option><option value="1">Trực tiếp ĐL</option></select>
+    </div>
+    <div><label>TT Thế chấp</label><input id="statusMortageEnd" type="text" placeholder="VD: CHUA_GIAI_CHAP"></div>
+    <div style="padding-bottom:6px">
+      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="checkWH" type="checkbox"> WH
+      </label>
+    </div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất CSV</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>CarId</th><th>VIN</th><th>Đại lý</th><th>Model</th><th>Số ĐH</th><th>Ngày duyệt ĐH</th>
+          <th>Số BL NH</th><th>NH BL</th><th class="num">Giá trị BL</th><th class="num">Đã TT BL</th><th class="num">BL còn lại</th>
+          <th>Ngày HL</th><th>Ngày hết HL</th><th>TT Thế chấp</th><th>Hóa đơn HTC</th><th>Phiếu YC Hồ sơ</th><th>Loại CRR</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="18" class="muted">Nhập Ngày duyệt ĐH từ và nhấn Tìm kiếm.</td></tr></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+const now = new Date();
+F("approvedDateFrom").value = `${now.getFullYear()}-01-01`;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function buildParams() {
+  const qs = new URLSearchParams();
+  if (F("approvedDateFrom").value) qs.set("approvedDateFrom", F("approvedDateFrom").value);
+  if (F("approvedDateTo").value) qs.set("approvedDateTo", F("approvedDateTo").value);
+  if (F("dealerCode").value.trim()) qs.set("dealerCode", F("dealerCode").value.trim());
+  if (F("grtBankCode").value.trim()) qs.set("grtBankCode", F("grtBankCode").value.trim());
+  if (F("vin").value.trim()) qs.set("vin", F("vin").value.trim());
+  if (F("typeReport").value) qs.set("typeReport", F("typeReport").value);
+  if (F("statusMortageEnd").value.trim()) qs.set("statusMortageEnd", F("statusMortageEnd").value.trim());
+  if (F("checkWH").checked) qs.set("checkWH", "true");
+  return qs;
+}
+
+async function search() {
+  await getToken();
+  setMsg("Đang tải...", false);
+  const r = await fetch("/api/mod/reports/profile-guarantee-effect?" + buildParams().toString(), { headers: H() });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { setMsg(data.message || data.error || ("HTTP " + r.status), true); return; }
+  const items = data.items || [];
+  if (items.length === 0) {
+    F("tbody").innerHTML = '<tr><td colspan="18" class="muted">Không có dữ liệu hồ sơ bảo lãnh.</td></tr>';
+    F("tfoot").innerHTML = "";
+    setMsg("0 bản ghi (" + esc(data.source) + ")", false);
+    return;
+  }
+  F("tbody").innerHTML = items.map((x, i) => `<tr>
+    <td class="num">${i + 1}</td>
+    <td>${esc(x.carId)}</td><td>${esc(x.vin)}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.modelCode)}</td>
+    <td>${esc(x.soCode)}</td><td>${esc(x.osodApprovedDate)}</td><td>${esc(x.bankGuaranteeNo)}</td><td>${esc(x.grtBankCode)}</td>
+    <td class="num">${fmtNum(x.guaranteeValue)}</td><td class="num">${fmtNum(x.guarenteePmtAmount_AF)}</td><td class="num">${fmtNum(x.guaranteeValueRemain)}</td>
+    <td>${esc(x.dateStart)}</td><td>${esc(x.dateEnd)}</td><td>${esc(x.statusMortageEnd)}</td>
+    <td>${esc(x.htcInvoiceNo)}</td><td>${esc(x.docReqNo)}</td><td>${esc(x.typeCRR)}</td>
+  </tr>`).join("");
+  const t = data.totals || {};
+  F("tfoot").innerHTML = `<tr>
+    <td colspan="9">Tổng cộng (${items.length} xe)</td>
+    <td class="num">${fmtNum(t.guaranteeValue)}</td><td class="num">${fmtNum(t.guarenteePmtAmount_AF)}</td><td class="num">${fmtNum(t.guaranteeValueRemain)}</td>
+    <td colspan="6"></td>
+  </tr>`;
+  setMsg(`Đã tải ${items.length} xe (${esc(data.source)})`, false);
+}
+
+async function exportCsv() {
+  await getToken();
+  const r = await fetch("/api/mod/reports/profile-guarantee-effect/export?" + buildParams().toString(), { headers: H() });
+  if (!r.ok) { setMsg("Lỗi CSV: HTTP " + r.status, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "ProfileGuaranteeEffect.csv";
+  a.click();
+}
+
+F("btnSearch").addEventListener("click", search);
+F("btnExport").addEventListener("click", exportCsv);
+</script>
+</body>
+</html>

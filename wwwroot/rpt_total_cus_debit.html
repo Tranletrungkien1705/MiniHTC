@@ -50,12 +50,12 @@
     <table>
       <thead>
         <tr>
-          <th class="num">STT</th><th>Đại lý</th><th>Nhóm KH</th><th>Mã KH</th><th>Tên khách hàng</th>
+          <th class="num">STT</th><th>Đại lý</th><th>Mã nhóm KH</th><th>Tên nhóm KH</th><th>Địa chỉ nhóm KH</th><th>Mã KH</th><th>Tên khách hàng</th>
           <th>Điện thoại</th><th class="num">Đầu kỳ (TGD)</th><th class="num">Phát sinh tăng (PST)</th>
           <th class="num">Phát sinh giảm (PSG)</th><th class="num">Cuối kỳ (TGC)</th>
         </tr>
       </thead>
-      <tbody id="tbody"><tr><td colspan="10" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
+      <tbody id="tbody"><tr><td colspan="12" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
       <tfoot id="tfoot"></tfoot>
     </table>
   </div>
@@ -123,17 +123,17 @@ async function searchData() {
 
 function render(d) {
   if (!ITEMS.length) {
-    F("tbody").innerHTML = '<tr><td colspan="10" class="muted">Không có dữ liệu công nợ khách hàng trong kỳ.</td></tr>';
+    F("tbody").innerHTML = '<tr><td colspan="12" class="muted">Không có dữ liệu công nợ khách hàng trong kỳ.</td></tr>';
     F("tfoot").innerHTML = "";
     return;
   }
   F("tbody").innerHTML = ITEMS.map(x => `<tr>
-    <td class="num">${esc(x.index)}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.groupName)}</td>
+    <td class="num">${esc(x.index)}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.groupNo)}</td><td>${esc(x.groupName)}</td><td>${esc(x.groupAddress)}</td>
     <td>${esc(x.cusID)}</td><td><b>${esc(x.cusName)}</b></td><td>${esc(x.phone)}</td>
     <td class="num">${esc(fmtNum(x.tgd))}</td><td class="num">${esc(fmtNum(x.pst))}</td>
     <td class="num">${esc(fmtNum(x.psg))}</td><td class="num"><b>${esc(fmtNum(x.tgc))}</b></td>
   </tr>`).join("");
-  F("tfoot").innerHTML = `<tr><td colspan="6">Tổng cộng</td>
+  F("tfoot").innerHTML = `<tr><td colspan="8">Tổng cộng</td>
     <td class="num">${esc(fmtNum(d.totalTgd))}</td><td class="num">${esc(fmtNum(d.totalPst))}</td>
     <td class="num">${esc(fmtNum(d.totalPsg))}</td><td class="num">${esc(fmtNum(d.totalTgc))}</td></tr>`;
 }

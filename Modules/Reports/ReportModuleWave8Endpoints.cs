@@ -45,21 +45,25 @@ public static class ReportModuleWave8Endpoints
             && !string.Equals(requestedDealer.Trim(), effUserDealer, StringComparison.OrdinalIgnoreCase)
             && !string.Equals(requestedDealer.Trim(), "All", StringComparison.OrdinalIgnoreCase))
         {
+            var safeNs = string.Equals(errNamespace, "ErrCarSv_WH", StringComparison.OrdinalIgnoreCase) ? "ErrCarSv" : errNamespace;
             return Results.Json(new
             {
-                error = $"{errNamespace}.CommonAppData_MstDealerCannotAccess",
+                error = $"{safeNs}.CommonAppData_MstDealerCannotAccess",
                 message = $"Tài khoản đại lý {effUserDealer} không được phép tra cứu dữ liệu của đại lý {requestedDealer}!"
             }, statusCode: 403);
         }
         return null;
     }
 
-    private static IResult GuardHtcOnly(string? effUserDealer, string errNamespace) =>
-        Results.Json(new
+    private static IResult GuardHtcOnly(string? effUserDealer, string errNamespace)
+    {
+        var safeNs = string.Equals(errNamespace, "ErrCarSv_WH", StringComparison.OrdinalIgnoreCase) ? "ErrCarSv" : errNamespace;
+        return Results.Json(new
         {
-            error = $"{errNamespace}.CommonAppData_MstDealerCannotAccess",
+            error = $"{safeNs}.CommonAppData_MstDealerCannotAccess",
             message = $"Tài khoản đại lý {effUserDealer} không được phép truy cập báo cáo cấp HTC!"
         }, statusCode: 403);
+    }
 
     private static (DateTime? start, DateTime? end) NormalizeDateRange(DateTime? from, DateTime? to)
     {

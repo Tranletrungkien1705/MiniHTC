@@ -51,10 +51,10 @@
       <thead>
         <tr>
           <th class="num">STT</th><th>Đại lý</th><th>PartID</th><th>Mã phụ tùng</th><th>Tên tiếng Việt</th>
-          <th>ĐVT</th><th class="num">Giá thấp nhất</th><th class="num">Giá cao nhất</th><th class="num">Số lần biến động</th>
+          <th>Vị trí</th><th>ĐVT</th><th class="num">Giá thấp nhất</th><th class="num">Giá cao nhất</th><th class="num">Số lần biến động</th>
         </tr>
       </thead>
-      <tbody id="tbody"><tr><td colspan="9" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
+      <tbody id="tbody"><tr><td colspan="10" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -123,12 +123,12 @@ async function searchData() {
 
 function render() {
   if (!ITEMS.length) {
-    F("tbody").innerHTML = '<tr><td colspan="9" class="muted">Không có dữ liệu biến động giá nhập.</td></tr>';
+    F("tbody").innerHTML = '<tr><td colspan="10" class="muted">Không có dữ liệu biến động giá nhập.</td></tr>';
     return;
   }
   F("tbody").innerHTML = ITEMS.map(x => `<tr>
     <td class="num">${esc(x.index)}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.partID)}</td>
-    <td><b>${esc(x.partCode)}</b></td><td>${esc(x.vieName)}</td><td>${esc(x.unit)}</td>
+    <td><b>${esc(x.partCode)}</b></td><td>${esc(x.vieName)}</td><td>${esc(x.location)}</td><td>${esc(x.unit)}</td>
     <td class="num">${esc(fmtNum(x.minPrice))}</td><td class="num">${esc(fmtNum(x.maxPrice))}</td>
     <td class="num"><b>${esc(fmtNum(x.countPrice))}</b></td>
   </tr>`).join("");

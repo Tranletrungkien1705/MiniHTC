@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Chi tiết kế hoạch bán lẻ đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  input.cell{width:64px;padding:4px 6px;text-align:right}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Chi tiết kế hoạch bán lẻ đại lý <span class="muted">(port 1:1 FrmRpt_PlanRetailDtl.cs — PlanRetails / PlanRetailDtls / PlanRetailModels)</span></h1>
+<p class="muted">Nguồn LIVE: BizHTC.Rpt_PlanRetail_Get / Rpt_PlanRetail_Update (chỉ lưu khi PRStatus = P).</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Đại lý</label><input id="dealerCode" type="text" value="DL001"></div>
+    <div><label>Tháng KH</label><input id="planMonth" type="month"></div>
+    <div><label>Lần dự kiến</label>
+      <select id="planTimes"><option value="">Mới nhất</option><option value="1">Lần 1</option><option value="2">Lần 2</option><option value="3">Lần 3</option><option value="4">Lần 4</option><option value="5">Lần 5</option><option value="6">Lần 6</option></select>
+    </div>
+    <div><label>Ghi chú</label><input id="remark" type="text" placeholder="Ghi chú..."></div>
+    <button class="primary" id="btnLoad">Tải kế hoạch</button>
+    <button class="primary" id="btnSave">Lưu cập nhật</button>
+    <button class="ok" id="btnExport">Xuất CSV</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">1. Tổng hợp theo Model</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Model</th><th class="num">Khả dụng ĐL</th><th class="num">KH Ký HĐ</th>
+        <th class="num">Lần 1</th><th class="num">Lần 2</th><th class="num">Lần 3</th>
+        <th class="num">Ký mới</th><th class="num">% Ký/KH</th><th class="num">Bán lẻ</th><th class="num">% BL/KH</th>
+      </tr>
+    </thead>
+    <tbody id="tbodySub"><tr><td colspan="10" class="muted">Nhấn Tải kế hoạch.</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">2. Chi tiết theo Spec &amp; Màu (sửa trực tiếp khi PRStatus = P)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th><th>Spec</th><th>Màu</th><th class="num">Khả dụng</th><th class="num">KH Ký</th>
+          <th class="num">Lần 1</th><th class="num">Lần 2</th><th class="num">Lần 3</th>
+          <th class="num">Lần 4</th><th class="num">Lần 5</th><th class="num">Lần 6</th>
+          <th class="num">Ký mới</th><th class="num">% Ký</th><th class="num">Bán lẻ</th><th class="num">% BL</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let CURRENT_ID = 0;
+let CURRENT_ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+F("planMonth").value = new Date().toISOString().slice(0, 7);
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+async function loadPlan() {
+  await getToken();
+  const qs = new URLSearchParams({ dealerCode: F("dealerCode").value.trim(), planMonth: F("planMonth").value });
+  if (F("planTimes").value) qs.set("planTimes", F("planTimes").value);
+  setMsg("Đang tải...", false);
+  const r = await fetch("/api/mod/reports/plan-retail-dtl?" + qs.toString(), { headers: H() });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { setMsg(data.message || data.error || ("HTTP " + r.status), true); return; }
+  CURRENT_ID = data.header ? data.header.id : 0;
+  CURRENT_ITEMS = data.items || [];
+  if (data.header) F("remark").value = data.header.remark || "";
+  const sub = data.totalByModel || [];
+  F("tbodySub").innerHTML = sub.map(s => `<tr>
+    <td>${esc(s.modelCode)}</td><td class="num">${fmtNum(s.qtyAvailDealer)}</td><td class="num">${fmtNum(s.qtyCtrSignTarget)}</td>
+    <td class="num">${fmtNum(s.qtyPlan1st)}</td><td class="num">${fmtNum(s.qtyPlan2nd)}</td><td class="num">${fmtNum(s.qtyPlan3rd)}</td>
+    <td class="num">${fmtNum(s.qtyNewSignInMonth)}</td><td class="num">${fmtNum(s.qtyNewSignPerTarget)}%</td>
+    <td class="num">${fmtNum(s.qtyRetailed)}</td><td class="num">${fmtNum(s.qtyRetailedPerPlan)}%</td>
+  </tr>`).join("");
+  F("tbody").innerHTML = CURRENT_ITEMS.map((x, idx) => `<tr data-id="${x.id}">
+    <td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.colorCode)}</td>
+    <td><input class="cell" data-f="qtyAvailDealer" data-i="${idx}" type="number" min="0" value="${Number(x.qtyAvailDealer)}"></td>
+    <td><input class="cell" data-f="qtyCtrSignTarget" data-i="${idx}" type="number" min="0" value="${Number(x.qtyCtrSignTarget)}"></td>
+    <td><input class="cell" data-f="qtyPlan1st" data-i="${idx}" type="number" min="0" value="${Number(x.qtyPlan1st)}"></td>
+    <td><input class="cell" data-f="qtyPlan2nd" data-i="${idx}" type="number" min="0" value="${Number(x.qtyPlan2nd)}"></td>
+    <td><input class="cell" data-f="qtyPlan3rd" data-i="${idx}" type="number" min="0" value="${Number(x.qtyPlan3rd)}"></td>
+    <td><input class="cell" data-f="qtyPlan4th" data-i="${idx}" type="number" min="0" value="${Number(x.qtyPlan4th)}"></td>
+    <td><input class="cell" data-f="qtyPlan5th" data-i="${idx}" type="number" min="0" value="${Number(x.qtyPlan5th)}"></td>
+    <td><input class="cell" data-f="qtyPlan6th" data-i="${idx}" type="number" min="0" value="${Number(x.qtyPlan6th)}"></td>
+    <td class="num">${fmtNum(x.qtyNewSignInMonth)}</td><td class="num">${fmtNum(x.qtyNewSignPerTarget)}%</td>
+    <td class="num">${fmtNum(x.qtyRetailed)}</td><td class="num">${fmtNum(x.qtyRetailedPerPlan)}%</td>
+  </tr>`).join("");
+  setMsg(`Đã nạp ${CURRENT_ITEMS.length} dòng (PRStatus=${esc(data.header && data.header.prStatus)})`, false);
+}
+
+async function savePlan() {
+  if (!CURRENT_ID || CURRENT_ITEMS.length === 0) { setMsg("Hãy tải kế hoạch trước khi lưu.", true); return; }
+  await getToken();
+  const details = CURRENT_ITEMS.map((x, idx) => {
+    const getVal = f => Number(document.querySelector(`input[data-i="${idx}"][data-f="${f}"]`).value || 0);
+    return {
+      id: x.id,
+      qtyAvailDealer: getVal("qtyAvailDealer"),
+      qtyCtrSignTarget: getVal("qtyCtrSignTarget"),
+      qtyPlan1st: getVal("qtyPlan1st"),
+      qtyPlan2nd: getVal("qtyPlan2nd"),
+      qtyPlan3rd: getVal("qtyPlan3rd"),
+      qtyPlan4th: getVal("qtyPlan4th"),
+      qtyPlan5th: getVal("qtyPlan5th"),
+      qtyPlan6th: getVal("qtyPlan6th")
+    };
+  });
+  const r = await fetch("/api/mod/reports/plan-retail-dtl/save", {
+    method: "POST",
+    headers: H({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ planRetailId: CURRENT_ID, remark: F("remark").value.trim(), details })
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { setMsg(data.message || data.error || ("HTTP " + r.status), true); return; }
+  setMsg("Đã lưu cập nhật kế hoạch bán lẻ!", false);
+  await loadPlan();
+}
+
+async function exportCsv() {
+  await getToken();
+  const qs = new URLSearchParams({ dealerCode: F("dealerCode").value.trim(), planMonth: F("planMonth").value });
+  if (F("planTimes").value) qs.set("planTimes", F("planTimes").value);
+  const r = await fetch("/api/mod/reports/plan-retail-dtl/export?" + qs.toString(), { headers: H() });
+  if (!r.ok) { setMsg("Lỗi CSV: HTTP " + r.status, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "PlanRetailDtl.csv";
+  a.click();
+}
+
+F("btnLoad").addEventListener("click", loadPlan);
+F("btnSave").addEventListener("click", savePlan);
+F("btnExport").addEventListener("click", exportCsv);
+</script>
+</body>
+</html>

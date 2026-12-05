@@ -49,12 +49,12 @@
     <table>
       <thead>
         <tr>
-          <th class="num">STT</th><th>Mã ĐL</th><th>Tên ĐL</th><th>Mã lái thử</th><th>Ngày lái thử</th>
-          <th>Số GPLX</th><th>Khách hàng</th><th>Giới tính</th><th>Độ tuổi</th>
-          <th>Mã Model</th><th>Tên Model</th><th>Biển số xe thử</th><th class="num">SL</th>
+          <th class="num">STT</th><th>Mã ĐL</th><th>Tên ĐL</th><th>Mã lái thử</th><th>Loại lái thử</th><th>Ngày lái thử</th>
+          <th>Số GPLX</th><th>Khách hàng</th><th>Số CMND</th><th>Loại CMND</th><th>Email</th><th>SĐT</th><th>Địa chỉ</th>
+          <th>Giới tính</th><th>Độ tuổi</th><th>Mã Model</th><th>Tên Model</th><th>Biển số xe thử</th><th class="num">SL</th>
         </tr>
       </thead>
-      <tbody id="tbody"><tr><td colspan="13" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
+      <tbody id="tbody"><tr><td colspan="19" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -119,13 +119,14 @@ async function searchData() {
 
 function render() {
   if (!ITEMS.length) {
-    F("tbody").innerHTML = '<tr><td colspan="13" class="muted">Không có dữ liệu lái thử trong kỳ.</td></tr>';
+    F("tbody").innerHTML = '<tr><td colspan="19" class="muted">Không có dữ liệu lái thử trong kỳ.</td></tr>';
     return;
   }
   F("tbody").innerHTML = ITEMS.map(x => `<tr>
     <td class="num">${esc(x.index)}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.dealerName)}</td>
-    <td><b>${esc(x.driveTestCode)}</b></td><td>${esc(x.driveDate)}</td><td>${esc(x.driverLicenseNo)}</td>
-    <td>${esc(x.customerName)}</td><td>${esc(x.genderName)}</td><td>${esc(x.rangeAgeName)}</td>
+    <td><b>${esc(x.driveTestCode)}</b></td><td>${esc(x.driverTestType)}</td><td>${esc(x.driveDate)}</td><td>${esc(x.driverLicenseNo)}</td>
+    <td>${esc(x.customerName)}</td><td>${esc(x.ddcidCardNo)}</td><td>${esc(x.ddcidCardType)}</td><td>${esc(x.ddcEmail)}</td><td>${esc(x.ddcPhoneNo)}</td><td>${esc(x.ddcAddress)}</td>
+    <td>${esc(x.genderName)}</td><td>${esc(x.rangeAgeName)}</td>
     <td>${esc(x.modelCode)}</td><td>${esc(x.modelName)}</td><td>${esc(x.drvTestPlateNo)}</td>
     <td class="num">${esc(x.total)}</td>
   </tr>`).join("");
