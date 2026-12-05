@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Hồ sơ chi tiết khách hàng dịch vụ &amp; xe</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1200px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Hồ sơ chi tiết khách hàng dịch vụ &amp; xe <span class="muted">(port 1:1 FrmCustomerDetailInfo.cs — SerCustomerUpdate &amp; Ser_PlateNo_Exist)</span></h1>
+<p class="muted">Xem, tạo mới hoặc cập nhật thông tin khách hàng và đăng ký xe gắn với khách hàng (kiểm tra trùng biển số).</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Mã khách hàng</label><input id="cCode" value="CUS-W3-001"></div>
+    <div><label>Tên khách hàng (*)</label><input id="cName"></div>
+    <div><label>Loại KH</label><select id="cType"><option value="CN">CN - Cá nhân</option><option value="DN">DN - Doanh nghiệp</option></select></div>
+    <div><label>Di động</label><input id="cMobile"></div>
+    <div><label>Email</label><input id="cEmail"></div>
+    <div><label>Địa chỉ</label><input id="cAddr"></div>
+    <div><label>Mã số thuế</label><input id="cTax"></div>
+    <div><label>Người liên hệ</label><input id="cContName"></div>
+    <div><label>SĐT liên hệ</label><input id="cContMobile"></div>
+    <div><label>Ghi chú</label><input id="cNote"></div>
+  </div>
+  <div class="bar">
+    <button id="btnLoad">Tải hồ sơ</button>
+    <button class="primary" id="btnUpdate">Cập nhật hồ sơ</button>
+    <button id="btnCreate">Tạo khách hàng mới</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <b>Thêm xe cho khách hàng hiện tại</b>
+  <div class="grid">
+    <div><label>Số khung VIN (*)</label><input id="carVin" placeholder="RLU..."></div>
+    <div><label>Biển số</label><input id="carPlate" placeholder="30H-12345"></div>
+    <div><label>Số máy</label><input id="carEng"></div>
+    <div><label>Model</label><input id="carModel" value="SOLATI"></div>
+    <div><label>Màu xe</label><input id="carColor" value="TW3"></div>
+    <div><label>Km hiện tại</label><input id="carKm" type="number" value="0"></div>
+  </div>
+  <div class="bar"><button class="primary" id="btnAddCar">Thêm xe</button></div>
+</div>
+<div class="card">
+  <b>Danh sách xe sở hữu (<span id="carCnt">0</span>)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>CarID</th><th>Biển số</th><th>VIN</th><th>Số máy</th><th>Model</th><th>Màu</th><th>Km</th><th>ĐK Bảo hành</th><th>Hết hạn BH</th></tr></thead>
+      <tbody id="carRows"><tr><td colspan="9" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H(json) { const h = { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; if (json) h["Content-Type"] = "application/json"; return h; }
+
+function readPayload(includeCode) {
+  const p = {
+    cusName: F("cName").value.trim(),
+    cusTypeID: F("cType").value,
+    mobile: F("cMobile").value.trim(),
+    email: F("cEmail").value.trim(),
+    address: F("cAddr").value.trim(),
+    taxCode: F("cTax").value.trim(),
+    contName: F("cContName").value.trim(),
+    contMobile: F("cContMobile").value.trim(),
+    note: F("cNote").value.trim()
+  };
+  if (includeCode) p.cusCode = F("cCode").value.trim();
+  return p;
+}
+
+async function loadDetail() {
+  const code = F("cCode").value.trim(); if (!code) return;
+  await getToken();
+  const r = await fetch("/api/war/customer-detail/" + encodeURIComponent(code), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  const c = d.customer;
+  F("cName").value = c.cusName || "";
+  F("cType").value = c.cusTypeID || "CN";
+  F("cMobile").value = c.mobile || "";
+  F("cEmail").value = c.email || "";
+  F("cAddr").value = c.address || "";
+  F("cTax").value = c.taxCode || "";
+  F("cContName").value = c.contName || "";
+  F("cContMobile").value = c.contMobile || "";
+  F("cNote").value = c.note || "";
+  const cars = d.cars || [];
+  F("carCnt").textContent = cars.length;
+  F("carRows").innerHTML = cars.map(x => `<tr>
+    <td>${esc(x.carID)}</td><td><b>${esc(x.plateNo)}</b></td><td>${esc(x.frameNo)}</td>
+    <td>${esc(x.engineNo)}</td><td>${esc(x.modelCode)}</td><td>${esc(x.colorCode)}</td>
+    <td>${x.currentKm}</td><td>${esc(x.warrantyRegistrationDate)}</td><td>${esc(x.warrantyExpiresDate)}</td>
+  </tr>`).join("") || '<tr><td colspan="9" class="muted">Chưa có xe.</td></tr>';
+}
+
+F("btnUpdate").addEventListener("click", async () => {
+  await getToken();
+  const code = F("cCode").value.trim();
+  const r = await fetch("/api/war/customer-detail/" + encodeURIComponent(code), {
+    method: "PUT", headers: H(true), body: JSON.stringify(readPayload(false))
+  });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  F("msg").textContent = `Đã cập nhật khách hàng ${d.cusCode}.`;
+  loadDetail();
+});
+
+F("btnCreate").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/war/customer-detail", {
+    method: "POST", headers: H(true), body: JSON.stringify(readPayload(true))
+  });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  F("cCode").value = d.cusCode;
+  F("msg").textContent = `Đã tạo khách hàng mới ${d.cusCode}.`;
+  loadDetail();
+});
+
+F("btnAddCar").addEventListener("click", async () => {
+  await getToken();
+  const code = F("cCode").value.trim();
+  const r = await fetch("/api/war/customer-detail/" + encodeURIComponent(code) + "/cars", {
+    method: "POST", headers: H(true),
+    body: JSON.stringify({
+      frameNo: F("carVin").value.trim(),
+      plateNo: F("carPlate").value.trim(),
+      engineNo: F("carEng").value.trim(),
+      modelCode: F("carModel").value.trim(),
+      colorCode: F("carColor").value.trim(),
+      currentKm: Number(F("carKm").value || 0)
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  F("msg").textContent = `Đã gắn xe ${d.frameNo} (${d.plateNo || "-"}).`;
+  loadDetail();
+});
+
+const qsCode = new URLSearchParams(location.search).get("cusCode");
+if (qsCode) F("cCode").value = qsCode;
+F("btnLoad").addEventListener("click", loadDetail);
+loadDetail();
+</script>
+</body>
+</html>

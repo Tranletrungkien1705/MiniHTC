@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý CSKH 24h theo RO đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:3px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Quản lý CSKH 24h theo RO đại lý <span class="muted">(port 1:1 FrmCustomerCare24h.cs — Ser_CustomerCare24h)</span></h1>
+<p class="muted">Theo dõi cuộc gọi CSKH 24h sau giao xe, ghi nhận phản hồi khách hàng và cập nhật trạng thái liên hệ.</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Mã đại lý</label><input id="qDealer" placeholder="VN001"></div>
+    <div><label>Biển số</label><input id="qPlate"></div>
+    <div><label>Số RO</label><input id="qRo"></div>
+    <div><label>Trạng thái</label>
+      <select id="qStatus">
+        <option value="">Tất cả</option>
+        <option value="PEND">Chưa liên hệ (PEND)</option>
+        <option value="CINFB">Đã LH, chưa phản hồi (CINFB)</option>
+        <option value="CIFB">Đã LH, đã phản hồi (CIFB)</option>
+        <option value="REJ">Không liên hệ (REJ)</option>
+      </select>
+    </div>
+    <div><label>Đã gọi</label><select id="qCall"><option value="">Tất cả</option><option value="1">Đã gọi (1)</option><option value="0">Chưa gọi (0)</option></select></div>
+    <div><label>Từ ngày</label><input id="qFrom" type="date"></div>
+    <div><label>Đến ngày</label><input id="qTo" type="date"></div>
+  </div>
+  <div class="bar"><button class="primary" id="btnSearch">Tìm kiếm</button><span id="msg"></span></div>
+</div>
+<div class="card">
+  <b>Danh sách phiếu CSKH 24h (<span id="cnt">0</span>)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Số phiếu</th><th>Số RO</th><th>Biển số</th><th>Khách hàng</th><th>SĐT</th><th>Trạng thái</th><th>Ngày liên hệ</th><th>Phản hồi KH</th><th>Ghi chú</th><th>Lưu</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H(json) { const h = { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; if (json) h["Content-Type"] = "application/json"; return h; }
+
+async function search() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+  if (F("qPlate").value.trim()) p.set("plateNo", F("qPlate").value.trim());
+  if (F("qRo").value.trim()) p.set("roNo", F("qRo").value.trim());
+  if (F("qStatus").value) p.set("status", F("qStatus").value);
+  if (F("qCall").value) p.set("isCall", F("qCall").value);
+  if (F("qFrom").value) p.set("fromDate", F("qFrom").value);
+  if (F("qTo").value) p.set("toDate", F("qTo").value);
+  const r = await fetch("/api/war/care-24h/list?" + p.toString(), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  const items = d.items || [];
+  F("cnt").textContent = items.length;
+  F("rows").innerHTML = items.map((x, i) => `<tr data-care="${esc(x.careNo)}">
+    <td>${i + 1}</td><td><b>${esc(x.careNo)}</b></td><td>${esc(x.roNo)}</td>
+    <td>${esc(x.plateNo)}</td><td>${esc(x.cusName)}</td><td>${esc(x.cusPhone)}</td>
+    <td>
+      <select class="st-sel">
+        <option value="PEND"${x.status==="PEND"?" selected":""}>Chưa liên hệ</option>
+        <option value="CINFB"${x.status==="CINFB"?" selected":""}>Đã LH, chưa PH</option>
+        <option value="CIFB"${x.status==="CIFB"?" selected":""}>Đã LH, đã PH</option>
+        <option value="REJ"${x.status==="REJ"?" selected":""}>Không liên hệ</option>
+      </select>
+    </td>
+    <td><input type="date" class="dt-inp" value="${esc(x.contactDate)}"></td>
+    <td><input class="fb-inp" value="${esc(x.cusFeedback)}" placeholder="Phản hồi"></td>
+    <td><input class="note-inp" value="${esc(x.note)}" placeholder="Ghi chú"></td>
+    <td><button class="sm primary btn-save">Lưu</button></td>
+  </tr>`).join("") || '<tr><td colspan="11" class="muted">Không có phiếu CSKH 24h.</td></tr>';
+}
+
+F("rows").addEventListener("click", async e => {
+  const btn = e.target.closest(".btn-save"); if (!btn) return;
+  const tr = btn.closest("tr");
+  await getToken();
+  const body = {
+    status: tr.querySelector(".st-sel").value,
+    contactDate: tr.querySelector(".dt-inp").value || null,
+    isCall: "1",
+    cusFeedback: tr.querySelector(".fb-inp").value,
+    note: tr.querySelector(".note-inp").value
+  };
+  const r = await fetch("/api/war/care-24h/" + encodeURIComponent(tr.dataset.care), {
+    method: "PUT", headers: H(true), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  F("msg").textContent = `Đã lưu ${d.careNo} → ${d.statusText}.`;
+  search();
+});
+F("btnSearch").addEventListener("click", search);
+search();
+</script>
+</body>
+</html>

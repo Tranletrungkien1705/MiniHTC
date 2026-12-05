@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Hỗ trợ lịch hẹn dịch vụ đa đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:3px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Hỗ trợ lịch hẹn dịch vụ đa đại lý <span class="muted">(port 1:1 FrmSupport_Ser_App.cs — idocNet_Support_Ser_App_Get)</span></h1>
+<p class="muted">Tra cứu lịch hẹn dịch vụ từ CSKH / Tổng đài HCC / Đại lý, xem hạng mục công việc &amp; phụ tùng dự kiến và điều phối trạng thái.</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Mã đại lý</label><input id="qDealer" placeholder="VN001"></div>
+    <div><label>Số lịch hẹn</label><input id="qAppNo" placeholder="APP-..."></div>
+    <div><label>Biển số</label><input id="qPlate"></div>
+    <div><label>Tên khách hàng</label><input id="qCus"></div>
+    <div><label>Người tạo</label><input id="qCreator"></div>
+    <div><label>Trạng thái</label>
+      <select id="qStatus"><option value="">Tất cả</option><option value="NEW">NEW</option><option value="PEND">PEND</option><option value="CONF">CONF</option><option value="DONE">DONE</option><option value="CANC">CANC</option></select>
+    </div>
+    <div><label>Từ ngày</label><input id="qFrom" type="date"></div>
+    <div><label>Đến ngày</label><input id="qTo" type="date"></div>
+  </div>
+  <div class="bar"><button class="primary" id="btnSearch">Tìm kiếm</button><span id="msg"></span></div>
+</div>
+<div class="card">
+  <b>Danh sách lịch hẹn dịch vụ (<span id="cnt">0</span>)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Số lịch hẹn</th><th>Đại lý</th><th>Ngày hẹn</th><th>Giờ</th><th>Biển số</th><th>Khách hàng</th><th>Model</th><th>Khoang</th><th>Trạng thái</th><th>Ghi chú</th><th>Lưu</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<div class="card">
+  <b>Chi tiết công việc (<span id="sCnt">0</span>) &amp; Phụ tùng dự kiến (<span id="pCnt">0</span>)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Số lịch hẹn</th><th>Loại</th><th>Mã</th><th>Tên hạng mục</th><th>SL / Giờ chuẩn</th><th>Ghi chú</th></tr></thead>
+      <tbody id="dtlRows"><tr><td colspan="6" class="muted">Chưa có chi tiết.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H(json) { const h = { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; if (json) h["Content-Type"] = "application/json"; return h; }
+
+async function search() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+  if (F("qAppNo").value.trim()) p.set("appNo", F("qAppNo").value.trim());
+  if (F("qPlate").value.trim()) p.set("plateNo", F("qPlate").value.trim());
+  if (F("qCus").value.trim()) p.set("cusName", F("qCus").value.trim());
+  if (F("qCreator").value.trim()) p.set("creator", F("qCreator").value.trim());
+  if (F("qStatus").value) p.set("appStatus", F("qStatus").value);
+  if (F("qFrom").value) p.set("fromDate", F("qFrom").value);
+  if (F("qTo").value) p.set("toDate", F("qTo").value);
+  const r = await fetch("/api/war/support-ser-app/search?" + p.toString(), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  const items = d.items || [];
+  F("cnt").textContent = items.length;
+  F("rows").innerHTML = items.map((x, i) => `<tr data-app="${esc(x.appNo)}">
+    <td>${i + 1}</td><td><b>${esc(x.appNo)}</b></td><td>${esc(x.dealerCode)}</td>
+    <td>${esc(x.appDateTime)}</td><td>${esc(x.appTime)}</td>
+    <td>${esc(x.plateNo)}</td><td>${esc(x.cusName)}</td><td>${esc(x.modelName)}</td>
+    <td><input class="cav-inp" value="${esc(x.cavityID)}" style="width:70px"></td>
+    <td>
+      <select class="st-sel">
+        <option value="NEW"${x.appStatus==="NEW"?" selected":""}>NEW</option>
+        <option value="PEND"${x.appStatus==="PEND"?" selected":""}>PEND</option>
+        <option value="CONF"${x.appStatus==="CONF"?" selected":""}>CONF</option>
+        <option value="DONE"${x.appStatus==="DONE"?" selected":""}>DONE</option>
+        <option value="CANC"${x.appStatus==="CANC"?" selected":""}>CANC</option>
+      </select>
+    </td>
+    <td><input class="note-inp" value="${esc(x.note)}"></td>
+    <td><button class="sm primary btn-save">Lưu</button></td>
+  </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có lịch hẹn phù hợp.</td></tr>';
+
+  const si = d.serviceItems || [], pi = d.partItems || [];
+  F("sCnt").textContent = si.length; F("pCnt").textContent = pi.length;
+  const merged = [
+    ...si.map(s => ({ appNo: s.appNo, kind: "Công việc", code: s.serCode, name: s.serName, qty: s.stdManHour, note: s.note })),
+    ...pi.map(p => ({ appNo: p.appNo, kind: "Phụ tùng", code: p.partCode, name: p.partName, qty: p.quantity, note: p.note }))
+  ];
+  F("dtlRows").innerHTML = merged.map(m => `<tr>
+    <td>${esc(m.appNo)}</td><td>${esc(m.kind)}</td><td>${esc(m.code)}</td>
+    <td>${esc(m.name)}</td><td>${esc(m.qty)}</td><td>${esc(m.note)}</td>
+  </tr>`).join("") || '<tr><td colspan="6" class="muted">Không có hạng mục.</td></tr>';
+}
+
+F("rows").addEventListener("click", async e => {
+  const btn = e.target.closest(".btn-save"); if (!btn) return;
+  const tr = btn.closest("tr");
+  await getToken();
+  const r = await fetch("/api/war/support-ser-app/" + encodeURIComponent(tr.dataset.app) + "/status", {
+    method: "PUT", headers: H(true),
+    body: JSON.stringify({
+      appStatus: tr.querySelector(".st-sel").value,
+      cavityID: tr.querySelector(".cav-inp").value,
+      note: tr.querySelector(".note-inp").value
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  F("msg").textContent = `Đã cập nhật lịch hẹn ${d.appNo} → ${d.appStatus}.`;
+  search();
+});
+F("btnSearch").addEventListener("click", search);
+search();
+</script>
+</body>
+</html>
