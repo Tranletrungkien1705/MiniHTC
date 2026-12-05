@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản trị bảng hiển thị trạng thái dịch vụ (FrmStatusServiceAdmin)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1520px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid-cfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px;align-items:end}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:500px}
+  table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:12px;font-weight:700;background:#7f1d1d;color:#fff;position:sticky;top:0;z-index:1}
+  td.c,th.c{text-align:center}
+  .pbar{width:110px;height:12px;border:1px solid var(--line);border-radius:999px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+  .pfill{height:100%;background:#f59e0b}
+  .pfill.red{background:#ef4444}
+  .pfill.ok{background:#22c55e}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Quản trị bảng hiển thị trạng thái dịch vụ</h1>
+      <div class="tag">port 1:1 FrmStatusServiceAdmin.cs — Cấu hình Mst_Param + thanh tiến độ & giờ giao xe</div>
+    </div>
+    <div class="bar">
+      <span>Giờ máy chủ: <b id="lblTime">--:--:--</b></span>
+      <a class="nav" href="/ser_status_service.html">← Bảng hiển thị xưởng</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Cấu hình tham số hiển thị (Mst_Param)</span>
+      <span id="msgBox" class="msg"></span>
+    </div>
+    <div class="grid-cfg">
+      <div class="field"><label>Đại lý</label><select id="selDealer"></select></div>
+      <div class="field"><label>Chu kỳ làm mới (giây)</label><input id="txtRefresh" type="number" min="5" max="3600" value="30"></div>
+      <div class="field"><label>URL ảnh quảng cáo</label><input id="txtBanner" placeholder="https://..."></div>
+      <div class="field"><label>Ngày hiển thị</label><input id="deDate" type="date"></div>
+      <div class="field"><label>Lọc ngày &amp; cỡ trang</label>
+        <div class="bar">
+          <label><input type="checkbox" id="chkAllDates" checked> Tất cả ngày</label>
+          <select id="cboPageSize"><option value="20" selected>20</option><option value="30">30</option><option value="50">50</option></select>
+        </div>
+      </div>
+      <div class="field"><label>Trạng thái hiển thị</label>
+        <div class="bar">
+          <label><input type="checkbox" id="chkDangSua" checked> Đang sửa</label>
+          <label><input type="checkbox" id="chkChoGiao" checked> Chờ giao</label>
+          <label><input type="checkbox" id="chkTamDung" checked> Tạm dừng</label>
+        </div>
+      </div>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="btnSaveCfg">Lưu cấu hình Mst_Param</button>
+      <button id="btnReload">Tải lại bảng</button>
+      <span id="bannerWrap" style="display:none"><img id="imgBannerPreview" alt="Ads Banner" style="max-height:42px;border-radius:6px;border:1px solid var(--line)"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Bảng giám sát tiến độ sửa chữa (<span id="rowCount">0</span> xe)</span>
+      <div class="bar">
+        <button id="btnPrev">← Trước</button>
+        <span>Trang <b id="lblPage">1/1</b></span>
+        <button id="btnNext">Sau →</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c">STT</th>
+            <th>Biển số</th>
+            <th>Số BG / RO</th>
+            <th>Khách hàng</th>
+            <th>Model / Nhãn hiệu</th>
+            <th>Trạng thái</th>
+            <th>Tiến độ</th>
+            <th>Dự kiến giao</th>
+            <th>Thời gian còn lại</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+let CUR_PAGE = 1;
+let TOTAL_PAGES = 1;
+let REFRESH_TIMER = null;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showMsg(txt, err) { const el = F("msgBox"); el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/wave5-lookups", { headers: hdrs() });
+  const j = await r.json();
+  F("selDealer").innerHTML = ['<option value="">Mặc định</option>']
+    .concat((j.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`)).join("");
+}
+
+function renderBannerPreview(url) {
+  const u = (url || "").trim();
+  if (/^(https?:\/\/|\/)/i.test(u)) {
+    F("imgBannerPreview").src = u;
+    F("bannerWrap").style.display = "inline-block";
+  } else {
+    F("imgBannerPreview").removeAttribute("src");
+    F("bannerWrap").style.display = "none";
+  }
+}
+
+async function loadAdmin(page) {
+  await getToken();
+  if (typeof page === "number" && page >= 1) CUR_PAGE = page;
+  const p = new URLSearchParams();
+  if (F("selDealer").value) p.set("dealerCode", F("selDealer").value);
+  if (F("deDate").value) p.set("dateCurrent", F("deDate").value);
+  p.set("allDates", F("chkAllDates").checked ? "true" : "false");
+  p.set("page", String(CUR_PAGE));
+  p.set("pageSize", F("cboPageSize").value || "20");
+  const r = await fetch("/api/mod-service/status-service/admin?" + p.toString(), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(j.message || "Lỗi tải dữ liệu Admin", true); return; }
+  F("lblTime").textContent = j.serverTime || "";
+  TOTAL_PAGES = Math.max(1, j.totalPages || 1);
+  F("lblPage").textContent = `${CUR_PAGE}/${TOTAL_PAGES}`;
+  if (j.paramsConfig) {
+    F("chkDangSua").checked = j.paramsConfig.flagDangSua === "1";
+    F("chkChoGiao").checked = j.paramsConfig.flagChoGiaoXe === "1";
+    F("chkTamDung").checked = j.paramsConfig.flagTamDung === "1";
+    const sec = Number(j.paramsConfig.refreshIntervalSec || 30);
+    F("txtRefresh").value = String(sec);
+    F("txtBanner").value = j.paramsConfig.adsBannerUrl || "";
+    renderBannerPreview(j.paramsConfig.adsBannerUrl);
+    if (REFRESH_TIMER) clearInterval(REFRESH_TIMER);
+    if (sec >= 5 && sec <= 3600) REFRESH_TIMER = setInterval(() => loadAdmin(), sec * 1000);
+  }
+  const rows = j.items || [];
+  F("rowCount").textContent = String(j.total || 0);
+  if (!rows.length) {
+    F("gridBody").innerHTML = '<tr><td colspan="9" class="c" style="padding:14px;color:var(--muted)">Không có dữ liệu hiển thị.</td></tr>';
+    return;
+  }
+  F("gridBody").innerHTML = rows.map(x => {
+    const fillCls = x.processColor === "red" ? "red" : (x.processPercent >= 85 ? "ok" : "");
+    return `<tr>
+      <td class="c">${x.stt}</td>
+      <td><b>${esc(x.plateNo)}</b></td>
+      <td>${esc(x.roroNo)}</td>
+      <td>${esc(x.cusName)}</td>
+      <td>${esc(x.trademarkNameModel)}</td>
+      <td><b>${esc(x.statusNew)}</b></td>
+      <td><span class="pbar"><span class="pfill ${fillCls}" style="width:${Number(x.processPercent || 0)}%"></span></span>${Number(x.processPercent || 0)}%</td>
+      <td>${esc(x.planedDeliveryDate)}</td>
+      <td style="color:${x.isOverdue ? "#ef4444" : "inherit"}">${esc(x.timeRemain)}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function saveParams() {
+  await getToken();
+  const payload = {
+    dealerCode: F("selDealer").value || null,
+    flagDangSua: F("chkDangSua").checked ? "1" : "0",
+    flagChoGiaoXe: F("chkChoGiao").checked ? "1" : "0",
+    flagTamDung: F("chkTamDung").checked ? "1" : "0",
+    refreshIntervalSec: F("txtRefresh").value.trim(),
+    adsBannerUrl: F("txtBanner").value.trim()
+  };
+  const r = await fetch("/api/mod-service/status-service/admin/params", {
+    method: "PUT", headers: hdrs(), body: JSON.stringify(payload)
+  });
+  const j = await r.json();
+  if (!r.ok) { showMsg(j.message || "Lỗi lưu cấu hình", true); return; }
+  showMsg("Đã lưu cấu hình Mst_Param cho " + j.dealerCode, false);
+  await loadAdmin();
+}
+
+F("btnSaveCfg").addEventListener("click", saveParams);
+F("btnReload").addEventListener("click", () => loadAdmin(1));
+F("selDealer").addEventListener("change", () => loadAdmin(1));
+F("cboPageSize").addEventListener("change", () => loadAdmin(1));
+F("chkAllDates").addEventListener("change", () => loadAdmin(1));
+F("deDate").addEventListener("change", () => loadAdmin(1));
+F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) loadAdmin(CUR_PAGE - 1); });
+F("btnNext").addEventListener("click", () => { if (CUR_PAGE < TOTAL_PAGES) loadAdmin(CUR_PAGE + 1); });
+(async function boot() { F("deDate").value = new Date().toISOString().slice(0, 10); await initLookups(); await loadAdmin(1); })();
+</script>
+</body>
+</html>

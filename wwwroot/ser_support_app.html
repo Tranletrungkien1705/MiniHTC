@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Hỗ trợ quản lý lịch hẹn dịch vụ (FrmSupport_Ser_App)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1520px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid-search{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .chk-bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+  .chk-bar label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;font-weight:600}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:480px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12);position:sticky;top:0;z-index:1}
+  td.c,th.c{text-align:center}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Hỗ trợ quản lý & xử lý lịch hẹn dịch vụ</h1>
+      <div class="tag">port 1:1 FrmSupport_Ser_App.cs — idocNet_Support_Ser_App_Get + cập nhật trạng thái hàng loạt (1..5)</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/appointment.html">← Quản lý lịch hẹn</a>
+      <a class="nav" href="/ser_ro_search_info.html">Tra cứu RO →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Bộ lọc lịch hẹn (Ser_App)</span>
+      <span id="msgBox" class="msg"></span>
+    </div>
+    <div class="grid-search">
+      <div class="field"><label>AppID</label><input id="txtAppID" placeholder="1,2..."></div>
+      <div class="field"><label>Số lịch hẹn (AppNo)</label><input id="txtAppNo" placeholder="APP-..."></div>
+      <div class="field"><label>Đại lý</label><select id="selDealer"></select></div>
+      <div class="field"><label>Người tạo</label><select id="selUser"></select></div>
+      <div class="field"><label>Hẹn từ ngày</label><input id="deAppFrom" type="date"></div>
+      <div class="field"><label>Hẹn đến ngày</label><input id="deAppTo" type="date"></div>
+      <div class="field"><label>Tạo từ ngày</label><input id="deCreFrom" type="date"></div>
+      <div class="field"><label>Tạo đến ngày</label><input id="deCreTo" type="date"></div>
+      <div class="field"><label>Biển số</label><input id="txtPlateNo" placeholder="30A..."></div>
+      <div class="field"><label>Tên khách hàng</label><input id="txtCusName" placeholder="Khách hàng..."></div>
+    </div>
+    <div class="chk-bar">
+      <label><input type="checkbox" id="chkMoiTao" checked> 1 - Mới tạo</label>
+      <label><input type="checkbox" id="chkXacNhan" checked> 2 - Xác nhận</label>
+      <label><input type="checkbox" id="chkTiepNhan" checked> 3 - Tiếp nhận</label>
+      <label><input type="checkbox" id="chkHuy"> 4 - Hủy</label>
+      <label><input type="checkbox" id="chkDaLH" checked> 5 - Đã liên hệ và chưa xác nhận</label>
+      <label><input type="checkbox" id="chkQueryFullHistory"> Truy vấn toàn bộ lịch sử (WH)</label>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="btnSearch">Tìm kiếm</button>
+      <button id="btnExport">Xuất CSV</button>
+      <span style="margin-left:auto" class="bar">
+        <select id="selBulkStatus">
+          <option value="1">1 - Mới tạo</option>
+          <option value="2">2 - Xác nhận</option>
+          <option value="3">3 - Tiếp nhận</option>
+          <option value="4">4 - Hủy</option>
+          <option value="5">5 - Đã liên hệ và chưa xác nhận</option>
+        </select>
+        <input id="txtBulkNote" placeholder="Ghi chú xử lý...">
+        <button class="primary" id="btnBulkUpdate">Cập nhật trạng thái đã chọn</button>
+      </span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Danh sách lịch hẹn (<span id="rowCount">0</span> dòng)</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c"><input type="checkbox" id="chkAll"></th>
+            <th class="c">STT</th>
+            <th>AppID</th>
+            <th>Số lịch hẹn</th>
+            <th>Đại lý</th>
+            <th>Biển số</th>
+            <th>Số khung</th>
+            <th>Khách hàng</th>
+            <th>Điện thoại</th>
+            <th>Model</th>
+            <th>Ngày hẹn</th>
+            <th>Giờ hẹn</th>
+            <th>Trạng thái</th>
+            <th>CVDV</th>
+            <th>Người tạo</th>
+            <th>Phiếu tiếp nhận</th>
+            <th>Nguồn</th>
+            <th>Liên hệ đầu</th>
+            <th>Liên hệ cuối</th>
+            <th>Ghi chú</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showMsg(txt, err) { const el = F("msgBox"); el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+function buildParams() {
+  const p = new URLSearchParams();
+  if (F("txtAppID").value.trim()) p.set("appId", F("txtAppID").value.trim());
+  if (F("txtAppNo").value.trim()) p.set("appNo", F("txtAppNo").value.trim());
+  if (F("selDealer").value) p.set("dealerCode", F("selDealer").value);
+  if (F("selUser").value) p.set("creator", F("selUser").value);
+  if (F("deAppFrom").value) p.set("appDateFrom", F("deAppFrom").value);
+  if (F("deAppTo").value) p.set("appDateTo", F("deAppTo").value);
+  if (F("deCreFrom").value) p.set("createdDateFrom", F("deCreFrom").value);
+  if (F("deCreTo").value) p.set("createdDateTo", F("deCreTo").value);
+  if (F("txtPlateNo").value.trim()) p.set("plateNo", F("txtPlateNo").value.trim());
+  if (F("txtCusName").value.trim()) p.set("cusName", F("txtCusName").value.trim());
+  p.set("queryFullHistory", F("chkQueryFullHistory").checked ? "true" : "false");
+  const st = [];
+  if (F("chkMoiTao").checked) st.push("1");
+  if (F("chkXacNhan").checked) st.push("2");
+  if (F("chkTiepNhan").checked) st.push("3");
+  if (F("chkHuy").checked) st.push("4");
+  if (F("chkDaLH").checked) st.push("5");
+  if (st.length) p.set("statuses", st.join(","));
+  return p;
+}
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/wave5-lookups", { headers: hdrs() });
+  const j = await r.json();
+  F("selDealer").innerHTML = ['<option value="">Tất cả</option>']
+    .concat((j.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`)).join("");
+  F("selUser").innerHTML = ['<option value="">Tất cả</option>']
+    .concat((j.users || []).map(u => `<option value="${esc(u.userCode)}">${esc(u.userCode)} - ${esc(u.userName)}</option>`)).join("");
+}
+
+async function searchApps() {
+  await getToken();
+  const r = await fetch("/api/mod-service/support-appointments?" + buildParams().toString(), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(j.message || "Lỗi tải lịch hẹn", true); return; }
+  const rows = j.items || [];
+  F("rowCount").textContent = String(rows.length);
+  if (!rows.length) {
+    F("gridBody").innerHTML = '<tr><td colspan="20" class="c" style="padding:14px;color:var(--muted)">Không có lịch hẹn nào.</td></tr>';
+    return;
+  }
+  F("gridBody").innerHTML = rows.map((x, i) => `<tr>
+    <td class="c"><input type="checkbox" class="row-chk" value="${x.appId}"></td>
+    <td class="c">${i + 1}</td>
+    <td>${x.appId}</td>
+    <td><b>${esc(x.appNo)}</b></td>
+    <td>${esc(x.dealerCode)}</td>
+    <td>${esc(x.plateNo)}</td>
+    <td>${esc(x.frameNo)}</td>
+    <td>${esc(x.cusName)}</td>
+    <td>${esc(x.cusTel)}</td>
+    <td>${esc(x.modelName)}</td>
+    <td>${esc(x.appDate)}</td>
+    <td>${esc(x.appTime)}</td>
+    <td><b>${esc(x.statusName)}</b> (${esc(x.appStatus)})</td>
+    <td>${esc(x.cvdvCode)}</td>
+    <td>${esc(x.creator)}</td>
+    <td>${esc(x.receptionFNo)}</td>
+    <td>${esc(x.source)}</td>
+    <td>${esc(x.firstContactDateTime)}</td>
+    <td>${esc(x.lastContactDateTime)}</td>
+    <td>${esc(x.note)}</td>
+  </tr>`).join("");
+}
+
+async function bulkUpdate() {
+  await getToken();
+  const ids = Array.from(document.querySelectorAll(".row-chk:checked")).map(el => Number(el.value));
+  const r = await fetch("/api/mod-service/support-appointments/bulk-update-status", {
+    method: "POST",
+    headers: hdrs(),
+    body: JSON.stringify({
+      appIds: ids,
+      appStatus: F("selBulkStatus").value,
+      note: F("txtBulkNote").value.trim() || null
+    })
+  });
+  const j = await r.json();
+  if (!r.ok) { showMsg(j.message || "Lỗi cập nhật trạng thái", true); return; }
+  showMsg(`Đã cập nhật ${j.updatedCount} lịch hẹn -> ${j.statusName}`, false);
+  await searchApps();
+}
+
+async function exportCsv() {
+  await getToken();
+  const r = await fetch("/api/mod-service/support-appointments/export?" + buildParams().toString(), { headers: hdrs() });
+  if (!r.ok) { showMsg("Lỗi xuất CSV", true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Ser_SupportApp.csv";
+  a.click();
+}
+
+F("chkAll").addEventListener("change", ev => {
+  document.querySelectorAll(".row-chk").forEach(el => { el.checked = ev.target.checked; });
+});
+F("btnSearch").addEventListener("click", searchApps);
+F("btnBulkUpdate").addEventListener("click", bulkUpdate);
+F("btnExport").addEventListener("click", exportCsv);
+(async function boot() { await initLookups(); await searchApps(); })();
+</script>
+</body>
+</html>

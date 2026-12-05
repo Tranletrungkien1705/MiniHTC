@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tra cứu xe chia sẻ công khai (FrmOnlyCarSearchPublic)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1480px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.sm{padding:4px 8px;font-size:12px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:440px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12);position:sticky;top:0;z-index:1}
+  td.c,th.c{text-align:center}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Tra cứu thông tin xe chia sẻ công khai</h1>
+      <div class="tag">port 1:1 FrmOnlyCarSearchPublic.cs — Ser_Car (SerCarGetPagingPublic)</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_dealer_history_share_display.html">Lịch sử chia sẻ RO →</a>
+      <a class="nav" href="/customercar.html">Khách hàng & Xe →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Điều kiện tra cứu (LIKE)</span>
+      <span id="msgBox" class="msg"></span>
+    </div>
+    <div class="grid">
+      <div class="field"><label>Tên khách hàng</label><input id="txtCusName" placeholder="Nguyễn Văn..."></div>
+      <div class="field"><label>Biển số</label><input id="txtPlateNo" placeholder="30A..."></div>
+      <div class="field"><label>Số khung (VIN)</label><input id="txtFrameNo" placeholder="RLUD..."></div>
+      <div class="field"><label>Kích thước trang</label><select id="cboPageSize"><option value="20">20</option><option value="30" selected>30</option><option value="50">50</option></select></div>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="btnSearch">Tìm kiếm</button>
+      <button id="btnExport">Xuất CSV</button>
+      <span class="tag" style="margin-left:auto">Tổng: <b id="totalCount">0</b> xe</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Danh sách xe chia sẻ</span>
+      <div class="bar">
+        <button class="sm" id="btnPrev">← Trang trước</button>
+        <span>Trang <b id="lblPage">1/1</b></span>
+        <input id="txtPage" type="number" min="1" value="1" style="width:65px">
+        <button class="sm" id="btnNext">Trang sau →</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c">STT</th>
+            <th>Biển số</th>
+            <th>Số khung</th>
+            <th>Model</th>
+            <th>Nhãn hiệu</th>
+            <th>Mã màu</th>
+            <th>Ngày ĐK bảo hành</th>
+            <th>Ngày hết hạn BH</th>
+            <th>Ngày KH xác nhận BH</th>
+            <th>Khách hàng</th>
+            <th>Đại lý</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+let CUR_PAGE = 1;
+let PAGE_COUNT = 1;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showMsg(txt, err) { const el = F("msgBox"); el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+function buildParams(page) {
+  const p = new URLSearchParams();
+  if (F("txtCusName").value.trim()) p.set("cusName", F("txtCusName").value.trim());
+  if (F("txtPlateNo").value.trim()) p.set("plateNo", F("txtPlateNo").value.trim());
+  if (F("txtFrameNo").value.trim()) p.set("frameNo", F("txtFrameNo").value.trim());
+  p.set("page", String(page));
+  p.set("pageSize", F("cboPageSize").value || "30");
+  return p;
+}
+
+async function doPaging(page) {
+  await getToken();
+  F("msgBox").className = "msg";
+  CUR_PAGE = Math.max(1, page);
+  const p = buildParams(CUR_PAGE);
+  const r = await fetch("/api/mod-service/only-car-public?" + p.toString(), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  const rows = j.items || [];
+  PAGE_COUNT = Math.max(1, j.pageCount || 1);
+  F("totalCount").textContent = String(j.total || 0);
+  F("lblPage").textContent = `${CUR_PAGE}/${j.pageCount || 0}`;
+  F("txtPage").value = String(CUR_PAGE);
+  const offset = (CUR_PAGE - 1) * Number(F("cboPageSize").value || 30);
+  F("gridBody").innerHTML = rows.length
+    ? rows.map((x, i) => `<tr data-vin="${esc(x.frameNo)}">
+        <td class="c">${offset + i + 1}</td>
+        <td><b>${esc(x.plateNo)}</b></td>
+        <td><b>${esc(x.frameNo)}</b></td>
+        <td>${esc(x.modelName)}</td>
+        <td>${esc(x.tradeMarkCode)}</td>
+        <td>${esc(x.colorCode)}</td>
+        <td>${esc(x.warrantyRegistrationDate)}</td>
+        <td>${esc(x.warrantyExpiresDate)}</td>
+        <td>${esc(x.cusConfirmedWarrantyDate)}</td>
+        <td>${esc(x.cusName)}</td>
+        <td>${esc(x.dealerCode)}</td>
+        <td><button class="sm" data-hist="${esc(x.frameNo)}">Lịch sử SC</button></td>
+      </tr>`).join("")
+    : '<tr><td colspan="12" class="c" style="padding:14px;color:var(--muted)">Không có xe phù hợp.</td></tr>';
+}
+
+F("gridBody").addEventListener("click", ev => {
+  const btn = ev.target.closest("button[data-hist]");
+  if (btn) location.href = `/ser_dealer_history_share_display.html?frameNo=${encodeURIComponent(btn.dataset.hist)}`;
+});
+F("btnSearch").addEventListener("click", () => doPaging(1));
+F("cboPageSize").addEventListener("change", () => doPaging(1));
+F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) doPaging(CUR_PAGE - 1); });
+F("btnNext").addEventListener("click", () => { if (CUR_PAGE < PAGE_COUNT) doPaging(CUR_PAGE + 1); });
+F("txtPage").addEventListener("keydown", ev => {
+  if (ev.key === "Enter") {
+    const v = Number(F("txtPage").value);
+    if (v >= 1 && v <= PAGE_COUNT) doPaging(v);
+  }
+});
+F("btnExport").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mod-service/only-car-public/export?" + buildParams(1).toString(), { headers: hdrs() });
+  if (!r.ok) { const j = await r.json(); showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "OnlyCarSearchPublic.csv"; a.click();
+});
+(async function boot() { await doPaging(1); })();
+</script>
+</body>
+</html>

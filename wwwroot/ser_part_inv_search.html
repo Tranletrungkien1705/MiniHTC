@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tra cứu phụ tùng tồn kho (FrmPartInvSearch)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1480px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.sm{padding:4px 8px;font-size:12px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:460px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12);position:sticky;top:0;z-index:1}
+  td.c,th.c{text-align:center} td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Tra cứu phụ tùng còn tồn trong kho</h1>
+      <div class="tag">port 1:1 FrmPartInvSearch.cs — Ser_Mst_Part / Ser_Inv_StockBalance / Ser_Inv_PartPrice (InStockQuantity &gt; 0)</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_part_search_info_htc.html">Tra cứu PT HTC →</a>
+      <a class="nav" href="/ser_report_in_out_stock_htc.html">Nhập xuất tồn HTC →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Bộ lọc tra cứu</span>
+      <span id="msgBox" class="msg"></span>
+    </div>
+    <div class="grid">
+      <div class="field"><label>Mã phụ tùng</label><input id="txtPartCode" placeholder="Mã PT..."></div>
+      <div class="field"><label>Tên phụ tùng (VI/EN)</label><input id="txtPartName" placeholder="Tên PT..."></div>
+      <div class="field"><label>Đại lý</label><select id="selDealer"></select></div>
+      <div class="field"><label>Kích thước trang</label><select id="cboPageSize"><option value="20">20</option><option value="30" selected>30</option><option value="50">50</option></select></div>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="btnSearch">Tìm kiếm</button>
+      <button id="btnExport">Xuất CSV</button>
+      <label class="bar" style="gap:5px"><input id="chkShowCost" type="checkbox"> Hiện giá vốn (Cost)</label>
+      <span class="tag" style="margin-left:auto">Tổng: <b id="totalCount">0</b> dòng</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Danh sách phụ tùng tồn kho</span>
+      <div class="bar">
+        <button class="sm" id="btnPrev">← Trước</button>
+        <span>Trang <b id="lblPage">1/1</b></span>
+        <input id="txtPage" type="number" min="1" value="1" style="width:65px">
+        <button class="sm" id="btnNext">Sau →</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c">STT</th>
+            <th>Mã PT</th>
+            <th>Tên PT</th>
+            <th>Tên TA</th>
+            <th>ĐVT</th>
+            <th class="n">Giá hiệu lực</th>
+            <th class="n col-cost" style="display:none">Giá vốn</th>
+            <th class="n">VAT %</th>
+            <th>Model</th>
+            <th class="n">SL còn</th>
+            <th>Vị trí</th>
+            <th>Nhóm PT</th>
+            <th>Loại PT</th>
+            <th>Đại lý</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+let CUR_PAGE = 1;
+let PAGE_COUNT = 1;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function fmt(n) { return Number(n || 0).toLocaleString("vi-VN", { maximumFractionDigits: 2 }); }
+function showMsg(txt, err) { const el = F("msgBox"); el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/wave6-lookups", { headers: hdrs() });
+  const j = await r.json();
+  F("selDealer").innerHTML = ['<option value="">Tất cả</option>']
+    .concat((j.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`)).join("");
+}
+
+function buildParams(page) {
+  const p = new URLSearchParams();
+  if (F("txtPartCode").value.trim()) p.set("partCode", F("txtPartCode").value.trim());
+  if (F("txtPartName").value.trim()) p.set("partName", F("txtPartName").value.trim());
+  if (F("selDealer").value) p.set("dealerCode", F("selDealer").value);
+  p.set("page", String(page));
+  p.set("pageSize", F("cboPageSize").value || "30");
+  return p;
+}
+
+function toggleCostCols() {
+  const show = F("chkShowCost").checked;
+  document.querySelectorAll(".col-cost").forEach(el => { el.style.display = show ? "" : "none"; });
+}
+
+async function doPaging(page) {
+  await getToken();
+  F("msgBox").className = "msg";
+  CUR_PAGE = Math.max(1, page);
+  const r = await fetch("/api/mod-service/part-inv-search?" + buildParams(CUR_PAGE).toString(), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  const rows = j.items || [];
+  PAGE_COUNT = Math.max(1, j.pageCount || 1);
+  F("totalCount").textContent = String(j.total || 0);
+  F("lblPage").textContent = `${CUR_PAGE}/${j.pageCount || 0}`;
+  F("txtPage").value = String(CUR_PAGE);
+  const offset = (CUR_PAGE - 1) * Number(F("cboPageSize").value || 30);
+  const showCost = F("chkShowCost").checked;
+  F("gridBody").innerHTML = rows.length
+    ? rows.map((x, i) => `<tr>
+        <td class="c">${offset + i + 1}</td>
+        <td><b>${esc(x.partCode)}</b></td>
+        <td>${esc(x.vieName)}</td>
+        <td>${esc(x.engName)}</td>
+        <td>${esc(x.unit)}</td>
+        <td class="n"><b>${fmt(x.priceEffect)}</b></td>
+        <td class="n col-cost" style="${showCost ? "" : "display:none"}">${fmt(x.cost)}</td>
+        <td class="n">${fmt(x.vat)}</td>
+        <td>${esc(x.model)}</td>
+        <td class="n"><b>${fmt(x.inStockQuantity)}</b></td>
+        <td>${esc(x.locationCode)}</td>
+        <td>${esc(x.partGroupName)}</td>
+        <td>${esc(x.partTypeName)}</td>
+        <td>${esc(x.dealerCode)}</td>
+      </tr>`).join("")
+    : '<tr><td colspan="14" class="c" style="padding:14px;color:var(--muted)">Không có phụ tùng còn tồn phù hợp.</td></tr>';
+  toggleCostCols();
+}
+
+F("btnSearch").addEventListener("click", () => doPaging(1));
+F("cboPageSize").addEventListener("change", () => doPaging(1));
+F("chkShowCost").addEventListener("change", toggleCostCols);
+F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) doPaging(CUR_PAGE - 1); });
+F("btnNext").addEventListener("click", () => { if (CUR_PAGE < PAGE_COUNT) doPaging(CUR_PAGE + 1); });
+F("txtPage").addEventListener("keydown", ev => {
+  if (ev.key === "Enter") {
+    const v = Number(F("txtPage").value);
+    if (v >= 1 && v <= PAGE_COUNT) doPaging(v);
+  }
+});
+F("btnExport").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mod-service/part-inv-search/export?" + buildParams(1).toString(), { headers: hdrs() });
+  if (!r.ok) { const j = await r.json(); showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "PartInvSearch.csv"; a.click();
+});
+(async function boot() { await initLookups(); await doPaging(1); })();
+</script>
+</body>
+</html>

@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý danh mục công việc dịch vụ (FrmServices)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1500px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px 14px}
+  .split{display:grid;grid-template-columns:1.5fr 1fr;gap:12px}
+  @media(max-width:1050px){.split{grid-template-columns:1fr}}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  button.danger{background:var(--err);color:#fff;border-color:var(--err)}
+  button.sm{padding:4px 8px;font-size:12px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:380px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12);position:sticky;top:0;z-index:1}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  td.c,th.c{text-align:center}
+  tbody tr{cursor:pointer}
+  tbody tr.selected{background:rgba(37,99,235,.16)}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Quản lý danh mục công việc dịch vụ</h1>
+      <div class="tag">port 1:1 FrmServices.cs — Ser_MST_Service / Ser_Mst_CusServiceFactor / Ser_MST_ROWarrantyWork</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_service_search.html">Tìm kiếm nhanh DV →</a>
+      <a class="nav" href="/ser_service_type_search.html">Loại hình dịch vụ →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Tìm kiếm công việc dịch vụ</span>
+      <span id="msgBox" class="msg"></span>
+    </div>
+    <div class="grid">
+      <div class="field"><label>Đại lý</label><select id="fDealer"></select></div>
+      <div class="field"><label>Mã DV (LIKE)</label><input id="txtMaDVSearch" placeholder="Mã công việc"></div>
+      <div class="field"><label>Tên DV (LIKE)</label><input id="txtTenDVSearch" placeholder="Tên công việc"></div>
+      <div class="field"><label>Số dòng / trang</label><select id="cboPageSize"><option>20</option><option selected>30</option><option>50</option><option>100</option></select></div>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="btnTimKiem">Tìm kiếm</button>
+      <button id="btnAdd">+ Thêm mới</button>
+      <button id="btnEdit">Sửa</button>
+      <button class="ok" id="btnSave">Lưu</button>
+      <button class="danger" id="btnDelete">Xóa</button>
+      <button id="btnExport">Xuất Excel</button>
+      <span style="margin-left:auto" class="bar">
+        <button class="sm" id="btnPrev">&lt;</button>
+        <span id="lblPageTitle">Trang: 1/1</span>
+        <button class="sm" id="btnNext">&gt;</button>
+      </span>
+    </div>
+  </div>
+
+  <div class="split">
+    <div class="card">
+      <div class="card-title"><span>Danh sách công việc (<span id="totalLbl">0</span>)</span></div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="c">STT</th>
+              <th>Mã CV</th>
+              <th>Tên CV</th>
+              <th>Model</th>
+              <th class="n">Giờ ĐM</th>
+              <th class="n">Giá vốn</th>
+              <th class="n">Giá bán</th>
+              <th class="n">VAT (%)</th>
+              <th class="c">BH hãng</th>
+            </tr>
+          </thead>
+          <tbody id="svcBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Chi tiết công việc & Hệ số khách hàng</span></div>
+      <div class="grid">
+        <div class="field"><label>Đại lý</label><select id="cDealer"></select></div>
+        <div class="field"><label>Mã dịch vụ *</label><input id="txtMaDV"></div>
+        <div class="field"><label>Tên dịch vụ *</label><input id="txtTenDV"></div>
+        <div class="field"><label>Loại công việc</label><select id="cSerType"></select></div>
+        <div class="field"><label>Model xe</label><input id="txtmodel"></div>
+        <div class="field"><label>Giờ định mức *</label><input id="txtGiodm" type="number" step="0.1" value="1"></div>
+        <div class="field"><label>Giá định mức (Cost)</label><input id="txtGia" type="number" value="0"></div>
+        <div class="field"><label>Giá bán (Price) *</label><input id="txtGiaBan" type="number" value="0"></div>
+        <div class="field"><label>VAT (%) *</label><input id="txtVAT" type="number" value="10"></div>
+        <div class="field"><label>Ghi chú</label><input id="txtGhiChu"></div>
+      </div>
+      <div class="tbl-wrap" style="margin-top:10px;max-height:200px">
+        <table>
+          <thead><tr><th>Loại khách hàng</th><th class="n">Hệ số (Factor)</th><th class="n">Giá sau hệ số</th></tr></thead>
+          <tbody id="factorBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+let ROWS = [];
+let FACTORS = [];
+let CURRENT_ID = 0;
+let PAGE = 1;
+let PAGE_COUNT = 1;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function fmtN0(v) { return Number(v || 0).toLocaleString("vi-VN", { maximumFractionDigits: 0 }); }
+function showMsg(txt, err) { const el = F("msgBox"); el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/wave3-lookups", { headers: hdrs() });
+  const j = await r.json();
+  const dOpts = (j.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`);
+  F("fDealer").innerHTML = ['<option value="">Tất cả</option>'].concat(dOpts).join("");
+  F("cDealer").innerHTML = dOpts.length ? dOpts.join("") : '<option value="HTC">HTC</option>';
+  F("cSerType").innerHTML = ['<option value="">-- Loại công việc --</option>'].concat((j.serviceTypes || []).map(x => `<option value="${x.typeID}">${esc(x.typeName)}</option>`)).join("");
+}
+
+async function searchServices() {
+  await getToken();
+  const p = new URLSearchParams({ page: String(PAGE), pageSize: F("cboPageSize").value });
+  if (F("fDealer").value) p.set("dealerCode", F("fDealer").value);
+  if (F("txtMaDVSearch").value.trim()) p.set("serCode", F("txtMaDVSearch").value.trim());
+  if (F("txtTenDVSearch").value.trim()) p.set("serName", F("txtTenDVSearch").value.trim());
+  const r = await fetch("/api/mod-service/services?" + p.toString(), { headers: hdrs() });
+  const j = await r.json();
+  ROWS = j.items || [];
+  PAGE_COUNT = j.pageCount || 1;
+  F("totalLbl").textContent = String(j.totalCount || 0);
+  F("lblPageTitle").textContent = `Trang: ${PAGE}/${PAGE_COUNT}`;
+  renderRows();
+  if (ROWS.length > 0) await selectRow(ROWS[0]);
+}
+
+function renderRows() {
+  if (!ROWS.length) {
+    F("svcBody").innerHTML = '<tr><td colspan="9" class="c" style="padding:14px;color:var(--muted)">Không có công việc dịch vụ nào.</td></tr>';
+    return;
+  }
+  F("svcBody").innerHTML = ROWS.map((x, idx) => `<tr class="${x.serID === CURRENT_ID ? "selected" : ""}" data-idx="${idx}">
+    <td class="c">${idx + 1}</td>
+    <td><b>${esc(x.serCode)}</b></td>
+    <td>${esc(x.serName)}</td>
+    <td>${esc(x.model)}</td>
+    <td class="n">${x.stdManHour}</td>
+    <td class="n">${fmtN0(x.cost)}</td>
+    <td class="n"><b>${fmtN0(x.price)}</b></td>
+    <td class="n">${x.vat}</td>
+    <td class="c">${x.flagWarranty === "1" ? "✓" : ""}</td>
+  </tr>`).join("");
+}
+
+async function selectRow(x) {
+  CURRENT_ID = x.serID;
+  F("cDealer").value = x.dealerCode || F("cDealer").value;
+  F("txtMaDV").value = x.serCode || "";
+  F("txtTenDV").value = x.serName || "";
+  F("cSerType").value = x.serTypeID || "";
+  F("txtmodel").value = x.model || "";
+  F("txtGiodm").value = x.stdManHour ?? 1;
+  F("txtGia").value = x.cost ?? 0;
+  F("txtGiaBan").value = x.price ?? 0;
+  F("txtVAT").value = x.vat ?? 10;
+  F("txtGhiChu").value = x.note || "";
+  renderRows();
+  await getToken();
+  const dl = F("cDealer").value || "HTC";
+  const r = await fetch(`/api/mod-service/services/${x.serID}/factors?dealerCode=${encodeURIComponent(dl)}`, { headers: hdrs() });
+  if (r.ok) {
+    const j = await r.json();
+    FACTORS = j.items || [];
+    renderFactors();
+  }
+}
+
+function renderFactors() {
+  const basePrice = Number(F("txtGiaBan").value || 0);
+  F("factorBody").innerHTML = FACTORS.length
+    ? FACTORS.map((f, idx) => `<tr>
+        <td>${esc(f.cusTypeName)}</td>
+        <td class="n"><input type="number" step="0.1" data-fidx="${idx}" value="${f.factor}" style="width:80px;text-align:right"></td>
+        <td class="n">${fmtN0(basePrice * Number(f.factor || 1))}</td>
+      </tr>`).join("")
+    : '<tr><td colspan="3" class="c" style="padding:10px;color:var(--muted)">Chưa có cấu hình hệ số KH.</td></tr>';
+}
+
+F("svcBody").addEventListener("click", ev => {
+  const tr = ev.target.closest("tr[data-idx]");
+  if (tr) selectRow(ROWS[Number(tr.dataset.idx)]);
+});
+F("factorBody").addEventListener("input", ev => {
+  const inp = ev.target.closest("input[data-fidx]");
+  if (inp) {
+    const idx = Number(inp.dataset.fidx);
+    FACTORS[idx].factor = Number(inp.value || 1);
+    const basePrice = Number(F("txtGiaBan").value || 0);
+    const tdNext = inp.closest("tr")?.children?.[2];
+    if (tdNext) tdNext.textContent = fmtN0(basePrice * FACTORS[idx].factor);
+  }
+});
+F("btnEdit").addEventListener("click", () => {
+  if (!CURRENT_ID) { showMsg("Vui lòng chọn 1 công việc trên danh sách để sửa.", true); return; }
+  F("txtTenDV").focus();
+  showMsg(`Đang chỉnh sửa công việc #${CURRENT_ID} (${F("txtMaDV").value}). Bấm Lưu để ghi nhận.`, false);
+});
+F("txtGiaBan").addEventListener("input", renderFactors);
+F("btnAdd").addEventListener("click", () => {
+  CURRENT_ID = 0;
+  ["txtMaDV","txtTenDV","txtmodel","txtGhiChu"].forEach(id => F(id).value = "");
+  F("txtGiodm").value = "1"; F("txtGia").value = "0"; F("txtGiaBan").value = "0"; F("txtVAT").value = "10";
+  FACTORS.forEach(f => f.factor = 1);
+  renderRows(); renderFactors();
+});
+F("btnSave").addEventListener("click", async () => {
+  await getToken();
+  const body = {
+    id: CURRENT_ID > 0 ? CURRENT_ID : null,
+    dealerCode: F("cDealer").value,
+    serCode: F("txtMaDV").value.trim(),
+    serName: F("txtTenDV").value.trim(),
+    serTypeID: F("cSerType").value || null,
+    stdManHour: F("txtGiodm").value === "" ? null : Number(F("txtGiodm").value),
+    cost: Number(F("txtGia").value || 0),
+    price: F("txtGiaBan").value === "" ? null : Number(F("txtGiaBan").value),
+    vat: F("txtVAT").value === "" ? null : Number(F("txtVAT").value),
+    model: F("txtmodel").value.trim(),
+    note: F("txtGhiChu").value.trim(),
+    factors: FACTORS.map(f => ({ cusTypeID: String(f.cusTypeID), factor: Number(f.factor || 1) }))
+  };
+  const r = await fetch("/api/mod-service/services/save", { method: "POST", headers: hdrs(), body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  showMsg(j.message || "Lưu thành công!", false);
+  await searchServices();
+});
+F("btnDelete").addEventListener("click", async () => {
+  if (!CURRENT_ID) return;
+  await getToken();
+  const r = await fetch(`/api/mod-service/services/${CURRENT_ID}`, { method: "DELETE", headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  showMsg("Đã xóa công việc dịch vụ.", false);
+  CURRENT_ID = 0;
+  await searchServices();
+});
+F("btnExport").addEventListener("click", async () => {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fDealer").value) p.set("dealerCode", F("fDealer").value);
+  if (F("txtMaDVSearch").value.trim()) p.set("serCode", F("txtMaDVSearch").value.trim());
+  if (F("txtTenDVSearch").value.trim()) p.set("serName", F("txtTenDVSearch").value.trim());
+  const r = await fetch("/api/mod-service/services/export?" + p.toString(), { headers: hdrs() });
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Service.csv"; a.click();
+});
+F("btnTimKiem").addEventListener("click", () => { PAGE = 1; searchServices(); });
+F("btnPrev").addEventListener("click", () => { if (PAGE > 1) { PAGE--; searchServices(); } });
+F("btnNext").addEventListener("click", () => { if (PAGE < PAGE_COUNT) { PAGE++; searchServices(); } });
+
+(async function boot() { await initLookups(); await searchServices(); })();
+</script>
+</body>
+</html>

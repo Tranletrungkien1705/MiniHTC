@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Thông tin bảo hành xe (FrmRptCarWarrantyInformation)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1460px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  input[readonly]{background:rgba(148,163,184,.08)}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:360px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12);position:sticky;top:0;z-index:1}
+  td.c,th.c{text-align:center}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Thông tin bảo hành xe &amp; Gia hạn bảo hành</h1>
+      <div class="tag">port 1:1 FrmRptCarWarrantyInformation.cs — Ser_Car / Inv_CarWarranty / Ser_MST_ROWarrantyRenewal</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_report_warranty_xe_luu_kho.html">← Xe lưu kho ĐL-HTC</a>
+      <a class="nav" href="/ser_only_car_search_public.html">Xe chia sẻ công khai →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Tra cứu bảo hành xe</span><span id="msgBox" class="msg"></span></div>
+    <div class="grid">
+      <div class="field"><label>Biển số</label><input id="txtPlateNoSearch" placeholder="30A-12345"></div>
+      <div class="field"><label>Số khung (VIN)</label><input id="txtVinSearch" placeholder="RLUD411BAPN000001"></div>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <label><input type="checkbox" id="chkHistory"> Truy vấn lịch sử toàn bộ (WH)</label>
+      <button class="primary" id="btnQuery">Tra cứu</button>
+      <button id="btnExport">Xuất CSV</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Thông tin khách hàng &amp; Xe bảo hành</span></div>
+    <div class="grid">
+      <div class="field"><label>Họ tên KH</label><input id="txtCustomerName" readonly></div>
+      <div class="field"><label>Điện thoại</label><input id="txtPhoneNo" readonly></div>
+      <div class="field"><label>CMND/CCCD</label><input id="txtIDCardNo" readonly></div>
+      <div class="field"><label>Tỉnh/Thành</label><input id="txtProvinceName" readonly></div>
+      <div class="field"><label>Quận/Huyện</label><input id="txtDistrictName" readonly></div>
+      <div class="field"><label>Địa chỉ</label><input id="txtAddress" readonly></div>
+      <div class="field"><label>Biển số</label><input id="txtPlateNo" readonly></div>
+      <div class="field"><label>Số khung (VIN)</label><input id="txtVin" readonly></div>
+      <div class="field"><label>Số máy</label><input id="txtEngineNo" readonly></div>
+      <div class="field"><label>Nhãn hiệu</label><input id="txtTradeMarkCode" readonly></div>
+      <div class="field"><label>Model</label><input id="txtModelName" readonly></div>
+      <div class="field"><label>Màu xe</label><input id="txtColorName" readonly></div>
+      <div class="field"><label>Ngày giao xe</label><input id="txtDeliveryDate" readonly></div>
+      <div class="field"><label>Ngày hết hạn BH</label><input id="txtWarrantyExpiresDate" readonly></div>
+      <div class="field"><label>Ngày KH xác nhận BH</label><input id="txtCusConfirmedWarrantyDate" readonly></div>
+      <div class="field"><label>Số bình ắc quy</label><input id="txtBatteryNo" readonly></div>
+      <div class="field"><label>Số seri AVN</label><input id="txtSerialNo" readonly></div>
+      <div class="field"><label>KM bảo hành</label><input id="txtWarrantyKM" readonly></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Lịch sử gia hạn bảo hành (<span id="extCount">0</span>)</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c">STT</th>
+            <th>Mã loại gia hạn</th>
+            <th>Nội dung gia hạn bảo hành</th>
+            <th>Ngày gia hạn BH</th>
+            <th>Ghi chú</th>
+            <th>Ngày cập nhật cuối</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showMsg(txt, err) { const el = F("msgBox"); el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+function clearInfo() {
+  ["txtCustomerName","txtPhoneNo","txtIDCardNo","txtProvinceName","txtDistrictName","txtAddress","txtPlateNo","txtVin",
+   "txtEngineNo","txtTradeMarkCode","txtModelName","txtColorName","txtDeliveryDate","txtWarrantyExpiresDate",
+   "txtCusConfirmedWarrantyDate","txtBatteryNo","txtSerialNo","txtWarrantyKM"].forEach(id => { F(id).value = ""; });
+  F("gridBody").innerHTML = "";
+  F("extCount").textContent = "0";
+}
+
+function buildParams() {
+  const p = new URLSearchParams();
+  if (F("txtPlateNoSearch").value.trim()) p.set("plateNo", F("txtPlateNoSearch").value.trim());
+  if (F("txtVinSearch").value.trim()) p.set("vin", F("txtVinSearch").value.trim());
+  p.set("queryFullHistory", F("chkHistory").checked ? "true" : "false");
+  return p;
+}
+
+async function doQuery() {
+  await getToken();
+  F("msgBox").className = "msg";
+  clearInfo();
+  const r = await fetch("/api/mod-service/rpt-car-warranty-info?" + buildParams().toString(), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  F("txtCustomerName").value = j.fullName || "";
+  F("txtPhoneNo").value = j.phoneNo || "";
+  F("txtIDCardNo").value = j.idCardNo || "";
+  F("txtProvinceName").value = j.provinceName || "";
+  F("txtDistrictName").value = j.districtName || "";
+  F("txtAddress").value = j.address || "";
+  F("txtPlateNo").value = j.plateNo || "";
+  F("txtVin").value = j.vin || "";
+  F("txtEngineNo").value = j.engineNo || "";
+  F("txtTradeMarkCode").value = j.tradeMarkCode || "";
+  F("txtModelName").value = j.modelName || "";
+  F("txtColorName").value = j.colorName || "";
+  F("txtDeliveryDate").value = j.deliveryDate || "";
+  F("txtWarrantyExpiresDate").value = j.warrantyExpiresDate || "";
+  F("txtCusConfirmedWarrantyDate").value = j.cusConfirmedWarrantyDate || "";
+  F("txtBatteryNo").value = j.batteryNo || "";
+  F("txtSerialNo").value = j.serialNo || "";
+  F("txtWarrantyKM").value = j.warrantyKM || "";
+
+  const exts = j.extensions || [];
+  F("extCount").textContent = String(exts.length);
+  F("gridBody").innerHTML = exts.length
+    ? exts.map(x => `<tr>
+        <td class="c">${esc(x.index)}</td>
+        <td><b>${esc(x.wrtReneCateCode)}</b></td>
+        <td>${esc(x.wrtReneCateName)}</td>
+        <td>${esc(x.wrtReneDate)}</td>
+        <td>${esc(x.remark)}</td>
+        <td>${esc(x.logLUDateTime)}</td>
+      </tr>`).join("")
+    : '<tr><td colspan="6" class="c" style="padding:14px;color:var(--muted)">Không có lịch sử gia hạn bảo hành.</td></tr>';
+}
+
+F("btnQuery").addEventListener("click", doQuery);
+F("btnExport").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mod-service/rpt-car-warranty-info/export?" + buildParams().toString(), { headers: hdrs() });
+  if (!r.ok) { const j = await r.json(); showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "CarWarrantyInfo.csv"; a.click();
+});
+(async function boot() {
+  F("txtVinSearch").value = "RLUD411BAPN000001";
+  await doQuery();
+})();
+</script>
+</body>
+</html>

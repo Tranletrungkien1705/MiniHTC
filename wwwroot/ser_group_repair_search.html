@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý tổ kỹ thuật (FrmGroupRepairSearch)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1360px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  button.danger{background:var(--err);color:#fff;border-color:var(--err)}
+  button.sm{padding:4px 8px;font-size:12px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:420px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12);position:sticky;top:0;z-index:1}
+  td.c,th.c{text-align:center}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Quản lý tổ kỹ thuật</h1>
+      <div class="tag">port 1:1 FrmGroupRepairSearch.cs + FrmGroupRepairCreate.cs — Ser_GroupRepair</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_assignment_work_engineer_list.html">Phân công KTV →</a>
+      <a class="nav" href="/engineer.html">Danh sách KTV →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Điều kiện tìm kiếm</span><span id="msgBox" class="msg"></span></div>
+    <div class="grid">
+      <div class="field"><label>Mã tổ kỹ thuật</label><input id="fGroupRNo" placeholder="TO-..."></div>
+      <div class="field"><label>Tên tổ kỹ thuật</label><input id="fGroupRName" placeholder="Tổ..."></div>
+      <div class="field"><label>Đại lý</label><select id="fDealer"></select></div>
+      <div class="field"><label>Trạng thái</label><select id="fActive"><option value="1">Hoạt động</option><option value="">Tất cả</option><option value="0">Ngừng</option></select></div>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="btnSearch">Tìm kiếm (F3)</button>
+      <button class="ok" id="btnNew">+ Tạo mới tổ kỹ thuật</button>
+      <button id="btnExport">Xuất CSV</button>
+    </div>
+  </div>
+
+  <div class="card" id="editCard">
+    <div class="card-title"><span id="formTitle">Tạo mới tổ kỹ thuật</span><span class="tag">Nhấp đúp dòng để sửa nhanh</span></div>
+    <div class="grid">
+      <div class="field"><label>Mã tổ kỹ thuật *</label><input id="eNo" placeholder="VD: TO-BDN"></div>
+      <div class="field"><label>Tên tổ kỹ thuật *</label><input id="eName" placeholder="Tên tổ kỹ thuật"></div>
+      <div class="field"><label>Đại lý *</label><select id="eDealer"></select></div>
+      <div class="field"><label>Ghi chú</label><input id="eNote" placeholder="Ghi chú"></div>
+      <div class="field"><label>Trạng thái</label><select id="eActive"><option value="1">Hoạt động</option><option value="0">Ngừng</option></select></div>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="btnSave">Lưu tổ kỹ thuật</button>
+      <button id="btnReset">Làm mới</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Danh sách tổ kỹ thuật (<span id="rowCount">0</span>)</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c">STT</th>
+            <th>GroupRID</th>
+            <th>Mã tổ KT</th>
+            <th>Tên tổ kỹ thuật</th>
+            <th>Đại lý</th>
+            <th>Ghi chú</th>
+            <th>Trạng thái</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+let EDIT_ID = null;
+let ROWS = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showMsg(txt, err) { const el = F("msgBox"); el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+function resetForm() {
+  EDIT_ID = null;
+  F("formTitle").textContent = "Tạo mới tổ kỹ thuật";
+  F("eNo").value = "";
+  F("eName").value = "";
+  F("eNote").value = "";
+  F("eActive").value = "1";
+}
+
+function loadRowToForm(id) {
+  const row = ROWS.find(x => x.id === id);
+  if (!row) return;
+  EDIT_ID = row.id;
+  F("formTitle").textContent = `Cập nhật tổ kỹ thuật #${row.id} (${row.groupRNo})`;
+  F("eNo").value = row.groupRNo || "";
+  F("eName").value = row.groupRName || "";
+  F("eDealer").value = row.dealerCode || "";
+  F("eNote").value = row.note || "";
+  F("eActive").value = row.isActive || "1";
+}
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/wave6-lookups", { headers: hdrs() });
+  const j = await r.json();
+  const opts = (j.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`).join("");
+  F("fDealer").innerHTML = '<option value="">Tất cả</option>' + opts;
+  F("eDealer").innerHTML = opts;
+}
+
+function buildParams() {
+  const p = new URLSearchParams();
+  if (F("fGroupRNo").value.trim()) p.set("groupRNo", F("fGroupRNo").value.trim());
+  if (F("fGroupRName").value.trim()) p.set("groupRName", F("fGroupRName").value.trim());
+  if (F("fDealer").value) p.set("dealerCode", F("fDealer").value);
+  if (F("fActive").value) p.set("isActive", F("fActive").value);
+  return p;
+}
+
+async function doSearch() {
+  await getToken();
+  F("msgBox").className = "msg";
+  const r = await fetch("/api/mod-service/group-repairs?" + buildParams().toString(), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  ROWS = j.items || [];
+  F("rowCount").textContent = String(ROWS.length);
+  F("gridBody").innerHTML = ROWS.length
+    ? ROWS.map((x, i) => `<tr data-id="${x.id}">
+        <td class="c">${i + 1}</td>
+        <td>${x.id}</td>
+        <td><b>${esc(x.groupRNo)}</b></td>
+        <td>${esc(x.groupRName)}</td>
+        <td>${esc(x.dealerCode)}</td>
+        <td>${esc(x.note)}</td>
+        <td>${x.isActive === "1" ? "Hoạt động" : "Ngừng"}</td>
+        <td class="bar">
+          <button class="sm" data-act="edit" data-id="${x.id}">Sửa</button>
+          <button class="sm danger" data-act="del" data-id="${x.id}">Xóa</button>
+        </td>
+      </tr>`).join("")
+    : '<tr><td colspan="8" class="c" style="padding:14px;color:var(--muted)">Không có tổ kỹ thuật nào.</td></tr>';
+}
+
+async function saveItem() {
+  await getToken();
+  F("msgBox").className = "msg";
+  const body = {
+    id: EDIT_ID,
+    groupRNo: F("eNo").value.trim(),
+    groupRName: F("eName").value.trim(),
+    dealerCode: F("eDealer").value,
+    note: F("eNote").value.trim(),
+    isActive: F("eActive").value
+  };
+  const url = EDIT_ID ? `/api/mod-service/group-repairs/${EDIT_ID}` : "/api/mod-service/group-repairs";
+  const method = EDIT_ID ? "PUT" : "POST";
+  const r = await fetch(url, { method, headers: hdrs(), body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  showMsg(EDIT_ID ? `Đã cập nhật tổ ${j.groupRNo}.` : `Đã tạo tổ ${j.groupRNo}.`, false);
+  resetForm();
+  await doSearch();
+}
+
+F("gridBody").addEventListener("click", async ev => {
+  const btn = ev.target.closest("button[data-act]");
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  if (btn.dataset.act === "edit") {
+    loadRowToForm(id);
+  } else if (btn.dataset.act === "del") {
+    await getToken();
+    const r = await fetch(`/api/mod-service/group-repairs/${id}`, { method: "DELETE", headers: hdrs() });
+    const j = await r.json();
+    if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+    showMsg(j.softDeleted ? `Đã ngừng kích hoạt tổ #${id} (đang có KTV).` : `Đã xóa tổ #${id}.`, false);
+    if (EDIT_ID === id) resetForm();
+    await doSearch();
+  }
+});
+F("gridBody").addEventListener("dblclick", ev => {
+  const tr = ev.target.closest("tr[data-id]");
+  if (tr) loadRowToForm(Number(tr.dataset.id));
+});
+F("btnSearch").addEventListener("click", doSearch);
+F("btnNew").addEventListener("click", resetForm);
+F("btnReset").addEventListener("click", resetForm);
+F("btnSave").addEventListener("click", saveItem);
+F("btnExport").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mod-service/group-repairs/export?" + buildParams().toString(), { headers: hdrs() });
+  if (!r.ok) { const j = await r.json(); showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "GroupRepair.csv"; a.click();
+});
+document.addEventListener("keydown", ev => { if (ev.key === "F3") { ev.preventDefault(); doSearch(); } });
+(async function boot() { await initLookups(); await doSearch(); })();
+</script>
+</body>
+</html>

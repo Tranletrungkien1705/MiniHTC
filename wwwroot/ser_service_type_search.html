@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tra cứu loại hình dịch vụ (FrmServiceTypeSearch)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1200px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  button.sm{padding:4px 8px;font-size:12px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:420px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12);position:sticky;top:0;z-index:1}
+  td.c,th.c{text-align:center}
+  tbody tr{cursor:pointer}
+  dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;max-width:460px;width:95%;padding:16px}
+  dialog::backdrop{background:rgba(0,0,0,.55)}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Danh sách loại hình dịch vụ</h1>
+      <div class="tag">port 1:1 FrmServiceTypeSearch.cs — Ser_MST_ServiceType (Tra cứu + Tạo mới + Mở màn cập nhật)</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_service_type_modify.html">Cập nhật loại công việc →</a>
+      <a class="nav" href="/ser_services.html">Danh mục công việc DV →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Thông tin loại công việc</span>
+      <span id="msgBox" class="msg"></span>
+    </div>
+    <div class="grid">
+      <div class="field"><label>Đại lý</label><select id="selDealer"></select></div>
+      <div class="field"><label>Tên loại công việc (LIKE)</label><input id="txtTypeName" placeholder="Nhập tên loại công việc..."></div>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="btnSearch">Tìm kiếm (F3)</button>
+      <button class="ok" id="btnCreate">+ Tạo mới (Ctrl+N)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Danh sách loại dịch vụ (<span id="rowCount">0</span>)</span><span class="tag">Nhấp đúp dòng hoặc bấm Sửa để mở FrmServiceTypeModify</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th class="c">STT</th><th>TypeID</th><th>Đại lý</th><th>Tên loại dịch vụ</th><th>Hoạt động</th><th>Ngày tạo</th><th>Thao tác</th></tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlgCreate">
+  <div class="card-title"><span>Tạo mới loại công việc dịch vụ</span><button class="sm" id="btnDlgClose">Đóng</button></div>
+  <div class="field" style="margin-bottom:8px"><label>Đại lý</label><select id="cDealer"></select></div>
+  <div class="field" style="margin-bottom:10px"><label>Tên loại công việc *</label><input id="cTypeName" placeholder="VD: Bảo dưỡng định kỳ"></div>
+  <div class="bar"><span id="cMsg" class="msg"></span><span style="flex:1"></span><button class="primary" id="btnDlgSave">Lưu</button></div>
+</dialog>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+let ROWS = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showMsg(el, txt, err) { el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/wave3-lookups", { headers: hdrs() });
+  const j = await r.json();
+  const opts = (j.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`);
+  F("selDealer").innerHTML = ['<option value="">Tất cả</option>'].concat(opts).join("");
+  F("cDealer").innerHTML = opts.length ? opts.join("") : '<option value="HTC">HTC</option>';
+}
+
+async function searchForm() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("selDealer").value) p.set("dealerCode", F("selDealer").value);
+  if (F("txtTypeName").value.trim()) p.set("typeName", F("txtTypeName").value.trim());
+  const r = await fetch("/api/mod-service/service-types?" + p.toString(), { headers: hdrs() });
+  const j = await r.json();
+  ROWS = j.items || [];
+  F("rowCount").textContent = String(ROWS.length);
+  F("gridBody").innerHTML = ROWS.length
+    ? ROWS.map((x, i) => `<tr data-id="${x.typeID}">
+        <td class="c">${i + 1}</td>
+        <td>${x.typeID}</td>
+        <td>${esc(x.dealerCode)}</td>
+        <td><b>${esc(x.typeName)}</b></td>
+        <td>${x.flagActive === "1" ? "Hoạt động" : "Ngưng"}</td>
+        <td>${esc(x.createdDate)}</td>
+        <td><button class="sm" data-edit="${x.typeID}">Sửa / Xóa</button></td>
+      </tr>`).join("")
+    : '<tr><td colspan="7" class="c" style="padding:14px;color:var(--muted)">Không có loại dịch vụ nào.</td></tr>';
+}
+
+F("gridBody").addEventListener("click", ev => {
+  const btn = ev.target.closest("button[data-edit]");
+  if (btn) location.href = `/ser_service_type_modify.html?typeId=${encodeURIComponent(btn.dataset.edit)}`;
+});
+F("gridBody").addEventListener("dblclick", ev => {
+  const tr = ev.target.closest("tr[data-id]");
+  if (tr) location.href = `/ser_service_type_modify.html?typeId=${encodeURIComponent(tr.dataset.id)}`;
+});
+F("btnSearch").addEventListener("click", searchForm);
+F("btnCreate").addEventListener("click", () => { F("cTypeName").value = ""; F("cMsg").className = "msg"; F("dlgCreate").showModal(); });
+F("btnDlgClose").addEventListener("click", () => F("dlgCreate").close());
+F("btnDlgSave").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mod-service/service-types", {
+    method: "POST",
+    headers: hdrs(),
+    body: JSON.stringify({ dealerCode: F("cDealer").value, typeName: F("cTypeName").value.trim() })
+  });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("cMsg"), `[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  F("dlgCreate").close();
+  showMsg(F("msgBox"), `Đã tạo loại công việc '${j.typeName}' (TypeID=${j.typeID}).`, false);
+  await searchForm();
+});
+(async function boot() { await initLookups(); await searchForm(); })();
+</script>
+</body>
+</html>

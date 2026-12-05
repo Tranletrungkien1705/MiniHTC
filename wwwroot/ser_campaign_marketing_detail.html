@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Chi tiết chiến dịch marketing (FrmSer_CampaignMarketingDetail)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1320px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,textarea,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  button.danger{background:var(--err);color:#fff;border-color:var(--err)}
+  button.sm{padding:3px 7px;font-size:11px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .split{display:grid;grid-template-columns:1fr 1.2fr;gap:12px}
+  @media(max-width:900px){.split{grid-template-columns:1fr}}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:300px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12);position:sticky;top:0}
+  td.c,th.c{text-align:center} td.n,th.n{text-align:right}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block} .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)} .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Chi tiết chiến dịch marketing dịch vụ</h1>
+      <div class="tag">port 1:1 FrmSer_CampaignMarketingDetail.cs — Ser_CampaignMarketing / VIN / PlateNo / Dealer / FullVIN / Part</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_campaign_marketing_mng.html">← Danh sách chiến dịch</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Thông tin chiến dịch — Trạng thái: <b id="lblStatus">Mới tạo (P)</b></span>
+      <span id="msgBox" class="msg"></span>
+    </div>
+    <div class="grid">
+      <div class="field"><label>Mã chiến dịch *</label><input id="txtCamNo" placeholder="VD: CM-2026-01"></div>
+      <div class="field"><label>Ngày tạo</label><input id="txtCreateDTime" readonly></div>
+      <div class="field"><label>Tên chiến dịch *</label><input id="txtCamName" placeholder="Tên chiến dịch"></div>
+      <div class="field"><label>Ngày chiến dịch từ *</label><input id="deEffStart" type="date"></div>
+      <div class="field"><label>Ngày chiến dịch đến *</label><input id="deEffEnd" type="date"></div>
+      <div class="field"><label>Ngày bảo hành từ</label><input id="deWarStart" type="date"></div>
+      <div class="field"><label>Ngày bảo hành đến</label><input id="deWarEnd" type="date"></div>
+      <div class="field"><label>Ghi chú</label><input id="txtRemark" placeholder="Ghi chú"></div>
+    </div>
+    <div class="field" style="margin-top:10px">
+      <label>Nội dung chiến dịch *</label>
+      <textarea id="txtCamDesc" rows="2" maxlength="500" placeholder="Nội dung chiến dịch (tối đa 500 ký tự)"></textarea>
+    </div>
+    <div class="grid" style="margin-top:10px">
+      <div class="field"><label>Điều kiện đầu VIN (CSV)</label><input id="txtCondVIN" placeholder="VD: RLU,KMH"></div>
+      <div class="field"><label>Điều kiện đầu biển số (CSV)</label><input id="txtCondPlate" placeholder="VD: 29,30,51"></div>
+      <div class="field"><label>Điều kiện đại lý (CSV)</label><input id="txtCondDealer" placeholder="VD: HTC,DL01 (trống = tất cả)"></div>
+    </div>
+    <div class="bar" style="margin-top:12px">
+      <button class="primary" id="btnApply">Lưu chiến dịch</button>
+      <button class="ok" id="btnApprove">Duyệt chiến dịch (P → A)</button>
+      <button class="danger" id="btnDelete">Xóa chiến dịch</button>
+    </div>
+  </div>
+
+  <div class="split">
+    <div class="card">
+      <div class="card-title">
+        <span>Danh sách Full VIN (<span id="fvCount">0</span>)</span>
+        <span class="bar">
+          <input id="inpNewVin" placeholder="Nhập Full VIN" style="width:170px">
+          <button class="sm" id="btnAddVin">+ Thêm VIN</button>
+        </span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th class="c">STT</th><th>FullVIN</th><th class="c">Xóa</th></tr></thead>
+          <tbody id="fvBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Phụ tùng khuyến mãi (<span id="partCount">0</span>)</span>
+        <span class="bar">
+          <input id="inpPartCode" placeholder="Mã PT" style="width:120px">
+          <input id="inpDiscount" type="number" step="0.5" value="10" style="width:75px">
+          <button class="sm" id="btnAddPart">+ Thêm PT</button>
+        </span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th class="c">STT</th><th>Mã phụ tùng</th><th class="n">Hệ số giảm (%)</th><th class="c">Xóa</th></tr></thead>
+          <tbody id="partBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+let FULL_VINS = [];
+let PARTS = [];
+let IS_APPROVED = false;
+let IS_EDIT = false;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showMsg(txt, err) { const el = F("msgBox"); el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+function renderGrids() {
+  F("fvCount").textContent = String(FULL_VINS.length);
+  F("fvBody").innerHTML = FULL_VINS.length
+    ? FULL_VINS.map((v, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(v)}</b></td><td class="c">${IS_APPROVED ? "" : `<button class="sm danger" data-delvin="${i}">Xóa</button>`}</td></tr>`).join("")
+    : '<tr><td colspan="3" class="c" style="color:var(--muted)">Chưa có FullVIN.</td></tr>';
+  F("partCount").textContent = String(PARTS.length);
+  F("partBody").innerHTML = PARTS.length
+    ? PARTS.map((p, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(p.partCode)}</b></td><td class="n">${p.percentDiscount}</td><td class="c">${IS_APPROVED ? "" : `<button class="sm danger" data-delpart="${i}">Xóa</button>`}</td></tr>`).join("")
+    : '<tr><td colspan="4" class="c" style="color:var(--muted)">Chưa có phụ tùng khuyến mãi.</td></tr>';
+}
+
+function setReadOnlyState(approved) {
+  IS_APPROVED = approved;
+  ["txtCamName","txtCamDesc","deEffStart","deEffEnd","deWarStart","deWarEnd","txtCondVIN","txtCondPlate","txtCondDealer","txtRemark"].forEach(id => F(id).disabled = approved);
+  F("btnApply").style.display = approved ? "none" : "inline-block";
+  F("btnApprove").style.display = approved ? "none" : "inline-block";
+  F("btnDelete").style.display = approved ? "none" : "inline-block";
+}
+
+async function loadDetail(no) {
+  await getToken();
+  const r = await fetch(`/api/mod-service/campaign-marketing/${encodeURIComponent(no)}`, { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  F("txtCamNo").value = j.camMarketingNo || "";
+  F("txtCamNo").readOnly = true;
+  IS_EDIT = true;
+  F("txtCreateDTime").value = j.createDTime || "";
+  F("txtCamName").value = j.camMarketingName || "";
+  F("txtCamDesc").value = j.camMarketingDesc || "";
+  F("deEffStart").value = j.effDateStart || "";
+  F("deEffEnd").value = j.effDateEnd || "";
+  F("deWarStart").value = j.warrantyDateStart || "";
+  F("deWarEnd").value = j.warrantyDateEnd || "";
+  F("txtCondVIN").value = j.conditionVIN || "";
+  F("txtCondPlate").value = j.conditionPlateNo || "";
+  F("txtCondDealer").value = j.conditionDealer || "";
+  F("txtRemark").value = j.remark || "";
+  F("lblStatus").textContent = `${j.camMarketingStatusName || j.camMarketingStatus} (${j.camMarketingStatus})`;
+  FULL_VINS = (j.fullVins || []).map(x => x.fullVIN || x.vinNo || x);
+  PARTS = (j.parts || []).map(x => ({ partCode: x.partCode, percentDiscount: Number(x.percentDiscount || 0) }));
+  setReadOnlyState(j.camMarketingStatus === "A");
+  renderGrids();
+}
+
+F("btnAddVin").addEventListener("click", () => {
+  const v = F("inpNewVin").value.trim().toUpperCase();
+  if (!v) return;
+  FULL_VINS.push(v);
+  F("inpNewVin").value = "";
+  renderGrids();
+});
+F("btnAddPart").addEventListener("click", () => {
+  const pc = F("inpPartCode").value.trim().toUpperCase();
+  if (!pc) return;
+  PARTS.push({ partCode: pc, percentDiscount: Number(F("inpDiscount").value || 0) });
+  F("inpPartCode").value = "";
+  renderGrids();
+});
+F("fvBody").addEventListener("click", ev => {
+  const btn = ev.target.closest("button[data-delvin]");
+  if (btn) { FULL_VINS.splice(Number(btn.dataset.delvin), 1); renderGrids(); }
+});
+F("partBody").addEventListener("click", ev => {
+  const btn = ev.target.closest("button[data-delpart]");
+  if (btn) { PARTS.splice(Number(btn.dataset.delpart), 1); renderGrids(); }
+});
+
+F("btnApply").addEventListener("click", async () => {
+  await getToken();
+  const body = {
+    camMarketingNo: F("txtCamNo").value.trim(),
+    camMarketingName: F("txtCamName").value.trim(),
+    camMarketingDesc: F("txtCamDesc").value.trim(),
+    effDateStart: F("deEffStart").value || null,
+    effDateEnd: F("deEffEnd").value || null,
+    warrantyDateStart: F("deWarStart").value || null,
+    warrantyDateEnd: F("deWarEnd").value || null,
+    conditionVIN: F("txtCondVIN").value.trim(),
+    conditionPlateNo: F("txtCondPlate").value.trim(),
+    conditionDealer: F("txtCondDealer").value.trim(),
+    remark: F("txtRemark").value.trim(),
+    fullVins: FULL_VINS,
+    parts: PARTS,
+    isUpdate: IS_EDIT
+  };
+  const r = await fetch("/api/mod-service/campaign-marketing/save", { method: "POST", headers: hdrs(), body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  showMsg(`Đã lưu chiến dịch '${j.camMarketingNo}'.`, false);
+  await loadDetail(j.camMarketingNo);
+});
+
+F("btnApprove").addEventListener("click", async () => {
+  const no = F("txtCamNo").value.trim();
+  if (!no) return;
+  await getToken();
+  const r = await fetch(`/api/mod-service/campaign-marketing/${encodeURIComponent(no)}/approve`, {
+    method: "POST", headers: hdrs(), body: JSON.stringify({ remark: F("txtRemark").value.trim() })
+  });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  showMsg(`Đã duyệt chiến dịch '${no}' và lan trạng thái xuống 5 bảng con.`, false);
+  await loadDetail(no);
+});
+
+F("btnDelete").addEventListener("click", async () => {
+  const no = F("txtCamNo").value.trim();
+  if (!no) return;
+  await getToken();
+  const r = await fetch(`/api/mod-service/campaign-marketing/${encodeURIComponent(no)}`, { method: "DELETE", headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  showMsg(`Đã xóa chiến dịch '${no}'.`, false);
+  setTimeout(() => { location.href = "/ser_campaign_marketing_mng.html"; }, 600);
+});
+
+(async function boot() {
+  const params = new URLSearchParams(location.search);
+  const no = params.get("no");
+  const today = new Date().toISOString().slice(0, 10);
+  F("deEffStart").value = today;
+  F("deEffEnd").value = today;
+  if (no) await loadDetail(no);
+  else renderGrids();
+})();
+</script>
+</body>
+</html>
