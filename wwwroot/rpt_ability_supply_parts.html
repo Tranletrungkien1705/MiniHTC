@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo khả năng đáp ứng phụ tùng</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+  .kpi{display:flex;gap:20px;flex-wrap:wrap} .kpi b{font-size:18px}
+</style>
+</head>
+<body>
+<h1>Báo cáo khả năng đáp ứng phụ tùng <span class="muted">(port 1:1 FrmRpt_AbilitySupplyParts.cs — Ser_RO / Ser_Inv_StockOutOrder / Ser_Inv_StockOut)</span></h1>
+<p class="muted">Nguồn LIVE: ServiceReportService.Rpt_AbilitySupplyParts / _WH → TERP.BizCarSv/BizCarSv.Inventory.Report.cs:7503,8183.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện thống kê</h3>
+  <div class="row">
+    <div><label>Đại lý</label><select id="dealerCode"><option value="">-- Tất cả --</option></select></div>
+    <div><label>Tháng báo cáo (*)</label><input id="periodMonth" type="month"></div>
+    <div><label>Loại phản hồi</label>
+      <select id="respondType">
+        <option value="ALL">Tất cả (ALL)</option>
+        <option value="YES">Đáp ứng đủ (YES)</option>
+        <option value="NO">Chưa đáp ứng đủ (NO)</option>
+      </select>
+    </div>
+    <div><label>Mã phụ tùng</label><input id="partCode" type="text" placeholder="Tùy chọn..."></div>
+    <div><label>Tên phụ tùng</label><input id="vieName" type="text" placeholder="Tùy chọn..."></div>
+    <div style="padding-bottom:6px">
+      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="checkWH" type="checkbox"> Dữ liệu lịch sử (WH)
+      </label>
+    </div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card kpi">
+  <div><label>Tỷ lệ đáp ứng theo mã PT</label><b id="rateByPart">-</b></div>
+  <div><label>Tỷ lệ đáp ứng theo lệnh RO</label><b id="rateByRo">-</b></div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Chi tiết khả năng đáp ứng phụ tùng theo lệnh sửa chữa</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Ngày xuất kho</th><th>Số RO</th><th>Biển số</th><th>PartID</th>
+          <th>Mã phụ tùng</th><th>Tên phụ tùng</th><th>ĐVT</th>
+          <th class="num">SL yêu cầu</th><th class="num">SL đáp ứng</th><th class="num">SL chưa đáp ứng</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="11" class="muted">Chọn tháng và nhấn "Tìm kiếm".</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+const now = new Date();
+F("periodMonth").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function buildParams() {
+  const pm = F("periodMonth").value;
+  if (!pm) { setMsg("Phải chọn tháng báo cáo!", true); return null; }
+  const qs = new URLSearchParams();
+  qs.set("periodMonth", pm);
+  qs.set("respondType", F("respondType").value);
+  if (F("dealerCode").value) qs.set("dealerCode", F("dealerCode").value);
+  if (F("partCode").value.trim()) qs.set("partCode", F("partCode").value.trim());
+  if (F("vieName").value.trim()) qs.set("vieName", F("vieName").value.trim());
+  if (F("checkWH").checked) qs.set("checkWH", "true");
+  return qs;
+}
+
+async function loadDealers() {
+  await getToken();
+  const r = await fetch("/api/mod/reports/inv-part-order/dealers", {headers: H()});
+  if (!r.ok) return;
+  const d = await r.json();
+  F("dealerCode").innerHTML = '<option value="">-- Tất cả --</option>' + (d.dealers || []).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} — ${esc(x.dealerName)}</option>`).join("");
+  if (d.lockedDealerCode) { F("dealerCode").value = d.lockedDealerCode; F("dealerCode").disabled = true; }
+}
+
+async function searchData() {
+  const qs = buildParams();
+  if (!qs) return;
+  await getToken();
+  const r = await fetch("/api/mod/reports/ability-supply-parts?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  F("rateByPart").textContent = d.responseRateByPartCode || "0/0";
+  F("rateByRo").textContent = d.responseRateByRO || "0/0";
+  render();
+  setMsg(`Tìm thấy ${ITEMS.length} dòng (${d.sourceMethod || ""}).`, false);
+}
+
+function render() {
+  if (!ITEMS.length) {
+    F("tbody").innerHTML = '<tr><td colspan="11" class="muted">Không có dữ liệu đáp ứng phụ tùng trong tháng.</td></tr>';
+    return;
+  }
+  F("tbody").innerHTML = ITEMS.map(x => `<tr>
+    <td class="num">${esc(x.index)}</td><td>${esc(x.stockOutTime)}</td><td><b>${esc(x.roNo)}</b></td>
+    <td>${esc(x.plateNo)}</td><td>${esc(x.partID)}</td><td><b>${esc(x.partCode)}</b></td>
+    <td>${esc(x.vieName)}</td><td>${esc(x.unit)}</td>
+    <td class="num">${esc(fmtNum(x.requestQuantity))}</td><td class="num">${esc(fmtNum(x.responseQuantity))}</td>
+    <td class="num"><b>${esc(fmtNum(x.notResponseQuantity))}</b></td>
+  </tr>`).join("");
+}
+
+async function exportCsv() {
+  const qs = buildParams();
+  if (!qs) return;
+  await getToken();
+  const r = await fetch("/api/mod/reports/ability-supply-parts/export?" + qs.toString(), {headers: H()});
+  if (!r.ok) { const d = await r.json().catch(() => ({})); setMsg(`Lỗi xuất CSV ${r.status}: ${d.message || ""}`, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "AbilitySupplyParts.csv"; a.click();
+}
+
+F("checkWH").addEventListener("change", () => {
+  if (F("checkWH").checked && !window.confirm("Lấy dữ liệu lịch sử (WH) có thể mất nhiều thời gian. Tiếp tục?")) F("checkWH").checked = false;
+});
+F("btnSearch").addEventListener("click", searchData);
+F("btnExport").addEventListener("click", exportCsv);
+loadDealers();
+</script>
+</body>
+</html>

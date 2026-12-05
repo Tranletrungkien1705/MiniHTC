@@ -33,6 +33,7 @@
     <div><label>Từ ngày tạo BCBH (*)</label><input id="fromDate" type="date"></div>
     <div><label>Đến ngày tạo BCBH</label><input id="toDate" type="date"></div>
     <div><label>Đại lý</label><select id="dealerCode"><option value="">-- Tất cả --</option></select></div>
+    <div><label>Mã phụ tùng</label><input id="partCode" type="text" placeholder="Mã PT chính..."></div>
     <div style="padding-bottom:6px">
       <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;opacity:1;font-size:13px">
         <input id="checkWH" type="checkbox"> Dữ liệu lịch sử (WH)
@@ -51,11 +52,11 @@
       <thead>
         <tr>
           <th class="num">STT</th><th>Số BCBH</th><th>Mã ĐL</th><th>Tên ĐL</th><th>Ngày tạo</th><th>Số khung</th>
-          <th>Model</th><th>Nguồn gốc</th><th>Mã PT chính</th><th>Tên PT</th>
+          <th>Ngày ĐKBH</th><th>Số Km</th><th>Model</th><th>Nguồn gốc</th><th>Mã PT chính</th><th>Tên PT</th>
           <th class="num">SL</th><th class="num">Hệ số</th><th class="num">Đơn giá</th><th class="num">VAT</th><th class="num">Thành tiền PT</th>
         </tr>
       </thead>
-      <tbody id="tbody"><tr><td colspan="15" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
+      <tbody id="tbody"><tr><td colspan="17" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
       <tfoot id="tfoot"></tfoot>
     </table>
   </div>
@@ -96,6 +97,7 @@ function buildParams() {
   qs.set("fromDate", f);
   if (t) qs.set("toDate", t);
   if (F("dealerCode").value) qs.set("dealerCode", F("dealerCode").value);
+  if (F("partCode").value.trim()) qs.set("partCode", F("partCode").value.trim());
   if (F("checkWH").checked) qs.set("checkWH", "true");
   return qs;
 }
@@ -123,19 +125,20 @@ async function searchData() {
 
 function render(totAmt) {
   if (!ITEMS.length) {
-    F("tbody").innerHTML = '<tr><td colspan="15" class="muted">Không có dữ liệu phụ tùng chính bảo hành.</td></tr>';
+    F("tbody").innerHTML = '<tr><td colspan="17" class="muted">Không có dữ liệu phụ tùng chính bảo hành.</td></tr>';
     F("tfoot").innerHTML = "";
     return;
   }
   F("tbody").innerHTML = ITEMS.map(x => `<tr>
     <td class="num">${esc(x.index)}</td><td><b>${esc(x.rowNo)}</b></td><td>${esc(x.dealerCode)}</td><td>${esc(x.dealerName)}</td>
-    <td>${esc(x.createdDate)}</td><td>${esc(x.frameNo)}</td><td>${esc(x.modelCode)}</td><td>${esc(x.orginalCode)}</td>
+    <td>${esc(x.createdDate)}</td><td>${esc(x.frameNo)}</td><td>${esc(x.warrantyRegistrationDate)}</td><td>${esc(x.km)}</td>
+    <td>${esc(x.modelCode)}</td><td>${esc(x.orginalCode)}</td>
     <td><b>${esc(x.partCode)}</b></td><td>${esc(x.vieName)}</td>
     <td class="num">${esc(fmtNum(x.quantity))}</td><td class="num">${esc(fmtNum(x.factor))}</td>
     <td class="num">${esc(fmtNum(x.price))}</td><td class="num">${esc(fmtNum(x.vat))}</td>
     <td class="num"><b>${esc(fmtNum(x.amountPart))}</b></td>
   </tr>`).join("");
-  F("tfoot").innerHTML = `<tr><td colspan="14">Tổng tiền phụ tùng chính</td><td class="num">${esc(fmtNum(totAmt))}</td></tr>`;
+  F("tfoot").innerHTML = `<tr><td colspan="16">Tổng tiền phụ tùng chính</td><td class="num">${esc(fmtNum(totAmt))}</td></tr>`;
 }
 
 async function exportCsv() {

@@ -55,12 +55,12 @@
     <table>
       <thead>
         <tr>
-          <th class="num">STT</th><th>Đại lý</th><th>Tên khách hàng</th><th>SĐT</th><th>Địa chỉ</th>
+          <th class="num">STT</th><th>Mã ĐL</th><th>Tên ĐL</th><th>Tên khách hàng</th><th>SĐT</th><th>Địa chỉ</th>
           <th>Quận/Huyện</th><th>Tỉnh/TP</th><th>Biển số</th><th>Số khung</th><th>Model</th>
           <th>Màu</th><th>Hết hạn BH</th><th class="num">Số km</th><th>Ngày DV gần nhất</th>
         </tr>
       </thead>
-      <tbody id="tbody"><tr><td colspan="14" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
+      <tbody id="tbody"><tr><td colspan="15" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -118,11 +118,11 @@ async function searchData() {
 
 function render() {
   if (!ITEMS.length) {
-    F("tbody").innerHTML = '<tr><td colspan="14" class="muted">Không có khách hàng quá hạn chưa quay lại.</td></tr>';
+    F("tbody").innerHTML = '<tr><td colspan="15" class="muted">Không có khách hàng quá hạn chưa quay lại.</td></tr>';
     return;
   }
   F("tbody").innerHTML = ITEMS.map(x => `<tr>
-    <td class="num">${esc(x.index)}</td><td>${esc(x.dealerCode)}</td><td><b>${esc(x.cusName)}</b></td>
+    <td class="num">${esc(x.index)}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.dealerName)}</td><td><b>${esc(x.cusName)}</b></td>
     <td>${esc(x.mobile)}</td><td>${esc(x.address)}</td><td>${esc(x.districtName)}</td><td>${esc(x.provinceName)}</td>
     <td>${esc(x.plateNo)}</td><td>${esc(x.frameNo)}</td><td>${esc(x.modelName)}</td><td>${esc(x.colorCode)}</td>
     <td>${esc(x.warrantyExpiresDate)}</td><td class="num">${esc(fmtNum(x.currentKm))}</td><td>${esc(x.currentServiceDate)}</td>
