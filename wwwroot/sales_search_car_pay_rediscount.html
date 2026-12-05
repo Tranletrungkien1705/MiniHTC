@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tra cứu xe chi trả hoàn chiết khấu</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Tra cứu xe chi trả hoàn chiết khấu đại lý <span class="muted">(port 1:1 FrmSearchCar_PayReDiscount.cs — DLS_DealDetail / Car_VIN)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>VIN</label><input id="fVin" style="width:180px"></div>
+    <div><label>Mã đại lý</label><input id="fDealer" style="width:120px"></div>
+    <div><label>Từ ngày</label><input id="fFrom" type="date"></div>
+    <div><label>Đến ngày</label><input id="fTo" type="date"></div>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách xe đủ điều kiện (<span id="cnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th><input id="chkAll" type="checkbox"></th><th>STT</th><th>CarID</th><th>VIN</th><th>Đại lý</th><th>SpecCode</th><th>Mô tả Spec</th><th>Ngày hoàn tất giao</th><th>Ngày giao</th><th>Số HĐ ĐL</th><th>TVBH</th><th>Ngày HĐ KH</th><th>Đơn giá thực tế</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="13" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const d10 = d => d ? String(d).slice(0,10) : "—";
+const fmt = n => Number(n || 0).toLocaleString("vi-VN");
+let ITEMS = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const st = localStorage.getItem("minihtc_token");
+  if (st && st.split(".").length === 3) { TOKEN = st; return TOKEN; }
+  for (const u of ["http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin", "http://localhost:8140/token?sub=admin&name=Admin&role=admin"]) {
+    try {
+      const r = await fetch(u);
+      if (r.ok) {
+        const raw = (await r.text()).trim();
+        let tok = raw;
+        if (raw.startsWith("{")) { const j = JSON.parse(raw); tok = j.access_token || j.token || ""; }
+        if (tok && tok.split(".").length === 3) { TOKEN = tok; localStorage.setItem("minihtc_token", tok); return TOKEN; }
+      }
+    } catch {}
+  }
+  throw new Error("Không lấy được SSO token (8140)");
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadData() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fVin").value.trim()) p.set("vin", F("fVin").value.trim());
+  if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
+  if (F("fFrom").value) p.set("dateFrom", F("fFrom").value);
+  if (F("fTo").value) p.set("dateTo", F("fTo").value);
+  const r = await fetch("/api/sales/pay-rediscount/search-cars?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  ITEMS = d.items || [];
+  F("cnt").textContent = String(ITEMS.length);
+  F("rows").innerHTML = ITEMS.map(x => `<tr>
+    <td><input class="row-chk" type="checkbox" data-vin="${esc(x.vin)}"></td>
+    <td>${Number(x.index)}</td><td>${esc(x.carId)}</td><td><b>${esc(x.vin)}</b></td>
+    <td>${esc(x.dealerCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.specDescription)}</td>
+    <td>${esc(d10(x.deliveryEndDate))}</td><td>${esc(d10(x.deliveryDate))}</td>
+    <td>${esc(x.dlrContractNo)}</td><td>${esc(x.smName)}</td><td>${esc(d10(x.cusInvoiceDate))}</td>
+    <td><b>${fmt(x.unitPriceActual)}</b></td>
+  </tr>`).join("") || '<tr><td colspan="13" class="muted">Không có xe phù hợp.</td></tr>';
+  say(`Tìm thấy ${ITEMS.length} xe.`, true);
+}
+
+function exportCsv() {
+  const checked = new Set([...document.querySelectorAll(".row-chk:checked")].map(c => c.dataset.vin));
+  const list = checked.size ? ITEMS.filter(x => checked.has(x.vin)) : ITEMS;
+  if (!list.length) { say("Không có dữ liệu để xuất.", false); return; }
+  const cols = ["carId","vin","dealerCode","specCode","specDescription","deliveryEndDate","deliveryDate","dlrContractNo","smName","cusInvoiceDate","unitPriceActual"];
+  const lines = [cols.join(",")].concat(list.map(r => cols.map(k => `"${String(r[k] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "PayReDiscount_Cars.csv";
+  a.click();
+}
+
+F("chkAll").addEventListener("change", e => { document.querySelectorAll(".row-chk").forEach(c => { c.checked = e.target.checked; }); });
+F("btnSearch").addEventListener("click", loadData);
+F("btnExport").addEventListener("click", exportCsv);
+loadData();
+</script>
+</body></html>

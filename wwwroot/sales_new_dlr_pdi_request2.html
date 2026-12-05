@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Đại lý tạo yêu cầu PDI xe (v2)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px} button.danger{color:var(--err);border-color:var(--err)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Đại lý tạo yêu cầu PDI xe v2 <span class="muted">(port 1:1 FrmNewDlr_PDIRequest2.cs — Dlr_PDIRequest / Dlr_PDIRequestDtl)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số YC PDI (*)</label><input id="fNo" style="width:170px"></div>
+    <div><label>Mã đại lý</label><input id="fDealer" style="width:120px" placeholder="VD: DLR01"></div>
+    <div><label>Nội dung</label><input id="fRemark" style="width:240px"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fAcc" type="checkbox"> Kèm phụ kiện (FlagAccessory)</label>
+    <button id="btnGen" type="button">Làm mới</button>
+    <button id="btnSave" class="primary" type="button">Lưu YC PDI</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Xe đại lý đã xác nhận nhập (chọn để đưa vào YC PDI)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>VIN</th><th>Đại lý</th><th>Model</th><th>Spec</th><th>Màu</th><th>HĐ ĐL (nếu có)</th><th>Thêm</th></tr></thead>
+    <tbody id="availRows"><tr><td colspan="8" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách xe yêu cầu PDI (<span id="selCnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>VIN</th><th>Model</th><th>Spec</th><th>Màu</th><th>CtrCarId (HĐ bán lẻ)</th><th>Số HĐ ĐL</th><th>RO Status</th><th>Xóa</th></tr></thead>
+    <tbody id="selRows"><tr><td colspan="9" class="muted">Chưa chọn xe nào.</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let AVAIL = [];
+let SEL = [];
+let CTR_CARS = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const st = localStorage.getItem("minihtc_token");
+  if (st && st.split(".").length === 3) { TOKEN = st; return TOKEN; }
+  for (const u of ["http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin", "http://localhost:8140/token?sub=admin&name=Admin&role=admin"]) {
+    try {
+      const r = await fetch(u);
+      if (r.ok) {
+        const raw = (await r.text()).trim();
+        let tok = raw;
+        if (raw.startsWith("{")) { const j = JSON.parse(raw); tok = j.access_token || j.token || ""; }
+        if (tok && tok.split(".").length === 3) { TOKEN = tok; localStorage.setItem("minihtc_token", tok); return TOKEN; }
+      }
+    } catch {}
+  }
+  throw new Error("Không lấy được SSO token (8140)");
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadInit() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
+  const [r1, r2] = await Promise.all([
+    fetch("/api/sales/dlr-pdi-req2/gen-no?" + p.toString(), { headers: headers() }),
+    fetch("/api/sales/dlr-pdi-req2/contract-cars?" + p.toString(), { headers: headers() })
+  ]);
+  const d1 = await r1.json();
+  const d2 = await r2.json();
+  if (!r1.ok) { say("Lỗi: " + (d1.message || d1.error || r1.status), false); return; }
+  F("fNo").value = d1.dlrPdiReqNo || "";
+  if (d1.dealerCode && !F("fDealer").value.trim()) F("fDealer").value = d1.dealerCode;
+  AVAIL = d1.availableCars || [];
+  CTR_CARS = r2.ok ? (d2.items || []) : [];
+  F("availRows").innerHTML = AVAIL.map((x, idx) => `<tr>
+    <td>${idx + 1}</td><td><b>${esc(x.vin)}</b></td><td>${esc(x.dealerCode)}</td>
+    <td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.colorCode)}</td>
+    <td>${esc(x.dlrContractNo || "")}</td>
+    <td><button class="sm act-add" data-idx="${idx}" type="button">+ Chọn</button></td>
+  </tr>`).join("") || '<tr><td colspan="8" class="muted">Không có xe đã xác nhận nhập kho chưa PDI.</td></tr>';
+}
+
+function renderSel() {
+  F("selCnt").textContent = String(SEL.length);
+  F("selRows").innerHTML = SEL.map((x, idx) => {
+    const opts = CTR_CARS.filter(c => (!x.modelCode || c.modelCode === x.modelCode) && (!x.specCode || c.specCode === x.specCode));
+    const optHtml = '<option value="">-- Không gắn HĐ --</option>' + opts.map(c => `<option value="${esc(c.ctrCarId)}" ${x.ctrCarId === c.ctrCarId ? "selected" : ""}>${esc(c.ctrCarId)} (${esc(c.dlrContractNo)})</option>`).join("");
+    return `<tr>
+      <td>${idx + 1}</td><td><b>${esc(x.vin)}</b></td><td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.colorCode)}</td>
+      <td><select class="ed-ctr" data-idx="${idx}">${optHtml}</select></td>
+      <td>${esc(x.dlrContractNo || "")}</td><td>NORE</td>
+      <td><button class="sm danger act-rem" data-idx="${idx}" type="button">Xóa</button></td>
+    </tr>`;
+  }).join("") || '<tr><td colspan="9" class="muted">Chưa chọn xe nào.</td></tr>';
+}
+
+async function saveReq() {
+  await getToken();
+  const r = await fetch("/api/sales/dlr-pdi-req2/create", {
+    method: "POST",
+    headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      dlrPdiReqNo: F("fNo").value.trim(),
+      dealerCode: F("fDealer").value.trim(),
+      flagAccessory: F("fAcc").checked ? "1" : "0",
+      remark: F("fRemark").value.trim(),
+      cars: SEL.map(x => ({ vin: x.vin, ctrCarId: x.ctrCarId || null, dlrContractNo: x.dlrContractNo || null }))
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`Đã tạo yêu cầu PDI ${d.dlrPdiReqNo} (${d.cars} xe).`, true);
+  SEL = [];
+  renderSel();
+  loadInit();
+}
+
+F("availRows").addEventListener("click", e => {
+  const b = e.target.closest(".act-add");
+  if (!b) return;
+  const x = AVAIL[Number(b.dataset.idx)];
+  if (!x || SEL.some(s => s.vin === x.vin)) { say("VIN đã được chọn.", false); return; }
+  if (x.dealerCode && !F("fDealer").value.trim()) F("fDealer").value = x.dealerCode;
+  SEL.push(Object.assign({}, x, { ctrCarId: "" }));
+  renderSel();
+});
+F("selRows").addEventListener("change", e => {
+  const s = e.target.closest(".ed-ctr");
+  if (!s) return;
+  const idx = Number(s.dataset.idx);
+  const cc = CTR_CARS.find(c => c.ctrCarId === s.value);
+  SEL[idx].ctrCarId = s.value;
+  SEL[idx].dlrContractNo = cc ? cc.dlrContractNo : "";
+  renderSel();
+});
+F("selRows").addEventListener("click", e => {
+  const b = e.target.closest(".act-rem");
+  if (!b) return;
+  SEL.splice(Number(b.dataset.idx), 1);
+  renderSel();
+});
+F("btnGen").addEventListener("click", loadInit);
+F("btnSave").addEventListener("click", saveReq);
+loadInit();
+</script>
+</body></html>

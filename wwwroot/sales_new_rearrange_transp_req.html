@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tạo & Duyệt YCVT nội bộ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--warn:#d97706}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px} button.danger{color:var(--err);border-color:var(--err)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)} .p-P{color:var(--warn)} .p-A{color:var(--ok)} .p-R{color:var(--err)}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Tạo &amp; Duyệt yêu cầu vận tải nội bộ <span class="muted">(port 1:1 FrmNewRearrangeTranspReq.cs — Car_TransportReq / Sto_StorageRearrange)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số YCVT nội bộ</label><input id="fReqNo" style="width:170px"></div>
+    <div><label>Đơn vị vận tải (*)</label><select id="fTransp" style="width:240px"></select></div>
+    <div><label>Số HĐ vận chuyển</label><input id="fContractNo" readonly style="width:160px"></div>
+    <button id="btnSave" class="primary" type="button">Tạo YCVT nội bộ</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Tìm VIN từ lệnh điều chuyển kho (StorageRearrange)</b>
+  <div class="bar" style="margin-top:8px">
+    <div><label>VIN</label><input id="fSearchVin" style="width:170px"></div>
+    <div><label>Số lệnh ĐCK</label><input id="fSearchSc" style="width:150px"></div>
+    <div><label>Kho đi</label><input id="fFromSto" style="width:110px"></div>
+    <div><label>Kho đến</label><input id="fToSto" style="width:110px"></div>
+    <button id="btnSearchVin" type="button">Tìm VIN điều chuyển</button>
+  </div>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>VIN</th><th>Số lệnh ĐCK</th><th>Kho đi</th><th>Kho đến</th><th>Ngày BĐ</th><th>Ngày KT</th><th>Mô tả xe</th><th>Mã màu</th><th>Thêm</th></tr></thead>
+    <tbody id="availRows"><tr><td colspan="10" class="muted">Bấm Tìm VIN điều chuyển để chọn xe.</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách xe trong YCVT nội bộ (<span id="selCnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>VIN</th><th>Số lệnh ĐCK</th><th>Kho đi</th><th>Kho đến</th><th>Ngày BĐ</th><th>Ngày KT</th><th>Số máy</th><th>Xóa</th></tr></thead>
+    <tbody id="selRows"><tr><td colspan="9" class="muted">Chưa chọn xe nào.</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <b>YCVT nội bộ gần đây (<span id="recCnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>Số YCVT</th><th>ĐV vận tải</th><th>Số HĐVC</th><th>Số xe</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
+    <tbody id="recRows"><tr><td colspan="7" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const d10 = d => d ? String(d).slice(0,10) : "—";
+let TRANSP = [];
+let AVAIL = [];
+let SEL = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const st = localStorage.getItem("minihtc_token");
+  if (st && st.split(".").length === 3) { TOKEN = st; return TOKEN; }
+  for (const u of ["http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin", "http://localhost:8140/token?sub=admin&name=Admin&role=admin"]) {
+    try {
+      const r = await fetch(u);
+      if (r.ok) {
+        const raw = (await r.text()).trim();
+        let tok = raw;
+        if (raw.startsWith("{")) { const j = JSON.parse(raw); tok = j.access_token || j.token || ""; }
+        if (tok && tok.split(".").length === 3) { TOKEN = tok; localStorage.setItem("minihtc_token", tok); return TOKEN; }
+      }
+    } catch {}
+  }
+  throw new Error("Không lấy được SSO token (8140)");
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadInit() {
+  await getToken();
+  const r = await fetch("/api/sales/rearrange-transp-req/init", { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  F("fReqNo").value = d.transpReqNo || "";
+  TRANSP = d.transporters || [];
+  F("fTransp").innerHTML = TRANSP.map(t => `<option value="${esc(t.transporterCode)}">${esc(t.transporterCode)} — ${esc(t.transporterName || "")}</option>`).join("");
+  syncTransp();
+  const rec = d.recent || [];
+  F("recCnt").textContent = String(rec.length);
+  F("recRows").innerHTML = rec.map(x => `<tr>
+    <td><b>${esc(x.transpReqNo)}</b></td><td>${esc(x.transporterCode)}</td><td>${esc(x.transContractNo || "")}</td>
+    <td>${Number(x.cars || 0)}</td><td><span class="pill p-${esc(x.status)}">${esc(x.status)}</span></td>
+    <td>${esc(d10(x.createdDate))}</td>
+    <td>${x.status === "P" ? `<button class="sm act-app" data-no="${esc(x.transpReqNo)}" type="button">Duyệt</button> <button class="sm danger act-rej" data-no="${esc(x.transpReqNo)}" type="button">Từ chối</button>` : '<span class="muted">—</span>'}</td>
+  </tr>`).join("") || '<tr><td colspan="7" class="muted">Chưa có YCVT nội bộ.</td></tr>';
+}
+
+function syncTransp() {
+  const t = TRANSP.find(x => x.transporterCode === F("fTransp").value);
+  F("fContractNo").value = t ? (t.transportContractNo || "") : "";
+}
+
+async function searchVins() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fSearchVin").value.trim()) p.set("vin", F("fSearchVin").value.trim());
+  if (F("fSearchSc").value.trim()) p.set("storageRearrangeNo", F("fSearchSc").value.trim());
+  if (F("fFromSto").value.trim()) p.set("storageCodeFrom", F("fFromSto").value.trim());
+  if (F("fToSto").value.trim()) p.set("storageCodeTo", F("fToSto").value.trim());
+  const r = await fetch("/api/sales/rearrange-transp-req/search-vin?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  AVAIL = d.items || [];
+  F("availRows").innerHTML = AVAIL.map((x, idx) => `<tr>
+    <td>${idx + 1}</td><td><b>${esc(x.vin)}</b></td><td>${esc(x.storageRearrangeNo)}</td>
+    <td>${esc(x.storageCodeFrom)}</td><td>${esc(x.storageCodeTo)}</td>
+    <td>${esc(d10(x.expectedStartDate))}</td><td>${esc(d10(x.expectedEndDate))}</td>
+    <td>${esc(x.specDesc)}</td><td>${esc(x.colorCode)}</td>
+    <td><button class="sm act-add" data-idx="${idx}" type="button">+ Chọn</button></td>
+  </tr>`).join("") || '<tr><td colspan="10" class="muted">Không tìm thấy VIN điều chuyển.</td></tr>';
+}
+
+function renderSel() {
+  F("selCnt").textContent = String(SEL.length);
+  F("selRows").innerHTML = SEL.map((x, idx) => `<tr>
+    <td>${idx + 1}</td><td><b>${esc(x.vin)}</b></td><td>${esc(x.storageRearrangeNo)}</td>
+    <td>${esc(x.storageCodeFrom)}</td><td>${esc(x.storageCodeTo)}</td>
+    <td>${esc(d10(x.expectedStartDate))}</td><td>${esc(d10(x.expectedEndDate))}</td>
+    <td>${esc(x.engineNo || "")}</td>
+    <td><button class="sm danger act-rem" data-idx="${idx}" type="button">Xóa</button></td>
+  </tr>`).join("") || '<tr><td colspan="9" class="muted">Chưa chọn xe nào.</td></tr>';
+}
+
+async function createReq() {
+  await getToken();
+  const r = await fetch("/api/sales/rearrange-transp-req/create", {
+    method: "POST",
+    headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      transpReqNo: F("fReqNo").value.trim(),
+      transporterCode: F("fTransp").value,
+      transContractNo: F("fContractNo").value.trim(),
+      cars: SEL
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`Tạo YCVT nội bộ ${d.transpReqNo} (${d.cars} xe) thành công.`, true);
+  SEL = [];
+  renderSel();
+  loadInit();
+}
+
+async function decide(no, act) {
+  await getToken();
+  const r = await fetch("/api/sales/rearrange-transp-req/" + encodeURIComponent(no) + "/" + act, {
+    method: "POST", headers: headers()
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`YCVT ${d.transpReqNo} -> ${d.status}.`, true);
+  loadInit();
+}
+
+F("fTransp").addEventListener("change", syncTransp);
+F("btnSearchVin").addEventListener("click", searchVins);
+F("btnSave").addEventListener("click", createReq);
+F("availRows").addEventListener("click", e => {
+  const b = e.target.closest(".act-add");
+  if (!b) return;
+  const x = AVAIL[Number(b.dataset.idx)];
+  if (!x || SEL.some(s => s.vin === x.vin)) { say("VIN đã có trong danh sách.", false); return; }
+  SEL.push(x);
+  renderSel();
+});
+F("selRows").addEventListener("click", e => {
+  const b = e.target.closest(".act-rem");
+  if (!b) return;
+  SEL.splice(Number(b.dataset.idx), 1);
+  renderSel();
+});
+F("recRows").addEventListener("click", e => {
+  const a = e.target.closest(".act-app");
+  if (a) { decide(a.dataset.no, "approve"); return; }
+  const r = e.target.closest(".act-rej");
+  if (r) { decide(r.dataset.no, "reject"); }
+});
+loadInit();
+</script>
+</body></html>

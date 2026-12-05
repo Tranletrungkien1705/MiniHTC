@@ -17,11 +17,14 @@ public static class SalesModuleWave3Endpoints
         // 1. FrmMngDMS40_DlrCtr_CancelMinutesHtc — HTC Quản lý BB hủy HĐ DMS40
         // =========================================================================
         app.MapGet("/api/sales/dms40-cancel-minutes-htc", async (
-            AppDbContext db, ITenantContext t,
+            AppDbContext db, ITenantContext t, ClaimsPrincipal user,
             string? cancelMinutesNo, string? dlrCtrNo, string? dealerCode,
             string? dlrSignCcMnStatus, string? htcSignCcMnStatus, string? cancelMinutesStatus,
             DateTime? createDTimeFrom, DateTime? createDTimeTo, bool? checkWH) =>
         {
+            if (await SalesScopeHelper.CheckHTCDirectAsync(user, db, t.OrgId) is { } denied)
+                return denied;
+
             var q = db.DmsCancelMinutesSet.Where(m => m.OrgId == t.OrgId && m.FlagIsDelete != "1");
             if (!string.IsNullOrWhiteSpace(cancelMinutesNo))
             {
@@ -807,7 +810,7 @@ public static class SalesModuleWave3Endpoints
                                         select d.Vin).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var grtRows = await (from d in db.BankGuaranteeDtls.Where(x => x.OrgId == t.OrgId && x.CarId != null && carIds.Contains(x.CarId) && x.GuaranteeDetailStatus != "R" && x.GuaranteeDetailStatus != "C")
-                                 join h in db.BankGuarantees.Where(x => x.OrgId == t.OrgId) on d.GuaranteeId equals h.Id
+                                 join h in db.BankGuarantees.Where(x => x.OrgId == t.OrgId && (x.Status == "A" || x.Status == "F")) on d.GuaranteeId equals h.Id
                                  select new { d.CarId, d.GuaranteeDetailStatus, d.GrtValue, h.BankCode }).ToListAsync();
 
             var doRows = await (from d in db.DeliveryOrderCars.Where(x => x.OrgId == t.OrgId && (vins.Contains(x.Vin.ToUpper()) || (x.CarId != null && carIds.Contains(x.CarId))))
@@ -875,7 +878,7 @@ public static class SalesModuleWave3Endpoints
             var oldestA1Date = await (from d in db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DRDtlStatus == "A1")
                                       join h in db.DocReqs.Where(x => x.OrgId == t.OrgId && x.TypeCRR == "DEALERTCG" && x.DealerCode.ToUpper() == firstDealer)
                                           on d.DocReqId equals h.Id
-                                      select (DateTime?)(h.CreatedAt)).OrderBy(dt => dt).FirstOrDefaultAsync();
+                                      select (DateTime?)(d.ApprovedDate1 ?? h.CreatedAt)).OrderBy(dt => dt).FirstOrDefaultAsync();
             if (oldestA1Date.HasValue)
             {
                 var startD = oldestA1Date.Value.Date;
@@ -904,7 +907,7 @@ public static class SalesModuleWave3Endpoints
                         var cid = built.CarId ?? built.Vin;
                         var price = built.UnitPriceActual ?? 0m;
                         var depPaid = pmtDepositMap.Where(x => string.Equals(x.CarId, cid, StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount);
-                        var grtVal = grtRows.Where(g => string.Equals(g.CarId, cid, StringComparison.OrdinalIgnoreCase) && g.GuaranteeDetailStatus == "A").Sum(g => g.GrtValue);
+                        var grtVal = grtRows.Where(g => string.Equals(g.CarId, cid, StringComparison.OrdinalIgnoreCase) && g.GuaranteeDetailStatus == "F").Sum(g => g.GrtValue);
                         var dutyPct = price > 0m ? ((depPaid + grtVal) * 100m / price) : 0m;
                         if (dutyPct < 100m)
                         {

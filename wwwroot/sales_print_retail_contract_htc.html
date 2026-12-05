@@ -16,6 +16,8 @@
   th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
   th{opacity:.75;font-size:11px;text-transform:uppercase} .num{text-align:right;font-variant-numeric:tabular-nums}
   #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+  #printTpl{display:none;background:#fff;color:#000;padding:20px;border:1px solid #ccc;border-radius:8px;margin-top:12px}
+  @media print { body>*:not(#printTpl){display:none!important} #printTpl{display:block!important;border:none;padding:0;margin:0} }
 </style></head>
 <body>
 <h1>In Hợp đồng bán lẻ HTC <span class="muted">(port 1:1 FrmPrintRetailContractHTC.cs — Dlr_Contract / Dlr_Mst_DealerContractForm)</span></h1>
@@ -45,10 +47,14 @@
     <div><label>Ủy quyền ĐL (DlrNote)</label><input id="cDlrNote"></div>
     <div><label>TK Ngân hàng KH</label><input id="cBank"></div>
     <div><label>Ghi chú</label><input id="cNote"></div>
+    <div><label>Ghi chú phụ (Remark)</label><input id="cRemark"></div>
     <div><label>Khuyến mãi</label><textarea id="cPromo" rows="2"></textarea></div>
     <div><label>Thời hạn thanh toán</label><textarea id="cTimePay" rows="2"></textarea></div>
     <div><label>Phương thức thanh toán</label><textarea id="cMethodPay" rows="2"></textarea></div>
     <div><label>Thời gian &amp; địa điểm giao</label><textarea id="cDeliv" rows="2"></textarea></div>
+    <div><label>Chuyển giao quyền sở hữu</label><textarea id="cOwnerTrans" rows="2"></textarea></div>
+    <div><label>Quyền &amp; nghĩa vụ Bên bán</label><textarea id="cRightSeller" rows="2"></textarea></div>
+    <div><label>Quyền &amp; nghĩa vụ Bên mua</label><textarea id="cRightBuyer" rows="2"></textarea></div>
     <div><label>Bảo hành</label><textarea id="cWarr" rows="2"></textarea></div>
     <div><label>Điều khoản khác</label><textarea id="cOther" rows="2"></textarea></div>
   </div>
@@ -64,10 +70,13 @@
   </div>
 </div>
 
+<div id="printTpl"></div>
+
 <script>
 let TOKEN = null;
 let CUR_NO = null;
 let CUR_LINES = [];
+let CUR_DATA = null;
 const KEY = "demo-htc";
 const F = id => document.getElementById(id);
 const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
@@ -120,6 +129,7 @@ async function loadDetail(no) {
   const c = d.contract;
   CUR_NO = c.dlrContractNo;
   CUR_LINES = d.lines || [];
+  CUR_DATA = d;
   F("curNo").textContent = CUR_NO + " (" + (c.dealerCode || "") + ")";
   const forms = d.forms || [];
   F("cForm").innerHTML = '<option value="">— Giữ nguyên —</option>' + forms.map(f => `<option value="${esc(f.contractFNo)}">${esc(f.contractFNo)} - ${esc(f.contractFName || "")}</option>`).join("");
@@ -129,10 +139,14 @@ async function loadDetail(no) {
   F("cDlrNote").value = c.dlrNote || "";
   F("cBank").value = c.cusAccountBank || "";
   F("cNote").value = c.note || "";
+  F("cRemark").value = c.remark || "";
   F("cPromo").value = c.promotion || "";
   F("cTimePay").value = c.timePayment || "";
   F("cMethodPay").value = c.methodPayment || "";
   F("cDeliv").value = c.timeAndAddressDelivery || "";
+  F("cOwnerTrans").value = c.timeOwnerTransfer || "";
+  F("cRightSeller").value = c.rightAndResponsibilityPartySeller || "";
+  F("cRightBuyer").value = c.rightAndResponsibilityPartyBuyer || "";
   F("cWarr").value = c.warrantly || "";
   F("cOther").value = c.otherTerms || "";
   F("lineRows").innerHTML = CUR_LINES.map((l, idx) => `<tr>
@@ -143,7 +157,29 @@ async function loadDetail(no) {
     <td class="num"><input class="l-pr" data-idx="${idx}" type="number" value="${Number(l.unitPrice || 0)}" style="width:120px;text-align:right"></td>
     <td class="num">${nf(l.totalUnitPrice)}</td>
   </tr>`).join("") || '<tr><td colspan="9" class="muted">Không có dòng xe.</td></tr>';
+  renderPrintTpl();
   say(`Đã nạp HĐ ${CUR_NO}.`, true);
+}
+
+function renderPrintTpl() {
+  if (!CUR_DATA || !CUR_DATA.contract) return;
+  const c = CUR_DATA.contract, dlr = CUR_DATA.dealer || {}, cus = CUR_DATA.customer || {};
+  const lHtml = CUR_LINES.map((l, i) => `<tr><td>${i+1}</td><td>${esc(l.modelCode)}</td><td>${esc(l.specCode||"")}</td><td>${esc(l.colorCode||"")}</td><td>${esc(l.productionYear||"")}</td><td>${esc(l.originCar||"")}</td><td class="num">${Number(l.qty||0)}</td><td class="num">${nf(l.unitPrice)}</td><td class="num">${nf(l.totalUnitPrice)}</td></tr>`).join("");
+  F("printTpl").innerHTML = `
+    <h2 style="text-align:center;margin:0">HỢP ĐỒNG MUA BÁN XE Ô TÔ</h2>
+    <p style="text-align:center;margin:4px 0 12px">Số: <b>${esc(c.dlrContractNoUser || c.dlrContractNo)}</b> — Mẫu: ${esc(F("cForm").value || c.contractFNo || "")}</p>
+    <p><b>BÊN BÁN (ĐẠI LÝ):</b> ${esc(dlr.companyName || dlr.dealerName || c.dealerCode)} | Đ/c: ${esc(dlr.address || "")} | ĐT: ${esc(dlr.phone || "")} | Fax: ${esc(dlr.fax || "")} | Đại diện: ${esc(F("cDir").value || dlr.signer || "")} (${esc(F("cPos").value || "")})</p>
+    <p><b>BÊN MUA:</b> ${esc(cus.customerName || c.customerCode)} | Đ/c: ${esc(cus.address || "")} | ĐT: ${esc(cus.phoneNo || "")} | TK NH: ${esc(F("cBank").value)}</p>
+    <table style="margin:8px 0"><thead><tr><th>STT</th><th>Model</th><th>Spec</th><th>Màu</th><th>Năm SX</th><th>Xuất xứ</th><th class="num">SL</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead><tbody>${lHtml}</tbody></table>
+    <p><b>Tổng giá trị:</b> ${nf(c.totalAmount)} VNĐ</p>
+    <p><b>Khuyến mãi:</b> ${esc(F("cPromo").value)}</p>
+    <p><b>Thời hạn thanh toán:</b> ${esc(F("cTimePay").value)} | <b>Phương thức:</b> ${esc(F("cMethodPay").value)}</p>
+    <p><b>Giao nhận:</b> ${esc(F("cDeliv").value)} | <b>Chuyển quyền SH:</b> ${esc(F("cOwnerTrans").value)}</p>
+    <p><b>Quyền/NV Bên bán:</b> ${esc(F("cRightSeller").value)}</p>
+    <p><b>Quyền/NV Bên mua:</b> ${esc(F("cRightBuyer").value)}</p>
+    <p><b>Bảo hành:</b> ${esc(F("cWarr").value)}</p>
+    <p><b>Điều khoản khác:</b> ${esc(F("cOther").value)} | <b>Ghi chú:</b> ${esc(F("cRemark").value || F("cNote").value)}</p>
+  `;
 }
 
 F("btnSaveForm").addEventListener("click", async () => {
@@ -164,10 +200,14 @@ F("btnSaveForm").addEventListener("click", async () => {
     dlrNote: F("cDlrNote").value.trim(),
     cusAccountBank: F("cBank").value.trim(),
     note: F("cNote").value.trim(),
+    remark: F("cRemark").value.trim(),
     promotion: F("cPromo").value.trim(),
     timePayment: F("cTimePay").value.trim(),
     methodPayment: F("cMethodPay").value.trim(),
     timeAndAddressDelivery: F("cDeliv").value.trim(),
+    timeOwnerTransfer: F("cOwnerTrans").value.trim(),
+    rightAndResponsibilityPartySeller: F("cRightSeller").value.trim(),
+    rightAndResponsibilityPartyBuyer: F("cRightBuyer").value.trim(),
     warrantly: F("cWarr").value.trim(),
     otherTerms: F("cOther").value.trim(),
     lines
@@ -185,7 +225,7 @@ F("rows").addEventListener("click", e => {
   const b = e.target.closest(".act-load");
   if (b) loadDetail(b.dataset.no);
 });
-F("btnPrint").addEventListener("click", () => window.print());
+F("btnPrint").addEventListener("click", () => { renderPrintTpl(); window.print(); });
 F("btnSearch").addEventListener("click", loadList);
 loadList();
 </script>

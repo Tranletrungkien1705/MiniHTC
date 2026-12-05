@@ -23,6 +23,7 @@
     <div><label>Năm *</label><input id="fYear" type="number" value="2026" style="width:90px"></div>
     <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fWh" type="checkbox"> Data WH</label>
     <button id="btnSearch" class="primary" type="button">Lấy dữ liệu</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
     <span id="msg"></span>
   </div>
 </div>
@@ -62,6 +63,7 @@ async function getToken() {
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
+let ITEMS = [];
 async function loadData() {
   await getToken();
   const p = new URLSearchParams({ year: F("fYear").value });
@@ -70,6 +72,7 @@ async function loadData() {
   const d = await r.json();
   if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
   const items = d.items || [];
+  ITEMS = items;
   F("cnt").textContent = String(items.length);
   F("rows").innerHTML = items.map(x => `<tr>
     <td><b>${esc(x.modelCode)}</b></td><td>${esc(x.actualSpec)}</td><td>${esc(x.specDesc)}</td><td>${esc(x.assemblyStatus)}</td>
@@ -81,7 +84,19 @@ async function loadData() {
   say(`Tải ${items.length} spec.`, true);
 }
 
+function exportCsv() {
+  if (!ITEMS.length) { say("Chưa có dữ liệu để xuất.", false); return; }
+  const hdr = ["ModelCode","ActualSpec","SpecDesc","AssemblyStatus","T1","T2","T3","T4","T5","T6","T7","T8","T9","T10","T11","T12","TongSL","TongDoanhThu"];
+  const ce = v => '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"';
+  const lines = [hdr.join(",")].concat(ITEMS.map(x => [x.modelCode,x.actualSpec,x.specDesc,x.assemblyStatus,x.soluong_01,x.soluong_02,x.soluong_03,x.soluong_04,x.soluong_05,x.soluong_06,x.soluong_07,x.soluong_08,x.soluong_09,x.soluong_10,x.soluong_11,x.soluong_12,x.soluong,x.tongdoanhthu].map(ce).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
+  a.download = "pivot_revenue_by_spec.csv";
+  a.click();
+}
+
 F("btnSearch").addEventListener("click", loadData);
+F("btnExport").addEventListener("click", exportCsv);
 loadData();
 </script>
 </body></html>

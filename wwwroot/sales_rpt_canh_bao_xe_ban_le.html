@@ -25,6 +25,7 @@
     <div><label>Tháo GPS đến</label><input id="fTo" type="date"></div>
     <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fWh" type="checkbox"> Data WH</label>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
     <span id="msg"></span>
   </div>
 </div>
@@ -64,6 +65,7 @@ async function getToken() {
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
+let ITEMS = [];
 async function loadData() {
   await getToken();
   const p = new URLSearchParams();
@@ -75,6 +77,7 @@ async function loadData() {
   const d = await r.json();
   if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
   const items = d.items || [];
+  ITEMS = items;
   F("cnt").textContent = String(items.length);
   F("rows").innerHTML = items.map(x => `<tr>
     <td>${Number(x.index)}</td><td><b>${esc(x.md_dealercode)}</b></td><td>${esc(x.carId)}</td><td>${esc(x.vin)}</td>
@@ -85,7 +88,19 @@ async function loadData() {
   say(`Tải ${items.length} cảnh báo.`, true);
 }
 
+function exportCsv() {
+  if (!ITEMS.length) { say("Chưa có dữ liệu để xuất.", false); return; }
+  const hdr = ["Index","DealerCode","CarId","VIN","ModelCode","ModelName","SpecDescription","ColorCode","ColorName","DeliveryDate","UnMapDateTime"];
+  const ce = v => '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"';
+  const lines = [hdr.join(",")].concat(ITEMS.map(x => [x.index,x.md_dealercode,x.carId,x.vin,x.modelCode,x.modelName,x.specDescription,x.colorCode,x.colorExtNameVn||x.colorExtName,d10(x.deliveryDate),d10(x.unMapDateTime)].map(ce).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
+  a.download = "warning_deal_retail_gps.csv";
+  a.click();
+}
+
 F("btnSearch").addEventListener("click", loadData);
+F("btnExport").addEventListener("click", exportCsv);
 loadData();
 </script>
 </body></html>

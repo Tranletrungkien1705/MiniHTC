@@ -29,8 +29,10 @@
     <div><label>Tạo từ</label><input id="fFrom" type="date"></div>
     <div><label>Tạo đến</label><input id="fTo" type="date"></div>
     <div><label>Ghi chú duyệt/từ chối</label><input id="fRemark" style="width:180px"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fWh" type="checkbox"> Data WH</label>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
     <button id="btnApprove" type="button">Duyệt (A → F)</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
     <span id="msg"></span>
   </div>
 </div>
@@ -70,6 +72,7 @@ async function getToken() {
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
+let ITEMS = [];
 async function loadData() {
   await getToken();
   const p = new URLSearchParams();
@@ -80,10 +83,12 @@ async function loadData() {
   if (F("fStatus").value) p.set("cancelBankMDStatus", F("fStatus").value);
   if (F("fFrom").value) p.set("createDTimeFrom", F("fFrom").value);
   if (F("fTo").value) p.set("createDTimeTo", F("fTo").value);
+  if (F("fWh").checked) p.set("checkWH", "true");
   const r = await fetch("/api/sales/dms40-cancel-bank-md-htc?" + p.toString(), { headers: headers() });
   const d = await r.json();
   if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
   const items = d.items || [];
+  ITEMS = items;
   F("cnt").textContent = String(items.length);
   F("rows").innerHTML = items.map(x => {
     const canAct = x.cancelBankMDStatus === "A";
@@ -99,6 +104,17 @@ async function loadData() {
   }).join("") || '<tr><td colspan="12" class="muted">Không có dữ liệu.</td></tr>';
   say(`Tải ${items.length} bản ghi.`, true);
 }
+
+F("btnExport").addEventListener("click", () => {
+  if (!ITEMS.length) { say("Chưa có dữ liệu để xuất.", false); return; }
+  const hdr = ["STT","CancelBankMDNo","DlrCtrNo","DealerCode","CreateDTime","BankCodeMD","BankName","Status","RemarkDlr","RemarkBank"];
+  const ce = v => '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"';
+  const lines = [hdr.join(",")].concat(ITEMS.map(x => [x.index,x.cancelBankMDNo,x.dlrCtrNo,x.dealerCode,d10(x.createDTime),x.bankCodeMD||"",x.mbBankName||"",x.cancelBankMDStatus,x.remarkDlr||x.remark||"",x.remarkBank||""].map(ce).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
+  a.download = "dms40_cancel_bank_md_htc.csv";
+  a.click();
+});
 
 F("chkAll").addEventListener("change", e => {
   document.querySelectorAll(".row-chk:not(:disabled)").forEach(c => { c.checked = e.target.checked; });

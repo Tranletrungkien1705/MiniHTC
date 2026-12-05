@@ -22,6 +22,7 @@
   <div class="bar">
     <div><label>Tháng (yyyy-MM)*</label><input id="fMonth" type="month" value="2026-04"></div>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
     <span id="msg"></span>
   </div>
 </div>
@@ -62,12 +63,14 @@ async function getToken() {
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
+let ITEMS = [];
 async function loadData() {
   await getToken();
   const r = await fetch("/api/sales/reports/sales-by-model?month=" + encodeURIComponent(F("fMonth").value), { headers: headers() });
   const d = await r.json();
   if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
   const items = d.items || [];
+  ITEMS = items;
   F("cnt").textContent = String(items.length);
   F("rows").innerHTML = items.map(x => {
     const cells = Array.from({length:31},(_,i)=>{
@@ -80,7 +83,20 @@ async function loadData() {
   say(`Tải ${items.length} model.`, true);
 }
 
+function exportCsv() {
+  if (!ITEMS.length) { say("Chưa có dữ liệu để xuất.", false); return; }
+  const days = Array.from({length:31}, (_,i) => "D" + String(i+1).padStart(2,"0"));
+  const hdr = ["ModelCode","ModelName","Total"].concat(days);
+  const ce = v => '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"';
+  const lines = [hdr.join(",")].concat(ITEMS.map(x => [x.modelCode,x.modelName,x.total].concat(Array.from({length:31},(_,i)=>x["d"+String(i+1).padStart(2,"0")]||0)).map(ce).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
+  a.download = "sales_by_model.csv";
+  a.click();
+}
+
 F("btnSearch").addEventListener("click", loadData);
+F("btnExport").addEventListener("click", exportCsv);
 loadData();
 </script>
 </body></html>

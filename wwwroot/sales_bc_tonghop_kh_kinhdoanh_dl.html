@@ -26,7 +26,9 @@
     <div><label>Phiên bản</label><select id="fVersion"><option value="INIT">INIT</option><option value="ACTUAL">ACTUAL</option><option value="">Tất cả</option></select></div>
     <div><label>Lần lập</label><input id="fTimes" type="number" min="1" max="12" placeholder="1..12" style="width:80px"></div>
     <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fCust" type="checkbox"> Lấy KH khách hàng</label>
+    <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fWh" type="checkbox"> Data WH</label>
     <button id="btnSearch" class="primary" type="button">Tổng hợp</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
     <span id="msg"></span>
   </div>
 </div>
@@ -65,19 +67,22 @@ async function getToken() {
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
+let ITEMS = [];
 async function loadData() {
   await getToken();
   const p = new URLSearchParams();
-  p.set("yearPlan", F("fYear").value);
+  if (F("fYear").value) p.set("yearPlan", F("fYear").value);
   if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
   if (F("fStatus").value) p.set("status", F("fStatus").value);
   if (F("fVersion").value) p.set("version", F("fVersion").value);
   if (F("fTimes").value.trim()) p.set("timesPlan", F("fTimes").value.trim());
   if (F("fCust").checked) p.set("getAppCustomer", "true");
+  if (F("fWh").checked) p.set("checkWH", "true");
   const r = await fetch("/api/sales/reports/business-plan-summary?" + p.toString(), { headers: headers() });
   const d = await r.json();
   if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
   const items = d.items || [];
+  ITEMS = items;
   F("cnt").textContent = String(items.length);
   F("rows").innerHTML = items.map(x => `<tr>
     <td><b>${esc(x.businessPlanCode)}</b></td><td>${esc(x.dealerCode)} ${esc(x.dealerName ? "- " + x.dealerName : "")}</td>
@@ -91,7 +96,19 @@ async function loadData() {
   say(`Tổng hợp ${items.length} dòng kế hoạch.`, true);
 }
 
+function exportCsv() {
+  if (!ITEMS.length) { say("Chưa có dữ liệu để xuất.", false); return; }
+  const hdr = ["BusinessPlanCode","DealerCode","DealerName","AreaName","HTCStaff","ModelCode","PlanType","M1","M2","M3","M4","M5","M6","M7","M8","M9","M10","M11","M12","Total"];
+  const ce = v => '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"';
+  const lines = [hdr.join(",")].concat(ITEMS.map(x => [x.businessPlanCode,x.dealerCode,x.dealerName,x.areaNameDealer,x.htcStaffInCharge,x.modelCode,x.planType,x.m1,x.m2,x.m3,x.m4,x.m5,x.m6,x.m7,x.m8,x.m9,x.m10,x.m11,x.m12,x.total].map(ce).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
+  a.download = "business_plan_summary.csv";
+  a.click();
+}
+
 F("btnSearch").addEventListener("click", loadData);
+F("btnExport").addEventListener("click", exportCsv);
 loadData();
 </script>
 </body></html>
