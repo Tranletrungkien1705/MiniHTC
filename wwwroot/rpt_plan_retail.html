@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý dự kiến bán lẻ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--info:#0891b2;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1520px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:12px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  label.req::after{content:" *";color:var(--bad);font-weight:700}
+  input,button,select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  button.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+  button.warn{background:var(--warn);color:#fff;border-color:var(--warn)}
+  button.info{background:var(--info);color:#fff;border-color:var(--info)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.78;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  input.cell-num{width:74px;text-align:right;padding:4px 6px;font-size:12px}
+  .wrap{overflow-x:auto;max-height:420px;border:1px solid var(--line);border-radius:10px}
+  tr.sel{background:#4f46e522}
+  .pill{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--line)}
+  .p-P{border-color:var(--warn);color:var(--warn)} .p-A{border-color:var(--ok);color:var(--ok)} .p-C{border-color:var(--bad);color:var(--bad)}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+  .edit-bar{display:none;margin-top:10px;padding:10px;border:1px dashed var(--accent);border-radius:10px;background:#4f46e50d}
+  .edit-bar.show{display:block}
+</style>
+</head>
+<body>
+<h1>Quản lý dự kiến bán lẻ <span class="muted">(port 1:1 FrmRpt_PlanRetail.cs — Rpt_PlanRetail)</span></h1>
+<p class="muted">Nguồn LIVE: SalesService.Rpt_PlanRetail_Get / _Update / _Approve / _Cancel / _UpApprove → TERP.BizHTC/Backup/BizHTC.Report.cs:31692-33830. Guard: bắt buộc Tháng dự kiến &amp; Dự kiến lần; chỉ HTC duyệt/từ chối/bỏ duyệt; cho phép Sửa/Lưu khi trạng thái ≠ A.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện tìm kiếm (exact = và PlanMonth LIKE)</h3>
+  <div class="row">
+    <div><label>Đại lý (lueDealer =)</label><select id="lueDealer" style="min-width:160px"><option value="">Tất cả</option></select></div>
+    <div><label>Vùng đại lý cấp 2 (lueDealerArea =)</label><select id="lueDealerArea" style="min-width:150px"><option value="">Tất cả</option></select></div>
+    <div><label>NV HTV phụ trách (lueHTCStaffInCharge =)</label><select id="lueHTCStaffInCharge" style="min-width:150px"><option value="">Tất cả</option></select></div>
+    <div><label>Trạng thái (luePRStatus =)</label>
+      <select id="luePRStatus"><option value="">Tất cả</option><option value="P">P — Mới tạo</option><option value="A">A — Đã duyệt</option><option value="C">C — Từ chối</option></select>
+    </div>
+    <div><label class="req">Tháng dự kiến (dateMonth)</label><input id="dateMonth" type="month"></div>
+    <div><label class="req">Dự kiến lần (txtPlanTimes =)</label>
+      <select id="txtPlanTimes"><option value="">-- Chọn --</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div><label>Ngày tạo từ (&gt;=)</label><input id="dateCreateDateFrom" type="date"></div>
+    <div><label>Ngày tạo đến (&lt;=)</label><input id="dateCreateDateTo" type="date"></div>
+    <div><label>Ngày duyệt từ (&gt;=)</label><input id="dateApproveDateFrom" type="date"></div>
+    <div><label>Ngày duyệt đến (&lt;=)</label><input id="dateApproveDateTo" type="date"></div>
+    <div><label>Model (lueModel =)</label><select id="lueModel" style="min-width:140px"><option value="">Tất cả</option></select></div>
+    <div><label>Spec (lueSpec =)</label><select id="lueSpec" style="min-width:160px"><option value="">Tất cả</option></select></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="info" id="btnEditToggle" disabled>Sửa kế hoạch</button>
+    <button class="ok" id="btnApprove">Duyệt (Approve)</button>
+    <button class="bad" id="btnReject">Từ chối (Cancel)</button>
+    <button class="warn" id="btnUnapprove">Bỏ duyệt (UpApprove)</button>
+    <button id="btnExport">Xuất Excel/CSV (27 cột chi tiết)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div id="editBar" class="edit-bar">
+    <div class="row">
+      <div style="flex:1;min-width:260px">
+        <label>Ghi chú kế hoạch (Remark — đang sửa ID <span id="editMasterLabel"></span>)</label>
+        <input id="txtEditRemark" type="text" style="width:100%" placeholder="Nhập ghi chú kế hoạch bán lẻ...">
+      </div>
+      <button class="ok" id="btnSavePlan">Lưu thay đổi (Save)</button>
+      <button id="btnCancelEdit">Hủy sửa</button>
+    </div>
+    <p class="muted" style="margin:6px 0 0">Chỉnh sửa trực tiếp các ô <b>Mua ngang khả thi (QtyAvailDealer)</b>, <b>Mục tiêu ký HĐ (QtyCtrSignTarget)</b>, và cột <b>KH lần N</b> tương ứng trên bảng chi tiết bên dưới rồi nhấn <b>Lưu thay đổi</b>.</p>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">1. Danh sách kế hoạch bán lẻ (Master — Rpt_PlanRetail)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Mã đại lý</th><th>Tên đại lý</th><th>Tháng dự kiến</th><th>Dự kiến lần</th>
+          <th>Trạng thái</th><th>Ngày tạo</th><th>Ngày duyệt</th><th>Người duyệt</th><th>Ngày ĐL sửa</th>
+          <th>NV HTV phụ trách</th><th>Vùng đại lý</th><th>Ghi chú</th><th class="num">Số Spec</th><th class="num">Tổng KH</th>
+        </tr>
+      </thead>
+      <tbody id="bodyMaster"><tr><td colspan="15" class="muted">Nhập Tháng dự kiến và Dự kiến lần rồi nhấn "Tìm kiếm".</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">2. Chi tiết kế hoạch bán lẻ (Detail — Rpt_PlanRetailDtl — 27 cột nguồn)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Đại lý</th><th>Mã model</th><th>Mã Spec</th><th>Mô tả Spec</th>
+          <th class="num">Tồn kho</th><th class="num">DK giao xe</th><th class="num">Tổng B/O</th><th class="num">Mua ngang khả thi</th>
+          <th class="num">Mục tiêu ký HĐ</th><th class="num">Ký mới trong tháng</th><th class="num">TB ký mới/Ngày</th><th class="num">Ký mới/Mục tiêu (%)</th>
+          <th class="num">HĐ tồn HT</th><th class="num">HĐ khớp xe tồn</th><th class="num">HĐ chưa khớp xe</th><th class="num">Xe tồn chưa khớp HĐ</th>
+          <th class="num">KH lần 1</th><th class="num">KH lần 2</th><th class="num">KH lần 3</th><th class="num">KH lần 4</th><th class="num">KH lần 5</th><th class="num">KH lần 6</th>
+          <th class="num">Đã bán lẻ</th><th class="num">TB bán lẻ/Ngày</th><th class="num">Bán lẻ/KH (%)</th>
+          <th class="num">Bán lẻ + HĐ khớp</th><th class="num">(BL+HĐ khớp)/KH (%)</th><th class="num">DK tồn kho cuối tháng</th>
+        </tr>
+      </thead>
+      <tbody id="bodyDetail"><tr><td colspan="28" class="muted">Chọn 1 dòng Master hoặc tìm kiếm để xem chi tiết.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let LOOKUPS = {dealers:[], areas:[], htcStaffs:[], models:[], specs:[], isHtc:true};
+let MASTERS = [];
+let DETAILS = [];
+let SELECTED_ID = null;
+let EDIT_MODE = false;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const fmtInt = n => Number(n || 0).toLocaleString("vi-VN");
+const fmt1 = n => Number(n || 0).toLocaleString("vi-VN", {minimumFractionDigits:1, maximumFractionDigits:1});
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) return TOKEN;
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function getSelectedMaster() {
+  return MASTERS.find(m => m.id === SELECTED_ID) || null;
+}
+
+function updateActionButtons() {
+  const m = getSelectedMaster();
+  const canEdit = !!(m && m.prStatus !== "A");
+  F("btnEditToggle").disabled = !canEdit;
+  if (!canEdit && EDIT_MODE) {
+    EDIT_MODE = false;
+    F("editBar").classList.remove("show");
+  }
+  const htcAllowed = LOOKUPS.isHtc !== false;
+  F("btnApprove").disabled = !htcAllowed || !m || (m.prStatus !== "P" && m.prStatus !== "C");
+  F("btnReject").disabled = !htcAllowed || !m || m.prStatus !== "P";
+  F("btnUnapprove").disabled = !htcAllowed || !m || m.prStatus !== "A";
+}
+
+async function loadLookups() {
+  await getToken();
+  const now = new Date();
+  F("dateMonth").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+  F("txtPlanTimes").value = "1";
+
+  const r = await fetch("/api/mod/reports/plan-retail/lookups", {headers: H()});
+  if (!r.ok) return;
+  LOOKUPS = await r.json();
+  F("lueDealer").innerHTML = '<option value="">Tất cả</option>' + (LOOKUPS.dealers||[]).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} — ${esc(x.dealerName)}</option>`).join("");
+  F("lueDealerArea").innerHTML = '<option value="">Tất cả</option>' + (LOOKUPS.areas||[]).map(x => `<option value="${esc(x.areaCode)}">${esc(x.areaCode)} — ${esc(x.areaName)}</option>`).join("");
+  F("lueHTCStaffInCharge").innerHTML = '<option value="">Tất cả</option>' + (LOOKUPS.htcStaffs||[]).map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+  F("lueModel").innerHTML = '<option value="">Tất cả</option>' + (LOOKUPS.models||[]).map(m => `<option value="${esc(m.modelCode)}">${esc(m.modelCode)} — ${esc(m.modelName)}</option>`).join("");
+  filterSpecs();
+
+  if (!LOOKUPS.isHtc && LOOKUPS.lockedDealerCode) {
+    F("lueDealer").value = LOOKUPS.lockedDealerCode; F("lueDealer").disabled = true;
+    if (LOOKUPS.lockedAreaCode) { F("lueDealerArea").value = LOOKUPS.lockedAreaCode; F("lueDealerArea").disabled = true; }
+    if (LOOKUPS.lockedStaff) { F("lueHTCStaffInCharge").value = LOOKUPS.lockedStaff; F("lueHTCStaffInCharge").disabled = true; }
+  }
+  updateActionButtons();
+}
+
+function filterSpecs() {
+  const mc = F("lueModel").value;
+  const list = mc ? (LOOKUPS.specs||[]).filter(s => s.modelCode === mc) : (LOOKUPS.specs||[]);
+  F("lueSpec").innerHTML = '<option value="">Tất cả</option>' + list.map(s => `<option value="${esc(s.specCode)}">${esc(s.specCode)} — ${esc(s.specDescription)}</option>`).join("");
+}
+
+async function searchPlan() {
+  await getToken();
+  EDIT_MODE = false;
+  F("editBar").classList.remove("show");
+  const qs = new URLSearchParams();
+  const map = {
+    planMonth: F("dateMonth").value,
+    planTimes: F("txtPlanTimes").value,
+    dealerCode: F("lueDealer").value,
+    areaCode: F("lueDealerArea").value,
+    htcStaffInCharge: F("lueHTCStaffInCharge").value,
+    prStatus: F("luePRStatus").value,
+    createDateFrom: F("dateCreateDateFrom").value,
+    createDateTo: F("dateCreateDateTo").value,
+    approveDateFrom: F("dateApproveDateFrom").value,
+    approveDateTo: F("dateApproveDateTo").value,
+    modelCode: F("lueModel").value,
+    specCode: F("lueSpec").value
+  };
+  Object.entries(map).forEach(([k,v]) => { if (v) qs.set(k, v); });
+
+  const r = await fetch("/api/mod/reports/plan-retail?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  MASTERS = d.masters || [];
+  DETAILS = d.details || [];
+  SELECTED_ID = MASTERS.length ? MASTERS[0].id : null;
+  renderMasters();
+  renderDetails();
+  updateActionButtons();
+  setMsg(`Tìm thấy ${MASTERS.length} kế hoạch / ${DETAILS.length} dòng chi tiết Spec.`, false);
+}
+
+function selectMaster(id) {
+  SELECTED_ID = Number(id);
+  EDIT_MODE = false;
+  F("editBar").classList.remove("show");
+  renderMasters();
+  renderDetails();
+  updateActionButtons();
+}
+
+function renderMasters() {
+  if (!MASTERS.length) {
+    F("bodyMaster").innerHTML = '<tr><td colspan="15" class="muted">Không tìm thấy dữ liệu phù hợp.</td></tr>';
+    return;
+  }
+  F("bodyMaster").innerHTML = MASTERS.map(m => `<tr class="${m.id===SELECTED_ID?'sel':''}" style="cursor:pointer" data-master-id="${esc(m.id)}">
+    <td>${esc(m.id)}</td><td><b>${esc(m.dealerCode)}</b></td><td>${esc(m.dealerName)}</td>
+    <td>${esc(m.planMonth)}</td><td>${esc(m.planTimes)}</td>
+    <td><span class="pill p-${esc(m.prStatus)}">${esc(m.prStatus)} — ${esc(m.prStatusName)}</span></td>
+    <td>${esc(m.createDTime)}</td><td>${esc(m.approveDTime || "")}</td><td>${esc(m.approveBy)}</td>
+    <td>${esc(m.updateDTime || "")}</td><td>${esc(m.htcStaffInCharge)}</td><td>${esc(m.areaCode)}</td>
+    <td>${esc(m.remark || "")}</td>
+    <td class="num">${fmtInt(m.specCount)}</td><td class="num"><b>${fmtInt(m.totalQuantity)}</b></td>
+  </tr>`).join("");
+}
+
+function renderPlanCell(d, timesNum, activeTimes) {
+  const fieldMap = {1:"qtyPlan1st",2:"qtyPlan2nd",3:"qtyPlan3rd",4:"qtyPlan4th",5:"qtyPlan5th",6:"qtyPlan6th"};
+  const val = d[fieldMap[timesNum]] || 0;
+  if (EDIT_MODE && String(activeTimes) === String(timesNum)) {
+    return `<td class="num"><input type="number" min="0" class="cell-num" data-field="activePlan" data-spec="${esc(d.specCode)}" data-model="${esc(d.modelCode)}" value="${esc(val)}"></td>`;
+  }
+  return `<td class="num">${fmtInt(val)}</td>`;
+}
+
+function renderDetails() {
+  const rows = SELECTED_ID ? DETAILS.filter(x => x.planRetailId === SELECTED_ID) : DETAILS;
+  const master = getSelectedMaster();
+  const activeTimes = master ? String(master.planTimes) : "1";
+  if (!rows.length) {
+    F("bodyDetail").innerHTML = '<tr><td colspan="28" class="muted">Chưa có dòng chi tiết.</td></tr>';
+    return;
+  }
+  F("bodyDetail").innerHTML = rows.map(d => `<tr data-dtl-model="${esc(d.modelCode)}" data-dtl-spec="${esc(d.specCode)}">
+    <td>${esc(d.dealerCode)}</td><td><b>${esc(d.modelCode)}</b></td><td>${esc(d.specCode)}</td><td>${esc(d.specDescription)}</td>
+    <td class="num">${fmtInt(d.qtyInv)}</td><td class="num">${fmtInt(d.qtyDelivery)}</td>
+    <td class="num">${fmtInt(d.qtyBODelivery)}</td>
+    <td class="num">${EDIT_MODE ? `<input type="number" min="0" class="cell-num" data-field="qtyAvailDealer" value="${esc(d.qtyAvailDealer || 0)}">` : fmtInt(d.qtyAvailDealer)}</td>
+    <td class="num">${EDIT_MODE ? `<input type="number" min="0" class="cell-num" data-field="qtyCtrSignTarget" value="${esc(d.qtyCtrSignTarget || 0)}">` : fmtInt(d.qtyCtrSignTarget)}</td>
+    <td class="num">${fmtInt(d.qtyNewSignInMonth)}</td>
+    <td class="num">${fmt1(d.qtyNewSignInDay)}</td><td class="num">${fmt1(d.qtyNewSignPerTarget)}%</td>
+    <td class="num">${fmtInt(d.qtyCtrInv)}</td><td class="num">${fmtInt(d.qtyCtrMatchCarInv)}</td>
+    <td class="num">${fmtInt(d.qtyCtrNoMatchCar)}</td><td class="num">${fmtInt(d.qtyCarNotMatchCtrInv)}</td>
+    ${renderPlanCell(d, 1, activeTimes)}${renderPlanCell(d, 2, activeTimes)}${renderPlanCell(d, 3, activeTimes)}
+    ${renderPlanCell(d, 4, activeTimes)}${renderPlanCell(d, 5, activeTimes)}${renderPlanCell(d, 6, activeTimes)}
+    <td class="num">${fmtInt(d.qtyRetailed)}</td><td class="num">${fmt1(d.qtyAvgRetailDay)}</td>
+    <td class="num">${fmt1(d.qtyRetailedPerPlan)}%</td>
+    <td class="num">${fmtInt(d.qtyRetailAndCtr)}</td><td class="num">${fmt1(d.qtyRetailAndCtrPerPlan)}%</td>
+    <td class="num"><b>${fmtInt(d.qtyPlanInvMonth)}</b></td>
+  </tr>`).join("");
+}
+
+function toggleEditMode() {
+  const m = getSelectedMaster();
+  if (!m) { setMsg("Vui lòng chọn 1 kế hoạch trong bảng Master!", true); return; }
+  if (m.prStatus === "A") { setMsg("Kế hoạch đã duyệt (A) không được chỉnh sửa!", true); return; }
+  EDIT_MODE = !EDIT_MODE;
+  F("editMasterLabel").textContent = `${m.id} (${m.dealerCode} — ${m.planMonth} lần ${m.planTimes})`;
+  F("txtEditRemark").value = m.remark || "";
+  F("editBar").classList.toggle("show", EDIT_MODE);
+  renderDetails();
+}
+
+async function saveEditedPlan() {
+  const m = getSelectedMaster();
+  if (!m) { setMsg("Không có kế hoạch đang chọn!", true); return; }
+  if (m.prStatus === "A") { setMsg("Kế hoạch đã duyệt (A) không được sửa!", true); return; }
+
+  const rows = DETAILS.filter(x => x.planRetailId === m.id);
+  const trs = Array.from(F("bodyDetail").querySelectorAll("tr[data-dtl-spec]"));
+  const lines = rows.map(orig => {
+    const tr = trs.find(x => x.dataset.dtlModel === orig.modelCode && x.dataset.dtlSpec === orig.specCode);
+    const getVal = (field, fallback) => {
+      if (!tr) return fallback;
+      const inp = tr.querySelector(`input[data-field="${field}"]`);
+      return inp ? Math.max(0, parseInt(inp.value || "0", 10) || 0) : fallback;
+    };
+    const activeQty = getVal("activePlan", orig.quantity || 0);
+    return {
+      modelCode: orig.modelCode,
+      specCode: orig.specCode,
+      quantity: activeQty,
+      qtyAvailDealer: getVal("qtyAvailDealer", orig.qtyAvailDealer || 0),
+      qtyCtrSignTarget: getVal("qtyCtrSignTarget", orig.qtyCtrSignTarget || 0),
+      qtyPlan1st: m.planTimes === "1" ? activeQty : (orig.qtyPlan1st || 0),
+      qtyPlan2nd: m.planTimes === "2" ? activeQty : (orig.qtyPlan2nd || 0),
+      qtyPlan3rd: m.planTimes === "3" ? activeQty : (orig.qtyPlan3rd || 0),
+      qtyPlan4th: m.planTimes === "4" ? activeQty : (orig.qtyPlan4th || 0),
+      qtyPlan5th: m.planTimes === "5" ? activeQty : (orig.qtyPlan5th || 0),
+      qtyPlan6th: m.planTimes === "6" ? activeQty : (orig.qtyPlan6th || 0),
+      qtyNewSignInMonth: orig.qtyNewSignInMonth || 0,
+      qtyRetailed: orig.qtyRetailed || 0,
+      qtyRetailAndCtr: orig.qtyRetailAndCtr || 0
+    };
+  });
+
+  await getToken();
+  const payload = {
+    id: m.id,
+    dealerCode: m.dealerCode,
+    planMonth: m.planMonth,
+    planTimes: m.planTimes,
+    remark: F("txtEditRemark").value,
+    lines
+  };
+  const r = await fetch("/api/mod/reports/plan-retail/save", {
+    method: "POST",
+    headers: H({"Content-Type": "application/json"}),
+    body: JSON.stringify(payload)
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  setMsg(d.message || "Lưu kế hoạch bán lẻ thành công!", false);
+  await searchPlan();
+}
+
+async function doAction(act) {
+  if (!SELECTED_ID) { setMsg("Vui lòng chọn 1 kế hoạch trong bảng Master!", true); return; }
+  await getToken();
+  const r = await fetch(`/api/mod/reports/plan-retail/${SELECTED_ID}/${act}`, {method: "POST", headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  setMsg(d.message || "Thực hiện thành công!", false);
+  await searchPlan();
+}
+
+function exportExcelCsv() {
+  if (!DETAILS.length) { setMsg("Dữ liệu xuất Excel trống!", true); return; }
+  const cols = ["dealerCode","modelCode","specCode","specDescription","qtyInv","qtyDelivery","qtyBODelivery","qtyAvailDealer","qtyCtrSignTarget","qtyNewSignInMonth","qtyNewSignInDay","qtyNewSignPerTarget","qtyCtrInv","qtyCtrMatchCarInv","qtyCtrNoMatchCar","qtyCarNotMatchCtrInv","qtyPlan1st","qtyPlan2nd","qtyPlan3rd","qtyPlan4th","qtyPlan5th","qtyPlan6th","qtyRetailed","qtyAvgRetailDay","qtyRetailedPerPlan","qtyRetailAndCtr","qtyRetailAndCtrPerPlan","qtyPlanInvMonth"];
+  const lines = [cols.join(",")].concat(DETAILS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Bao_cao_du_kien_ban_le_" + (F("dateMonth").value || "export") + ".csv";
+  a.click();
+}
+
+F("lueModel").addEventListener("change", filterSpecs);
+F("btnSearch").addEventListener("click", searchPlan);
+F("btnEditToggle").addEventListener("click", toggleEditMode);
+F("btnSavePlan").addEventListener("click", saveEditedPlan);
+F("btnCancelEdit").addEventListener("click", () => { EDIT_MODE = false; F("editBar").classList.remove("show"); renderDetails(); });
+F("btnApprove").addEventListener("click", () => doAction("approve"));
+F("btnReject").addEventListener("click", () => doAction("reject"));
+F("btnUnapprove").addEventListener("click", () => doAction("unapprove"));
+F("btnExport").addEventListener("click", exportExcelCsv);
+F("bodyMaster").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-master-id]");
+  if (tr) selectMaster(tr.dataset.masterId);
+});
+
+loadLookups();
+</script>
+</body>
+</html>

@@ -127391,6 +127391,7 @@ app.MapGet("/api/reports/dms40-estimate-delivery-plan", async (
 }).RequireAuthorization();
 
 app.MapOperationsEndpoints();
+app.MapModuleReports();
 app.Run();
 
 record AreaDto(string AreaCode, string AreaName, string? AreaRootCode, string? Status, string? AreaBUPattern = null, DateTime? CreatedDate = null, string? CreatedBy = null);

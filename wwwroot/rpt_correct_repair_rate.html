@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo tỉ lệ sửa chữa đúng</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1520px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:12px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  label.req::after{content:" *";color:var(--bad);font-weight:700}
+  input,button,select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  .dealer-box{border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-height:92px;overflow:auto;min-width:290px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .dealer-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:8px}
+  .kpi-box{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--bg-soft)}
+  .kpi-lbl{font-size:12px;opacity:.75}
+  .kpi-val{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+  .kpi-val.ok{color:var(--ok)} .kpi-val.bad{color:var(--bad)} .kpi-val.accent{color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:480px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo tỉ lệ sửa chữa đúng <span class="muted">(port 1:1 FrmRpt_Correct_Repair_Rate.cs — Ser_RO / Ser_ReceptionF)</span></h1>
+<p class="muted">Nguồn LIVE: ServiceReportService.Rpt_Correct_Repair_Rate / _WH → TERP.BizCarSv/BizCarSv.Service.Report.cs:6212, 6415. Lọc RO hoàn thành (Status='FNS'), đối chiếu phiếu tiếp nhận sửa chữa lại (BackRepairStatus='1'), tính Tỉ lệ SCD = Round((TotalRO - TotalROBackRepair) / TotalRO, 2).</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện tìm kiếm</h3>
+  <div class="row">
+    <div>
+      <label class="req">Đại lý (ccbDealer — chọn nhiều)</label>
+      <div id="ccbDealer" class="dealer-box"><span class="muted">Đang tải danh sách đại lý...</span></div>
+    </div>
+    <div><label class="req">Từ ngày (deditDateFrom)</label><input id="deditDateFrom" type="date"></div>
+    <div><label>Đến ngày (deditDateTo)</label><input id="deditDateTo" type="date"></div>
+    <div style="padding-bottom:6px">
+      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="chkQueryFullHistory" type="checkbox"> Dữ liệu lịch sử (WH)
+      </label>
+    </div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <button id="btnSelectAll">Chọn tất cả ĐL</button>
+    <button id="btnClearAll">Bỏ chọn ĐL</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Tổng hợp chỉ số sửa chữa đúng (groupBox2)</h3>
+  <div class="kpi-grid">
+    <div class="kpi-box"><div class="kpi-lbl">Tổng số lượt xe (TotalRO)</div><div id="txtTotalRO" class="kpi-val">—</div></div>
+    <div class="kpi-box"><div class="kpi-lbl">Số lượt xe sửa chữa lại (TotalROBackRepair)</div><div id="txtTotalROBackRepair" class="kpi-val bad">—</div></div>
+    <div class="kpi-box"><div class="kpi-lbl">Số lượt xe sửa chữa đúng ngay lần đầu</div><div id="txtSoLuotXeSCD" class="kpi-val ok">—</div></div>
+    <div class="kpi-box"><div class="kpi-lbl">Tỉ lệ sửa chữa đúng ngay từ lần đầu</div><div id="txtTiLeSCD" class="kpi-val accent">—</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Chi tiết xe sửa chữa lại (12 cột nguồn — Rpt_Correct_Repair_RateDtl)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Mã ĐL</th><th>Số báo giá</th><th>Tên KH</th><th>Biển số xe</th><th>Vin</th>
+          <th>Model</th><th class="num">Số km</th><th>CVDV</th><th>Thời gian vào xưởng</th><th>Thời gian ra xưởng</th><th>Yêu Cầu KH</th>
+        </tr>
+      </thead>
+      <tbody id="bodyRpt"><tr><td colspan="12" class="muted">Chọn Đại lý &amp; Từ ngày rồi nhấn "Tìm kiếm".</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let DEALERS = [];
+let DETAILS = [];
+let IS_HTC = true;
+let LOCKED_DEALER = null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const fmtInt = n => Number(n || 0).toLocaleString("vi-VN");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) return TOKEN;
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+async function loadDealers() {
+  await getToken();
+  const r = await fetch("/api/mod/reports/correct-repair-rate/dealers", {headers: H()});
+  if (!r.ok) return;
+  const d = await r.json();
+  IS_HTC = d.isHtc !== false;
+  LOCKED_DEALER = d.lockedDealerCode || null;
+  DEALERS = d.dealers || [];
+  if (d.defaultDateFrom) F("deditDateFrom").value = d.defaultDateFrom;
+  if (d.defaultDateTo) F("deditDateTo").value = d.defaultDateTo;
+
+  const box = F("ccbDealer");
+  if (!DEALERS.length) {
+    box.innerHTML = '<span class="muted">Không có đại lý.</span>';
+  } else {
+    box.innerHTML = DEALERS.map(x => {
+      const checked = (!IS_HTC && LOCKED_DEALER === x.dealerCode) ? "checked" : "";
+      const disabled = !IS_HTC ? "disabled" : "";
+      return `<label class="dealer-chip"><input type="checkbox" data-dealer-code="${esc(x.dealerCode)}" ${checked} ${disabled}><span><b>${esc(x.dealerCode)}</b> — ${esc(x.dealerName)}</span></label>`;
+    }).join("");
+  }
+  if (!IS_HTC) {
+    F("btnSelectAll").disabled = true;
+    F("btnClearAll").disabled = true;
+  }
+}
+
+function getSelectedDealers() {
+  return Array.from(F("ccbDealer").querySelectorAll("input[type=checkbox][data-dealer-code]:checked"))
+    .map(cb => cb.dataset.dealerCode);
+}
+
+async function searchReport() {
+  await getToken();
+  const dateFrom = F("deditDateFrom").value;
+  const dateTo = F("deditDateTo").value;
+  const selected = getSelectedDealers();
+  const isWh = F("chkQueryFullHistory").checked;
+
+  if (isWh) {
+    const ok = window.confirm("Truy vấn dữ liệu lịch sử (WH) có thể mất nhiều thời gian. Bạn có muốn tiếp tục?");
+    if (!ok) { F("chkQueryFullHistory").checked = false; return; }
+  }
+
+  const qs = new URLSearchParams();
+  if (selected.length) qs.set("dealerCodes", selected.join(","));
+  if (dateFrom) qs.set("dateFrom", dateFrom);
+  if (dateTo) qs.set("dateTo", dateTo);
+  if (isWh) qs.set("queryFullHistory", "true");
+
+  const r = await fetch("/api/mod/reports/correct-repair-rate?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) {
+    F("txtTotalRO").textContent = "—";
+    F("txtTotalROBackRepair").textContent = "—";
+    F("txtSoLuotXeSCD").textContent = "—";
+    F("txtTiLeSCD").textContent = "—";
+    DETAILS = [];
+    renderGrid();
+    setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true);
+    return;
+  }
+
+  const s = d.summary || {};
+  F("txtTotalRO").textContent = fmtInt(s.totalRO);
+  F("txtTotalROBackRepair").textContent = fmtInt(s.totalROBackRepair);
+  F("txtSoLuotXeSCD").textContent = fmtInt(s.soLuotXeSCD);
+  F("txtTiLeSCD").textContent = `${s.tiLeSCDFormatted || "0.00"} (${Number(s.tiLeSCDPercent || 0).toFixed(2)}%)`;
+  DETAILS = d.details || [];
+  renderGrid();
+  setMsg(`Đã tải báo cáo (${d.sourceMethod || ""}): ${s.totalRO || 0} lượt RO, ${DETAILS.length} lượt sửa chữa lại.`, false);
+}
+
+function renderGrid() {
+  if (!DETAILS.length) {
+    F("bodyRpt").innerHTML = '<tr><td colspan="12" class="muted">Không có lượt xe sửa chữa lại trong khoảng thời gian đã chọn.</td></tr>';
+    return;
+  }
+  F("bodyRpt").innerHTML = DETAILS.map(x => `<tr>
+    <td class="num">${esc(x.index)}</td>
+    <td><b>${esc(x.dealerCode)}</b></td>
+    <td>${esc(x.roNo)}</td>
+    <td>${esc(x.cusName)}</td>
+    <td>${esc(x.plateNo)}</td>
+    <td>${esc(x.frameNo)}</td>
+    <td>${esc(x.modelName)}</td>
+    <td class="num">${esc(x.km)}</td>
+    <td>${esc(x.creator)}</td>
+    <td>${esc(x.checkInDate || "")}</td>
+    <td>${esc(x.actualDeliveryDate || "")}</td>
+    <td>${esc(x.cusRequest)}</td>
+  </tr>`).join("");
+}
+
+function exportCsv() {
+  if (!DETAILS.length) { setMsg("Không có dữ liệu để xuất Excel!", true); return; }
+  const cols = ["index","dealerCode","roNo","cusName","plateNo","frameNo","modelName","km","creator","checkInDate","actualDeliveryDate","cusRequest"];
+  const headers = ["STT","Mã ĐL","Số báo giá","Tên KH","Biển số xe","Vin","Model","Số km","CVDV","Thời gian vào xưởng","Thời gian ra xưởng","Yêu Cầu KH"];
+  const lines = [headers.join(",")].concat(DETAILS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Bao_cao_ti_le_sua_chua_dung.csv";
+  a.click();
+}
+
+F("btnSearch").addEventListener("click", searchReport);
+F("btnExport").addEventListener("click", exportCsv);
+F("btnSelectAll").addEventListener("click", () => {
+  F("ccbDealer").querySelectorAll("input[type=checkbox][data-dealer-code]").forEach(cb => { if (!cb.disabled) cb.checked = true; });
+});
+F("btnClearAll").addEventListener("click", () => {
+  F("ccbDealer").querySelectorAll("input[type=checkbox][data-dealer-code]").forEach(cb => { if (!cb.disabled) cb.checked = false; });
+});
+
+loadDealers();
+</script>
+</body>
+</html>
