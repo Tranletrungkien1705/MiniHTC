@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Cập nhật thông tin nhân viên bán hàng</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.72;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box}
+  input,select{width:100%}button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.wrap{overflow-x:auto}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Sửa thông tin nhân viên <span class="muted">(port 1:1 FrmUpdateSalesMan.cs — Mst_DlSalesMan &amp; Mst_SalesMan)</span></h1>
+
+<div class="card">
+  <h3>Tra cứu nhân viên đại lý</h3>
+  <div class="grid">
+    <div><label>Đại lý</label><select id="fDealer"><option value="">Tất cả đại lý</option></select></div>
+    <div><label>Phòng ban</label><select id="fDept"><option value="">Tất cả phòng ban</option></select></div>
+    <div><label>Loại nhân viên</label><select id="fSmType"><option value="">Tất cả loại NV</option></select></div>
+    <div><label>Mã NV / Mã Hyundai</label><input id="fSmCode" placeholder="SMCode / SMHyundaiCode"></div>
+    <div><label>Tên nhân viên</label><input id="fSmName" placeholder="SMName"></div>
+    <div><label>Trạng thái NV</label><select id="fStatus"><option value="">Tất cả</option><option value="1">1 - Chính thức</option><option value="2">2 - Thử việc</option><option value="3">3 - Cộng tác viên</option><option value="0">0 - Nghỉ việc</option></select></div>
+  </div>
+  <div class="row">
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnReload" type="button">Tải lại</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Biểu mẫu cập nhật hồ sơ nhân viên</h3>
+  <div class="grid">
+    <div><label>Mã NV *</label><input id="uSmCode" readonly placeholder="Chọn từ danh sách"></div>
+    <div><label>Đại lý</label><input id="uDealer" readonly></div>
+    <div><label>Họ và tên *</label><input id="uSmName"></div>
+    <div><label>Phòng ban</label><select id="uDept"><option value="">--</option></select></div>
+    <div><label>Loại nhân viên</label><select id="uSmType"><option value="">--</option></select></div>
+    <div><label>Giới tính</label><select id="uGender"><option value="0">Nam</option><option value="1">Nữ</option></select></div>
+    <div><label>Ngày sinh</label><input id="uDob" type="date"></div>
+    <div><label>Điện thoại</label><input id="uPhone"></div>
+    <div><label>Email</label><input id="uEmail"></div>
+    <div><label>Địa chỉ</label><input id="uAddress"></div>
+    <div><label>Tỉnh/TP</label><select id="uProvince"><option value="">--</option></select></div>
+    <div><label>Trình độ CM</label><select id="uQual"><option value="">--</option></select></div>
+    <div><label>Chuyên ngành</label><input id="uSpec"></div>
+    <div><label>Chức vụ (PositionCode)</label><select id="uPosCode"><option value="">--</option></select></div>
+    <div><label>Chức danh hiển thị</label><input id="uPos"></div>
+    <div><label>Chứng chỉ</label><input id="uCert"></div>
+    <div><label>Ngày bắt đầu</label><input id="uStart" type="date"></div>
+    <div><label>Ngày kết thúc</label><input id="uEnd" type="date"></div>
+    <div><label>Trạng thái NV *</label><select id="uStatus"><option value="1">1 - Chính thức</option><option value="2">2 - Thử việc</option><option value="3">3 - Cộng tác viên</option><option value="0">0 - Nghỉ việc</option></select></div>
+    <div><label>Lý do nghỉ việc</label><input id="uReason"></div>
+    <div><label>Diễn giải</label><input id="uDesc"></div>
+    <div><label>CMND/CCCD</label><input id="uIdCard"></div>
+    <div><label>Mã Hyundai</label><input id="uHyundaiCode"></div>
+    <div><label>Website</label><input id="uWebsite"></div>
+    <div><label>Facebook</label><input id="uFacebook"></div>
+    <div><label>Fanpage</label><input id="uFanpage"></div>
+    <div><label>Group</label><input id="uGroup"></div>
+    <div><label>Zalo</label><input id="uZalo"></div>
+  </div>
+  <div class="row">
+    <button id="btnSave" class="primary" type="button">Lưu cập nhật (PUT)</button>
+    <span id="uMsg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Danh sách nhân viên</h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Đại lý</th><th>Mã NV</th><th>Mã Hyundai</th><th>Họ tên</th><th>Phòng ban</th><th>Loại NV</th><th>SĐT</th><th>Email</th><th>Trạng thái</th><th>Chọn</th></tr></thead>
+      <tbody id="dbRows"><tr><td colspan="11" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="row">
+    <button id="btnPrev" type="button">Trang trước</button>
+    <span id="pageInfo" class="muted">Trang 1/1</span>
+    <button id="btnNext" type="button">Trang sau</button>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+let DB_ROWS = [];
+let CUR_PAGE = 1, TOTAL_PAGES = 1;
+const PAGE_SIZE = 50;
+const F = id => document.getElementById(id);
+
+function el(tag, attrs, children) {
+  const n = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(k => {
+    if (k === "text") n.textContent = attrs[k];
+    else if (k === "className") n.className = attrs[k];
+    else if (k === "value") n.value = attrs[k];
+    else n.setAttribute(k, attrs[k]);
+  });
+  if (children) children.forEach(c => n.appendChild(c));
+  return n;
+}
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) {
+        const txt = (await r.text()).trim();
+        if (/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(txt)) TOKEN = txt;
+        else { try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch {} }
+        if (TOKEN) return TOKEN;
+      }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+const setMsg = (id, text, isErr) => { const n = F(id); n.textContent = text || ""; n.className = "msg " + (isErr ? "err" : "ok"); };
+const fmtDate = v => v ? String(v).slice(0, 10) : "";
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/mst/update-salesman/lookups", { headers: hdr() });
+  if (!r.ok) return;
+  const d = await r.json();
+  const fill = (id, rows, vk, lf, empty) => {
+    const s = F(id); s.replaceChildren(el("option", { value: "", text: empty }));
+    rows.forEach(x => s.appendChild(el("option", { value: x[vk], text: lf(x) })));
+  };
+  fill("fDealer", d.dealers || [], "dealerCode", x => `${x.dealerCode} - ${x.dealerName || ""}`, "Tất cả đại lý");
+  fill("fDept", d.departments || [], "departmentCode", x => `${x.departmentCode} - ${x.departmentName || ""}`, "Tất cả phòng ban");
+  fill("uDept", d.departments || [], "departmentCode", x => `${x.departmentCode} - ${x.departmentName || ""}`, "-- Chọn phòng ban --");
+  fill("fSmType", d.smTypes || [], "smType", x => `${x.smType} - ${x.smTypeName || ""}`, "Tất cả loại NV");
+  fill("uSmType", d.smTypes || [], "smType", x => `${x.smType} - ${x.smTypeName || ""}`, "-- Chọn loại NV --");
+  fill("uProvince", d.provinces || [], "provinceCode", x => `${x.provinceCode} - ${x.provinceName || ""}`, "-- Chọn tỉnh --");
+  fill("uQual", d.qualifications || [], "qualificationCode", x => `${x.qualificationCode} - ${x.qualificationName || ""}`, "-- Chọn trình độ --");
+  fill("uPosCode", d.positions || [], "positionCode", x => `${x.positionCode} - ${x.positionDesc || ""}`, "-- Chọn chức vụ --");
+}
+
+function selectRow(o) {
+  F("uSmCode").value = o.smCode || "";
+  F("uDealer").value = o.dealerCode || "";
+  F("uSmName").value = o.smName || "";
+  F("uDept").value = o.departmentCode || "";
+  F("uSmType").value = o.smType || "";
+  F("uGender").value = o.smGender === "1" ? "1" : "0";
+  F("uDob").value = fmtDate(o.smDateOfBirth);
+  F("uPhone").value = o.smPhoneNo || "";
+  F("uEmail").value = o.smEmail || "";
+  F("uAddress").value = o.smAddress || "";
+  F("uProvince").value = o.provinceCode || "";
+  F("uQual").value = o.qualificationCode || "";
+  F("uSpec").value = o.smSpecialized || "";
+  F("uPosCode").value = o.smPositionCode || "";
+  F("uPos").value = o.smPosition || "";
+  F("uCert").value = o.certificateCode || "";
+  F("uStart").value = fmtDate(o.startDate);
+  F("uEnd").value = fmtDate(o.endDate);
+  F("uStatus").value = o.smStatus || "1";
+  F("uReason").value = o.smReason || "";
+  F("uDesc").value = o.smDesc || "";
+  F("uIdCard").value = o.identityCardNo || "";
+  F("uHyundaiCode").value = o.smHyundaiCode || "";
+  F("uWebsite").value = o.websiteLink || "";
+  F("uFacebook").value = o.facebookLink || "";
+  F("uFanpage").value = o.fanpageLink || "";
+  F("uGroup").value = o.groupLink || "";
+  F("uZalo").value = o.zaloLink || "";
+  setMsg("uMsg", "Đã nạp nhân viên " + (o.smCode || ""), false);
+}
+
+function renderDb() {
+  const tb = F("dbRows");
+  tb.replaceChildren();
+  if (!DB_ROWS.length) {
+    tb.appendChild(el("tr", null, [el("td", { colspan: "11", className: "muted", text: "Không có nhân viên." })]));
+    return;
+  }
+  DB_ROWS.forEach((o, i) => {
+    const btnPick = el("button", { className: "primary", type: "button", text: "Sửa" });
+    btnPick.addEventListener("click", () => selectRow(o));
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(o.index ?? (i + 1)) }),
+      el("td", { text: o.dealerCode || "" }),
+      el("td", null, [el("b", { text: o.smCode || "" })]),
+      el("td", { text: o.smHyundaiCode || "" }),
+      el("td", { text: o.smName || "" }),
+      el("td", { text: o.departmentCode || "" }),
+      el("td", { text: o.smType || "" }),
+      el("td", { text: o.smPhoneNo || "" }),
+      el("td", { text: o.smEmail || "" }),
+      el("td", { text: o.smStatus || "" }),
+      el("td", null, [btnPick])
+    ]));
+  });
+}
+
+async function load(page) {
+  CUR_PAGE = Math.max(1, Number(page) || 1);
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fDealer").value) p.set("dealerCode", F("fDealer").value);
+  if (F("fDept").value) p.set("departmentCode", F("fDept").value);
+  if (F("fSmType").value) p.set("smType", F("fSmType").value);
+  if (F("fSmCode").value.trim()) p.set("smCode", F("fSmCode").value.trim());
+  if (F("fSmName").value.trim()) p.set("smName", F("fSmName").value.trim());
+  if (F("fStatus").value) p.set("smStatus", F("fStatus").value);
+  p.set("page", String(CUR_PAGE));
+  p.set("pageSize", String(PAGE_SIZE));
+  const r = await fetch("/api/mst/update-salesman?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  DB_ROWS = d.items || [];
+  TOTAL_PAGES = d.totalPages || 1;
+  F("pageInfo").textContent = `Trang ${d.page || CUR_PAGE}/${TOTAL_PAGES} (Tổng ${d.total ?? DB_ROWS.length})`;
+  renderDb();
+  setMsg("msg", `Hiển thị ${DB_ROWS.length}/${d.total ?? DB_ROWS.length} nhân viên.`, false);
+}
+
+F("btnSave").addEventListener("click", async () => {
+  const code = F("uSmCode").value.trim();
+  if (!code) { setMsg("uMsg", "Vui lòng chọn nhân viên từ danh sách.", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/update-salesman/" + encodeURIComponent(code), {
+    method: "PUT",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      smName: F("uSmName").value,
+      departmentCode: F("uDept").value || null,
+      smType: F("uSmType").value || null,
+      smGender: F("uGender").value,
+      smDateOfBirth: F("uDob").value || null,
+      smPhoneNo: F("uPhone").value,
+      smEmail: F("uEmail").value,
+      smAddress: F("uAddress").value,
+      provinceCode: F("uProvince").value || null,
+      qualificationCode: F("uQual").value || null,
+      smSpecialized: F("uSpec").value,
+      smPositionCode: F("uPosCode").value || null,
+      smPosition: F("uPos").value,
+      certificateCode: F("uCert").value,
+      startDate: F("uStart").value || null,
+      endDate: F("uEnd").value || null,
+      smStatus: F("uStatus").value,
+      smReason: F("uReason").value,
+      smDesc: F("uDesc").value,
+      identityCardNo: F("uIdCard").value,
+      smHyundaiCode: F("uHyundaiCode").value,
+      websiteLink: F("uWebsite").value,
+      facebookLink: F("uFacebook").value,
+      fanpageLink: F("uFanpage").value,
+      groupLink: F("uGroup").value,
+      zaloLink: F("uZalo").value
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("uMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("uMsg", d.message || "Cập nhật thành công.", false);
+  await load(CUR_PAGE);
+});
+
+F("btnSearch").addEventListener("click", () => load(1));
+F("btnReload").addEventListener("click", () => load(CUR_PAGE));
+F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) load(CUR_PAGE - 1); });
+F("btnNext").addEventListener("click", () => { if (CUR_PAGE < TOTAL_PAGES) load(CUR_PAGE + 1); });
+
+(async () => { await loadLookups(); await load(1); })();
+</script>
+</body>
+</html>

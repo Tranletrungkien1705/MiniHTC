@@ -35,11 +35,11 @@
       </select>
     </div>
     <div>
-      <label>Thời điểm tính giá vốn (DATEMCC)</label>
+      <label>Thời điểm tính giá vốn (DateMCC)</label>
       <select id="cDateMcc" disabled>
         <option value="">-- Không áp dụng (FIFO) --</option>
-        <option value="BYINPUTSTOCK">BYINPUTSTOCK - Tự động tính sau mỗi lần nhập</option>
-        <option value="BYMANUAL">BYMANUAL - Người dùng chỉ định tính giá vốn</option>
+        <option value="BIS">BIS - Tự động tính sau mỗi lần nhập</option>
+        <option value="BM">BM - Người dùng chỉ định tính giá vốn</option>
       </select>
     </div>
   </div>
@@ -125,7 +125,7 @@ function syncMccUi() {
   const isAvg = F("cMcc").value === "AVERAGE";
   F("cDateMcc").disabled = !isAvg;
   if (!isAvg) F("cDateMcc").value = "";
-  else if (!F("cDateMcc").value) F("cDateMcc").value = "BYINPUTSTOCK";
+  else if (!F("cDateMcc").value) F("cDateMcc").value = "BIS";
 }
 
 async function loadLookups() {
@@ -179,7 +179,7 @@ async function load(page) {
 
   const selDealer = F("cDealer").value;
   const mccRow = DB_ROWS.find(x => x.dealerCode === selDealer && x.paramCode === "MCC");
-  const dateRow = DB_ROWS.find(x => x.dealerCode === selDealer && x.paramCode === "DATEMCC");
+  const dateRow = DB_ROWS.find(x => x.dealerCode === selDealer && (x.paramCode === "DateMCC" || x.paramCode === "DATEMCC"));
   if (mccRow) {
     F("cMcc").value = mccRow.paramValue === "AVERAGE" ? "AVERAGE" : "FIFO";
     F("cDateMcc").value = (dateRow && dateRow.paramValue) ? dateRow.paramValue : "";

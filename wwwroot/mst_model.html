@@ -6,7 +6,7 @@
 <title>MiniHTC — Quản lý Dòng xe (Model)</title>
 <style>
   :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1220px;margin:20px auto;padding:0 16px;line-height:1.45}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:20px auto;padding:0 16px;line-height:1.45}
   h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
   .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:8px}
@@ -44,6 +44,7 @@
     <div><label>ModelProductionCode</label><input id="cMpc" placeholder="VD: NX4"></div>
     <div><label>ModelName *</label><input id="cName" placeholder="VD: Hyundai Tucson"></div>
     <div><label>FlagBusinessPlan</label><select id="cBp"><option value="1">1 - Có</option><option value="0">0 - Không</option></select></div>
+    <div><label>Ngày chốt Quota (QuotaDate)</label><input id="cQuotaDate" type="date"></div>
   </div>
   <div class="row">
     <button id="btnCreate" class="primary" type="button">Thêm mới</button>
@@ -55,8 +56,8 @@
   <h3>Danh sách Dòng xe</h3>
   <div class="wrap">
     <table>
-      <thead><tr><th>STT</th><th>ModelCode</th><th>ModelProductionCode</th><th>ModelName</th><th>FlagBusinessPlan</th><th>FlagActive</th><th>Người tạo</th><th>Thao tác</th></tr></thead>
-      <tbody id="dbRows"><tr><td colspan="8" class="muted">Đang tải…</td></tr></tbody>
+      <thead><tr><th>STT</th><th>ModelCode</th><th>ModelProductionCode</th><th>ModelName</th><th>FlagBusinessPlan</th><th>QuotaDate</th><th>FlagActive</th><th>Người tạo</th><th>Thao tác</th></tr></thead>
+      <tbody id="dbRows"><tr><td colspan="9" class="muted">Đang tải…</td></tr></tbody>
     </table>
   </div>
   <div class="row">
@@ -66,10 +67,27 @@
   </div>
 </div>
 
+<div class="card">
+  <h3>Nhập Excel (CSV/TSV: ModelCode, ModelProductionCode, ModelName, FlagBusinessPlan, QuotaDate, FlagActive)</h3>
+  <div class="row" style="margin-top:0;margin-bottom:8px">
+    <button id="btnTpl" type="button">Xuất file mẫu</button>
+    <input id="fileImport" type="file" accept=".csv,.txt,.tsv" style="width:auto">
+    <button id="btnImportSave" class="primary" type="button">Áp dụng Import</button>
+    <span id="exMsg" class="msg"></span>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>ModelCode</th><th>ModelProductionCode</th><th>ModelName</th><th>FlagBusinessPlan</th><th>QuotaDate</th><th>FlagActive</th></tr></thead>
+      <tbody id="exRows"><tr><td colspan="7" class="muted">Chưa nạp dữ liệu import.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
 <script>
 const KEY = "demo-htc";
 let TOKEN = null;
 let DB_ROWS = [];
+let EX_ROWS = [];
 let CUR_PAGE = 1;
 let TOTAL_PAGES = 1;
 const PAGE_SIZE = 50;
@@ -116,20 +134,22 @@ async function getToken() {
 
 const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
 const setMsg = (id, text, isErr) => { const n = F(id); n.textContent = text || ""; n.className = "msg " + (isErr ? "err" : "ok"); };
+const fmtDate = v => v ? String(v).slice(0, 10) : "";
 
 function renderDb() {
   const tb = F("dbRows");
   tb.replaceChildren();
-  if (!DB_ROWS.length) { tb.appendChild(el("tr", null, [el("td", { colspan: "8", className: "muted", text: "Không có dữ liệu." })])); return; }
+  if (!DB_ROWS.length) { tb.appendChild(el("tr", null, [el("td", { colspan: "9", className: "muted", text: "Không có dữ liệu." })])); return; }
   DB_ROWS.forEach((o, i) => {
     const inpMpc = el("input", { "data-idx": String(i), "data-field": "modelProductionCode", value: o.modelProductionCode || "", style: "width:110px" });
     const inpName = el("input", { "data-idx": String(i), "data-field": "modelName", value: o.modelName || "" });
     const selBp = el("select", { "data-idx": String(i), "data-field": "flagBusinessPlan", style: "width:80px" }, [el("option", { value: "1", text: "1" }), el("option", { value: "0", text: "0" })]);
     selBp.value = o.flagBusinessPlan === "0" ? "0" : "1";
+    const inpQd = el("input", { "data-idx": String(i), "data-field": "quotaDate", type: "date", value: fmtDate(o.quotaDate), style: "width:140px" });
     const selFa = el("select", { "data-idx": String(i), "data-field": "flagActive", style: "width:80px" }, [el("option", { value: "1", text: "1" }), el("option", { value: "0", text: "0" })]);
     selFa.value = o.flagActive === "0" ? "0" : "1";
 
-    [inpMpc, inpName, selBp, selFa].forEach(c => c.addEventListener("change", ev => {
+    [inpMpc, inpName, selBp, inpQd, selFa].forEach(c => c.addEventListener("change", ev => {
       const idx = Number(ev.currentTarget.dataset.idx);
       DB_ROWS[idx][ev.currentTarget.dataset.field] = ev.currentTarget.value;
       DB_ROWS[idx]._dirty = true;
@@ -137,7 +157,7 @@ function renderDb() {
 
     const btnDel = el("button", { className: "danger", type: "button", text: "Xóa" });
     btnDel.addEventListener("click", async () => {
-      if (!confirm("Xóa dòng xe " + esc(o.modelCode) + "?")) return;
+      if (!confirm("Xóa dòng xe " + (o.modelCode || "") + "?")) return;
       await getToken();
       const r = await fetch("/api/mst/car-models/save", {
         method: "POST",
@@ -156,9 +176,27 @@ function renderDb() {
       el("td", null, [inpMpc]),
       el("td", null, [inpName]),
       el("td", null, [selBp]),
+      el("td", null, [inpQd]),
       el("td", null, [selFa]),
       el("td", { text: o.createdBy || "" }),
       el("td", null, [btnDel])
+    ]));
+  });
+}
+
+function renderEx() {
+  const tb = F("exRows");
+  tb.replaceChildren();
+  if (!EX_ROWS.length) { tb.appendChild(el("tr", null, [el("td", { colspan: "7", className: "muted", text: "Chưa nạp dữ liệu import." })])); return; }
+  EX_ROWS.forEach((r, i) => {
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(i + 1) }),
+      el("td", { text: r.modelCode || "" }),
+      el("td", { text: r.modelProductionCode || "" }),
+      el("td", { text: r.modelName || "" }),
+      el("td", { text: r.flagBusinessPlan || "1" }),
+      el("td", { text: r.quotaDate || "" }),
+      el("td", { text: r.flagActive || "1" })
     ]));
   });
 }
@@ -195,6 +233,7 @@ F("btnCreate").addEventListener("click", async () => {
         modelProductionCode: F("cMpc").value.trim(),
         modelName: F("cName").value.trim(),
         flagBusinessPlan: F("cBp").value,
+        quotaDate: F("cQuotaDate").value || null,
         flagActive: "1"
       }]
     })
@@ -202,7 +241,7 @@ F("btnCreate").addEventListener("click", async () => {
   const d = await r.json();
   if (!r.ok) { setMsg("cMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
   setMsg("cMsg", d.message || "Đã thêm.", false);
-  ["cCode", "cMpc", "cName"].forEach(id => { F(id).value = ""; });
+  ["cCode", "cMpc", "cName", "cQuotaDate"].forEach(id => { F(id).value = ""; });
   await load(1);
 });
 
@@ -219,6 +258,47 @@ F("btnApplyDb").addEventListener("click", async () => {
   if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
   setMsg("msg", `Đã lưu (${d.updated} sửa, ${d.added} thêm).`, false);
   await load(CUR_PAGE);
+});
+
+F("btnTpl").addEventListener("click", () => {
+  const csv = "ModelCode,ModelProductionCode,ModelName,FlagBusinessPlan,QuotaDate,FlagActive\nCUSTO,CN1,Hyundai Custin,1,2026-12-31,1\n";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "mau_car_model.csv";
+  a.click();
+});
+
+F("fileImport").addEventListener("change", async ev => {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  const txt = await file.text();
+  const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  EX_ROWS = [];
+  lines.forEach((l, idx) => {
+    const p = l.split(/[,;\t]/).map(x => x.trim());
+    if (idx === 0 && /modelcode/i.test(p[0])) return;
+    if (p.length >= 3) EX_ROWS.push({
+      modelCode: p[0], modelProductionCode: p[1] || "", modelName: p[2],
+      flagBusinessPlan: p[3] || "1", quotaDate: p[4] || null, flagActive: p[5] || "1"
+    });
+  });
+  renderEx();
+  setMsg("exMsg", `Đã nạp ${EX_ROWS.length} dòng từ file.`, false);
+});
+
+F("btnImportSave").addEventListener("click", async () => {
+  if (!EX_ROWS.length) { setMsg("exMsg", "Chưa có dữ liệu import.", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/car-models/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: EX_ROWS })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("exMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("exMsg", `Import thành công (${d.added} thêm, ${d.updated} sửa).`, false);
+  EX_ROWS = []; renderEx();
+  await load(1);
 });
 
 F("btnSearch").addEventListener("click", () => load(1));

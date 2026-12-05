@@ -187,7 +187,7 @@ function renderDb() {
 
     const btnDel = el("button", { className: "danger", type: "button", text: "Xóa" });
     btnDel.addEventListener("click", async () => {
-      if (!confirm("Xóa quận/huyện " + esc(o.districtCode) + " (" + esc(o.provinceCode) + ")?")) return;
+      if (!confirm("Xóa quận/huyện " + (o.districtCode || "") + " (" + (o.provinceCode || "") + ")?")) return;
       await getToken();
       const r = await fetch("/api/mst/districts/save", {
         method: "POST",

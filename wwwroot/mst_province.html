@@ -190,7 +190,7 @@ function renderDb() {
 
     const btnDel = el("button", { className: "danger", type: "button", text: "Xóa" });
     btnDel.addEventListener("click", async () => {
-      if (!confirm("Xóa tỉnh/thành " + esc(o.provinceCode) + "?")) return;
+      if (!confirm("Xóa tỉnh/thành " + (o.provinceCode || "") + "?")) return;
       await getToken();
       const r = await fetch("/api/mst/provinces/save", {
         method: "POST",

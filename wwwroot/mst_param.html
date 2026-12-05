@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý tham số hệ thống</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1200px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.72;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box}
+  input,select{width:100%}button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.danger{border:none;background:none;color:var(--bad);padding:2px 6px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.wrap{overflow-x:auto}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Quản lý tham số (Mst_Param) <span class="muted">(port 1:1 FrmParam.cs — Mst_Param)</span></h1>
+
+<div class="card">
+  <h3>Tra cứu &amp; thêm mới tham số</h3>
+  <div class="grid">
+    <div><label>Đại lý</label><select id="fDealer"><option value="">Tất cả đại lý</option></select></div>
+    <div><label>Loại tham số (ParamType)</label><select id="fType"><option value="">Tất cả ParamType</option></select></div>
+    <div><label>Mã tham số (ParamCode)</label><input id="fCode" placeholder="ParamCode"></div>
+  </div>
+  <div class="row">
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnReload" type="button">Tải lại</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="grid" style="margin-top:10px">
+    <div><label>Đại lý *</label><input id="cDealer" value="HTC"></div>
+    <div><label>ParamType *</label><input id="cType" placeholder="TYPE_DKSC" value="TYPE_DKSC"></div>
+    <div><label>ParamCode *</label><input id="cCode" placeholder="TERM_01"></div>
+    <div><label>Giá trị (ParamValue)</label><input id="cVal" placeholder="Nội dung tham số"></div>
+    <div><label>Mô tả</label><input id="cDesc" placeholder="Mô tả"></div>
+  </div>
+  <div class="row">
+    <button id="btnCreate" class="primary" type="button">Thêm mới</button>
+    <span id="cMsg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Danh sách tham số</h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Đại lý</th><th>ParamType</th><th>ParamCode</th><th>ParamValue</th><th>Mô tả</th><th>Cập nhật</th><th>Thao tác</th></tr></thead>
+      <tbody id="dbRows"><tr><td colspan="8" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+let DB_ROWS = [];
+const F = id => document.getElementById(id);
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+function el(tag, attrs, children) {
+  const n = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(k => {
+    if (k === "text") n.textContent = attrs[k];
+    else if (k === "className") n.className = attrs[k];
+    else if (k === "value") n.value = attrs[k];
+    else n.setAttribute(k, attrs[k]);
+  });
+  if (children) children.forEach(c => n.appendChild(c));
+  return n;
+}
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) {
+        const txt = (await r.text()).trim();
+        if (/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(txt)) TOKEN = txt;
+        else { try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch {} }
+        if (TOKEN) return TOKEN;
+      }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+const setMsg = (id, text, isErr) => { const n = F(id); n.textContent = text || ""; n.className = "msg " + (isErr ? "err" : "ok"); };
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/mst/params/lookups", { headers: hdr() });
+  if (!r.ok) return;
+  const d = await r.json();
+  const sD = F("fDealer"); sD.replaceChildren(el("option", { value: "", text: "Tất cả đại lý" }));
+  (d.dealers || []).forEach(x => sD.appendChild(el("option", { value: x.dealerCode, text: `${x.dealerCode} - ${x.dealerName || ""}` })));
+  const sT = F("fType"); sT.replaceChildren(el("option", { value: "", text: "Tất cả ParamType" }));
+  (d.paramTypes || []).forEach(t => sT.appendChild(el("option", { value: t, text: t })));
+}
+
+function renderDb() {
+  const tb = F("dbRows");
+  tb.replaceChildren();
+  if (!DB_ROWS.length) {
+    tb.appendChild(el("tr", null, [el("td", { colspan: "8", className: "muted", text: "Không có tham số." })]));
+    return;
+  }
+  DB_ROWS.forEach((o, i) => {
+    const inpVal = el("input", { style: "min-width:220px", value: o.paramValue || "" });
+    const inpDesc = el("input", { style: "min-width:160px", value: o.description || "" });
+
+    const btnSave = el("button", { className: "primary", type: "button", text: "Lưu" });
+    btnSave.addEventListener("click", async () => {
+      await getToken();
+      const r = await fetch("/api/mst/params/" + encodeURIComponent(o.dealerCode) + "/" + encodeURIComponent(o.paramCode), {
+        method: "PUT",
+        headers: hdr({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ paramType: o.paramType, paramValue: inpVal.value, description: inpDesc.value, ftColsUpd: "ParamValue,Description" })
+      });
+      const d = await r.json();
+      if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+      setMsg("msg", d.message || "Đã cập nhật.", false);
+      await load();
+    });
+
+    const btnDel = el("button", { className: "danger", type: "button", text: "Xóa" });
+    btnDel.addEventListener("click", async () => {
+      if (!confirm("Xóa tham số " + (o.dealerCode || "") + "/" + (o.paramCode || "") + "?")) return;
+      await getToken();
+      const r = await fetch("/api/mst/params/" + encodeURIComponent(o.dealerCode) + "/" + encodeURIComponent(o.paramCode) + "?paramType=" + encodeURIComponent(o.paramType), {
+        method: "DELETE", headers: hdr()
+      });
+      const d = await r.json();
+      if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+      setMsg("msg", d.message || "Đã xóa.", false);
+      await load();
+    });
+
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(o.index ?? (i + 1)) }),
+      el("td", { text: o.dealerCode || "" }),
+      el("td", { text: o.paramType || "" }),
+      el("td", null, [el("b", { text: o.paramCode || "" })]),
+      el("td", null, [inpVal]),
+      el("td", null, [inpDesc]),
+      el("td", { text: o.logLUBy || "" }),
+      el("td", null, [btnSave, el("span", { text: " " }), btnDel])
+    ]));
+  });
+}
+
+async function load() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fDealer").value) p.set("dealerCode", F("fDealer").value);
+  if (F("fType").value) p.set("paramType", F("fType").value);
+  if (F("fCode").value.trim()) p.set("paramCode", F("fCode").value.trim());
+  const r = await fetch("/api/mst/params?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  DB_ROWS = d.items || [];
+  renderDb();
+  setMsg("msg", `Hiển thị ${DB_ROWS.length} tham số.`, false);
+}
+
+F("btnCreate").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mst/params", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      dealerCode: F("cDealer").value.trim(),
+      paramType: F("cType").value.trim(),
+      paramCode: F("cCode").value.trim(),
+      paramValue: F("cVal").value,
+      description: F("cDesc").value
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("cMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("cMsg", d.message || "Thêm thành công.", false);
+  await loadLookups();
+  await load();
+});
+
+F("btnSearch").addEventListener("click", load);
+F("btnReload").addEventListener("click", load);
+(async () => { await loadLookups(); await load(); })();
+</script>
+</body>
+</html>

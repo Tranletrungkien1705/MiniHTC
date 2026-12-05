@@ -104,6 +104,47 @@ public static class MasterModuleWave4Endpoints
         catch { }
     }
 
+    private static string? ResolveDealerScopeW4(ClaimsPrincipal user, string? requestedDealer)
+    {
+        var isAdmin = user.IsInRole("admin")
+            || string.Equals(user.FindFirst("role")?.Value, "admin", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(user.FindFirst("FlagSysAdmin")?.Value, "1", StringComparison.Ordinal);
+        var claimDealer = user.FindFirst("dealerCode")?.Value
+            ?? user.FindFirst("dealer_code")?.Value
+            ?? user.FindFirst("DealerCode")?.Value;
+        if (!isAdmin && !string.IsNullOrWhiteSpace(claimDealer))
+            return claimDealer.Trim().ToUpperInvariant();
+        return string.IsNullOrWhiteSpace(requestedDealer) ? null : requestedDealer.Trim().ToUpperInvariant();
+    }
+
+    private static async Task SyncMasterCatalogAsync(
+        AppDbContext db, Guid orgId, string category, string code, string name, string status, bool delete = false)
+    {
+        var row = await db.Masters.FirstOrDefaultAsync(x => x.OrgId == orgId && x.Category == category && x.Code == code);
+        if (delete)
+        {
+            if (row is not null) db.Masters.Remove(row);
+            return;
+        }
+        if (row is null)
+        {
+            db.Masters.Add(new MasterItem
+            {
+                OrgId = orgId,
+                Category = category,
+                Code = code,
+                Name = name,
+                Status = status,
+                CreatedAt = DateTime.Now
+            });
+        }
+        else
+        {
+            row.Name = name;
+            row.Status = status;
+        }
+    }
+
     /// <summary>
     /// Đảm bảo schema SQLite/Postgres idempotent và seed nền tối thiểu cho 12 màn danh mục Wave 4.
     /// </summary>
@@ -201,7 +242,9 @@ public static class MasterModuleWave4Endpoints
         if (!await db.MstDistricts.AnyAsync(x => x.OrgId == orgId))
         {
             db.MstDistricts.AddRange(
+                new MstDistrict { OrgId = orgId, ProvinceCode = "01", DistrictCode = "0", DistrictName = "Hà Nội", FlagActive = "1", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system" },
                 new MstDistrict { OrgId = orgId, ProvinceCode = "01", DistrictCode = "001", DistrictName = "Quận Ba Đình", FlagActive = "1", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system" },
+                new MstDistrict { OrgId = orgId, ProvinceCode = "79", DistrictCode = "0", DistrictName = "TP. Hồ Chí Minh", FlagActive = "1", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system" },
                 new MstDistrict { OrgId = orgId, ProvinceCode = "79", DistrictCode = "760", DistrictName = "Quận 1", FlagActive = "1", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system" }
             );
         }
@@ -264,7 +307,7 @@ public static class MasterModuleWave4Endpoints
         {
             db.MstParams.AddRange(
                 new MstParam { OrgId = orgId, DealerCode = "DL01", ParamCode = "MCC", ParamType = "MCC", ParamValue = "FIFO", Description = "Phương pháp tính giá vốn xuất kho", CreatedAt = now, LogLUDateTime = now, LogLUBy = "system" },
-                new MstParam { OrgId = orgId, DealerCode = "DL01", ParamCode = "DATEMCC", ParamType = "MCC", ParamValue = "", Description = "Thời điểm tính giá vốn bình quân", CreatedAt = now, LogLUDateTime = now, LogLUBy = "system" }
+                new MstParam { OrgId = orgId, DealerCode = "DL01", ParamCode = "DateMCC", ParamType = "MCC", ParamValue = "", Description = "Thời điểm tính giá vốn bình quân", CreatedAt = now, LogLUDateTime = now, LogLUBy = "system" }
             );
         }
 
@@ -541,12 +584,14 @@ public static class MasterModuleWave4Endpoints
                         db.ChangeTracker.Clear();
                         return Results.NotFound(new { error = "ErrHTC.CommonAppData_MstProvinceNotFound", message = $"Không tìm thấy tỉnh/thành '{code}'.", provinceCode = code });
                     }
-                    if (await db.MstDistricts.AnyAsync(x => x.OrgId == t.OrgId && x.ProvinceCode == code))
+                    if (await db.MstDistricts.AnyAsync(x => x.OrgId == t.OrgId && x.ProvinceCode == code && x.DistrictCode != "0"))
                     {
                         await tx.RollbackAsync();
                         db.ChangeTracker.Clear();
                         return Results.BadRequest(new { error = "ErrHTC.CommonSaveMasterData_SpecialRecheck", message = $"Tỉnh/thành '{code}' đang có quận/huyện trực thuộc, không thể xóa." });
                     }
+                    var zeroDistricts = await db.MstDistricts.Where(x => x.OrgId == t.OrgId && x.ProvinceCode == code && x.DistrictCode == "0").ToListAsync();
+                    if (zeroDistricts.Count > 0) db.MstDistricts.RemoveRange(zeroDistricts);
                     db.MstProvinces.Remove(row);
                     deleted++;
                 }
@@ -603,6 +648,31 @@ public static class MasterModuleWave4Endpoints
                         row.LogLUDateTime = now;
                         row.LogLUBy = actor;
                         updated++;
+                    }
+
+                    // Đồng bộ dòng quận/huyện mặc định DistrictCode = "0" theo FrmProvince nguồn
+                    var dZero = await db.MstDistricts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.ProvinceCode == code && x.DistrictCode == "0");
+                    if (dZero is null)
+                    {
+                        db.MstDistricts.Add(new MstDistrict
+                        {
+                            OrgId = t.OrgId,
+                            ProvinceCode = code,
+                            DistrictCode = "0",
+                            DistrictName = name,
+                            FlagActive = fa,
+                            CreatedDate = now,
+                            CreatedBy = actor,
+                            LogLUDateTime = now,
+                            LogLUBy = actor
+                        });
+                    }
+                    else
+                    {
+                        dZero.DistrictName = name;
+                        dZero.FlagActive = fa;
+                        dZero.LogLUDateTime = now;
+                        dZero.LogLUBy = actor;
                     }
                 }
 
@@ -671,6 +741,14 @@ public static class MasterModuleWave4Endpoints
 
                 row.LogLUDateTime = DateTime.Now;
                 row.LogLUBy = ActorOf(user);
+                var dZero = await db.MstDistricts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.ProvinceCode == code && x.DistrictCode == "0");
+                if (dZero is not null)
+                {
+                    dZero.DistrictName = row.ProvinceName;
+                    dZero.FlagActive = row.FlagActive;
+                    dZero.LogLUDateTime = row.LogLUDateTime;
+                    dZero.LogLUBy = row.LogLUBy;
+                }
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return Results.Ok(new { provinceCode = row.ProvinceCode, provinceName = row.ProvinceName, areaCode = row.AreaCode, flagActive = row.FlagActive, row.LogLUDateTime, row.LogLUBy });
@@ -1011,6 +1089,7 @@ public static class MasterModuleWave4Endpoints
                         db.ChangeTracker.Clear();
                         return Results.NotFound(new { error = "ErrHTC.CommonAppData_BizDataClosed", message = $"Không tìm thấy loại đại lý '{code}'." });
                     }
+                    await SyncMasterCatalogAsync(db, t.OrgId, "DealerType", code, "", "0", delete: true);
                     deleted++;
                 }
 
@@ -1067,8 +1146,10 @@ public static class MasterModuleWave4Endpoints
                         await upd.ExecuteNonQueryAsync();
                         updated++;
                     }
+                    await SyncMasterCatalogAsync(db, t.OrgId, "DealerType", code, name, fa);
                 }
 
+                await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return Results.Ok(new { added, updated, deleted, message = "Thao tác thành công." });
             }
@@ -1149,6 +1230,8 @@ public static class MasterModuleWave4Endpoints
                     await upd.ExecuteNonQueryAsync();
                 }
 
+                await SyncMasterCatalogAsync(db, t.OrgId, "DealerType", code, curName ?? "", curFlag);
+                await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return Results.Ok(new { dealerType = code, dealerTypeName = curName, flagActive = curFlag, logLUDateTime = now, logLUBy = actor });
             }
@@ -1265,6 +1348,7 @@ public static class MasterModuleWave4Endpoints
                         db.ChangeTracker.Clear();
                         return Results.NotFound(new { error = "ErrHTC.CommonAppData_BizDataClosed", message = $"Không tìm thấy nguồn khách hàng '{code}'." });
                     }
+                    await SyncMasterCatalogAsync(db, t.OrgId, "CustomerBase", code, "", "0", delete: true);
                     deleted++;
                 }
 
@@ -1320,8 +1404,10 @@ public static class MasterModuleWave4Endpoints
                         await upd.ExecuteNonQueryAsync();
                         updated++;
                     }
+                    await SyncMasterCatalogAsync(db, t.OrgId, "CustomerBase", code, name, fa);
                 }
 
+                await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return Results.Ok(new { added, updated, deleted, message = "Thao tác thành công." });
             }
@@ -1401,6 +1487,8 @@ public static class MasterModuleWave4Endpoints
                     AddParam(upd, "@code", code);
                     await upd.ExecuteNonQueryAsync();
                 }
+                await SyncMasterCatalogAsync(db, t.OrgId, "CustomerBase", code, curName ?? "", curFlag);
+                await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return Results.Ok(new { customerBaseCode = code, customerBaseName = curName, flagActive = curFlag, logLUDate = now, logLUBy = actor });
             }
@@ -1817,6 +1905,7 @@ public static class MasterModuleWave4Endpoints
                         db.ChangeTracker.Clear();
                         return Results.NotFound(new { error = "ErrHTC.CarCarCancel_InvalidCarCancelType", message = $"Không tìm thấy lý do hủy xe '{code}'." });
                     }
+                    await SyncMasterCatalogAsync(db, t.OrgId, "CarCancelType", code, "", "0", delete: true);
                     deleted++;
                 }
 
@@ -1872,8 +1961,10 @@ public static class MasterModuleWave4Endpoints
                         await upd.ExecuteNonQueryAsync();
                         updated++;
                     }
+                    await SyncMasterCatalogAsync(db, t.OrgId, "CarCancelType", code, name, fa);
                 }
 
+                await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return Results.Ok(new { added, updated, deleted, message = "Thao tác thành công." });
             }
@@ -1953,6 +2044,8 @@ public static class MasterModuleWave4Endpoints
                     AddParam(upd, "@code", code);
                     await upd.ExecuteNonQueryAsync();
                 }
+                await SyncMasterCatalogAsync(db, t.OrgId, "CarCancelType", code, curName ?? "", curFlag);
+                await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return Results.Ok(new { carCancelType = code, carCancelTypeName = curName, flagActive = curFlag, logLUDateTime = now, logLUBy = actor });
             }
@@ -2068,6 +2161,7 @@ public static class MasterModuleWave4Endpoints
                         db.ChangeTracker.Clear();
                         return Results.NotFound(new { error = "ErrHTC.ContractDealerContractCancel", message = $"Không tìm thấy loại hủy HĐ '{code}'." });
                     }
+                    await SyncMasterCatalogAsync(db, t.OrgId, "ContractCancelType", code, "", "0", delete: true);
                     deleted++;
                 }
 
@@ -2123,8 +2217,10 @@ public static class MasterModuleWave4Endpoints
                         await upd.ExecuteNonQueryAsync();
                         updated++;
                     }
+                    await SyncMasterCatalogAsync(db, t.OrgId, "ContractCancelType", code, name, fa);
                 }
 
+                await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return Results.Ok(new { added, updated, deleted, message = "Thao tác thành công." });
             }
@@ -2204,6 +2300,8 @@ public static class MasterModuleWave4Endpoints
                     AddParam(upd, "@code", code);
                     await upd.ExecuteNonQueryAsync();
                 }
+                await SyncMasterCatalogAsync(db, t.OrgId, "ContractCancelType", code, curName ?? "", curFlag);
+                await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return Results.Ok(new { contractUpdateType = code, contractUpdateTypeName = curName, flagActive = curFlag, logLUDateTime = now, logLUBy = actor });
             }
@@ -2229,15 +2327,29 @@ public static class MasterModuleWave4Endpoints
 
             var conn = db.Database.GetDbConnection();
             if (conn.State != ConnectionState.Open) await conn.OpenAsync();
-            var models = new List<object>();
+            var modelMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             await using (var cmd = CreateCmd(conn))
             {
                 cmd.CommandText = "SELECT \"ModelCode\", \"ModelName\" FROM \"MstCarModels\" WHERE \"OrgId\" = @orgId AND \"FlagActive\" = '1' ORDER BY \"ModelCode\" ASC LIMIT 500";
                 AddParam(cmd, "@orgId", OrgParam(db, t.OrgId));
                 await using var rdr = await cmd.ExecuteReaderAsync();
                 while (await rdr.ReadAsync())
-                    models.Add(new { modelCode = rdr.GetString(0), modelName = rdr.IsDBNull(1) ? "" : rdr.GetString(1) });
+                    modelMap[rdr.GetString(0)] = rdr.IsDBNull(1) ? "" : rdr.GetString(1);
             }
+            var masterModels = await db.Masters
+                .Where(x => x.OrgId == t.OrgId && x.Category == "Model" && x.Status == "1")
+                .OrderBy(x => x.Code)
+                .Take(500)
+                .Select(x => new { x.Code, x.Name })
+                .ToListAsync();
+            foreach (var mm in masterModels)
+            {
+                if (!modelMap.ContainsKey(mm.Code))
+                    modelMap[mm.Code] = mm.Name ?? "";
+            }
+            var models = modelMap.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(kv => new { modelCode = kv.Key, modelName = kv.Value })
+                .ToList();
             return Results.Ok(new { models, specs });
         }).RequireAuthorization();
 
@@ -2404,11 +2516,11 @@ public static class MasterModuleWave4Endpoints
                             OrgId = t.OrgId,
                             ModelCode = mc,
                             ColorCode = cc,
-                            ColorExtType = r.ColorExtType?.Trim(),
-                            ColorExtCode = r.ColorExtCode?.Trim(),
+                            ColorExtType = r.ColorExtType?.Trim().ToUpperInvariant(),
+                            ColorExtCode = r.ColorExtCode?.Trim().ToUpperInvariant(),
                             ColorExtName = r.ColorExtName?.Trim(),
                             ColorExtNameVN = r.ColorExtNameVN?.Trim(),
-                            ColorIntCode = r.ColorIntCode?.Trim(),
+                            ColorIntCode = r.ColorIntCode?.Trim().ToUpperInvariant(),
                             ColorIntName = r.ColorIntName?.Trim(),
                             ColorIntNameVN = r.ColorIntNameVN?.Trim(),
                             ColorFee = r.ColorFee,
@@ -2424,11 +2536,11 @@ public static class MasterModuleWave4Endpoints
                     }
                     else
                     {
-                        row.ColorExtType = r.ColorExtType?.Trim() ?? row.ColorExtType;
-                        row.ColorExtCode = r.ColorExtCode?.Trim() ?? row.ColorExtCode;
+                        row.ColorExtType = r.ColorExtType?.Trim().ToUpperInvariant() ?? row.ColorExtType;
+                        row.ColorExtCode = r.ColorExtCode?.Trim().ToUpperInvariant() ?? row.ColorExtCode;
                         row.ColorExtName = r.ColorExtName?.Trim() ?? row.ColorExtName;
                         row.ColorExtNameVN = r.ColorExtNameVN?.Trim() ?? row.ColorExtNameVN;
-                        row.ColorIntCode = r.ColorIntCode?.Trim() ?? row.ColorIntCode;
+                        row.ColorIntCode = r.ColorIntCode?.Trim().ToUpperInvariant() ?? row.ColorIntCode;
                         row.ColorIntName = r.ColorIntName?.Trim() ?? row.ColorIntName;
                         row.ColorIntNameVN = r.ColorIntNameVN?.Trim() ?? row.ColorIntNameVN;
                         row.ColorFee = r.ColorFee;
@@ -2490,11 +2602,11 @@ public static class MasterModuleWave4Endpoints
                 var cols = ParseFtCols(dto.FtColsUpd);
                 bool allCols = cols.Count == 0;
 
-                if ((allCols && dto.ColorExtType is not null) || cols.Contains("ColorExtType")) row.ColorExtType = dto.ColorExtType?.Trim();
-                if ((allCols && dto.ColorExtCode is not null) || cols.Contains("ColorExtCode")) row.ColorExtCode = dto.ColorExtCode?.Trim();
+                if ((allCols && dto.ColorExtType is not null) || cols.Contains("ColorExtType")) row.ColorExtType = dto.ColorExtType?.Trim().ToUpperInvariant();
+                if ((allCols && dto.ColorExtCode is not null) || cols.Contains("ColorExtCode")) row.ColorExtCode = dto.ColorExtCode?.Trim().ToUpperInvariant();
                 if ((allCols && dto.ColorExtName is not null) || cols.Contains("ColorExtName")) row.ColorExtName = dto.ColorExtName?.Trim();
                 if ((allCols && dto.ColorExtNameVN is not null) || cols.Contains("ColorExtNameVN")) row.ColorExtNameVN = dto.ColorExtNameVN?.Trim();
-                if ((allCols && dto.ColorIntCode is not null) || cols.Contains("ColorIntCode")) row.ColorIntCode = dto.ColorIntCode?.Trim();
+                if ((allCols && dto.ColorIntCode is not null) || cols.Contains("ColorIntCode")) row.ColorIntCode = dto.ColorIntCode?.Trim().ToUpperInvariant();
                 if ((allCols && dto.ColorIntName is not null) || cols.Contains("ColorIntName")) row.ColorIntName = dto.ColorIntName?.Trim();
                 if ((allCols && dto.ColorIntNameVN is not null) || cols.Contains("ColorIntNameVN")) row.ColorIntNameVN = dto.ColorIntNameVN?.Trim();
                 if ((allCols && dto.Remark is not null) || cols.Contains("Remark")) row.Remark = dto.Remark?.Trim();
@@ -2686,6 +2798,7 @@ public static class MasterModuleWave4Endpoints
                         db.ChangeTracker.Clear();
                         return Results.NotFound(new { error = "ErrHTC.CommonAppData_MstModelNotMatchWithSpecCode", message = $"Không tìm thấy model xe '{code}'." });
                     }
+                    await SyncMasterCatalogAsync(db, t.OrgId, "Model", code, "", "0", delete: true);
                     deleted++;
                 }
 
@@ -2750,8 +2863,10 @@ public static class MasterModuleWave4Endpoints
                         await upd.ExecuteNonQueryAsync();
                         updated++;
                     }
+                    await SyncMasterCatalogAsync(db, t.OrgId, "Model", code, name, fa);
                 }
 
+                await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return Results.Ok(new { added, updated, deleted, message = "Thao tác thành công." });
             }
@@ -2854,6 +2969,8 @@ public static class MasterModuleWave4Endpoints
                     await upd.ExecuteNonQueryAsync();
                 }
 
+                await SyncMasterCatalogAsync(db, t.OrgId, "Model", code, curName ?? "", curFa);
+                await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return Results.Ok(new { modelCode = code, modelProductionCode = curMpc, modelName = curName, flagBusinessPlan = curFbp, flagActive = curFa, quotaDate = curQd, logLUDateTime = now, logLUBy = actor });
             }
@@ -2905,15 +3022,24 @@ public static class MasterModuleWave4Endpoints
                 .Take(ps)
                 .ToListAsync();
 
-            var dealers = await db.Dealers
-                .Where(d => d.OrgId == t.OrgId)
-                .Take(500)
-                .ToDictionaryAsync(d => d.DealerCode, d => d.DealerName, StringComparer.OrdinalIgnoreCase);
+            var smHyCodes = rows.Select(r => r.p.SMHyundaiCode).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
+            var salesmen = smHyCodes.Count == 0
+                ? new()
+                : await db.SalesMen
+                    .Where(s => s.OrgId == t.OrgId && s.SMHyundaiCode != null && smHyCodes.Contains(s.SMHyundaiCode))
+                    .ToListAsync();
 
-            var salesmen = await db.SalesMen
-                .Where(s => s.OrgId == t.OrgId && s.SMHyundaiCode != null)
-                .Take(500)
-                .ToListAsync();
+            var dealerCodes = rows.Select(r => r.c.DealerCode)
+                .Concat(salesmen.Select(s => s.DealerCode))
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s!)
+                .Distinct()
+                .ToList();
+            var dealers = dealerCodes.Count == 0
+                ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                : await db.Dealers
+                    .Where(d => d.OrgId == t.OrgId && dealerCodes.Contains(d.DealerCode))
+                    .ToDictionaryAsync(d => d.DealerCode, d => d.DealerName, StringComparer.OrdinalIgnoreCase);
 
             var items = rows.Select((r, i) =>
             {
@@ -3129,8 +3255,9 @@ public static class MasterModuleWave4Endpoints
             }
             if (!string.IsNullOrWhiteSpace(paramCode))
             {
-                var pc = paramCode.Trim().ToUpperInvariant();
-                qry = qry.Where(x => x.ParamCode == pc);
+                var pc = paramCode.Trim();
+                var pcUp = pc.ToUpperInvariant();
+                qry = qry.Where(x => x.ParamCode == pc || x.ParamCode.ToUpper() == pcUp);
             }
             if (!string.IsNullOrWhiteSpace(q))
             {
@@ -3160,15 +3287,19 @@ public static class MasterModuleWave4Endpoints
 
         app.MapPost("/api/mst/param-inventory/save", async (MstParamInventorySaveDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
-            var dealer = string.IsNullOrWhiteSpace(dto.DealerCode) ? "DL01" : dto.DealerCode.Trim().ToUpperInvariant();
+            var scopedDealer = ResolveDealerScopeW4(user, dto.DealerCode);
+            var dealer = string.IsNullOrWhiteSpace(scopedDealer) ? "DL01" : scopedDealer;
+            if (!string.IsNullOrWhiteSpace(dto.DealerCode) && !string.Equals(dto.DealerCode.Trim(), dealer, StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { error = "ErrCarSv.Mst_Param_Update", message = "Không được phép cập nhật tham số kho của đại lý khác." });
+
             var mcc = (dto.MethodCostCapital ?? "").Trim().ToUpperInvariant();
             var dateMcc = (dto.DateCostCapital ?? "").Trim().ToUpperInvariant();
 
             if (mcc is not ("FIFO" or "AVERAGE"))
                 return Results.BadRequest(new { error = "ErrCarSv.Mst_Param_Update", message = "Phương pháp tính giá vốn chỉ nhận FIFO hoặc AVERAGE." });
 
-            if (mcc == "AVERAGE" && dateMcc is not ("BYINPUTSTOCK" or "BYMANUAL"))
-                return Results.BadRequest(new { error = "ErrCarSv.Mst_Param_Update", message = "Bạn chưa chọn thời điểm tính giá vốn (BYINPUTSTOCK hoặc BYMANUAL)." });
+            if (mcc == "AVERAGE" && dateMcc is not ("BIS" or "BM"))
+                return Results.BadRequest(new { error = "ErrCarSv.Mst_Param_Update", message = "Bạn chưa chọn thời điểm tính giá vốn (BIS hoặc BM)." });
 
             if (mcc == "FIFO") dateMcc = "";
 
@@ -3209,7 +3340,7 @@ public static class MasterModuleWave4Endpoints
                 }
 
                 await UpsertParamAsync("MCC", mcc, "Phương pháp tính giá vốn xuất kho");
-                await UpsertParamAsync("DATEMCC", dateMcc, "Thời điểm tính giá vốn bình quân");
+                await UpsertParamAsync("DateMCC", dateMcc, "Thời điểm tính giá vốn bình quân");
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return Results.Ok(new { dealerCode = dealer, methodCostCapital = mcc, dateCostCapital = dateMcc, logLUDateTime = now, logLUBy = actor, message = "Đã lưu cấu hình phương pháp tính giá vốn!" });
@@ -3224,17 +3355,22 @@ public static class MasterModuleWave4Endpoints
 
         app.MapPut("/api/mst/param-inventory/{dealerCode}/{paramCode}", async (string dealerCode, string paramCode, MstParamInventoryUpdDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
-            var dealer = (dealerCode ?? "").Trim().ToUpperInvariant();
-            var pCode = (paramCode ?? "").Trim().ToUpperInvariant();
+            var scopedDealer = ResolveDealerScopeW4(user, dealerCode);
+            var dealer = string.IsNullOrWhiteSpace(scopedDealer) ? (dealerCode ?? "").Trim().ToUpperInvariant() : scopedDealer;
+            if (!string.IsNullOrWhiteSpace(dealerCode) && !string.Equals(dealerCode.Trim(), dealer, StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { error = "ErrCarSv.Mst_Param_Update", message = "Không được phép cập nhật tham số kho của đại lý khác." });
+
+            var rawCode = (paramCode ?? "").Trim();
+            var pCodeUpper = rawCode.ToUpperInvariant();
             await using var tx = await db.Database.BeginTransactionAsync();
             try
             {
-                var row = await db.MstParams.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DealerCode == dealer && x.ParamCode == pCode);
+                var row = await db.MstParams.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DealerCode == dealer && (x.ParamCode == rawCode || x.ParamCode == pCodeUpper || (pCodeUpper == "DATEMCC" && x.ParamCode == "DateMCC")));
                 if (row is null)
                 {
                     await tx.RollbackAsync();
                     db.ChangeTracker.Clear();
-                    return Results.NotFound(new { error = "ErrCarSv.Mst_Param_NotExist", message = $"Không tìm thấy tham số '{pCode}' cho đại lý '{dealer}'." });
+                    return Results.NotFound(new { error = "ErrCarSv.Mst_Param_NotExist", message = $"Không tìm thấy tham số '{rawCode}' cho đại lý '{dealer}'." });
                 }
 
                 var cols = ParseFtCols(dto.FtColsUpd);
@@ -3242,17 +3378,17 @@ public static class MasterModuleWave4Endpoints
                 if ((allCols && dto.ParamValue is not null) || cols.Contains("ParamValue"))
                 {
                     var val = (dto.ParamValue ?? "").Trim().ToUpperInvariant();
-                    if (pCode == "MCC" && val is not ("FIFO" or "AVERAGE"))
+                    if (pCodeUpper == "MCC" && val is not ("FIFO" or "AVERAGE"))
                     {
                         await tx.RollbackAsync();
                         db.ChangeTracker.Clear();
                         return Results.BadRequest(new { error = "ErrCarSv.Mst_Param_Update", message = "ParamValue của MCC chỉ nhận FIFO hoặc AVERAGE." });
                     }
-                    if (pCode == "DATEMCC" && val.Length > 0 && val is not ("BYINPUTSTOCK" or "BYMANUAL"))
+                    if (pCodeUpper == "DATEMCC" && val.Length > 0 && val is not ("BIS" or "BM"))
                     {
                         await tx.RollbackAsync();
                         db.ChangeTracker.Clear();
-                        return Results.BadRequest(new { error = "ErrCarSv.Mst_Param_Update", message = "ParamValue của DATEMCC chỉ nhận BYINPUTSTOCK hoặc BYMANUAL." });
+                        return Results.BadRequest(new { error = "ErrCarSv.Mst_Param_Update", message = "ParamValue của DateMCC chỉ nhận BIS hoặc BM." });
                     }
                     row.ParamValue = val;
                 }

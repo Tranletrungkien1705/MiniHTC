@@ -27,7 +27,7 @@
 <div class="card">
   <h3>Tra cứu &amp; thêm mới</h3>
   <div class="grid">
-    <div><label>Dòng xe (ModelCode)</label><input id="fModel" placeholder="VD: ACCENT"></div>
+    <div><label>Dòng xe (ModelCode)</label><select id="fModel"><option value="">Tất cả Model</option></select></div>
     <div><label>Mã màu (ColorCode)</label><input id="fColor" placeholder="VD: WHT"></div>
     <div><label>Từ khóa</label><input id="fQ" placeholder="Tên màu TV/TA"></div>
     <div><label>Trạng thái</label><select id="fStatus"><option value="">Tất cả</option><option value="1">1 - Hoạt động</option><option value="0">0 - Ngừng</option></select></div>
@@ -39,8 +39,9 @@
     <span id="msg" class="msg"></span>
   </div>
   <div class="grid" style="margin-top:10px">
-    <div><label>ModelCode *</label><input id="cModel" placeholder="ACCENT"></div>
+    <div><label>ModelCode *</label><select id="cModel"><option value="">-- Chọn Model --</option></select></div>
     <div><label>ColorCode *</label><input id="cColor" placeholder="RED"></div>
+    <div><label>Chọn Spec áp dụng</label><select id="cSpecPick"><option value="">-- Chọn Spec để thêm --</option></select></div>
     <div><label>SpecCodes (phân tách ,)</label><input id="cSpecs" placeholder="ACC15AT"></div>
     <div><label>Loại màu (ExtType)</label><input id="cExtType" placeholder="METALLIC"></div>
     <div><label>Mã ngoại thất (ExtCode)</label><input id="cExtCode" placeholder="R2U"></div>
@@ -80,10 +81,29 @@
   </div>
 </div>
 
+<div class="card">
+  <h3>Nhập Excel (CSV/TSV: ModelCode, ColorCode, SpecCodes, ColorExtType, ColorExtCode, ColorExtName, ColorExtNameVN, ColorIntCode, ColorIntName, ColorIntNameVN, ColorFee, FlagActive, Remark)</h3>
+  <div class="row" style="margin-top:0;margin-bottom:8px">
+    <button id="btnTpl" type="button">Xuất file mẫu</button>
+    <input id="fileImport" type="file" accept=".csv,.txt,.tsv" style="width:auto">
+    <button id="btnImportSave" class="primary" type="button">Áp dụng Import</button>
+    <span id="exMsg" class="msg"></span>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Model</th><th>ColorCode</th><th>SpecCodes</th><th>ExtCode</th><th>ExtNameVN</th><th>IntCode</th><th>ColorFee</th><th>FlagActive</th></tr></thead>
+      <tbody id="exRows"><tr><td colspan="9" class="muted">Chưa nạp dữ liệu import.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
 <script>
 const KEY = "demo-htc";
 let TOKEN = null;
 let DB_ROWS = [];
+let EX_ROWS = [];
+let MODELS = [];
+let SPECS = [];
 let CUR_PAGE = 1;
 let TOTAL_PAGES = 1;
 const PAGE_SIZE = 50;
@@ -131,6 +151,32 @@ async function getToken() {
 const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
 const setMsg = (id, text, isErr) => { const n = F(id); n.textContent = text || ""; n.className = "msg " + (isErr ? "err" : "ok"); };
 
+function syncSpecPicker() {
+  const mc = F("cModel").value;
+  const sel = F("cSpecPick");
+  sel.replaceChildren(el("option", { value: "", text: "-- Chọn Spec để thêm --" }));
+  const filtered = mc ? SPECS.filter(s => s.modelCode === mc) : SPECS;
+  filtered.forEach(s => sel.appendChild(el("option", { value: s.specCode, text: `${s.specCode} - ${s.specDesc || ""}` })));
+}
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/mst/car-colors/lookups", { headers: hdr() });
+  if (!r.ok) return;
+  const d = await r.json();
+  MODELS = d.models || [];
+  SPECS = d.specs || [];
+  const fSel = F("fModel");
+  fSel.replaceChildren(el("option", { value: "", text: "Tất cả Model" }));
+  const cSel = F("cModel");
+  cSel.replaceChildren(el("option", { value: "", text: "-- Chọn Model --" }));
+  MODELS.forEach(m => {
+    fSel.appendChild(el("option", { value: m.modelCode, text: `${m.modelCode} - ${m.modelName || ""}` }));
+    cSel.appendChild(el("option", { value: m.modelCode, text: `${m.modelCode} - ${m.modelName || ""}` }));
+  });
+  syncSpecPicker();
+}
+
 function makeInput(idx, field, val, width, type) {
   const inp = el("input", { "data-idx": String(idx), "data-field": field, value: val ?? "", type: type || "text", style: `width:${width || 110}px` });
   inp.addEventListener("change", ev => {
@@ -158,7 +204,7 @@ function renderDb() {
 
     const btnDel = el("button", { className: "danger", type: "button", text: "Xóa" });
     btnDel.addEventListener("click", async () => {
-      if (!confirm("Xóa màu " + esc(o.colorCode) + " của " + esc(o.modelCode) + "?")) return;
+      if (!confirm("Xóa màu " + (o.colorCode || "") + " của " + (o.modelCode || "") + "?")) return;
       await getToken();
       const r = await fetch("/api/mst/car-colors/save", {
         method: "POST",
@@ -191,11 +237,30 @@ function renderDb() {
   });
 }
 
+function renderEx() {
+  const tb = F("exRows");
+  tb.replaceChildren();
+  if (!EX_ROWS.length) { tb.appendChild(el("tr", null, [el("td", { colspan: "9", className: "muted", text: "Chưa nạp dữ liệu import." })])); return; }
+  EX_ROWS.forEach((r, i) => {
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(i + 1) }),
+      el("td", { text: r.modelCode || "" }),
+      el("td", { text: r.colorCode || "" }),
+      el("td", { text: r.specCodes || "" }),
+      el("td", { text: r.colorExtCode || "" }),
+      el("td", { text: r.colorExtNameVN || "" }),
+      el("td", { text: r.colorIntCode || "" }),
+      el("td", { text: String(r.colorFee ?? 0) }),
+      el("td", { text: r.flagActive || "1" })
+    ]));
+  });
+}
+
 async function load(page) {
   CUR_PAGE = Math.max(1, Number(page) || 1);
   await getToken();
   const p = new URLSearchParams();
-  if (F("fModel").value.trim()) p.set("modelCode", F("fModel").value.trim());
+  if (F("fModel").value) p.set("modelCode", F("fModel").value);
   if (F("fColor").value.trim()) p.set("colorCode", F("fColor").value.trim());
   if (F("fQ").value.trim()) p.set("q", F("fQ").value.trim());
   if (F("fStatus").value) p.set("flagActive", F("fStatus").value);
@@ -211,6 +276,16 @@ async function load(page) {
   setMsg("msg", `Hiển thị ${DB_ROWS.length}/${d.total ?? DB_ROWS.length} bản ghi.`, false);
 }
 
+F("cModel").addEventListener("change", syncSpecPicker);
+F("cSpecPick").addEventListener("change", () => {
+  const sp = F("cSpecPick").value;
+  if (!sp) return;
+  const cur = F("cSpecs").value.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+  if (!cur.includes(sp)) cur.push(sp);
+  F("cSpecs").value = cur.join(",");
+  F("cSpecPick").value = "";
+});
+
 F("btnCreate").addEventListener("click", async () => {
   await getToken();
   const r = await fetch("/api/mst/car-colors/save", {
@@ -218,7 +293,7 @@ F("btnCreate").addEventListener("click", async () => {
     headers: hdr({ "Content-Type": "application/json" }),
     body: JSON.stringify({
       rows: [{
-        modelCode: F("cModel").value.trim(),
+        modelCode: F("cModel").value,
         colorCode: F("cColor").value.trim(),
         specCodes: F("cSpecs").value.trim(),
         colorExtType: F("cExtType").value.trim() || null,
@@ -257,11 +332,54 @@ F("btnApplyDb").addEventListener("click", async () => {
   await load(CUR_PAGE);
 });
 
+F("btnTpl").addEventListener("click", () => {
+  const csv = "ModelCode,ColorCode,SpecCodes,ColorExtType,ColorExtCode,ColorExtName,ColorExtNameVN,ColorIntCode,ColorIntName,ColorIntNameVN,ColorFee,FlagActive,Remark\nACCENT,BLU,ACC15AT,METALLIC,B4U,Blue,Xanh,BLK,Black,Đen,0,1,Mẫu\n";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "mau_car_color.csv";
+  a.click();
+});
+
+F("fileImport").addEventListener("change", async ev => {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  const txt = await file.text();
+  const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  EX_ROWS = [];
+  lines.forEach((l, idx) => {
+    const p = l.split(/[,;\t]/).map(x => x.trim());
+    if (idx === 0 && /modelcode/i.test(p[0])) return;
+    if (p.length >= 2) EX_ROWS.push({
+      modelCode: p[0], colorCode: p[1], specCodes: p[2] || "",
+      colorExtType: p[3] || null, colorExtCode: p[4] || null, colorExtName: p[5] || null, colorExtNameVN: p[6] || null,
+      colorIntCode: p[7] || null, colorIntName: p[8] || null, colorIntNameVN: p[9] || null,
+      colorFee: Number(p[10] || 0), flagActive: p[11] || "1", remark: p[12] || null
+    });
+  });
+  renderEx();
+  setMsg("exMsg", `Đã nạp ${EX_ROWS.length} dòng từ file.`, false);
+});
+
+F("btnImportSave").addEventListener("click", async () => {
+  if (!EX_ROWS.length) { setMsg("exMsg", "Chưa có dữ liệu import.", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/car-colors/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: EX_ROWS })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("exMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("exMsg", `Import thành công (${d.added} thêm, ${d.updated} sửa).`, false);
+  EX_ROWS = []; renderEx();
+  await load(1);
+});
+
 F("btnSearch").addEventListener("click", () => load(1));
 F("btnReload").addEventListener("click", () => load(CUR_PAGE));
 F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) load(CUR_PAGE - 1); });
 F("btnNext").addEventListener("click", () => { if (CUR_PAGE < TOTAL_PAGES) load(CUR_PAGE + 1); });
-load(1);
+(async () => { await loadLookups(); await load(1); })();
 </script>
 </body>
 </html>
