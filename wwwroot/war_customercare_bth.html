@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — CSKH nhắc sinh nhật (Ser_CustomerCareBth)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1160px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:10px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  tr.sel{background:#2563eb1a}
+  .kpi{display:inline-block;border:1px solid var(--line);border-radius:10px;padding:5px 10px;margin-right:8px;font-size:13px}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>CSKH nhắc sinh nhật <span class="muted">(port 1:1 FrmCustomerCareBth.cs + FrmCustomerCareBthUpdate.cs — Ser_CustomerCareBth)</span></h1>
+<p class="muted">Tra cứu danh sách sinh nhật khách hàng theo bảng riêng Ser_CustomerCareBth (trạng thái: 0 Chưa liên hệ · 1 Đã liên hệ · 2 Không liên hệ) và cập nhật ngày liên hệ.</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Tên khách hàng</label><input id="qCusName"></div>
+    <div><label>Biển số</label><input id="qPlate"></div>
+    <div><label>Đại lý</label><input id="qDealer" placeholder="VN001"></div>
+    <div><label>Sinh nhật từ</label><input id="qFrom" type="date"></div>
+    <div><label>Sinh nhật đến</label><input id="qTo" type="date"></div>
+    <div><label>Trạng thái</label>
+      <select id="qStatus">
+        <option value="">Tất cả</option>
+        <option value="0">0 — Chưa liên hệ</option>
+        <option value="1">1 — Đã liên hệ</option>
+        <option value="2">2 — Không liên hệ</option>
+      </select>
+    </div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <span id="kpis"></span>
+    <span id="msg"></span>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Mã phiếu</th><th>Khách hàng</th><th>Biển số</th><th>Model</th><th>Di động</th><th>Email</th><th>Ngày sinh nhật</th><th>Ngày liên hệ</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<div class="card">
+  <b>Cập nhật / Tạo phiếu sinh nhật: <span id="lblId">(Tạo mới)</span></b>
+  <div class="grid" style="margin-top:8px">
+    <div><label>Mã KH *</label><input id="fCusId" placeholder="CUS-W2-001"></div>
+    <div><label>Đại lý</label><input id="fDealer" placeholder="VN001"></div>
+    <div><label>Mã xe (CarId)</label><input id="fCarId"></div>
+    <div><label>Ngày sinh nhật</label><input id="fDateBth" type="date"></div>
+    <div><label>Trạng thái *</label>
+      <select id="fStatus"><option value="0">0 — Chưa liên hệ</option><option value="1">1 — Đã liên hệ</option><option value="2">2 — Không liên hệ</option></select></div>
+    <div><label>Ngày liên hệ (bắt buộc nếu = 1)</label><input id="fContactDate" type="date"></div>
+    <div><label>Ghi chú (max 200)</label><input id="fRemark" maxlength="200"></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnSave">Lưu cập nhật</button>
+    <button id="btnNew">Tạo phiếu mới</button>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null; const KEY = "demo-htc";
+let LIST = [], SEL_ID = "";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H(json) { const h = { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; if (json) h["Content-Type"] = "application/json"; return h; }
+
+function pick(item) {
+  SEL_ID = item ? item.careBthId : "";
+  F("lblId").textContent = SEL_ID || "(Tạo mới)";
+  F("fCusId").value = item?.cusId || "";
+  F("fDealer").value = item?.dealerCode || "";
+  F("fCarId").value = item?.carId || "";
+  F("fDateBth").value = item?.dateBth || "";
+  F("fStatus").value = item?.status || "0";
+  F("fContactDate").value = item?.contactDate || "";
+  F("fRemark").value = item?.remark || "";
+}
+
+async function search() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qCusName").value.trim()) p.set("cusName", F("qCusName").value.trim());
+  if (F("qPlate").value.trim()) p.set("plateNo", F("qPlate").value.trim());
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+  if (F("qFrom").value) p.set("dateFrom", F("qFrom").value);
+  if (F("qTo").value) p.set("dateTo", F("qTo").value);
+  if (F("qStatus").value) p.set("status", F("qStatus").value);
+  const r = await fetch("/api/war/care-bth/list?" + p.toString(), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  LIST = d.items || [];
+  F("kpis").innerHTML = (d.summary || []).map(s => `<span class="kpi">${esc(s.statusText)}: <b>${s.count}</b></span>`).join("");
+  F("rows").innerHTML = LIST.map((x, i) => `<tr class="bth-row" data-i="${i}">
+    <td><b>${esc(x.careBthId)}</b></td><td>${esc(x.cusName)}</td><td>${esc(x.plateNo)}</td><td>${esc(x.modelName)}</td>
+    <td>${esc(x.mobile)}</td><td>${esc(x.email)}</td><td>${esc(x.dateBth)}</td><td>${esc(x.contactDate)}</td>
+    <td><span class="pill">${esc(x.statusText)}</span></td><td>${esc(x.remark)}</td>
+  </tr>`).join("") || '<tr><td colspan="10" class="muted">Không có dữ liệu.</td></tr>';
+  if (LIST.length) pick(LIST[0]); else pick(null);
+}
+
+async function save() {
+  await getToken();
+  const r = await fetch("/api/war/care-bth/save", {
+    method: "POST", headers: H(true),
+    body: JSON.stringify({
+      careBthId: SEL_ID || null,
+      cusId: F("fCusId").value.trim() || null,
+      dealerCode: F("fDealer").value.trim() || null,
+      carId: F("fCarId").value.trim() || null,
+      dateBth: F("fDateBth").value || null,
+      status: F("fStatus").value,
+      contactDate: F("fContactDate").value || null,
+      remark: F("fRemark").value.trim()
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  F("msg").textContent = `Đã lưu ${d.careBthId} → ${d.statusText}.`;
+  search();
+}
+
+F("rows").addEventListener("click", e => {
+  const tr = e.target.closest(".bth-row"); if (!tr) return;
+  for (const r of F("rows").querySelectorAll("tr")) r.classList.remove("sel");
+  tr.classList.add("sel");
+  pick(LIST[Number(tr.dataset.i)]);
+});
+F("btnSearch").addEventListener("click", search);
+F("btnSave").addEventListener("click", save);
+F("btnNew").addEventListener("click", () => pick(null));
+search();
+</script>
+</body>
+</html>

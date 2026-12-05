@@ -63,25 +63,21 @@ public static class WarrantyModuleEndpoints
         if (claims.Count == 0) return new();
 
         var claimIds = claims.Select(c => c.Id).ToList();
-        var partAgg = await db.WarrantyClaimPartItems
+        var partItems = await db.WarrantyClaimPartItems
             .Where(p => p.OrgId == orgId && claimIds.Contains(p.ClaimId) && p.WarrantyStatus == "ACCE")
+            .Select(p => new { p.ClaimId, p.Factor, p.Price, p.Quantity, p.Vat })
+            .ToListAsync();
+        var partMap = partItems
             .GroupBy(p => p.ClaimId)
-            .Select(g => new
-            {
-                ClaimId = g.Key,
-                AmountPart = g.Sum(p => p.Factor * p.Price * p.Quantity * (1m + p.Vat * 0.01m))
-            }).ToListAsync();
-        var partMap = partAgg.ToDictionary(x => x.ClaimId, x => x.AmountPart);
+            .ToDictionary(g => g.Key, g => g.Sum(p => p.Factor * p.Price * p.Quantity * (1m + p.Vat * 0.01m)));
 
-        var serAgg = await db.WarrantyClaimServiceItems
+        var serItems = await db.WarrantyClaimServiceItems
             .Where(s => s.OrgId == orgId && claimIds.Contains(s.ClaimId) && s.WarrantyStatus == "ACCE")
+            .Select(s => new { s.ClaimId, s.Factor, s.Price, s.VAT })
+            .ToListAsync();
+        var serMap = serItems
             .GroupBy(s => s.ClaimId)
-            .Select(g => new
-            {
-                ClaimId = g.Key,
-                AmountService = g.Sum(s => (s.Factor ?? 1m) * (s.Price ?? 0m) * (1m + (s.VAT ?? 0m) * 0.01m))
-            }).ToListAsync();
-        var serMap = serAgg.ToDictionary(x => x.ClaimId, x => x.AmountService);
+            .ToDictionary(g => g.Key, g => g.Sum(s => (s.Factor ?? 1m) * (s.Price ?? 0m) * (1m + (s.VAT ?? 0m) * 0.01m)));
 
         var cars = await db.ServiceCars.Where(c => c.OrgId == orgId)
             .Select(c => new { c.FrameNo, c.CarID, c.ModelCode }).ToListAsync();
@@ -131,6 +127,7 @@ public static class WarrantyModuleEndpoints
     public static void MapWarrantyModuleEndpoints(this WebApplication app)
     {
         EnsureWarrantyIndexes(app);
+        app.MapWarrantyWave2Endpoints();
 
         var war = app.MapGroup("/api/war").RequireAuthorization();
 
@@ -158,7 +155,12 @@ public static class WarrantyModuleEndpoints
             if (dtFrom.HasValue && dtTo.HasValue && dtFrom.Value.AddMonths(24) < dtTo.Value)
                 return Results.BadRequest(new { error = "Thời gian tìm kiếm không được vượt quá 24 tháng!" });
 
-            var grtQ = db.BankGuarantees.Where(g => g.OrgId == t.OrgId && g.Status == "A");
+            var activeDtlGrtIds = await db.BankGuaranteeDtls
+                .Where(d => d.OrgId == t.OrgId && d.GuaranteeDetailStatus == "A")
+                .Select(d => d.GuaranteeId)
+                .Distinct()
+                .ToListAsync();
+            var grtQ = db.BankGuarantees.Where(g => g.OrgId == t.OrgId && g.Status == "A" && activeDtlGrtIds.Contains(g.Id));
             if (dtFrom.HasValue) grtQ = grtQ.Where(g => g.DateOpen >= dtFrom.Value);
             if (dtTo.HasValue) grtQ = grtQ.Where(g => g.DateOpen <= dtTo.Value);
             if (!string.IsNullOrWhiteSpace(guaranteeType))
@@ -204,7 +206,7 @@ public static class WarrantyModuleEndpoints
                     DealerName = dealerMap.TryGetValue(g.DealerCode, out var dn) ? dn : g.DealerCode,
                     MonthOpen = g.DateOpen.HasValue ? g.DateOpen.Value.ToString("yyyy-MM") : "(chưa rõ)",
                     g.TotalAmount,
-                    TotalAmountFee = g.Fee
+                    TotalAmountFee = Math.Round(g.TotalAmount * g.Fee / 100m, 2)
                 };
             }).Where(x => bkFilter is null || x.BankCodeParent == bkFilter).ToList();
 
@@ -264,6 +266,7 @@ public static class WarrantyModuleEndpoints
                 .Select(x => new
                 {
                     x.MtnTkCode,
+                    mtnTkType = x.MtnTkCode.StartsWith("TK") ? "TK" : "DK",
                     x.MtnTkItemCode,
                     x.MtnTkItemName,
                     x.ViewIdx
@@ -288,12 +291,12 @@ public static class WarrantyModuleEndpoints
             var vins = await db.CarVinMasters
                 .Where(v => v.OrgId == t.OrgId && (v.FlagActive == null || v.FlagActive == "1"))
                 .OrderBy(v => v.StoreDate).ThenBy(v => v.VIN)
-                .Take(qty)
                 .Select(v => new
                 {
                     v.VIN,
                     v.ModelCode,
                     v.SpecCode,
+                    v.StoreDate,
                     StorageDate = v.StoreDate.HasValue ? v.StoreDate.Value.ToString("yyyy-MM-dd") : "",
                     Location = v.Location ?? v.StorageCodeCurrent ?? "HTMV"
                 }).ToListAsync();
@@ -305,8 +308,31 @@ public static class WarrantyModuleEndpoints
                 .Select(g => new { Vin = g.Key, MaxTimes = g.Max(x => x.MtnTimes) })
                 .ToListAsync();
             var timesMap = histTimes.ToDictionary(x => x.Vin, x => x.MaxTimes);
+            var today = DateTime.Now.Date;
 
-            var rows = vins.Select((v, idx) => new
+            var computed = vins.Select(v =>
+            {
+                var currTimes = timesMap.TryGetValue(v.VIN, out var ct) ? ct : 0;
+                var nextTimes = currTimes + 1;
+                var nextDue = v.StoreDate.HasValue ? v.StoreDate.Value.Date.AddDays(30 * nextTimes) : today;
+                return new
+                {
+                    v.VIN,
+                    v.ModelCode,
+                    v.SpecCode,
+                    v.StorageDate,
+                    v.Location,
+                    currTimes,
+                    nextTimes,
+                    nextDue
+                };
+            })
+            .OrderBy(x => x.nextDue)
+            .ThenBy(x => x.VIN)
+            .Take(qty)
+            .ToList();
+
+            var rows = computed.Select((v, idx) => new
             {
                 stt = idx + 1,
                 vinNo = v.VIN,
@@ -315,7 +341,10 @@ public static class WarrantyModuleEndpoints
                 storageDate = v.StorageDate,
                 location = v.Location,
                 mtnTp = tp == "PERMANENT" ? "PERMANENT" : tp,
-                mtnTimesCurr = timesMap.TryGetValue(v.VIN, out var ct) ? ct : 0
+                mtnTimesCurr = v.currTimes,
+                mtnTimesNext = v.nextTimes,
+                dueDate = v.nextDue.ToString("yyyy-MM-dd"),
+                isDue = v.nextDue <= today
             }).ToList();
 
             return Results.Ok(new { count = rows.Count, stoFMtnType = tp, rows });
@@ -380,86 +409,96 @@ public static class WarrantyModuleEndpoints
             if (existing != null && existing.MtnStatus != "P")
                 return Results.BadRequest(new { error = "Phiếu đã duyệt, không được sửa.", code = "ErrHTC.StoF_Maintain_Save_InvalidMtnStatus" });
 
-            if (existing is null)
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
             {
-                existing = new StoFMaintain
+                if (existing is null)
                 {
-                    OrgId = t.OrgId,
-                    SfMtnNo = sfMtnNo,
-                    MtnType = mtnType,
-                    Status = "Draft",
-                    MtnStatus = "P",
-                    MtnEvalStatus = "P",
-                    QtyVIN = mains.Count,
-                    CreateDateTime = now,
-                    CreateBy = who,
-                    LUDateTime = now,
-                    LUBy = who,
-                    Remark = dto.Remark,
-                    LogLUDateTime = now,
-                    LogLUBy = who
-                };
-                db.StoFMaintains.Add(existing);
+                    existing = new StoFMaintain
+                    {
+                        OrgId = t.OrgId,
+                        SfMtnNo = sfMtnNo,
+                        MtnType = mtnType,
+                        Status = "Draft",
+                        MtnStatus = "P",
+                        MtnEvalStatus = "P",
+                        QtyVIN = mains.Count,
+                        CreateDateTime = now,
+                        CreateBy = who,
+                        LUDateTime = now,
+                        LUBy = who,
+                        Remark = dto.Remark,
+                        LogLUDateTime = now,
+                        LogLUBy = who
+                    };
+                    db.StoFMaintains.Add(existing);
+                    await db.SaveChangesAsync();
+                }
+                else
+                {
+                    existing.MtnType = mtnType;
+                    existing.QtyVIN = mains.Count;
+                    existing.LUDateTime = now;
+                    existing.LUBy = who;
+                    if (dto.Remark is not null) existing.Remark = dto.Remark;
+                    existing.LogLUDateTime = now;
+                    existing.LogLUBy = who;
+                    db.StoFMaintainMains.RemoveRange(await db.StoFMaintainMains.Where(x => x.OrgId == t.OrgId && x.StoFMaintainId == existing.Id).ToListAsync());
+                    db.StoFMaintainMixes.RemoveRange(await db.StoFMaintainMixes.Where(x => x.OrgId == t.OrgId && x.SF_MtnNo == sfMtnNo).ToListAsync());
+                }
+
+                foreach (var c in mains)
+                {
+                    db.StoFMaintainMains.Add(new StoFMaintainMain
+                    {
+                        OrgId = t.OrgId,
+                        StoFMaintainId = existing.Id,
+                        SfMtnNo = sfMtnNo,
+                        VIN = Norm(c.VIN),
+                        MtnTp = string.IsNullOrWhiteSpace(c.MtnTp) ? mtnType : Norm(c.MtnTp),
+                        ModelCode = c.ModelCode?.Trim(),
+                        UserCodeMtn = c.UserCodeMtn?.Trim(),
+                        StorageCodeInit = c.StorageCodeInit?.Trim(),
+                        StorageCodeCurrent = c.StorageCodeCurrent?.Trim(),
+                        BeforeMtnStatusMain = string.IsNullOrWhiteSpace(c.BeforeMtnStatusMain) ? "1" : c.BeforeMtnStatusMain.Trim(),
+                        AfterMtnStatusMain = string.IsNullOrWhiteSpace(c.AfterMtnStatusMain) ? "1" : c.AfterMtnStatusMain.Trim(),
+                        MtnStatusMain = "P",
+                        MtnExtStatusMain = "NG",
+                        MapLatitude = c.MapLatitude ?? 0m,
+                        MapLongitude = c.MapLongitude ?? 0m,
+                        Remark = c.Remark,
+                        LogLUDateTime = now,
+                        LogLUBy = who
+                    });
+                }
+
+                foreach (var mx in mixes)
+                {
+                    db.StoFMaintainMixes.Add(new StoFMaintainMix
+                    {
+                        OrgId = t.OrgId,
+                        SF_MtnNo = sfMtnNo,
+                        VIN = Norm(mx.VIN),
+                        MtnTp = string.IsNullOrWhiteSpace(mx.MtnTp) ? mtnType : Norm(mx.MtnTp),
+                        ModelCode = mx.ModelCode?.Trim(),
+                        MtnTkCode = Norm(mx.MtnTkCode),
+                        MtnTkItemCode = Norm(mx.MtnTkItemCode),
+                        MtnVal = mx.MtnVal ?? "",
+                        MtnStatusMix = "P",
+                        Remark = mx.Remark,
+                        LogLUDateTime = now,
+                        LogLUBy = who
+                    });
+                }
+
                 await db.SaveChangesAsync();
+                await tx.CommitAsync();
             }
-            else
+            catch
             {
-                existing.MtnType = mtnType;
-                existing.QtyVIN = mains.Count;
-                existing.LUDateTime = now;
-                existing.LUBy = who;
-                if (dto.Remark is not null) existing.Remark = dto.Remark;
-                existing.LogLUDateTime = now;
-                existing.LogLUBy = who;
-                db.StoFMaintainMains.RemoveRange(await db.StoFMaintainMains.Where(x => x.OrgId == t.OrgId && x.StoFMaintainId == existing.Id).ToListAsync());
-                db.StoFMaintainMixes.RemoveRange(await db.StoFMaintainMixes.Where(x => x.OrgId == t.OrgId && x.SF_MtnNo == sfMtnNo).ToListAsync());
+                await tx.RollbackAsync();
+                throw;
             }
-
-            foreach (var c in mains)
-            {
-                db.StoFMaintainMains.Add(new StoFMaintainMain
-                {
-                    OrgId = t.OrgId,
-                    StoFMaintainId = existing.Id,
-                    SfMtnNo = sfMtnNo,
-                    VIN = Norm(c.VIN),
-                    MtnTp = string.IsNullOrWhiteSpace(c.MtnTp) ? mtnType : Norm(c.MtnTp),
-                    ModelCode = c.ModelCode?.Trim(),
-                    UserCodeMtn = c.UserCodeMtn?.Trim(),
-                    StorageCodeInit = c.StorageCodeInit?.Trim(),
-                    StorageCodeCurrent = c.StorageCodeCurrent?.Trim(),
-                    BeforeMtnStatusMain = string.IsNullOrWhiteSpace(c.BeforeMtnStatusMain) ? "1" : c.BeforeMtnStatusMain.Trim(),
-                    AfterMtnStatusMain = string.IsNullOrWhiteSpace(c.AfterMtnStatusMain) ? "1" : c.AfterMtnStatusMain.Trim(),
-                    MtnStatusMain = "P",
-                    MtnExtStatusMain = "NG",
-                    MapLatitude = c.MapLatitude ?? 0m,
-                    MapLongitude = c.MapLongitude ?? 0m,
-                    Remark = c.Remark,
-                    LogLUDateTime = now,
-                    LogLUBy = who
-                });
-            }
-
-            foreach (var mx in mixes)
-            {
-                db.StoFMaintainMixes.Add(new StoFMaintainMix
-                {
-                    OrgId = t.OrgId,
-                    SF_MtnNo = sfMtnNo,
-                    VIN = Norm(mx.VIN),
-                    MtnTp = string.IsNullOrWhiteSpace(mx.MtnTp) ? mtnType : Norm(mx.MtnTp),
-                    ModelCode = mx.ModelCode?.Trim(),
-                    MtnTkCode = Norm(mx.MtnTkCode),
-                    MtnTkItemCode = Norm(mx.MtnTkItemCode),
-                    MtnVal = mx.MtnVal ?? "",
-                    MtnStatusMix = "P",
-                    Remark = mx.Remark,
-                    LogLUDateTime = now,
-                    LogLUBy = who
-                });
-            }
-
-            await db.SaveChangesAsync();
             return Results.Ok(new
             {
                 sfMtnNo,
@@ -515,8 +554,69 @@ public static class WarrantyModuleEndpoints
             string? carId, string? bankCodeMonitor, string? bankCode,
             string? guaranteeNo, string? bankGuaranteeNo, string? vin, string? dlrContractNo) =>
         {
-            var headers = await db.GrtClaims.Where(g => g.OrgId == t.OrgId)
-                .OrderByDescending(g => g.Id).Take(500).ToListAsync();
+            var hq = db.GrtClaims.Where(g => g.OrgId == t.OrgId);
+            if (!string.IsNullOrWhiteSpace(grtClaimNo))
+            {
+                var gcNo = Norm(grtClaimNo);
+                hq = hq.Where(g => g.GrtClaimNo.ToUpper().Contains(gcNo));
+            }
+            if (!string.IsNullOrWhiteSpace(dealerCode))
+            {
+                var dl = Norm(dealerCode);
+                hq = hq.Where(g => g.DealerCode.ToUpper() == dl);
+            }
+            if (createdDateFrom.HasValue) hq = hq.Where(g => g.CreatedAt >= createdDateFrom.Value.Date);
+            if (createdDateTo.HasValue) hq = hq.Where(g => g.CreatedAt < createdDateTo.Value.Date.AddDays(1));
+            if (signDateFrom.HasValue) hq = hq.Where(g => g.SignDate != null && g.SignDate >= signDateFrom.Value.Date);
+            if (signDateTo.HasValue) hq = hq.Where(g => g.SignDate != null && g.SignDate < signDateTo.Value.Date.AddDays(1));
+
+            bool hasDetailFilter = !string.IsNullOrWhiteSpace(carId) || !string.IsNullOrWhiteSpace(bankCodeMonitor)
+                || !string.IsNullOrWhiteSpace(bankCode) || !string.IsNullOrWhiteSpace(guaranteeNo)
+                || !string.IsNullOrWhiteSpace(bankGuaranteeNo) || !string.IsNullOrWhiteSpace(vin)
+                || !string.IsNullOrWhiteSpace(dlrContractNo);
+
+            var grts = await db.BankGuarantees.Where(g => g.OrgId == t.OrgId && g.Status == "A").ToListAsync();
+            var grtMap = grts.ToDictionary(g => g.Id, g => g);
+            var grtDtls = await db.BankGuaranteeDtls.Where(d => d.OrgId == t.OrgId && d.GuaranteeDetailStatus == "A").ToListAsync();
+            var grtDtlByVin = grtDtls.Where(d => !string.IsNullOrWhiteSpace(d.VIN))
+                .GroupBy(d => Norm(d.VIN)).ToDictionary(g => g.Key, g => g.First());
+
+            if (hasDetailFilter)
+            {
+                var allCandidateIds = await hq.Select(h => h.Id).ToListAsync();
+                var allDtls = await db.GrtClaimDetails
+                    .Where(d => d.OrgId == t.OrgId && allCandidateIds.Contains(d.GrtClaimId))
+                    .ToListAsync();
+                var allVins = allDtls.Select(d => Norm(d.VIN)).Distinct().ToList();
+                var allCars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && allVins.Contains(c.VIN))
+                    .ToDictionaryAsync(c => c.VIN);
+
+                var matchedClaimIds = allDtls.Where(d =>
+                {
+                    var v = Norm(d.VIN);
+                    allCars.TryGetValue(v, out var car);
+                    grtDtlByVin.TryGetValue(v, out var gd);
+                    BankGuarantee? gh = null;
+                    if (gd != null) grtMap.TryGetValue(gd.GuaranteeId, out gh);
+                    var bkCode = gh?.BankCode ?? d.BankCode ?? "";
+                    var carIdVal = gd?.CarId ?? car?.CarId ?? "";
+                    var grtNoVal = gh?.GuaranteeNo ?? "";
+                    var bkGrtNoVal = gh?.BankGuaranteeNo ?? "";
+                    var monVal = gh?.BankCodeMonitor ?? "";
+                    var ctrVal = car?.DlrCtrNo ?? gd?.DlrCtrNo ?? "";
+                    return (string.IsNullOrWhiteSpace(carId) || carIdVal.Contains(carId.Trim(), StringComparison.OrdinalIgnoreCase))
+                        && (string.IsNullOrWhiteSpace(bankCodeMonitor) || Norm(monVal) == Norm(bankCodeMonitor))
+                        && (string.IsNullOrWhiteSpace(bankCode) || Norm(bkCode) == Norm(bankCode))
+                        && (string.IsNullOrWhiteSpace(guaranteeNo) || grtNoVal.Contains(guaranteeNo.Trim(), StringComparison.OrdinalIgnoreCase))
+                        && (string.IsNullOrWhiteSpace(bankGuaranteeNo) || bkGrtNoVal.Contains(bankGuaranteeNo.Trim(), StringComparison.OrdinalIgnoreCase))
+                        && (string.IsNullOrWhiteSpace(vin) || v.Contains(Norm(vin)))
+                        && (string.IsNullOrWhiteSpace(dlrContractNo) || ctrVal.Contains(dlrContractNo.Trim(), StringComparison.OrdinalIgnoreCase));
+                }).Select(d => d.GrtClaimId).Distinct().ToList();
+
+                hq = hq.Where(h => matchedClaimIds.Contains(h.Id));
+            }
+
+            var headers = await hq.OrderByDescending(g => g.Id).Take(500).ToListAsync();
             var headerIds = headers.Select(h => h.Id).ToList();
 
             var details = await db.GrtClaimDetails
@@ -530,12 +630,6 @@ public static class WarrantyModuleEndpoints
             var banks = await db.MstBanks.Where(b => b.OrgId == t.OrgId)
                 .Select(b => new { b.BankCode, b.BankName }).ToListAsync();
             var bankMap = banks.GroupBy(b => b.BankCode).ToDictionary(g => g.Key, g => g.First().BankName);
-
-            var grts = await db.BankGuarantees.Where(g => g.OrgId == t.OrgId && g.Status == "A").ToListAsync();
-            var grtMap = grts.ToDictionary(g => g.Id, g => g);
-            var grtDtls = await db.BankGuaranteeDtls.Where(d => d.OrgId == t.OrgId && d.GuaranteeDetailStatus == "A").ToListAsync();
-            var grtDtlByVin = grtDtls.Where(d => !string.IsNullOrWhiteSpace(d.VIN))
-                .GroupBy(d => Norm(d.VIN)).ToDictionary(g => g.Key, g => g.First());
 
             var vins = details.Select(d => Norm(d.VIN)).Distinct().ToList();
             var carMasters = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).ToListAsync();
@@ -591,35 +685,7 @@ public static class WarrantyModuleEndpoints
                 };
             }).ToList();
 
-            bool hasDetailFilter = !string.IsNullOrWhiteSpace(carId) || !string.IsNullOrWhiteSpace(bankCodeMonitor)
-                || !string.IsNullOrWhiteSpace(bankCode) || !string.IsNullOrWhiteSpace(guaranteeNo)
-                || !string.IsNullOrWhiteSpace(bankGuaranteeNo) || !string.IsNullOrWhiteSpace(vin)
-                || !string.IsNullOrWhiteSpace(dlrContractNo);
-
-            var filteredHeaderIds = headers.Where(h =>
-            {
-                if (!string.IsNullOrWhiteSpace(grtClaimNo) && !h.GrtClaimNo.Contains(grtClaimNo.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
-                if (!string.IsNullOrWhiteSpace(dealerCode) && !string.Equals(h.DealerCode, dealerCode.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
-                if (createdDateFrom.HasValue && h.CreatedAt < createdDateFrom.Value.Date) return false;
-                if (createdDateTo.HasValue && h.CreatedAt >= createdDateTo.Value.Date.AddDays(1)) return false;
-                if (signDateFrom.HasValue && (!h.SignDate.HasValue || h.SignDate.Value < signDateFrom.Value.Date)) return false;
-                if (signDateTo.HasValue && (!h.SignDate.HasValue || h.SignDate.Value >= signDateTo.Value.Date.AddDays(1))) return false;
-                if (hasDetailFilter)
-                {
-                    var hDtls = detailRows.Where(x => x.GrtClaimId == h.Id);
-                    var anyMatch = hDtls.Any(x =>
-                        (string.IsNullOrWhiteSpace(carId) || x.carId.Contains(carId.Trim(), StringComparison.OrdinalIgnoreCase))
-                        && (string.IsNullOrWhiteSpace(bankCodeMonitor) || x.bankCodeMonitor == Norm(bankCodeMonitor))
-                        && (string.IsNullOrWhiteSpace(bankCode) || x.bankCode == Norm(bankCode))
-                        && (string.IsNullOrWhiteSpace(guaranteeNo) || x.guaranteeNo.Contains(guaranteeNo.Trim(), StringComparison.OrdinalIgnoreCase))
-                        && (string.IsNullOrWhiteSpace(bankGuaranteeNo) || x.bankGuaranteeNo.Contains(bankGuaranteeNo.Trim(), StringComparison.OrdinalIgnoreCase))
-                        && (string.IsNullOrWhiteSpace(vin) || x.vin.Contains(vin.Trim(), StringComparison.OrdinalIgnoreCase))
-                        && (string.IsNullOrWhiteSpace(dlrContractNo) || x.dlrCtrNo.Contains(dlrContractNo.Trim(), StringComparison.OrdinalIgnoreCase))
-                    );
-                    if (!anyMatch) return false;
-                }
-                return true;
-            }).Select(h => h.Id).ToHashSet();
+            var filteredHeaderIds = headers.Select(h => h.Id).ToHashSet();
 
             var masterRows = headers.Where(h => filteredHeaderIds.Contains(h.Id)).Select(h =>
             {
@@ -882,15 +948,16 @@ public static class WarrantyModuleEndpoints
             if (createDateFrom.HasValue) q = q.Where(b => b.CreateDate >= createDateFrom.Value.Date);
             if (createDateTo.HasValue) q = q.Where(b => b.CreateDate < createDateTo.Value.Date.AddDays(1));
 
-            var bulletins = await q.OrderByDescending(b => b.CreateDate).ThenByDescending(b => b.Id).Take(500).ToListAsync();
             var vinQ = Norm(vin);
             if (vinQ.Length > 0)
             {
                 var matchedNos = await db.BulletinVins
-                    .Where(v => v.OrgId == t.OrgId && v.VinNo.Contains(vinQ))
+                    .Where(v => v.OrgId == t.OrgId && v.VinNo.ToUpper().Contains(vinQ))
                     .Select(v => v.BulletinNo).Distinct().ToListAsync();
-                bulletins = bulletins.Where(b => matchedNos.Contains(b.BulletinNo)).ToList();
+                q = q.Where(b => matchedNos.Contains(b.BulletinNo));
             }
+
+            var bulletins = await q.OrderByDescending(b => b.CreateDate).ThenByDescending(b => b.Id).Take(500).ToListAsync();
 
             var bNos = bulletins.Select(b => b.BulletinNo).ToList();
             var vinRows = await db.BulletinVins.Where(v => v.OrgId == t.OrgId && bNos.Contains(v.BulletinNo))

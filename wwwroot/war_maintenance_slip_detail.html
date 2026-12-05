@@ -89,14 +89,23 @@ async function init() {
   F("fNo").value = d.suggestedNo || "";
   F("fDate").value = d.date || new Date().toISOString().slice(0, 10);
   TASKS = (d.tasks && d.tasks.length) ? d.tasks : [
-    { mtnTkCode: "DK01", mtnTkItemCode: "TIRE_CHK", mtnTkItemName: "Kiểm tra lốp" },
-    { mtnTkCode: "DK01", mtnTkItemCode: "BATT_CHK", mtnTkItemName: "Kiểm tra ắc quy" }
+    { mtnTkCode: "DK01", mtnTkType: "DK", mtnTkItemCode: "TIRE_CHK", mtnTkItemName: "Kiểm tra lốp" },
+    { mtnTkCode: "DK01", mtnTkType: "DK", mtnTkItemCode: "BATT_CHK", mtnTkItemName: "Kiểm tra ắc quy" },
+    { mtnTkCode: "TK01", mtnTkType: "TK", mtnTkItemCode: "WASH_CHK", mtnTkItemName: "Vệ sinh thân vỏ" }
   ];
   renderGrid();
 }
 
+function getVisibleTasks() {
+  const isPerm = F("fType").value === "PERMANENT";
+  return TASKS.filter(t => {
+    const tp = (t.mtnTkType || (String(t.mtnTkCode || "").startsWith("TK") ? "TK" : "DK"));
+    return isPerm ? tp === "DK" : (tp === "DK" || tp === "TK");
+  });
+}
+
 function renderGrid() {
-  const taskCols = TASKS.slice(0, 8);
+  const taskCols = getVisibleTasks();
   F("theadRow").innerHTML =
     `<th>STT</th><th>VIN NO *</th><th>Loại xe</th><th>Ngày nhập kho</th><th>Vị trí</th><th>Loại BD</th>` +
     taskCols.map(t => `<th title="${esc(t.mtnTkCode)}">${esc(t.mtnTkItemName || t.mtnTkItemCode)}</th>`).join("") +
@@ -162,7 +171,7 @@ async function importVins() {
 
 async function saveSlip() {
   await getToken();
-  const taskCols = TASKS.slice(0, 8);
+  const taskCols = getVisibleTasks();
   const mains = GRID_ROWS.filter(r => (r.vinNo || "").trim()).map(r => ({
     vin: r.vinNo, mtnTp: r.mtnTp || F("fType").value, modelCode: r.modelCode,
     userCodeMtn: r.manager || F("fMgr").value.trim(),
@@ -213,6 +222,7 @@ F("btnAddRow").addEventListener("click", () => {
 F("btnCalc").addEventListener("click", calc);
 F("btnImport").addEventListener("click", importVins);
 F("btnSave").addEventListener("click", saveSlip);
+F("fType").addEventListener("change", renderGrid);
 init();
 </script>
 </body>
