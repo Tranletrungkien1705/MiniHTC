@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Chi tiết / Tạo mới địa điểm giao hàng</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+  label{font-size:12px;opacity:.72;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.danger{border-color:var(--bad);color:var(--bad)}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1 id="pageTitle">Tạo mới địa điểm giao hàng <span class="muted">(port 1:1 FrmMst_DeliveryLocation.cs — Mst_DeliveryLocation)</span></h1>
+
+<div class="card">
+  <div class="grid">
+    <div><label>Đại lý *</label><select id="dealerCode"></select></div>
+    <div><label>Mã địa điểm * (&lt;= 50 ký tự, không ký tự đặc biệt)</label><input id="locCode"></div>
+    <div style="grid-column:span 2"><label>Tên địa điểm * (&lt;= 200 ký tự)</label><input id="locName"></div>
+    <div id="flagWrap" style="display:none"><label>Trạng thái</label><select id="flagActive"><option value="1">1 - Active</option><option value="0">0 - Inactive</option></select></div>
+  </div>
+  <div class="row">
+    <button id="btnApply" class="primary" type="button">Lưu (Áp dụng)</button>
+    <button id="btnDelete" class="danger" type="button" style="display:none">Xóa</button>
+    <button id="btnBack" type="button">Quay lại</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+const qs = new URLSearchParams(location.search);
+const Q_DEALER = (qs.get("dealerCode") || "").trim();
+const Q_CODE = (qs.get("code") || "").trim();
+const IS_UPDATE = !!(Q_DEALER && Q_CODE);
+const F = id => document.getElementById(id);
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = qs.get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) { const txt = (await r.text()).trim(); try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch { TOKEN = txt; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+const setMsg = (text, isErr) => { F("msg").textContent = text || ""; F("msg").className = "msg " + (isErr ? "err" : "ok"); };
+
+async function init() {
+  await getToken();
+  const dr = await fetch("/api/mst/delivery-locations/dealers", { headers: hdr() });
+  if (dr.ok) {
+    const dd = await dr.json();
+    F("dealerCode").innerHTML = '<option value="">-- Chọn đại lý --</option>' +
+      (dd.dealers || []).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} - ${esc(x.dealerName)}</option>`).join("");
+  }
+
+  if (IS_UPDATE) {
+    F("pageTitle").innerHTML = 'Chi tiết địa điểm giao hàng <span class="muted">(port 1:1 FrmMst_DeliveryLocation.cs — Mst_DeliveryLocation)</span>';
+    F("dealerCode").disabled = true;
+    F("locCode").disabled = true;
+    F("flagWrap").style.display = "block";
+    F("btnDelete").style.display = "inline-block";
+
+    const r = await fetch(`/api/mst/delivery-locations/${encodeURIComponent(Q_DEALER)}/${encodeURIComponent(Q_CODE)}`, { headers: hdr() });
+    const d = await r.json();
+    if (!r.ok) { setMsg(d.message || d.error || ("HTTP " + r.status), true); return; }
+    F("dealerCode").value = d.dealerCode || "";
+    F("locCode").value = d.deliveryLocationCode || "";
+    F("locName").value = d.deliveryLocationName || "";
+    F("flagActive").value = d.flagActive || "1";
+  }
+}
+
+F("btnApply").addEventListener("click", async () => {
+  await getToken();
+  if (IS_UPDATE) {
+    const r = await fetch(`/api/mst/delivery-locations/${encodeURIComponent(Q_DEALER)}/${encodeURIComponent(Q_CODE)}`, {
+      method: "PUT",
+      headers: hdr({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        deliveryLocationName: F("locName").value.trim(),
+        flagActive: F("flagActive").value,
+        ftColsUpd: "Mst_DeliveryLocation.DeliveryLocationName,Mst_DeliveryLocation.FlagActive"
+      })
+    });
+    const d = await r.json();
+    if (!r.ok) { setMsg(d.message || d.error || ("HTTP " + r.status), true); return; }
+    setMsg(d.message || "Cập nhật địa điểm giao hàng thành công.", false);
+  } else {
+    const r = await fetch("/api/mst/delivery-locations/add", {
+      method: "POST",
+      headers: hdr({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        dealerCode: F("dealerCode").value,
+        deliveryLocationCode: F("locCode").value.trim(),
+        deliveryLocationName: F("locName").value.trim()
+      })
+    });
+    const d = await r.json();
+    if (!r.ok) { setMsg(d.message || d.error || ("HTTP " + r.status), true); return; }
+    setMsg(d.message || "Tạo mới địa điểm giao hàng thành công.", false);
+  }
+});
+
+F("btnDelete").addEventListener("click", async () => {
+  if (!IS_UPDATE || !confirm("Xóa địa điểm giao hàng này?")) return;
+  await getToken();
+  const r = await fetch(`/api/mst/delivery-locations/${encodeURIComponent(Q_DEALER)}/${encodeURIComponent(Q_CODE)}`, { method: "DELETE", headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg(d.message || d.error || ("HTTP " + r.status), true); return; }
+  location.href = "/mst_deliverylocation_mng.html";
+});
+
+F("btnBack").addEventListener("click", () => { location.href = "/mst_deliverylocation_mng.html"; });
+init();
+</script>
+</body>
+</html>

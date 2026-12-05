@@ -4010,6 +4010,7 @@ public sealed class TrainingCourse
     public string? Description { get; set; }
     public string FlagActive { get; set; } = "1";
     public DateTime UpdatedAt { get; set; }
+    public string? LogLUBy { get; set; }
 }
 
 /// <summary>Bản ghi tham gia đào tạo (Mst_TrainingDtl) — port 1:1 FrmMst_TrainingDtlCreate/Mng/Update. Thuộc khóa: NVBH (mã Hyundai) + ngày tổ chức + kết quả đầu vào/ra. Guard trùng NVBH+ngày trong 1 khóa.</summary>

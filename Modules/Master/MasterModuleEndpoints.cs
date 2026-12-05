@@ -64,7 +64,8 @@ public static class MasterModuleEndpoints
                 "ALTER TABLE public.\"TrainingParticipants\" ADD COLUMN IF NOT EXISTS \"Place\" text NULL",
                 "ALTER TABLE public.\"TrainingParticipants\" ADD COLUMN IF NOT EXISTS \"FlagActive\" text NOT NULL DEFAULT '1'",
                 "ALTER TABLE public.\"TrainingParticipants\" ADD COLUMN IF NOT EXISTS \"UpdatedAt\" timestamp NULL",
-                "ALTER TABLE public.\"TrainingParticipants\" ADD COLUMN IF NOT EXISTS \"UpdatedBy\" text NULL"
+                "ALTER TABLE public.\"TrainingParticipants\" ADD COLUMN IF NOT EXISTS \"UpdatedBy\" text NULL",
+                "ALTER TABLE public.\"TrainingCourses\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL"
             };
             foreach (var sql in pgSqls)
             {
@@ -102,6 +103,7 @@ public static class MasterModuleEndpoints
             await EnsureSqliteColumnAsync(db, "TrainingParticipants", "FlagActive", "TEXT NOT NULL DEFAULT '1'");
             await EnsureSqliteColumnAsync(db, "TrainingParticipants", "UpdatedAt", "TEXT NULL");
             await EnsureSqliteColumnAsync(db, "TrainingParticipants", "UpdatedBy", "TEXT NULL");
+            await EnsureSqliteColumnAsync(db, "TrainingCourses", "LogLUBy", "TEXT NULL");
         }
 
         // Seed tối thiểu cho các bảng đọc/tra cứu nếu chưa có dữ liệu mặc định của org mặc định
@@ -543,11 +545,32 @@ public static class MasterModuleEndpoints
                 .OrderBy(x => x.DepartmentCode).ThenBy(x => x.SMType)
                 .Select(x => new { x.SMType, x.SMTypeName, x.DepartmentCode })
                 .ToListAsync();
-            var certificates = await db.Masters
+            var matrixCerts = await db.SalesManTypeCertificates
+                .Where(x => x.OrgId == t.OrgId)
+                .OrderBy(x => x.DepartmentCode).ThenBy(x => x.SMType).ThenBy(x => x.CertificateCode)
+                .ToListAsync();
+            var masterCertMap = (await db.Masters
                 .Where(x => x.OrgId == t.OrgId && x.Category == "Certificate" && x.Status == "1")
                 .OrderBy(x => x.Code)
-                .Select(x => new { certificateCode = x.Code, certificateName = x.Name, smType = x.ParentCode })
-                .ToListAsync();
+                .ToListAsync())
+                .GroupBy(x => x.Code)
+                .ToDictionary(g => g.Key, g => g.First().Name);
+
+            var certificates = matrixCerts.Count > 0
+                ? matrixCerts.Select(x => (object)new
+                {
+                    departmentCode = x.DepartmentCode,
+                    smType = x.SMType,
+                    certificateCode = x.CertificateCode,
+                    certificateName = masterCertMap.TryGetValue(x.CertificateCode, out var cn) ? cn : x.CertificateCode
+                }).ToList()
+                : masterCertMap.Select(kv => (object)new
+                {
+                    departmentCode = (string?)null,
+                    smType = (string?)null,
+                    certificateCode = kv.Key,
+                    certificateName = kv.Value
+                }).ToList();
             return Results.Ok(new { dealers, departments, smTypes, certificates });
         }).RequireAuthorization();
 
@@ -720,6 +743,10 @@ public static class MasterModuleEndpoints
             var dept = (dto.DepartmentCode ?? sm?.DepartmentCode ?? "").Trim();
             if (dept.Length == 0)
                 return Results.BadRequest(new { error = "ErrHTC.MSG_WARNING_EMPTY_VALUE", message = "Chưa chọn Mã phòng ban!" });
+            var deptOk = await db.Departments.AnyAsync(x => x.OrgId == t.OrgId && x.DepartmentCode == dept && x.FlagActive == "1");
+            if (!deptOk)
+                return Results.BadRequest(new { error = "ErrHTC.Mst_Department_CheckDB_NotExistOrInactive", message = $"Phòng ban '{dept}' không tồn tại hoặc ngừng hoạt động." });
+
             var smType = (dto.SMType ?? sm?.SalesType ?? "").Trim();
             if (smType.Length == 0)
                 return Results.BadRequest(new { error = "ErrHTC.MSG_WARNING_EMPTY_VALUE", message = "Chưa chọn Mã loại nhân viên!" });
@@ -727,11 +754,34 @@ public static class MasterModuleEndpoints
             if (certCode.Length == 0)
                 return Results.BadRequest(new { error = "ErrHTC.MSG_WARNING_EMPTY_VALUE", message = "Chưa chọn Chứng chỉ!" });
 
+            var matrixOk = await db.SalesManTypeCertificates.AnyAsync(x =>
+                x.OrgId == t.OrgId && x.DepartmentCode == dept && x.SMType == smType && x.CertificateCode == certCode);
+            if (!matrixOk)
+                return Results.BadRequest(new { error = "ErrHTC.Mst_SalesManTypeCertificate_CheckDB_NotExist", message = $"Chứng chỉ '{certCode}' không thuộc ma trận ({dept}/{smType})." });
+
+            var dealerCode = (dto.DealerCode ?? dl?.DealerCode ?? sm?.DealerCode ?? "").Trim();
+            if (dealerCode.Length > 0)
+            {
+                var dealerOk = await db.Dealers.AnyAsync(x => x.OrgId == t.OrgId && x.DealerCode == dealerCode && (x.FlagActive == "1" || x.Status == "1"));
+                if (!dealerOk)
+                    return Results.BadRequest(new { error = "ErrHTC.Mst_Dealer_CheckDB_NotExistOrInactive", message = $"Đại lý '{dealerCode}' không tồn tại hoặc ngừng hoạt động." });
+            }
+
             var effStart = dto.EffStartCertificate;
             if (!effStart.HasValue)
                 return Results.BadRequest(new { error = "ErrHTC.Mst_SalesManCertificate_CreateMulti_InvalidEffStartCertificate", message = "Chưa nhập Ngày cấp chứng chỉ!" });
             if (dto.EffEndCertificate.HasValue && effStart.Value >= dto.EffEndCertificate.Value)
                 return Results.BadRequest(new { error = "ErrHTC.Mst_SalesManCertificate_CreateMulti_InvalidStartAfterEnd", message = "Ngày cấp chứng chỉ > Ngày kết thúc chứng chỉ!" });
+
+            var sDate = effStart.Value.Date;
+            var eDate = dto.EffEndCertificate?.Date;
+            var existingForCheck = await db.SalesManCertificates
+                .Where(x => x.OrgId == t.OrgId && x.FlagActive == "1" && x.SMHyundaiCode == smHyundai
+                    && x.DepartmentCode == dept && x.SMType == smType && x.CertificateCode == certCode)
+                .Select(x => new { x.EffStartDate, x.EffEndDate })
+                .ToListAsync();
+            if (existingForCheck.Any(x => x.EffStartDate?.Date == sDate && x.EffEndDate?.Date == eDate))
+                return Results.BadRequest(new { error = "ErrHTC.Mst_SalesManCertificate_CreateMulti_DuplicateSalesManCertificate", message = $"Chứng chỉ '{certCode}' của nhân viên '{smHyundai}' bị trùng khoảng hiệu lực!" });
 
             var actor = ActorOf(user);
             var now = DateTime.Now;
@@ -750,7 +800,7 @@ public static class MasterModuleEndpoints
                 CertificateName = certName,
                 SMType = smType,
                 DepartmentCode = dept,
-                DealerCode = dto.DealerCode ?? dl?.DealerCode ?? sm?.DealerCode,
+                DealerCode = dealerCode.Length > 0 ? dealerCode : null,
                 EffStartDate = effStart,
                 EffEndDate = dto.EffEndCertificate,
                 Remark = dto.Remark,
@@ -762,6 +812,7 @@ public static class MasterModuleEndpoints
             };
             db.SalesManCertificates.Add(row);
             await db.SaveChangesAsync();
+            await SyncSalesManCertificateCodeAsync(db, t.OrgId, new[] { smHyundai });
             return Results.Ok(new
             {
                 row.Id,
@@ -853,12 +904,31 @@ public static class MasterModuleEndpoints
                         return Results.BadRequest(new { error = "ErrHTC.Mst_Department_CheckDB_NotExistOrInactive", message = $"Dòng {i + 1}: Phòng ban '{dept}' không tồn tại hoặc ngừng hoạt động.", row = i, departmentCode = dept });
                 }
 
+                if (dealerCode.Length > 0)
+                {
+                    var dealerOk = await db.Dealers.AnyAsync(x => x.OrgId == t.OrgId && x.DealerCode == dealerCode && (x.FlagActive == "1" || x.Status == "1"));
+                    if (!dealerOk)
+                        return Results.BadRequest(new { error = "ErrHTC.Mst_Dealer_CheckDB_NotExistOrInactive", message = $"Dòng {i + 1}: Đại lý '{dealerCode}' không tồn tại hoặc ngừng hoạt động.", row = i, dealerCode });
+                }
+
                 if (dept.Length > 0 && smType.Length > 0)
                 {
                     var matrixExists = await db.SalesManTypeCertificates.AnyAsync(x => x.OrgId == t.OrgId && x.DepartmentCode == dept && x.SMType == smType && x.CertificateCode == certCode);
                     if (!matrixExists)
                         return Results.BadRequest(new { error = "ErrHTC.Mst_SalesManTypeCertificate_CheckDB_NotExist", message = $"Dòng {i + 1}: Chứng chỉ '{certCode}' không thuộc ma trận ({dept}/{smType}).", row = i });
                 }
+
+                var sDate = effStart.Value.Date;
+                var eDate = effEnd?.Date;
+                var dupBatch = plan.Any(p => p.SMHyundaiCode == smHyundai && (p.DepartmentCode ?? "") == dept && (p.SMType ?? "") == smType
+                    && p.CertificateCode == certCode && p.EffStartDate?.Date == sDate && p.EffEndDate?.Date == eDate);
+                var existing = await db.SalesManCertificates
+                    .Where(x => x.OrgId == t.OrgId && x.FlagActive == "1" && x.SMHyundaiCode == smHyundai
+                        && (x.DepartmentCode ?? "") == dept && (x.SMType ?? "") == smType && x.CertificateCode == certCode)
+                    .Select(x => new { x.EffStartDate, x.EffEndDate })
+                    .ToListAsync();
+                if (dupBatch || existing.Any(x => x.EffStartDate?.Date == sDate && x.EffEndDate?.Date == eDate))
+                    return Results.BadRequest(new { error = "ErrHTC.Mst_SalesManCertificate_CreateMulti_DuplicateSalesManCertificate", message = $"Dòng {i + 1}: Chứng chỉ '{certCode}' của '{smHyundai}' bị trùng.", row = i });
 
                 var certName = r.CertificateName ?? await db.Masters
                     .Where(x => x.OrgId == t.OrgId && x.Category == "Certificate" && x.Code == certCode)
@@ -888,6 +958,7 @@ public static class MasterModuleEndpoints
 
             db.SalesManCertificates.AddRange(plan);
             await db.SaveChangesAsync();
+            await SyncSalesManCertificateCodeAsync(db, t.OrgId, plan.Select(p => p.SMHyundaiCode).Distinct());
             return Results.Ok(new { created = plan.Count, smCerNos = plan.Select(p => p.SMCerNo), message = "Thao tác thành công." });
         }).RequireAuthorization();
 
@@ -970,7 +1041,7 @@ public static class MasterModuleEndpoints
             if (!string.IsNullOrWhiteSpace(smHyundaiCode))
             {
                 var sh = smHyundaiCode.Trim();
-                q = q.Where(x => x.SMHyundaiCode != null && x.SMHyundaiCode.Contains(sh));
+                q = q.Where(x => x.SMHyundaiCode == sh);
             }
             if (!string.IsNullOrWhiteSpace(smName))
             {
@@ -1224,6 +1295,8 @@ public static class MasterModuleEndpoints
                 var sm = dl is null ? await db.SalesMen.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && (x.SMHyundaiCode == smHyundai || x.SalesManCode == smHyundai)) : null;
                 if (dl is null && sm is null)
                     return Results.BadRequest(new { error = "ErrHTC.Mst_SalesMan_CheckDB_NotExistOrInactive", message = $"Dòng {i + 1}: Mã nhân sự '{smHyundai}' không tồn tại", row = i });
+                if ((dl is not null && dl.SMStatus == "NGHIVIEC") || (dl is null && sm is not null && sm.Status != "1"))
+                    return Results.BadRequest(new { error = "ErrHTC.Mst_SalesMan_CheckDB_NotExistOrInactive", message = $"Dòng {i + 1}: Nhân viên '{smHyundai}' đã ngừng hoạt động.", row = i });
 
                 var orgDate = ParseFlexibleDate(r.OrganizeDate);
                 if (!orgDate.HasValue)
@@ -1347,7 +1420,8 @@ public static class MasterModuleEndpoints
                 x.TrainerName,
                 x.Description,
                 x.FlagActive,
-                x.UpdatedAt
+                x.UpdatedAt,
+                x.LogLUBy
             }).ToList();
 
             return Results.Ok(new { count = items.Count, notFound = items.Count == 0, items });
@@ -1370,11 +1444,12 @@ public static class MasterModuleEndpoints
                 x.TrainerName,
                 x.Description,
                 x.FlagActive,
-                x.UpdatedAt
+                x.UpdatedAt,
+                x.LogLUBy
             });
         }).RequireAuthorization();
 
-        app.MapPost("/api/mst/trainings", async (MstTrainingSaveDto dto, AppDbContext db, ITenantContext t) =>
+        app.MapPost("/api/mst/trainings", async (MstTrainingSaveDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
             var userCode = (dto.TrainingUserCode ?? "").Trim();
             if (userCode.Length == 0)
@@ -1418,7 +1493,8 @@ public static class MasterModuleEndpoints
                 TrainerName = trainerName,
                 Description = dto.Description?.Trim(),
                 FlagActive = "1",
-                UpdatedAt = DateTime.Now
+                UpdatedAt = DateTime.Now,
+                LogLUBy = ActorOf(user)
             };
             db.TrainingCourses.Add(row);
             await db.SaveChangesAsync();
@@ -1434,11 +1510,12 @@ public static class MasterModuleEndpoints
                 row.TrainerName,
                 row.Description,
                 row.FlagActive,
+                row.LogLUBy,
                 message = "Lưu khóa đào tạo thành công!"
             });
         }).RequireAuthorization();
 
-        app.MapPost("/api/mst/trainings/{id:long}/update", async (long id, MstTrainingSaveDto dto, AppDbContext db, ITenantContext t) =>
+        app.MapPost("/api/mst/trainings/{id:long}/update", async (long id, MstTrainingSaveDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
             var row = await db.TrainingCourses.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
             if (row is null || row.FlagActive != "1")
@@ -1486,6 +1563,7 @@ public static class MasterModuleEndpoints
             row.TrainerName = trainerName;
             if (dto.Description is not null) row.Description = dto.Description.Trim();
             row.UpdatedAt = DateTime.Now;
+            row.LogLUBy = ActorOf(user);
             await db.SaveChangesAsync();
 
             return Results.Ok(new
@@ -1499,15 +1577,17 @@ public static class MasterModuleEndpoints
                 row.TrainerName,
                 row.Description,
                 row.FlagActive,
+                row.LogLUBy,
                 message = "Lưu khóa đào tạo thành công!"
             });
         }).RequireAuthorization();
 
-        app.MapPost("/api/mst/trainings/create-multi", async (MstTrainingImportDto dto, AppDbContext db, ITenantContext t) =>
+        app.MapPost("/api/mst/trainings/create-multi", async (MstTrainingImportDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
             if (dto.Rows is null || dto.Rows.Count == 0)
                 return Results.BadRequest(new { error = "ErrHTC.Mst_Training_CreateMulti_TableBlank", message = "Không có dữ liệu import." });
 
+            var actor = ActorOf(user);
             var now = DateTime.Now;
             var plan = new List<TrainingCourse>();
 
@@ -1553,7 +1633,8 @@ public static class MasterModuleEndpoints
                     TrainerName = trainerName,
                     Description = r.Description?.Trim(),
                     FlagActive = "1",
-                    UpdatedAt = now
+                    UpdatedAt = now,
+                    LogLUBy = actor
                 });
             }
 
@@ -1572,6 +1653,36 @@ public static class MasterModuleEndpoints
             await db.SaveChangesAsync();
             return Results.Ok(new { deleted = row.TrainingUserCode, trainingCode = id, message = "Xóa khóa đào tạo thành công!" });
         }).RequireAuthorization();
+
+        app.MapMasterModuleWave2Endpoints();
+    }
+
+    private static async Task SyncSalesManCertificateCodeAsync(AppDbContext db, Guid orgId, IEnumerable<string> smHyundaiCodes)
+    {
+        var codes = smHyundaiCodes.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
+        if (codes.Count == 0) return;
+
+        var latestBySm = (await db.SalesManCertificates
+            .Where(x => x.OrgId == orgId && x.FlagActive == "1" && codes.Contains(x.SMHyundaiCode))
+            .OrderByDescending(x => x.EffStartDate).ThenByDescending(x => x.Id)
+            .Select(x => new { x.SMHyundaiCode, x.CertificateCode })
+            .ToListAsync())
+            .GroupBy(x => x.SMHyundaiCode)
+            .ToDictionary(g => g.Key, g => g.First().CertificateCode);
+
+        var sms = await db.SalesMen
+            .Where(x => x.OrgId == orgId && ((x.SMHyundaiCode != null && codes.Contains(x.SMHyundaiCode)) || codes.Contains(x.SalesManCode)))
+            .ToListAsync();
+        foreach (var sm in sms)
+        {
+            var key = sm.SMHyundaiCode ?? sm.SalesManCode;
+            if (latestBySm.TryGetValue(key, out var cc) || latestBySm.TryGetValue(sm.SalesManCode, out cc))
+            {
+                sm.CertificateCode = cc;
+                sm.LastestUpdDateTime = DateTime.Now;
+            }
+        }
+        if (sms.Count > 0) await db.SaveChangesAsync();
     }
 }
 
