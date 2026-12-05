@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo Hợp đồng đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}
+  legend{font-weight:700;font-size:13px;padding:0 6px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  .grid input{width:100%}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+  @media print{ .no-print{display:none} }
+</style></head>
+<body>
+<h1>Báo cáo Hợp đồng đại lý <span class="muted">(port 1:1 FrmContractrReportForDealer.cs — CT_DealerContract / DMS40_CT_DealerContract)</span></h1>
+<div class="bar no-print" style="margin:12px 0">
+  <div><label>Chọn hợp đồng</label><select id="selCtr" style="min-width:220px"><option value="">-- Chọn --</option></select></div>
+  <div><label>Hoặc nhập Số HĐ</label><input id="txtContractSearch" placeholder="VD: DLC40..." style="width:180px"></div>
+  <button id="btnLoad" class="primary" type="button">Xem hợp đồng</button>
+  <button id="btnExport" type="button">In</button>
+  <span id="msg"></span>
+</div>
+
+<fieldset>
+  <legend>Thông tin hợp đồng</legend>
+  <div class="grid">
+    <div><label>Mẫu hợp đồng</label><input id="cbContractType" readonly></div>
+    <div><label>Số hợp đồng</label><input id="txtContractNo" readonly></div>
+    <div><label>Ngày hợp đồng</label><input id="txtContractDate" readonly></div>
+    <div><label>Hợp đồng khung</label><input id="txtContractFrameNo"></div>
+    <div><label>Ngày hợp đồng khung</label><input id="deContractFrameDate" type="date"></div>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Thông tin đại lý</legend>
+  <div class="grid">
+    <div><label>Đại lý</label><input id="txtDealerCode" readonly></div>
+    <div><label>Công ty</label><input id="txtCompany"></div>
+    <div><label>Mã số thuế</label><input id="txtTaxCode"></div>
+    <div><label>Số điện thoại</label><input id="txtPhoneNo"></div>
+    <div><label>Fax</label><input id="txtFax"></div>
+    <div style="grid-column:span 3"><label>Ngân hàng</label><input id="txtBankInfo"></div>
+    <div><label>Đại diện</label><input id="txtPIC"></div>
+    <div><label>Chức vụ</label><input id="txtTitle"></div>
+    <div><label>Số đơn hàng</label><input id="txtSOCode"></div>
+    <div><label>Ngày xác nhận</label><input id="txtSOApprovedDate"></div>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Thông tin xe</legend>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Mã</th><th>Mô tả</th><th>Mã màu</th><th>Màu</th><th class="num">Số chỗ</th><th>Độ mới</th><th>Năm SX</th><th>Xuất xứ</th><th class="num">Số lượng</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
+      <tbody id="carRows"><tr><td colspan="12" class="muted">Chưa chọn hợp đồng.</td></tr></tbody>
+    </table>
+  </div>
+  <div class="bar" style="margin-top:10px;justify-content:flex-end">
+    <div><label>Tổng cộng</label><input id="txtTotalMoney" readonly style="font-weight:700;text-align:right;width:180px"></div>
+  </div>
+</fieldset>
+
+<fieldset style="max-width:520px">
+  <legend>Thanh toán</legend>
+  <table>
+    <thead><tr><th>Đợt</th><th class="num">Thanh toán</th><th class="num">Thời hạn (ngày)</th><th>Ghi chú</th></tr></thead>
+    <tbody id="payRows"><tr><td colspan="4" class="muted">—</td></tr></tbody>
+  </table>
+</fieldset>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\'/g,"&#39;");
+const N = v => (+v || 0).toLocaleString("vi-VN");
+const d10 = d => d ? String(d).slice(0, 10) : "";
+
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+function headers() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadList() {
+  await getToken();
+  const r = await fetch("/api/sales/contract-report-for-dealer/list", { headers: headers() });
+  const d = await r.json();
+  const sel = F("selCtr");
+  (d.items || []).forEach(c => {
+    const o = document.createElement("option");
+    o.value = c.contractNo;
+    o.textContent = `${c.contractNo} (${c.dealerCode} · ${c.source})`;
+    sel.appendChild(o);
+  });
+}
+
+async function loadContract() {
+  await getToken();
+  const no = (F("txtContractSearch").value.trim() || F("selCtr").value).trim();
+  if (!no) { say("Hãy chọn hoặc nhập Số hợp đồng.", false); return; }
+  const r = await fetch("/api/sales/contract-report-for-dealer?contractNo=" + encodeURIComponent(no), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+
+  const ci = d.contractInfo || {};
+  F("cbContractType").value = ci.contractType || "";
+  F("txtContractNo").value = ci.contractNo || "";
+  F("txtContractDate").value = d10(ci.contractDate);
+  F("txtContractFrameNo").value = ci.contractFrameNo || "";
+  F("deContractFrameDate").value = d10(ci.contractFrameDate);
+
+  const di = d.dealerInfo || {};
+  F("txtDealerCode").value = di.dealerCode || "";
+  F("txtCompany").value = di.company || "";
+  F("txtTaxCode").value = di.taxCode || "";
+  F("txtPhoneNo").value = di.phoneNo || "";
+  F("txtFax").value = di.fax || "";
+  F("txtBankInfo").value = di.bankInfo || "";
+  F("txtPIC").value = di.pic || "";
+  F("txtTitle").value = di.title || "";
+  F("txtSOCode").value = di.soCode || "";
+  F("txtSOApprovedDate").value = d10(di.soApprovedDate);
+
+  F("carRows").innerHTML = (d.carInfo || []).map(x => `<tr>
+    <td>${x.stt}</td><td>${esc(x.specCode)}</td><td>${esc(x.specDesc)}</td>
+    <td>${esc(x.colorCode)}</td><td>${esc(x.colorDesc)}</td><td class="num">${x.seatNum ?? ""}</td>
+    <td>${esc(x.newRate)}</td><td>${esc(x.productionYear)}</td><td>${esc(x.source)}</td>
+    <td class="num">${N(x.quantity)}</td><td class="num">${N(x.price)}</td><td class="num"><b>${N(x.money)}</b></td>
+  </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có xe trong hợp đồng.</td></tr>';
+  F("txtTotalMoney").value = N(d.totalMoney);
+
+  F("payRows").innerHTML = (d.paymentInfo || []).map(p => `<tr>
+    <td>${p.dot}</td><td class="num">${N(p.amount)}</td><td class="num">${p.days}</td><td>${esc(p.note)}</td>
+  </tr>`).join("") || '<tr><td colspan="4" class="muted">—</td></tr>';
+  say("Đã tải hợp đồng " + (ci.contractNo || no), true);
+}
+
+F("selCtr").addEventListener("change", () => { if (F("selCtr").value) { F("txtContractSearch").value = F("selCtr").value; loadContract(); } });
+F("btnLoad").addEventListener("click", loadContract);
+F("btnExport").addEventListener("click", () => window.print());
+loadList();
+</script>
+</body></html>

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý Đề nghị giấy tờ xe TCG</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Quản lý Đề nghị giấy tờ xe TCG <span class="muted">(port 1:1 FrmMngDocReqTCG.cs — Car_DocReqTCGList / Car_DocReqTCGDtl)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số ĐNGT TCG</label><input id="fCode" style="width:150px"></div>
+    <div><label>TT Header</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P - Chờ duyệt</option><option value="A2">A2 - Đã duyệt</option></select></div>
+    <div><label>TT Chi tiết</label><select id="fDtlStatus"><option value="">Tất cả</option><option value="P">P</option><option value="A2">A2</option></select></div>
+    <div><label>VIN</label><input id="fVin" style="width:150px"></div>
+    <div><label>CarId</label><input id="fCarId" style="width:120px"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fWH" type="checkbox"> Data WH</label>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách ĐNGT TCG (<span id="cnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>Số ĐNGT TCG</th><th>Đại lý</th><th>TT</th><th>Số xe</th><th>Người tạo</th><th>Ngày tạo</th><th>Duyệt 2</th><th>Chi tiết</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="9" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <div class="bar" style="justify-content:space-between">
+    <b>Chi tiết VIN TCG: <span id="dtlCode">—</span> (<span id="dtlCnt">0</span> xe)</b>
+    <button id="btnApprove2" class="primary" type="button">Duyệt TCG (P → A2)</button>
+  </div>
+  <table style="margin-top:8px">
+    <thead><tr><th><input id="chkAll" type="checkbox"></th><th>STT</th><th>CarId</th><th>VIN</th><th>Model</th><th>SO</th><th>TT Dòng</th><th>% TT</th><th>% Cọc</th><th>% BL</th><th>Ngân hàng</th></tr></thead>
+    <tbody id="dtlRows"><tr><td colspan="11" class="muted">Chọn một đề nghị TCG để xem chi tiết.</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = elId => document.getElementById(elId);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const d10 = d => d ? String(d).slice(0,10) : "—";
+let CURRENT_ITEMS = [];
+let ALL_DETAILS = [];
+let CURRENT_CODE = "";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const st = localStorage.getItem("minihtc_token");
+  if (st && st.split(".").length === 3) { TOKEN = st; return TOKEN; }
+  for (const u of ["http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin", "http://localhost:8140/token?sub=admin&name=Admin&role=admin"]) {
+    try {
+      const r = await fetch(u);
+      if (r.ok) {
+        const raw = (await r.text()).trim();
+        let tok = raw;
+        if (raw.startsWith("{")) { const j = JSON.parse(raw); tok = j.access_token || j.token || ""; }
+        if (tok && tok.split(".").length === 3) { TOKEN = tok; localStorage.setItem("minihtc_token", tok); return TOKEN; }
+      }
+    } catch {}
+  }
+  throw new Error("Không lấy được SSO token (8140)");
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadData() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fCode").value.trim()) p.set("drListCode", F("fCode").value.trim());
+  if (F("fStatus").value) p.set("drListStatus", F("fStatus").value);
+  if (F("fDtlStatus").value) p.set("drDtlStatus", F("fDtlStatus").value);
+  if (F("fVin").value.trim()) p.set("vin", F("fVin").value.trim());
+  if (F("fCarId").value.trim()) p.set("carId", F("fCarId").value.trim());
+  if (F("fWH").checked) p.set("checkWH", "true");
+  const r = await fetch("/api/sales/doc-req-tcg-manage?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  CURRENT_ITEMS = d.items || [];
+  ALL_DETAILS = d.details || [];
+  F("cnt").textContent = String(CURRENT_ITEMS.length);
+  F("rows").innerHTML = CURRENT_ITEMS.map(x => `<tr>
+    <td>${Number(x.index)}</td>
+    <td><b>${esc(x.drListCode)}</b></td>
+    <td>${esc(x.dealerCode)}</td>
+    <td><span class="pill">${esc(x.drListStatus)}</span></td>
+    <td>${Number(x.carCount || 0)}</td>
+    <td>${esc(x.createdBy || "")}</td>
+    <td>${esc(d10(x.createdDate))}</td>
+    <td>${esc(x.approvedBy2 || "—")}</td>
+    <td><button class="sm act-view" data-code="${esc(x.drListCode)}" type="button">Chi tiết</button></td>
+  </tr>`).join("") || '<tr><td colspan="9" class="muted">Không có ĐNGT TCG.</td></tr>';
+  if (CURRENT_ITEMS.length > 0) showDetail(CURRENT_ITEMS[0].drListCode);
+  say(`Tải ${CURRENT_ITEMS.length} ĐNGT TCG.`, true);
+}
+
+function showDetail(code) {
+  CURRENT_CODE = code;
+  F("dtlCode").textContent = code;
+  const list = ALL_DETAILS.filter(d => d.drListCode === code);
+  F("dtlCnt").textContent = String(list.length);
+  F("dtlRows").innerHTML = list.map((x, idx) => `<tr>
+    <td><input class="d-chk" type="checkbox" data-vin="${esc(x.vin)}"></td>
+    <td>${idx + 1}</td><td>${esc(x.carId)}</td><td><b>${esc(x.vin)}</b></td>
+    <td>${esc(x.modelCode)}</td><td>${esc(x.soCode)}</td>
+    <td><span class="pill">${esc(x.drDtlStatus)}</span></td>
+    <td>${Number(x.paymentPercent || 0)}%</td><td>${Number(x.paymentDepositPercent || 0)}%</td>
+    <td>${Number(x.grtPercent || 0)}%</td><td>${esc(x.bankCode)}</td>
+  </tr>`).join("") || '<tr><td colspan="11" class="muted">Không có VIN.</td></tr>';
+}
+
+async function approveLines() {
+  if (!CURRENT_CODE) return;
+  const vins = [...document.querySelectorAll(".d-chk:checked")].map(c => c.dataset.vin);
+  if (vins.length === 0) { say("Chọn ít nhất 1 VIN cần duyệt.", false); return; }
+  await getToken();
+  const r = await fetch("/api/sales/doc-req-tcg-manage/" + encodeURIComponent(CURRENT_CODE) + "/approve2-lines", {
+    method: "POST",
+    headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ vins })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error), false); return; }
+  say(`Đã duyệt ${d.approved} VIN TCG → ${d.drListStatus}.`, true);
+  loadData();
+}
+
+function exportCsv() {
+  if (!ALL_DETAILS.length) { say("Chưa có dữ liệu.", false); return; }
+  const cols = ["drListCode","dealerCode","carId","vin","modelCode","soCode","drDtlStatus","paymentPercent","paymentDepositPercent","grtPercent","bankCode"];
+  const lines = [cols.join(",")].concat(ALL_DETAILS.map(r => cols.map(k => `"${String(r[k] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "DocReq_TCG.csv";
+  a.click();
+}
+
+F("chkAll").addEventListener("change", e => { document.querySelectorAll(".d-chk").forEach(c => { c.checked = e.target.checked; }); });
+F("rows").addEventListener("click", e => { const v = e.target.closest(".act-view"); if (v) showDetail(v.dataset.code); });
+F("btnSearch").addEventListener("click", loadData);
+F("btnApprove2").addEventListener("click", approveLines);
+F("btnExport").addEventListener("click", exportCsv);
+loadData();
+</script>
+</body></html>

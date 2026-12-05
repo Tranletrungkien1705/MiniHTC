@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tra cứu Đơn đặt hàng SO</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--warn:#d97706}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase} .num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)} .p-P{color:var(--warn)} .p-A1,.p-A2{color:var(--ok)} .p-C,.p-R{color:var(--err)}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Tra cứu Đơn đặt hàng SO <span class="muted">(port 1:1 FrmSearchSO.cs — Ord_SalesOrder)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số SO</label><input id="fSo" style="width:140px"></div>
+    <div><label>Đại lý</label><input id="fDealer" style="width:110px"></div>
+    <div><label>Trạng thái</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P - Chờ duyệt</option><option value="A1">A1</option><option value="A2">A2</option><option value="C">C - Đã hủy</option><option value="R">R - Từ chối</option></select></div>
+    <div><label>Tạo từ</label><input id="fCFrom" type="date"></div>
+    <div><label>Tạo đến</label><input id="fCTo" type="date"></div>
+    <div><label>Duyệt từ</label><input id="fAFrom" type="date"></div>
+    <div><label>Duyệt đến</label><input id="fATo" type="date"></div>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnSelect" type="button">Chọn SO đã tích</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách Đơn đặt hàng (<span id="cnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>Chọn</th><th>STT</th><th>Số SO</th><th>Đại lý</th><th>Loại đơn</th><th>TT</th><th>Ngày tạo</th><th>Ngày duyệt</th><th>Hạn nghĩa vụ cọc</th><th>Hạn bảo lãnh</th><th>Hạn giao xe</th><th class="num">SL đặt</th><th class="num">SL duyệt</th><th>Chi tiết</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="14" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <b>Chi tiết dòng SO (<span id="cntDtl">0</span>) <span id="selSo" class="muted"></span></b>
+  <table style="margin-top:8px">
+    <thead><tr><th>Số SO</th><th>Model</th><th>Spec</th><th>Màu</th><th>Năm SX</th><th class="num">SL đặt</th><th class="num">SL duyệt</th><th class="num">Đơn giá</th><th>Ngày duyệt</th><th>Ghi chú</th></tr></thead>
+    <tbody id="dtlRows"><tr><td colspan="10" class="muted">Chưa có chi tiết.</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");
+const d10 = d => d ? String(d).slice(0,10) : "—";
+const nf = v => v == null ? "—" : Number(v).toLocaleString("vi-VN");
+let DETAILS = [];
+
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+function renderDetails(code) {
+  F("selSo").textContent = code ? ("— " + code) : "";
+  const list = code ? DETAILS.filter(x => x.soCode === code) : DETAILS;
+  F("cntDtl").textContent = String(list.length);
+  F("dtlRows").innerHTML = list.map(x => `<tr>
+    <td>${esc(x.soCode)}</td><td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.colorCode)}</td><td>${esc(x.yearProduction || "")}</td>
+    <td class="num">${x.requestedQuantity}</td><td class="num">${x.approvedQuantity ?? ""}</td><td class="num">${nf(x.unitPriceInit ?? x.unitPrice)}</td>
+    <td>${d10(x.approvedDate)}</td><td>${esc(x.remark || "")}</td>
+  </tr>`).join("") || '<tr><td colspan="10" class="muted">Không có chi tiết.</td></tr>';
+}
+
+async function loadData() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fSo").value.trim()) p.set("soCode", F("fSo").value.trim());
+  if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
+  if (F("fStatus").value) p.set("status", F("fStatus").value);
+  if (F("fCFrom").value) p.set("createdFrom", F("fCFrom").value);
+  if (F("fCTo").value) p.set("createdTo", F("fCTo").value);
+  if (F("fAFrom").value) p.set("approvedFrom", F("fAFrom").value);
+  if (F("fATo").value) p.set("approvedTo", F("fATo").value);
+  const r = await fetch("/api/sales/search-so?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  const items = d.items || [];
+  DETAILS = d.details || [];
+  F("cnt").textContent = String(items.length);
+  F("rows").innerHTML = items.map(x => `<tr>
+    <td><input type="checkbox" class="so-chk" data-code="${esc(x.soCode)}"></td>
+    <td>${x.index}</td><td><b>${esc(x.soCode)}</b></td><td>${esc(x.dealerCode)} ${esc(x.dealerName ? "— " + x.dealerName : "")}</td>
+    <td>${esc(x.orderType)}</td><td><span class="pill p-${esc(x.status)}">${esc(x.status)}</span></td>
+    <td>${d10(x.createdDate)}</td><td>${d10(x.approvedDate)}</td><td>${d10(x.depositDutyEndDate)}</td><td>${d10(x.grtEndDate)}</td><td>${d10(x.carDueDate)}</td>
+    <td class="num">${x.requestedQty}</td><td class="num">${x.approvedQty}</td>
+    <td><button class="sm act-view" data-code="${esc(x.soCode)}" type="button">Xem</button></td>
+  </tr>`).join("") || '<tr><td colspan="14" class="muted">Không có đơn hàng.</td></tr>';
+  renderDetails(items[0]?.soCode || null);
+  say(`Tìm thấy ${items.length} đơn đặt hàng.`, true);
+}
+
+F("rows").addEventListener("click", e => {
+  const b = e.target.closest(".act-view");
+  if (b) renderDetails(b.dataset.code);
+});
+F("btnSelect").addEventListener("click", () => {
+  const picked = [...document.querySelectorAll(".so-chk:checked")].map(x => x.dataset.code);
+  if (!picked.length) { say("Chưa tích chọn đơn hàng SO nào.", false); return; }
+  localStorage.setItem("minihtc_selected_sos", JSON.stringify(picked));
+  renderDetails(picked[0]);
+  say(`Đã chọn ${picked.length} SO: ${picked.join(", ")}`, true);
+});
+F("btnSearch").addEventListener("click", loadData);
+loadData();
+</script>
+</body></html>

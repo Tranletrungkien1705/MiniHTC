@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Tra cứu Log CarService Đại lý — FrmSearchDLS_LogCarSv</title>
+  <style>
+    body { font-family: system-ui, Segoe UI, sans-serif; margin: 0; background: #f5f7fa; color: #1f2937; }
+    header { background: #0f4c81; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 18px; }
+    .badge { background: rgba(255,255,255,.18); padding: 2px 8px; border-radius: 999px; font-size: 12px; margin-left: 8px; }
+    main { padding: 20px 24px; max-width: 1440px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.07); padding: 16px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+    label { font-size: 12px; color: #475569; display: flex; flex-direction: column; gap: 4px; }
+    input, select { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #fff; }
+    button { padding: 7px 14px; border: 0; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; background: #0f4c81; color: #fff; }
+    button.sec { background: #475569; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 8px; text-align: left; }
+    th { background: #f8fafc; font-weight: 600; color: #334155; }
+    .st { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-block; }
+    .st-ok { background: #dcfce7; color: #166534; }
+    .st-err { background: #fee2e2; color: #991b1b; }
+    .kpi { display: flex; gap: 14px; }
+    .kpi-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 14px; }
+    .kpi-v { font-size: 17px; font-weight: 700; color: #0f4c81; }
+    .kpi-l { font-size: 11px; color: #64748b; }
+    .err { background: #fef2f2; color: #991b1b; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+  </style>
+</head>
+<body>
+<header>
+  <div><h1>Tra cứu Log CarService Đại lý <span class="badge">port 1:1 SalesDealer\FrmSearchDLS_LogCarSv.cs — CarSvLog</span></h1></div>
+  <div><a href="/sales.html" style="color:#fff;font-size:13px;text-decoration:none">← Sales Hub</a></div>
+</header>
+<main>
+  <div id="alertBox"></div>
+
+  <div class="card">
+    <div class="grid">
+      <label>Mã đại lý<select id="fDealer"><option value="">-- Tất cả --</option></select></label>
+      <label>Số giao dịch (DealNo)<input id="fDealNo" /></label>
+      <label>CarId<input id="fCarId" /></label>
+      <label>VIN<input id="fVin" /></label>
+      <label>Hàm CarService<input id="fFunc" placeholder="FuncCode..." /></label>
+      <label>Kết quả
+        <select id="fErr">
+          <option value="ALL">Tất cả</option>
+          <option value="SUCCESS">Thành công (ErrCode = 0)</option>
+          <option value="ERROR">Có lỗi (ErrCode != 0)</option>
+        </select>
+      </label>
+      <label>Từ ngày<input id="fFrom" type="date" /></label>
+      <label>Đến ngày<input id="fTo" type="date" /></label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnSearch">Tra cứu</button>
+      <button class="sec" id="btnExport">Xuất CSV</button>
+      <div class="kpi" style="margin-left:auto">
+        <div class="kpi-box"><div class="kpi-l">Tổng log</div><div class="kpi-v" id="kTotal">0</div></div>
+        <div class="kpi-box"><div class="kpi-l">Thành công</div><div class="kpi-v" id="kOk" style="color:#15803d">0</div></div>
+        <div class="kpi-box"><div class="kpi-l">Lỗi</div><div class="kpi-v" id="kErr" style="color:#dc2626">0</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="overflow:auto;max-height:580px">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Mã ĐL</th><th>Số GD</th><th>CarId</th><th>VIN</th><th>Hàm gọi</th><th>Mã lỗi</th><th>Thời gian</th><th>Người thực hiện</th></tr>
+        </thead>
+        <tbody id="tbLogs"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<script>
+let TOKEN = '';
+
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const fmtDt = v => v ? String(v).slice(0, 19).replace('T', ' ') : '';
+
+async function getToken() {
+  const qs = new URLSearchParams(location.search);
+  const t = qs.get('token') || localStorage.getItem('minihtc_token') || '';
+  if (t) { TOKEN = t; return TOKEN; }
+  try {
+    const r = await fetch('http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin');
+    if (r.ok) { const j = await r.json(); TOKEN = j.access_token || j.token || ''; }
+  } catch {}
+  return TOKEN;
+}
+
+async function api(url, opt = {}) {
+  if (!TOKEN) await getToken();
+  const headers = { ...(opt.headers || {}), Authorization: 'Bearer ' + TOKEN };
+  const r = await fetch(url, { ...opt, headers });
+  const text = await r.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!r.ok) {
+    const msg = (data && (data.error || data.title)) || ('HTTP ' + r.status);
+    const code = data && data.code ? ' [' + data.code + ']' : '';
+    throw new Error(msg + code);
+  }
+  return data;
+}
+
+function showMsg(txt) {
+  document.getElementById('alertBox').innerHTML = txt ? `<div class="err">${esc(txt)}</div>` : '';
+}
+
+function queryParams() {
+  const p = new URLSearchParams();
+  const map = {
+    dealerCode: 'fDealer', dealNo: 'fDealNo', carId: 'fCarId', vin: 'fVin',
+    funcCode: 'fFunc', errCode: 'fErr', fromDate: 'fFrom', toDate: 'fTo'
+  };
+  for (const [k, id] of Object.entries(map)) {
+    const v = document.getElementById(id).value.trim();
+    if (v) p.set(k, v);
+  }
+  return p.toString();
+}
+
+async function searchLogs() {
+  showMsg('');
+  try {
+    const r = await api('/api/sales/dls-log-carsv/search?' + queryParams());
+    document.getElementById('kTotal').textContent = r.count || 0;
+    document.getElementById('kOk').textContent = r.successCount || 0;
+    document.getElementById('kErr').textContent = r.errorCount || 0;
+    const items = r.items || [];
+    const tb = document.getElementById('tbLogs');
+    if (!items.length) {
+      tb.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#64748b">Không có bản ghi log CarService nào.</td></tr>';
+      return;
+    }
+    tb.innerHTML = items.map(x => {
+      const ok = x.errCode === '0';
+      return `
+        <tr>
+          <td>${x.id}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.dealNo)}</td>
+          <td>${esc(x.carId)}</td><td><b>${esc(x.vin)}</b></td><td>${esc(x.funcCode)}</td>
+          <td><span class="st ${ok ? 'st-ok' : 'st-err'}">${esc(x.errCode)}</span></td>
+          <td>${esc(fmtDt(x.createdDateTime))}</td><td>${esc(x.createdBy)}</td>
+        </tr>
+      `;
+    }).join('');
+  } catch (e) {
+    showMsg(e.message);
+  }
+}
+
+async function exportCsv() {
+  if (!TOKEN) await getToken();
+  const r = await fetch('/api/sales/dls-log-carsv/export?' + queryParams(), { headers: { Authorization: 'Bearer ' + TOKEN } });
+  if (!r.ok) { showMsg('Xuất CSV lỗi HTTP ' + r.status); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = 'FrmSearchDLS_LogCarSv.csv';
+  a.click();
+}
+
+(async () => {
+  await getToken();
+  try {
+    const lk = await api('/api/sales/wave7/lookups');
+    document.getElementById('fDealer').innerHTML += (lk.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)}</option>`).join('');
+  } catch {}
+  document.getElementById('btnSearch').addEventListener('click', searchLogs);
+  document.getElementById('btnExport').addEventListener('click', exportCsv);
+  await searchLogs();
+})();
+</script>
+</body>
+</html>

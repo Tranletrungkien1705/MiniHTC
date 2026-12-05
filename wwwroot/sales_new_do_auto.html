@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tạo lệnh giao xe tự động DMS40</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1380px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase} .num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--ok)}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Tạo lệnh giao xe tự động DMS40 <span class="muted">(port 1:1 FrmNewDOAuto.cs — DMS40_Car_DeliveryOrder_GetAndSaveX / CreateAuto)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Mã đợt tự sinh (D4CDONo)</label><input id="fBatchNo" style="width:200px"></div>
+    <div><label>Luật sinh LXX (D4CDOType)</label><select id="fRuleType"><option value="RULE1">RULE1 (Kho+CQ+Thuế+ĐK 100%)</option><option value="RULE2">RULE2 (Theo Mst_DOATCondition)</option></select></div>
+    <button id="btnRefresh" type="button">Làm mới mã đợt</button>
+    <button id="btnPreview" type="button">Quét xe đủ điều kiện</button>
+    <button id="btnRun" class="primary" type="button">Thực hiện tạo LXX tự động</button>
+    <span id="msg"></span>
+  </div>
+  <div id="condInfo" class="muted" style="margin-top:8px"></div>
+</div>
+
+<div class="card wrap">
+  <b>Xe đủ điều kiện tạo LXX tự động (<span id="pvCnt">0</span> xe · <span id="pvDlr">0</span> đại lý)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>CarID</th><th>VIN</th><th>Đại lý</th><th>Tên ĐL</th><th>Model</th><th>Spec</th><th>Màu</th><th>Kho</th><th class="num">Đơn giá TT</th><th class="num">% Cọc</th><th class="num">% HT ĐK</th><th>Ngày kho</th><th>Ngày CQ</th><th>Ngày thuế</th><th>Thông quan</th></tr></thead>
+    <tbody id="pvRows"><tr><td colspan="16" class="muted">Đang quét điều kiện...</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <b>Lịch sử lệnh giao xe tự động đã sinh (<span id="cnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>Số DO</th><th>Mã ĐL</th><th>Mã đợt D4CDONo</th><th>Loại luật</th><th>Trạng thái</th><th>Số xe</th><th>Địa chỉ giao</th><th>Ngày tạo</th><th>Duyệt C2</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const d10 = d => d ? String(d).slice(0,10) : "—";
+const d19 = d => d ? String(d).slice(0,19).replace("T"," ") : "—";
+const nf = v => v == null ? "0" : Number(v).toLocaleString("vi-VN");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const st = localStorage.getItem("minihtc_token");
+  if (st && st.split(".").length === 3) { TOKEN = st; return TOKEN; }
+  for (const u of ["http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin", "http://localhost:8140/token?sub=admin&name=Admin&role=admin"]) {
+    try {
+      const r = await fetch(u);
+      if (r.ok) {
+        const raw = (await r.text()).trim();
+        let tok = raw;
+        if (raw.startsWith("{")) { const j = JSON.parse(raw); tok = j.access_token || j.token || ""; }
+        if (tok && tok.split(".").length === 3) { TOKEN = tok; localStorage.setItem("minihtc_token", tok); return TOKEN; }
+      }
+    } catch {}
+  }
+  throw new Error("Không lấy được SSO token (8140)");
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadInit() {
+  await getToken();
+  const r = await fetch("/api/sales/do-auto/next-no", { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  if (!F("fBatchNo").value.trim()) F("fBatchNo").value = d.d4cdoNo || "";
+  const items = d.recentOrders || [];
+  F("cnt").textContent = String(items.length);
+  F("rows").innerHTML = items.map((x, idx) => `<tr>
+    <td>${idx + 1}</td><td><b>${esc(x.doNo)}</b></td><td>${esc(x.dealerCode)}</td>
+    <td>${esc(x.d4cdoNo)}</td><td>${esc(x.d4cdoType)}</td>
+    <td><span class="pill">${esc(x.status)}</span></td><td>${Number(x.cars || 0)}</td>
+    <td>${esc(x.deliveryAddress || "")}</td><td>${esc(d19(x.createdAt))}</td><td>${esc(d19(x.approved2At))}</td>
+  </tr>`).join("") || '<tr><td colspan="10" class="muted">Chưa có lệnh giao xe tự động nào.</td></tr>';
+}
+
+async function previewAuto() {
+  await getToken();
+  const rule = F("fRuleType").value;
+  const r = await fetch("/api/sales/do-auto/preview?d4cdoType=" + encodeURIComponent(rule), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  const c = d.activeCondition;
+  F("condInfo").textContent = rule === "RULE2"
+    ? (c ? `Điều kiện Rule2 (${c.doatConditionCode}): ${d10(c.effDateStart)} → ${d10(c.effDateEnd)} · CQ=${c.flagCQEndDate} · Thuế=${c.flagTaxPaymentDate} · Cọc=${c.flagPtmCoc}(${c.ptmCocFrom}-${c.ptmCocTo}%) · HTĐK=${c.flagDutyComplete}(${c.dutyCompleteFrom}-${c.dutyCompleteTo}%) · Model=${c.flagModel}` : "Không có cấu hình Mst_DOATCondition hiệu lực cho ngày hôm nay.")
+    : "Rule1: Xe FlagAutoLXX='1', FlagCarDeliveryOrder='1', có StoreDate/CQStartDate/TaxPaymentDate, khớp giá CarPrice, DutyComplete >= 100%.";
+  const items = d.items || [];
+  F("pvCnt").textContent = String(items.length);
+  F("pvDlr").textContent = String(d.dealersCount || 0);
+  F("pvRows").innerHTML = items.map(x => `<tr>
+    <td>${Number(x.index)}</td><td>${esc(x.carId)}</td><td><b>${esc(x.vin)}</b></td>
+    <td>${esc(x.dealerCode)}</td><td>${esc(x.dealerName)}</td><td>${esc(x.modelCode)}</td>
+    <td>${esc(x.specCode)}</td><td>${esc(x.colorCode)}</td><td>${esc(x.storageCode)}</td>
+    <td class="num">${nf(x.unitPriceActual)}</td><td class="num">${Number(x.depositPercent)}%</td><td class="num"><b>${Number(x.dutyCompletePercent)}%</b></td>
+    <td>${esc(d10(x.storeDate))}</td><td>${esc(d10(x.cqStartDate))}</td><td>${esc(d10(x.taxPaymentDate))}</td><td>${esc(d10(x.customsClearanceDate))}</td>
+  </tr>`).join("") || '<tr><td colspan="16" class="muted">Không có xe nào thỏa điều kiện sinh LXX tự động.</td></tr>';
+}
+
+async function createAuto() {
+  await getToken();
+  const r = await fetch("/api/sales/do-auto/create", {
+    method: "POST",
+    headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      d4cdoNo: F("fBatchNo").value.trim(),
+      d4cdoType: F("fRuleType").value
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`Tạo LXX tự động thành công: đợt ${d.d4cdoNo} (${d.ordersCreated} lệnh DO).`, true);
+  F("fBatchNo").value = "";
+  await loadInit();
+  await previewAuto();
+}
+
+F("fRuleType").addEventListener("change", previewAuto);
+F("btnPreview").addEventListener("click", previewAuto);
+F("btnRefresh").addEventListener("click", () => { F("fBatchNo").value = ""; loadInit(); });
+F("btnRun").addEventListener("click", createAuto);
+loadInit().then(previewAuto);
+</script>
+</body></html>

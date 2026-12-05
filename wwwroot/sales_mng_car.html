@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Quản lý xe XNK — FrmMngCar</title>
+  <style>
+    body { font-family: system-ui, Segoe UI, sans-serif; margin: 0; background: #f5f7fa; color: #1f2937; }
+    header { background: #0f4c81; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 18px; }
+    .badge { background: rgba(255,255,255,.18); padding: 2px 8px; border-radius: 999px; font-size: 12px; margin-left: 8px; }
+    main { padding: 20px 24px; max-width: 1500px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.07); padding: 16px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+    label { font-size: 12px; color: #475569; display: flex; flex-direction: column; gap: 4px; }
+    input, select { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #fff; }
+    button { padding: 7px 14px; border: 0; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; background: #0f4c81; color: #fff; }
+    button.sec { background: #475569; }
+    button.ok { background: #15803d; }
+    button.sm { padding: 4px 10px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 7px 8px; text-align: left; white-space: nowrap; }
+    th { background: #f8fafc; font-weight: 600; color: #334155; }
+    .err { background: #fef2f2; color: #991b1b; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+    .msg { background: #f0fdf4; color: #166534; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+  </style>
+</head>
+<body>
+<header>
+  <div><h1>Quản lý thông tin xe XNK <span class="badge">port 1:1 FrmMngCar.cs — Car_VIN (CarVinMasters)</span></h1></div>
+  <div><a href="/sales.html" style="color:#fff;font-size:13px;text-decoration:none">← Sales Hub</a></div>
+</header>
+<main>
+  <div id="alertBox"></div>
+
+  <div class="card">
+    <div class="grid">
+      <label>VIN<input id="fVin" placeholder="Số khung..." /></label>
+      <label>CarId<input id="fCarId" placeholder="CarId..." /></label>
+      <label>Packing List<input id="fPl" placeholder="PackingListNo..." /></label>
+      <label>Số Tờ khai HQ<input id="fDecl" placeholder="DeclarationNo..." /></label>
+      <label>Model<select id="fModel"><option value="">-- Tất cả --</option></select></label>
+      <label>Kho nhập đầu<select id="fStorage"><option value="">-- Tất cả --</option></select></label>
+      <label>CQ Start từ<input id="fCqStartFrom" type="date" /></label>
+      <label>CQ End đến<input id="fCqEndTo" type="date" /></label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnSearch">Tìm kiếm</button>
+      <button class="sec" id="btnExport">Xuất CSV</button>
+      <span id="lblCount" style="margin-left:auto;font-size:13px;color:#475569">0 xe</span>
+    </div>
+  </div>
+
+  <div class="card" id="editPanel" style="display:none">
+    <h3 style="margin:0 0 10px;font-size:15px">Cập nhật thông tin XNK cho VIN: <span id="eVinLbl"></span></h3>
+    <div class="grid">
+      <label>PackingListNo<input id="ePl" /></label>
+      <label>Số Tờ khai HQ<input id="eDecl" /></label>
+      <label>Số máy (EngineNo)<input id="eEngine" /></label>
+      <label>Số chìa khóa (KeyNo)<input id="eKey" /></label>
+      <label>Kho đầu (StorageCodeInit)<select id="eStorage"><option value="">-- Giữ nguyên --</option></select></label>
+      <label>Tháng SX (yyyy/MM)<input id="eProdMonth" /></label>
+      <label>Ngày nhập kho (StoreDate)<input id="eStoreDate" type="date" /></label>
+      <label>CQ Start<input id="eCqStart" type="date" /></label>
+      <label>CQ Expected<input id="eCqExp" type="date" /></label>
+      <label>CQ End<input id="eCqEnd" type="date" /></label>
+      <label>Ngày thông quan<input id="eClearance" type="date" /></label>
+      <label>Ghi chú<input id="eRemark" /></label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="ok" id="btnSave">Lưu cập nhật (Car_VIN_UpdateMulti)</button>
+      <button class="sec" id="btnCloseEdit">Đóng</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="overflow:auto;max-height:560px">
+      <table>
+        <thead>
+          <tr>
+            <th>VIN</th><th>CarId</th><th>Model</th><th>Spec</th><th>Màu</th>
+            <th>PackingListNo</th><th>Tờ khai HQ</th><th>Số máy</th><th>Kho đầu</th>
+            <th>Ngày nhập kho</th><th>CQ Start</th><th>CQ End</th><th>Thông quan</th><th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="tbCars"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<script>
+let TOKEN = '';
+let ITEMS = [];
+let EDIT_VIN = '';
+
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const fmtDt = v => v ? String(v).slice(0, 10) : '';
+
+async function getToken() {
+  const qs = new URLSearchParams(location.search);
+  const t = qs.get('token') || localStorage.getItem('minihtc_token') || '';
+  if (t) { TOKEN = t; return TOKEN; }
+  try {
+    const r = await fetch('http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin');
+    if (r.ok) { const j = await r.json(); TOKEN = j.access_token || j.token || ''; }
+  } catch {}
+  return TOKEN;
+}
+
+async function api(url, opt = {}) {
+  if (!TOKEN) await getToken();
+  const headers = { ...(opt.headers || {}), Authorization: 'Bearer ' + TOKEN };
+  if (opt.body && typeof opt.body !== 'string') {
+    headers['Content-Type'] = 'application/json';
+    opt.body = JSON.stringify(opt.body);
+  }
+  const r = await fetch(url, { ...opt, headers });
+  const text = await r.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!r.ok) {
+    const msg = (data && (data.error || data.title)) || ('HTTP ' + r.status);
+    const code = data && data.code ? ' [' + data.code + ']' : '';
+    throw new Error(msg + code);
+  }
+  return data;
+}
+
+function showMsg(txt, isErr = false) {
+  document.getElementById('alertBox').innerHTML = txt ? `<div class="${isErr ? 'err' : 'msg'}">${esc(txt)}</div>` : '';
+}
+
+function queryParams() {
+  const p = new URLSearchParams();
+  const map = {
+    vin: 'fVin', carId: 'fCarId', packingListNo: 'fPl', declarationNo: 'fDecl',
+    modelCode: 'fModel', storageCodeInit: 'fStorage', cqStartFrom: 'fCqStartFrom', cqEndTo: 'fCqEndTo'
+  };
+  for (const [k, id] of Object.entries(map)) {
+    const v = document.getElementById(id).value.trim();
+    if (v) p.set(k, v);
+  }
+  return p.toString();
+}
+
+async function searchCars() {
+  showMsg('');
+  try {
+    const r = await api('/api/sales/cars-xnk/search?' + queryParams());
+    ITEMS = r.items || [];
+    document.getElementById('lblCount').textContent = ITEMS.length + ' xe';
+    const tb = document.getElementById('tbCars');
+    if (!ITEMS.length) {
+      tb.innerHTML = '<tr><td colspan="14" style="text-align:center;color:#64748b">Không có xe phù hợp.</td></tr>';
+      return;
+    }
+    tb.innerHTML = ITEMS.map(c => `
+      <tr>
+        <td><b>${esc(c.vin)}</b></td><td>${esc(c.carId)}</td><td>${esc(c.modelCode)}</td>
+        <td>${esc(c.specCode)}</td><td>${esc(c.colorCode)}</td>
+        <td>${esc(c.packingListNo)}</td><td>${esc(c.declarationNo)}</td>
+        <td>${esc(c.engineNo)}</td><td>${esc(c.storageCodeInit)}</td>
+        <td>${esc(fmtDt(c.storeDate))}</td><td>${esc(fmtDt(c.cqStartDate))}</td>
+        <td>${esc(fmtDt(c.cqEndDate))}</td><td>${esc(fmtDt(c.customsClearanceDate))}</td>
+        <td><button class="sm sec btn-edit" data-vin="${esc(c.vin)}">Sửa</button></td>
+      </tr>
+    `).join('');
+    tb.querySelectorAll('.btn-edit').forEach(b => b.addEventListener('click', () => openEdit(b.dataset.vin)));
+  } catch (e) {
+    showMsg(e.message, true);
+  }
+}
+
+async function openEdit(vin) {
+  showMsg('');
+  try {
+    const c = await api('/api/sales/cars-xnk/' + encodeURIComponent(vin));
+    EDIT_VIN = c.vin;
+    document.getElementById('eVinLbl').textContent = c.vin;
+    document.getElementById('ePl').value = c.packingListNo || '';
+    document.getElementById('eDecl').value = c.declarationNo || '';
+    document.getElementById('eEngine').value = c.engineNo || '';
+    document.getElementById('eKey').value = c.keyNo || '';
+    document.getElementById('eStorage').value = c.storageCodeInit || '';
+    document.getElementById('eProdMonth').value = c.productionMonth || '';
+    document.getElementById('eStoreDate').value = fmtDt(c.storeDate);
+    document.getElementById('eCqStart').value = fmtDt(c.cqStartDate);
+    document.getElementById('eCqExp').value = fmtDt(c.cqExpectedDate);
+    document.getElementById('eCqEnd').value = fmtDt(c.cqEndDate);
+    document.getElementById('eClearance').value = fmtDt(c.customsClearanceDate);
+    document.getElementById('eRemark').value = c.repairRemark ?? c.remark ?? '';
+    document.getElementById('editPanel').style.display = 'block';
+  } catch (e) {
+    showMsg(e.message, true);
+  }
+}
+
+async function saveEdit() {
+  if (!EDIT_VIN) return;
+  showMsg('');
+  try {
+    const dt = id => document.getElementById(id).value.trim() || null;
+    const item = {
+      vin: EDIT_VIN,
+      packingListNo: document.getElementById('ePl').value.trim() || null,
+      declarationNo: document.getElementById('eDecl').value.trim(),
+      engineNo: document.getElementById('eEngine').value.trim(),
+      keyNo: document.getElementById('eKey').value.trim(),
+      storageCodeInit: document.getElementById('eStorage').value.trim() || null,
+      productionMonth: document.getElementById('eProdMonth').value.trim(),
+      storeDate: dt('eStoreDate'),
+      cqStartDate: dt('eCqStart'),
+      cqExpectedDate: dt('eCqExp'),
+      cqEndDate: dt('eCqEnd'),
+      customsClearanceDate: dt('eClearance'),
+      remark: document.getElementById('eRemark').value.trim()
+    };
+    await api('/api/sales/cars-xnk/update-multi', { method: 'PUT', body: { items: [item] } });
+    showMsg('Đã cập nhật thông tin XNK cho VIN ' + EDIT_VIN);
+    document.getElementById('editPanel').style.display = 'none';
+    await searchCars();
+  } catch (e) {
+    showMsg(e.message, true);
+  }
+}
+
+async function exportCsv() {
+  if (!TOKEN) await getToken();
+  const r = await fetch('/api/sales/cars-xnk/export?' + queryParams(), { headers: { Authorization: 'Bearer ' + TOKEN } });
+  if (!r.ok) { showMsg('Xuất CSV lỗi HTTP ' + r.status, true); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = 'FrmMngCar.csv';
+  a.click();
+}
+
+(async () => {
+  await getToken();
+  try {
+    const lk = await api('/api/sales/wave7/lookups');
+    document.getElementById('fModel').innerHTML += (lk.models || []).map(m => `<option value="${esc(m.modelCode)}">${esc(m.modelCode)}</option>`).join('');
+    const stOpts = (lk.storages || []).map(s => `<option value="${esc(s.storageCode)}">${esc(s.storageCode)} - ${esc(s.storageName || '')}</option>`).join('');
+    document.getElementById('fStorage').innerHTML += stOpts;
+    document.getElementById('eStorage').innerHTML += stOpts;
+  } catch {}
+  document.getElementById('btnSearch').addEventListener('click', searchCars);
+  document.getElementById('btnExport').addEventListener('click', exportCsv);
+  document.getElementById('btnSave').addEventListener('click', saveEdit);
+  document.getElementById('btnCloseEdit').addEventListener('click', () => { document.getElementById('editPanel').style.display = 'none'; });
+  await searchCars();
+})();
+</script>
+</body>
+</html>

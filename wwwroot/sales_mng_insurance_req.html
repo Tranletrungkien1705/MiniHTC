@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý yêu cầu bảo hiểm</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--warn:#d97706}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1380px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px} button.danger{color:var(--err);border-color:var(--err)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)} .p-P{color:var(--warn)} .p-A{color:var(--ok)} .p-R{color:var(--err)}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Quản lý yêu cầu bảo hiểm xe <span class="muted">(port 1:1 FrmMngInsuranceReq.cs — Ins_InsuranceReq / Ins_InsuranceReqDtl)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số YC BH</label><input id="fNo" style="width:140px"></div>
+    <div><label>VIN</label><input id="fVin" style="width:150px"></div>
+    <div><label>Số lệnh (RefOrdNo)</label><input id="fRef" style="width:130px"></div>
+    <div><label>Hãng BH</label><select id="fComp" style="width:150px"><option value="">Tất cả</option></select></div>
+    <div><label>Loại hình BH</label><select id="fType" style="width:150px"><option value="">Tất cả</option></select></div>
+    <div><label>Trạng thái</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P - Chờ duyệt</option><option value="A">A - Đã duyệt</option><option value="R">R - Từ chối</option></select></div>
+    <div><label>Tạo từ</label><input id="fFrom" type="date"></div>
+    <div><label>Tạo đến</label><input id="fTo" type="date"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fWh" type="checkbox"> Data WH</label>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnDelHdr" class="danger" type="button">Xóa YCBH</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách yêu cầu bảo hiểm (<span id="cnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th><input id="chkAll" type="checkbox"></th><th>STT</th><th>Số YCBH</th><th>Hãng BH</th><th>Loại hình</th><th>Số xe</th><th>Tổng phí BH</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+    <b>Chi tiết YCBH: <span id="dtlNo">—</span> (<span id="dtlCnt">0</span> xe)</b>
+    <div class="bar">
+      <button id="btnSaveDtl" class="primary sm" type="button">Cập nhật chi tiết</button>
+      <button id="btnDelDtl" class="danger sm" type="button">Xóa dòng đã chọn</button>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th><input id="chkDtlAll" type="checkbox"></th><th>STT</th><th>VIN</th><th>Model</th><th>Spec</th><th>Màu</th><th>Số máy</th><th>Loại lệnh</th><th>Số lệnh</th><th>ĐVVT</th><th>Kho đi</th><th>Kho đến</th><th>Tỉnh đi</th><th>Tỉnh đến</th><th>Ngày DK</th><th>Ngày xuất kho</th><th>Ngày BH</th><th>Giá xe</th><th>Tỉ lệ %</th><th>Phí BH</th><th>TT</th><th>Ghi chú</th></tr></thead>
+    <tbody id="dtlRows"><tr><td colspan="22" class="muted">Chọn 1 yêu cầu để xem chi tiết.</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const d10 = d => d ? String(d).slice(0,10) : "—";
+const fmt = n => Number(n || 0).toLocaleString("vi-VN");
+let CURRENT_NO = "";
+let CURRENT_DTL = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const st = localStorage.getItem("minihtc_token");
+  if (st && st.split(".").length === 3) { TOKEN = st; return TOKEN; }
+  for (const u of ["http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin", "http://localhost:8140/token?sub=admin&name=Admin&role=admin"]) {
+    try {
+      const r = await fetch(u);
+      if (r.ok) {
+        const raw = (await r.text()).trim();
+        let tok = raw;
+        if (raw.startsWith("{")) { const j = JSON.parse(raw); tok = j.access_token || j.token || ""; }
+        if (tok && tok.split(".").length === 3) { TOKEN = tok; localStorage.setItem("minihtc_token", tok); return TOKEN; }
+      }
+    } catch {}
+  }
+  throw new Error("Không lấy được SSO token (8140)");
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadData() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fNo").value.trim()) p.set("insReqNo", F("fNo").value.trim());
+  if (F("fVin").value.trim()) p.set("vin", F("fVin").value.trim());
+  if (F("fRef").value.trim()) p.set("refOrdNo", F("fRef").value.trim());
+  if (F("fComp").value) p.set("insCompanyCode", F("fComp").value);
+  if (F("fType").value) p.set("insTypeCode", F("fType").value);
+  if (F("fStatus").value) p.set("status", F("fStatus").value);
+  if (F("fFrom").value) p.set("createdDateFrom", F("fFrom").value);
+  if (F("fTo").value) p.set("createdDateTo", F("fTo").value);
+  if (F("fWh").checked) p.set("checkWH", "true");
+  const r = await fetch("/api/sales/insurance-reqs?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  if (F("fComp").options.length <= 1 && d.companies) {
+    F("fComp").innerHTML = '<option value="">Tất cả</option>' + d.companies.map(c => `<option value="${esc(c.insCompanyCode)}">${esc(c.insCompanyCode)} — ${esc(c.insCompanyName)}</option>`).join("");
+  }
+  if (F("fType").options.length <= 1 && d.types) {
+    F("fType").innerHTML = '<option value="">Tất cả</option>' + d.types.map(t => `<option value="${esc(t.insTypeCode)}">${esc(t.insTypeCode)} — ${esc(t.insTypeName || "")}</option>`).join("");
+  }
+  const items = d.items || [];
+  F("cnt").textContent = String(items.length);
+  F("rows").innerHTML = items.map(x => `<tr>
+    <td><input class="hdr-chk" type="checkbox" data-no="${esc(x.insReqNo)}"></td>
+    <td>${Number(x.index)}</td>
+    <td><b>${esc(x.insReqNo)}</b></td>
+    <td>${esc(x.insCompanyName || x.insCompanyCode)}</td>
+    <td>${esc(x.insTypeName || x.insTypeCode)}</td>
+    <td>${Number(x.cars || 0)}</td>
+    <td>${fmt(x.totalInsAmount)}</td>
+    <td><span class="pill p-${esc(x.insReqStatus)}">${esc(x.insReqStatus)}</span></td>
+    <td>${esc(d10(x.createdDate))}</td>
+    <td>
+      <button class="sm act-view" data-no="${esc(x.insReqNo)}" type="button">Chi tiết</button>
+      ${x.insReqStatus === "P" ? `<button class="sm act-app" data-no="${esc(x.insReqNo)}" type="button">Duyệt</button> <button class="sm danger act-rej" data-no="${esc(x.insReqNo)}" type="button">Từ chối</button>` : ""}
+    </td>
+  </tr>`).join("") || '<tr><td colspan="10" class="muted">Không có yêu cầu bảo hiểm.</td></tr>';
+  if (items.length > 0) loadDetails(items[0].insReqNo);
+  say(`Tải ${items.length} YCBH.`, true);
+}
+
+async function loadDetails(no) {
+  await getToken();
+  CURRENT_NO = no;
+  F("dtlNo").textContent = no;
+  const r = await fetch("/api/sales/insurance-reqs/" + encodeURIComponent(no) + "/details", { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  CURRENT_DTL = (d.items || []).map(x => Object.assign({}, x, { dirty: false }));
+  F("dtlCnt").textContent = String(CURRENT_DTL.length);
+  F("dtlRows").innerHTML = CURRENT_DTL.map((x, idx) => `<tr>
+    <td><input class="dtl-chk" type="checkbox" data-vin="${esc(x.vin)}"></td>
+    <td>${idx + 1}</td>
+    <td><b>${esc(x.vin)}</b></td>
+    <td>${esc(x.modelCode)}</td>
+    <td>${esc(x.specCode)}</td>
+    <td>${esc(x.colorName || x.colorCode || "")}</td>
+    <td>${esc(x.engineNo || "")}</td>
+    <td>${esc(x.refOrdType || "")}</td>
+    <td>${esc(x.refOrdNo || "")}</td>
+    <td>${esc(x.transporterCode || "")}</td>
+    <td>${esc(x.locationFrom || "")}</td>
+    <td>${esc(x.locationTo || "")}</td>
+    <td>${esc(x.provinceCodeFrom || "")}</td>
+    <td>${esc(x.provinceCodeTo || "")}</td>
+    <td>${esc(d10(x.expectedStartDate))}</td>
+    <td>${esc(d10(x.deliveryOutDate))}</td>
+    <td><input class="ed-day" data-idx="${idx}" type="number" min="1" value="${Number(x.insuranceDay || 0)}" style="width:72px"></td>
+    <td>${fmt(x.price)}</td>
+    <td>${Number(x.rate || 0)}</td>
+    <td><b>${fmt(x.insAmount)}</b></td>
+    <td><span class="pill p-${esc(x.insReqDtlStatus)}">${esc(x.insReqDtlStatus)}</span></td>
+    <td><input class="ed-rem" data-idx="${idx}" value="${esc(x.remark || "")}" style="width:160px"></td>
+  </tr>`).join("") || '<tr><td colspan="22" class="muted">Không có chi tiết xe.</td></tr>';
+}
+
+async function saveDetails() {
+  const dirty = CURRENT_DTL.filter(x => x.dirty);
+  if (!dirty.length) { say("Không có xe thay đổi.", false); return; }
+  await getToken();
+  const r = await fetch("/api/sales/insurance-reqs/update-details", {
+    method: "POST",
+    headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      items: dirty.map(x => ({
+        insReqNo: CURRENT_NO,
+        vin: x.vin,
+        insuranceDay: Number(x.insuranceDay || 0),
+        remark: x.remark
+      }))
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`Đã cập nhật ${d.updated} dòng chi tiết bảo hiểm.`, true);
+  loadDetails(CURRENT_NO);
+}
+
+async function deleteDetails() {
+  const vins = [...document.querySelectorAll(".dtl-chk:checked")].map(c => c.dataset.vin);
+  if (!vins.length) { say("Chưa chọn dòng bảo hiểm cần xóa.", false); return; }
+  await getToken();
+  const r = await fetch("/api/sales/insurance-reqs/delete-details", {
+    method: "POST",
+    headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ items: vins.map(v => ({ insReqNo: CURRENT_NO, vin: v })) })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`Đã xóa ${d.deleted} dòng chi tiết.`, true);
+  loadData();
+}
+
+async function deleteHeaders() {
+  const nos = [...document.querySelectorAll(".hdr-chk:checked")].map(c => c.dataset.no);
+  if (!nos.length) { say("Chưa chọn YCBH cần xóa.", false); return; }
+  await getToken();
+  const r = await fetch("/api/sales/insurance-reqs/delete", {
+    method: "POST",
+    headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ insReqNos: nos })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`Đã xóa ${d.deleted} YCBH.`, true);
+  loadData();
+}
+
+async function decideHeader(no, act) {
+  await getToken();
+  const r = await fetch("/api/sales/insurance-reqs/" + encodeURIComponent(no) + "/" + act, {
+    method: "POST",
+    headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({})
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`YCBH ${d.insReqNo} -> ${d.status}.`, true);
+  loadData();
+}
+
+function exportCsv() {
+  if (!CURRENT_DTL.length) { say("Chưa có dữ liệu chi tiết.", false); return; }
+  const cols = ["insReqNo","vin","modelCode","specCode","colorName","engineNo","refOrdType","refOrdNo","transporterCode","locationFrom","locationTo","provinceCodeFrom","provinceCodeTo","expectedStartDate","deliveryOutDate","insuranceDay","price","rate","insAmount","insReqDtlStatus","remark"];
+  const lines = [cols.join(",")].concat(CURRENT_DTL.map(r => cols.map(k => `"${String(r[k] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "YeuCauBaoHiem_" + (CURRENT_NO || "all") + ".csv";
+  a.click();
+}
+
+F("chkAll").addEventListener("change", e => { document.querySelectorAll(".hdr-chk").forEach(c => { c.checked = e.target.checked; }); });
+F("chkDtlAll").addEventListener("change", e => { document.querySelectorAll(".dtl-chk").forEach(c => { c.checked = e.target.checked; }); });
+F("rows").addEventListener("click", e => {
+  const v = e.target.closest(".act-view");
+  if (v) { loadDetails(v.dataset.no); return; }
+  const a = e.target.closest(".act-app");
+  if (a) { decideHeader(a.dataset.no, "approve"); return; }
+  const r = e.target.closest(".act-rej");
+  if (r) { decideHeader(r.dataset.no, "reject"); }
+});
+F("dtlRows").addEventListener("input", e => {
+  const idx = Number(e.target.dataset.idx);
+  if (Number.isNaN(idx) || !CURRENT_DTL[idx]) return;
+  CURRENT_DTL[idx].dirty = true;
+  if (e.target.classList.contains("ed-day")) CURRENT_DTL[idx].insuranceDay = Number(e.target.value || 0);
+  if (e.target.classList.contains("ed-rem")) CURRENT_DTL[idx].remark = e.target.value;
+});
+F("btnSearch").addEventListener("click", loadData);
+F("btnSaveDtl").addEventListener("click", saveDetails);
+F("btnDelDtl").addEventListener("click", deleteDetails);
+F("btnDelHdr").addEventListener("click", deleteHeaders);
+F("btnExport").addEventListener("click", exportCsv);
+loadData();
+</script>
+</body></html>

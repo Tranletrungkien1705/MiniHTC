@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo Bán hàng theo Model</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:11.5px}
+  th,td{text-align:left;padding:4px 5px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:10.5px;text-transform:uppercase} .num{text-align:right;font-variant-numeric:tabular-nums}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Báo cáo Bán hàng theo Model (ngày 01..31) <span class="muted">(port 1:1 FrmSalesReportByModel.cs — RptStatistic_HTCStockOut02)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Tháng (yyyy-MM)*</label><input id="fMonth" type="month" value="2026-04"></div>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnExport" type="button">Xuất Excel (CSV tổng hợp)</button>
+    <button id="btnExportDtl" type="button">Xuất Excel chi tiết (CSV chi tiết)</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Ma trận xuất kho bán hàng theo Model (<span id="cnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr id="hdr"></tr></thead>
+    <tbody id="rows"><tr><td colspan="34" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+F("hdr").innerHTML = "<th>Model</th><th>Tên Model</th><th class='num'>Tổng</th>" + Array.from({length:31},(_,i)=>`<th class="num">${String(i+1).padStart(2,"0")}</th>`).join("");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const st = localStorage.getItem("minihtc_token");
+  if (st && st.split(".").length === 3) { TOKEN = st; return TOKEN; }
+  for (const u of ["http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin", "http://localhost:8140/token?sub=admin&name=Admin&role=admin"]) {
+    try {
+      const r = await fetch(u);
+      if (r.ok) {
+        const raw = (await r.text()).trim();
+        let tok = raw;
+        if (raw.startsWith("{")) { const j = JSON.parse(raw); tok = j.access_token || j.token || ""; }
+        if (tok && tok.split(".").length === 3) { TOKEN = tok; localStorage.setItem("minihtc_token", tok); return TOKEN; }
+      }
+    } catch {}
+  }
+  throw new Error("Không lấy được SSO token (8140)");
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+let ITEMS = [];
+let DETAILS = [];
+async function loadData() {
+  await getToken();
+  const r = await fetch("/api/sales/reports/sales-by-model?month=" + encodeURIComponent(F("fMonth").value), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  const items = d.items || [];
+  ITEMS = items;
+  DETAILS = d.details || [];
+  F("cnt").textContent = String(items.length);
+  F("rows").innerHTML = items.map(x => {
+    const cells = Array.from({length:31},(_,i)=>{
+      const k = "d" + String(i+1).padStart(2,"0");
+      const v = Number(x[k] || 0);
+      return `<td class="num">${v > 0 ? v : ""}</td>`;
+    }).join("");
+    return `<tr><td><b>${esc(x.modelCode)}</b></td><td>${esc(x.modelName)}</td><td class="num"><b>${Number(x.total)}</b></td>${cells}</tr>`;
+  }).join("") || '<tr><td colspan="34" class="muted">Không có xe xuất kho trong tháng.</td></tr>';
+  say(`Tải ${items.length} model.`, true);
+}
+
+function exportCsv() {
+  if (!ITEMS.length) { say("Chưa có dữ liệu để xuất.", false); return; }
+  const days = Array.from({length:31}, (_,i) => "D" + String(i+1).padStart(2,"0"));
+  const hdr = ["ModelCode","ModelName","Total"].concat(days);
+  const ce = v => '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"';
+  const lines = [hdr.join(",")].concat(ITEMS.map(x => [x.modelCode,x.modelName,x.total].concat(Array.from({length:31},(_,i)=>x["d"+String(i+1).padStart(2,"0")]||0)).map(ce).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
+  a.download = "sales_by_model.csv";
+  a.click();
+}
+
+function exportDetailCsv() {
+  if (!DETAILS.length) { say("Chưa có dữ liệu chi tiết để xuất.", false); return; }
+  const hdr = ["VIN","CarId","ModelCode","ModelName","DealerCode","DeliveryOutDate","Day"];
+  const ce = v => '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"';
+  const lines = [hdr.join(",")].concat(DETAILS.map(x => [x.vin,x.carId,x.modelCode,x.modelName,x.dealerCode,(x.deliveryOutDate||"").slice(0,10),x.day].map(ce).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
+  a.download = "sales_by_model_detail.csv";
+  a.click();
+}
+
+F("btnSearch").addEventListener("click", loadData);
+F("btnExport").addEventListener("click", exportCsv);
+F("btnExportDtl").addEventListener("click", exportDetailCsv);
+loadData();
+</script>
+</body></html>

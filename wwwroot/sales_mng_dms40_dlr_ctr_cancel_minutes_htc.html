@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — HTC Quản lý Biên bản hủy HĐ DMS40</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--warn:#d97706}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1380px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.danger{color:var(--err);border-color:var(--err)} button.sm{padding:4px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)} .p-P,.p-NS{color:var(--warn)} .p-A,.p-A1,.p-A2,.p-S{color:var(--ok)} .p-C,.p-R{color:var(--err)}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>HTC Quản lý Biên bản hủy HĐ Đại lý DMS40 <span class="muted">(port 1:1 FrmMngDMS40_DlrCtr_CancelMinutesHtc.cs — DMS40_DlrCtr_CancelMinutes)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số BB hủy</label><input id="fNo" style="width:140px"></div>
+    <div><label>Số HĐ DMS40</label><input id="fCtr" style="width:140px"></div>
+    <div><label>Đại lý</label><input id="fDealer" style="width:100px"></div>
+    <div><label>TT Đại lý ký</label><select id="fDlr"><option value="">Tất cả</option><option value="P">P - Chưa ký</option><option value="A">A - Đã ký</option><option value="C">C - Đã hủy</option></select></div>
+    <div><label>TT HTC ký</label><select id="fHtc"><option value="">Tất cả</option><option value="P">P - Chưa ký</option><option value="A1">A1 - Đã duyệt</option><option value="A2">A2 - Đã ký</option><option value="R">R - Đã hủy</option></select></div>
+    <div><label>TT Biên bản</label><select id="fSt"><option value="">Tất cả</option><option value="NS">NS - Chưa ký</option><option value="S">S - Đã ký</option><option value="C">C - Đã hủy</option></select></div>
+    <div><label>Từ ngày</label><input id="fFrom" type="date"></div>
+    <div><label>Đến ngày</label><input id="fTo" type="date"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fCheckWh" type="checkbox"> Dữ liệu WH (checkWH)</label>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnAppr1" class="primary" type="button">Duyệt A1 đã chọn</button>
+    <button id="btnAppr2" class="primary" type="button">Ký BB hủy (A2)</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách Biên bản hủy DMS40 (<span id="cnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>Chọn</th><th>STT</th><th>Số BB hủy</th><th>Số HĐ</th><th>Đại lý</th><th>TT ĐL ký</th><th>TT HTC ký</th><th>TT BB</th><th>Ngày tạo</th><th>Ngày ĐL ký</th><th>Ngày HTC ký</th><th>File</th><th>Ghi chú</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="14" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");
+const d10 = d => d ? String(d).slice(0,10) : "—";
+
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadData() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fNo").value.trim()) p.set("cancelMinutesNo", F("fNo").value.trim());
+  if (F("fCtr").value.trim()) p.set("dlrCtrNo", F("fCtr").value.trim());
+  if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
+  if (F("fDlr").value) p.set("dlrSignCcMnStatus", F("fDlr").value);
+  if (F("fHtc").value) p.set("htcSignCcMnStatus", F("fHtc").value);
+  if (F("fSt").value) p.set("cancelMinutesStatus", F("fSt").value);
+  if (F("fFrom").value) p.set("createDTimeFrom", F("fFrom").value);
+  if (F("fTo").value) p.set("createDTimeTo", F("fTo").value);
+  if (F("fCheckWh").checked) p.set("checkWH", "true");
+  const r = await fetch("/api/sales/dms40-cancel-minutes-htc?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  const items = d.items || [];
+  F("cnt").textContent = String(items.length);
+  F("rows").innerHTML = items.map(x => `<tr>
+    <td><input type="checkbox" class="cm-chk" data-no="${esc(x.cancelMinutesNo)}"></td>
+    <td>${x.index}</td>
+    <td><b>${esc(x.cancelMinutesNo)}</b></td><td>${esc(x.dlrCtrNo)}</td><td>${esc(x.dealerCode)} ${esc(x.dealerName ? "— " + x.dealerName : "")}</td>
+    <td><span class="pill p-${esc(x.dlrSignCcMnStatus)}">${esc(x.dlrSignCcMnStatus)}</span></td>
+    <td><span class="pill p-${esc(x.htcSignCcMnStatus)}">${esc(x.htcSignCcMnStatus)}</span></td>
+    <td><span class="pill p-${esc(x.cancelMinutesStatus)}">${esc(x.cancelMinutesStatus)}</span></td>
+    <td>${d10(x.createDTime)}</td><td>${d10(x.dlrApprDTime)}</td><td>${d10(x.htcAppr2DTime)}</td>
+    <td>${esc(x.fileName || "")}</td><td>${esc(x.remark || "")}</td>
+    <td>${(x.dlrSignCcMnStatus === "A" && (x.htcSignCcMnStatus === "P" || x.htcSignCcMnStatus === "A1") && x.cancelMinutesStatus === "NS") ? `<button class="sm danger act-rej" data-no="${esc(x.cancelMinutesNo)}" type="button">Từ chối</button>` : ""}</td>
+  </tr>`).join("") || '<tr><td colspan="14" class="muted">Không có biên bản hủy.</td></tr>';
+  say(`Tìm thấy ${items.length} biên bản hủy.`, true);
+}
+
+async function batchAction(endpoint, label) {
+  const nos = [...document.querySelectorAll(".cm-chk:checked")].map(x => x.dataset.no);
+  if (!nos.length) { say("Chưa chọn biên bản nào.", false); return; }
+  await getToken();
+  const r = await fetch("/api/sales/dms40-cancel-minutes-htc/" + endpoint, {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ cancelMinutesNos: nos })
+  });
+  const d = await r.json();
+  if (!r.ok) { say(`${label} thất bại: ${d.message || d.error || r.status}`, false); return; }
+  say(`${label} thành công (${d.approved1 ?? d.signed ?? nos.length} bản).`, true);
+  loadData();
+}
+
+F("btnAppr1").addEventListener("click", () => batchAction("htc-appr1", "Duyệt A1"));
+F("btnAppr2").addEventListener("click", () => batchAction("htc-appr2", "Ký A2"));
+F("rows").addEventListener("click", async e => {
+  const btn = e.target.closest(".act-rej");
+  if (!btn) return;
+  await getToken();
+  const r = await fetch("/api/sales/dms40-cancel-minutes-htc/reject", {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ cancelMinutesNo: btn.dataset.no })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Từ chối thất bại: " + (d.message || d.error || r.status), false); return; }
+  say(`Đã từ chối BB ${d.cancelMinutesNo}.`, true);
+  loadData();
+});
+F("btnSearch").addEventListener("click", loadData);
+loadData();
+</script>
+</body></html>

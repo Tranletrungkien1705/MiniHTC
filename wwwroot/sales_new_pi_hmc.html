@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tạo mới Proforma Invoice (PI HMC)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px} button.danger{color:var(--err);border-color:var(--err)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Tạo mới Proforma Invoice (PI HMC) <span class="muted">(port 1:1 FrmNewPIHMC.cs — Ord_PerformanceInvoice / Ord_PerformanceInvoiceDetail)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số PI (RefNo)</label><input id="fRefNo" style="width:170px" placeholder="VD: PI20261205-001"></div>
+    <div><label>Tháng đặt hàng</label><input id="fOrderMonth" type="month"></div>
+    <div><label>Tháng sản xuất</label><input id="fProdMonth" type="month"></div>
+    <div><label>Tháng dự kiến về</label><input id="fExpMonth" type="month"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fAutoPl" type="checkbox"> Tự sinh Packing List (FlagAutoPL)</label>
+    <button id="btnCreate" class="primary" type="button">Tạo PI</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <b>Thêm dòng chi tiết PI</b>
+  <div class="bar" style="margin-top:8px">
+    <div><label>LCTemp</label><input id="nLcTemp" style="width:120px" placeholder="LCTEMP-01"></div>
+    <div><label>SpecCode</label><select id="nSpec" style="width:210px"></select></div>
+    <div><label>Màu xe</label><select id="nColor" style="width:160px"></select></div>
+    <div><label>WorkOrderNo</label><input id="nWo" style="width:140px" placeholder="WO2026-001"></div>
+    <div><label>Cảng (PortCode)</label><input id="nPort" style="width:100px" placeholder="HP"></div>
+    <div><label>Nhà máy (PlantCode)</label><input id="nPlant" style="width:100px" placeholder="HTMV"></div>
+    <div><label>Số lượng</label><input id="nQty" type="number" min="0" value="1" style="width:85px"></div>
+    <button id="btnAddLine" type="button">+ Thêm dòng</button>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách dòng chi tiết PI (<span id="cnt">0</span> · Tổng SL: <span id="totQty">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>LCTemp</th><th>Model</th><th>SpecCode</th><th>ColorCode</th><th>WorkOrderNo</th><th>PortCode</th><th>PlantCode</th><th>Số lượng</th><th>Xóa</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="10" class="muted">Chưa có dòng PI nào.</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = elId => document.getElementById(elId);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let SPECS = [];
+let COLORS = [];
+let LINES = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const st = localStorage.getItem("minihtc_token");
+  if (st && st.split(".").length === 3) { TOKEN = st; return TOKEN; }
+  for (const u of ["http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin", "http://localhost:8140/token?sub=admin&name=Admin&role=admin"]) {
+    try {
+      const r = await fetch(u);
+      if (r.ok) {
+        const raw = (await r.text()).trim();
+        let tok = raw;
+        if (raw.startsWith("{")) { const j = JSON.parse(raw); tok = j.access_token || j.token || ""; }
+        if (tok && tok.split(".").length === 3) { TOKEN = tok; localStorage.setItem("minihtc_token", tok); return TOKEN; }
+      }
+    } catch {}
+  }
+  throw new Error("Không lấy được SSO token (8140)");
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadInit() {
+  await getToken();
+  const r = await fetch("/api/sales/pi-hmc-new/init", { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi khởi tạo: " + (d.message || d.error), false); return; }
+  F("fRefNo").value = d.suggestedRefNo || "";
+  F("fOrderMonth").value = d.orderMonth || "";
+  F("fProdMonth").value = d.productionMonth || "";
+  SPECS = d.specs || [];
+  COLORS = d.colors || [];
+  F("nSpec").innerHTML = SPECS.map(s => `<option value="${esc(s.specCode)}" data-model="${esc(s.modelCode)}">${esc(s.specCode)} — ${esc(s.modelCode)} (${esc(s.specDesc || "")})</option>`).join("");
+  refreshColors();
+}
+
+function refreshColors() {
+  const opt = F("nSpec").selectedOptions[0];
+  const mc = opt ? opt.dataset.model : "";
+  const list = COLORS.filter(c => !mc || c.modelCode === mc);
+  F("nColor").innerHTML = list.map(c => `<option value="${esc(c.colorCode)}">${esc(c.colorCode)} — ${esc(c.colorExtNameVN || c.colorExtName || "")}</option>`).join("");
+}
+
+function renderLines() {
+  F("cnt").textContent = String(LINES.length);
+  F("totQty").textContent = String(LINES.reduce((a, b) => a + Number(b.quantity || 0), 0));
+  F("rows").innerHTML = LINES.map((x, idx) => `<tr>
+    <td>${idx + 1}</td>
+    <td>${esc(x.lcTemp)}</td><td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td>
+    <td>${esc(x.colorCode)}</td><td>${esc(x.workOrderNo)}</td><td>${esc(x.portCode)}</td>
+    <td>${esc(x.plantCode)}</td><td><b>${Number(x.quantity)}</b></td>
+    <td><button class="sm danger act-del" data-idx="${idx}" type="button">Xóa</button></td>
+  </tr>`).join("") || '<tr><td colspan="10" class="muted">Chưa có dòng PI nào.</td></tr>';
+}
+
+function addLine() {
+  const specOpt = F("nSpec").selectedOptions[0];
+  if (!specOpt) { say("Chưa có SpecCode.", false); return; }
+  const line = {
+    lcTemp: F("nLcTemp").value.trim(),
+    specCode: specOpt.value,
+    modelCode: specOpt.dataset.model || "",
+    colorCode: F("nColor").value,
+    workOrderNo: F("nWo").value.trim(),
+    portCode: F("nPort").value.trim(),
+    plantCode: F("nPlant").value.trim(),
+    quantity: Number(F("nQty").value || 0)
+  };
+  if (!line.lcTemp || !line.workOrderNo) { say("Nhập đủ LCTemp và WorkOrderNo.", false); return; }
+  LINES.push(line);
+  renderLines();
+}
+
+async function createPi() {
+  if (LINES.length === 0) { say("Vui lòng thêm ít nhất 1 dòng chi tiết PI.", false); return; }
+  await getToken();
+  const payload = {
+    refNo: F("fRefNo").value.trim(),
+    orderMonth: F("fOrderMonth").value,
+    productionMonth: F("fProdMonth").value,
+    expectedMonth: F("fExpMonth").value || null,
+    flagAutoPL: F("fAutoPl").checked ? "1" : "0",
+    lines: LINES
+  };
+  const r = await fetch("/api/sales/pi-hmc-new/create", {
+    method: "POST",
+    headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify(payload)
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`Tạo thành công PI ${d.refNo} (${d.lines} dòng, tổng ${d.totalQty} xe).`, true);
+  LINES = [];
+  renderLines();
+  loadInit();
+}
+
+F("nSpec").addEventListener("change", refreshColors);
+F("btnAddLine").addEventListener("click", addLine);
+F("btnCreate").addEventListener("click", createPi);
+F("rows").addEventListener("click", e => {
+  const b = e.target.closest(".act-del");
+  if (b) { LINES.splice(Number(b.dataset.idx), 1); renderLines(); }
+});
+loadInit();
+</script>
+</body></html>

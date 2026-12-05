@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Xe đã xuất kho nhưng chưa HTNVGX theo Đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tfoot td{font-weight:700;border-top:2px solid var(--line)}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Xe đã xuất kho nhưng chưa hoàn tất nghĩa vụ giao xe theo ĐL <span class="muted">(port 1:1 FrmCarDeliOutButNotDutyByDealer.cs — RptCarDeliveryOut_ButNotDutyComplete_New20181115)</span></h1>
+<div class="card">
+  <div class="bar">
+    <div><label>Từ ngày</label><input id="dateFrom" type="date"></div>
+    <div><label>Đến ngày</label><input id="dateTo" type="date"></div>
+    <button id="btnQuery" class="primary" type="button">Lấy dữ liệu</button>
+    <button id="btnExport" type="button">Xuất tổng hợp</button>
+    <button id="btnExportDetail" type="button">Xuất chi tiết</button>
+    <span id="lblDateReport" class="muted"></span>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card wrap">
+  <table>
+    <thead>
+      <tr>
+        <th rowspan="2">Mã ĐL</th><th rowspan="2">Tên ĐL</th>
+        <th colspan="6" style="text-align:center">Số ngày quá hạn từ ngày xuất kho</th>
+        <th rowspan="2" class="num">Tổng</th>
+      </tr>
+      <tr>
+        <th class="num">1-15 ngày</th><th class="num">16-30 ngày</th><th class="num">31-60 ngày</th>
+        <th class="num">61-180 ngày</th><th class="num">181-360 ngày</th><th class="num">&gt; 360 ngày</th>
+      </tr>
+    </thead>
+    <tbody id="rows"><tr><td colspan="9" class="muted">Nhấn "Lấy dữ liệu".</td></tr></tbody>
+    <tfoot id="tfoot"></tfoot>
+  </table>
+</div>
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\'/g,"&#39;");
+const nz = v => (+v || 0) === 0 ? "" : (+v).toLocaleString("vi-VN");
+let LAST = null;
+
+F("dateTo").value = new Date().toISOString().slice(0, 10);
+F("lblDateReport").textContent = "Ngày báo cáo: " + new Date().toLocaleDateString("vi-VN");
+
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+function headers() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function query() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("dateFrom").value) p.set("dateFrom", F("dateFrom").value);
+  if (F("dateTo").value) p.set("dateTo", F("dateTo").value);
+  const r = await fetch("/api/sales/reports/car-deli-out-not-duty-by-dealer?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  LAST = d;
+  const items = d.items || [];
+  if (!items.length) {
+    F("rows").innerHTML = '<tr><td colspan="9" class="muted">Không có dữ liệu.</td></tr>';
+    F("tfoot").innerHTML = "";
+    say("0 bản ghi.", true);
+    return;
+  }
+  const s = { b1:0, b2:0, b3:0, b4:0, b5:0, b6:0, tot:0 };
+  F("rows").innerHTML = items.map(x => {
+    s.b1 += +x.suM1_15 || 0; s.b2 += +x.suM16_30 || 0; s.b3 += +x.suM31_60 || 0;
+    s.b4 += +x.suM61_180 || 0; s.b5 += +x.suM181_360 || 0; s.b6 += +x.suM361 || 0; s.tot += +x.totalcar || 0;
+    return `<tr>
+      <td><b>${esc(x.dealercode)}</b></td><td>${esc(x.dealername)}</td>
+      <td class="num">${nz(x.suM1_15)}</td><td class="num">${nz(x.suM16_30)}</td>
+      <td class="num">${nz(x.suM31_60)}</td><td class="num">${nz(x.suM61_180)}</td>
+      <td class="num">${nz(x.suM181_360)}</td><td class="num">${nz(x.suM361)}</td>
+      <td class="num"><b>${nz(x.totalcar)}</b></td>
+    </tr>`;
+  }).join("");
+  F("tfoot").innerHTML = `<tr>
+    <td colspan="2">Tổng cộng</td>
+    <td class="num">${s.b1}</td><td class="num">${s.b2}</td><td class="num">${s.b3}</td>
+    <td class="num">${s.b4}</td><td class="num">${s.b5}</td><td class="num">${s.b6}</td>
+    <td class="num">${s.tot}</td>
+  </tr>`;
+  say(`Đã tải ${items.length} đại lý (${s.tot} xe).`, true);
+}
+
+function downloadCsv(hdr, data, name) {
+  const lines = [hdr.join(",")];
+  data.forEach(r => lines.push(r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+}
+
+F("btnExport").addEventListener("click", () => {
+  if (!LAST || !(LAST.items || []).length) { say("Chưa có dữ liệu.", false); return; }
+  downloadCsv(["DEALERCODE","DEALERNAME","SUM1_15","SUM16_30","SUM31_60","SUM61_180","SUM181_360","SUM361","TOTALCAR"],
+    LAST.items.map(x => [x.dealercode,x.dealername,x.suM1_15,x.suM16_30,x.suM31_60,x.suM61_180,x.suM181_360,x.suM361,x.totalcar]),
+    "Bao_cao_xe_da_xuat_nhung_chua_HTNVGX_theo_DL.csv");
+});
+F("btnExportDetail").addEventListener("click", () => {
+  if (!LAST || !(LAST.detail || []).length) { say("Chưa có dữ liệu chi tiết.", false); return; }
+  downloadCsv(["DealerCode","DealerName","CarId","VIN","ModelCode","SpecCode","ColorCode","DeliveryOutDate","DaysOut","DutyCompletedPercent"],
+    LAST.detail.map(x => [x.dealerCode,x.dealerName,x.carId,x.vin,x.modelCode,x.specCode,x.colorCode,x.deliveryOutDate,x.daysOut,x.dutyCompletedPercent]),
+    "Bao_cao_chi_tiet_xe_da_xuat_nhung_chua_HTNVGX_theo_DL.csv");
+});
+F("btnQuery").addEventListener("click", query);
+</script>
+</body></html>

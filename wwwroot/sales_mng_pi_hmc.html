@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý PI HMC</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px} button.danger{color:var(--err);border-color:var(--err)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)} .p-1{color:var(--ok)} .p-0{color:var(--err)}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Quản lý Proforma Invoice (PI HMC) <span class="muted">(port 1:1 FrmMngPIHMC.cs — Ord_PerformanceInvoice / Detail)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Ref No</label><input id="fRefNo" style="width:150px"></div>
+    <div><label>Lệnh sản xuất (WO)</label><input id="fWo" style="width:150px"></div>
+    <div><label>Tháng SX</label><input id="fProdMonth" type="month"></div>
+    <div><label>Tháng đặt hàng</label><input id="fOrdMonth" type="month"></div>
+    <div><label>Ngày tạo từ</label><input id="fFrom" type="date"></div>
+    <div><label>Đến ngày</label><input id="fTo" type="date"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fWh" type="checkbox"> Data WH</label>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnDelete" class="danger" type="button">Xóa PI đã chọn</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách PI (<span id="cnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th><input id="chkAll" type="checkbox"></th><th>STT</th><th>Ref No</th><th>Tháng SX</th><th>Tháng đặt</th><th>Tháng DK</th><th>FlagAutoPL</th><th>Số dòng</th><th>Tổng SL</th><th>HĐ ngoại</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <b>Chi tiết PI: <span id="dtlRef">—</span> (<span id="dtlCnt">0</span> dòng · Tổng SL: <span id="dtlQty">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>Ref No</th><th>L/C Tạm</th><th>Đặc tả xe</th><th>Model</th><th>Mã màu</th><th>Lệnh SX</th><th>Mã cảng</th><th>Nhà máy</th><th>Số lượng</th><th>HĐ ngoại</th></tr></thead>
+    <tbody id="dtlRows"><tr><td colspan="11" class="muted">Chọn 1 PI để xem chi tiết.</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const d10 = d => d ? String(d).slice(0,10) : "—";
+let CURRENT_DTL = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const st = localStorage.getItem("minihtc_token");
+  if (st && st.split(".").length === 3) { TOKEN = st; return TOKEN; }
+  for (const u of ["http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin", "http://localhost:8140/token?sub=admin&name=Admin&role=admin"]) {
+    try {
+      const r = await fetch(u);
+      if (r.ok) {
+        const raw = (await r.text()).trim();
+        let tok = raw;
+        if (raw.startsWith("{")) { const j = JSON.parse(raw); tok = j.access_token || j.token || ""; }
+        if (tok && tok.split(".").length === 3) { TOKEN = tok; localStorage.setItem("minihtc_token", tok); return TOKEN; }
+      }
+    } catch {}
+  }
+  throw new Error("Không lấy được SSO token (8140)");
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadData() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fRefNo").value.trim()) p.set("refNo", F("fRefNo").value.trim());
+  if (F("fWo").value.trim()) p.set("workOrderNo", F("fWo").value.trim());
+  if (F("fProdMonth").value) p.set("productionMonth", F("fProdMonth").value);
+  if (F("fOrdMonth").value) p.set("orderMonth", F("fOrdMonth").value);
+  if (F("fFrom").value) p.set("createdDateFrom", F("fFrom").value);
+  if (F("fTo").value) p.set("createdDateTo", F("fTo").value);
+  if (F("fWh").checked) p.set("checkWH", "true");
+  const r = await fetch("/api/sales/pi-hmc?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  const items = d.items || [];
+  F("cnt").textContent = String(items.length);
+  F("rows").innerHTML = items.map(x => `<tr>
+    <td><input class="row-chk" type="checkbox" data-ref="${esc(x.refNo)}"></td>
+    <td>${Number(x.index)}</td>
+    <td><b>${esc(x.refNo)}</b></td>
+    <td>${esc(d10(x.productionMonth))}</td>
+    <td>${esc(d10(x.orderMonth))}</td>
+    <td>${esc(d10(x.expectedMonth))}</td>
+    <td><span class="pill p-${esc(x.flagAutoPL)}">${esc(x.flagAutoPL || "0")}</span></td>
+    <td>${Number(x.lines || 0)}</td>
+    <td>${Number(x.totalQty || 0)}</td>
+    <td>${esc((x.linkedContracts || []).join(", "))}</td>
+    <td>${esc(d10(x.createdDate))}</td>
+    <td><button class="sm act-view" data-ref="${esc(x.refNo)}" type="button">Xem</button> <a class="sm" href="/sales_update_pi_detail.html?refNo=${encodeURIComponent(x.refNo)}">Sửa PI</a></td>
+  </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có dữ liệu PI.</td></tr>';
+  if (items.length > 0) loadDetail(items[0].refNo);
+  say(`Tải ${items.length} PI.`, true);
+}
+
+async function loadDetail(refNo) {
+  await getToken();
+  F("dtlRef").textContent = refNo;
+  const r = await fetch("/api/sales/pi-hmc/" + encodeURIComponent(refNo) + "/details", { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  CURRENT_DTL = d.items || [];
+  F("dtlCnt").textContent = String(CURRENT_DTL.length);
+  F("dtlQty").textContent = String(d.totalQty || 0);
+  F("dtlRows").innerHTML = CURRENT_DTL.map((x, idx) => `<tr>
+    <td>${idx + 1}</td><td>${esc(x.refNo)}</td><td>${esc(x.lcTemp)}</td>
+    <td>${esc(x.specCode)}</td><td>${esc(x.modelCode)}</td><td>${esc(x.colorCode)}</td>
+    <td>${esc(x.workOrderNo)}</td><td>${esc(x.portCode)}</td><td>${esc(x.plantCode)}</td>
+    <td><b>${Number(x.quantity || 0)}</b></td><td>${esc(x.contractNo || "")}</td>
+  </tr>`).join("") || '<tr><td colspan="11" class="muted">Không có dòng chi tiết.</td></tr>';
+}
+
+async function deleteSelected() {
+  const refNos = [...document.querySelectorAll(".row-chk:checked")].map(c => c.dataset.ref);
+  if (!refNos.length) { say("Vui lòng chọn PI cần xóa.", false); return; }
+  await getToken();
+  const r = await fetch("/api/sales/pi-hmc/delete", {
+    method: "POST",
+    headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ refNos })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`Đã xóa ${d.count} PI.`, true);
+  loadData();
+}
+
+function exportCsv() {
+  if (!CURRENT_DTL.length) { say("Không có dữ liệu chi tiết để xuất.", false); return; }
+  const cols = ["refNo","lcTemp","specCode","modelCode","colorCode","workOrderNo","portCode","plantCode","quantity","contractNo"];
+  const lines = [cols.join(",")].concat(CURRENT_DTL.map(r => cols.map(k => `"${String(r[k] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "PI_" + (F("dtlRef").textContent || "HMC") + ".csv";
+  a.click();
+}
+
+F("chkAll").addEventListener("change", e => {
+  document.querySelectorAll(".row-chk").forEach(c => { c.checked = e.target.checked; });
+});
+F("rows").addEventListener("click", e => {
+  const b = e.target.closest(".act-view");
+  if (b) loadDetail(b.dataset.ref);
+});
+F("btnSearch").addEventListener("click", loadData);
+F("btnDelete").addEventListener("click", deleteSelected);
+F("btnExport").addEventListener("click", exportCsv);
+loadData();
+</script>
+</body></html>

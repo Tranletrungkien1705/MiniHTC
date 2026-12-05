@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý Đơn đặt hàng Đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--warn:#d97706}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.danger{color:var(--err);border-color:var(--err)} button.sm{padding:4px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase} .num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)} .p-P{color:var(--warn)} .p-A1,.p-A2,.p-F{color:var(--ok)} .p-C,.p-R{color:var(--err)}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Quản lý Đơn đặt hàng Đại lý <span class="muted">(port 1:1 FrmMngOrderDealer.cs — Ord_SalesOrder / Ord_SalesOrderDetail)</span></h1>
+
+<div class="card">
+  <b>Tạo nhanh Đơn hàng Đại lý</b>
+  <div class="bar" style="margin-top:8px">
+    <div><label>Số đơn (tùy chọn)</label><input id="cCode" placeholder="Tự sinh" style="width:130px"></div>
+    <div><label>Đại lý *</label><input id="cDealer" placeholder="HTC01" style="width:110px"></div>
+    <div><label>Loại đơn</label><select id="cType"><option value="P">P - Plan</option><option value="U">U - UnPlan</option></select></div>
+    <div><label>Model *</label><input id="cModel" placeholder="I10" style="width:100px"></div>
+    <div><label>Spec</label><input id="cSpec" placeholder="I10-12AT" style="width:120px"></div>
+    <div><label>Màu</label><input id="cColor" placeholder="RHM" style="width:80px"></div>
+    <div><label>Đơn giá</label><input id="cPrice" type="number" value="500000000" min="1" style="width:120px"></div>
+    <div><label>SL đặt *</label><input id="cQty" type="number" value="1" min="1" style="width:70px"></div>
+    <button id="btnCreate" class="primary" type="button">Tạo đơn đại lý</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số đơn hàng</label><input id="fCode" style="width:140px"></div>
+    <div><label>Loại đơn</label><select id="fType"><option value="">Tất cả</option><option value="P">P - Plan</option><option value="U">U - UnPlan</option></select></div>
+    <div><label>Trạng thái</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P - Chờ duyệt</option><option value="A1">A1</option><option value="A2">A2</option><option value="R">R</option><option value="C">C - Đã hủy</option></select></div>
+    <div><label>Đại lý</label><input id="fDealer" style="width:110px"></div>
+    <div><label>Từ ngày</label><input id="fFrom" type="date"></div>
+    <div><label>Đến ngày</label><input id="fTo" type="date"></div>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnCancel" class="danger" type="button">Hủy đơn đã chọn (P)</button>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách Đơn đặt hàng Đại lý (<span id="cnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>Chọn</th><th>STT</th><th>Số đơn hàng</th><th>Loại đơn</th><th>PayType</th><th>Đại lý</th><th>Ngày tạo</th><th>Trạng thái</th><th>Tháng DK</th><th class="num">Dòng</th><th class="num">SL đặt</th><th class="num">SL duyệt</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="13" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <b>Chi tiết dòng đơn đặt hàng (<span id="cntDtl">0</span>) <span id="selCode" class="muted"></span></b>
+  <table style="margin-top:8px">
+    <thead><tr><th>Số đơn</th><th>Model</th><th>Tên Model</th><th>Spec</th><th>Mô tả Spec</th><th>OCN</th><th>Màu</th><th>Cặp màu VN</th><th class="num">SL đặt</th><th class="num">SL duyệt</th><th>Ngày duyệt</th><th>Ghi chú</th></tr></thead>
+    <tbody id="dtlRows"><tr><td colspan="12" class="muted">Chưa có chi tiết.</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");
+const d10 = d => d ? String(d).slice(0,10) : "—";
+let DETAILS = [];
+
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+function renderDetails(code) {
+  F("selCode").textContent = code ? ("— " + code) : "";
+  const list = code ? DETAILS.filter(x => x.soCode === code) : DETAILS;
+  F("cntDtl").textContent = String(list.length);
+  F("dtlRows").innerHTML = list.map(x => `<tr>
+    <td>${esc(x.soCode)}</td><td>${esc(x.modelCode)}</td><td>${esc(x.modelName)}</td><td>${esc(x.specCode)}</td>
+    <td>${esc(x.specDesc)}</td><td>${esc(x.ocnCode)}</td><td>${esc(x.colorCode)}</td><td>${esc(x.colorPairVn)}</td>
+    <td class="num">${x.requestedQuantity}</td><td class="num">${x.approvedQuantity ?? ""}</td>
+    <td>${d10(x.approvedDate)}</td><td>${esc(x.remark || "")}</td>
+  </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có chi tiết.</td></tr>';
+}
+
+async function loadData() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fCode").value.trim()) p.set("soCode", F("fCode").value.trim());
+  if (F("fType").value) p.set("soType", F("fType").value);
+  if (F("fStatus").value) p.set("soStatus", F("fStatus").value);
+  if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
+  if (F("fFrom").value) p.set("dateFrom", F("fFrom").value);
+  if (F("fTo").value) p.set("dateTo", F("fTo").value);
+  const r = await fetch("/api/sales/order-dealers?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  const items = d.items || [];
+  DETAILS = d.details || [];
+  F("cnt").textContent = String(items.length);
+  F("rows").innerHTML = items.map(x => `<tr>
+    <td><input type="checkbox" class="so-chk" data-code="${esc(x.soCode)}"></td>
+    <td>${x.index}</td>
+    <td><b>${esc(x.soCode)}</b></td><td>${esc(x.orderType)}</td><td>${esc(x.payType)}</td><td>${esc(x.dealerCode)}</td>
+    <td>${d10(x.dateCreated)}</td>
+    <td><span class="pill p-${esc(x.soStatus)}">${esc(x.soStatus)}</span></td>
+    <td>${d10(x.expectedMonth)}</td>
+    <td class="num">${x.lineCount}</td><td class="num">${x.requestedQty}</td><td class="num">${x.approvedQty}</td>
+    <td><button class="sm act-view" data-code="${esc(x.soCode)}" type="button">Chi tiết</button></td>
+  </tr>`).join("") || '<tr><td colspan="13" class="muted">Không có đơn hàng đại lý.</td></tr>';
+  renderDetails(items[0]?.soCode || null);
+  say(`Tìm thấy ${items.length} đơn đặt hàng đại lý.`, true);
+}
+
+F("btnCreate").addEventListener("click", async () => {
+  await getToken();
+  const body = {
+    soCode: F("cCode").value.trim() || null,
+    dealerCode: F("cDealer").value.trim(),
+    orderType: F("cType").value,
+    lines: [{ modelCode: F("cModel").value.trim(), specCode: F("cSpec").value.trim() || null, colorCode: F("cColor").value.trim() || null, unitPrice: Number(F("cPrice").value) || 0, requestedQuantity: Number(F("cQty").value) || 1 }]
+  };
+  const r = await fetch("/api/sales/order-dealers", {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi tạo: " + (d.message || d.error || r.status), false); return; }
+  say(`Đã tạo đơn đại lý ${d.soCode} (${d.status || d.soStatus}).`, true);
+  loadData();
+});
+
+F("btnCancel").addEventListener("click", async () => {
+  const soCodes = [...document.querySelectorAll(".so-chk:checked")].map(x => x.dataset.code);
+  if (!soCodes.length) { say("Chưa chọn đơn cần hủy.", false); return; }
+  await getToken();
+  const r = await fetch("/api/sales/order-dealers/cancel", {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify({ soCodes })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi hủy: " + (d.message || d.error || r.status), false); return; }
+  say(`Đã hủy ${d.cancelled} đơn hàng.`, true);
+  loadData();
+});
+
+F("rows").addEventListener("click", e => {
+  const v = e.target.closest(".act-view");
+  if (v) renderDetails(v.dataset.code);
+});
+
+F("btnSearch").addEventListener("click", loadData);
+loadData();
+</script>
+</body></html>

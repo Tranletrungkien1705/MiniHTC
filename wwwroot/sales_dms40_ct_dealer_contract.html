@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Hợp đồng điện tử Đại lý DMS40</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1320px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Tạo / Sửa Hợp đồng điện tử Đại lý DMS40 <span class="muted">(port 1:1 FrmDMS40_CT_DealerContract.cs — DMS40_CT_DealerContract / DMS40_CT_DealerContractDetail)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số hợp đồng (auto nếu rỗng)</label><input id="txtDlrCtrNo" placeholder="Tự sinh..." style="width:160px"></div>
+    <div><label>Ngày tạo</label><input id="txtCreateDTime" readonly style="width:150px"></div>
+    <div><label>Đại lý *</label><input id="txtDealerCode" placeholder="VD: DL01" style="width:120px"></div>
+    <div><label>Phương thức thanh toán *</label><select id="lueDCPType" style="min-width:190px"><option value="">-- Chọn PTTT --</option></select></div>
+    <div><label>HĐ điều chỉnh</label><input id="txtFlagAdjust" readonly value="0" style="width:80px"></div>
+    <div><label>Ghi chú</label><input id="txtRemark" style="width:180px"></div>
+    <button id="btnAddCarOpen" type="button">+ Thêm xe</button>
+    <button id="btnDeleteLines" type="button">Xóa dòng chọn</button>
+    <button id="btnMultiFill" type="button">Điền hàng loạt (Xuất xứ/Năm SX)</button>
+    <button id="btnSave" class="primary" type="button">Lưu hợp đồng</button>
+    <button id="btnNew" type="button">Làm mới</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card" id="searchCarBox" style="display:none">
+  <b>Chọn xe đủ điều kiện lập hợp đồng (FrmSearchCarVin)</b>
+  <div class="bar" style="margin:8px 0">
+    <div><label>Số đơn hàng</label><input id="qSo" style="width:140px"></div>
+    <div><label>VIN</label><input id="qVin" style="width:150px"></div>
+    <button id="btnFindCars" class="primary" type="button">Tìm xe</button>
+    <button id="btnPickCars" type="button">Đưa xe đã chọn vào HĐ</button>
+    <button id="btnCloseCars" type="button">Đóng</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Chọn</th><th>Số ĐH</th><th>Loại ĐH</th><th>Mã xe</th><th>VIN</th><th>ĐL</th><th>Model</th><th>Spec</th><th>Màu</th><th class="num">Giá xe</th><th>Loại xe</th><th>Xuất xứ</th><th>Năm SX</th></tr></thead>
+      <tbody id="carSearchRows"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Chi tiết xe trong hợp đồng (<span id="lineCount">0</span> dòng)</b>
+  <table style="margin-top:8px">
+    <thead>
+      <tr>
+        <th>Chọn</th><th>STT</th><th>Số ĐH</th><th>Loại ĐH</th><th>TG duyệt</th>
+        <th>Mã xe</th><th>Mã model</th><th>Tên model</th><th>Mã spec</th><th>Mô tả xe</th>
+        <th>Mã màu</th><th>Tên màu (TV)</th><th>Tên màu (TA)</th><th class="num">Giá xe</th>
+        <th>Loại xe</th><th class="num">Số chỗ</th><th>Xuất xứ *</th><th>Năm SX *</th><th>Ghi chú</th>
+      </tr>
+    </thead>
+    <tbody id="lineRows"><tr><td colspan="19" class="muted">Chưa có xe. Nhấn "+ Thêm xe".</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <div class="bar" style="margin-bottom:8px">
+    <b>Danh sách hợp đồng DMS40 hiện có</b>
+    <input id="qList" placeholder="Lọc số HĐ / ĐL..." style="width:180px">
+    <button id="btnLoadList" type="button">Tải danh sách</button>
+  </div>
+  <table>
+    <thead><tr><th>Số HĐ</th><th>Đại lý</th><th>PTTT</th><th>Ngày HĐ</th><th>Tổng tiền</th><th>TT Ký ĐL</th><th>TT Ký HTC</th><th>TT HĐ</th><th>Thao tác</th></tr></thead>
+    <tbody id="listRows"></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\'/g,"&#39;");
+const N = v => (+v || 0).toLocaleString("vi-VN");
+const d10 = d => d ? String(d).slice(0, 10) : "";
+
+let LINES = [];
+let FOUND_CARS = [];
+F("txtCreateDTime").value = new Date().toLocaleString("vi-VN");
+
+async function getToken(){ if(TOKEN && TOKEN.split('.').length===3) return TOKEN; const st=(localStorage.getItem('minihtc_token')||'').trim(); if(st.split('.').length===3){ TOKEN=st; return TOKEN; } for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(!r.ok) continue; const raw=(await r.text()).trim(); let tok=raw; try{ const j=JSON.parse(raw); tok=(j.token||j.access_token||raw).trim(); }catch{} if(tok && tok.split('.').length===3){ TOKEN=tok; return TOKEN; } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadPaymentTypes() {
+  await getToken();
+  const r = await fetch("/api/sales/dms40-dealer-contracts/payment-types", { headers: headers() });
+  const d = await r.json();
+  const sel = F("lueDCPType");
+  (d.items || []).forEach(p => {
+    const o = document.createElement("option");
+    o.value = p.dcpType;
+    o.textContent = `${p.dcpType} - ${p.dcpTypeName || p.dcpType}`;
+    sel.appendChild(o);
+  });
+}
+
+function renderLines() {
+  F("lineCount").textContent = String(LINES.length);
+  F("lueDCPType").disabled = LINES.length > 0;
+  if (!LINES.length) {
+    F("lineRows").innerHTML = '<tr><td colspan="19" class="muted">Chưa có xe. Nhấn "+ Thêm xe".</td></tr>';
+    return;
+  }
+  F("lineRows").innerHTML = LINES.map((l, idx) => `<tr>
+    <td><input type="checkbox" class="ln-chk" data-i="${idx}" ${l._chk ? "checked" : ""}></td>
+    <td>${idx + 1}</td>
+    <td>${esc(l.soCode)}</td><td>${esc(l.ososotype)}</td><td>${d10(l.osodapproveddate)}</td>
+    <td><b>${esc(l.carID)}</b></td><td>${esc(l.modeL_CODE)}</td><td>${esc(l.modeL_NAME)}</td>
+    <td>${esc(l.spec_Code)}</td><td>${esc(l.spec_Desc)}</td><td>${esc(l.color_Code)}</td>
+    <td>${esc(l.coloR_INT_EXT_VN)}</td><td>${esc(l.coloR_INT_EXT_EN)}</td>
+    <td class="num">${N(l.unitPrice)}</td><td>${esc(l.assembly_Status)}</td><td class="num">${l.numberOfSeats ?? ""}</td>
+    <td><input class="ln-orig" data-i="${idx}" value="${esc(l.originNo || "")}" style="width:100px"></td>
+    <td><input class="ln-year" data-i="${idx}" type="number" value="${esc(l.productionYear || "")}" style="width:76px"></td>
+    <td><input class="ln-rem" data-i="${idx}" value="${esc(l.remark || "")}" style="width:130px"></td>
+  </tr>`).join("");
+}
+
+F("lineRows").addEventListener("change", e => { const c = e.target.closest(".ln-chk"); if (c) LINES[Number(c.dataset.i)]._chk = c.checked; });
+F("lineRows").addEventListener("input", e => {
+  const o = e.target.closest(".ln-orig"); if (o) { LINES[Number(o.dataset.i)].originNo = o.value; return; }
+  const y = e.target.closest(".ln-year"); if (y) { LINES[Number(y.dataset.i)].productionYear = Number(y.value) || 0; return; }
+  const r = e.target.closest(".ln-rem"); if (r) { LINES[Number(r.dataset.i)].remark = r.value; }
+});
+
+F("btnAddCarOpen").addEventListener("click", () => {
+  if (!F("lueDCPType").value) { say("Chưa chọn phương thức thanh toán!", false); return; }
+  F("searchCarBox").style.display = "block";
+});
+F("btnCloseCars").addEventListener("click", () => { F("searchCarBox").style.display = "none"; });
+
+F("btnFindCars").addEventListener("click", async () => {
+  await getToken();
+  const p = new URLSearchParams({
+    dcpType: F("lueDCPType").value,
+    dealerCode: F("txtDealerCode").value.trim(),
+    soCode: F("qSo").value.trim(),
+    vin: F("qVin").value.trim()
+  });
+  const r = await fetch("/api/sales/dms40-dealer-contracts/search-cars?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  FOUND_CARS = (d.items || []).map(x => Object.assign({ _pick: false }, x));
+  F("carSearchRows").innerHTML = FOUND_CARS.map((c, idx) => `<tr>
+    <td><input type="checkbox" class="fc-chk" data-i="${idx}"></td>
+    <td>${esc(c.soCode)}</td><td>${esc(c.ososotype)}</td><td><b>${esc(c.carID)}</b></td><td>${esc(c.vin)}</td>
+    <td>${esc(c.dealerCode)}</td><td>${esc(c.modeL_CODE)}</td><td>${esc(c.spec_Code)}</td><td>${esc(c.color_Code)}</td>
+    <td class="num">${N(c.unitPriceActual)}</td><td>${esc(c.assembly_Status)}</td><td>${esc(c.originNo)}</td><td>${esc(c.productionYear)}</td>
+  </tr>`).join("") || '<tr><td colspan="13" class="muted">Không có xe phù hợp.</td></tr>';
+});
+
+F("carSearchRows").addEventListener("change", e => { const c = e.target.closest(".fc-chk"); if (c) FOUND_CARS[Number(c.dataset.i)]._pick = c.checked; });
+
+F("btnPickCars").addEventListener("click", () => {
+  const picked = FOUND_CARS.filter(c => c._pick);
+  if (!picked.length) { say("Chưa chọn xe!", false); return; }
+  for (const c of picked) {
+    if (LINES.some(x => x.carID === c.carID)) {
+      say(`Mã xe '${c.carID}' đã tồn tại trong lưới.`, false);
+      return;
+    }
+    if (!F("txtDealerCode").value.trim() && c.dealerCode) F("txtDealerCode").value = c.dealerCode;
+    LINES.push({
+      _chk: false,
+      soCode: c.soCode, ososotype: c.ososotype, osodapproveddate: c.osodapproveddate,
+      carID: c.carID, modeL_CODE: c.modeL_CODE, modeL_NAME: c.modeL_NAME,
+      spec_Code: c.spec_Code, spec_Desc: c.spec_Desc, color_Code: c.color_Code,
+      coloR_INT_EXT_VN: c.coloR_INT_EXT_VN, coloR_INT_EXT_EN: c.coloR_INT_EXT_EN,
+      unitPrice: c.unitPriceActual, assembly_Status: c.assembly_Status, numberOfSeats: c.numberOfSeats,
+      originNo: c.originNo, productionYear: Number(c.productionYear) || new Date().getFullYear(), remark: ""
+    });
+  }
+  F("searchCarBox").style.display = "none";
+  renderLines();
+});
+
+F("btnDeleteLines").addEventListener("click", () => {
+  LINES = LINES.filter(l => !l._chk);
+  renderLines();
+});
+
+F("btnMultiFill").addEventListener("click", () => {
+  const orig = prompt("Nhập Xuất xứ cho các dòng đã chọn (bỏ trống để giữ nguyên):");
+  const yr = prompt("Nhập Năm sản xuất cho các dòng đã chọn (bỏ trống để giữ nguyên):");
+  const anySel = LINES.some(l => l._chk);
+  LINES.forEach(l => {
+    if (!anySel || l._chk) {
+      if (orig !== null && orig.trim()) l.originNo = orig.trim();
+      if (yr !== null && yr.trim() && Number(yr) > 0) l.productionYear = Number(yr);
+    }
+  });
+  renderLines();
+});
+
+F("btnSave").addEventListener("click", async () => {
+  await getToken();
+  const body = {
+    flagIsDelete: "0",
+    dlrCtrNo: F("txtDlrCtrNo").value.trim() || null,
+    dealerCode: F("txtDealerCode").value.trim(),
+    dcpType: F("lueDCPType").value,
+    remark: F("txtRemark").value.trim(),
+    lines: LINES.map(l => ({
+      carId: l.carID,
+      originNo: l.originNo,
+      productionYear: Number(l.productionYear) || new Date().getFullYear(),
+      unitPrice: Number(l.unitPrice) || 0,
+      remark: l.remark || ""
+    }))
+  };
+  const r = await fetch("/api/sales/dms40-dealer-contracts/save", {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`Đã lưu hợp đồng ${d.dlrCtrNo} (${d.lines} xe).`, true);
+  F("txtDlrCtrNo").value = d.dlrCtrNo;
+  loadList();
+});
+
+F("btnNew").addEventListener("click", () => {
+  F("txtDlrCtrNo").value = ""; F("txtRemark").value = ""; F("txtFlagAdjust").value = "0";
+  F("lueDCPType").disabled = false; F("lueDCPType").value = "";
+  LINES = []; renderLines();
+});
+
+async function loadList() {
+  await getToken();
+  const r = await fetch("/api/sales/dms40-dealer-contracts?q=" + encodeURIComponent(F("qList").value.trim()), { headers: headers() });
+  const d = await r.json();
+  F("listRows").innerHTML = (d.items || []).map(c => `<tr>
+    <td><b>${esc(c.dlrCtrNo)}</b></td><td>${esc(c.dealerCode)}</td><td>${esc(c.dcpType)}</td>
+    <td>${d10(c.contractDate)}</td><td class="num">${N(c.totalAmount)}</td>
+    <td>${esc(c.dlrSignStatus)}</td><td>${esc(c.htcSignStatus)}</td><td>${esc(c.dlrCtrStatus)}</td>
+    <td><button class="sm act-open" data-no="${esc(c.dlrCtrNo)}" type="button">Mở sửa</button></td>
+  </tr>`).join("") || '<tr><td colspan="9" class="muted">Chưa có hợp đồng.</td></tr>';
+}
+
+F("listRows").addEventListener("click", async e => {
+  const btn = e.target.closest(".act-open");
+  if (!btn) return;
+  await getToken();
+  const r = await fetch("/api/sales/dms40-dealer-contracts/" + encodeURIComponent(btn.dataset.no), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi tải HĐ: " + (d.error || r.status), false); return; }
+  const h = d.header || {};
+  F("txtDlrCtrNo").value = h.dlrCtrNo || "";
+  F("txtDealerCode").value = h.dealerCode || "";
+  F("lueDCPType").value = h.dcpType || "";
+  F("txtFlagAdjust").value = h.flagDlrCtrAdjust || "0";
+  F("txtRemark").value = h.remark || "";
+  LINES = (d.lines || []).map(l => Object.assign({ _chk: false }, l));
+  renderLines();
+  say("Đã mở hợp đồng " + h.dlrCtrNo, true);
+});
+
+F("btnLoadList").addEventListener("click", loadList);
+loadPaymentTypes();
+loadList();
+</script>
+</body></html>
