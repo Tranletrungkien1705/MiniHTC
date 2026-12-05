@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tỷ lệ phân bổ tổng MapVIN (3 miền)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626;--warn:#d97706}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1160px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button,textarea{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num input{width:74px;text-align:right}
+  .pill{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--line)}
+  .st-NEW{color:var(--accent)} .st-EDIT{color:var(--warn)} .st-DELETE{color:var(--bad)}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Tỷ lệ phân bổ tổng MapVIN (3 miền) <span class="muted">(port 1:1 FrmAuto_MapVIN_Storage_Available.cs — Auto_MapVIN_DistributionSumRate)</span></h1>
+<p class="muted">Khoá bộ ba (ModelCode, SpecCode, ColorExtCode). Tỷ lệ MBVal, MTVal, MNVal thuộc [0..100] và tổng ≤ 100%.</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Model</label><input id="fModel" style="width:120px" placeholder="Lọc Model"></div>
+    <div><label>Spec</label><input id="fSpec" style="width:120px" placeholder="Lọc Spec"></div>
+    <div><label>Màu NT</label><input id="fColor" style="width:100px" placeholder="Lọc Màu"></div>
+    <button id="btnReload" type="button">Tải lại</button>
+    <button id="btnAddRow" type="button">+ Thêm dòng</button>
+    <button id="btnSave" class="primary" type="button">Lưu thay đổi</button>
+    <span id="msg"></span>
+  </div>
+  <div style="margin-top:8px">
+    <details>
+      <summary class="muted" style="cursor:pointer">Import nhanh nhiều dòng (mỗi dòng: ModelCode,SpecCode,ColorExtCode,MBVal,MTVal,MNVal)</summary>
+      <textarea id="bulkCsv" rows="3" style="width:100%;margin-top:6px" placeholder="ACCENT,ACC-AT,W,50,20,30"></textarea>
+      <button id="btnImport" type="button" class="sm" style="margin-top:4px">Nạp vào lưới</button>
+    </details>
+  </div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>STT</th><th>Mã Model</th><th>Tên Model</th><th>Mã Spec</th><th>Đặc tả</th><th>Mã màu NT</th><th>Tên màu NT</th><th>MB (%)</th><th>MT (%)</th><th>MN (%)</th><th>Trạng thái</th><th></th></tr></thead>
+  <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let DATA=[]; let LOOKUPS={models:[],specs:[],colors:[]};
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){ const txt=(await r.text()).trim(); if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; } else TOKEN=txt; if(TOKEN) return TOKEN; }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(json){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY},json?{"Content-Type":"application/json"}:{}); }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+function render(){
+  F("rows").innerHTML=DATA.map((x,i)=>{
+    const isNew=x._st==="NEW";
+    return `<tr data-idx="${i}">
+      <td>${i+1}</td>
+      <td>${isNew?`<input class="f-mc" data-idx="${i}" value="${esc(x.modelCode)}" style="width:90px">`:`<b>${esc(x.modelCode)}</b>`}</td>
+      <td>${esc(x.mcm_ModelName)}</td>
+      <td>${isNew?`<input class="f-sp" data-idx="${i}" value="${esc(x.specCode)}" style="width:90px">`:esc(x.specCode)}</td>
+      <td>${esc(x.mcs_SpecDescription)}</td>
+      <td>${isNew?`<input class="f-cl" data-idx="${i}" value="${esc(x.colorExtCode)}" style="width:70px">`:esc(x.colorExtCode)}</td>
+      <td>${esc(x.mcc_ColorExtNameVN||x.mcc_ColorExtName)}</td>
+      <td class="num"><input class="f-mb" data-idx="${i}" type="number" min="0" max="100" step="0.01" value="${x.mbVal??0}"></td>
+      <td class="num"><input class="f-mt" data-idx="${i}" type="number" min="0" max="100" step="0.01" value="${x.mtVal??0}"></td>
+      <td class="num"><input class="f-mn" data-idx="${i}" type="number" min="0" max="100" step="0.01" value="${x.mnVal??0}"></td>
+      <td><span class="pill st-${esc(x._st)}">${esc(x._st)}</span></td>
+      <td><button type="button" class="sm" data-action="del" data-idx="${i}">${x._st==="DELETE"?"Khôi phục":"Đánh dấu xóa"}</button></td>
+    </tr>`;
+  }).join("")||'<tr><td colspan="12" class="muted">Chưa có cấu hình tỷ lệ.</td></tr>';
+}
+
+async function load(){
+  await token();
+  const q=new URLSearchParams();
+  if(F("fModel").value.trim()) q.set("modelCode",F("fModel").value.trim());
+  if(F("fSpec").value.trim()) q.set("specCode",F("fSpec").value.trim());
+  if(F("fColor").value.trim()) q.set("colorExtCode",F("fColor").value.trim());
+  const [r,lk]=await Promise.all([
+    fetch("/api/dms40/mapvin-distsum-rates?"+q.toString(),{headers:H(false)}),
+    fetch("/api/wh/auto-mapvin-distsum-rates/lookups",{headers:H(false)})
+  ]);
+  const d=await r.json();
+  if(lk.ok) LOOKUPS=await lk.json();
+  if(!r.ok){ say("Lỗi: "+(d.error||r.status),false); return; }
+  DATA=(d.auto_MapVIN_DistributionSumRate||[]).map(x=>Object.assign({},x,{_st:"NONE"}));
+  render();
+}
+
+function validateRow(x){
+  if(!x.modelCode||!x.specCode||!x.colorExtCode) return "Mã Model, Spec và Màu ngoại thất không được để trống!";
+  const mb=+x.mbVal, mt=+x.mtVal, mn=+x.mnVal;
+  if([mb,mt,mn].some(v=>!Number.isFinite(v)||v<0||v>100)) return "Tỷ lệ Cầu map 3 miền phải nằm trong [0..100]!";
+  if(mb+mt+mn>100) return "Tổng tỷ lệ MB(%) + MT(%) + MN(%) phải <= 100!";
+  return null;
+}
+
+F("rows").addEventListener("input",e=>{
+  const i=+e.target.dataset.idx; if(!Number.isFinite(i)||!DATA[i]) return;
+  const row=DATA[i];
+  if(e.target.classList.contains("f-mc")) row.modelCode=e.target.value.trim();
+  if(e.target.classList.contains("f-sp")) row.specCode=e.target.value.trim();
+  if(e.target.classList.contains("f-cl")) row.colorExtCode=e.target.value.trim();
+  if(e.target.classList.contains("f-mb")) row.mbVal=e.target.value;
+  if(e.target.classList.contains("f-mt")) row.mtVal=e.target.value;
+  if(e.target.classList.contains("f-mn")) row.mnVal=e.target.value;
+  if(row._st==="NONE") row._st="EDIT";
+});
+
+F("rows").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-action='del']");
+  if(!btn) return;
+  const i=+btn.dataset.idx;
+  DATA[i]._st=DATA[i]._st==="DELETE"?"NONE":"DELETE";
+  render();
+});
+
+F("btnAddRow").addEventListener("click",()=>{
+  const m=LOOKUPS.models[0]?.modelCode||"";
+  const sp=LOOKUPS.specs.find(s=>!m||s.modelCode===m)?.specCode||"";
+  const cl=LOOKUPS.colors.find(c=>!m||c.modelCode===m)?.colorExtCode||"";
+  DATA.unshift({modelCode:m,specCode:sp,colorExtCode:cl,mbVal:0,mtVal:0,mnVal:0,_st:"NEW"});
+  render();
+});
+
+F("btnImport").addEventListener("click",()=>{
+  const lines=F("bulkCsv").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  for(const l of lines){
+    const [mc,sp,cl,mb,mt,mn]=l.split(",").map(x=>(x||"").trim());
+    const item={modelCode:mc,specCode:sp,colorExtCode:cl,mbVal:Number(mb),mtVal:Number(mt),mnVal:Number(mn)};
+    const err=validateRow(item);
+    if(err){ say(err,false); return; }
+    const ex=DATA.find(r=>r.modelCode===mc&&r.specCode===sp&&r.colorExtCode===cl);
+    if(ex){ ex.mbVal=item.mbVal; ex.mtVal=item.mtVal; ex.mnVal=item.mnVal; ex._st="EDIT"; }
+    else DATA.push(Object.assign(item,{_st:"NEW"}));
+  }
+  render(); say(`Đã nạp ${lines.length} dòng.`,true);
+});
+
+F("btnSave").addEventListener("click",async ()=>{
+  await token();
+  const dels=DATA.filter(x=>x._st==="DELETE");
+  const edits=DATA.filter(x=>x._st==="EDIT"||x._st==="NEW");
+  for(const x of edits){ const err=validateRow(x); if(err){ say(err,false); return; } }
+  if(dels.length===0&&edits.length===0){ say("Không có dòng nào thay đổi.",false); return; }
+  const mapDto=x=>({modelCode:x.modelCode,specCode:x.specCode,colorExtCode:x.colorExtCode,mbVal:+x.mbVal,mtVal:+x.mtVal,mnVal:+x.mnVal});
+  if(dels.length>0){
+    const r=await fetch("/api/dms40/mapvin-distsum-rates/save",{method:"POST",headers:H(true),body:JSON.stringify({flagIsDelete:"1",rows:dels.map(mapDto)})});
+    const d=await r.json(); if(!r.ok){ say("Lỗi xóa: "+(d.error||r.status),false); return; }
+  }
+  if(edits.length>0){
+    const r=await fetch("/api/dms40/mapvin-distsum-rates/save",{method:"POST",headers:H(true),body:JSON.stringify({flagIsDelete:"0",rows:edits.map(mapDto)})});
+    const d=await r.json(); if(!r.ok){ say("Lỗi lưu: "+(d.error||r.status),false); return; }
+  }
+  say("Lưu thành công!",true); await load();
+});
+
+F("btnReload").addEventListener("click",load);
+load();
+</script>
+</body></html>

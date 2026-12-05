@@ -126511,7 +126511,7 @@ app.MapGet("/api/reports/car-vin-for-req-mortgage", async (
         {
             c.VIN, c.MMSDocReqIdx, c.ModelCode, c.EngineNo, c.CQNo, c.CONo,
             DeclarationNo = ctTkhqCodes.Contains(c.DeclarationNo ?? "") ? c.DeclarationNo : null,
-            c.CODate, c.MortageBankCode,
+            c.CODate, c.MortageBankCode, c.StatusMortageEnd,
             DRDtlStatus = latest?.DRDtlStatus,
             c.OrderNoMnfPlMMS, c.MMSDocReqNo, c.MMSDocReqApprDTime,
             TypeCRR = latestHdr?.TypeCRR,
@@ -127384,6 +127384,7 @@ app.MapGet("/api/reports/dms40-estimate-delivery-plan", async (
     });
 }).RequireAuthorization();
 
+app.MapWarehouseModuleEndpoints();
 app.Run();
 
 record AreaDto(string AreaCode, string AreaName, string? AreaRootCode, string? Status, string? AreaBUPattern = null, DateTime? CreatedDate = null, string? CreatedBy = null);
