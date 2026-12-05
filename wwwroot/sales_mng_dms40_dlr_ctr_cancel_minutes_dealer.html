@@ -37,6 +37,7 @@
     <div><label>Số HĐ ĐL</label><input id="fCtr" style="width:150px"></div>
     <div><label>Đại lý</label><input id="fDealer" style="width:110px"></div>
     <div><label>ĐL ký</label><select id="fDlrSign"><option value="">Tất cả</option><option value="P">P</option><option value="A">A</option><option value="C">C</option></select></div>
+    <div><label>HTC ký</label><select id="fHtcSign"><option value="">Tất cả</option><option value="P">P</option><option value="A1">A1</option><option value="A2">A2</option><option value="R">R</option></select></div>
     <div><label>TT BB hủy</label><select id="fStatus"><option value="">Tất cả</option><option value="NS">NS</option><option value="S">S</option><option value="C">C</option></select></div>
     <div><label>Tạo từ</label><input id="fFrom" type="date"></div>
     <div><label>Đến</label><input id="fTo" type="date"></div>
@@ -56,24 +57,10 @@
 let TOKEN = null;
 const KEY = "demo-htc";
 const F = id => document.getElementById(id);
-const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");
 const d10 = d => d ? String(d).slice(0,10) : "—";
 
-async function getToken() {
-  if (TOKEN) return TOKEN;
-  const saved = localStorage.getItem("minihtc_token");
-  if (saved) { TOKEN = saved; return TOKEN; }
-  try {
-    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
-    if (r.ok) { TOKEN = (await r.text()).trim(); return TOKEN; }
-  } catch (_) {}
-  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
-  });
-  TOKEN = (await r2.json()).access_token;
-  return TOKEN;
-}
+async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 
@@ -84,6 +71,7 @@ async function loadData() {
   if (F("fCtr").value.trim()) p.set("dlrCtrNo", F("fCtr").value.trim());
   if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
   if (F("fDlrSign").value) p.set("dlrSignCcMnStatus", F("fDlrSign").value);
+  if (F("fHtcSign").value) p.set("htcSignCcMnStatus", F("fHtcSign").value);
   if (F("fStatus").value) p.set("cancelMinutesStatus", F("fStatus").value);
   if (F("fFrom").value) p.set("createDTimeFrom", F("fFrom").value);
   if (F("fTo").value) p.set("createDTimeTo", F("fTo").value);
@@ -100,9 +88,9 @@ async function loadData() {
     <td><span class="pill p-${esc(x.cancelMinutesStatus)}">${esc(x.cancelMinutesStatus)}</span></td>
     <td>${d10(x.createDTime)}</td><td>${d10(x.dlrApprDTime)}</td><td>${esc(x.fileName || "")}</td><td>${esc(x.remark || "")}</td>
     <td>
-      ${x.dlrSignCcMnStatus === "P" ? `<button class="sm primary act-cm" data-act="dlr-approve" data-no="${esc(x.cancelMinutesNo)}" type="button">ĐL Ký</button>` : ""}
-      ${x.dlrSignCcMnStatus === "P" ? `<button class="sm act-cm" data-act="dlr-cancel" data-no="${esc(x.cancelMinutesNo)}" type="button">Hủy BB</button>` : ""}
-      ${x.dlrSignCcMnStatus === "P" && x.cancelMinutesStatus === "NS" ? `<button class="sm danger act-cm" data-act="delete" data-no="${esc(x.cancelMinutesNo)}" type="button">Xóa</button>` : ""}
+      ${x.dlrSignCcMnStatus === "P" && x.htcSignCcMnStatus === "P" && x.cancelMinutesStatus === "NS" ? `<button class="sm primary act-cm" data-act="dlr-approve" data-no="${esc(x.cancelMinutesNo)}" type="button">ĐL Ký</button>` : ""}
+      ${x.dlrSignCcMnStatus === "A" && x.htcSignCcMnStatus === "P" && x.cancelMinutesStatus === "NS" ? `<button class="sm act-cm" data-act="dlr-cancel" data-no="${esc(x.cancelMinutesNo)}" type="button">Hủy BB</button>` : ""}
+      ${x.dlrSignCcMnStatus === "P" && x.htcSignCcMnStatus === "P" && x.cancelMinutesStatus === "NS" ? `<button class="sm danger act-cm" data-act="delete" data-no="${esc(x.cancelMinutesNo)}" type="button">Xóa</button>` : ""}
     </td>
   </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có biên bản hủy.</td></tr>';
   say(`Tìm thấy ${items.length} biên bản hủy.`, true);

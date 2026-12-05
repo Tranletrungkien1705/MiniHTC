@@ -78,28 +78,13 @@
 let TOKEN = null;
 const KEY = "demo-htc";
 const F = id => document.getElementById(id);
-const esc = s => (s == null ? "" : String(s)).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = s => (s == null ? "" : String(s)).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\'/g,"&#39;");
 const d10 = d => d ? String(d).slice(0, 10) : "—";
 let ITEMS = [];
 let CONFIRM_NO = null;
 let CONFIRM_CHECKLIST = [];
 
-async function getToken() {
-  if (TOKEN) return TOKEN;
-  const saved = localStorage.getItem("minihtc_token");
-  if (saved) { TOKEN = saved; return TOKEN; }
-  try {
-    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
-    if (r.ok) { TOKEN = (await r.text()).trim(); return TOKEN; }
-  } catch (_) {}
-  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
-  });
-  TOKEN = (await r2.json()).access_token;
-  return TOKEN;
-}
+async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
 function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
 function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
 

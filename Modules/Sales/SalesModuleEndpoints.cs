@@ -2264,6 +2264,7 @@ public static class SalesModuleEndpoints
         }).RequireAuthorization();
 
         app.MapSalesModuleWave2Endpoints();
+        app.MapSalesModuleWave3Endpoints();
 
         return app;
     }

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tra cứu &amp; Chốt tháng Nhân viên bán hàng</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1400px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase} .num{text-align:right;font-variant-numeric:tabular-nums}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Tra cứu Nhân sự bán hàng &amp; Chốt tháng <span class="muted">(port 1:1 FrmSearchSalesMan.cs — Mst_SalesMan / HR_SalesManOfMonth)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Đại lý</label><input id="fDealer" style="width:100px"></div>
+    <div><label>Tháng (yyyy-MM)</label><input id="fMonth" type="month"></div>
+    <div><label>Mã NV</label><input id="fCode" style="width:110px"></div>
+    <div><label>Tên NV</label><input id="fName" style="width:140px"></div>
+    <div><label>Loại NV</label><input id="fType" placeholder="TVBH" style="width:90px"></div>
+    <div><label>Hiệu lực</label><select id="fActive"><option value="">Tất cả</option><option value="1">1 - Hoạt động</option><option value="0">0 - Nghỉ</option></select></div>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnCloseMonth" type="button">Chốt dữ liệu tháng</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách Nhân viên bán hàng (<span id="cnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>Mã NV</th><th>Tên NV</th><th>Đại lý</th><th>Loại NV</th><th>Chức vụ</th><th>Mã Hyundai</th><th>CCCD</th><th>SĐT</th><th>Email</th><th>Tỉnh</th><th>Ngày vào</th><th>Ngày nghỉ</th><th class="num">Số năm</th><th class="num">Chứng chỉ</th><th class="num">Đào tạo</th><th>TT</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="17" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");
+const d10 = d => d ? String(d).slice(0,10) : "—";
+
+async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function loadData() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
+  if (F("fMonth").value) p.set("month", F("fMonth").value);
+  if (F("fCode").value.trim()) p.set("smCode", F("fCode").value.trim());
+  if (F("fName").value.trim()) p.set("smName", F("fName").value.trim());
+  if (F("fType").value.trim()) p.set("smType", F("fType").value.trim());
+  if (F("fActive").value) p.set("flagActive", F("fActive").value);
+  const r = await fetch("/api/sales/search-salesmen?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  const items = d.items || [];
+  F("cnt").textContent = String(items.length);
+  F("rows").innerHTML = items.map(x => `<tr>
+    <td>${x.index}</td><td><b>${esc(x.smCode)}</b></td><td>${esc(x.smName)}</td><td>${esc(x.dealerCode)}</td>
+    <td>${esc(x.smType || "")}</td><td>${esc(x.smPosition || "")}</td><td>${esc(x.smHyundaiCode || "")}</td>
+    <td>${esc(x.identityCardNo || "")}</td><td>${esc(x.smPhoneNo || "")}</td><td>${esc(x.smEmail || "")}</td>
+    <td>${esc(x.provinceName || x.provinceCode || "")}</td><td>${d10(x.startDate)}</td><td>${d10(x.endDate)}</td>
+    <td class="num">${x.yearsOfService}</td><td class="num">${x.totalCertificate}</td><td class="num">${x.totalTraining}</td>
+    <td>${esc(x.flagActive)}</td>
+  </tr>`).join("") || '<tr><td colspan="17" class="muted">Không có nhân viên bán hàng.</td></tr>';
+  say(`Tìm thấy ${items.length} nhân sự bán hàng.`, true);
+}
+
+F("btnCloseMonth").addEventListener("click", async () => {
+  await getToken();
+  const hrMonth = F("fMonth").value || new Date().toISOString().slice(0, 7);
+  const r = await fetch("/api/sales/search-salesmen/close-month", {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ hrMonth, dealerCode: F("fDealer").value.trim() || null })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi chốt tháng: " + (d.message || d.error || r.status), false); return; }
+  say(`Chốt tháng ${d.hrMonth} thành công (${d.dealers} ĐL, ${d.snapshots} NV).`, true);
+});
+
+F("btnSearch").addEventListener("click", loadData);
+loadData();
+</script>
+</body></html>

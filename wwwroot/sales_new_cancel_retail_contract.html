@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tạo đề nghị hủy Hợp đồng bán lẻ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--warn:#d97706}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1320px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.danger{color:var(--err);border-color:var(--err)} button.sm{padding:4px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Tạo đề nghị hủy Hợp đồng bán lẻ <span class="muted">(port 1:1 FrmNewCancelRetailContract.cs — Dlr_ContractCancel / Dlr_ContractCancelCar)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số phiếu hủy</label><input id="cNo" style="width:180px"></div>
+    <div><label>Mã đại lý *</label><input id="cDealer" placeholder="HTC01" style="width:110px"></div>
+    <div><label>Ghi chú phiếu</label><input id="cRemark" style="width:220px"></div>
+    <button id="btnGen" type="button">Sinh số mới</button>
+    <button id="btnSave" class="primary" type="button">Lưu đề nghị hủy</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <b>Chọn Hợp đồng bán lẻ còn xe chưa giao / chưa hủy</b>
+  <div class="bar" style="margin-top:8px">
+    <div><label>Số HĐ</label><input id="fCtr" style="width:140px"></div>
+    <div><label>Đại lý</label><input id="fDealer" style="width:100px"></div>
+    <div><label>Model</label><input id="fModel" style="width:100px"></div>
+    <button id="btnFind" class="primary" type="button">Tìm xe HĐ</button>
+  </div>
+  <div class="wrap" style="margin-top:8px">
+    <table>
+      <thead><tr><th>Số HĐ</th><th>CtrCarId</th><th>Model</th><th>Spec</th><th>Màu</th><th>Ngày giao DK</th><th>Thao tác</th></tr></thead>
+      <tbody id="availRows"><tr><td colspan="7" class="muted">Nhấn Tìm xe HĐ để chọn xe.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Xe đã thêm vào phiếu hủy (<span id="cntSel">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>Số HĐ</th><th>CtrCarId</th><th>Model</th><th>Spec</th><th>Màu</th><th>Lý do hủy *</th><th>Ghi chú hủy</th><th>Xóa</th></tr></thead>
+    <tbody id="selRows"><tr><td colspan="9" class="muted">Chưa chọn xe nào.</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\'/g,"&#39;");
+const d10 = d => d ? String(d).slice(0,10) : "—";
+let REASONS = [];
+let AVAIL = [];
+let SELECTED = [];
+
+async function getToken(){ const st=localStorage.getItem('minihtc_token'); if(st) return st; for(const u of ['http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin','http://localhost:8140/token?sub=admin&name=Admin&role=admin']){ try{ const r=await fetch(u); if(r.ok){ const t=await r.text(); if(t&&t.length>20) return t.trim(); } }catch{} } throw new Error('Không lấy được SSO token (8140)'); }
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function initPage() {
+  await getToken();
+  const [gRes, rRes] = await Promise.all([
+    fetch("/api/sales/cancel-retail-contracts/gen-no", { headers: headers() }),
+    fetch("/api/sales/cancel-retail-contracts/cancel-reasons", { headers: headers() })
+  ]);
+  if (gRes.ok) F("cNo").value = (await gRes.json()).contractCNo || "";
+  if (rRes.ok) REASONS = (await rRes.json()).items || [];
+}
+
+function renderSelected() {
+  F("cntSel").textContent = String(SELECTED.length);
+  const opts = REASONS.map(r => `<option value="${esc(r.ctrCTDNo)}">${esc(r.ctrCTDNo)} — ${esc(r.ctrCTDName)}</option>`).join("");
+  F("selRows").innerHTML = SELECTED.map((x, idx) => `<tr>
+    <td>${idx + 1}</td><td>${esc(x.dlrContractNo)}</td><td><b>${esc(x.ctrCarId)}</b></td>
+    <td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.colorCode)}</td>
+    <td><select class="sel-rsn" data-idx="${idx}"><option value="">-- Chọn lý do --</option>${opts}</select></td>
+    <td><input class="sel-rmk" data-idx="${idx}" value="${esc(x.remark || "")}" style="width:180px"></td>
+    <td><button class="sm danger act-rm" data-idx="${idx}" type="button">Bỏ</button></td>
+  </tr>`).join("") || '<tr><td colspan="9" class="muted">Chưa chọn xe nào.</td></tr>';
+  document.querySelectorAll(".sel-rsn").forEach(el => { el.value = SELECTED[Number(el.dataset.idx)].ctrCTDNo || ""; });
+}
+
+async function findCars() {
+  await getToken();
+  const p = new URLSearchParams({ status: "A", onlyRemain: "true" });
+  if (F("fCtr").value.trim()) p.set("dlrContractNo", F("fCtr").value.trim());
+  if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
+  if (F("fModel").value.trim()) p.set("modelCode", F("fModel").value.trim());
+  const r = await fetch("/api/sales/retail-contracts/search?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi tìm HĐ: " + (d.message || d.error || r.status), false); return; }
+  AVAIL = d.cars || [];
+  F("availRows").innerHTML = AVAIL.map((c, idx) => `<tr>
+    <td>${esc(c.dlrContractNo)}</td><td><b>${esc(c.ctrCarId)}</b></td><td>${esc(c.modelCode)}</td>
+    <td>${esc(c.specCode)}</td><td>${esc(c.colorCode)}</td><td>${d10(c.dlvExpectedDate)}</td>
+    <td><button class="sm primary act-add" data-idx="${idx}" type="button">Thêm</button></td>
+  </tr>`).join("") || '<tr><td colspan="7" class="muted">Không có xe hợp đồng hợp lệ.</td></tr>';
+}
+
+F("availRows").addEventListener("click", e => {
+  const b = e.target.closest(".act-add");
+  if (!b) return;
+  const c = AVAIL[Number(b.dataset.idx)];
+  if (SELECTED.some(s => s.dlrContractNo === c.dlrContractNo && s.ctrCarId === c.ctrCarId)) {
+    say(`CarID '${c.ctrCarId}' đã được thêm!`, false);
+    return;
+  }
+  SELECTED.push({ dlrContractNo: c.dlrContractNo, ctrCarId: c.ctrCarId, modelCode: c.modelCode, specCode: c.specCode, colorCode: c.colorCode, ctrCTDNo: "", remark: "" });
+  renderSelected();
+});
+
+F("selRows").addEventListener("change", e => {
+  if (e.target.classList.contains("sel-rsn")) SELECTED[Number(e.target.dataset.idx)].ctrCTDNo = e.target.value;
+});
+F("selRows").addEventListener("input", e => {
+  if (e.target.classList.contains("sel-rmk")) SELECTED[Number(e.target.dataset.idx)].remark = e.target.value;
+});
+F("selRows").addEventListener("click", e => {
+  const b = e.target.closest(".act-rm");
+  if (!b) return;
+  SELECTED.splice(Number(b.dataset.idx), 1);
+  renderSelected();
+});
+
+F("btnSave").addEventListener("click", async () => {
+  await getToken();
+  const body = {
+    contractCNo: F("cNo").value.trim() || null,
+    dealerCode: F("cDealer").value.trim(),
+    remark: F("cRemark").value.trim() || null,
+    cars: SELECTED.map(x => ({ dlrContractNo: x.dlrContractNo, ctrCarId: x.ctrCarId, ctrCTDNo: x.ctrCTDNo, remark: x.remark || null }))
+  };
+  const r = await fetch("/api/sales/cancel-retail-contracts/create", {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`Tạo đề nghị hủy ${d.contractCNo} thành công (${d.cars} xe).`, true);
+  SELECTED = [];
+  renderSelected();
+  initPage();
+});
+
+F("btnGen").addEventListener("click", initPage);
+F("btnFind").addEventListener("click", findCars);
+initPage();
+</script>
+</body></html>

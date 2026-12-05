@@ -12,6 +12,45 @@ public static class SalesModuleWave2Endpoints
     private static readonly SemaphoreSlim Wave2SchemaLock = new(1, 1);
     private static readonly HashSet<string> Wave2EnsuredConnections = new(StringComparer.Ordinal);
 
+    private static string LikeEsc(string s) => s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+
+    private static string? ResolveDealerScope(ClaimsPrincipal user)
+    {
+        if (user.IsInRole("admin") || string.Equals(user.FindFirst("role")?.Value, "admin", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var dc = user.FindFirst("dealer_code")?.Value ?? user.FindFirst("DealerCode")?.Value;
+        return string.IsNullOrWhiteSpace(dc) ? null : dc.Trim().ToUpperInvariant();
+    }
+
+    private static IResult? CheckDealerAccess(ClaimsPrincipal user, string? targetDealerCode)
+    {
+        var scope = ResolveDealerScope(user);
+        if (scope == null) return null;
+        var target = (targetDealerCode ?? "").Trim().ToUpperInvariant();
+        if (!string.Equals(scope, target, StringComparison.Ordinal))
+            return Results.Json(new { error = "ErrHTC.CommonAppData_DealerNotAccess", message = $"Tài khoản đại lý '{scope}' không có quyền thao tác dữ liệu của đại lý '{target}'." }, statusCode: 403);
+        return null;
+    }
+
+    private static async Task<T> RunInTxAsync<T>(AppDbContext db, Func<Task<T>> action)
+    {
+        if (db.Database.CurrentTransaction != null)
+            return await action();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            var res = await action();
+            await tx.CommitAsync();
+            return res;
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
+    }
+
     public static WebApplication MapSalesModuleWave2Endpoints(this WebApplication app)
     {
         // =========================================================================
@@ -31,12 +70,12 @@ public static class SalesModuleWave2Endpoints
                 var sc = specCode.Trim().ToUpperInvariant();
                 qy = qy.Where(x => x.SpecCode == sc);
             }
-            var rows = await qy.OrderBy(x => x.DealerCode).ThenBy(x => x.SpecCode).Take(1000).ToListAsync();
             if (!string.IsNullOrWhiteSpace(q))
             {
-                var kw = q.Trim().ToUpperInvariant();
-                rows = rows.Where(x => x.DealerCode.ToUpperInvariant().Contains(kw) || x.SpecCode.ToUpperInvariant().Contains(kw)).ToList();
+                var kw = $"%{LikeEsc(q.Trim())}%";
+                qy = qy.Where(x => EF.Functions.Like(x.DealerCode, kw, "\\") || EF.Functions.Like(x.SpecCode, kw, "\\"));
             }
+            var rows = await qy.OrderBy(x => x.DealerCode).ThenBy(x => x.SpecCode).Take(500).ToListAsync();
 
             var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToDictionaryAsync(d => d.DealerCode, d => d.DealerName);
             var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToDictionaryAsync(s => s.SpecCode, s => s);
@@ -96,40 +135,43 @@ public static class SalesModuleWave2Endpoints
             var now = DateTime.Now;
             var version = now.ToString("yyyy-MM-dd HH:mm:ss");
 
-            // Theo Mng_Quota_UpdMultiX_New20230306: ép FlagActive = "1" khi cập nhật và ghi snapshot vào Mng_QuotaHis
-            row.QtyQuota = nextQty;
-            row.FlagActive = "1";
-            row.UpdateDTime = now;
-            row.UpdateBy = string.IsNullOrEmpty(maThucHien) ? who : $"{who} ({maThucHien})";
-            row.LogLUDateTime = now;
-            row.LogLUBy = who;
-
-            db.MngQuotaHiss.Add(new MngQuotaHis
+            return await RunInTxAsync(db, async () =>
             {
-                OrgId = t.OrgId,
-                VesionCode = version,
-                DealerCode = dealerCode,
-                SpecCode = specCode,
-                QtyQuota = row.QtyQuota,
-                FlagActive = row.FlagActive,
-                FunctionName = "Mng_Quota_UpdMultiX",
-                UpdateDTime = row.UpdateDTime,
-                UpdateBy = row.UpdateBy,
-                LogLUDateTime = now,
-                LogLUBy = who
-            });
+                // Theo Mng_Quota_UpdMultiX_New20230306: ép FlagActive = "1" khi cập nhật và ghi snapshot vào Mng_QuotaHis
+                row.QtyQuota = nextQty;
+                row.FlagActive = "1";
+                row.UpdateDTime = now;
+                row.UpdateBy = string.IsNullOrEmpty(maThucHien) ? who : $"{who} ({maThucHien})";
+                row.LogLUDateTime = now;
+                row.LogLUBy = who;
 
-            await db.SaveChangesAsync();
-            return Results.Ok(new
-            {
-                row.DealerCode,
-                row.SpecCode,
-                row.QtyQuota,
-                row.FlagActive,
-                version,
-                maThucHien,
-                row.UpdateDTime,
-                row.UpdateBy
+                db.MngQuotaHiss.Add(new MngQuotaHis
+                {
+                    OrgId = t.OrgId,
+                    VesionCode = version,
+                    DealerCode = dealerCode,
+                    SpecCode = specCode,
+                    QtyQuota = row.QtyQuota,
+                    FlagActive = row.FlagActive,
+                    FunctionName = "Mng_Quota_UpdMultiX",
+                    UpdateDTime = row.UpdateDTime,
+                    UpdateBy = row.UpdateBy,
+                    LogLUDateTime = now,
+                    LogLUBy = who
+                });
+
+                await db.SaveChangesAsync();
+                return Results.Ok(new
+                {
+                    row.DealerCode,
+                    row.SpecCode,
+                    row.QtyQuota,
+                    row.FlagActive,
+                    version,
+                    maThucHien,
+                    row.UpdateDTime,
+                    row.UpdateBy
+                });
             });
         }).RequireAuthorization();
 
@@ -150,7 +192,7 @@ public static class SalesModuleWave2Endpoints
 
             var rows = new List<Dictionary<string, object?>>();
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = $"SELECT \"CustomerBaseCode\", \"CustomerBaseName\", \"FlagActive\", \"LogLUDate\", \"LogLUBy\" FROM \"MstCustomerBases\" WHERE \"OrgId\" = @org ORDER BY \"CustomerBaseCode\" ASC";
+            cmd.CommandText = "SELECT \"CustomerBaseCode\", \"CustomerBaseName\", \"FlagActive\", COALESCE(\"LogLUDateTime\", \"LogLUDate\"), \"LogLUBy\" FROM \"MstCustomerBases\" WHERE \"OrgId\" = @org ORDER BY \"CustomerBaseCode\" ASC";
             AddParam(cmd, "@org", pg ? t.OrgId : t.OrgId.ToString());
             using var rdr = await cmd.ExecuteReaderAsync();
             var idx = 0;
@@ -172,6 +214,7 @@ public static class SalesModuleWave2Endpoints
                     ["customerBaseCode"] = code,
                     ["customerBaseName"] = name,
                     ["flagActive"] = active,
+                    ["logLUDateTime"] = luDate,
                     ["logLUDate"] = luDate,
                     ["logLUBy"] = luBy
                 });
@@ -196,24 +239,28 @@ public static class SalesModuleWave2Endpoints
             var now = DateTime.Now;
 
             using var chk = conn.CreateCommand();
-            chk.CommandText = "SELECT COUNT(1) FROM \"MstCustomerBases\" WHERE \"OrgId\" = @org AND \"CustomerBaseCode\" = @code";
+            chk.CommandText = "SELECT \"FlagActive\" FROM \"MstCustomerBases\" WHERE \"OrgId\" = @org AND \"CustomerBaseCode\" = @code LIMIT 1";
             AddParam(chk, "@org", pg ? t.OrgId : t.OrgId.ToString());
             AddParam(chk, "@code", code);
-            var exists = Convert.ToInt64(await chk.ExecuteScalarAsync()) > 0;
+            var existingFlagObj = await chk.ExecuteScalarAsync();
+            var exists = existingFlagObj != null && existingFlagObj != DBNull.Value;
 
             if (exists && dto.CreateOnly == true)
                 return Results.Conflict(new { error = "ErrHTC.CommonAppData_BizCheckUKKeyNotUnique", message = $"Mã nguồn khách hàng '{code}' đã tồn tại." });
 
-            var flagActive = string.IsNullOrWhiteSpace(dto.FlagActive) ? "1" : (dto.FlagActive.Trim() == "0" ? "0" : "1");
+            // Partial update anti-wipe: giữ nguyên FlagActive hiện hữu nếu không truyền vào khi cập nhật
+            var flagActive = !string.IsNullOrWhiteSpace(dto.FlagActive)
+                ? (dto.FlagActive.Trim() == "0" ? "0" : "1")
+                : (exists ? (existingFlagObj?.ToString() == "0" ? "0" : "1") : "1");
 
             using var cmd = conn.CreateCommand();
             if (exists)
             {
-                cmd.CommandText = "UPDATE \"MstCustomerBases\" SET \"CustomerBaseName\" = @name, \"FlagActive\" = @active, \"LogLUDate\" = @luDate, \"LogLUBy\" = @luBy WHERE \"OrgId\" = @org AND \"CustomerBaseCode\" = @code";
+                cmd.CommandText = "UPDATE \"MstCustomerBases\" SET \"CustomerBaseName\" = @name, \"FlagActive\" = @active, \"LogLUDateTime\" = @luDate, \"LogLUDate\" = @luDate, \"LogLUBy\" = @luBy WHERE \"OrgId\" = @org AND \"CustomerBaseCode\" = @code";
             }
             else
             {
-                cmd.CommandText = "INSERT INTO \"MstCustomerBases\" (\"OrgId\", \"CustomerBaseCode\", \"CustomerBaseName\", \"FlagActive\", \"LogLUDate\", \"LogLUBy\") VALUES (@org, @code, @name, @active, @luDate, @luBy)";
+                cmd.CommandText = "INSERT INTO \"MstCustomerBases\" (\"OrgId\", \"CustomerBaseCode\", \"CustomerBaseName\", \"FlagActive\", \"LogLUDateTime\", \"LogLUDate\", \"LogLUBy\") VALUES (@org, @code, @name, @active, @luDate, @luDate, @luBy)";
             }
             AddParam(cmd, "@org", pg ? t.OrgId : t.OrgId.ToString());
             AddParam(cmd, "@code", code);
@@ -223,7 +270,7 @@ public static class SalesModuleWave2Endpoints
             AddParam(cmd, "@luBy", who);
             await cmd.ExecuteNonQueryAsync();
 
-            return Results.Ok(new { customerBaseCode = code, customerBaseName = name, flagActive, logLUDate = now, logLUBy = who });
+            return Results.Ok(new { customerBaseCode = code, customerBaseName = name, flagActive, logLUDateTime = now, logLUDate = now, logLUBy = who });
         }).RequireAuthorization();
 
         // =========================================================================
@@ -242,8 +289,8 @@ public static class SalesModuleWave2Endpoints
             }
             if (!string.IsNullOrWhiteSpace(q))
             {
-                var kw = q.Trim().ToUpperInvariant();
-                qy = qy.Where(c => c.DlrCtrNo.ToUpper().Contains(kw) || c.DealerCode.ToUpper().Contains(kw));
+                var kw = $"%{LikeEsc(q.Trim())}%";
+                qy = qy.Where(c => EF.Functions.Like(c.DlrCtrNo, kw, "\\") || EF.Functions.Like(c.DealerCode, kw, "\\"));
             }
             var items = await qy.OrderByDescending(c => c.Id).Take(200)
                 .Select(c => new
@@ -289,19 +336,25 @@ public static class SalesModuleWave2Endpoints
                 if (existing == null)
                     return Results.Ok(new { dlrCtrNo = no, deleted = 0 });
 
-                // Nguồn SaveAdjustX: !(DlrSignStatus == P) && !(DlrCtrStatus == NS) -> lỗi InvalidDlrSignStatus
-                if (existing.DlrSignStatus != "P" && existing.DlrCtrStatus != "NS")
-                    return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_InvalidDlrSignStatus", message = "Trạng thái hợp đồng điều chỉnh không cho phép xóa." });
+                var denied = CheckDealerAccess(user, existing.DealerCode);
+                if (denied != null) return denied;
 
-                var deadLines = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == existing.DlrCtrNo).ToListAsync();
-                db.DmsDealerContractDtls.RemoveRange(deadLines);
-                db.DmsDealerContracts.Remove(existing);
-                await db.SaveChangesAsync();
-                return Results.Ok(new { dlrCtrNo = existing.DlrCtrNo, deleted = 1, lines = deadLines.Count });
+                // Nguồn SaveAdjustX: đòi đủ cả 3 trạng thái P / P / NS
+                if (existing.DlrSignStatus != "P" || existing.HTCSignStatus != "P" || existing.DlrCtrStatus != "NS")
+                    return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_InvalidDlrSignStatus", message = "Trạng thái hợp đồng điều chỉnh không cho phép xóa (đòi P / P / NS)." });
+
+                return await RunInTxAsync(db, async () =>
+                {
+                    var deadLines = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == existing.DlrCtrNo).ToListAsync();
+                    db.DmsDealerContractDtls.RemoveRange(deadLines);
+                    db.DmsDealerContracts.Remove(existing);
+                    await db.SaveChangesAsync();
+                    return Results.Ok(new { dlrCtrNo = existing.DlrCtrNo, deleted = 1, lines = deadLines.Count });
+                });
             }
 
-            if (existing != null && existing.DlrSignStatus != "P" && existing.DlrCtrStatus != "NS")
-                return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_InvalidDlrSignStatus", message = $"Hợp đồng '{no}' không ở trạng thái chờ ký (P/NS)." });
+            if (existing != null && (existing.DlrSignStatus != "P" || existing.HTCSignStatus != "P" || existing.DlrCtrStatus != "NS"))
+                return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_InvalidDlrSignStatus", message = $"Hợp đồng '{no}' không ở trạng thái chờ ký (P / P / NS)." });
 
             if (string.IsNullOrEmpty(parentNo))
                 return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_InvalidValue", message = "Chưa chọn số hợp đồng gốc." });
@@ -309,6 +362,8 @@ public static class SalesModuleWave2Endpoints
             var parent = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo == parentNo);
             if (parent == null)
                 return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_CheckDB_CT_DealerContractNotFound", message = $"Không tìm thấy hợp đồng gốc '{parentNo}'." });
+            var deniedParent = CheckDealerAccess(user, parent.DealerCode);
+            if (deniedParent != null) return deniedParent;
             if (parent.DlrSignStatus != "A" || parent.HTCSignStatus != "A2" || parent.DlrCtrStatus != "S")
                 return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_CheckDB_StatusNotMatched", message = $"Hợp đồng gốc '{parentNo}' phải đã ký đủ (A / A2 / S)." });
 
@@ -336,6 +391,8 @@ public static class SalesModuleWave2Endpoints
 
             string? pmTermNo = null;
             PaymentTerm? pmTerm = null;
+            string? firstSoType = null;
+            var seenCarIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var built = new List<DmsDealerContractDtl>();
 
             foreach (var l in linesIn)
@@ -350,6 +407,9 @@ public static class SalesModuleWave2Endpoints
                     return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_InvalidValue", message = "Ghi chú không được vượt quá 400 ký tự." });
 
                 var carId = l.CarId.Trim().ToUpperInvariant();
+                if (!seenCarIds.Add(carId))
+                    return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_Input_DMS40_CT_DealerContractDetailTblInvalid", message = $"Trùng CarId '{carId}' trong chi tiết hợp đồng." });
+
                 var car = await db.CarVinMasters.FirstOrDefaultAsync(v => v.OrgId == t.OrgId && (v.VIN == carId || v.CarId == carId));
                 if (car == null)
                     return Results.BadRequest(new { error = "ErrHTC.CommonAppData_CarCarIdNotFound", message = $"Không tìm thấy xe '{carId}'." });
@@ -358,28 +418,29 @@ public static class SalesModuleWave2Endpoints
                 if (soLine == null)
                     return Results.BadRequest(new { error = "ErrHTC.CommonAppData_OrdSOCodeNotFound", message = $"Xe '{carId}' chưa gắn vào Ord_SalesOrderDetail." });
 
+                var soHead = await db.SalesOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == soLine.SalesOrderId);
+                var soType = soHead?.OrderType ?? "";
+                if (firstSoType == null) firstSoType = soType;
+                else if (!string.Equals(firstSoType, soType, StringComparison.OrdinalIgnoreCase))
+                    return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_InvalidOneSOType", message = $"Xe '{carId}' thuộc loại đơn hàng '{soType}', khác loại '{firstSoType}'." });
+
                 var eff = soLine.ApprovedDate ?? now;
                 var terms = await db.PaymentTerms.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1"
-                    && (x.ModelCode == car.ModelCode || x.SpecCode == car.SpecCode)
+                    && x.SpecCode == car.SpecCode
                     && x.EffectiveDateFrom <= eff && x.EffectiveDateTo >= eff).ToListAsync();
-                if (terms.Count == 1)
+                if (terms.Count == 0 && !string.IsNullOrWhiteSpace(car.ModelCode))
                 {
-                    if (pmTermNo == null) { pmTermNo = terms[0].PMTermNo; pmTerm = terms[0]; }
-                    else if (pmTermNo != terms[0].PMTermNo)
-                        return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_Input_PaymentTermNotMatch", message = $"Điều khoản thanh toán '{terms[0].PMTermNo}' không khớp '{pmTermNo}'." });
+                    terms = await db.PaymentTerms.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1"
+                        && x.ModelCode == car.ModelCode
+                        && x.EffectiveDateFrom <= eff && x.EffectiveDateTo >= eff).ToListAsync();
                 }
-                else if (terms.Count > 1)
-                {
-                    var specTerms = terms.Where(x => x.SpecCode == car.SpecCode).ToList();
-                    if (specTerms.Count == 1)
-                    {
-                        if (pmTermNo == null) { pmTermNo = specTerms[0].PMTermNo; pmTerm = specTerms[0]; }
-                        else if (pmTermNo != specTerms[0].PMTermNo)
-                            return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_Input_PaymentTermNotMatch", message = $"Điều khoản thanh toán '{specTerms[0].PMTermNo}' không khớp '{pmTermNo}'." });
-                    }
-                    else
-                        return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_Input_InvalidPaymentTerm", message = $"Xe '{carId}' khớp nhiều điều khoản thanh toán." });
-                }
+                if (terms.Count != 1)
+                    return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_Input_InvalidPaymentTerm", message = $"Xe '{carId}' tìm thấy {terms.Count} điều khoản thanh toán hiệu lực (đòi đúng 1)." });
+
+                var term = terms[0];
+                if (pmTermNo == null) { pmTermNo = term.PMTermNo; pmTerm = term; }
+                else if (pmTermNo != term.PMTermNo)
+                    return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_Input_PaymentTermNotMatch", message = $"Điều khoản thanh toán '{term.PMTermNo}' không khớp '{pmTermNo}'." });
 
                 built.Add(new DmsDealerContractDtl
                 {
@@ -389,7 +450,7 @@ public static class SalesModuleWave2Endpoints
                     OriginNo = l.OriginNo.Trim(),
                     ProductionYear = l.ProductionYear ?? now.Year,
                     UnitPrice = l.UnitPrice ?? car.UnitPriceActual ?? 0m,
-                    ApprovedDate = now.Date,
+                    ApprovedDate = soLine.ApprovedDate ?? now.Date,
                     DlrCtrStatusDtl = "NS",
                     FlagDepositPmt = pmTerm?.FlagDepositPmt ?? "0",
                     Remark = (l.Remark ?? "").Trim(),
@@ -398,47 +459,50 @@ public static class SalesModuleWave2Endpoints
                 });
             }
 
-            var c = existing ?? new DmsDealerContract { OrgId = t.OrgId, DlrCtrNo = no };
-            c.DlrCtrNoParent = parent.DlrCtrNo;
-            c.DCPType = parent.DCPType;
-            c.DealerCode = parent.DealerCode;
-            c.BankCodeMD = parent.BankCodeMD;
-            c.ContractDate = now.Date;
-            c.TotalAmount = 0m; // SaveAdjustX khởi tạo TotalAmount = 0.0
-            c.CreateDTime ??= now;
-            c.CreateBy ??= who;
-            c.LUDTime = now;
-            c.LUBy = who;
-            c.DlrApprDTime = null; c.DlrApprBy = null;
-            c.HTCAppr1DTime = null; c.HTCAppr1By = null;
-            c.HTCAppr2DTime = null; c.HTCAppr2By = null;
-            c.RejectDTime = null; c.RejectBy = null;
-            c.CancelDTime = null; c.CancelBy = null;
-            c.FlagDlrCtrAdjust = "1";
-            c.DlrSignStatus = "P";
-            c.HTCSignStatus = "P";
-            c.DlrCtrStatus = "NS";
-            c.Remark = (dto.Remark ?? "").Trim();
-            c.PMTermNo = pmTermNo ?? parent.PMTermNo;
-            c.DepositPercent = pmTerm?.DepositPercent ?? parent.DepositPercent;
-            c.GuaranteePercent = pmTerm?.GuaranteePercent ?? parent.GuaranteePercent;
-            c.GuaranteeDays = pmTerm?.GuaranteeDays ?? parent.GuaranteeDays;
-            c.DepositDutyEndDays = pmTerm?.DepositDutyEndDays ?? parent.DepositDutyEndDays;
-            c.GuaranteeEndDays = pmTerm?.GuaranteeEndDays ?? parent.GuaranteeEndDays;
-            c.LogLUDateTime = now;
-            c.LogLUBy = who;
-            if (existing == null) db.DmsDealerContracts.Add(c);
-
-            var oldLines = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == no).ToListAsync();
-            if (oldLines.Count > 0) db.DmsDealerContractDtls.RemoveRange(oldLines);
-            db.DmsDealerContractDtls.AddRange(built);
-            await db.SaveChangesAsync();
-
-            return Results.Ok(new
+            return await RunInTxAsync(db, async () =>
             {
-                c.DlrCtrNo, c.DlrCtrNoParent, c.DealerCode, c.DCPType, c.BankCodeMD,
-                c.ContractDate, c.FlagDlrCtrAdjust, c.DlrSignStatus, c.HTCSignStatus, c.DlrCtrStatus,
-                lines = built.Count
+                var c = existing ?? new DmsDealerContract { OrgId = t.OrgId, DlrCtrNo = no };
+                c.DlrCtrNoParent = parent.DlrCtrNo;
+                c.DCPType = parent.DCPType;
+                c.DealerCode = parent.DealerCode;
+                c.BankCodeMD = parent.BankCodeMD;
+                c.ContractDate = now.Date;
+                c.TotalAmount = 0m; // SaveAdjustX khởi tạo TotalAmount = 0.0
+                c.CreateDTime ??= now;
+                c.CreateBy ??= who;
+                c.LUDTime = now;
+                c.LUBy = who;
+                c.DlrApprDTime = null; c.DlrApprBy = null;
+                c.HTCAppr1DTime = null; c.HTCAppr1By = null;
+                c.HTCAppr2DTime = null; c.HTCAppr2By = null;
+                c.RejectDTime = null; c.RejectBy = null;
+                c.CancelDTime = null; c.CancelBy = null;
+                c.FlagDlrCtrAdjust = "1";
+                c.DlrSignStatus = "P";
+                c.HTCSignStatus = "P";
+                c.DlrCtrStatus = "NS";
+                c.Remark = (dto.Remark ?? "").Trim();
+                c.PMTermNo = pmTermNo ?? parent.PMTermNo;
+                c.DepositPercent = pmTerm?.DepositPercent ?? parent.DepositPercent;
+                c.GuaranteePercent = pmTerm?.GuaranteePercent ?? parent.GuaranteePercent;
+                c.GuaranteeDays = pmTerm?.GuaranteeDays ?? parent.GuaranteeDays;
+                c.DepositDutyEndDays = pmTerm?.DepositDutyEndDays ?? parent.DepositDutyEndDays;
+                c.GuaranteeEndDays = pmTerm?.GuaranteeEndDays ?? parent.GuaranteeEndDays;
+                c.LogLUDateTime = now;
+                c.LogLUBy = who;
+                if (existing == null) db.DmsDealerContracts.Add(c);
+
+                var oldLines = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == no).ToListAsync();
+                if (oldLines.Count > 0) db.DmsDealerContractDtls.RemoveRange(oldLines);
+                db.DmsDealerContractDtls.AddRange(built);
+                await db.SaveChangesAsync();
+
+                return Results.Ok(new
+                {
+                    c.DlrCtrNo, c.DlrCtrNoParent, c.DealerCode, c.DCPType, c.BankCodeMD,
+                    c.ContractDate, c.FlagDlrCtrAdjust, c.DlrSignStatus, c.HTCSignStatus, c.DlrCtrStatus,
+                    lines = built.Count
+                });
             });
         }).RequireAuthorization();
 
@@ -575,6 +639,15 @@ public static class SalesModuleWave2Endpoints
                 var storageCode = (r.StorageCode ?? "").Trim().ToUpperInvariant();
                 if (string.IsNullOrEmpty(storageCode))
                     return Results.BadRequest(new { error = "ErrHTC.Sto_TranspPlanCreate_InvalidStorageCode", message = $"Dòng {vinPlan} thiếu StorageCode." });
+                if (!await db.Storages.AnyAsync(s => s.OrgId == t.OrgId && s.StorageCode == storageCode && s.FlagActive == "1"))
+                    return Results.BadRequest(new { error = "ErrHTC.Sto_TranspPlanCreate_InvalidStorageCode", message = $"Kho '{storageCode}' không tồn tại hoặc ngừng hoạt động." });
+
+                var carId = string.IsNullOrWhiteSpace(r.CarId) ? null : r.CarId.Trim().ToUpperInvariant();
+                if (!string.IsNullOrEmpty(carId))
+                {
+                    if (!await db.CarVinMasters.AnyAsync(c => c.OrgId == t.OrgId && (c.CarId == carId || c.VIN == carId)))
+                        return Results.BadRequest(new { error = "ErrHTC.CommonAppData_CarCarIdNotFound", message = $"Không tìm thấy CarId '{carId}' trong Car_VIN." });
+                }
 
                 if (frv == "1")
                 {
@@ -606,7 +679,7 @@ public static class SalesModuleWave2Endpoints
                     ExpectedDate = expDate,
                     TPStatus = "P",
                     TransporterStatus = "P",
-                    CarId = string.IsNullOrWhiteSpace(r.CarId) ? null : r.CarId.Trim().ToUpperInvariant(),
+                    CarId = carId,
                     CreatedDate = now,
                     CreatedBy = who,
                     LogLUDateTime = now,
@@ -614,9 +687,12 @@ public static class SalesModuleWave2Endpoints
                 });
             }
 
-            db.TransportPlans.AddRange(toInsert);
-            await db.SaveChangesAsync();
-            return Results.Ok(new { imported = toInsert.Count, items = toInsert.Select(x => new { x.VINPlan, x.Vin, x.ModelCode, x.StorageCode, x.ExpectedDate, x.TPStatus }) });
+            return await RunInTxAsync(db, async () =>
+            {
+                db.TransportPlans.AddRange(toInsert);
+                await db.SaveChangesAsync();
+                return Results.Ok(new { imported = toInsert.Count, items = toInsert.Select(x => new { x.VINPlan, x.Vin, x.ModelCode, x.StorageCode, x.ExpectedDate, x.TPStatus }) });
+            });
         }).RequireAuthorization();
 
         // =========================================================================
@@ -632,8 +708,8 @@ public static class SalesModuleWave2Endpoints
             var q = db.DlrContractCancels.Where(x => x.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(contractCNo))
             {
-                var k = contractCNo.Trim().ToUpperInvariant();
-                q = q.Where(x => x.ContractCNo.ToUpper().Contains(k));
+                var k = $"%{LikeEsc(contractCNo.Trim())}%";
+                q = q.Where(x => EF.Functions.Like(x.ContractCNo, k, "\\"));
             }
             if (!string.IsNullOrWhiteSpace(dealerCode))
             {
@@ -772,13 +848,16 @@ public static class SalesModuleWave2Endpoints
             if (head.ContractCancelStatus == "A")
                 return Results.BadRequest(new { error = "ErrHTC.Dlr_ContractCancel_ApproveMulti_Input_ContractCancelTblInvalid", message = "Không thể xóa Đề nghị hủy trạng thái 'A'." });
 
-            var dtls = await db.DlrContractCancelDtls.Where(d => d.OrgId == t.OrgId && d.ContractCNo == head.ContractCNo).ToListAsync();
-            var cars = await db.DlrContractCancelCars.Where(c => c.OrgId == t.OrgId && c.ContractCNo == head.ContractCNo).ToListAsync();
-            db.DlrContractCancelCars.RemoveRange(cars);
-            db.DlrContractCancelDtls.RemoveRange(dtls);
-            db.DlrContractCancels.Remove(head);
-            await db.SaveChangesAsync();
-            return Results.Ok(new { contractCNo = head.ContractCNo, deleted = 1 });
+            return await RunInTxAsync(db, async () =>
+            {
+                var dtls = await db.DlrContractCancelDtls.Where(d => d.OrgId == t.OrgId && d.ContractCNo == head.ContractCNo).ToListAsync();
+                var cars = await db.DlrContractCancelCars.Where(c => c.OrgId == t.OrgId && c.ContractCNo == head.ContractCNo).ToListAsync();
+                db.DlrContractCancelCars.RemoveRange(cars);
+                db.DlrContractCancelDtls.RemoveRange(dtls);
+                db.DlrContractCancels.Remove(head);
+                await db.SaveChangesAsync();
+                return Results.Ok(new { contractCNo = head.ContractCNo, deleted = 1 });
+            });
         }).RequireAuthorization();
 
         // =========================================================================
@@ -800,8 +879,8 @@ public static class SalesModuleWave2Endpoints
             }
             if (!string.IsNullOrWhiteSpace(dlrCtrNo))
             {
-                var k = dlrCtrNo.Trim().ToUpperInvariant();
-                q = q.Where(c => c.DlrCtrNo.ToUpper().Contains(k));
+                var k = $"%{LikeEsc(dlrCtrNo.Trim())}%";
+                q = q.Where(c => EF.Functions.Like(c.DlrCtrNo, k, "\\"));
             }
             if (!string.IsNullOrWhiteSpace(dlrSignStatus)) q = q.Where(c => c.DlrSignStatus == dlrSignStatus.Trim());
             if (!string.IsNullOrWhiteSpace(htcSignStatus)) q = q.Where(c => c.HTCSignStatus == htcSignStatus.Trim());
@@ -815,8 +894,8 @@ public static class SalesModuleWave2Endpoints
             if (createDTimeTo.HasValue) q = q.Where(c => c.CreateDTime <= createDTimeTo.Value.Date.AddDays(1).AddSeconds(-1));
             if (!string.IsNullOrWhiteSpace(carId))
             {
-                var cid = carId.Trim().ToUpperInvariant();
-                var nos = db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.CarId.ToUpper().Contains(cid)).Select(l => l.DlrCtrNo);
+                var cid = $"%{LikeEsc(carId.Trim())}%";
+                var nos = db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && EF.Functions.Like(l.CarId, cid, "\\")).Select(l => l.DlrCtrNo);
                 q = q.Where(c => nos.Contains(c.DlrCtrNo));
             }
 
@@ -861,6 +940,8 @@ public static class SalesModuleWave2Endpoints
             var c = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo.ToUpper() == key);
             if (c == null)
                 return Results.NotFound(new { error = "ErrHTC.DMS40_CT_DealerContract_CheckDB_CT_DealerContractNotFound", dlrCtrNo = key });
+            var denied = CheckDealerAccess(user, c.DealerCode);
+            if (denied != null) return denied;
 
             if (c.DlrSignStatus != "P")
                 return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_CheckDB_DlrSignStatusNotMatched", message = $"DlrSignStatus='{c.DlrSignStatus}', chỉ ký khi 'P'." });
@@ -875,36 +956,42 @@ public static class SalesModuleWave2Endpoints
 
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
-            c.DlrSignStatus = "A";
-            c.DlrApprDTime = now;
-            c.DlrApprBy = who;
-            if (!string.IsNullOrWhiteSpace(dto?.FilePath)) c.FilePath = dto.FilePath.Trim();
-
-            var dtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == c.DlrCtrNo).ToListAsync();
-            if (!isAdjust)
+            return await RunInTxAsync(db, async () =>
             {
-                foreach (var l in dtls) { l.DlrCtrStatusDtl = "A"; l.LogLUDateTime = now; l.LogLUBy = who; }
-            }
-            else
-            {
-                c.DlrCtrStatus = "S";
-                if (dto?.Remark != null) c.Remark = dto.Remark.Trim();
-                foreach (var l in dtls) { l.DlrCtrStatusDtl = "S"; l.LogLUDateTime = now; l.LogLUBy = who; }
+                c.DlrSignStatus = "A";
+                c.DlrApprDTime = now;
+                c.DlrApprBy = who;
+                c.LUDTime = now;
+                c.LUBy = who;
+                if (!string.IsNullOrWhiteSpace(dto?.FilePath)) c.FilePath = dto.FilePath.Trim();
 
-                if (!string.IsNullOrWhiteSpace(c.DlrCtrNoParent))
+                var dtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == c.DlrCtrNo).ToListAsync();
+                if (!isAdjust)
                 {
-                    var parent = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo == c.DlrCtrNoParent);
-                    if (parent != null)
+                    foreach (var l in dtls) { l.DlrCtrStatusDtl = "A"; l.LogLUDateTime = now; l.LogLUBy = who; }
+                }
+                else
+                {
+                    c.DlrCtrStatus = "S";
+                    if (dto?.Remark != null) c.Remark = dto.Remark.Trim();
+                    foreach (var l in dtls) { l.DlrCtrStatusDtl = "S"; l.LogLUDateTime = now; l.LogLUBy = who; }
+
+                    if (!string.IsNullOrWhiteSpace(c.DlrCtrNoParent))
                     {
-                        parent.DlrCtrStatus = "AJ"; parent.LogLUDateTime = now; parent.LogLUBy = who;
-                        var pDtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == parent.DlrCtrNo).ToListAsync();
-                        foreach (var l in pDtls) { l.DlrCtrStatusDtl = "AJ"; l.LogLUDateTime = now; l.LogLUBy = who; }
+                        var parent = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo == c.DlrCtrNoParent);
+                        if (parent != null)
+                        {
+                            parent.DlrCtrStatus = "AJ"; parent.LUDTime = now; parent.LUBy = who;
+                            parent.LogLUDateTime = now; parent.LogLUBy = who;
+                            var pDtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == parent.DlrCtrNo).ToListAsync();
+                            foreach (var l in pDtls) { l.DlrCtrStatusDtl = "AJ"; l.LogLUDateTime = now; l.LogLUBy = who; }
+                        }
                     }
                 }
-            }
-            c.LogLUDateTime = now; c.LogLUBy = who;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.HTCSignStatus, c.DlrCtrStatus, adjust = isAdjust });
+                c.LogLUDateTime = now; c.LogLUBy = who;
+                await db.SaveChangesAsync();
+                return Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.HTCSignStatus, c.DlrCtrStatus, adjust = isAdjust });
+            });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/dms40-dealer-contracts/{no}/dlr-cancel", async (
@@ -914,43 +1001,53 @@ public static class SalesModuleWave2Endpoints
             var c = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo.ToUpper() == key);
             if (c == null)
                 return Results.NotFound(new { error = "ErrHTC.DMS40_CT_DealerContract_CheckDB_CT_DealerContractNotFound", dlrCtrNo = key });
+            var denied = CheckDealerAccess(user, c.DealerCode);
+            if (denied != null) return denied;
 
             if (c.DlrSignStatus != "A" || c.HTCSignStatus != "P" || c.DlrCtrStatus != "NS")
                 return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_DlrCancel_InvalidValue", message = "Chỉ đại lý hủy được khi Dlr='A', HTC='P', Status='NS'." });
 
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
-            c.DlrSignStatus = "C";
-            c.DlrCtrStatus = "C";
-            c.CancelDTime = now;
-            c.CancelBy = who;
-            c.LUDTime = now; c.LUBy = who;
-            c.LogLUDateTime = now; c.LogLUBy = who;
-            if (dto?.Remark != null) c.Remark = dto.Remark.Trim();
+            return await RunInTxAsync(db, async () =>
+            {
+                c.DlrSignStatus = "C";
+                c.DlrCtrStatus = "C";
+                c.CancelDTime = now;
+                c.CancelBy = who;
+                c.LUDTime = now; c.LUBy = who;
+                c.LogLUDateTime = now; c.LogLUBy = who;
+                if (dto?.Remark != null) c.Remark = dto.Remark.Trim();
 
-            var dtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == c.DlrCtrNo).ToListAsync();
-            foreach (var l in dtls) { l.DlrCtrStatusDtl = "C"; l.LogLUDateTime = now; l.LogLUBy = who; }
+                var dtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == c.DlrCtrNo).ToListAsync();
+                foreach (var l in dtls) { l.DlrCtrStatusDtl = "C"; l.LogLUDateTime = now; l.LogLUBy = who; }
 
-            await db.SaveChangesAsync();
-            return Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.DlrCtrStatus });
+                await db.SaveChangesAsync();
+                return Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.DlrCtrStatus });
+            });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/dms40-dealer-contracts/{no}/delete", async (
-            string no, AppDbContext db, ITenantContext t) =>
+            string no, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
             var key = no.Trim().ToUpperInvariant();
             var c = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo.ToUpper() == key);
             if (c == null)
                 return Results.Ok(new { dlrCtrNo = key, deleted = 0 });
+            var denied = CheckDealerAccess(user, c.DealerCode);
+            if (denied != null) return denied;
 
             if (c.DlrSignStatus != "P" || c.HTCSignStatus != "P" || c.DlrCtrStatus != "NS")
                 return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_Save_InvalidDlrSignStatus", message = "Chỉ xóa được hợp đồng ở trạng thái P / P / NS." });
 
-            var dtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == c.DlrCtrNo).ToListAsync();
-            db.DmsDealerContractDtls.RemoveRange(dtls);
-            db.DmsDealerContracts.Remove(c);
-            await db.SaveChangesAsync();
-            return Results.Ok(new { dlrCtrNo = c.DlrCtrNo, deleted = 1 });
+            return await RunInTxAsync(db, async () =>
+            {
+                var dtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == c.DlrCtrNo).ToListAsync();
+                db.DmsDealerContractDtls.RemoveRange(dtls);
+                db.DmsDealerContracts.Remove(c);
+                await db.SaveChangesAsync();
+                return Results.Ok(new { dlrCtrNo = c.DlrCtrNo, deleted = 1 });
+            });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/dms40-dealer-contracts/{no}/select-bank-md", async (
@@ -960,6 +1057,8 @@ public static class SalesModuleWave2Endpoints
             var c = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo.ToUpper() == key);
             if (c == null)
                 return Results.NotFound(new { error = "ErrHTC.DMS40_CT_DealerContract_CheckDB_CT_DealerContractNotFound", dlrCtrNo = key });
+            var denied = CheckDealerAccess(user, c.DealerCode);
+            if (denied != null) return denied;
 
             if (c.DlrSignStatus != "A" || c.HTCSignStatus != "A2" || c.DlrCtrStatus != "S")
                 return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_CheckDB_StatusNotMatched", message = "Chỉ chọn NH bảo lãnh MD cho HĐ đã ký đủ (A / A2 / S)." });
@@ -980,11 +1079,17 @@ public static class SalesModuleWave2Endpoints
                 return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_Update_ExistDlrCtrStatusNoNotCancel", message = "HĐ còn hợp đồng điều chỉnh chưa hủy." });
 
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
-            c.BankCodeMD = bank;
-            c.LogLUDateTime = DateTime.Now;
-            c.LogLUBy = who;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { c.DlrCtrNo, c.BankCodeMD });
+            var now = DateTime.Now;
+            return await RunInTxAsync(db, async () =>
+            {
+                c.BankCodeMD = bank;
+                c.LUDTime = now;
+                c.LUBy = who;
+                c.LogLUDateTime = now;
+                c.LogLUBy = who;
+                await db.SaveChangesAsync();
+                return Results.Ok(new { c.DlrCtrNo, c.BankCodeMD });
+            });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/dms40-dealer-contracts/{no}/htc-approve1", async (
@@ -1005,13 +1110,17 @@ public static class SalesModuleWave2Endpoints
 
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
-            c.HTCSignStatus = "A1";
-            c.HTCAppr1DTime = now;
-            c.HTCAppr1By = who;
-            if (dto?.Remark != null) c.Remark = dto.Remark.Trim();
-            c.LogLUDateTime = now; c.LogLUBy = who;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.HTCSignStatus, c.DlrCtrStatus });
+            return await RunInTxAsync(db, async () =>
+            {
+                c.HTCSignStatus = "A1";
+                c.HTCAppr1DTime = now;
+                c.HTCAppr1By = who;
+                c.LUDTime = now; c.LUBy = who;
+                if (dto?.Remark != null) c.Remark = dto.Remark.Trim();
+                c.LogLUDateTime = now; c.LogLUBy = who;
+                await db.SaveChangesAsync();
+                return Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.HTCSignStatus, c.DlrCtrStatus });
+            });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/dms40-dealer-contracts/{no}/htc-approve2", async (
@@ -1032,30 +1141,51 @@ public static class SalesModuleWave2Endpoints
 
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
-            c.HTCSignStatus = "A2";
-            c.HTCAppr2DTime = now;
-            c.HTCAppr2By = who;
-            if (!string.IsNullOrWhiteSpace(dto?.FilePath)) c.FilePath = dto.FilePath.Trim();
-            if (dto?.Remark != null) c.Remark = dto.Remark.Trim();
-
-            if (!isAdjust)
+            return await RunInTxAsync(db, async () =>
             {
-                c.DlrCtrStatus = "S";
-                var dtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == c.DlrCtrNo).ToListAsync();
-                foreach (var l in dtls) { l.DlrCtrStatusDtl = "S"; l.LogLUDateTime = now; l.LogLUBy = who; }
+                c.HTCSignStatus = "A2";
+                c.HTCAppr2DTime = now;
+                c.HTCAppr2By = who;
+                c.LUDTime = now; c.LUBy = who;
+                if (!string.IsNullOrWhiteSpace(dto?.FilePath)) c.FilePath = dto.FilePath.Trim();
+                if (dto?.Remark != null) c.Remark = dto.Remark.Trim();
 
-                var carIds = dtls.Select(l => l.CarId).Distinct().ToList();
-                var cars = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && (carIds.Contains(v.VIN) || (v.CarId != null && carIds.Contains(v.CarId)))).ToListAsync();
-                foreach (var car in cars)
+                if (!isAdjust)
                 {
-                    car.DlrCtrNo = c.DlrCtrNo;
-                    car.FlagDealerContractDMS40 = "1";
-                    car.LogLUDateTime = now; car.LogLUBy = who;
+                    c.DlrCtrStatus = "S";
+                    var dtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == c.DlrCtrNo).ToListAsync();
+                    foreach (var l in dtls) { l.DlrCtrStatusDtl = "S"; l.LogLUDateTime = now; l.LogLUBy = who; }
+
+                    var carIds = dtls.Select(l => l.CarId).Distinct().ToList();
+                    var cars = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && (carIds.Contains(v.VIN) || (v.CarId != null && carIds.Contains(v.CarId)))).ToListAsync();
+                    foreach (var car in cars)
+                    {
+                        car.DlrCtrNo = c.DlrCtrNo;
+                        car.FlagDealerContractDMS40 = "1";
+                        car.LogLUDateTime = now; car.LogLUBy = who;
+                    }
+
+                    // Cập nhật hạn đặt cọc & bảo lãnh trên đơn hàng SO liên quan theo DepositDutyEndDays / GuaranteeEndDays
+                    if ((c.DepositDutyEndDays ?? 0) > 0 || (c.GuaranteeEndDays ?? 0) > 0)
+                    {
+                        var allCarKeys = carIds.Concat(cars.Select(v => v.VIN)).Distinct().ToList();
+                        var soLines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && l.CarId != null && allCarKeys.Contains(l.CarId)).ToListAsync();
+                        var soIds = soLines.Select(l => l.SalesOrderId).Distinct().ToList();
+                        var soCodes = cars.Where(v => !string.IsNullOrWhiteSpace(v.SOCode)).Select(v => v.SOCode!).Distinct().ToList();
+                        var sos = await db.SalesOrders.Where(o => o.OrgId == t.OrgId && (soIds.Contains(o.Id) || soCodes.Contains(o.SoCode))).ToListAsync();
+                        foreach (var so in sos)
+                        {
+                            if ((c.DepositDutyEndDays ?? 0) > 0 && so.DepositDutyEndDate == null)
+                                so.DepositDutyEndDate = now.Date.AddDays(c.DepositDutyEndDays!.Value);
+                            if ((c.GuaranteeEndDays ?? 0) > 0 && so.GrtEndDate == null)
+                                so.GrtEndDate = now.Date.AddDays(c.GuaranteeEndDays!.Value);
+                        }
+                    }
                 }
-            }
-            c.LogLUDateTime = now; c.LogLUBy = who;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.HTCSignStatus, c.DlrCtrStatus, adjust = isAdjust });
+                c.LogLUDateTime = now; c.LogLUBy = who;
+                await db.SaveChangesAsync();
+                return Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.HTCSignStatus, c.DlrCtrStatus, adjust = isAdjust });
+            });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/dms40-dealer-contracts/{no}/htc-reject", async (
@@ -1074,23 +1204,40 @@ public static class SalesModuleWave2Endpoints
             {
                 if (c.DlrSignStatus != "A" || c.DlrCtrStatus != "NS" || (c.HTCSignStatus != "P" && c.HTCSignStatus != "A1"))
                     return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_HTCReject", message = "HĐ thường chỉ từ chối khi Dlr='A', Status='NS', HTC='P'/'A1'." });
-                c.HTCSignStatus = "R";
-                c.DlrCtrStatus = "C";
             }
             else
             {
                 if (c.DlrSignStatus != "P" || (c.HTCSignStatus != "A1" && c.HTCSignStatus != "A2") || (c.DlrCtrStatus != "NS" && c.DlrCtrStatus != "S"))
                     return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_HTCRejectAdjust", message = "HĐ điều chỉnh chỉ từ chối sau khi HTC đã duyệt A1/A2." });
-                if (c.HTCSignStatus == "A1") { c.HTCSignStatus = "P"; c.DlrCtrStatus = "NS"; }
-                else { c.HTCSignStatus = "R"; c.DlrCtrStatus = "C"; }
             }
 
-            c.RejectDTime = now;
-            c.RejectBy = who;
-            if (dto?.Remark != null) c.Remark = dto.Remark.Trim();
-            c.LogLUDateTime = now; c.LogLUBy = who;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.HTCSignStatus, c.DlrCtrStatus });
+            return await RunInTxAsync(db, async () =>
+            {
+                string nextDtlStatus;
+                if (!isAdjust)
+                {
+                    c.HTCSignStatus = "R";
+                    c.DlrCtrStatus = "C";
+                    nextDtlStatus = "C";
+                }
+                else
+                {
+                    if (c.HTCSignStatus == "A1") { c.HTCSignStatus = "P"; c.DlrCtrStatus = "NS"; nextDtlStatus = "NS"; }
+                    else { c.HTCSignStatus = "R"; c.DlrCtrStatus = "C"; nextDtlStatus = "C"; }
+                }
+
+                c.RejectDTime = now;
+                c.RejectBy = who;
+                c.LUDTime = now; c.LUBy = who;
+                if (dto?.Remark != null) c.Remark = dto.Remark.Trim();
+                c.LogLUDateTime = now; c.LogLUBy = who;
+
+                var dtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == c.DlrCtrNo).ToListAsync();
+                foreach (var l in dtls) { l.DlrCtrStatusDtl = nextDtlStatus; l.LogLUDateTime = now; l.LogLUBy = who; }
+
+                await db.SaveChangesAsync();
+                return Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.HTCSignStatus, c.DlrCtrStatus });
+            });
         }).RequireAuthorization();
 
         // =========================================================================
@@ -1105,13 +1252,13 @@ public static class SalesModuleWave2Endpoints
             var q = db.DmsCancelMinutesSet.Where(m => m.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(cancelMinutesNo))
             {
-                var k = cancelMinutesNo.Trim().ToUpperInvariant();
-                q = q.Where(m => m.CancelMinutesNo.ToUpper().Contains(k));
+                var k = $"%{LikeEsc(cancelMinutesNo.Trim())}%";
+                q = q.Where(m => EF.Functions.Like(m.CancelMinutesNo, k, "\\"));
             }
             if (!string.IsNullOrWhiteSpace(dlrCtrNo))
             {
-                var k = dlrCtrNo.Trim().ToUpperInvariant();
-                q = q.Where(m => m.DlrCtrNo.ToUpper().Contains(k));
+                var k = $"%{LikeEsc(dlrCtrNo.Trim())}%";
+                q = q.Where(m => EF.Functions.Like(m.DlrCtrNo, k, "\\"));
             }
             if (!string.IsNullOrWhiteSpace(dealerCode))
             {
@@ -1156,40 +1303,63 @@ public static class SalesModuleWave2Endpoints
             var ctr = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo.ToUpper() == ctrNo);
             if (ctr == null)
                 return Results.NotFound(new { error = "ErrHTC.CommonAppData_ContractDealerContractNotFound", dlrCtrNo = ctrNo });
+            var denied = CheckDealerAccess(user, ctr.DealerCode);
+            if (denied != null) return denied;
             if (ctr.DlrSignStatus != "A" || ctr.HTCSignStatus != "A2" || ctr.DlrCtrStatus != "S")
                 return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_CheckDB_StatusNotMatched", message = "Chỉ lập biên bản hủy cho hợp đồng đã ký đủ (A / A2 / S)." });
 
+            if (!string.IsNullOrWhiteSpace(ctr.BankCodeMD))
+                return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_Update_InvalidExistBankCodeMD", message = $"Hợp đồng '{ctr.DlrCtrNo}' đã có ngân hàng bảo lãnh MD '{ctr.BankCodeMD}', không thể lập BB hủy." });
+
+            if (await db.DmsDealerContracts.AnyAsync(x => x.OrgId == t.OrgId && x.DlrCtrNoParent == ctr.DlrCtrNo && x.DlrCtrStatus != "C"))
+                return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_ExistCT_DealerContractAdjustNoNotCancel", message = "Hợp đồng đã có hợp đồng điều chỉnh chưa hủy." });
+
             if (await db.DmsCancelMinutesSet.AnyAsync(m => m.OrgId == t.OrgId && m.DlrCtrNo == ctr.DlrCtrNo && m.CancelMinutesStatus != "C"))
                 return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_Save_ExistCancelMinutesNoNotCancel", message = "Hợp đồng đã có biên bản hủy chưa hủy." });
+
+            var ctrCarIds = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == ctr.DlrCtrNo).Select(l => l.CarId).Distinct().ToListAsync();
+            var vins = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && (ctrCarIds.Contains(v.VIN) || (v.CarId != null && ctrCarIds.Contains(v.CarId)))).Select(v => v.VIN).ToListAsync();
+            var allKeys = ctrCarIds.Concat(vins).Distinct().ToList();
+
+            if (await db.DeliveryOrderCars.AnyAsync(d => d.OrgId == t.OrgId && d.ConfirmStatus != "C"
+                && (d.DlrCtrNo == ctr.DlrCtrNo || (d.CarId != null && allKeys.Contains(d.CarId)) || allKeys.Contains(d.Vin))))
+                return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_Save", message = "Hợp đồng/xe đã phát sinh lệnh giao (DeliveryOrder) chưa hủy." });
+
+            if (await db.BankGuaranteeDtls.AnyAsync(g => g.OrgId == t.OrgId && g.GuaranteeDetailStatus != "C" && g.GuaranteeDetailStatus != "R"
+                && (g.DlrCtrNo == ctr.DlrCtrNo || (g.CarId != null && allKeys.Contains(g.CarId)) || allKeys.Contains(g.VIN))))
+                return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_Save", message = "Hợp đồng/xe đang có bảo lãnh ngân hàng hiệu lực." });
 
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
             var seq = await db.DmsCancelMinutesSet.CountAsync(m => m.OrgId == t.OrgId && m.DlrCtrNo == ctr.DlrCtrNo) + 1;
             var no = string.IsNullOrWhiteSpace(dto.CancelMinutesNo) ? $"{ctr.DlrCtrNo}.{seq}" : dto.CancelMinutesNo.Trim().ToUpperInvariant();
 
-            var m = new DmsCancelMinutes
+            return await RunInTxAsync(db, async () =>
             {
-                OrgId = t.OrgId,
-                CancelMinutesNo = no,
-                DlrCtrNo = ctr.DlrCtrNo,
-                DealerCode = ctr.DealerCode,
-                FileName = dto.FileName,
-                FilePath = dto.FilePath,
-                Remark = dto.Remark,
-                FlagIsDelete = "0",
-                CancelMinutesStatus = "NS",
-                DlrSignCcMnStatus = "P",
-                HTCSignCcMnStatus = "P",
-                CreateDTime = now,
-                CreateBy = who,
-                LUDTime = now,
-                LUBy = who,
-                LogLUDateTime = now,
-                LogLUBy = who
-            };
-            db.DmsCancelMinutesSet.Add(m);
-            await db.SaveChangesAsync();
-            return Results.Ok(new { m.CancelMinutesNo, m.DlrCtrNo, m.DealerCode, m.DlrSignCcMnStatus, m.HTCSignCcMnStatus, m.CancelMinutesStatus });
+                var m = new DmsCancelMinutes
+                {
+                    OrgId = t.OrgId,
+                    CancelMinutesNo = no,
+                    DlrCtrNo = ctr.DlrCtrNo,
+                    DealerCode = ctr.DealerCode,
+                    FileName = dto.FileName,
+                    FilePath = dto.FilePath,
+                    Remark = dto.Remark,
+                    FlagIsDelete = "0",
+                    CancelMinutesStatus = "NS",
+                    DlrSignCcMnStatus = "P",
+                    HTCSignCcMnStatus = "P",
+                    CreateDTime = now,
+                    CreateBy = who,
+                    LUDTime = now,
+                    LUBy = who,
+                    LogLUDateTime = now,
+                    LogLUBy = who
+                };
+                db.DmsCancelMinutesSet.Add(m);
+                await db.SaveChangesAsync();
+                return Results.Ok(new { m.CancelMinutesNo, m.DlrCtrNo, m.DealerCode, m.DlrSignCcMnStatus, m.HTCSignCcMnStatus, m.CancelMinutesStatus });
+            });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/dms40-cancel-minutes/{no}/{action}", async (
@@ -1202,6 +1372,8 @@ public static class SalesModuleWave2Endpoints
             var m = await db.DmsCancelMinutesSet.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.CancelMinutesNo.ToUpper() == key);
             if (m == null)
                 return Results.NotFound(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_CheckDB_DlrCtr_CancelMinutesNotFound", cancelMinutesNo = key });
+            var denied = CheckDealerAccess(user, m.DealerCode);
+            if (denied != null) return denied;
 
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
@@ -1210,31 +1382,37 @@ public static class SalesModuleWave2Endpoints
             {
                 if (m.DlrSignCcMnStatus != "P" || m.HTCSignCcMnStatus != "P" || m.CancelMinutesStatus != "NS")
                     return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_Save_InvalidDlrSignCcMnStatus", message = "Trạng thái biên bản không hợp lệ để xóa (đòi P / P / NS)." });
-                db.DmsCancelMinutesSet.Remove(m);
+                return await RunInTxAsync(db, async () =>
+                {
+                    db.DmsCancelMinutesSet.Remove(m);
+                    await db.SaveChangesAsync();
+                    return Results.Ok(new { cancelMinutesNo = m.CancelMinutesNo, deleted = 1 });
+                });
+            }
+
+            return await RunInTxAsync(db, async () =>
+            {
+                if (action == "dlr-approve")
+                {
+                    if (m.DlrSignCcMnStatus != "P" || m.HTCSignCcMnStatus != "P" || m.CancelMinutesStatus != "NS")
+                        return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_DlrApprove_InvalidValue", message = "Chỉ ký đại lý khi P / P / NS." });
+                    m.DlrSignCcMnStatus = "A";
+                    m.DlrApprDTime = now; m.DlrApprBy = who;
+                }
+                else // dlr-cancel
+                {
+                    if (m.DlrSignCcMnStatus != "A" || m.HTCSignCcMnStatus != "P" || m.CancelMinutesStatus != "NS")
+                        return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_DlrCancel_InvalidValue", message = "Chỉ hủy biên bản khi Dlr='A', HTC='P', Status='NS'." });
+                    m.DlrSignCcMnStatus = "C";
+                    m.CancelMinutesStatus = "C";
+                    m.CancelDTime = now; m.CancelBy = who;
+                }
+
+                m.LUDTime = now; m.LUBy = who;
+                m.LogLUDateTime = now; m.LogLUBy = who;
                 await db.SaveChangesAsync();
-                return Results.Ok(new { cancelMinutesNo = m.CancelMinutesNo, deleted = 1 });
-            }
-
-            if (action == "dlr-approve")
-            {
-                if (m.DlrSignCcMnStatus != "P" || m.HTCSignCcMnStatus != "P" || m.CancelMinutesStatus != "NS")
-                    return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_DlrApprove_InvalidValue", message = "Chỉ ký đại lý khi P / P / NS." });
-                m.DlrSignCcMnStatus = "A";
-                m.DlrApprDTime = now; m.DlrApprBy = who;
-            }
-            else // dlr-cancel
-            {
-                if (m.DlrSignCcMnStatus != "A" || m.HTCSignCcMnStatus != "P" || m.CancelMinutesStatus != "NS")
-                    return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_DlrCancel_InvalidValue", message = "Chỉ hủy biên bản khi Dlr='A', HTC='P', Status='NS'." });
-                m.DlrSignCcMnStatus = "C";
-                m.CancelMinutesStatus = "C";
-                m.CancelDTime = now; m.CancelBy = who;
-            }
-
-            m.LUDTime = now; m.LUBy = who;
-            m.LogLUDateTime = now; m.LogLUBy = who;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { m.CancelMinutesNo, m.DlrSignCcMnStatus, m.HTCSignCcMnStatus, m.CancelMinutesStatus });
+                return Results.Ok(new { m.CancelMinutesNo, m.DlrSignCcMnStatus, m.HTCSignCcMnStatus, m.CancelMinutesStatus });
+            });
         }).RequireAuthorization();
 
         // =========================================================================
@@ -1248,8 +1426,8 @@ public static class SalesModuleWave2Endpoints
             var q = db.CarDocRequests.Where(r => r.OrgId == t.OrgId && r.TypeCRR != "DEALERTCG");
             if (!string.IsNullOrWhiteSpace(drListCode))
             {
-                var k = drListCode.Trim().ToUpperInvariant();
-                q = q.Where(r => r.RequestNo.ToUpper().Contains(k));
+                var k = $"%{LikeEsc(drListCode.Trim())}%";
+                q = q.Where(r => EF.Functions.Like(r.RequestNo, k, "\\"));
             }
             if (!string.IsNullOrWhiteSpace(drListStatus))
             {
@@ -1362,20 +1540,23 @@ public static class SalesModuleWave2Endpoints
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
             var isNormal = string.Equals(r.TypeCRR, "NORMAL", StringComparison.OrdinalIgnoreCase);
-            r.ApprovedDate1 = now; r.ApprovedBy1 = who;
-            if (isNormal) { r.Status = "A2"; r.ApprovedDate2 = now; r.ApprovedBy2 = who; }
-            else r.Status = "A1";
-
-            var lines = await db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId && x.RequestId == r.Id).ToListAsync();
-            foreach (var l in lines)
+            return await RunInTxAsync(db, async () =>
             {
-                l.DRDtlStatus = r.Status;
-                l.ApprovedDate1 = now; l.ApprovedBy1 = who;
-                if (isNormal) { l.ApprovedDate2 = now; l.ApprovedBy2 = who; }
-                l.LogLUDateTime = now; l.LogLUBy = who;
-            }
-            await db.SaveChangesAsync();
-            return Results.Ok(new { drListCode = r.RequestNo, status = r.Status, r.TypeCRR, lines = lines.Count });
+                r.ApprovedDate1 = now; r.ApprovedBy1 = who;
+                if (isNormal) { r.Status = "A2"; r.ApprovedDate2 = now; r.ApprovedBy2 = who; }
+                else r.Status = "A1";
+
+                var lines = await db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId && x.RequestId == r.Id).ToListAsync();
+                foreach (var l in lines)
+                {
+                    l.DRDtlStatus = r.Status;
+                    l.ApprovedDate1 = now; l.ApprovedBy1 = who;
+                    if (isNormal) { l.ApprovedDate2 = now; l.ApprovedBy2 = who; }
+                    l.LogLUDateTime = now; l.LogLUBy = who;
+                }
+                await db.SaveChangesAsync();
+                return Results.Ok(new { drListCode = r.RequestNo, status = r.Status, r.TypeCRR, lines = lines.Count });
+            });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/doc-req-dealer/{no}/cancel", async (
@@ -1406,15 +1587,40 @@ public static class SalesModuleWave2Endpoints
 
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
-            r.Status = "C";
-            foreach (var l in lines)
+            return await RunInTxAsync(db, async () =>
             {
-                l.DRDtlStatus = "C"; l.CancelDate = now; l.CancelBy = who;
-                if (dto?.Remark != null) l.Remark = dto.Remark.Trim();
-                l.LogLUDateTime = now; l.LogLUBy = who;
-            }
-            await db.SaveChangesAsync();
-            return Results.Ok(new { drListCode = r.RequestNo, status = r.Status, carsCancelled = lines.Count });
+                r.Status = "C";
+                foreach (var l in lines)
+                {
+                    l.DRDtlStatus = "C"; l.CancelDate = now; l.CancelBy = who;
+                    if (dto?.Remark != null) l.Remark = dto.Remark.Trim();
+                    l.LogLUDateTime = now; l.LogLUBy = who;
+                }
+                await db.SaveChangesAsync();
+                return Results.Ok(new { drListCode = r.RequestNo, status = r.Status, carsCancelled = lines.Count });
+            });
+        }).RequireAuthorization();
+
+        app.MapPost("/api/sales/doc-req-dealer/{no}/delete", async (
+            string no, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            var key = no.Trim().ToUpperInvariant();
+            var r = await db.CarDocRequests.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RequestNo == key && x.TypeCRR != "DEALERTCG");
+            if (r == null)
+                return Results.Ok(new { drListCode = key, deleted = 0 });
+            var denied = CheckDealerAccess(user, r.DealerCode);
+            if (denied != null) return denied;
+            if (r.Status != "P")
+                return Results.BadRequest(new { error = "ErrHTC.CommonAppData_DRListStatusNotMatched", message = $"Đề nghị đang '{r.Status}', chỉ xóa master khi đang chờ duyệt (P)." });
+
+            return await RunInTxAsync(db, async () =>
+            {
+                var lines = await db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId && x.RequestId == r.Id).ToListAsync();
+                db.CarDocRequestCars.RemoveRange(lines);
+                db.CarDocRequests.Remove(r);
+                await db.SaveChangesAsync();
+                return Results.Ok(new { drListCode = r.RequestNo, deleted = 1, deletedCars = lines.Count });
+            });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/doc-req-dealer/{no}/cars/cancel", async (
@@ -1430,7 +1636,8 @@ public static class SalesModuleWave2Endpoints
             if (r == null)
                 return Results.NotFound(new { error = "ErrHTC.CommonAppData_DocReqNotFound", requestNo = key });
 
-            var lines = await db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId && x.RequestId == r.Id && vins.Contains(x.CarId)).ToListAsync();
+            var allLines = await db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId && x.RequestId == r.Id).ToListAsync();
+            var lines = allLines.Where(x => vins.Contains(x.CarId)).ToList();
             foreach (var vin in vins)
             {
                 var line = lines.FirstOrDefault(x => x.CarId == vin);
@@ -1457,14 +1664,20 @@ public static class SalesModuleWave2Endpoints
 
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
-            foreach (var l in lines)
+            return await RunInTxAsync(db, async () =>
             {
-                l.DRDtlStatus = "C"; l.CancelDate = now; l.CancelBy = who;
-                if (dto.Remark != null) l.Remark = dto.Remark.Trim();
-                l.LogLUDateTime = now; l.LogLUBy = who;
-            }
-            await db.SaveChangesAsync();
-            return Results.Ok(new { drListCode = key, cancelled = lines.Count, vins });
+                foreach (var l in lines)
+                {
+                    l.DRDtlStatus = "C"; l.CancelDate = now; l.CancelBy = who;
+                    if (dto.Remark != null) l.Remark = dto.Remark.Trim();
+                    l.LogLUDateTime = now; l.LogLUBy = who;
+                }
+                if (allLines.Count > 0 && allLines.All(x => x.DRDtlStatus == "C"))
+                    r.Status = "C";
+
+                await db.SaveChangesAsync();
+                return Results.Ok(new { drListCode = key, headerStatus = r.Status, cancelled = lines.Count, vins });
+            });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/doc-req-dealer/{no}/cars/delete", async (
@@ -1499,12 +1712,15 @@ public static class SalesModuleWave2Endpoints
                     return Results.BadRequest(new { error = "ErrHTC.Car_DocReqDtlDelete_ExistRDInvoice", message = $"Xe {vin} đã có đề nghị hóa đơn." });
             }
 
-            db.CarDocRequestCars.RemoveRange(lines);
-            await db.SaveChangesAsync();
-            var remain = await db.CarDocRequestCars.CountAsync(x => x.OrgId == t.OrgId && x.RequestId == r.Id);
-            var headerDeleted = false;
-            if (remain == 0) { db.CarDocRequests.Remove(r); await db.SaveChangesAsync(); headerDeleted = true; }
-            return Results.Ok(new { drListCode = key, deleted = lines.Count, remainingCars = remain, headerDeleted });
+            return await RunInTxAsync(db, async () =>
+            {
+                db.CarDocRequestCars.RemoveRange(lines);
+                await db.SaveChangesAsync();
+                var remain = await db.CarDocRequestCars.CountAsync(x => x.OrgId == t.OrgId && x.RequestId == r.Id);
+                var headerDeleted = false;
+                if (remain == 0) { db.CarDocRequests.Remove(r); await db.SaveChangesAsync(); headerDeleted = true; }
+                return Results.Ok(new { drListCode = key, deleted = lines.Count, remainingCars = remain, headerDeleted });
+            });
         }).RequireAuthorization();
 
         // =========================================================================
@@ -1518,8 +1734,8 @@ public static class SalesModuleWave2Endpoints
             var q = db.DocReqs.Where(x => x.OrgId == t.OrgId && x.TypeCRR == "DEALERTCG");
             if (!string.IsNullOrWhiteSpace(drListCode))
             {
-                var k = drListCode.Trim().ToUpperInvariant();
-                q = q.Where(x => x.DocReqNo.ToUpper().Contains(k));
+                var k = $"%{LikeEsc(drListCode.Trim())}%";
+                q = q.Where(x => EF.Functions.Like(x.DocReqNo, k, "\\"));
             }
             if (!string.IsNullOrWhiteSpace(drListStatus))
             {
@@ -1631,18 +1847,21 @@ public static class SalesModuleWave2Endpoints
                     return Results.BadRequest(new { error = "ErrHTC.CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", message = $"Xe {vin} đang ở '{line.DRDtlStatus}', chỉ xóa dòng đang chờ duyệt (P)." });
             }
 
-            db.DocReqCars.RemoveRange(lines);
-            await db.SaveChangesAsync();
-
-            var remain = await db.DocReqCars.CountAsync(x => x.OrgId == t.OrgId && x.DocReqId == d.Id);
-            var headerDeleted = false;
-            if (remain == 0)
+            return await RunInTxAsync(db, async () =>
             {
-                db.DocReqs.Remove(d);
+                db.DocReqCars.RemoveRange(lines);
                 await db.SaveChangesAsync();
-                headerDeleted = true;
-            }
-            return Results.Ok(new { drListCode = key, deleted = lines.Count, remainingCars = remain, headerDeleted });
+
+                var remain = await db.DocReqCars.CountAsync(x => x.OrgId == t.OrgId && x.DocReqId == d.Id);
+                var headerDeleted = false;
+                if (remain == 0)
+                {
+                    db.DocReqs.Remove(d);
+                    await db.SaveChangesAsync();
+                    headerDeleted = true;
+                }
+                return Results.Ok(new { drListCode = key, deleted = lines.Count, remainingCars = remain, headerDeleted });
+            });
         }).RequireAuthorization();
 
         // =========================================================================
@@ -1655,17 +1874,24 @@ public static class SalesModuleWave2Endpoints
             var q = db.POCommands.Where(o => o.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(poCmdCode))
             {
-                var k = poCmdCode.Trim().ToUpperInvariant();
-                q = q.Where(o => o.PoCmdCode.ToUpper().Contains(k));
+                var k = $"%{LikeEsc(poCmdCode.Trim())}%";
+                q = q.Where(o => EF.Functions.Like(o.PoCmdCode, k, "\\"));
             }
-            if (!string.IsNullOrWhiteSpace(orderMonthFrom))
-                q = q.Where(o => string.Compare(o.OrderMonth, orderMonthFrom.Trim(), StringComparison.Ordinal) >= 0);
-            if (!string.IsNullOrWhiteSpace(orderMonthTo))
-                q = q.Where(o => string.Compare(o.OrderMonth, orderMonthTo.Trim(), StringComparison.Ordinal) <= 0);
             if (!string.IsNullOrWhiteSpace(flagActive))
                 q = q.Where(o => o.FlagActive == flagActive.Trim());
 
-            var heads = await q.OrderByDescending(o => o.Id).Take(300).ToListAsync();
+            var allHeads = await q.OrderByDescending(o => o.Id).ToListAsync();
+            if (!string.IsNullOrWhiteSpace(orderMonthFrom))
+            {
+                var mf = orderMonthFrom.Trim();
+                allHeads = allHeads.Where(o => string.Compare(o.OrderMonth ?? "", mf, StringComparison.Ordinal) >= 0).ToList();
+            }
+            if (!string.IsNullOrWhiteSpace(orderMonthTo))
+            {
+                var mt = orderMonthTo.Trim();
+                allHeads = allHeads.Where(o => string.Compare(o.OrderMonth ?? "", mt, StringComparison.Ordinal) <= 0).ToList();
+            }
+            var heads = allHeads.Take(300).ToList();
             var ids = heads.Select(h => h.Id).ToList();
             var lines = await db.POCommandLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.PoCmdId)).ToListAsync();
             var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
@@ -1742,6 +1968,12 @@ public static class SalesModuleWave2Endpoints
 
                 var model = sp.ModelCode ?? "";
                 var color = (l.ColorCode ?? "").Trim().ToUpperInvariant();
+                if (!string.IsNullOrEmpty(color))
+                {
+                    var matchColor = await db.MstCarColors.AnyAsync(c => c.OrgId == t.OrgId && c.ModelCode == model && c.ColorCode == color && c.FlagActive == "1");
+                    if (!matchColor)
+                        return Results.BadRequest(new { error = "ErrHTC.OrderPOCommandCreate", message = $"Màu '{color}' không hợp lệ cho Model '{model}'." });
+                }
                 var lc = (l.LCTemp ?? "").Trim().ToUpperInvariant();
                 var key = $"|{code}||{lc}||{spec}||{model}||{color}|";
                 if (!seen.Add(key))
@@ -1763,27 +1995,30 @@ public static class SalesModuleWave2Endpoints
                 });
             }
 
-            var po = new POCommand
+            return await RunInTxAsync(db, async () =>
             {
-                OrgId = t.OrgId,
-                PoCmdCode = code,
-                OrderMonth = orderMonth,
-                ProductionMonth = prodMonth,
-                ExpectedMonth = expMonth,
-                FlagActive = "1",
-                Status = "Draft",
-                CreatedBy = who,
-                CreatedAt = now,
-                CreatedDate = now,
-                LogLUDateTime = now,
-                LogLUBy = who
-            };
-            db.POCommands.Add(po);
-            await db.SaveChangesAsync();
-            foreach (var b in built) { b.PoCmdId = po.Id; db.POCommandLines.Add(b); }
-            await db.SaveChangesAsync();
+                var po = new POCommand
+                {
+                    OrgId = t.OrgId,
+                    PoCmdCode = code,
+                    OrderMonth = orderMonth,
+                    ProductionMonth = prodMonth,
+                    ExpectedMonth = expMonth,
+                    FlagActive = "1",
+                    Status = "Draft",
+                    CreatedBy = who,
+                    CreatedAt = now,
+                    CreatedDate = now,
+                    LogLUDateTime = now,
+                    LogLUBy = who
+                };
+                db.POCommands.Add(po);
+                await db.SaveChangesAsync();
+                foreach (var b in built) { b.PoCmdId = po.Id; db.POCommandLines.Add(b); }
+                await db.SaveChangesAsync();
 
-            return Results.Ok(new { po.PoCmdCode, po.OrderMonth, po.FlagActive, lines = built.Count, totalQty = built.Sum(x => x.Quantity) });
+                return Results.Ok(new { po.PoCmdCode, po.OrderMonth, po.FlagActive, lines = built.Count, totalQty = built.Sum(x => x.Quantity) });
+            });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/hmc-orders/{code}/cancel", async (
@@ -1796,11 +2031,14 @@ public static class SalesModuleWave2Endpoints
             if (o.FlagActive != "1")
                 return Results.BadRequest(new { error = "ErrHTC.CommonAppData_OrdPOCommandStatusNotMatched", message = $"Đơn hàng '{key}' đã ngừng hiệu lực." });
 
-            o.FlagActive = "0";
-            o.LogLUDateTime = DateTime.Now;
-            o.LogLUBy = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
-            await db.SaveChangesAsync();
-            return Results.Ok(new { o.PoCmdCode, o.FlagActive, o.LogLUDateTime, o.LogLUBy });
+            return await RunInTxAsync(db, async () =>
+            {
+                o.FlagActive = "0";
+                o.LogLUDateTime = DateTime.Now;
+                o.LogLUBy = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
+                await db.SaveChangesAsync();
+                return Results.Ok(new { o.PoCmdCode, o.FlagActive, o.LogLUDateTime, o.LogLUBy });
+            });
         }).RequireAuthorization();
 
         // =========================================================================
@@ -1814,8 +2052,8 @@ public static class SalesModuleWave2Endpoints
             var q = db.SalesOrders.Where(o => o.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(soCode))
             {
-                var k = soCode.Trim().ToUpperInvariant();
-                q = q.Where(o => o.SoCode.ToUpper().Contains(k));
+                var k = $"%{LikeEsc(soCode.Trim())}%";
+                q = q.Where(o => EF.Functions.Like(o.SoCode, k, "\\"));
             }
             if (!string.IsNullOrWhiteSpace(soType))
             {
@@ -1892,6 +2130,8 @@ public static class SalesModuleWave2Endpoints
             var dealer = (dto.DealerCode ?? "").Trim().ToUpperInvariant();
             if (string.IsNullOrEmpty(dealer))
                 return Results.BadRequest(new { error = "ErrHTC.CommonAppData_MstDealerNotFound", message = "Cần mã đại lý." });
+            var denied = CheckDealerAccess(user, dealer);
+            if (denied != null) return denied;
             if (!await db.Dealers.AnyAsync(d => d.OrgId == t.OrgId && d.DealerCode == dealer && d.FlagActive == "1"))
                 return Results.BadRequest(new { error = "ErrHTC.CommonAppData_MstDealerNotFound", message = $"Đại lý '{dealer}' không tồn tại hoặc ngừng hoạt động." });
 
@@ -1901,10 +2141,30 @@ public static class SalesModuleWave2Endpoints
                 return Results.BadRequest(new { error = "ErrHTC.OrderSOCreate_TableDetailBeBlank", message = "Đơn đặt hàng phải có ít nhất 1 dòng." });
             if (linesIn.Any(l => l.RequestedQuantity <= 0))
                 return Results.BadRequest(new { error = "ErrHTC.OrderSOCreate_InvalidDetailRequestedQuantity", message = "Số lượng yêu cầu phải > 0." });
+            if (linesIn.Any(l => (l.UnitPrice ?? 0m) < 0m))
+                return Results.BadRequest(new { error = "ErrHTC.OrderSOCreate_InvalidDetailUnitPriceInit", message = "Đơn giá không được âm." });
 
-            var dup = linesIn.GroupBy(l => $"{l.ModelCode?.Trim()}|{l.SpecCode?.Trim()}|{l.ColorCode?.Trim()}").FirstOrDefault(g => g.Count() > 1);
+            var dup = linesIn.GroupBy(l => $"{l.ModelCode?.Trim().ToUpperInvariant()}|{l.SpecCode?.Trim().ToUpperInvariant()}|{l.ColorCode?.Trim().ToUpperInvariant()}").FirstOrDefault(g => g.Count() > 1);
             if (dup != null)
                 return Results.BadRequest(new { error = "ErrHTC.OrderSOCreate_DuplicateKeyDetail", message = $"Trùng dòng đơn hàng: {dup.Key}." });
+
+            foreach (var l in linesIn)
+            {
+                var mCode = l.ModelCode!.Trim().ToUpperInvariant();
+                var sCode = l.SpecCode?.Trim().ToUpperInvariant();
+                var cCode = l.ColorCode?.Trim().ToUpperInvariant();
+                var specOk = string.IsNullOrEmpty(sCode)
+                    ? await db.CarSpecs.AnyAsync(s => s.OrgId == t.OrgId && s.ModelCode == mCode && s.FlagActive == "1")
+                    : await db.CarSpecs.AnyAsync(s => s.OrgId == t.OrgId && s.ModelCode == mCode && s.SpecCode == sCode && s.FlagActive == "1");
+                if (!specOk)
+                    return Results.BadRequest(new { error = "ErrHTC.OrderSOCreate", message = $"Model/Spec '{mCode}/{sCode}' không hợp lệ hoặc ngừng hiệu lực." });
+                if (!string.IsNullOrEmpty(cCode))
+                {
+                    var colorOk = await db.MstCarColors.AnyAsync(c => c.OrgId == t.OrgId && c.ModelCode == mCode && c.ColorCode == cCode && c.FlagActive == "1");
+                    if (!colorOk)
+                        return Results.BadRequest(new { error = "ErrHTC.OrderSOCreate", message = $"Màu '{cCode}' không khớp Model '{mCode}'." });
+                }
+            }
 
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
@@ -1912,47 +2172,50 @@ public static class SalesModuleWave2Endpoints
                 ? (type == "Plan" ? "SOP" : "SOU") + now.ToString("yyMMddHHmmssfff")
                 : dto.SoCode.Trim().ToUpperInvariant();
 
-            var o = new SalesOrder
+            return await RunInTxAsync(db, async () =>
             {
-                OrgId = t.OrgId,
-                SoCode = soCode,
-                OrderType = type,
-                PayType = dto.PayType ?? "VONDAILY",
-                DealerCode = dealer,
-                Status = "P",
-                ExpectedMonth = dto.ExpectedMonth ?? now.AddMonths(1).Date,
-                CreatedAt = now,
-                CreatedDate = now,
-                CreatedBy = who
-            };
-            db.SalesOrders.Add(o);
-            await db.SaveChangesAsync();
-
-            foreach (var l in linesIn)
-            {
-                db.SalesOrderLines.Add(new SalesOrderLine
+                var o = new SalesOrder
                 {
                     OrgId = t.OrgId,
-                    SalesOrderId = o.Id,
-                    ModelCode = l.ModelCode!.Trim().ToUpperInvariant(),
-                    SpecCode = l.SpecCode?.Trim().ToUpperInvariant(),
-                    ColorCode = l.ColorCode?.Trim().ToUpperInvariant(),
-                    YearProduction = l.YearProduction ?? now.Year.ToString(),
-                    RequestedQuantity = l.RequestedQuantity,
-                    UnitPrice = l.UnitPrice ?? 0m,
-                    Remark = l.Remark,
+                    SoCode = soCode,
+                    OrderType = type,
+                    PayType = dto.PayType ?? "VONDAILY",
+                    DealerCode = dealer,
+                    Status = "P",
+                    ExpectedMonth = dto.ExpectedMonth ?? now.AddMonths(1).Date,
+                    CreatedAt = now,
                     CreatedDate = now,
-                    CreatedBy = who,
-                    LogLUDateTime = now,
-                    LogLUBy = who
-                });
-            }
-            await db.SaveChangesAsync();
-            return Results.Ok(new { o.SoCode, o.DealerCode, o.OrderType, status = o.Status, lines = linesIn.Count });
+                    CreatedBy = who
+                };
+                db.SalesOrders.Add(o);
+                await db.SaveChangesAsync();
+
+                foreach (var l in linesIn)
+                {
+                    db.SalesOrderLines.Add(new SalesOrderLine
+                    {
+                        OrgId = t.OrgId,
+                        SalesOrderId = o.Id,
+                        ModelCode = l.ModelCode!.Trim().ToUpperInvariant(),
+                        SpecCode = l.SpecCode?.Trim().ToUpperInvariant(),
+                        ColorCode = l.ColorCode?.Trim().ToUpperInvariant(),
+                        YearProduction = l.YearProduction ?? now.Year.ToString(),
+                        RequestedQuantity = l.RequestedQuantity,
+                        UnitPrice = l.UnitPrice ?? 0m,
+                        Remark = l.Remark,
+                        CreatedDate = now,
+                        CreatedBy = who,
+                        LogLUDateTime = now,
+                        LogLUBy = who
+                    });
+                }
+                await db.SaveChangesAsync();
+                return Results.Ok(new { o.SoCode, o.DealerCode, o.OrderType, status = o.Status, lines = linesIn.Count });
+            });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/order-dealers/cancel", async (
-            SalesOrderDealerCancelDto dto, AppDbContext db, ITenantContext t) =>
+            SalesOrderDealerCancelDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
             var codes = (dto.SoCodes ?? new List<string>()).Where(s => !string.IsNullOrWhiteSpace(s))
                 .Select(s => s.Trim().ToUpperInvariant()).Distinct().ToList();
@@ -1964,39 +2227,45 @@ public static class SalesModuleWave2Endpoints
             var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && dealerCodes.Contains(d.DealerCode))
                 .ToDictionaryAsync(d => d.DealerCode, d => d);
 
-            var results = new List<object>();
-            var cancelled = 0;
-            foreach (var code in codes)
+            return await RunInTxAsync(db, async () =>
             {
-                var o = orders.FirstOrDefault(x => x.SoCode == code);
-                if (o == null)
+                var results = new List<object>();
+                var cancelled = 0;
+                foreach (var code in codes)
                 {
-                    results.Add(new { soCode = code, ok = false, error = "ErrHTC.CommonAppData_OrdSOCodeNotFound", message = "Không tìm thấy đơn hàng." });
-                    continue;
+                    var o = orders.FirstOrDefault(x => x.SoCode == code);
+                    if (o == null)
+                    {
+                        results.Add(new { soCode = code, ok = false, error = "ErrHTC.CommonAppData_OrdSOCodeNotFound", message = "Không tìm thấy đơn hàng." });
+                        continue;
+                    }
+                    var denied = CheckDealerAccess(user, o.DealerCode);
+                    if (denied != null)
+                    {
+                        results.Add(new { soCode = code, ok = false, error = "ErrHTC.CommonAppData_DealerNotAccess", message = $"Không có quyền hủy đơn của đại lý '{o.DealerCode}'." });
+                        continue;
+                    }
+                    if (o.Status != "P")
+                    {
+                        results.Add(new { soCode = code, ok = false, error = "ErrHTC.CommonAppData_OrdSOStatusNotMatched", message = $"Đơn đang '{o.Status}', chỉ hủy khi 'P'." });
+                        continue;
+                    }
+                    if (!dealers.ContainsKey(o.DealerCode))
+                    {
+                        results.Add(new { soCode = code, ok = false, error = "ErrHTC.CommonAppData_MstDealerNotFound", message = $"Không tìm thấy đại lý '{o.DealerCode}'." });
+                        continue;
+                    }
+                    o.Status = "C";
+                    cancelled++;
+                    results.Add(new { soCode = code, ok = true, status = "C" });
                 }
-                if (o.Status != "P")
-                {
-                    results.Add(new { soCode = code, ok = false, error = "ErrHTC.CommonAppData_OrdSOStatusNotMatched", message = $"Đơn đang '{o.Status}', chỉ hủy khi 'P'." });
-                    continue;
-                }
-                if (!dealers.ContainsKey(o.DealerCode))
-                {
-                    results.Add(new { soCode = code, ok = false, error = "ErrHTC.CommonAppData_MstDealerNotFound", message = $"Không tìm thấy đại lý '{o.DealerCode}'." });
-                    continue;
-                }
-                o.Status = "C";
-                cancelled++;
-                results.Add(new { soCode = code, ok = true, status = "C" });
-            }
 
-            if (cancelled == 0 && codes.Count == 1)
-            {
-                var firstErr = results[0];
-                return Results.BadRequest(firstErr);
-            }
+                if (cancelled == 0 && codes.Count == 1)
+                    return Results.BadRequest(results[0]);
 
-            await db.SaveChangesAsync();
-            return Results.Ok(new { total = codes.Count, cancelled, results });
+                await db.SaveChangesAsync();
+                return Results.Ok(new { total = codes.Count, cancelled, results });
+            });
         }).RequireAuthorization();
 
         return app;
@@ -2028,23 +2297,61 @@ public static class SalesModuleWave2Endpoints
 
         var now = DateTime.Now;
         var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
-        foreach (var r in rows)
+        return await RunInTxAsync(db, async () =>
         {
-            r.ContractCancelStatus = target;
-            r.ApprovedDate = now;
-            r.ApprovedBy = who;
-            r.LogLUDateTime = now;
-            r.LogLUBy = who;
-        }
-        var dtls = await db.DlrContractCancelDtls.Where(d => d.OrgId == t.OrgId && nos.Contains(d.ContractCNo.ToUpper())).ToListAsync();
-        foreach (var d in dtls)
-        {
-            d.ContractCancelDtlStatus = target;
-            d.LogLUDateTime = now;
-            d.LogLUBy = who;
-        }
-        await db.SaveChangesAsync();
-        return Results.Ok(new { count = rows.Count, status = target, detailsSynced = dtls.Count });
+            foreach (var r in rows)
+            {
+                r.ContractCancelStatus = target;
+                r.ApprovedDate = now;
+                r.ApprovedBy = who;
+                r.LogLUDateTime = now;
+                r.LogLUBy = who;
+            }
+            var dtls = await db.DlrContractCancelDtls.Where(d => d.OrgId == t.OrgId && nos.Contains(d.ContractCNo.ToUpper())).ToListAsync();
+            foreach (var d in dtls)
+            {
+                d.ContractCancelDtlStatus = target;
+                d.LogLUDateTime = now;
+                d.LogLUBy = who;
+            }
+
+            if (target == "A")
+            {
+                var cancelCars = await db.DlrContractCancelCars.Where(c => c.OrgId == t.OrgId && nos.Contains(c.ContractCNo.ToUpper())).ToListAsync();
+                var affectedCtrNos = cancelCars.Select(c => c.DlrContractNo).Concat(dtls.Select(d => d.DlrContractNo))
+                    .Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (affectedCtrNos.Count > 0)
+                {
+                    var ctrCars = await db.DlrContractCars.Where(c => c.OrgId == t.OrgId && affectedCtrNos.Contains(c.DlrContractNo)).ToListAsync();
+                    var cancelKeySet = cancelCars.Select(c => $"{c.DlrContractNo}|{c.CtrCarId}".ToUpperInvariant()).ToHashSet();
+                    foreach (var cc in ctrCars)
+                    {
+                        if (cancelKeySet.Contains($"{cc.DlrContractNo}|{cc.CtrCarId}".ToUpperInvariant()))
+                        {
+                            cc.FlagCancel = "1";
+                            cc.LogLUDateTime = now;
+                            cc.LogLUBy = who;
+                        }
+                    }
+
+                    // Nếu toàn bộ xe trên HĐ bán lẻ đã hủy hoặc đã giao -> chốt FlagDealFinish = "1"
+                    var ctrs = await db.DlrContracts.Where(c => c.OrgId == t.OrgId && affectedCtrNos.Contains(c.DlrContractNo)).ToListAsync();
+                    foreach (var ctr in ctrs)
+                    {
+                        var carsOfCtr = ctrCars.Where(c => string.Equals(c.DlrContractNo, ctr.DlrContractNo, StringComparison.OrdinalIgnoreCase)).ToList();
+                        if (carsOfCtr.Count > 0 && !carsOfCtr.Any(c => c.FlagCancel == "0" && c.FlagDelivery == "0"))
+                        {
+                            ctr.FlagDealFinish = "1";
+                            ctr.LogLUDateTime = now;
+                            ctr.LogLUBy = who;
+                        }
+                    }
+                }
+            }
+
+            await db.SaveChangesAsync();
+            return Results.Ok(new { count = rows.Count, status = target, detailsSynced = dtls.Count });
+        });
     }
 
     private static async Task<Dictionary<string, decimal>> ComputePaymentTotalsWave2Async(
@@ -2086,13 +2393,43 @@ public static class SalesModuleWave2Endpoints
             var pg = db.Database.IsNpgsql();
 
             var ddl = pg
-                ? "CREATE TABLE IF NOT EXISTS public.\"MstCustomerBases\" (\"Id\" bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"CustomerBaseCode\" text NOT NULL DEFAULT '', \"CustomerBaseName\" text NOT NULL DEFAULT '', \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLUDate\" timestamp NULL, \"LogLUBy\" text NULL)"
-                : "CREATE TABLE IF NOT EXISTS \"MstCustomerBases\" (\"Id\" INTEGER PRIMARY KEY AUTOINCREMENT, \"OrgId\" TEXT NOT NULL, \"CustomerBaseCode\" TEXT NOT NULL DEFAULT '', \"CustomerBaseName\" TEXT NOT NULL DEFAULT '', \"FlagActive\" TEXT NOT NULL DEFAULT '1', \"LogLUDate\" TEXT NULL, \"LogLUBy\" TEXT NULL)";
+                ? "CREATE TABLE IF NOT EXISTS public.\"MstCustomerBases\" (\"Id\" bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"CustomerBaseCode\" text NOT NULL DEFAULT '', \"CustomerBaseName\" text NOT NULL DEFAULT '', \"FlagActive\" text NOT NULL DEFAULT '1', \"LogLUDateTime\" timestamp NULL, \"LogLUDate\" timestamp NULL, \"LogLUBy\" text NULL)"
+                : "CREATE TABLE IF NOT EXISTS \"MstCustomerBases\" (\"Id\" INTEGER PRIMARY KEY AUTOINCREMENT, \"OrgId\" TEXT NOT NULL, \"CustomerBaseCode\" TEXT NOT NULL DEFAULT '', \"CustomerBaseName\" TEXT NOT NULL DEFAULT '', \"FlagActive\" TEXT NOT NULL DEFAULT '1', \"LogLUDateTime\" TEXT NULL, \"LogLUDate\" TEXT NULL, \"LogLUBy\" TEXT NULL)";
 
             using (var cmd = conn.CreateCommand())
             {
                 cmd.CommandText = ddl;
                 await cmd.ExecuteNonQueryAsync();
+            }
+
+            if (pg)
+            {
+                using var alt = conn.CreateCommand();
+                alt.CommandText = "ALTER TABLE public.\"MstCustomerBases\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL";
+                await alt.ExecuteNonQueryAsync();
+            }
+            else
+            {
+                var hasCol = false;
+                using (var chk = conn.CreateCommand())
+                {
+                    chk.CommandText = "PRAGMA table_info(\"MstCustomerBases\")";
+                    using var rdr = await chk.ExecuteReaderAsync();
+                    while (await rdr.ReadAsync())
+                    {
+                        if (string.Equals(rdr.GetString(1), "LogLUDateTime", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasCol = true;
+                            break;
+                        }
+                    }
+                }
+                if (!hasCol)
+                {
+                    using var alt = conn.CreateCommand();
+                    alt.CommandText = "ALTER TABLE \"MstCustomerBases\" ADD COLUMN \"LogLUDateTime\" TEXT NULL";
+                    await alt.ExecuteNonQueryAsync();
+                }
             }
 
             using (var cntCmd = conn.CreateCommand())
@@ -2115,7 +2452,7 @@ public static class SalesModuleWave2Endpoints
                     foreach (var (code, name) in seeds)
                     {
                         using var ins = conn.CreateCommand();
-                        ins.CommandText = "INSERT INTO \"MstCustomerBases\" (\"OrgId\", \"CustomerBaseCode\", \"CustomerBaseName\", \"FlagActive\", \"LogLUDate\", \"LogLUBy\") VALUES (@org, @code, @name, '1', @dt, 'system')";
+                        ins.CommandText = "INSERT INTO \"MstCustomerBases\" (\"OrgId\", \"CustomerBaseCode\", \"CustomerBaseName\", \"FlagActive\", \"LogLUDateTime\", \"LogLUDate\", \"LogLUBy\") VALUES (@org, @code, @name, '1', @dt, @dt, 'system')";
                         AddParam(ins, "@org", pg ? orgId : orgId.ToString());
                         AddParam(ins, "@code", code);
                         AddParam(ins, "@name", name);
@@ -2135,7 +2472,7 @@ public static class SalesModuleWave2Endpoints
 }
 
 public record SalesAdjustQuotaDto(string? DealerCode, string? SpecCode, decimal? QtyQuota = null, decimal? DeltaQty = null, string? MaThucHien = null);
-public record SalesCustomerBaseDto(string? CustomerBaseCode, string? CustomerBaseName, string? FlagActive = "1", bool? CreateOnly = false);
+public record SalesCustomerBaseDto(string? CustomerBaseCode, string? CustomerBaseName, string? FlagActive = null, bool? CreateOnly = false);
 public record SalesDms40ContractSaveAdjustDto(string? FlagIsDelete, string? DlrCtrNo, string? DlrCtrNoParent, string? Remark, List<SalesDms40ContractLineDto>? Lines);
 public record SalesImportTranspPlanRowDto(string? VINPlan, string? Vin, string? FlagRealVin, string? ModelCode, string? SpecCode, string? ActualSpec, string? ColorCode, string? StorageCode, string? DealerCode, DateTime? CQStartDate, DateTime? ExpectedDate, string? RefNo, string? CarId);
 public record SalesImportTranspPlanDto(List<SalesImportTranspPlanRowDto>? Rows);
