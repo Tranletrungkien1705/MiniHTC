@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tạo &amp; Duyệt YCVT đóng thùng</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626;--warn:#d97706}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1220px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Tạo &amp; Duyệt YCVT đóng thùng <span class="muted">(port 1:1 FrmNewRearCBTranspReq.cs — Sto_TranspReq / Sto_RearrangeCBDetail)</span></h1>
+<p class="muted">Tìm VIN đủ điều kiện đóng thùng (RearCBDtlStatus = 'A'), gắn đơn vị vận tải và tạo/duyệt/từ chối YCVT đóng thùng (CarId = NULL theo Biz.HTC.WH.cs:107065).</p>
+<div class="card">
+  <h3>Lập YCVT đóng thùng mới</h3>
+  <div class="bar">
+    <div><label>Số YCVT *</label><input id="reqNo" style="width:170px"></div>
+    <div><label>Đơn vị vận tải *</label><select id="transp" style="min-width:200px"></select></div>
+    <div><label>Số hợp đồng VT</label><input id="contractNo" style="width:160px" readonly></div>
+    <div><label>Mã đại lý (nếu có)</label><input id="dealerCode" style="width:110px"></div>
+    <button id="btnAddVin" type="button">+ Tìm VIN đóng thùng (RearCBDtlStatus=A)</button>
+    <button id="btnSave" class="primary" type="button">Lưu YCVT đóng thùng</button>
+    <span id="msg"></span>
+  </div>
+  <div id="vinPicker" style="margin-top:10px;display:none">
+    <div class="bar" style="margin-bottom:6px">
+      <input id="qVin" placeholder="Lọc VIN" style="width:160px">
+      <input id="qCbNo" placeholder="Số lệnh ĐT (StoRearCBNo)" style="width:170px">
+      <button id="btnSearchVin" type="button" class="sm">Tìm VIN</button>
+    </div>
+    <table><thead><tr><th>Chọn</th><th>VIN</th><th>Lệnh ĐT</th><th>Spec</th><th>Màu</th><th>Kho</th></tr></thead><tbody id="availRows"></tbody></table>
+  </div>
+  <h3 style="margin-top:12px">Xe đã thêm vào phiếu</h3>
+  <table>
+    <thead><tr><th>STT</th><th>VIN</th><th>Số lệnh ĐT (RefOrdNo)</th><th>Kho đến</th><th></th></tr></thead>
+    <tbody id="cartRows"><tr><td colspan="5" class="muted">Chưa thêm xe nào.</td></tr></tbody>
+  </table>
+</div>
+<div class="card">
+  <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+    <h3>Danh sách YCVT đóng thùng (StorageRearrCB)</h3>
+    <div class="bar">
+      <select id="fStatus"><option value="">Tất cả trạng thái</option><option value="P">Chờ duyệt (P)</option><option value="A">Đã duyệt (A)</option><option value="R">Từ chối (R)</option></select>
+      <button id="btnReload" type="button">Tải lại</button>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Số YCVT</th><th>ĐV vận tải</th><th>Hợp đồng</th><th>Đại lý</th><th>Số xe</th><th>Trạng thái</th><th>Ngày tạo</th><th>Người tạo</th><th>Người duyệt</th><th>Thao tác</th></tr></thead>
+    <tbody id="reqRows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+  <div id="dtlBox" style="margin-top:12px;display:none">
+    <h3 id="dtlTitle">Chi tiết YCVT</h3>
+    <table>
+      <thead><tr><th>STT</th><th>VIN</th><th>Số lệnh ĐT</th><th>Kho đến</th><th>Loại YC</th><th>Trạng thái dòng</th><th>CarId</th></tr></thead>
+      <tbody id="dtlRows"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let TRANSPORTERS=[]; let CART=[];
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){ const txt=(await r.text()).trim(); if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; } else TOKEN=txt; if(TOKEN) return TOKEN; }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(json){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY},json?{"Content-Type":"application/json"}:{}); }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+function syncContract(){
+  const tr=TRANSPORTERS.find(x=>x.transporterCode===F("transp").value);
+  F("contractNo").value=tr?.transportContractNo||"";
+}
+
+function renderCart(){
+  F("cartRows").innerHTML=CART.map((c,i)=>`<tr>
+    <td>${i+1}</td>
+    <td><b>${esc(c.vin)}</b></td>
+    <td>${esc(c.stoRearCBNo)}</td>
+    <td><input class="st-to" data-idx="${i}" value="${esc(c.storageCodeTo||"")}" style="width:120px"></td>
+    <td><button type="button" class="sm rm-btn" data-idx="${i}">Xóa</button></td>
+  </tr>`).join("")||'<tr><td colspan="5" class="muted">Chưa thêm xe nào.</td></tr>';
+}
+
+async function load(){
+  await token();
+  const q=new URLSearchParams();
+  if(F("fStatus").value) q.set("status",F("fStatus").value);
+  const [lk,rq]=await Promise.all([
+    fetch("/api/wh/rearcb-transpreqs/lookups",{headers:H(false)}),
+    fetch("/api/wh/rearcb-transpreqs?"+q.toString(),{headers:H(false)})
+  ]);
+  if(lk.ok){
+    const d=await lk.json();
+    TRANSPORTERS=d.transporters||[];
+    if(!F("reqNo").value) F("reqNo").value=d.suggestedTranspReqNo||"";
+    F("transp").innerHTML=TRANSPORTERS.map(t=>`<option value="${esc(t.transporterCode)}">${esc(t.transporterCode)} — ${esc(t.transporterName)}</option>`).join("");
+    syncContract();
+  }
+  const rd=await rq.json();
+  if(!rq.ok){ say("Lỗi: "+(rd.error||rq.status),false); return; }
+  F("reqRows").innerHTML=(rd.items||[]).map(r=>{
+    let act="";
+    if(r.transpReqStatus==="P") act=`<button type="button" class="sm primary act-btn" data-no="${esc(r.transpReqNo)}" data-act="approve">Duyệt</button> <button type="button" class="sm danger act-btn" data-no="${esc(r.transpReqNo)}" data-act="reject">Từ chối</button>`;
+    else if(r.transpReqStatus==="A") act=`<button type="button" class="sm danger act-btn" data-no="${esc(r.transpReqNo)}" data-act="reject">Hủy duyệt</button>`;
+    return `<tr>
+      <td><b>${esc(r.transpReqNo)}</b></td>
+      <td>${esc(r.transporterCode)}</td>
+      <td>${esc(r.transportContractNo)}</td>
+      <td>${esc(r.dealerCode||"")}</td>
+      <td>${r.cars}</td>
+      <td><b>${esc(r.transpReqStatus)}</b></td>
+      <td>${esc(String(r.createdDate||"").slice(0,19).replace("T"," "))}</td>
+      <td>${esc(r.createdBy||"")}</td>
+      <td>${esc(r.approvedBy||"")}</td>
+      <td><button type="button" class="sm dtl-btn" data-no="${esc(r.transpReqNo)}">Chi tiết</button> ${act}</td>
+    </tr>`;
+  }).join("")||'<tr><td colspan="10" class="muted">Chưa có YCVT đóng thùng.</td></tr>';
+}
+
+async function searchVins(){
+  await token();
+  const q=new URLSearchParams();
+  if(F("qVin").value.trim()) q.set("vin",F("qVin").value.trim());
+  if(F("qCbNo").value.trim()) q.set("stoRearCBNo",F("qCbNo").value.trim());
+  const r=await fetch("/api/vins/for-rearcb-trans-req?"+q.toString(),{headers:H(false)});
+  const d=await r.json();
+  F("availRows").innerHTML=(d.items||[]).map(v=>`<tr>
+    <td><button type="button" class="sm primary pick-vin" data-vin="${esc(v.cvVIN)}" data-cb="${esc(v.ssrdStoRearCBNo)}" data-st="${esc(v.cvStorageCodeCurrent||"")}">Thêm</button></td>
+    <td><b>${esc(v.cvVIN)}</b></td>
+    <td>${esc(v.ssrdStoRearCBNo)}</td>
+    <td>${esc(v.cvSpecCode)}</td>
+    <td>${esc(v.cvColorCode)}</td>
+    <td>${esc(v.cvStorageCodeCurrent)}</td>
+  </tr>`).join("")||'<tr><td colspan="6" class="muted">Không có VIN RearCBDtlStatus=A.</td></tr>';
+}
+
+F("transp").addEventListener("change",syncContract);
+F("btnAddVin").addEventListener("click",()=>{ const el=F("vinPicker"); el.style.display=el.style.display==="none"?"block":"none"; if(el.style.display==="block") searchVins(); });
+F("btnSearchVin").addEventListener("click",searchVins);
+F("availRows").addEventListener("click",e=>{
+  const b=e.target.closest("button.pick-vin"); if(!b) return;
+  if(CART.some(x=>x.vin===b.dataset.vin)){ say(`VIN ${b.dataset.vin} bị trùng trong phiếu!`,false); return; }
+  CART.push({vin:b.dataset.vin,stoRearCBNo:b.dataset.cb,storageCodeTo:b.dataset.st});
+  renderCart();
+});
+F("cartRows").addEventListener("input",e=>{
+  if(!e.target.classList.contains("st-to")) return;
+  CART[+e.target.dataset.idx].storageCodeTo=e.target.value.trim();
+});
+F("cartRows").addEventListener("click",e=>{
+  const b=e.target.closest("button.rm-btn"); if(!b) return;
+  CART.splice(+b.dataset.idx,1); renderCart();
+});
+F("btnSave").addEventListener("click",async ()=>{
+  await token();
+  const r=await fetch("/api/wh/rearcb-transpreqs",{
+    method:"POST",headers:H(true),
+    body:JSON.stringify({transpReqNo:F("reqNo").value,transporterCode:F("transp").value,transportContractNo:F("contractNo").value,dealerCode:F("dealerCode").value,cars:CART})
+  });
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Tạo lệnh YCVT đóng thùng '${d.transpReqNo}' thành công!`,true);
+  CART=[]; renderCart(); F("reqNo").value=""; await load();
+});
+F("reqRows").addEventListener("click",async e=>{
+  const dtl=e.target.closest("button.dtl-btn");
+  if(dtl){
+    await token();
+    const r=await fetch(`/api/wh/rearcb-transpreqs/${encodeURIComponent(dtl.dataset.no)}`,{headers:H(false)});
+    const d=await r.json();
+    if(!r.ok){ say("Lỗi: "+(d.error||r.status),false); return; }
+    F("dtlBox").style.display="block";
+    F("dtlTitle").textContent=`Chi tiết YCVT '${d.transpReqNo}' (${d.cars?.length||0} xe)`;
+    F("dtlRows").innerHTML=(d.cars||[]).map((c,i)=>`<tr>
+      <td>${i+1}</td><td><b>${esc(c.vin)}</b></td><td>${esc(c.stoRearCBNo||"")}</td><td>${esc(c.storageCodeTo||"")}</td>
+      <td>${esc(c.transpReqType||"")}</td><td>${esc(c.transpReqDtlStatus||"")}</td><td>${esc(c.carId??"NULL")}</td>
+    </tr>`).join("")||'<tr><td colspan="7" class="muted">Không có dòng xe.</td></tr>';
+    return;
+  }
+  const b=e.target.closest("button.act-btn"); if(!b) return;
+  await token();
+  const r=await fetch(`/api/wh/rearcb-transpreqs/${encodeURIComponent(b.dataset.no)}/${b.dataset.act}`,{method:"POST",headers:H(false)});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Đã ${b.dataset.act==="approve"?"duyệt":"từ chối"} YCVT '${d.transpReqNo}'.`,true);
+  await load();
+});
+F("fStatus").addEventListener("change",load);
+F("btnReload").addEventListener("click",load);
+load();
+</script>
+</body></html>

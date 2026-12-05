@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo Xuất kho Pivot</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1380px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right}
+  .pill{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:12px;margin-right:6px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Báo cáo Xuất kho Pivot <span class="muted">(port 1:1 FrmXuatKho.cs — RptStatistic_HTCStockOut01_New20230306)</span></h1>
+<p class="muted">Chi tiết xuất kho theo lệnh xuất xe (ConfirmStatus A/F), đơn hàng SO, đại lý, vùng miền, hóa đơn HTC và giá cuối cùng.</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Số SO</label><input id="fSo" placeholder="SOCode" style="width:120px"></div>
+    <div><label>Đại lý</label><input id="fDealer" placeholder="DealerCode" style="width:110px"></div>
+    <div><label>Model</label><input id="fModel" placeholder="ModelCode" style="width:110px"></div>
+    <div><label>Xuất kho từ</label><input id="fDlvFrom" type="date"></div>
+    <div><label>Xuất kho đến</label><input id="fDlvTo" type="date"></div>
+    <div><label>XNĐH C1 từ</label><input id="fOsodFrom" type="date"></div>
+    <div><label>XNĐH C1 đến</label><input id="fOsodTo" type="date"></div>
+    <div><label>XNĐH C2 từ</label><input id="fApprFrom" type="date"></div>
+    <div><label>XNĐH C2 đến</label><input id="fApprTo" type="date"></div>
+    <div><label>Lập LXX từ</label><input id="fCdoFrom" type="date"></div>
+    <div><label>Lập LXX đến</label><input id="fCdoTo" type="date"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin:0 6px 4px 0"><input id="fWh" type="checkbox"> DataWH</label>
+    <button id="btnQuery" class="primary" type="button">Lấy dữ liệu</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+  <div id="sumBar" style="margin-top:10px"></div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>STT</th><th>VIN</th><th>Đại lý</th><th>Khu vực</th><th>SO</th><th>Model</th><th>Tên Model</th><th>Actual Spec</th><th>Màu</th><th>Kho xuất</th><th>Ngày XK</th><th>Ngày nhận</th><th>Duyệt A2 LXX</th><th>HĐ HTC</th><th>Năm SX</th><th class="num">Giá cuối</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="16" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<div class="bar" style="justify-content:space-between;margin-top:10px">
+  <span id="pgInfo" class="muted">Trang 1</span>
+  <div class="bar"><button id="btnPrev" type="button">← Trước</button><button id="btnNext" type="button">Sau →</button></div>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmt=n=>Number(n||0).toLocaleString("vi-VN");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let ITEMS=[], PAGE=1, TOTAL=0, PAGE_SIZE=50;
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){
+        const txt=(await r.text()).trim();
+        if(txt.split(".").length===3){ TOKEN=txt; return TOKEN; }
+        try{ const d=JSON.parse(txt); TOKEN=d.access_token||d.token||null; }catch(_){}
+        if(TOKEN) return TOKEN;
+      }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}; }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+async function load(page){
+  PAGE=Math.max(1,page||1);
+  await getToken();
+  const q=new URLSearchParams({page:String(PAGE),pageSize:String(PAGE_SIZE)});
+  if(F("fSo").value.trim()) q.set("soCode",F("fSo").value.trim());
+  if(F("fDealer").value.trim()) q.set("dealerCode",F("fDealer").value.trim());
+  if(F("fModel").value.trim()) q.set("modelCode",F("fModel").value.trim());
+  if(F("fDlvFrom").value) q.set("dlvOutDateFrom",F("fDlvFrom").value);
+  if(F("fDlvTo").value) q.set("dlvOutDateTo",F("fDlvTo").value);
+  if(F("fOsodFrom").value) q.set("apprDateFrom",F("fOsodFrom").value);
+  if(F("fOsodTo").value) q.set("apprDateTo",F("fOsodTo").value);
+  if(F("fApprFrom").value) q.set("apprDate2From",F("fApprFrom").value);
+  if(F("fApprTo").value) q.set("apprDate2To",F("fApprTo").value);
+  if(F("fCdoFrom").value) q.set("cdoCreatedDateFrom",F("fCdoFrom").value);
+  if(F("fCdoTo").value) q.set("cdoCreatedDateTo",F("fCdoTo").value);
+  if(F("fWh").checked) q.set("dataWH","true");
+  const r=await fetch("/api/wh/reports/xuat-kho?"+q.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  ITEMS=d.items||[]; TOTAL=d.total||0;
+  F("sumBar").innerHTML=`<span class="pill">Tổng xe xuất kho: <b>${Number(TOTAL)}</b></span><span class="pill">Tổng doanh số: <b>${fmt(d.totalRevenue)}</b></span>`;
+  F("rows").innerHTML=ITEMS.map((x,i)=>`<tr>
+    <td>${Number((PAGE-1)*PAGE_SIZE+i+1)}</td>
+    <td><b>${esc(x.vin)}</b></td>
+    <td><b>${esc(x.dealerCodeDefault)}</b> <span class="muted">${esc(x.dealerNameDefault)}</span></td>
+    <td>${esc(x.mA2_AreaCode||x.ma2_AreaCode)}</td>
+    <td>${esc(x.soCode)}</td>
+    <td>${esc(x.ccModelCode)}</td>
+    <td>${esc(x.cvModelName)}</td>
+    <td>${esc(x.cvSpecDescription)}</td>
+    <td>${esc(x.cvColorExtNameVN)}</td>
+    <td>${esc(x.storageCodeDelivery)}</td>
+    <td>${esc(String(x.deliveryOutDate||"").slice(0,10))}</td>
+    <td>${esc(String(x.deliveryEndDate||"").slice(0,10))}</td>
+    <td>${esc(String(x.cdO_ApprovedDate2||x.cdo_ApprovedDate2||"").slice(0,10))}</td>
+    <td>${esc(String(x.htcInvoiceDate||"").slice(0,10))}</td>
+    <td>${esc(x.productionYearActual||x.productionYear)}</td>
+    <td class="num"><b>${fmt(x.unitPriceActual)}</b></td>
+  </tr>`).join("")||'<tr><td colspan="16" class="muted">Không có dữ liệu xuất kho.</td></tr>';
+  const maxPg=Math.max(1,Math.ceil(TOTAL/PAGE_SIZE));
+  F("pgInfo").textContent=`Trang ${PAGE}/${maxPg} — Tổng ${TOTAL} xe`;
+  say(`Đã tải ${ITEMS.length} dòng.`,true);
+}
+
+F("btnCsv").addEventListener("click",()=>{
+  if(!ITEMS.length){ say("Không có dữ liệu để xuất.",false); return; }
+  const cols=["vin","dealerCodeDefault","dealerNameDefault","soCode","ccModelCode","cvModelName","cvSpecDescription","cvColorExtNameVN","storageCodeDelivery","deliveryOutDate","deliveryEndDate","unitPriceActual","htcInvoiceDate","productionYear","productionYearActual"];
+  const csv=[cols.join(",")].concat(ITEMS.map(r=>cols.map(c=>`"${String(r[c]??"").replace(/"/g,'""')}"`).join(","))).join("\n");
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="xuat_kho.csv"; a.click();
+});
+F("btnQuery").addEventListener("click",()=>load(1));
+F("btnPrev").addEventListener("click",()=>{ if(PAGE>1) load(PAGE-1); });
+F("btnNext").addEventListener("click",()=>{ if(PAGE*PAGE_SIZE<TOTAL) load(PAGE+1); });
+load(1);
+</script>
+</body></html>

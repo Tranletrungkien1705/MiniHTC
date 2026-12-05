@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Danh mục Tài xế vận chuyển (Mst_TransporterDriver)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1220px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Danh mục Tài xế vận chuyển <span class="muted">(port 1:1 FrmTransporterDriver.cs — Mst_TransporterDriver)</span></h1>
+<p class="muted">Quản lý tài xế theo Nhà vận tải (DriverId, DriverFullName, DriverLicenseNo, DriverPhoneNo, FlagActive); khóa khóa chính khi cập nhật (partial PUT anti-wipe).</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Nhà vận tải</label><select id="fTransp" style="min-width:200px"><option value="">Tất cả</option></select></div>
+    <div><label>Tìm kiếm</label><input id="fQ" placeholder="Mã TX / Tên / GPLX / SĐT" style="width:200px"></div>
+    <div><label>Trạng thái</label><select id="fActive"><option value="">Tất cả</option><option value="1">Hoạt động (1)</option><option value="0">Ngưng (0)</option></select></div>
+    <button id="btnReload" type="button">Tải lại</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <h3>Thêm mới Tài xế</h3>
+  <div class="bar">
+    <div><label>Nhà vận tải *</label><select id="nTransp" style="min-width:200px"></select></div>
+    <div><label>Mã tài xế (DriverId) *</label><input id="nId" placeholder="VD: DRV01" style="width:120px"></div>
+    <div><label>Họ tên</label><input id="nName" placeholder="Nguyễn Văn A" style="width:170px"></div>
+    <div><label>Số GPLX</label><input id="nLic" placeholder="B2-123456" style="width:130px"></div>
+    <div><label>Điện thoại</label><input id="nPhone" placeholder="090..." style="width:120px"></div>
+    <div><label>Active</label><select id="nActive"><option value="1">1</option><option value="0">0</option></select></div>
+    <button id="btnAdd" class="primary" type="button">Thêm tài xế</button>
+  </div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>STT</th><th>Mã ĐVVT</th><th>Mã tài xế</th><th>Họ và tên</th><th>Số GPLX</th><th>Số ĐT</th><th>Active</th><th>Thao tác</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="8" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let ITEMS=[]; let TRANSP=[];
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){ const txt=(await r.text()).trim(); if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; } else TOKEN=txt; if(TOKEN) return TOKEN; }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(json){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY},json?{"Content-Type":"application/json"}:{}); }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+function render(){
+  F("rows").innerHTML=ITEMS.map(x=>`<tr>
+    <td>${x.index}</td>
+    <td><b>${esc(x.transporterCode)}</b></td>
+    <td><b>${esc(x.driverId)}</b></td>
+    <td><input class="d-name" data-id="${x.id}" value="${esc(x.driverFullName||"")}" style="width:170px"></td>
+    <td><input class="d-lic" data-id="${x.id}" value="${esc(x.driverLicenseNo||"")}" style="width:120px"></td>
+    <td><input class="d-ph" data-id="${x.id}" value="${esc(x.driverPhoneNo||"")}" style="width:115px"></td>
+    <td><select class="d-act" data-id="${x.id}"><option value="1" ${x.flagActive==="1"?"selected":""}>1</option><option value="0" ${x.flagActive==="0"?"selected":""}>0</option></select></td>
+    <td>
+      <button type="button" class="sm primary" data-act="save" data-id="${x.id}">Lưu</button>
+      <button type="button" class="sm danger" data-act="del" data-id="${x.id}">Xóa</button>
+    </td>
+  </tr>`).join("")||'<tr><td colspan="8" class="muted">Chưa có tài xế nào.</td></tr>';
+}
+
+async function load(){
+  await token();
+  const q=new URLSearchParams();
+  if(F("fTransp").value) q.set("transporterCode",F("fTransp").value);
+  if(F("fQ").value.trim()) q.set("q",F("fQ").value.trim());
+  if(F("fActive").value) q.set("flagActive",F("fActive").value);
+
+  const [lk,r]=await Promise.all([
+    TRANSP.length?Promise.resolve(null):fetch("/api/wh/transporter-cars/lookups",{headers:H(false)}),
+    fetch("/api/wh/transporter-drivers?"+q.toString(),{headers:H(false)})
+  ]);
+  if(lk&&lk.ok){
+    const ld=await lk.json();
+    TRANSP=ld.transporters||[];
+    const opts=TRANSP.map(t=>`<option value="${esc(t.transporterCode)}">${esc(t.transporterCode)} — ${esc(t.transporterName)}</option>`).join("");
+    F("fTransp").innerHTML='<option value="">Tất cả</option>'+opts;
+    F("nTransp").innerHTML=opts;
+  }
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  ITEMS=d.items||[];
+  render();
+}
+
+F("btnReload").addEventListener("click",load);
+F("fTransp").addEventListener("change",load);
+F("fActive").addEventListener("change",load);
+
+F("btnAdd").addEventListener("click",async ()=>{
+  await token();
+  const r=await fetch("/api/wh/transporter-drivers",{
+    method:"POST",headers:H(true),
+    body:JSON.stringify({
+      transporterCode:F("nTransp").value,driverId:F("nId").value,
+      driverFullName:F("nName").value,driverLicenseNo:F("nLic").value,
+      driverPhoneNo:F("nPhone").value,flagActive:F("nActive").value
+    })
+  });
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Đã thêm tài xế '${d.driverId}'.`,true);
+  F("nId").value=""; F("nName").value=""; F("nLic").value=""; F("nPhone").value="";
+  await load();
+});
+
+F("rows").addEventListener("click",async e=>{
+  const btn=e.target.closest("button[data-act]"); if(!btn) return;
+  const id=btn.dataset.id;
+  await token();
+  if(btn.dataset.act==="save"){
+    const body={
+      driverFullName:F("rows").querySelector(`.d-name[data-id="${id}"]`).value,
+      driverLicenseNo:F("rows").querySelector(`.d-lic[data-id="${id}"]`).value,
+      driverPhoneNo:F("rows").querySelector(`.d-ph[data-id="${id}"]`).value,
+      flagActive:F("rows").querySelector(`.d-act[data-id="${id}"]`).value
+    };
+    const r=await fetch(`/api/wh/transporter-drivers/${id}`,{method:"PUT",headers:H(true),body:JSON.stringify(body)});
+    const d=await r.json();
+    if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+    say(`Đã lưu tài xế '${d.driverId}'.`,true);
+    await load();
+  }else if(btn.dataset.act==="del"){
+    const r=await fetch(`/api/wh/transporter-drivers/${id}`,{method:"DELETE",headers:H(false)});
+    const d=await r.json();
+    if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+    say(`Đã xóa tài xế #${id}.`,true);
+    await load();
+  }
+});
+
+load();
+</script>
+</body></html>

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo Nhập Xuất Tồn trong kỳ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1320px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right}
+  .pill{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:12px;margin-right:6px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Báo cáo Nhập Xuất Tồn trong kỳ <span class="muted">(port 1:1 FrmNhapXuatTon.cs — Rpt_NhapXuatTonTrongKy_New20190213)</span></h1>
+<p class="muted">Tổng hợp số lượng &amp; giá trị xe thế chấp ngân hàng (DocumentsStatus='A') theo Đầu kỳ, Tăng, Giảm và Cuối kỳ.</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Từ ngày *</label><input id="fFrom" type="date"></div>
+    <div><label>Đến ngày</label><input id="fTo" type="date"></div>
+    <div><label>Ngân hàng</label><input id="fBank" placeholder="BankCode" style="width:120px"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin:0 6px 4px 0"><input id="fWh" type="checkbox"> DataWH</label>
+    <button id="btnQuery" class="primary" type="button">Lấy dữ liệu</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
+    <button id="btnCsvDtl" type="button">Xuất CSV chi tiết</button>
+    <span id="msg"></span>
+  </div>
+  <div id="sumBar" style="margin-top:10px"></div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>STT</th><th>Mã NH</th><th>Tên Ngân hàng</th><th class="num">SL Đầu kỳ</th><th class="num">SL Tăng</th><th class="num">SL Giảm</th><th class="num">SL Cuối kỳ</th><th class="num">GT Đầu kỳ</th><th class="num">GT Tăng</th><th class="num">GT Giảm</th><th class="num">GT Cuối kỳ</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<div class="bar" style="justify-content:space-between;margin-top:10px">
+  <span id="pgInfo" class="muted">Trang 1</span>
+  <div class="bar"><button id="btnPrev" type="button">← Trước</button><button id="btnNext" type="button">Sau →</button></div>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmt=n=>Number(n||0).toLocaleString("vi-VN");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let ITEMS=[], PAGE=1, TOTAL=0, PAGE_SIZE=50;
+
+const dNow=new Date(), dStart=new Date(dNow.getFullYear(),dNow.getMonth(),1);
+F("fFrom").value=dStart.toISOString().slice(0,10);
+F("fTo").value=dNow.toISOString().slice(0,10);
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){
+        const txt=(await r.text()).trim();
+        if(txt.split(".").length===3){ TOKEN=txt; return TOKEN; }
+        try{ const d=JSON.parse(txt); TOKEN=d.access_token||d.token||null; }catch(_){}
+        if(TOKEN) return TOKEN;
+      }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}; }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+function buildQ(page,includeDetails){
+  const q=new URLSearchParams({dateFrom:F("fFrom").value,page:String(page),pageSize:String(PAGE_SIZE)});
+  if(F("fTo").value) q.set("dateTo",F("fTo").value);
+  if(F("fBank").value.trim()) q.set("bankCode",F("fBank").value.trim());
+  if(F("fWh").checked) q.set("dataWH","true");
+  if(includeDetails) q.set("includeDetails","true");
+  return q;
+}
+
+async function load(page){
+  PAGE=Math.max(1,page||1);
+  if(!F("fFrom").value){ say("Phải chọn ngày báo cáo từ.",false); return; }
+  await getToken();
+  const r=await fetch("/api/wh/reports/nhap-xuat-ton?"+buildQ(PAGE,false).toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  ITEMS=d.items||[]; TOTAL=d.total||0;
+  F("sumBar").innerHTML=`<span class="pill">Số ngân hàng: <b>${Number(TOTAL)}</b></span>`
+    +`<span class="pill">Kỳ: <b>${esc(d.dateFrom)} → ${esc(d.dateTo)}</b></span>`;
+  F("rows").innerHTML=ITEMS.map((x,i)=>`<tr>
+    <td>${Number((PAGE-1)*PAGE_SIZE+i+1)}</td>
+    <td><b>${esc(x.mortageBankCode)}</b></td>
+    <td>${esc(x.bankName)}</td>
+    <td class="num">${Number(x.soLuongDauKy||0)}</td>
+    <td class="num">${Number(x.soLuongTang||0)}</td>
+    <td class="num">${Number(x.soLuongGiam||0)}</td>
+    <td class="num"><b>${Number(x.soLuongCuoiKy||0)}</b></td>
+    <td class="num">${fmt(x.giaTriDauKy)}</td>
+    <td class="num">${fmt(x.giaTriTang)}</td>
+    <td class="num">${fmt(x.giaTriGiam)}</td>
+    <td class="num"><b>${fmt(x.giaTriCuoiKy)}</b></td>
+  </tr>`).join("")||'<tr><td colspan="11" class="muted">Không có dữ liệu nhập xuất tồn thế chấp.</td></tr>';
+  const maxPg=Math.max(1,Math.ceil(TOTAL/PAGE_SIZE));
+  F("pgInfo").textContent=`Trang ${PAGE}/${maxPg} — Tổng ${TOTAL} ngân hàng`;
+  say(`Đã tải ${ITEMS.length} dòng.`,true);
+}
+
+F("btnCsv").addEventListener("click",()=>{
+  if(!ITEMS.length){ say("Không có dữ liệu để xuất.",false); return; }
+  const cols=["mortageBankCode","bankName","soLuongDauKy","soLuongTang","soLuongGiam","soLuongCuoiKy","giaTriDauKy","giaTriTang","giaTriGiam","giaTriCuoiKy"];
+  const csv=[cols.join(",")].concat(ITEMS.map(r=>cols.map(c=>`"${String(r[c]??"").replace(/"/g,'""')}"`).join(","))).join("\n");
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="nhap_xuat_ton.csv"; a.click();
+});
+F("btnCsvDtl").addEventListener("click",async()=>{
+  if(!F("fFrom").value){ say("Phải chọn ngày báo cáo từ.",false); return; }
+  await getToken();
+  const r=await fetch("/api/wh/reports/nhap-xuat-ton?"+buildQ(1,true).toString(),{headers:H()});
+  const d=await r.json();
+  const dtls=d.details||[];
+  if(!dtls.length){ say("Không có dữ liệu chi tiết.",false); return; }
+  const cols=["vin","mortageBankCode","dauKy","tang","giam","cuoiKy","unitPrice","giaTriDauKy","giaTriTang","giaTriGiam","giaTriCuoiKy","engineNo","cqNo","ac_SpecDescription","coNo","declarationNo","dealerContractNo","drFullDocDate","documentsStatus","mortageStartDate","mortageEndDate","dealerCode","invoiceNoFactory","tcgInvoiceNo","htcInvoiceNo","lcNo"];
+  const csv=[cols.join(",")].concat(dtls.map(r=>cols.map(c=>`"${String(r[c]??"").replace(/"/g,'""')}"`).join(","))).join("\n");
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="nhap_xuat_ton_chitiet.csv"; a.click();
+});
+F("btnQuery").addEventListener("click",()=>load(1));
+F("btnPrev").addEventListener("click",()=>{ if(PAGE>1) load(PAGE-1); });
+F("btnNext").addEventListener("click",()=>{ if(PAGE*PAGE_SIZE<TOTAL) load(PAGE+1); });
+load(1);
+</script>
+</body></html>

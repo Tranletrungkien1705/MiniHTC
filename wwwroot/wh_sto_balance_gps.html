@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tồn kho thiết bị GPS (Sto_StoBalanceGPS)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1220px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+  .pill{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:12px;margin-right:6px}
+</style></head>
+<body>
+<h1>Quản lý tồn kho thiết bị GPS <span class="muted">(port 1:1 FrmStoBalanceGPS.cs — Sto_StoBalanceGPS_Get)</span></h1>
+<p class="muted">Tra cứu thiết bị GPS theo 3 trục trạng thái (InStatus, MapStatus, BlockStatus — mặc định InStatus=1 &amp; MapStatus=0 theo form nguồn) và mở nhanh lịch sử map VIN.</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Kho (StorageCode)</label><select id="fStorage" style="min-width:160px"><option value="">Tất cả kho</option></select></div>
+    <div><label>Số thiết bị GPS</label><input id="fGps" placeholder="GPSDvNo" style="width:150px"></div>
+    <div><label>VIN</label><input id="fVin" placeholder="VIN" style="width:160px"></div>
+    <div><label>Trong kho (InStatus)</label><select id="fIn"><option value="1" selected>1 — Còn trong kho</option><option value="0">0 — Đã xuất kho</option><option value="ALL">Tất cả</option></select></div>
+    <div><label>Trạng thái Map</label><select id="fMap"><option value="0" selected>0 — Chưa map VIN</option><option value="1">1 — Đã map VIN</option><option value="ALL">Tất cả</option></select></div>
+    <div><label>Khóa (Block)</label><select id="fBlock"><option value="ALL">Tất cả</option><option value="0">0 — Bình thường</option><option value="1">1 — Đang khóa</option></select></div>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+  <div id="sumBar" style="margin-top:10px"></div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>STT</th><th>Kho</th><th>Mã thiết bị GPS</th><th>GPSBoxNo</th><th>VIN</th><th>InStatus</th><th>MapStatus</th><th>BlockStatus</th><th>Trạng thái</th><th>Ngày map</th><th>Thao tác</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let STORAGES_LOADED=false;
+let ITEMS=[];
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){
+        const txt=(await r.text()).trim();
+        let tok="";
+        if(txt.startsWith("{")){ const d=JSON.parse(txt); tok=(d.access_token||d.token||"").trim(); }
+        else if(txt.split(".").length===3){ tok=txt; }
+        if(tok){ TOKEN=tok; return TOKEN; }
+      }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}; }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+async function load(){
+  await token();
+  const q=new URLSearchParams({inStatus:F("fIn").value,mapStatus:F("fMap").value,blockStatus:F("fBlock").value});
+  if(F("fStorage").value) q.set("storageCode",F("fStorage").value);
+  if(F("fGps").value.trim()) q.set("gpsDvNo",F("fGps").value.trim());
+  if(F("fVin").value.trim()) q.set("vin",F("fVin").value.trim());
+  const r=await fetch("/api/wh/sto-balance-gps?"+q.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+
+  if(!STORAGES_LOADED && d.storages){
+    F("fStorage").innerHTML='<option value="">Tất cả kho</option>'+d.storages.map(s=>`<option value="${esc(s.storageCode)}">${esc(s.storageCode)} — ${esc(s.storageName)}</option>`).join("");
+    STORAGES_LOADED=true;
+  }
+
+  F("sumBar").innerHTML=`<span class="pill">Tổng dòng: <b>${d.count}</b></span>`
+    +(d.summaryByStorage||[]).map(s=>`<span class="pill">${esc(s.storageCode)}: <b>${s.count}</b></span>`).join("");
+
+  ITEMS=d.items||[];
+  F("rows").innerHTML=ITEMS.map(x=>`<tr>
+    <td>${x.index}</td>
+    <td>${esc(x.storageCode||"")}</td>
+    <td><b>${esc(x.gpsDvNo)}</b></td>
+    <td>${esc(x.gpsBoxNo||"")}</td>
+    <td>${esc(x.vin||"")}</td>
+    <td>${esc(x.inStatus)}</td>
+    <td>${esc(x.mapStatus)}</td>
+    <td>${esc(x.blockStatus)}</td>
+    <td>${esc(x.status)}</td>
+    <td class="muted">${esc(String(x.mapVINDateTime||"").slice(0,19).replace("T"," "))}</td>
+    <td><a href="/wh_vin_history_map.html?gpsDvNo=${encodeURIComponent(x.gpsDvNo)}"><button type="button" class="sm">Lịch sử map</button></a></td>
+  </tr>`).join("")||'<tr><td colspan="11" class="muted">Không có thiết bị GPS phù hợp.</td></tr>';
+  say(`Đã tải ${Number(d.count)||0} thiết bị GPS.`,true);
+}
+
+F("btnCsv").addEventListener("click",()=>{
+  if(!ITEMS.length){ say("Chưa có dữ liệu để xuất CSV.",false); return; }
+  const hdr=["STT","Kho","GPSDvNo","GPSBoxNo","VIN","InStatus","MapStatus","BlockStatus","TrangThai","NgayMap"];
+  const lines=[hdr.join(",")].concat(ITEMS.map(x=>[
+    x.index,x.storageCode||"",x.gpsDvNo||"",x.gpsBoxNo||"",x.vin||"",x.inStatus||"",x.mapStatus||"",x.blockStatus||"",x.status||"",x.mapVINDateTime||""
+  ].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")));
+  const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8;"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="sto_balance_gps.csv"; a.click(); URL.revokeObjectURL(a.href);
+});
+
+F("btnSearch").addEventListener("click",load);
+load();
+</script>
+</body></html>

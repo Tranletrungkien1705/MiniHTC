@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tỷ lệ phân bổ Map VIN theo kho (Auto_MapVIN_StorageRate)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Phân bổ Map VIN theo kho toàn quốc <span class="muted">(port 1:1 FrmAuto_MapVIN_StorageRate.cs — Auto_MapVIN_StorageRate)</span></h1>
+<p class="muted">Khóa 4 cột (StorageCode, ModelCode, SpecCode, ColorExtCode), tỷ lệ 3 miền MBVal + MTVal + MNVal = 100%, lưu theo cơ chế xóa-bộ-4 rồi chèn lại.</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Kho</label><select id="fStorage" style="min-width:140px"><option value="">Tất cả</option></select></div>
+    <div><label>Model</label><select id="fModel" style="min-width:140px"><option value="">Tất cả</option></select></div>
+    <div><label>SpecCode</label><input id="fSpec" style="width:120px" placeholder="SpecCode"></div>
+    <div><label>ColorExtCode</label><input id="fColor" style="width:110px" placeholder="ColorExtCode"></div>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <h3>Thêm / Cập nhật tỷ lệ phân bổ kho (MB + MT + MN = 100%)</h3>
+  <div class="bar">
+    <div><label>Kho *</label><select id="nStorage" style="min-width:140px"></select></div>
+    <div><label>Model *</label><select id="nModel" style="min-width:140px"></select></div>
+    <div><label>Spec *</label><select id="nSpec" style="min-width:150px"></select></div>
+    <div><label>Màu ngoại thất *</label><select id="nColor" style="min-width:150px"></select></div>
+    <div><label>MB (%)</label><input id="nMB" type="number" min="0" max="100" value="40" style="width:80px"></div>
+    <div><label>MT (%)</label><input id="nMT" type="number" min="0" max="100" value="30" style="width:80px"></div>
+    <div><label>MN (%)</label><input id="nMN" type="number" min="0" max="100" value="30" style="width:80px"></div>
+    <button id="btnSave" class="primary" type="button">Lưu tỷ lệ</button>
+  </div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>STT</th><th>Kho</th><th>Model</th><th>Tên Model</th><th>Spec</th><th>Mô tả</th><th>ColorExt</th><th>Tên màu</th><th class="num">MB (%)</th><th class="num">MT (%)</th><th class="num">MN (%)</th><th>Thao tác</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<div class="bar" style="justify-content:space-between;margin-top:10px">
+  <span id="pgInfo" class="muted">Trang 1</span>
+  <div class="bar"><button id="btnPrev" type="button">← Trước</button><button id="btnNext" type="button">Sau →</button></div>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let LOOKUPS={storages:[],models:[],specs:[],colorExts:[]}, ITEMS=[], PAGE=1, TOTAL=0, PAGE_SIZE=50;
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){
+        const txt=(await r.text()).trim();
+        if(txt.split(".").length===3){ TOKEN=txt; return TOKEN; }
+        try{ const d=JSON.parse(txt); TOKEN=d.access_token||d.token||null; }catch(_){}
+        if(TOKEN) return TOKEN;
+      }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(json){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY},json?{"Content-Type":"application/json"}:{}); }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+function syncModelCascades(){
+  const mc=F("nModel").value;
+  const spList=(LOOKUPS.specs||[]).filter(s=>!mc||s.modelCode===mc);
+  F("nSpec").innerHTML=spList.map(s=>`<option value="${esc(s.specCode)}">${esc(s.specCode)} — ${esc(s.specDesc||"")}</option>`).join("");
+  const clList=(LOOKUPS.colorExts||[]).filter(c=>!mc||c.modelCode===mc);
+  F("nColor").innerHTML=clList.map(c=>`<option value="${esc(c.colorExtCode)}">${esc(c.colorExtCode)} — ${esc(c.colorExtNameVN||c.colorExtName||"")}</option>`).join("");
+}
+
+function buildQuery(p){
+  const q=new URLSearchParams({page:String(p),pageSize:String(PAGE_SIZE)});
+  if(F("fStorage").value) q.set("storageCode",F("fStorage").value);
+  if(F("fModel").value) q.set("modelCode",F("fModel").value);
+  if(F("fSpec").value.trim()) q.set("specCode",F("fSpec").value.trim());
+  if(F("fColor").value.trim()) q.set("colorExtCode",F("fColor").value.trim());
+  return q;
+}
+
+async function load(page){
+  PAGE=Math.max(1,page||1);
+  await getToken();
+  const [lk,r]=await Promise.all([
+    LOOKUPS.storages.length?Promise.resolve(null):fetch("/api/wh/auto-mapvin-storage-rates/lookups",{headers:H(false)}),
+    fetch("/api/wh/auto-mapvin-storage-rates?"+buildQuery(PAGE).toString(),{headers:H(false)})
+  ]);
+  if(lk && lk.ok){
+    LOOKUPS=await lk.json();
+    F("fStorage").innerHTML='<option value="">Tất cả</option>'+(LOOKUPS.storages||[]).map(s=>`<option value="${esc(s.storageCode)}">${esc(s.storageCode)} — ${esc(s.storageName)}</option>`).join("");
+    F("fModel").innerHTML='<option value="">Tất cả</option>'+(LOOKUPS.models||[]).map(m=>`<option value="${esc(m.modelCode)}">${esc(m.modelCode)}</option>`).join("");
+    F("nStorage").innerHTML=(LOOKUPS.storages||[]).map(s=>`<option value="${esc(s.storageCode)}">${esc(s.storageCode)} — ${esc(s.storageName)}</option>`).join("");
+    F("nModel").innerHTML=(LOOKUPS.models||[]).map(m=>`<option value="${esc(m.modelCode)}">${esc(m.modelCode)} — ${esc(m.modelName)}</option>`).join("");
+    syncModelCascades();
+  }
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  ITEMS=d.items||[]; TOTAL=d.total||0;
+  F("rows").innerHTML=ITEMS.map((x,i)=>`<tr>
+    <td>${Number(x.index||i+1)}</td>
+    <td><b>${esc(x.storageCode)}</b></td>
+    <td>${esc(x.modelCode)}</td>
+    <td>${esc(x.modelName||"")}</td>
+    <td>${esc(x.specCode)}</td>
+    <td>${esc(x.specDescription||"")}</td>
+    <td>${esc(x.colorExtCode)}</td>
+    <td>${esc(x.colorExtNameVN||x.colorExtName||"")}</td>
+    <td class="num">${Number(x.mbVal??0)}</td>
+    <td class="num">${Number(x.mtVal??0)}</td>
+    <td class="num">${Number(x.mnVal??0)}</td>
+    <td><button type="button" class="sm danger del-btn" data-idx="${Number(i)}">Xóa</button></td>
+  </tr>`).join("")||'<tr><td colspan="12" class="muted">Chưa có dữ liệu phân bổ theo kho.</td></tr>';
+  const maxPg=Math.max(1,Math.ceil(TOTAL/PAGE_SIZE));
+  F("pgInfo").textContent=`Trang ${PAGE}/${maxPg} — Tổng ${TOTAL} dòng`;
+}
+
+F("nModel").addEventListener("change",syncModelCascades);
+F("btnSearch").addEventListener("click",()=>load(1));
+F("btnPrev").addEventListener("click",()=>{ if(PAGE>1) load(PAGE-1); });
+F("btnNext").addEventListener("click",()=>{ if(PAGE*PAGE_SIZE<TOTAL) load(PAGE+1); });
+
+F("btnSave").addEventListener("click",async ()=>{
+  await getToken();
+  const payload={
+    flagIsDelete:"0",
+    rows:[{
+      storageCode:F("nStorage").value,
+      modelCode:F("nModel").value,
+      specCode:F("nSpec").value,
+      colorExtCode:F("nColor").value,
+      mbVal:Number(F("nMB").value||0),
+      mtVal:Number(F("nMT").value||0),
+      mnVal:Number(F("nMN").value||0)
+    }]
+  };
+  const r=await fetch("/api/wh/auto-mapvin-storage-rates/save",{method:"POST",headers:H(true),body:JSON.stringify(payload)});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Đã lưu tỷ lệ phân bổ (inserted=${d.inserted}, deleted=${d.deleted}).`,true);
+  await load(PAGE);
+});
+
+F("rows").addEventListener("click",async e=>{
+  const b=e.target.closest("button.del-btn"); if(!b) return;
+  const row=ITEMS[+b.dataset.idx]; if(!row) return;
+  await getToken();
+  const r=await fetch("/api/wh/auto-mapvin-storage-rates/save",{
+    method:"POST",headers:H(true),
+    body:JSON.stringify({flagIsDelete:"1",rows:[{storageCode:row.storageCode,modelCode:row.modelCode,specCode:row.specCode,colorExtCode:row.colorExtCode}]})
+  });
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Đã xóa phân bổ ${row.storageCode}/${row.modelCode}/${row.specCode}/${row.colorExtCode}.`,true);
+  await load(PAGE);
+});
+
+load(1);
+</script>
+</body></html>

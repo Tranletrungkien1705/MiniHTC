@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Cấu hình Cầu Map VIN tự động (Config_MapVINCarCarInput)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Quản lý &amp; Thiết lập Cầu Map VIN tự động <span class="muted">(port 1:1 FrmMngConfig_MapVINCarCarInput.cs — Config_MapVINCarCarInput)</span></h1>
+<p class="muted">Tạo cấu hình cầu Map VIN (EffDateStart &ge; ngày mai, dây chuyền EffDateEnd = kế tiếp - 1 ngày) và ngưng hiệu lực cấu hình (FlagActive = 0).</p>
+<div class="card">
+  <h3>Tạo mới cấu hình Cầu Map VIN</h3>
+  <div class="bar">
+    <div><label>Mã thiết lập *</label><input id="nCode" style="width:150px"></div>
+    <div><label>Model (chọn nhiều) *</label><select id="nModel" multiple size="3" style="min-width:170px"></select></div>
+    <div><label>Hiệu lực từ (&ge; ngày mai) *</label><input id="nStart" type="date"></div>
+    <div><label>Loại TT (DCPType) *</label><select id="lDcp" style="min-width:140px"><option value="FULL">FULL</option></select></div>
+    <div><label>Cọc từ (%)</label><input id="lFrom" type="number" min="0" max="100" value="0" style="width:85px"></div>
+    <div><label>Cọc đến (%)</label><input id="lTo" type="number" min="0" max="100" value="100" style="width:85px"></div>
+    <div><label>Có bảo lãnh</label><select id="lGrt"><option value="0">0 — Không</option><option value="1">1 — Có</option></select></div>
+    <button id="btnAddLine" type="button">+ Thêm dòng TT</button>
+    <button id="btnSave" class="primary" type="button">Lưu cấu hình</button>
+    <span id="msg"></span>
+  </div>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>DCPType</th><th class="num">% Cọc từ</th><th class="num">% Cọc đến</th><th>Bảo lãnh</th><th></th></tr></thead>
+    <tbody id="lineRows"><tr><td colspan="6" class="muted">Chưa có dòng loại thanh toán.</td></tr></tbody>
+  </table>
+</div>
+<div class="card">
+  <div class="bar" style="margin-bottom:8px">
+    <div><label>Mã thiết lập</label><input id="fCode" style="width:140px"></div>
+    <div><label>Model</label><select id="fModel" style="min-width:140px"><option value="">Tất cả</option></select></div>
+    <div><label>Hiệu lực từ</label><input id="fEffFrom" type="date"></div>
+    <div><label>Hiệu lực đến</label><input id="fEffTo" type="date"></div>
+    <div><label>Trạng thái</label><select id="fFlag"><option value="">Tất cả</option><option value="1">1 — Hiệu lực</option><option value="0">0 — Ngưng</option></select></div>
+    <button id="btnSearch" type="button">Tìm kiếm</button>
+  </div>
+  <div style="overflow-x:auto">
+  <table>
+    <thead><tr><th>STT</th><th>CfgATMVIpCode</th><th>ModelCode</th><th>EffDateStart</th><th>EffDateEnd</th><th>Số dòng TT</th><th>FlagActive</th><th>CreateDTime</th><th>Người tạo</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+  </div>
+  <div class="bar" style="justify-content:space-between;margin-top:10px">
+    <span id="pgInfo" class="muted">Trang 1</span>
+    <div class="bar"><button id="btnPrev" type="button">← Trước</button><button id="btnNext" type="button">Sau →</button></div>
+  </div>
+</div>
+<div class="card" id="dtlBox" style="display:none">
+  <h3 id="dtlTitle">Chi tiết cấu hình</h3>
+  <table>
+    <thead><tr><th>DCPType</th><th class="num">ValPmtDepositPercentFrom</th><th class="num">ValPmtDepositPercentTo</th><th>FlagIsExistGuarantee</th><th>FlagActive</th></tr></thead>
+    <tbody id="dtlRows"></tbody>
+  </table>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let LINES=[], ITEMS=[], PAGE=1, TOTAL=0, PAGE_SIZE=50, LK_DONE=false;
+const tmr=new Date(Date.now()+86400000).toISOString().slice(0,10);
+F("nStart").value=tmr;
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){
+        const txt=(await r.text()).trim();
+        if(txt.split(".").length===3){ TOKEN=txt; return TOKEN; }
+        try{ const d=JSON.parse(txt); TOKEN=d.access_token||d.token||null; }catch(_){}
+        if(TOKEN) return TOKEN;
+      }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(json){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY},json?{"Content-Type":"application/json"}:{}); }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+function renderLines(){
+  F("lineRows").innerHTML=LINES.map((l,i)=>`<tr>
+    <td>${Number(i+1)}</td>
+    <td><b>${esc(l.dcpType)}</b></td>
+    <td class="num">${Number(l.valPmtDepositPercentFrom)}</td>
+    <td class="num">${Number(l.valPmtDepositPercentTo)}</td>
+    <td>${esc(l.flagIsExistGuarantee)}</td>
+    <td><button type="button" class="sm rm-line" data-idx="${Number(i)}">Xóa</button></td>
+  </tr>`).join("")||'<tr><td colspan="6" class="muted">Chưa có dòng loại thanh toán.</td></tr>';
+}
+
+async function load(page){
+  PAGE=Math.max(1,page||1);
+  await getToken();
+  const q=new URLSearchParams({page:String(PAGE),pageSize:String(PAGE_SIZE)});
+  if(F("fCode").value.trim()) q.set("cfgATMVIpCode",F("fCode").value.trim());
+  if(F("fModel").value) q.set("modelCode",F("fModel").value);
+  if(F("fEffFrom").value) q.set("effDateFrom",F("fEffFrom").value);
+  if(F("fEffTo").value) q.set("effDateTo",F("fEffTo").value);
+  if(F("fFlag").value) q.set("flagActive",F("fFlag").value);
+  const [lk,r]=await Promise.all([
+    LK_DONE?Promise.resolve(null):fetch("/api/wh/config-mapvin-carinput/lookups",{headers:H(false)}),
+    fetch("/api/wh/config-mapvin-carinput?"+q.toString(),{headers:H(false)})
+  ]);
+  if(lk && lk.ok){
+    const ld=await lk.json(); LK_DONE=true;
+    if(!F("nCode").value) F("nCode").value=ld.suggestedCode||"";
+    F("nModel").innerHTML=(ld.models||[]).map(m=>`<option value="${esc(m.modelCode)}">${esc(m.modelCode)} — ${esc(m.modelName)}</option>`).join("");
+    F("fModel").innerHTML='<option value="">Tất cả</option>'+(ld.models||[]).map(m=>`<option value="${esc(m.modelCode)}">${esc(m.modelCode)}</option>`).join("");
+    const pts=ld.paymentTypes||[];
+    if(pts.length) F("lDcp").innerHTML=pts.map(p=>`<option value="${esc(p.code)}">${esc(p.code)} — ${esc(p.name)}</option>`).join("");
+  }
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  ITEMS=d.items||[]; TOTAL=d.total||0;
+  F("rows").innerHTML=ITEMS.map((x,i)=>`<tr>
+    <td>${Number((PAGE-1)*PAGE_SIZE+i+1)}</td>
+    <td><b>${esc(x.cfgATMVIpCode)}</b></td>
+    <td>${esc(x.modelCode)}</td>
+    <td>${esc(String(x.effDateStart||"").slice(0,10))}</td>
+    <td>${esc(String(x.effDateEnd||"").slice(0,10))}</td>
+    <td>${Number(x.lineCount||0)}</td>
+    <td><b>${esc(x.flagActive)}</b></td>
+    <td>${esc(String(x.createDTime||"").slice(0,19).replace("T"," "))}</td>
+    <td>${esc(x.createBy||"")}</td>
+    <td>
+      <button type="button" class="sm view-btn" data-idx="${Number(i)}">Chi tiết</button>
+      ${x.flagActive==="1"?`<button type="button" class="sm danger deact-btn" data-idx="${Number(i)}">Ngưng</button>`:""}
+    </td>
+  </tr>`).join("")||'<tr><td colspan="10" class="muted">Chưa có cấu hình nào.</td></tr>';
+  const maxPg=Math.max(1,Math.ceil(TOTAL/PAGE_SIZE));
+  F("pgInfo").textContent=`Trang ${PAGE}/${maxPg} — Tổng ${TOTAL} dòng`;
+}
+
+F("btnAddLine").addEventListener("click",()=>{
+  const dcp=F("lDcp").value.trim().toUpperCase();
+  if(!dcp){ say("Nhập DCPType trước.",false); return; }
+  LINES.push({
+    dcpType:dcp,
+    valPmtDepositPercentFrom:Number(F("lFrom").value||0),
+    valPmtDepositPercentTo:Number(F("lTo").value||0),
+    flagIsExistGuarantee:F("lGrt").value
+  });
+  renderLines();
+});
+F("lineRows").addEventListener("click",e=>{
+  const b=e.target.closest("button.rm-line"); if(!b) return;
+  LINES.splice(+b.dataset.idx,1); renderLines();
+});
+
+F("btnSave").addEventListener("click",async ()=>{
+  await getToken();
+  const selModels=Array.from(F("nModel").selectedOptions).map(o=>o.value).filter(Boolean);
+  const r=await fetch("/api/wh/config-mapvin-carinput",{
+    method:"POST",headers:H(true),
+    body:JSON.stringify({
+      cfgATMVIpCode:F("nCode").value,
+      modelCodes:selModels,
+      effDateStart:F("nStart").value||null,
+      lines:LINES
+    })
+  });
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Đã tạo cấu hình '${d.cfgATMVIpCode}' (${d.lineCount} dòng).`,true);
+  LINES=[]; renderLines(); F("nCode").value=""; LK_DONE=false;
+  await load(1);
+});
+
+F("rows").addEventListener("click",async e=>{
+  const vb=e.target.closest("button.view-btn");
+  if(vb){
+    const row=ITEMS[+vb.dataset.idx]; if(!row) return;
+    await getToken();
+    const r=await fetch(`/api/wh/config-mapvin-carinput/${encodeURIComponent(row.cfgATMVIpCode)}/${encodeURIComponent(row.modelCode)}`,{headers:H(false)});
+    const d=await r.json();
+    if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+    F("dtlBox").style.display="block";
+    F("dtlTitle").textContent=`Chi tiết cấu hình ${row.cfgATMVIpCode} / ${row.modelCode}`;
+    F("dtlRows").innerHTML=(d.lines||[]).map(l=>`<tr>
+      <td><b>${esc(l.dcpType)}</b></td>
+      <td class="num">${Number(l.valPmtDepositPercentFrom)}</td>
+      <td class="num">${Number(l.valPmtDepositPercentTo)}</td>
+      <td>${esc(l.flagIsExistGuarantee)}</td>
+      <td>${esc(l.flagActive)}</td>
+    </tr>`).join("")||'<tr><td colspan="5" class="muted">Không có dòng chi tiết.</td></tr>';
+    return;
+  }
+  const db=e.target.closest("button.deact-btn");
+  if(db){
+    const row=ITEMS[+db.dataset.idx]; if(!row) return;
+    await getToken();
+    const r=await fetch(`/api/wh/config-mapvin-carinput/${encodeURIComponent(row.cfgATMVIpCode)}/${encodeURIComponent(row.modelCode)}/deactivate`,{
+      method:"POST",headers:H(true),body:JSON.stringify({flagActive:"0"})
+    });
+    const d=await r.json();
+    if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+    say(`Đã ngưng hiệu lực '${row.cfgATMVIpCode}/${row.modelCode}'.`,true);
+    await load(PAGE);
+  }
+});
+
+F("btnSearch").addEventListener("click",()=>load(1));
+F("btnPrev").addEventListener("click",()=>{ if(PAGE>1) load(PAGE-1); });
+F("btnNext").addEventListener("click",()=>{ if(PAGE*PAGE_SIZE<TOTAL) load(PAGE+1); });
+load(1);
+</script>
+</body></html>

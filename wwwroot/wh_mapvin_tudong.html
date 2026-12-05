@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Chạy Job Map VIN tự động</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626;--warn:#d97706}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px} @media(max-width:900px){.cols{grid-template-columns:1fr}}
+  .job-btn{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Chạy Job Map VIN tự động <span class="muted">(port 1:1 FrmMapVINTuDong.cs — Auto_MapVIN)</span></h1>
+<p class="muted">Điều phối các lượt chạy Map VIN tự động theo Job chính, Job vét 1, Job vét 2 và Map BO tồn. Áp dụng khóa loại trừ khi có lượt ProcessDTime is null.</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Số Map VIN (ATMVNo)</label><input id="atmvNo" style="width:200px" readonly></div>
+    <button id="btnNewNo" type="button">Sinh mã mới</button>
+    <button id="btnUnlock" type="button">Đóng lượt đang treo</button>
+    <button id="btnReload" type="button">Tải lại</button>
+    <span id="msg"></span>
+  </div>
+  <div class="bar" style="margin-top:10px">
+    <button class="step-btn" data-step="BOSave" type="button">Tính quota tồn kho (BO_Save)</button>
+    <button class="step-btn" data-step="SONGFirst" type="button">Map NG ưu tiên (SONGFirst)</button>
+    <button class="step-btn primary" data-step="BO" type="button">Map VIN BO tồn (Auto_MapVIN_BO)</button>
+  </div>
+</div>
+<div class="cols">
+  <div class="card" id="grpMain">
+    <h3>Job chính</h3>
+    <button class="step-btn job-btn" data-step="QuotaMain" type="button">1. Tính quota job chính</button>
+    <button class="step-btn job-btn" data-step="ForSONGMain" type="button">2. Map VIN ngoại giao chính</button>
+    <button class="step-btn job-btn" data-step="ForNewSpecMain" type="button">3. Map VIN Spec mới chính</button>
+    <button class="step-btn job-btn" data-step="ForNewDealerMain" type="button">4. Map VIN ĐLM chính</button>
+    <button class="step-btn job-btn primary" data-step="Main" type="button">5. Map VIN job chính</button>
+    <button class="step-btn job-btn" data-step="SpecialMain" type="button">6. Map VIN đặc biệt chính</button>
+  </div>
+  <div class="card" id="grpRemain1">
+    <h3>Job vét 1</h3>
+    <button class="step-btn job-btn remain" data-step="QuotaRemain1" type="button">1. Tính quota job vét 1</button>
+    <button class="step-btn job-btn remain" data-step="ForSONGRemain1" type="button">2. Map VIN ngoại giao vét 1</button>
+    <button class="step-btn job-btn remain" data-step="ForNewSpecRemain1" type="button">3. Map VIN Spec mới vét 1</button>
+    <button class="step-btn job-btn remain" data-step="ForNewDealerRemain1" type="button">4. Map VIN ĐLM vét 1</button>
+    <button class="step-btn job-btn remain primary" data-step="Remain1" type="button">5. Map VIN job vét 1</button>
+    <button class="step-btn job-btn remain" data-step="SpecialRemain1" type="button">6. Map VIN đặc biệt vét 1</button>
+  </div>
+  <div class="card" id="grpRemain2">
+    <h3>Job vét 2</h3>
+    <button class="step-btn job-btn remain" data-step="QuotaRemain2" type="button">1. Tính quota job vét 2</button>
+    <button class="step-btn job-btn remain" data-step="ForSONGRemain2" type="button">2. Map VIN ngoại giao vét 2</button>
+    <button class="step-btn job-btn remain" data-step="ForNewSpecRemain2" type="button">3. Map VIN Spec mới vét 2</button>
+    <button class="step-btn job-btn remain" data-step="ForNewDealerRemain2" type="button">4. Map VIN ĐLM vét 2</button>
+    <button class="step-btn job-btn remain primary" data-step="Remain2" type="button">5. Map VIN job vét 2</button>
+    <button class="step-btn job-btn remain" data-step="SpecialRemain2" type="button">6. Map VIN đặc biệt vét 2</button>
+  </div>
+</div>
+<div class="card">
+  <h3>Lịch sử lượt chạy Auto_MapVIN</h3>
+  <table>
+    <thead><tr><th>STT</th><th>ATMVNo</th><th>Loại bước (ATMVType)</th><th>ProcessDTime</th><th>Thời điểm tạo</th><th>Người chạy</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="6" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){ const txt=(await r.text()).trim(); if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; } else TOKEN=txt; if(TOKEN) return TOKEN; }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(json){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY},json?{"Content-Type":"application/json"}:{}); }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+function genNo(){
+  const d=new Date(), p=n=>String(n).padStart(2,"0");
+  return "ATMV"+String(d.getFullYear()).slice(-2)+p(d.getMonth()+1)+p(d.getDate())+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
+}
+
+async function load(){
+  await token();
+  const r=await fetch("/api/wh/mapvin-tudong/status",{headers:H(false)});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi: "+(d.error||d.code||r.status),false); return; }
+  F("atmvNo").value=d.suggestedATMVNo||genNo();
+  document.querySelectorAll(".remain").forEach(b=>{ b.disabled=!d.remainJobsEnabled; });
+  F("btnUnlock").disabled=!d.running;
+  const runs=d.recentRuns||[];
+  F("rows").innerHTML=runs.map((x,i)=>`<tr>
+    <td>${i+1}</td>
+    <td><b>${esc(x.atmvNo)}</b></td>
+    <td>${esc(x.atmvType)}</td>
+    <td>${x.processDTime?esc(String(x.processDTime).slice(0,19).replace("T"," ")):'<span class="bad">ĐANG CHẠY (null)</span>'}</td>
+    <td>${esc(String(x.createdAt||"").slice(0,19).replace("T"," "))}</td>
+    <td>${esc(x.createdBy)}</td>
+  </tr>`).join("")||'<tr><td colspan="6" class="muted">Chưa có lượt chạy nào.</td></tr>';
+}
+
+document.addEventListener("click",async e=>{
+  const btn=e.target.closest("button.step-btn");
+  if(!btn) return;
+  await token();
+  const step=btn.dataset.step;
+  const r=await fetch("/api/wh/mapvin-tudong/run-step",{method:"POST",headers:H(true),body:JSON.stringify({atmvNo:F("atmvNo").value,step})});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  const extra=d.mappedCount!==undefined?` (Map ${d.mappedCount} xe, Quota ${d.quotaProcessed??0})`:""
+  say(`Chạy bước '${step}' thành công cho ${d.atmvNo}${extra}.`,true);
+  await load();
+});
+
+F("btnNewNo").addEventListener("click",()=>{ F("atmvNo").value=genNo(); });
+F("btnUnlock").addEventListener("click",async ()=>{
+  await token();
+  const r=await fetch("/api/wh/mapvin-tudong/complete",{method:"POST",headers:H(true),body:JSON.stringify({atmvNo:F("atmvNo").value})});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi: "+(d.error||r.status),false); return; }
+  say(`Đã hoàn tất lượt '${d.atmvNo}'.`,true);
+  await load();
+});
+F("btnReload").addEventListener("click",load);
+load();
+</script>
+</body></html>

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Danh sách tồn PI cho KH vận chuyển (RptStatistic_PIInStock_ForTrspPlan)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1260px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Danh sách tồn PI cho Kế hoạch vận chuyển <span class="muted">(port 1:1 FrmTonPIForTspPlan.cs — RptStatistic_PIInStock_ForTrspPlan)</span></h1>
+<p class="muted">Đối chiếu số lượng PI, đã lên tàu, đã tới cảng, tồn PI và số dư BalancePI khả dụng để sinh Fake VIN (wh_tp_list_fake_vin.html).</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Tháng SX từ (yyyy-MM)</label><input id="fPmFrom" placeholder="2026-01" style="width:130px"></div>
+    <div><label>Tháng SX đến (yyyy-MM)</label><input id="fPmTo" placeholder="2026-12" style="width:130px"></div>
+    <div><label>Tính đến ngày</label><input id="fDateTo" type="date"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin:0 4px 4px 0"><input id="fWh" type="checkbox"> DataWH</label>
+    <button id="btnQuery" class="primary" type="button">Lấy dữ liệu</button>
+    <a href="/wh_tp_list_fake_vin.html"><button type="button">Mở Tạo Fake VIN →</button></a>
+    <span id="msg"></span>
+  </div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>RefNo</th><th>Tháng SX</th><th>Model</th><th>Spec</th><th>Đặc tả thực</th><th>Màu</th><th>LCTemp</th><th>WorkOrder</th><th class="num">SL PI</th><th class="num">Đã lên tàu</th><th class="num">Đã tới cảng</th><th class="num">Tồn PI</th><th class="num">FVIN Unmap</th><th class="num">BalancePI</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="14" class="muted">Đang tải…</td></tr></tbody>
+  <tfoot><tr id="totRow"><th colspan="8" style="text-align:right">Tổng cộng:</th><th class="num">0</th><th class="num">0</th><th class="num">0</th><th class="num">0</th><th class="num">0</th><th class="num">0</th></tr></tfoot>
+</table>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){ const txt=(await r.text()).trim(); if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; } else TOKEN=txt; if(TOKEN) return TOKEN; }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}; }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+async function load(){
+  await token();
+  const q=new URLSearchParams();
+  if(F("fPmFrom").value.trim()) q.set("prodMonthFrom",F("fPmFrom").value.trim());
+  if(F("fPmTo").value.trim()) q.set("prodMonthTo",F("fPmTo").value.trim());
+  if(F("fDateTo").value) q.set("dateTo",F("fDateTo").value);
+  if(F("fWh").checked) q.set("dataWH","true");
+  const r=await fetch("/api/wh/reports/ton-pi-for-tsp-plan?"+q.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+
+  F("rows").innerHTML=(d.items||[]).map(x=>`<tr>
+    <td><b>${esc(x.refNo)}</b></td>
+    <td>${esc(x.productionMonth||"")}</td>
+    <td>${esc(x.modelCode)}</td>
+    <td>${esc(x.specCode)}</td>
+    <td>${esc(x.acSpecDesc)}</td>
+    <td>${esc(x.colorCode)}</td>
+    <td>${esc(x.lcTemp||"")}</td>
+    <td>${esc(x.wwoWorkOrderNo||"")}</td>
+    <td class="num">${x.soLuongPI}</td>
+    <td class="num">${x.soLuongDaLenTau}</td>
+    <td class="num">${x.soLuongDaToiCang}</td>
+    <td class="num"><b>${x.soLuongTonPI}</b></td>
+    <td class="num">${x.countFVIN}</td>
+    <td class="num"><b>${x.balancePI}</b></td>
+  </tr>`).join("")||'<tr><td colspan="14" class="muted">Không có dữ liệu tồn PI.</td></tr>';
+
+  const t=d.totals||{};
+  F("totRow").innerHTML=`<th colspan="8" style="text-align:right">Tổng cộng:</th>
+    <th class="num">${t.soLuongPI||0}</th><th class="num">${t.soLuongDaLenTau||0}</th>
+    <th class="num">${t.soLuongDaToiCang||0}</th><th class="num">${t.soLuongTonPI||0}</th>
+    <th class="num">${t.countFVIN||0}</th><th class="num">${t.balancePI||0}</th>`;
+  say(`Đã tải ${d.count} dòng tồn PI.`,true);
+}
+
+F("btnQuery").addEventListener("click",load);
+load();
+</script>
+</body></html>

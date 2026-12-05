@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Hủy xe &amp; Cập nhật cờ xe</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626;--warn:#d97706}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button,textarea{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.danger{background:var(--bad);color:#fff;border-color:var(--bad)} button.sm{padding:4px 8px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td input.cell{width:70px;padding:3px 6px} td input.rmk{width:140px;padding:3px 6px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Hủy xe &amp; Cập nhật cờ xe <span class="muted">(port 1:1 FrmCarCancel.cs — Car_Car / CarCarCancel / CarCarUpdate02)</span></h1>
+<p class="muted">Tìm xe hoạt động (FlagActive=1) hoặc nạp theo danh sách CarID, cập nhật ghi chú/cờ (FlagMapVIN, FlagEarlyCancel, FlagCarDeliveryOrder) hoặc hủy xe theo loại hủy.</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Tìm CarID / VIN / Số ĐH</label><input id="q" style="width:200px" placeholder="CarID, VIN, SOCode"></div>
+    <button id="btnSearch" type="button">Tìm &amp; thêm xe</button>
+    <div><label>Loại hủy xe *</label><select id="cancelType" style="min-width:180px"></select></div>
+    <button id="btnUpdate" class="primary" type="button">Cập nhật ghi chú/cờ đã chọn</button>
+    <button id="btnCancel" class="danger" type="button">Hủy xe đã chọn</button>
+    <button id="btnRemove" type="button">Bỏ khỏi lưới</button>
+    <span id="msg"></span>
+  </div>
+  <div style="margin-top:8px">
+    <details>
+      <summary class="muted" style="cursor:pointer">Import nhanh nhiều dòng (mỗi dòng: CarID,FlagMapVIN,FlagEarlyCancel,FlagCarDeliveryOrder,FlagTestCar)</summary>
+      <textarea id="bulk" rows="3" style="width:100%;margin-top:6px" placeholder="CAR001,1,0,1,0"></textarea>
+      <button id="btnImport" type="button" class="sm" style="margin-top:4px">Nạp vào lưới</button>
+    </details>
+  </div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr>
+    <th><input id="chkAll" type="checkbox"></th><th>STT</th><th>CarID</th><th>VIN</th><th>Model</th><th>Spec</th><th>Mô tả</th>
+    <th>Màu</th><th>Tên màu</th><th>Mã màu VIN</th><th>Tên màu VIN</th><th>Số ĐH</th><th>% TT</th><th>Ghi chú hủy</th>
+    <th>FlagMapVIN</th><th>FlagEarlyCancel</th><th>FlagLXX</th><th>FlagTestCar</th>
+  </tr></thead>
+  <tbody id="rows"><tr><td colspan="18" class="muted">Tìm kiếm để thêm xe vào lưới.</td></tr></tbody>
+</table>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let GRID=[];
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){ const txt=(await r.text()).trim(); if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; } else TOKEN=txt; if(TOKEN) return TOKEN; }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(json){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY},json?{"Content-Type":"application/json"}:{}); }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+async function loadTypes(){
+  await token();
+  const r=await fetch("/api/master/CarCancelType",{headers:H(false)});
+  const d=await r.json();
+  const items=(d.items||[]);
+  F("cancelType").innerHTML=items.map(x=>`<option value="${esc(x.code)}" ${x.code==="ERROROFDEALER"?"selected":""}>${esc(x.code)} — ${esc(x.name)}</option>`).join("")
+    ||'<option value="ERROROFDEALER">ERROROFDEALER</option>';
+}
+
+function render(){
+  F("rows").innerHTML=GRID.map((x,i)=>`<tr data-idx="${i}">
+    <td><input type="checkbox" class="r-chk" data-idx="${i}" ${x._chk?"checked":""}></td>
+    <td>${i+1}</td>
+    <td><b>${esc(x.carId)}</b></td><td>${esc(x.vin)}</td><td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.description)}</td>
+    <td>${esc(x.colorCode)}</td><td>${esc(x.colorName)}</td><td>${esc(x.colorVinCode??x.colorCode)}</td><td>${esc(x.colorVinName??x.colorName)}</td><td>${esc(x.soCode)}</td><td>${x.paymentPercent??0}%</td>
+    <td><input class="rmk f-rmk" data-idx="${i}" value="${esc(x.carCancelRemark)}"></td>
+    <td><input class="cell f-mv" data-idx="${i}" value="${esc(x.flagMapVIN)}"></td>
+    <td><input class="cell f-ec" data-idx="${i}" value="${esc(x.flagEarlyCancel)}"></td>
+    <td><input class="cell f-do" data-idx="${i}" value="${esc(x.flagCarDeliveryOrder)}"></td>
+    <td><input class="cell f-tc" data-idx="${i}" value="${esc(x.flagTestCar)}"></td>
+  </tr>`).join("")||'<tr><td colspan="18" class="muted">Chưa có xe trong lưới.</td></tr>';
+}
+
+F("chkAll").addEventListener("change",e=>{
+  GRID.forEach(x=>{ x._chk=e.target.checked; });
+  render();
+});
+
+F("rows").addEventListener("change",e=>{
+  const i=+e.target.dataset.idx; if(!Number.isFinite(i)||!GRID[i]) return;
+  if(e.target.classList.contains("r-chk")) GRID[i]._chk=e.target.checked;
+});
+
+F("rows").addEventListener("input",e=>{
+  const i=+e.target.dataset.idx; if(!Number.isFinite(i)||!GRID[i]) return;
+  if(e.target.classList.contains("f-rmk")) GRID[i].carCancelRemark=e.target.value;
+  if(e.target.classList.contains("f-mv")) GRID[i].flagMapVIN=e.target.value.trim();
+  if(e.target.classList.contains("f-ec")) GRID[i].flagEarlyCancel=e.target.value.trim();
+  if(e.target.classList.contains("f-do")) GRID[i].flagCarDeliveryOrder=e.target.value.trim();
+  if(e.target.classList.contains("f-tc")) GRID[i].flagTestCar=e.target.value.trim();
+});
+
+F("btnSearch").addEventListener("click",async ()=>{
+  await token();
+  const r=await fetch("/api/wh/car-cancel/cars?q="+encodeURIComponent(F("q").value.trim()),{headers:H(false)});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi: "+(d.error||r.status),false); return; }
+  const exist=new Set(GRID.map(x=>x.carId));
+  let added=0;
+  for(const item of (d.items||[])){
+    if(!exist.has(item.carId)){ GRID.push(Object.assign({_chk:false},item)); added++; }
+  }
+  render();
+  say(`Đã nạp thêm ${added} xe (tổng ${GRID.length} dòng).`,true);
+});
+
+F("btnImport").addEventListener("click",async ()=>{
+  const lines=F("bulk").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(!lines.length){ say("Chưa nhập dữ liệu import.",false); return; }
+  const seen=new Set(); const parsed=[];
+  for(const l of lines){
+    const [cid,mv="",ec="",dl="",tc=""]=l.split(",").map(s=>(s||"").trim());
+    if(!cid){ say("CarID không được để trống!",false); return; }
+    if(seen.has(cid.toUpperCase())){ say(`Xe '${cid}' bị lặp trong danh sách import!`,false); return; }
+    for(const [lbl,v] of [["FlagMapVIN",mv],["FlagEarlyCancel",ec],["FlagCarDeliveryOrder",dl],["FlagTestCar",tc]]){
+      if(v&&v!=="0"&&v!=="1"){ say(`${lbl} của xe '${cid}' phải là 0 hoặc 1!`,false); return; }
+    }
+    seen.add(cid.toUpperCase());
+    parsed.push({cid,mv,ec,dl,tc});
+  }
+  await token();
+  const r=await fetch("/api/wh/car-cancel/cars?carIds="+encodeURIComponent(parsed.map(p=>p.cid).join(",")),{headers:H(false)});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi: "+(d.error||r.status),false); return; }
+  const found=d.items||[];
+  for(const p of parsed){
+    const m=found.find(x=>(x.carId||"").toUpperCase()===p.cid.toUpperCase()||(x.vin||"").toUpperCase()===p.cid.toUpperCase());
+    if(!m){ say(`Không tìm thấy CarID ${p.cid}!`,false); return; }
+    if(p.mv) m.flagMapVIN=p.mv;
+    if(p.ec) m.flagEarlyCancel=p.ec;
+    if(p.dl) m.flagCarDeliveryOrder=p.dl;
+    if(p.tc) m.flagTestCar=p.tc;
+    const idx=GRID.findIndex(x=>x.carId===m.carId);
+    if(idx>=0) GRID[idx]=Object.assign({_chk:true},m);
+    else GRID.push(Object.assign({_chk:true},m));
+  }
+  render();
+  say(`Đã import ${parsed.length} xe.`,true);
+});
+
+F("btnRemove").addEventListener("click",()=>{
+  GRID=GRID.filter(x=>!x._chk);
+  render();
+});
+
+F("btnUpdate").addEventListener("click",async ()=>{
+  const sel=GRID.filter(x=>x._chk);
+  if(!sel.length){ say("Chưa chọn dòng nào.",false); return; }
+  for(const x of sel){
+    for(const [lbl,v] of [["FlagMapVIN",x.flagMapVIN],["FlagEarlyCancel",x.flagEarlyCancel],["FlagCarDeliveryOrder",x.flagCarDeliveryOrder],["FlagTestCar",x.flagTestCar]]){
+      if(v!=="0"&&v!=="1"){ say(`${lbl} của xe '${x.carId}' chỉ nhập 0 hoặc 1.`,false); return; }
+    }
+  }
+  await token();
+  let okCnt=0;
+  for(const x of sel){
+    const r=await fetch("/api/wh/car-cancel/update-flags",{
+      method:"POST",headers:H(true),
+      body:JSON.stringify({carId:x.carId,carCancelRemark:x.carCancelRemark??"",flagMapVIN:x.flagMapVIN,flagEarlyCancel:x.flagEarlyCancel,flagCarDeliveryOrder:x.flagCarDeliveryOrder,flagTestCar:x.flagTestCar})
+    });
+    const d=await r.json();
+    if(!r.ok){ say(`Lỗi xe ${x.carId}: ${d.error||d.code||r.status}`,false); return; }
+    okCnt++;
+  }
+  say(`Lưu thành công ${okCnt} xe.`,true);
+});
+
+F("btnCancel").addEventListener("click",async ()=>{
+  const sel=GRID.filter(x=>x._chk);
+  if(!sel.length){ say("Chưa chọn dòng nào.",false); return; }
+  const tp=F("cancelType").value;
+  if(!tp){ say("Chưa chọn loại hủy!",false); return; }
+  await token();
+  const closed=[];
+  for(const x of sel){
+    const r=await fetch("/api/wh/cancels",{
+      method:"POST",headers:H(true),
+      body:JSON.stringify({carId:x.carId,vin:x.vin,cancelTypeCode:tp,carCancelRemark:x.carCancelRemark??"",flagEarlyCancel:x.flagEarlyCancel,flagMapVIN:x.flagMapVIN})
+    });
+    const d=await r.json();
+    if(!r.ok){ say(`Hủy thất bại xe ${x.carId}: ${d.error||d.code||r.status}`,false); break; }
+    closed.push(x.carId);
+  }
+  if(closed.length){
+    const closedSet=new Set(closed);
+    GRID=GRID.filter(x=>!closedSet.has(x.carId));
+    render();
+    say(`Đã có ${closed.length} xe được hủy thành công.`,true);
+  }
+});
+
+loadTypes();
+</script>
+</body></html>

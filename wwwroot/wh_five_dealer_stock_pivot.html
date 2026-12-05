@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo Tồn kho 5 đại lý Pivot</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right}
+  .pill{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:12px;margin-right:6px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Báo cáo Tồn kho đại lý Pivot <span class="muted">(port 1:1 FrmFiveDealerStockPivot.cs — RptStatistic_GrpDealer03_New20181115)</span></h1>
+<p class="muted">Tổng hợp tồn kho tại Đại lý (đã nhận xe ConfirmStatus='F', DeliveryEndDate &lt;= hôm nay, chưa bán lẻ tới khách tiêu dùng).</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Đại lý</label><input id="fDealer" placeholder="DealerCode" style="width:130px"></div>
+    <div><label>Model</label><input id="fModel" placeholder="ModelCode" style="width:130px"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin:0 6px 4px 0"><input id="fWh" type="checkbox"> DataWH</label>
+    <button id="btnQuery" class="primary" type="button">Truy vấn</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+  <div id="sumBar" style="margin-top:10px"></div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>STT</th><th>Mã Đại lý</th><th>Tên Đại lý</th><th>Model</th><th>Tên Model</th><th>Spec</th><th>Màu</th><th class="num">Total</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="8" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<div class="bar" style="justify-content:space-between;margin-top:10px">
+  <span id="pgInfo" class="muted">Trang 1</span>
+  <div class="bar"><button id="btnPrev" type="button">← Trước</button><button id="btnNext" type="button">Sau →</button></div>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let ITEMS=[], PAGE=1, TOTAL=0, PAGE_SIZE=50;
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){
+        const txt=(await r.text()).trim();
+        if(txt.split(".").length===3){ TOKEN=txt; return TOKEN; }
+        try{ const d=JSON.parse(txt); TOKEN=d.access_token||d.token||null; }catch(_){}
+        if(TOKEN) return TOKEN;
+      }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}; }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+async function load(page){
+  PAGE=Math.max(1,page||1);
+  await getToken();
+  const q=new URLSearchParams({page:String(PAGE),pageSize:String(PAGE_SIZE)});
+  if(F("fDealer").value.trim()) q.set("dealerCode",F("fDealer").value.trim());
+  if(F("fModel").value.trim()) q.set("modelCode",F("fModel").value.trim());
+  if(F("fWh").checked) q.set("dataWH","true");
+  const r=await fetch("/api/wh/reports/five-dealer-stock-pivot?"+q.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  ITEMS=d.items||[]; TOTAL=d.total||0;
+  F("sumBar").innerHTML=`<span class="pill">Số nhóm: <b>${Number(TOTAL)}</b></span><span class="pill">Tổng xe tồn ĐL: <b>${Number(d.totalCars||0)}</b></span>`;
+  F("rows").innerHTML=ITEMS.map((x,i)=>`<tr>
+    <td>${Number((PAGE-1)*PAGE_SIZE+i+1)}</td>
+    <td><b>${esc(x.mdDealerCode)}</b></td>
+    <td>${esc(x.mdDealerName)}</td>
+    <td><b>${esc(x.cvModelCode)}</b></td>
+    <td>${esc(x.cvModelName)}</td>
+    <td>${esc(x.specCode)}</td>
+    <td>${esc(x.colorCode)}</td>
+    <td class="num"><b>${Number(x.total||0)}</b></td>
+  </tr>`).join("")||'<tr><td colspan="8" class="muted">Không có dữ liệu tồn kho đại lý.</td></tr>';
+  const maxPg=Math.max(1,Math.ceil(TOTAL/PAGE_SIZE));
+  F("pgInfo").textContent=`Trang ${PAGE}/${maxPg} — Tổng ${TOTAL} nhóm`;
+  say(`Đã tải ${ITEMS.length} dòng.`,true);
+}
+
+F("btnCsv").addEventListener("click",()=>{
+  if(!ITEMS.length){ say("Không có dữ liệu để xuất.",false); return; }
+  const cols=["mdDealerCode","mdDealerName","cvModelCode","cvModelName","specCode","colorCode","total"];
+  const csv=[cols.join(",")].concat(ITEMS.map(r=>cols.map(c=>`"${String(r[c]??"").replace(/"/g,'""')}"`).join(","))).join("\n");
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="five_dealer_stock_pivot.csv"; a.click();
+});
+F("btnQuery").addEventListener("click",()=>load(1));
+F("btnPrev").addEventListener("click",()=>{ if(PAGE>1) load(PAGE-1); });
+F("btnNext").addEventListener("click",()=>{ if(PAGE*PAGE_SIZE<TOTAL) load(PAGE+1); });
+load(1);
+</script>
+</body></html>

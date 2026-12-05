@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo Trạng thái tồn kho ĐN / HP / NB</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right}
+  .pill{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:12px;margin-right:6px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Báo cáo Trạng thái tồn kho <span class="muted">(port 1:1 FrmStatusStockReport.cs — StatusReportStockCollection)</span></h1>
+<p class="muted">Đối chiếu tồn kho thực tế (TT) và tồn kho dự kiến (DK) theo 3 cụm kho Đà Nẵng (ĐN), Hải Phòng (HP), Ninh Bình (NB).</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Đến ngày *</label><input id="fDateTo" type="date"></div>
+    <div><label>Đại lý</label><input id="fDealer" placeholder="DealerCode" style="width:120px"></div>
+    <div><label>Model</label><input id="fModel" placeholder="ModelCode" style="width:120px"></div>
+    <button id="btnQuery" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnXml" type="button">Xuất XML</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+  <div id="sumBar" style="margin-top:10px"></div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>STT</th><th>Model</th><th>Spec</th><th class="num">ĐN TT</th><th class="num">HP TT</th><th class="num">NB TT</th><th class="num">Tổng TT</th><th class="num">ĐN DK</th><th class="num">HP DK</th><th class="num">NB DK</th><th class="num">Tổng DK</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<div class="bar" style="justify-content:space-between;margin-top:10px">
+  <span id="pgInfo" class="muted">Trang 1</span>
+  <div class="bar"><button id="btnPrev" type="button">← Trước</button><button id="btnNext" type="button">Sau →</button></div>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let ITEMS=[], PAGE=1, TOTAL=0, PAGE_SIZE=50;
+F("fDateTo").value=new Date().toISOString().slice(0,10);
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){
+        const txt=(await r.text()).trim();
+        if(txt.split(".").length===3){ TOKEN=txt; return TOKEN; }
+        try{ const d=JSON.parse(txt); TOKEN=d.access_token||d.token||null; }catch(_){}
+        if(TOKEN) return TOKEN;
+      }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}; }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+async function load(page){
+  PAGE=Math.max(1,page||1);
+  if(!F("fDateTo").value){ say("Hãy nhập thời gian xuất dữ liệu đến.",false); return; }
+  await getToken();
+  const q=new URLSearchParams({dateTo:F("fDateTo").value,page:String(PAGE),pageSize:String(PAGE_SIZE)});
+  if(F("fDealer").value.trim()) q.set("dealerCode",F("fDealer").value.trim());
+  if(F("fModel").value.trim()) q.set("modelCode",F("fModel").value.trim());
+  const r=await fetch("/api/wh/reports/status-stock?"+q.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  ITEMS=d.items||[]; TOTAL=d.total||0;
+  const t=d.totals||{};
+  F("sumBar").innerHTML=`<span class="pill">Tổng dòng: <b>${Number(TOTAL)}</b></span>`
+    +`<span class="pill">Tổng Thực tế: <b>${Number(t.realityTotal||0)}</b></span>`
+    +`<span class="pill">Tổng Dự kiến: <b>${Number(t.expectedTotal||0)}</b></span>`;
+  F("rows").innerHTML=ITEMS.map(x=>`<tr>
+    <td>${Number(x.index||0)}</td>
+    <td><b>${esc(x.model)}</b></td>
+    <td>${esc(x.specCode)}</td>
+    <td class="num">${Number(x.sltktt1||0)}</td>
+    <td class="num">${Number(x.sltktt2||0)}</td>
+    <td class="num">${Number(x.sltktt3||0)}</td>
+    <td class="num"><b>${Number(x.amountRealityTotal||0)}</b></td>
+    <td class="num">${Number(x.sltkdk1||0)}</td>
+    <td class="num">${Number(x.sltkdk2||0)}</td>
+    <td class="num">${Number(x.sltkdk3||0)}</td>
+    <td class="num"><b>${Number(x.amountExpecTotal||0)}</b></td>
+  </tr>`).join("")||'<tr><td colspan="11" class="muted">Không có dữ liệu trạng thái tồn kho.</td></tr>';
+  const maxPg=Math.max(1,Math.ceil(TOTAL/PAGE_SIZE));
+  F("pgInfo").textContent=`Trang ${PAGE}/${maxPg} — Tổng ${TOTAL} dòng`;
+  say(`Đã tải ${ITEMS.length} dòng.`,true);
+}
+
+F("btnXml").addEventListener("click",()=>{
+  if(!ITEMS.length){ say("Không có dữ liệu để xuất XML.",false); return; }
+  const rowsXml=ITEMS.map(r=>`<Tbl_Inventory><Index>${Number(r.index||0)}</Index><Model>${esc(r.model)}</Model><SpecCode>${esc(r.specCode)}</SpecCode><SLTKTT1>${Number(r.sltktt1||0)}</SLTKTT1><SLTKTT2>${Number(r.sltktt2||0)}</SLTKTT2><SLTKTT3>${Number(r.sltktt3||0)}</SLTKTT3><AmountRealityTotal>${Number(r.amountRealityTotal||0)}</AmountRealityTotal><SLTKDK1>${Number(r.sltkdk1||0)}</SLTKDK1><SLTKDK2>${Number(r.sltkdk2||0)}</SLTKDK2><SLTKDK3>${Number(r.sltkdk3||0)}</SLTKDK3><AmountExpecTotal>${Number(r.amountExpecTotal||0)}</AmountExpecTotal></Tbl_Inventory>`).join("");
+  const blob=new Blob([`<?xml version="1.0" encoding="utf-8"?><Car_SS>${rowsXml}</Car_SS>`],{type:"application/xml;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="CarSS.xml"; a.click();
+});
+F("btnCsv").addEventListener("click",()=>{
+  if(!ITEMS.length){ say("Không có dữ liệu để xuất.",false); return; }
+  const cols=["index","model","specCode","sltktt1","sltktt2","sltktt3","amountRealityTotal","sltkdk1","sltkdk2","sltkdk3","amountExpecTotal"];
+  const csv=[cols.join(",")].concat(ITEMS.map(r=>cols.map(c=>`"${String(r[c]??"").replace(/"/g,'""')}"`).join(","))).join("\n");
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="status_stock_report.csv"; a.click();
+});
+F("btnQuery").addEventListener("click",()=>load(1));
+F("btnPrev").addEventListener("click",()=>{ if(PAGE>1) load(PAGE-1); });
+F("btnNext").addEventListener("click",()=>{ if(PAGE*PAGE_SIZE<TOTAL) load(PAGE+1); });
+load(1);
+</script>
+</body></html>
