@@ -128,32 +128,37 @@ public static class ReportModuleWave11Endpoints
             string.Equals(code, "HTC", StringComparison.OrdinalIgnoreCase)
             || string.Equals(code, "HTC.PUBLIC", StringComparison.OrdinalIgnoreCase);
 
+        var isAdminOrHtcRole = role is "admin" or "htc" or "htc_staff" or "staff" or "manager";
+
         if (!string.IsNullOrEmpty(expDealer))
         {
             if (IsHtcCode(expDealer))
-                return (role is "admin" or "htc" or "htc_staff" or "staff" or "manager" || IsHtcCode(claimDealer))
+                return (isAdminOrHtcRole || IsHtcCode(claimDealer))
                     ? (true, null)
                     : (false, string.IsNullOrEmpty(claimDealer) ? "__NONE__" : claimDealer);
 
             var isDirectExp = await db.Dealers.AsNoTracking()
                 .AnyAsync(d => d.OrgId == orgId && d.DealerCode == expDealer && d.FlagDirect == "1");
-            if (isDirectExp && (role is "admin" or "htc" or "htc_staff" or "staff" or "manager" || string.Equals(claimDealer, expDealer, StringComparison.OrdinalIgnoreCase)))
+            if (isDirectExp && (isAdminOrHtcRole || string.Equals(claimDealer, expDealer, StringComparison.OrdinalIgnoreCase)))
                 return (true, null);
-            return (false, expDealer);
+
+            if (isAdminOrHtcRole || IsHtcCode(claimDealer))
+                return (false, expDealer);
         }
 
-        if (role is "admin" or "htc" or "htc_staff" or "staff" or "manager")
+        if (isAdminOrHtcRole)
             return (true, null);
 
-        if (string.IsNullOrEmpty(claimDealer))
+        var eff = claimDealer;
+        if (string.IsNullOrEmpty(eff))
             return (false, "__NONE__");
 
-        if (IsHtcCode(claimDealer))
+        if (IsHtcCode(eff))
             return (true, null);
 
         var isDirectClaim = await db.Dealers.AsNoTracking()
-            .AnyAsync(d => d.OrgId == orgId && d.DealerCode == claimDealer && d.FlagDirect == "1");
-        return isDirectClaim ? (true, null) : (false, claimDealer);
+            .AnyAsync(d => d.OrgId == orgId && d.DealerCode == eff && d.FlagDirect == "1");
+        return isDirectClaim ? (true, null) : (false, eff);
     }
 
     private static IResult? GuardDealerScope(bool isHtc, string? effUserDealer, string? requestedDealer, string errNs)
@@ -2393,11 +2398,11 @@ public static class ReportModuleWave11Endpoints
                 return (denied, new List<PivotSalesPolicyRow>());
 
             if (string.IsNullOrWhiteSpace(dateFrom) || !TryParseMonth(dateFrom, out var fMonth))
-                return (Results.BadRequest(new { error = "ErrHTC.Rpt_NXT_QuyenDoiNo_InvalidDateInput", message = "Hãy nhập tháng hỗ trợ bắt đầu (yyyy-MM)." }), new List<PivotSalesPolicyRow>());
+                return (Results.BadRequest(new { error = "ErrHTC.Rpt_SPL_SPSupportRetail_InvalidDateInput", message = "Hãy nhập tháng hỗ trợ bắt đầu (yyyy-MM)." }), new List<PivotSalesPolicyRow>());
 
             var tMonthEnd = TryParseMonth(dateTo, out var tm) ? tm.AddMonths(1).AddDays(-1) : new DateTime(2100, 1, 1);
             if (fMonth > tMonthEnd)
-                return (Results.BadRequest(new { error = "ErrHTC.Rpt_NXT_QuyenDoiNo_InvalidDateInput", message = "Tháng bắt đầu phải nhỏ hơn hoặc bằng tháng kết thúc." }), new List<PivotSalesPolicyRow>());
+                return (Results.BadRequest(new { error = "ErrHTC.Rpt_SPL_SPSupportRetail_InvalidDateInput", message = "Tháng bắt đầu phải nhỏ hơn hoặc bằng tháng kết thúc." }), new List<PivotSalesPolicyRow>());
 
             DateTime? amtFrom = TryParseDate(dateAmountFrom, out var af) ? af.Date : null;
             DateTime? amtTo = TryParseDate(dateAmountTo, out var at) ? at.Date.AddDays(1).AddTicks(-1) : null;
@@ -2901,12 +2906,18 @@ public static class ReportModuleWave11Endpoints
                 .Select(a => new { a.AreaCode, a.AreaName })
                 .ToListAsync();
 
-            return Results.Ok(new { isHtc, effUserDealer, dealers, areas });
+            var zones = await db.MstZones.AsNoTracking()
+                .Where(z => z.OrgId == t.OrgId && z.FlagActive == "1")
+                .OrderBy(z => z.ZoneCode)
+                .Select(z => new { z.ZoneCode, z.ZoneName })
+                .ToListAsync();
+
+            return Results.Ok(new { isHtc, effUserDealer, dealers, areas, zones });
         });
 
         static async Task<(IResult? err, string errCode, List<RptMasterDataRow> rows)> RunRptMasterDataAsync(
             AppDbContext db, ITenantContext t, ClaimsPrincipal user,
-            string? dealerCode, string? areaCode, string? monthFrom, string? monthTo, string? rptType, string? checkWH, string? userDealerCode)
+            string? dealerCode, string? areaCode, string? zoneCode, string? monthFrom, string? monthTo, string? rptType, string? checkWH, string? userDealerCode)
         {
             await EnsureSchemaAsync(db, t.OrgId);
             var isWh = CheckWhFlag(checkWH);
@@ -2923,9 +2934,14 @@ public static class ReportModuleWave11Endpoints
 
             var targetDealer = !isHtc ? effUserDealer : Clean(dealerCode);
             var targetArea = isHtc ? Clean(areaCode) : null;
+            var targetZone = isHtc ? Clean(zoneCode) : null;
 
             var dealers = (await db.Dealers.AsNoTracking().Where(d => d.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(d => d.DealerCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var dealerZones = (await db.DealerZones.AsNoTracking().Where(dz => dz.OrgId == t.OrgId && dz.FlagActive == "1").ToListAsync())
+                .GroupBy(dz => dz.DealerCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().ZoneCode, StringComparer.OrdinalIgnoreCase);
+            var mstZones = (await db.MstZones.AsNoTracking().Where(z => z.OrgId == t.OrgId).ToListAsync())
+                .GroupBy(z => z.ZoneCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().ZoneName ?? g.Key, StringComparer.OrdinalIgnoreCase);
             var provs = (await db.MstProvinces.AsNoTracking().Where(p => p.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(p => p.ProvinceCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var areas = (await db.Areas.AsNoTracking().Where(a => a.OrgId == t.OrgId).ToListAsync())
@@ -2965,6 +2981,7 @@ public static class ReportModuleWave11Endpoints
                     var ym = SqlStr(r, 5);
                     if (!string.IsNullOrEmpty(targetDealer) && !string.Equals(dc, targetDealer, StringComparison.OrdinalIgnoreCase)) continue;
                     if (!string.IsNullOrEmpty(targetArea) && !string.Equals(ResolveLevel2Area(dc), targetArea, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!string.IsNullOrEmpty(targetZone) && !string.Equals(dealerZones.GetValueOrDefault(dc, ""), targetZone, StringComparison.OrdinalIgnoreCase)) continue;
                     if (!string.IsNullOrEmpty(mFromStr) && string.CompareOrdinal(ym, mFromStr) < 0) continue;
                     if (!string.IsNullOrEmpty(mToStr) && string.CompareOrdinal(ym, mToStr) > 0) continue;
                     rawRows.Add((SqlStr(r, 0), dc, SqlStr(r, 2), SqlStr(r, 3), SqlStr(r, 4), ym, SqlDec(r, 6)));
@@ -2986,21 +3003,28 @@ public static class ReportModuleWave11Endpoints
                 .Where(x => string.IsNullOrWhiteSpace(rptType)
                     || string.Equals(x.rt, rptType.Trim(), StringComparison.OrdinalIgnoreCase)
                     || string.Equals(TranslateRptMasterDataType(x.rt), rptType.Trim(), StringComparison.OrdinalIgnoreCase))
-                .Select(x => new RptMasterDataRow
+                .Select(x =>
                 {
-                    RptTypeCode = x.rt,
-                    RptType = TranslateRptMasterDataType(x.rt),
-                    DealerCode = x.dc,
-                    DealerName = dealers.TryGetValue(x.dc, out var dlr) ? dlr.DealerName : x.dc,
-                    DealerArea = ComputeAreaFromDealer(x.dc),
-                    ModelCode = x.mc,
-                    ModelName = models.GetValueOrDefault(x.mc, x.mc),
-                    SpecCode = x.sc,
-                    SpecDescription = specs.GetValueOrDefault(x.sc, x.sc),
-                    ColorExtCode = x.cc,
-                    ColorExtNameVN = colors.GetValueOrDefault($"{x.mc}|{x.cc}".ToUpperInvariant(), x.cc),
-                    RptMonth = x.ym,
-                    Qty = x.qty
+                    var zc = dealerZones.GetValueOrDefault(x.dc, "");
+                    var zn = string.IsNullOrEmpty(zc) ? "" : mstZones.GetValueOrDefault(zc, zc);
+                    return new RptMasterDataRow
+                    {
+                        RptTypeCode = x.rt,
+                        RptType = TranslateRptMasterDataType(x.rt),
+                        DealerCode = x.dc,
+                        DealerName = dealers.TryGetValue(x.dc, out var dlr) ? dlr.DealerName : x.dc,
+                        DealerArea = ComputeAreaFromDealer(x.dc),
+                        ZoneCode = zc,
+                        ZoneName = zn,
+                        ModelCode = x.mc,
+                        ModelName = models.GetValueOrDefault(x.mc, x.mc),
+                        SpecCode = x.sc,
+                        SpecDescription = specs.GetValueOrDefault(x.sc, x.sc),
+                        ColorExtCode = x.cc,
+                        ColorExtNameVN = colors.GetValueOrDefault($"{x.mc}|{x.cc}".ToUpperInvariant(), x.cc),
+                        RptMonth = x.ym,
+                        Qty = x.qty
+                    };
                 })
                 .OrderBy(x => x.RptType).ThenBy(x => x.RptMonth).ThenBy(x => x.DealerCode).ThenBy(x => x.ModelCode)
                 .ToList();
@@ -3009,9 +3033,9 @@ public static class ReportModuleWave11Endpoints
         }
 
         g.MapGet("/rpt-master-data", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user,
-            string? dealerCode, string? areaCode, string? monthFrom, string? monthTo, string? rptType, string? checkWH, string? userDealerCode) =>
+            string? dealerCode, string? areaCode, string? zoneCode, string? monthFrom, string? monthTo, string? rptType, string? checkWH, string? userDealerCode) =>
         {
-            var (err, errCode, rows) = await RunRptMasterDataAsync(db, t, user, dealerCode, areaCode, monthFrom, monthTo, rptType, checkWH, userDealerCode);
+            var (err, errCode, rows) = await RunRptMasterDataAsync(db, t, user, dealerCode, areaCode, zoneCode, monthFrom, monthTo, rptType, checkWH, userDealerCode);
             if (err != null) return err;
             return Results.Ok(new
             {
@@ -3024,13 +3048,13 @@ public static class ReportModuleWave11Endpoints
         });
 
         g.MapGet("/rpt-master-data/export", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user,
-            string? dealerCode, string? areaCode, string? monthFrom, string? monthTo, string? rptType, string? checkWH, string? userDealerCode) =>
+            string? dealerCode, string? areaCode, string? zoneCode, string? monthFrom, string? monthTo, string? rptType, string? checkWH, string? userDealerCode) =>
         {
-            var (err, _, rows) = await RunRptMasterDataAsync(db, t, user, dealerCode, areaCode, monthFrom, monthTo, rptType, checkWH, userDealerCode);
+            var (err, _, rows) = await RunRptMasterDataAsync(db, t, user, dealerCode, areaCode, zoneCode, monthFrom, monthTo, rptType, checkWH, userDealerCode);
             if (err != null) return err;
             return CsvResult("Bao_cao_Pivot_tong_hop_hang_hoa.csv",
-                new[] { "STT", "RptType", "DealerArea", "DealerCode", "DealerName", "ModelCode", "ModelName", "SpecCode", "SpecDescription", "ColorExtCode", "ColorExtNameVN", "RptMonth", "Qty" },
-                rows.Select((x, i) => new object?[] { i + 1, x.RptType, x.DealerArea, x.DealerCode, x.DealerName, x.ModelCode, x.ModelName, x.SpecCode, x.SpecDescription, x.ColorExtCode, x.ColorExtNameVN, x.RptMonth, x.Qty }));
+                new[] { "STT", "RptType", "DealerArea", "ZoneCode", "ZoneName", "DealerCode", "DealerName", "ModelCode", "ModelName", "SpecCode", "SpecDescription", "ColorExtCode", "ColorExtNameVN", "RptMonth", "Qty" },
+                rows.Select((x, i) => new object?[] { i + 1, x.RptType, x.DealerArea, x.ZoneCode, x.ZoneName, x.DealerCode, x.DealerName, x.ModelCode, x.ModelName, x.SpecCode, x.SpecDescription, x.ColorExtCode, x.ColorExtNameVN, x.RptMonth, x.Qty }));
         });
     }
 
@@ -3326,6 +3350,8 @@ public static class ReportModuleWave11Endpoints
         public string DealerCode { get; set; } = "";
         public string DealerName { get; set; } = "";
         public string DealerArea { get; set; } = "";
+        public string ZoneCode { get; set; } = "";
+        public string ZoneName { get; set; } = "";
         public string ModelCode { get; set; } = "";
         public string ModelName { get; set; } = "";
         public string SpecCode { get; set; } = "";

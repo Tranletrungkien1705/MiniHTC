@@ -117,9 +117,13 @@ function toggleDates(){
 }
 function buildParams(){
   const p = new URLSearchParams();
-  if ($("chkTTCoc").checked) p.set("chkTTCoc", "true");
-  if ($("fromDate").value) p.set("fromDate", $("fromDate").value);
-  if ($("toDate").value) p.set("toDate", $("toDate").value);
+  const byCoc = $("chkTTCoc").checked;
+  if (byCoc) {
+    p.set("chkTTCoc", "true");
+  } else {
+    if ($("fromDate").value) p.set("fromDate", $("fromDate").value);
+    if ($("toDate").value) p.set("toDate", $("toDate").value);
+  }
   if ($("checkWH").checked) p.set("checkWH", "1");
   if ($("userDealerCode").value.trim()) p.set("userDealerCode", $("userDealerCode").value.trim());
   return p.toString();

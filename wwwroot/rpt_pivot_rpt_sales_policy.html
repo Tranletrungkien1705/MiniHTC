@@ -138,7 +138,8 @@ async function loadLookups(){
   const spSel = $("spsrCode");
   spSel.innerHTML = "<option value=\"\">-- Tất cả --</option>";
   for (const x of (d.policies || [])){
-    spSel.innerHTML += "<option value=\"" + esc(x.spsrCode) + "\">" + esc(x.spsrCode) + (x.spsrName ? " — " + esc(x.spsrName) : "") + "</option>";
+    const label = [x.spNo, x.remark].filter(Boolean).join(" — ");
+    spSel.innerHTML += "<option value=\"" + esc(x.spsrCode) + "\">" + esc(x.spsrCode) + (label ? " — " + esc(label) : "") + "</option>";
   }
 }
 function buildParams(){
@@ -232,6 +233,10 @@ $("btnQuery").addEventListener("click", query);
 $("btnExport").addEventListener("click", exportCsv);
 $("btnToken").addEventListener("click", () => getToken(true));
 (async () => {
+  const now = new Date();
+  const ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+  if (!$("dateFrom").value) $("dateFrom").value = now.getFullYear() + "-01";
+  if (!$("dateTo").value) $("dateTo").value = ym;
   await loadLookups();
 })();
 </script>

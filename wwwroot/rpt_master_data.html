@@ -42,6 +42,9 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       <label>Vùng (Area)
         <select id="areaCode"><option value="">-- Tất cả --</option></select>
       </label>
+      <label>Khu vực (Zone)
+        <select id="zoneCode"><option value="">-- Tất cả --</option></select>
+      </label>
       <label>Từ tháng (yyyy-MM)
         <input type="month" id="monthFrom" />
       </label>
@@ -53,8 +56,11 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
           <option value="">-- Tất cả --</option>
           <option value="BANLE">Bán lẻ (BANLE)</option>
           <option value="BANBUON">Bán buôn (BANBUON)</option>
-          <option value="TONKHODAILY">Tồn kho đại lý (TONKHODAILY)</option>
-          <option value="XEKHACHHANGDAT">Xe khách hàng đặt (XEKHACHHANGDAT)</option>
+          <option value="DATHANG">Đặt hàng (DATHANG)</option>
+          <option value="TONKHOHTC">Tồn kho HTC (TONKHOHTC)</option>
+          <option value="TONKHODAILY">Tồn kho Đại lý (TONKHODAILY)</option>
+          <option value="TONKHOHTCDAILY">Tồn kho HTC + Đại lý (TONKHOHTCDAILY)</option>
+          <option value="TONBODAILY">Tồn B/O Đại lý (TONBODAILY)</option>
         </select>
       </label>
       <label class="chk">
@@ -74,12 +80,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       <table id="tbl">
         <thead>
           <tr>
-            <th>Mã loại BC</th><th>Loại báo cáo</th><th>Mã ĐL</th><th>Tên ĐL</th><th>Vùng ĐL</th>
+            <th>Mã loại BC</th><th>Loại báo cáo</th><th>Mã ĐL</th><th>Tên ĐL</th><th>Vùng ĐL</th><th>Mã Zone</th><th>Tên Zone</th>
             <th>Model</th><th>Tên Model</th><th>Spec</th><th>Mô tả Spec</th>
             <th>Mã màu</th><th>Tên màu</th><th>Tháng</th><th>Số lượng</th>
           </tr>
         </thead>
-        <tbody><tr><td colspan="13" style="padding:16px;color:#64748b">Nhấn Tìm kiếm để tải dữ liệu.</td></tr></tbody>
+        <tbody><tr><td colspan="15" style="padding:16px;color:#64748b">Nhấn Tìm kiếm để tải dữ liệu.</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -135,10 +141,15 @@ async function loadLookups(){
   for (const x of (d.areas || [])){
     arSel.innerHTML += "<option value=\"" + esc(x.areaCode) + "\">" + esc(x.areaCode) + " — " + esc(x.areaName || "") + "</option>";
   }
+  const znSel = $("zoneCode");
+  znSel.innerHTML = "<option value=\"\">-- Tất cả --</option>";
+  for (const x of (d.zones || [])){
+    znSel.innerHTML += "<option value=\"" + esc(x.zoneCode) + "\">" + esc(x.zoneCode) + " — " + esc(x.zoneName || "") + "</option>";
+  }
 }
 function buildParams(){
   const p = new URLSearchParams();
-  for (const id of ["dealerCode","areaCode","monthFrom","monthTo","rptType","userDealerCode"]){
+  for (const id of ["dealerCode","areaCode","zoneCode","monthFrom","monthTo","rptType","userDealerCode"]){
     const v = $(id).value.trim();
     if (v) p.set(id, v);
   }
@@ -148,7 +159,7 @@ function buildParams(){
 function render(items){
   const tbody = $("tbl").querySelector("tbody");
   if (!items.length){
-    tbody.innerHTML = "<tr><td colspan=\"13\" style=\"padding:16px;color:#64748b\">Không có dữ liệu phù hợp.</td></tr>";
+    tbody.innerHTML = "<tr><td colspan=\"15\" style=\"padding:16px;color:#64748b\">Không có dữ liệu phù hợp.</td></tr>";
     return;
   }
   let html = "";
@@ -159,6 +170,8 @@ function render(items){
       + "<td>" + esc(x.dealerCode) + "</td>"
       + "<td>" + esc(x.dealerName) + "</td>"
       + "<td>" + esc(x.dealerArea) + "</td>"
+      + "<td>" + esc(x.zoneCode) + "</td>"
+      + "<td>" + esc(x.zoneName) + "</td>"
       + "<td>" + esc(x.modelCode) + "</td>"
       + "<td>" + esc(x.modelName) + "</td>"
       + "<td>" + esc(x.specCode) + "</td>"
