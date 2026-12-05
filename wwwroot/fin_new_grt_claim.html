@@ -93,9 +93,10 @@ async function genNo() {
 F("btnGenNo").addEventListener("click", genNo);
 F("btnAdd").addEventListener("click", () => {
   const cid = F("dCarId").value.trim();
-  if (!cid) { say("Mã xe không được trống."); return; }
+  const vin = F("dVin").value.trim().toUpperCase();
+  if (!cid || !vin) { say("Mã xe và số VIN không được trống."); return; }
   LINES.push({
-    CarId: cid, VIN: F("dVin").value.trim().toUpperCase(),
+    CarId: cid, VIN: vin,
     GuaranteeNo: F("dGrt").value.trim(), BankGuaranteeNo: F("dBg").value.trim(),
     BankCode: F("dBank").value.trim(), BankCodeMonitor: F("dMon").value.trim(),
     GuaranteeValue: parseFloat(F("dVal").value || "0")

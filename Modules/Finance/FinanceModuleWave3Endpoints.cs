@@ -26,10 +26,14 @@ public static class FinanceModuleWave3Endpoints
     {
         var flagDirect = user.FindFirstValue("flag_direct") ?? user.FindFirstValue("FlagDirect");
         var claimDealer = user.FindFirstValue("dealer_code") ?? user.FindFirstValue("DealerCode");
-        if (string.Equals(flagDirect?.Trim(), "0", StringComparison.Ordinal) ||
-            (!string.IsNullOrWhiteSpace(claimDealer) && !string.Equals(claimDealer.Trim(), "HTC", StringComparison.OrdinalIgnoreCase)))
+        var roles = user.FindAll("role").Concat(user.FindAll(ClaimTypes.Role))
+            .Select(c => c.Value.Trim().ToLowerInvariant()).ToList();
+        var isDealer = string.Equals(flagDirect?.Trim(), "0", StringComparison.Ordinal)
+            || (!string.IsNullOrWhiteSpace(claimDealer) && !string.Equals(claimDealer.Trim(), "HTC", StringComparison.OrdinalIgnoreCase))
+            || (roles.Contains("dealer") && !roles.Contains("admin") && !roles.Contains("htc"));
+        if (isDealer)
         {
-            return string.IsNullOrWhiteSpace(claimDealer) ? null : claimDealer.Trim();
+            return !string.IsNullOrWhiteSpace(claimDealer) ? claimDealer.Trim() : "__NO_DEALER_CLAIM__";
         }
         return string.IsNullOrWhiteSpace(requestedDealerCode) ? null : requestedDealerCode.Trim();
     }
@@ -749,9 +753,9 @@ public static class FinanceModuleWave3Endpoints
                 if (cur is null)
                     return Err(404, "ErrHTC.VAT_HTCInvoice_Invoice_Invoice_Deleted_Input_strHTCInvoiceCodeNotFound",
                         $"Không tìm thấy hóa đơn HTC '{invCode}' thuộc pháp nhân '{flagisHtc}'.");
-                if (S(cur, "VatHTCStatus") == "C")
+                if (S(cur, "VatHTCStatus") == "C" || S(cur, "VatHTCStatus") == "P")
                     return Err(400, "ErrHTC.VAT_HTCInvoice_Invoice_Invoice_Deleted_Input_strHTCInvoiceCodeInvalid",
-                        $"Hóa đơn HTC '{invCode}' đã ở trạng thái hủy/thu hồi 'C'.");
+                        $"Hóa đơn HTC '{invCode}' đang ở trạng thái '{S(cur, "VatHTCStatus")}', chỉ thu hồi được hóa đơn đã duyệt/phát hành.");
 
                 var adj = await QuerySingleTxAsync(conn, tx, @"
                     SELECT HTCInvoiceCode FROM Fin_VAT_HTCInvoice
@@ -857,9 +861,9 @@ public static class FinanceModuleWave3Endpoints
                 if (cur is null)
                     return Err(404, "ErrHTC.VAT_TCGInvoice_Invoice_Invoice_Deleted_Input_strTCGInvoiceCodeNotFound",
                         $"Không tìm thấy hóa đơn TCG '{invCode}'.");
-                if (S(cur, "VatTCGStatus") == "C")
+                if (S(cur, "VatTCGStatus") == "C" || S(cur, "VatTCGStatus") == "P")
                     return Err(400, "ErrHTC.VAT_TCGInvoice_Invoice_Invoice_Deleted_Input_strTCGInvoiceCodeInvalid",
-                        $"Hóa đơn TCG '{invCode}' đã ở trạng thái hủy/thu hồi 'C'.");
+                        $"Hóa đơn TCG '{invCode}' đang ở trạng thái '{S(cur, "VatTCGStatus")}', chỉ thu hồi được hóa đơn đã duyệt/phát hành.");
 
                 var htcLinked = await QuerySingleTxAsync(conn, tx, @"
                     SELECT hd.HTCInvoiceCode, hd.VIN
@@ -940,7 +944,8 @@ public static class FinanceModuleWave3Endpoints
         g.MapGet("/cvan-giahan-bl", async (
             AppDbContext db, ClaimsPrincipal user, string? grtClaimExtNo, string? dealerCode, string? bankCode,
             string? flagisHTC, string? status, string? createdFrom, string? createdTo,
-            string? signDateFrom, string? signDateTo, string? guaranteeNo, string? vin, string? dlrCtrNo, string? carId) =>
+            string? signDateFrom, string? signDateTo, string? guaranteeNo, string? bankGuaranteeNo,
+            string? vin, string? dlrCtrNo, string? carId) =>
         {
             await EnsureSchemaAsync(db);
             var conn = await OpenConnAsync(db);
@@ -948,7 +953,7 @@ public static class FinanceModuleWave3Endpoints
                                m.TotalCarId_NoStart, m.TotalGrtValue, m.FlagisHTC, m.GrtClaimExtStatus,
                                m.SignDateTime, m.SignBy, m.FileSigned, m.EmailSentTo,
                                m.CreatedDateTime, m.CreatedBy, m.CancelDateTime, m.CancelBy,
-                               m.Remark, m.LogLUDateTime, m.LogLUBy
+                               m.Remark, m.LUDateTime, m.LUBy, m.LogLUDateTime, m.LogLUBy
                         FROM Fin_Pmt_GrtClaimExt m
                         LEFT JOIN Fin_Pmt_GrtClaimExtDtl d ON d.GrtClaimExtNo = m.GrtClaimExtNo
                         WHERE 1=1";
@@ -964,6 +969,7 @@ public static class FinanceModuleWave3Endpoints
             if (!string.IsNullOrWhiteSpace(signDateFrom)) { sql += " AND m.SignDateTime >= @sf"; prms.Add(("@sf", signDateFrom.Trim())); }
             if (!string.IsNullOrWhiteSpace(signDateTo)) { sql += " AND m.SignDateTime <= @st2"; prms.Add(("@st2", signDateTo.Trim() + " 23:59:59")); }
             if (!string.IsNullOrWhiteSpace(guaranteeNo)) { sql += " AND d.GuaranteeNo LIKE @gn ESCAPE '\\'"; prms.Add(("@gn", LikePattern(guaranteeNo))); }
+            if (!string.IsNullOrWhiteSpace(bankGuaranteeNo)) { sql += " AND d.BankGuaranteeNo LIKE @bgn ESCAPE '\\'"; prms.Add(("@bgn", LikePattern(bankGuaranteeNo))); }
             if (!string.IsNullOrWhiteSpace(vin)) { sql += " AND UPPER(d.VIN) LIKE @vn ESCAPE '\\'"; prms.Add(("@vn", LikePattern(vin.ToUpperInvariant()))); }
             if (!string.IsNullOrWhiteSpace(dlrCtrNo)) { sql += " AND d.DlrCtrNo LIKE @dc2 ESCAPE '\\'"; prms.Add(("@dc2", LikePattern(dlrCtrNo))); }
             if (!string.IsNullOrWhiteSpace(carId)) { sql += " AND d.CarID LIKE @cid ESCAPE '\\'"; prms.Add(("@cid", LikePattern(carId))); }
@@ -1011,6 +1017,7 @@ public static class FinanceModuleWave3Endpoints
             try
             {
                 // Kiểm tra VIN tồn tại trong Fin_Pmt_GuaranteeDetail & khớp FlagisHTC (FrmTaoCVanGiaHan_PhatHanhBL.cs:443-450)
+                var grtMetaByVin = new Dictionary<string, Dictionary<string, object?>>(StringComparer.OrdinalIgnoreCase);
                 foreach (var d in details)
                 {
                     var vin = (d.VIN ?? "").Trim().ToUpperInvariant();
@@ -1028,6 +1035,7 @@ public static class FinanceModuleWave3Endpoints
                     if (!string.Equals(S(grtRow, "FlagisHTC"), flagisHtc, StringComparison.Ordinal))
                         return Err(400, "ErrHTC.Pmt_GrtClaimExt_SaveX_Input_Pmt_InvalidFlagisHTC",
                             $"Xe VIN '{vin}' thuộc pháp nhân '{S(grtRow, "FlagisHTC")}', không khớp FlagisHTC '{flagisHtc}'.");
+                    grtMetaByVin[vin] = grtRow;
                 }
 
                 var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_Pmt_GrtClaimExt WHERE GrtClaimExtNo = @no", ("@no", extNo));
@@ -1047,8 +1055,8 @@ public static class FinanceModuleWave3Endpoints
                         INSERT INTO Fin_Pmt_GrtClaimExt
                         (GrtClaimExtNo, DealerCode, BankCode, GrtClaimExtType, NumberOfGuaranteeExt,
                          TotalCarId_NoStart, TotalGrtValue, FlagisHTC, GrtClaimExtStatus,
-                         CreatedDateTime, CreatedBy, Remark, LogLUDateTime, LogLUBy)
-                        VALUES (@no, @dc, @bk, @tp, @num, @cnt, @val, @fh, 'P', @now, @by, @rmk, @now, @by)",
+                         CreatedDateTime, CreatedBy, Remark, LUDateTime, LUBy, LogLUDateTime, LogLUBy)
+                        VALUES (@no, @dc, @bk, @tp, @num, @cnt, @val, @fh, 'P', @now, @by, @rmk, @now, @by, @now, @by)",
                         ("@no", extNo), ("@dc", dealer), ("@bk", bankCode), ("@tp", extType),
                         ("@num", numExt), ("@cnt", details.Count), ("@val", totalGrtVal), ("@fh", flagisHtc),
                         ("@now", now), ("@by", actor), ("@rmk", dto.Remark?.Trim() ?? ""));
@@ -1059,7 +1067,7 @@ public static class FinanceModuleWave3Endpoints
                         UPDATE Fin_Pmt_GrtClaimExt SET
                             DealerCode = @dc, BankCode = @bk, GrtClaimExtType = @tp, NumberOfGuaranteeExt = @num,
                             TotalCarId_NoStart = @cnt, TotalGrtValue = @val, FlagisHTC = @fh,
-                            Remark = @rmk, LogLUDateTime = @now, LogLUBy = @by
+                            Remark = @rmk, LUDateTime = @now, LUBy = @by, LogLUDateTime = @now, LogLUBy = @by
                         WHERE GrtClaimExtNo = @no",
                         ("@no", extNo), ("@dc", dealer), ("@bk", bankCode), ("@tp", extType),
                         ("@num", numExt), ("@cnt", details.Count), ("@val", totalGrtVal), ("@fh", flagisHtc),
@@ -1069,19 +1077,45 @@ public static class FinanceModuleWave3Endpoints
 
                 foreach (var d in details)
                 {
+                    var vin = d.VIN?.Trim().ToUpperInvariant() ?? "";
+                    grtMetaByVin.TryGetValue(vin, out var grtRow);
                     await ExecTxAsync(conn, tx, @"
                         INSERT INTO Fin_Pmt_GrtClaimExtDtl
                         (GrtClaimExtNo, CarID, VIN, DealerCode, BankCode, GuaranteeNo, GrtClaimExtType,
                          GrtDateStart, GrtDateEnd, GrtDateExpired, GrtValue, GrtValueOrg,
-                         NumberOfGuaranteeExt, GrtClaimExtStatusDtl, Remark)
-                        VALUES (@no, @cid, @vin, @dc, @bk, @grt, @tp, @ds, @de, @dx, @gv, @gvo, @num, 'P', @rmk)",
-                        ("@no", extNo), ("@cid", d.CarID?.Trim() ?? ""), ("@vin", d.VIN?.Trim().ToUpperInvariant() ?? ""),
+                         NumberOfGuaranteeExt, GrtClaimExtStatusDtl, Remark,
+                         BankGuaranteeNo, GuaranteeType, DateOpen, DateExpired, UnitPriceActual,
+                         ModelCode, SpecCode, ColorCode, FlagDealerContractDMS40, DlrCtrNo,
+                         DocDeliveryReqDate, GrtBankCode, MonitorBankCode, TransportMinutesNo,
+                         LogLUDateTime, LogLUBy)
+                        VALUES (@no, @cid, @vin, @dc, @bk, @grt, @tp, @ds, @de, @dx, @gv, @gvo, @num, 'P', @rmk,
+                                @bgn, @gtp, @dop, @dexp, @upa, @mc, @sc, @cc, @fd40, @dctr, @ddrd, @gbk, @mbk, @tm, @now, @by)",
+                        ("@no", extNo),
+                        ("@cid", !string.IsNullOrWhiteSpace(d.CarID) ? d.CarID.Trim() : (grtRow is not null ? S(grtRow, "CarID") : "")),
+                        ("@vin", vin),
                         ("@dc", string.IsNullOrWhiteSpace(d.DealerCode) ? dealer : d.DealerCode.Trim()),
                         ("@bk", string.IsNullOrWhiteSpace(d.BankCode) ? bankCode : d.BankCode.Trim()),
-                        ("@grt", d.GuaranteeNo?.Trim() ?? ""), ("@tp", extType),
+                        ("@grt", !string.IsNullOrWhiteSpace(d.GuaranteeNo) ? d.GuaranteeNo.Trim() : (grtRow is not null ? S(grtRow, "GuaranteeNo") : "")),
+                        ("@tp", extType),
                         ("@ds", d.GrtDateStart?.Trim() ?? ""), ("@de", d.GrtDateEnd?.Trim() ?? ""),
-                        ("@dx", d.GrtDateExpired?.Trim() ?? ""), ("@gv", d.GrtValue ?? 0m), ("@gvo", d.GrtValueOrg ?? d.GrtValue ?? 0m),
-                        ("@num", d.NumberOfGuaranteeExt ?? numExt), ("@rmk", d.Remark?.Trim() ?? ""));
+                        ("@dx", !string.IsNullOrWhiteSpace(d.GrtDateExpired) ? d.GrtDateExpired.Trim() : (grtRow is not null ? S(grtRow, "DateExpired") : "")),
+                        ("@gv", d.GrtValue ?? 0m), ("@gvo", d.GrtValueOrg ?? d.GrtValue ?? 0m),
+                        ("@num", d.NumberOfGuaranteeExt ?? numExt), ("@rmk", d.Remark?.Trim() ?? ""),
+                        ("@bgn", grtRow is not null ? S(grtRow, "BankGuaranteeNo") : ""),
+                        ("@gtp", grtRow is not null ? S(grtRow, "GuaranteeType") : ""),
+                        ("@dop", grtRow is not null ? S(grtRow, "DateOpen") : ""),
+                        ("@dexp", grtRow is not null ? S(grtRow, "DateExpired") : ""),
+                        ("@upa", grtRow is not null ? D(grtRow, "UnitPriceActual") : 0m),
+                        ("@mc", grtRow is not null ? S(grtRow, "ModelCode") : ""),
+                        ("@sc", grtRow is not null ? S(grtRow, "SpecCode") : ""),
+                        ("@cc", grtRow is not null ? S(grtRow, "ColorCode") : ""),
+                        ("@fd40", grtRow is not null ? S(grtRow, "FlagDealerContractDMS40") : ""),
+                        ("@dctr", grtRow is not null ? S(grtRow, "DlrCtrNo") : ""),
+                        ("@ddrd", ""),
+                        ("@gbk", grtRow is not null ? S(grtRow, "BankCode") : ""),
+                        ("@mbk", grtRow is not null ? S(grtRow, "BankCodeMonitor") : ""),
+                        ("@tm", grtRow is not null ? S(grtRow, "TransportMinutesNo") : ""),
+                        ("@now", now), ("@by", actor));
                 }
 
                 await tx.CommitAsync();
@@ -1122,11 +1156,14 @@ public static class FinanceModuleWave3Endpoints
             await using var tx = await conn.BeginTransactionAsync();
             try
             {
+                var grtAutoByVin = new Dictionary<string, Dictionary<string, object?>>(StringComparer.OrdinalIgnoreCase);
                 foreach (var c in cars)
                 {
                     var vin = c.VIN!.Trim().ToUpperInvariant();
                     var grtRow = await QuerySingleTxAsync(conn, tx, @"
-                        SELECT d.VIN, g.FlagisHTC
+                        SELECT d.VIN, d.CarID, d.GuaranteeNo, g.FlagisHTC, g.BankGuaranteeNo, g.GuaranteeType, g.DateOpen,
+                               d.DateExpired, d.UnitPriceActual, d.ModelCode, d.SpecCode, d.ColorCode,
+                               d.FlagDealerContractDMS40, d.DlrCtrNo, g.BankCode, g.BankCodeMonitor, d.TransportMinutesNo
                         FROM Fin_Pmt_GuaranteeDetail d
                         INNER JOIN Fin_Pmt_Guarantee g ON g.GuaranteeNo = d.GuaranteeNo
                         WHERE UPPER(d.VIN) = @vin AND d.GrtDetailStatus NOT IN ('R','C')
@@ -1137,6 +1174,7 @@ public static class FinanceModuleWave3Endpoints
                     if (!string.Equals(S(grtRow, "FlagisHTC"), flagisHtc, StringComparison.Ordinal))
                         return Err(400, "ErrHTC.Pmt_GrtClaimExt_SaveX_Input_Pmt_InvalidFlagisHTC",
                             $"Xe VIN '{vin}' thuộc pháp nhân '{S(grtRow, "FlagisHTC")}', không khớp FlagisHTC '{flagisHtc}'.");
+                    grtAutoByVin[vin] = grtRow;
                 }
 
                 var createdNos = new List<string>();
@@ -1151,25 +1189,51 @@ public static class FinanceModuleWave3Endpoints
                         INSERT INTO Fin_Pmt_GrtClaimExt
                         (GrtClaimExtNo, DealerCode, BankCode, GrtClaimExtType, NumberOfGuaranteeExt,
                          TotalCarId_NoStart, TotalGrtValue, FlagisHTC, GrtClaimExtStatus,
-                         CreatedDateTime, CreatedBy, Remark, LogLUDateTime, LogLUBy)
-                        VALUES (@no, @dc, @bk, @tp, @num, @cnt, @val, @fh, 'P', @now, @by, @rmk, @now, @by)",
+                         CreatedDateTime, CreatedBy, Remark, LUDateTime, LUBy, LogLUDateTime, LogLUBy)
+                        VALUES (@no, @dc, @bk, @tp, @num, @cnt, @val, @fh, 'P', @now, @by, @rmk, @now, @by, @now, @by)",
                         ("@no", extNo), ("@dc", grp.Key.Dealer), ("@bk", grp.Key.Bank), ("@tp", extType),
                         ("@num", numExt), ("@cnt", grp.Count()), ("@val", totalVal), ("@fh", flagisHtc),
                         ("@now", now), ("@by", actor), ("@rmk", dto.Remark?.Trim() ?? "Tạo tự động"));
 
                     foreach (var d in grp)
                     {
+                        var vin = d.VIN!.Trim().ToUpperInvariant();
+                        grtAutoByVin.TryGetValue(vin, out var grtRow);
                         await ExecTxAsync(conn, tx, @"
                             INSERT INTO Fin_Pmt_GrtClaimExtDtl
                             (GrtClaimExtNo, CarID, VIN, DealerCode, BankCode, GuaranteeNo, GrtClaimExtType,
                              GrtDateStart, GrtDateEnd, GrtDateExpired, GrtValue, GrtValueOrg,
-                             NumberOfGuaranteeExt, GrtClaimExtStatusDtl, Remark)
-                            VALUES (@no, @cid, @vin, @dc, @bk, @grt, @tp, @ds, @de, @dx, @gv, @gvo, @num, 'P', @rmk)",
-                            ("@no", extNo), ("@cid", d.CarID?.Trim() ?? ""), ("@vin", d.VIN!.Trim().ToUpperInvariant()),
-                            ("@dc", grp.Key.Dealer), ("@bk", grp.Key.Bank), ("@grt", d.GuaranteeNo?.Trim() ?? ""),
+                             NumberOfGuaranteeExt, GrtClaimExtStatusDtl, Remark,
+                             BankGuaranteeNo, GuaranteeType, DateOpen, DateExpired, UnitPriceActual,
+                             ModelCode, SpecCode, ColorCode, FlagDealerContractDMS40, DlrCtrNo,
+                             DocDeliveryReqDate, GrtBankCode, MonitorBankCode, TransportMinutesNo,
+                             LogLUDateTime, LogLUBy)
+                            VALUES (@no, @cid, @vin, @dc, @bk, @grt, @tp, @ds, @de, @dx, @gv, @gvo, @num, 'P', @rmk,
+                                    @bgn, @gtp, @dop, @dexp, @upa, @mc, @sc, @cc, @fd40, @dctr, @ddrd, @gbk, @mbk, @tm, @now, @by)",
+                            ("@no", extNo),
+                            ("@cid", !string.IsNullOrWhiteSpace(d.CarID) ? d.CarID.Trim() : (grtRow is not null ? S(grtRow, "CarID") : "")),
+                            ("@vin", vin),
+                            ("@dc", grp.Key.Dealer), ("@bk", grp.Key.Bank),
+                            ("@grt", !string.IsNullOrWhiteSpace(d.GuaranteeNo) ? d.GuaranteeNo.Trim() : (grtRow is not null ? S(grtRow, "GuaranteeNo") : "")),
                             ("@tp", extType), ("@ds", d.GrtDateStart?.Trim() ?? ""), ("@de", d.GrtDateEnd?.Trim() ?? ""),
-                            ("@dx", d.GrtDateExpired?.Trim() ?? ""), ("@gv", d.GrtValue ?? 0m), ("@gvo", d.GrtValueOrg ?? d.GrtValue ?? 0m),
-                            ("@num", d.NumberOfGuaranteeExt ?? numExt), ("@rmk", d.Remark?.Trim() ?? ""));
+                            ("@dx", !string.IsNullOrWhiteSpace(d.GrtDateExpired) ? d.GrtDateExpired.Trim() : (grtRow is not null ? S(grtRow, "DateExpired") : "")),
+                            ("@gv", d.GrtValue ?? 0m), ("@gvo", d.GrtValueOrg ?? d.GrtValue ?? 0m),
+                            ("@num", d.NumberOfGuaranteeExt ?? numExt), ("@rmk", d.Remark?.Trim() ?? ""),
+                            ("@bgn", grtRow is not null ? S(grtRow, "BankGuaranteeNo") : ""),
+                            ("@gtp", grtRow is not null ? S(grtRow, "GuaranteeType") : ""),
+                            ("@dop", grtRow is not null ? S(grtRow, "DateOpen") : ""),
+                            ("@dexp", grtRow is not null ? S(grtRow, "DateExpired") : ""),
+                            ("@upa", grtRow is not null ? D(grtRow, "UnitPriceActual") : 0m),
+                            ("@mc", grtRow is not null ? S(grtRow, "ModelCode") : ""),
+                            ("@sc", grtRow is not null ? S(grtRow, "SpecCode") : ""),
+                            ("@cc", grtRow is not null ? S(grtRow, "ColorCode") : ""),
+                            ("@fd40", grtRow is not null ? S(grtRow, "FlagDealerContractDMS40") : ""),
+                            ("@dctr", grtRow is not null ? S(grtRow, "DlrCtrNo") : ""),
+                            ("@ddrd", ""),
+                            ("@gbk", grtRow is not null ? S(grtRow, "BankCode") : ""),
+                            ("@mbk", grtRow is not null ? S(grtRow, "BankCodeMonitor") : ""),
+                            ("@tm", grtRow is not null ? S(grtRow, "TransportMinutesNo") : ""),
+                            ("@now", now), ("@by", actor));
                     }
                     createdNos.Add(extNo);
                 }
@@ -1198,12 +1262,13 @@ public static class FinanceModuleWave3Endpoints
             var now = NowStr();
             await ExecAsync(conn, @"
                 UPDATE Fin_Pmt_GrtClaimExt SET
-                    BankCode = @bk, NumberOfGuaranteeExt = @num, Remark = @rmk,
-                    LogLUDateTime = @now, LogLUBy = @by
+                    BankCode = @bk, NumberOfGuaranteeExt = @num, EmailSentTo = @em, Remark = @rmk,
+                    LUDateTime = @now, LUBy = @by, LogLUDateTime = @now, LogLUBy = @by
                 WHERE GrtClaimExtNo = @no",
                 ("@no", key),
                 ("@bk", dto.BankCode is not null ? dto.BankCode.Trim() : S(cur, "BankCode")),
                 ("@num", dto.NumberOfGuaranteeExt ?? I(cur, "NumberOfGuaranteeExt")),
+                ("@em", dto.EmailSentTo is not null ? dto.EmailSentTo.Trim() : S(cur, "EmailSentTo")),
                 ("@rmk", dto.Remark is not null ? dto.Remark.Trim() : S(cur, "Remark")),
                 ("@now", now), ("@by", actor));
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_Pmt_GrtClaimExt WHERE GrtClaimExtNo = @no", ("@no", key)));
@@ -1320,7 +1385,7 @@ public static class FinanceModuleWave3Endpoints
             var sql = @"SELECT DISTINCT p.PaymentAVNNo, p.PmtMonth, p.CreateDateTime, p.CreateBy, p.AmountTotal,
                                p.HTVSignDTime, p.HTVSignStatus, p.TCMSSignDTime, p.TCMSSignStatus,
                                p.FilePath, p.PaymentAVNStatus, p.App1DTime, p.App1By, p.App2DTime, p.App2By,
-                               p.CancelDTime, p.CancelBy, p.LogLUDateTime, p.LogLUBy
+                               p.CancelDTime, p.CancelBy, p.Remark, p.LogLUDateTime, p.LogLUBy
                         FROM Fin_Pmt_PaymentAVN p
                         LEFT JOIN Fin_Pmt_PaymentAVNDetail d ON d.PaymentAVNNo = p.PaymentAVNNo
                         WHERE 1=1";
@@ -1439,11 +1504,12 @@ public static class FinanceModuleWave3Endpoints
             var now = NowStr();
             await ExecAsync(conn, @"
                 UPDATE Fin_Pmt_PaymentAVN SET
-                    PmtMonth = @pm, FilePath = @fp, LogLUDateTime = @now, LogLUBy = @by
+                    PmtMonth = @pm, FilePath = @fp, Remark = @rmk, LogLUDateTime = @now, LogLUBy = @by
                 WHERE PaymentAVNNo = @no",
                 ("@no", key),
                 ("@pm", dto.PmtMonth is not null ? dto.PmtMonth.Trim() : S(cur, "PmtMonth")),
                 ("@fp", dto.FilePath is not null ? dto.FilePath.Trim() : S(cur, "FilePath")),
+                ("@rmk", dto.Remark is not null ? dto.Remark.Trim() : S(cur, "Remark")),
                 ("@now", now), ("@by", actor));
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_Pmt_PaymentAVN WHERE PaymentAVNNo = @no", ("@no", key)));
         });
@@ -2288,6 +2354,7 @@ public static class FinanceModuleWave3Endpoints
                 await EnsureColumnAsync(conn, isPg, "Fin_Pmt_GrtClaimExtDtl", col, "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_Pmt_GrtClaimExtDtl", "UnitPriceActual", $"{numCol} NOT NULL DEFAULT 0");
             await EnsureColumnAsync(conn, isPg, "Fin_Rpt_PenaltyPmtDelay", "FlagisHTC", "TEXT NOT NULL DEFAULT '1'");
+            await EnsureColumnAsync(conn, isPg, "Fin_Pmt_PaymentAVN", "Remark", "TEXT NOT NULL DEFAULT ''");
 
             // Seed idempotent dữ liệu khởi tạo nếu bảng rỗng
             var now = NowStr();
@@ -2528,7 +2595,7 @@ public record FinGrtClaimExtSaveDto(
     int? NumberOfGuaranteeExt, string? FlagisHTC, string? Remark, List<FinGrtClaimExtDetailDto>? Details);
 public record FinGrtClaimExtGenAutoDto(
     string? GrtClaimExtType, int? NumberOfGuaranteeExt, string? FlagisHTC, string? Remark, List<FinGrtClaimExtDetailDto>? Cars);
-public record FinGrtClaimExtPatchDto(string? BankCode, int? NumberOfGuaranteeExt, string? Remark);
+public record FinGrtClaimExtPatchDto(string? BankCode, int? NumberOfGuaranteeExt, string? EmailSentTo, string? Remark);
 public record FinGrtClaimExtCancelDto(string? Remark = null);
 public record FinGrtClaimExtSignDto(string? FileSigned, string? EmailSentTo, string? Remark);
 
@@ -2538,7 +2605,7 @@ public record FinPaymentAvnDetailDto(
     string? InStorageDate, string? AVNDate, string? SerialNo, string? AVNCode, decimal? UnitPriceAVN);
 public record FinPaymentAvnSaveDto(
     string? PaymentAVNNo, string? PmtMonth, string? FilePath, List<FinPaymentAvnDetailDto>? Details);
-public record FinPaymentAvnPatchDto(string? PmtMonth, string? FilePath);
+public record FinPaymentAvnPatchDto(string? PmtMonth, string? FilePath, string? Remark = null);
 public record FinPaymentAvnSignDto(string? FilePath);
 
 public record FinRdReqInvoiceDtlDto(

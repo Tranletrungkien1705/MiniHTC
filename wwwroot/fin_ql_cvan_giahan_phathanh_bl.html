@@ -29,6 +29,7 @@
     <div><label>Ngày ký từ</label><input id="fSignFrom" type="date"></div>
     <div><label>Ngày ký đến</label><input id="fSignTo" type="date"></div>
     <div><label>Số BL</label><input id="fGrtNo"></div>
+    <div><label>Số BL NH</label><input id="fBankGrtNo"></div>
     <div><label>VIN</label><input id="fVin"></div>
     <div><label>Số HĐBL</label><input id="fDlrCtr"></div>
     <div><label>CarID</label><input id="fCarId"></div>
@@ -84,6 +85,7 @@ async function load() {
   if (F("fSignFrom").value) qs.set("signDateFrom", F("fSignFrom").value);
   if (F("fSignTo").value) qs.set("signDateTo", F("fSignTo").value);
   if (F("fGrtNo").value.trim()) qs.set("guaranteeNo", F("fGrtNo").value.trim());
+  if (F("fBankGrtNo").value.trim()) qs.set("bankGuaranteeNo", F("fBankGrtNo").value.trim());
   if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
   if (F("fDlrCtr").value.trim()) qs.set("dlrCtrNo", F("fDlrCtr").value.trim());
   if (F("fCarId").value.trim()) qs.set("carId", F("fCarId").value.trim());
@@ -102,7 +104,7 @@ async function load() {
         ${o.GrtClaimExtStatus === "P" ? `<button data-edit="${esc(o.GrtClaimExtNo)}">Sửa</button>` : ""}
         ${o.GrtClaimExtStatus === "P" ? `<button data-sign="${esc(o.GrtClaimExtNo)}" class="primary">Ký &amp; gửi</button>` : ""}
         ${o.GrtClaimExtStatus === "P" ? `<button data-del="${esc(o.GrtClaimExtNo)}" class="danger">Xóa</button>` : ""}
-        ${o.GrtClaimExtStatus !== "C" ? `<button data-cancel="${esc(o.GrtClaimExtNo)}" class="danger">Hủy</button>` : ""}
+        ${o.GrtClaimExtStatus === "A" ? `<button data-cancel="${esc(o.GrtClaimExtNo)}" class="danger">Hủy</button>` : ""}
       </td>
     </tr>`).join("") : '<tr><td colspan="11" class="muted">Không có công văn bảo lãnh.</td></tr>';
   say("Tìm thấy " + items.length + " công văn.");

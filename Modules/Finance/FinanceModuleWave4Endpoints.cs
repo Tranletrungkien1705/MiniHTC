@@ -75,8 +75,7 @@ public static class FinanceModuleWave4Endpoints
         if (!IsHtcDirectUser(user))
         {
             var claimDealer = GetClaimDealerCode(user);
-            if (!string.IsNullOrWhiteSpace(claimDealer))
-                return claimDealer;
+            return !string.IsNullOrWhiteSpace(claimDealer) ? claimDealer : "__NO_DEALER_CLAIM__";
         }
         return string.IsNullOrWhiteSpace(requestedDealerCode) ? null : requestedDealerCode.Trim();
     }
@@ -1243,15 +1242,15 @@ public static class FinanceModuleWave4Endpoints
                 return Err(400, "ErrHTC.Pmt_GrtClaimCreate_InvalidGrtClaimNo", $"Số công văn '{claimNo}' đã tồn tại.");
 
             var seenCars = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var baseBank = (dto.BankCode ?? dto.Details[0].BankCode ?? "").Trim();
-            var baseMonitor = (dto.BankCodeMonitor ?? dto.Details[0].BankCodeMonitor ?? "").Trim();
+            var baseBank = (string.IsNullOrWhiteSpace(dto.BankCode) ? (dto.Details[0].BankCode ?? "") : dto.BankCode).Trim();
+            var baseMonitor = (string.IsNullOrWhiteSpace(dto.BankCodeMonitor) ? (dto.Details[0].BankCodeMonitor ?? "") : dto.BankCodeMonitor).Trim();
 
             foreach (var d in dto.Details)
             {
                 var cid = (d.CarId ?? "").Trim();
                 var vin = (d.VIN ?? "").Trim().ToUpperInvariant();
-                if (string.IsNullOrEmpty(cid) || !seenCars.Add(cid))
-                    return Err(400, "ErrHTC.Pmt_GrtClaimCreate_DuplicateKeyDetail", $"Mã xe '{cid}' bị trùng hoặc trống.");
+                if (string.IsNullOrEmpty(cid) || string.IsNullOrEmpty(vin) || !seenCars.Add(cid))
+                    return Err(400, "ErrHTC.Pmt_GrtClaimCreate_DuplicateKeyDetail", $"Mã xe '{cid}' hoặc VIN '{vin}' bị trùng hoặc trống.");
 
                 var bCode = (d.BankCode ?? baseBank).Trim();
                 if (string.IsNullOrEmpty(baseBank)) baseBank = bCode;
@@ -1563,8 +1562,8 @@ public static class FinanceModuleWave4Endpoints
 
             await EnsureSchemaAsync(db);
             var code = (dto.InvoiceIDCode ?? "").Trim().ToUpperInvariant();
-            if (code.Length < 3)
-                return Err(400, "ErrHTC.Mst_InvoiceIDCreate_InvalidstrInvoiceIDCode", "Số hiệu hóa đơn HTC bắt buộc tối thiểu 3 ký tự.");
+            if (code.Length < MIN_LENGTH_CODE)
+                return Err(400, "ErrHTC.Mst_InvoiceIDCreate_InvalidstrInvoiceIDCode", $"Số hiệu hóa đơn HTC bắt buộc tối thiểu {MIN_LENGTH_CODE} ký tự.");
 
             if (!TryParseDate(dto.CreatedDate, out var dtEff))
                 return Err(400, "ErrHTC.Mst_InvoiceIDCreate", "Ngày hiệu lực bắt buộc nhập đúng định dạng (yyyy-MM-dd).");

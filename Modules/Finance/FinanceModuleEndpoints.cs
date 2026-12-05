@@ -1925,6 +1925,9 @@ public static class FinanceModuleEndpoints
 
         // Wave 4 — 12 màn Bảo lãnh / Thanh toán / Đòi nợ BL / Hóa đơn & Thiết lập (cô lập hoàn toàn, 0 dòng sửa trong Program.cs)
         app.MapFinanceWave4Endpoints();
+
+        // Wave 5 — 14 màn Bảo lãnh / Thế chấp / BBBG / Giao dịch NH / AVN / Hóa đơn / Danh mục NH (cô lập hoàn toàn, 0 dòng sửa trong Program.cs)
+        app.MapFinanceWave5Endpoints();
     }
 
     // =========================================================================
