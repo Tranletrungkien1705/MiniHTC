@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo ghi nhận doanh thu theo KTV</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1540px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo ghi nhận doanh thu theo KTV <span class="muted">(port 1:1 FrmReportRevenueRecord.cs — Ser_RO / Ser_ROServiceItems / Ser_Engineer)</span></h1>
+<p class="muted">Nguồn LIVE: ServiceReportService.Ser_RO_ReportResult_Revenue_ByEngineer → TERP.BizCarSv/BizCarSv.Service.Report.cs:6035.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện lọc</h3>
+  <div class="row">
+    <div><label>Ngày thanh toán từ (dateEdit2)</label><input id="paidFrom" type="date"></div>
+    <div><label>đến (dateEdit1)</label><input id="paidTo" type="date"></div>
+    <div><label>Ngày vào xưởng từ (deditTuNgay)</label><input id="checkInFrom" type="date"></div>
+    <div><label>đến (deditDenNgay)</label><input id="checkInTo" type="date"></div>
+    <div><label>Đại lý</label><input id="dealerCode" type="text" placeholder="VD: VS058 (trống = tất cả)" style="width:165px"></div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Chi tiết công việc theo kỹ thuật viên (RO trạng thái FNS/PAID)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Đại lý</th><th>Số RO</th><th>Biển số</th><th>Tên khách hàng</th>
+          <th>Tên công việc</th><th>Kỹ thuật viên</th><th class="num">Đơn giá sau VAT</th>
+          <th>Ngày vào xưởng</th><th>Ngày giao xe thực tế</th><th>Ngày thanh toán</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="11" class="muted">Nhấn "Tìm kiếm" để tra cứu.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) return TOKEN;
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function initDates() {
+  const now = new Date();
+  const first = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-01`;
+  const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+  F("paidFrom").value = first; F("paidTo").value = today;
+  F("checkInFrom").value = first; F("checkInTo").value = today;
+}
+
+async function searchData() {
+  await getToken();
+  const qs = new URLSearchParams();
+  if (F("paidFrom").value) qs.set("paidFrom", F("paidFrom").value);
+  if (F("paidTo").value) qs.set("paidTo", F("paidTo").value);
+  if (F("checkInFrom").value) qs.set("checkInFrom", F("checkInFrom").value);
+  if (F("checkInTo").value) qs.set("checkInTo", F("checkInTo").value);
+  if (F("dealerCode").value.trim()) qs.set("dealerCode", F("dealerCode").value.trim());
+
+  const r = await fetch("/api/mod/reports/revenue-by-engineer?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  render();
+  setMsg(`Tìm thấy ${ITEMS.length} dòng doanh thu KTV.`, false);
+}
+
+function render() {
+  if (!ITEMS.length) {
+    F("tbody").innerHTML = '<tr><td colspan="11" class="muted">Không có dữ liệu phù hợp.</td></tr>';
+    return;
+  }
+  F("tbody").innerHTML = ITEMS.map(x => `<tr>
+    <td class="num">${esc(x.index)}</td>
+    <td>${esc(x.dealerCode)}</td>
+    <td><b>${esc(x.roNo)}</b></td>
+    <td>${esc(x.plateNo)}</td>
+    <td>${esc(x.cusName)}</td>
+    <td>${esc(x.serName)}</td>
+    <td><b>${esc(x.engineerName)}</b></td>
+    <td class="num">${esc(fmtNum(x.priceAfterVAT))}</td>
+    <td>${esc(x.checkInDate || "")}</td>
+    <td>${esc(x.actualDeliveryDate || "")}</td>
+    <td>${esc(x.paidCreatedDate || "")}</td>
+  </tr>`).join("");
+}
+
+function exportCsv() {
+  if (!ITEMS.length) { setMsg("Không có dữ liệu để xuất!", true); return; }
+  const cols = ["index","dealerCode","roNo","plateNo","cusName","serName","engineerName","priceAfterVAT","checkInDate","actualDeliveryDate","paidCreatedDate"];
+  const headers = ["STT","Đại lý","Số RO","Biển số","Tên khách hàng","Tên công việc","Kỹ thuật viên","Đơn giá sau VAT","Ngày vào xưởng","Ngày giao xe thực tế","Ngày thanh toán"];
+  const lines = [headers.join(",")].concat(ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "ReportRevenueRecorded.csv";
+  a.click();
+}
+
+F("btnSearch").addEventListener("click", searchData);
+F("btnExport").addEventListener("click", exportCsv);
+initDates();
+</script>
+</body>
+</html>

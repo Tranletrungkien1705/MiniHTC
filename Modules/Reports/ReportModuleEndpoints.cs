@@ -1530,9 +1530,10 @@ public static class ReportModuleEndpoints
             });
         }).RequireAuthorization();
 
-        // Đăng ký toàn bộ cụm Wave 2 & Wave 3 (8 báo cáo lõi CHUA_CO) — không đụng Program.cs
+        // Đăng ký toàn bộ cụm Wave 2, Wave 3 & Wave 4 — không đụng Program.cs
         app.MapModuleReportsWave2();
         app.MapModuleReportsWave3();
+        app.MapModuleReportsWave4();
     }
 
     /// <summary>

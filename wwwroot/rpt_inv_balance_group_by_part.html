@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tồn kho gộp theo phụ tùng (HTC)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  tfoot td{font-weight:700;background:var(--bg-soft)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo tồn kho theo mã phụ tùng (HTC) <span class="muted">(port 1:1 FrmRpt_InventoryBalance_GroupByPartHTC.cs — Ser_Inv_StockBalance / Mst_Dealer)</span></h1>
+<p class="muted">Nguồn LIVE: InventoryReportService.Rpt_InventoryBalance_GroupByPart → TERP.BizCarSv/BizCarSv.ZTemp.cs:1011.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Tra cứu tồn kho theo mã vật tư</h3>
+  <div class="row">
+    <div><label>Mã phụ tùng (txtPartCode *)</label><input id="txtPartCode" type="text" placeholder="VD: PT-OIL-01" style="width:240px"></div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Tồn kho theo từng đại lý (chỉ hiển thị đại lý còn tồn &ne; 0)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Mã đại lý</th><th>Tên đại lý</th><th>Địa chỉ công ty</th><th>Điện thoại</th><th class="num">Tổng SL tồn</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="6" class="muted">Nhập mã phụ tùng và nhấn "Tìm kiếm".</td></tr></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) return TOKEN;
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+async function searchData() {
+  await getToken();
+  const qs = new URLSearchParams();
+  if (F("txtPartCode").value.trim()) qs.set("partCode", F("txtPartCode").value.trim());
+
+  const r = await fetch("/api/mod/reports/inv-balance-group-by-part?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  render(d.totalQuantity || 0);
+  setMsg(`Tìm thấy ${ITEMS.length} đại lý còn tồn mã ${d.partCode}.`, false);
+}
+
+function render(totalQty) {
+  if (!ITEMS.length) {
+    F("tbody").innerHTML = '<tr><td colspan="6" class="muted">Không có đại lý nào còn tồn mã phụ tùng này.</td></tr>';
+    F("tfoot").innerHTML = "";
+    return;
+  }
+  F("tbody").innerHTML = ITEMS.map(x => `<tr>
+    <td class="num">${esc(x.index)}</td>
+    <td><b>${esc(x.dealerCode)}</b></td>
+    <td>${esc(x.dealerName)}</td>
+    <td>${esc(x.companyAddress)}</td>
+    <td>${esc(x.phoneNo)}</td>
+    <td class="num"><b>${esc(fmtNum(x.totalInStockQuantity))}</b></td>
+  </tr>`).join("");
+  F("tfoot").innerHTML = `<tr>
+    <td colspan="5">Tổng tồn toàn hệ thống</td>
+    <td class="num">${esc(fmtNum(totalQty))}</td>
+  </tr>`;
+}
+
+function exportCsv() {
+  if (!ITEMS.length) { setMsg("Không có dữ liệu để xuất!", true); return; }
+  const cols = ["index","dealerCode","dealerName","companyAddress","phoneNo","totalInStockQuantity"];
+  const headers = ["STT","Mã đại lý","Tên đại lý","Địa chỉ công ty","Điện thoại","Tổng SL tồn"];
+  const lines = [headers.join(",")].concat(ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Rpt_InventoryBalance_GroupByPartHTC.csv";
+  a.click();
+}
+
+F("btnSearch").addEventListener("click", searchData);
+F("btnExport").addEventListener("click", exportCsv);
+</script>
+</body>
+</html>

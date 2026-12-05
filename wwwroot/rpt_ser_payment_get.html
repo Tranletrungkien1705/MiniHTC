@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Bảng kê phiếu thu dịch vụ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1540px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  tfoot td{font-weight:700;background:var(--bg-soft)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Bảng kê phiếu thu dịch vụ <span class="muted">(port 1:1 FrmReportSerPaymentGet.cs — Ser_Payment / Ser_Customer / Ser_Insurance)</span></h1>
+<p class="muted">Nguồn LIVE: DebitService.Ser_Payment_get → TERP.BizCarSv/BizCarSv.Debit.cs:3628 (SerPaymentGet) &amp; BizCarSv.WH.cs:8461 (_WH).</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện lọc</h3>
+  <div class="row">
+    <div><label>Từ ngày (deditTuNgay)</label><input id="fromDate" type="date"></div>
+    <div><label>Đến ngày (dedDenNgay)</label><input id="toDate" type="date"></div>
+    <div><label>Đại lý</label><input id="dealerCode" type="text" placeholder="VD: VS058 (trống = tất cả)" style="width:165px"></div>
+    <div style="padding-bottom:6px;display:flex;gap:12px">
+      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="chkPayCus" type="checkbox" checked> Thu khách hàng (1)
+      </label>
+      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="chkPayIns" type="checkbox" checked> Thu bảo hiểm (2)
+      </label>
+      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="checkWH" type="checkbox"> Dữ liệu lịch sử (WH)
+      </label>
+    </div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Danh sách phiếu thu dịch vụ (18 cột)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Đại lý</th><th>Loại thu</th><th>Số phiếu thu</th><th>Ngày thu</th>
+          <th class="num">Số tiền thu</th><th>Người nộp</th><th>CMND/CCCD</th>
+          <th>Mã KH</th><th>Tên khách hàng</th><th>ĐT KH</th>
+          <th>Số BH</th><th>Hãng bảo hiểm</th><th>ĐT BH</th>
+          <th>Mã NCC</th><th>Tên NCC</th><th>ĐT NCC</th><th>Ghi chú</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="18" class="muted">Nhấn "Tìm kiếm" để tra cứu.</td></tr></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 0});
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) return TOKEN;
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function initDates() {
+  const now = new Date();
+  F("fromDate").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-01`;
+  F("toDate").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+}
+
+async function searchData() {
+  await getToken();
+  const types = [];
+  if (F("chkPayCus").checked) types.push("1");
+  if (F("chkPayIns").checked) types.push("2");
+
+  const qs = new URLSearchParams();
+  if (F("fromDate").value) qs.set("fromDate", F("fromDate").value);
+  if (F("toDate").value) qs.set("toDate", F("toDate").value);
+  if (F("dealerCode").value.trim()) qs.set("dealerCode", F("dealerCode").value.trim());
+  if (types.length) qs.set("paymentTypes", types.join("|"));
+  if (F("checkWH").checked) qs.set("checkWH", "true");
+
+  const r = await fetch("/api/mod/reports/ser-payment-get?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  render(d.totalPaymentAmount || 0);
+  setMsg(`Tìm thấy ${ITEMS.length} phiếu thu (${d.sourceMethod || ""}).`, false);
+}
+
+function render(totalAmt) {
+  if (!ITEMS.length) {
+    F("tbody").innerHTML = '<tr><td colspan="18" class="muted">Không có phiếu thu nào trong điều kiện tìm kiếm.</td></tr>';
+    F("tfoot").innerHTML = "";
+    return;
+  }
+  F("tbody").innerHTML = ITEMS.map(x => `<tr>
+    <td class="num">${esc(x.index)}</td>
+    <td>${esc(x.dealerCode)}</td>
+    <td>${esc(x.paymentTypeText)}</td>
+    <td><b>${esc(x.paymentNo)}</b></td>
+    <td>${esc(x.payDate || "")}</td>
+    <td class="num"><b>${esc(fmtNum(x.paymentAmount))}</b></td>
+    <td>${esc(x.payPersonName)}</td>
+    <td>${esc(x.payPersonIdCar)}</td>
+    <td>${esc(x.cusId)}</td>
+    <td>${esc(x.cusName)}</td>
+    <td>${esc(x.cusPhone)}</td>
+    <td>${esc(x.insNo)}</td>
+    <td>${esc(x.insVieName)}</td>
+    <td>${esc(x.insPhone)}</td>
+    <td>${esc(x.supplierCode)}</td>
+    <td>${esc(x.supplierName)}</td>
+    <td>${esc(x.sppPhone)}</td>
+    <td>${esc(x.note)}</td>
+  </tr>`).join("");
+  F("tfoot").innerHTML = `<tr>
+    <td colspan="5">Tổng cộng</td>
+    <td class="num">${esc(fmtNum(totalAmt))}</td>
+    <td colspan="12"></td>
+  </tr>`;
+}
+
+function exportCsv() {
+  if (!ITEMS.length) { setMsg("Không có dữ liệu để xuất!", true); return; }
+  const cols = ["index","dealerCode","paymentTypeText","paymentNo","payDate","paymentAmount","payPersonName","payPersonIdCar","cusId","cusName","cusPhone","insNo","insVieName","insPhone","supplierCode","supplierName","sppPhone","note"];
+  const headers = ["STT","Đại lý","Loại thu","Số phiếu thu","Ngày thu","Số tiền thu","Người nộp","CMND/CCCD","Mã KH","Tên KH","ĐT KH","Số BH","Hãng BH","ĐT BH","Mã NCC","Tên NCC","ĐT NCC","Ghi chú"];
+  const lines = [headers.join(",")].concat(ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "SerPaymentGet.csv";
+  a.click();
+}
+
+F("checkWH").addEventListener("change", () => {
+  if (F("checkWH").checked && !window.confirm("Lấy dữ liệu lịch sử (WH) có thể mất nhiều thời gian. Tiếp tục?")) F("checkWH").checked = false;
+});
+F("btnSearch").addEventListener("click", searchData);
+F("btnExport").addEventListener("click", exportCsv);
+initDates();
+</script>
+</body>
+</html>
