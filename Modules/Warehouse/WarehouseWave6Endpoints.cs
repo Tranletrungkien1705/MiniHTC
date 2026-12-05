@@ -220,7 +220,8 @@ public static class WarehouseWave6Endpoints
 
             var carIds = cars.Where(c => c.CarId != null).Select(c => c.CarId!).Concat(vins).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var ctrByCarId = (await db.DealerContractDetails
-                    .Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarId) && x.DealerContractNo != null)
+                    .Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarId) && x.DealerContractNo != null
+                        && x.ContractDetailStatus != "R" && x.ContractDetailStatus != "C")
                     .Select(x => new { x.CarId, x.DealerContractNo }).ToListAsync())
                 .GroupBy(x => x.CarId, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().DealerContractNo, StringComparer.OrdinalIgnoreCase);
 
@@ -228,12 +229,22 @@ public static class WarehouseWave6Endpoints
             var plByNo = (await db.PackingLists.Where(p => p.OrgId == t.OrgId && plNos.Contains(p.PLNo)).Select(p => new { p.PLNo, p.LcNo }).ToListAsync())
                 .GroupBy(p => p.PLNo, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
-            var htcByVin = (await db.VatHtcInvoiceDetails.Where(x => x.OrgId == t.OrgId && x.HTCStatusDetail == "F" && vins.Contains(x.VIN))
-                    .Select(x => new { x.VIN, x.HTCInvoiceCode }).ToListAsync())
-                .GroupBy(x => x.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().HTCInvoiceCode, StringComparer.OrdinalIgnoreCase);
-            var tcgByVin = (await db.VatTcgInvoiceDetails.Where(x => x.OrgId == t.OrgId && x.TCGStatusDetail == "F" && vins.Contains(x.VIN))
-                    .Select(x => new { x.VIN, x.TCGInvoiceCode }).ToListAsync())
-                .GroupBy(x => x.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().TCGInvoiceCode, StringComparer.OrdinalIgnoreCase);
+            var htcByVin = (await (from d in db.VatHtcInvoiceDetails
+                                   join h in db.VatHtcInvoices on d.HTCInvoiceCode equals h.HTCInvoiceCode
+                                   where d.OrgId == t.OrgId && h.OrgId == t.OrgId
+                                      && d.HTCStatusDetail != "R" && d.HTCStatusDetail != "C"
+                                      && h.VatHTCStatus != "R" && h.VatHTCStatus != "C"
+                                      && vins.Contains(d.VIN)
+                                   select new { d.VIN, InvoiceNo = string.IsNullOrEmpty(h.HTCInvoiceNo) ? d.HTCInvoiceCode : h.HTCInvoiceNo }).ToListAsync())
+                .GroupBy(x => x.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().InvoiceNo, StringComparer.OrdinalIgnoreCase);
+            var tcgByVin = (await (from d in db.VatTcgInvoiceDetails
+                                   join h in db.VatTcgInvoices on d.TCGInvoiceCode equals h.TCGInvoiceCode
+                                   where d.OrgId == t.OrgId && h.OrgId == t.OrgId
+                                      && d.TCGStatusDetail != "R" && d.TCGStatusDetail != "C"
+                                      && h.VatTCGStatus != "R" && h.VatTCGStatus != "C"
+                                      && vins.Contains(d.VIN)
+                                   select new { d.VIN, InvoiceNo = string.IsNullOrEmpty(h.TCGInvoiceNo) ? d.TCGInvoiceCode : h.TCGInvoiceNo }).ToListAsync())
+                .GroupBy(x => x.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().InvoiceNo, StringComparer.OrdinalIgnoreCase);
 
             // Giá: SOType='P', EffectiveDate <= today, join theo cv.ActualSpec
             var priceByKey = (await db.CarPrices.Where(p => p.OrgId == t.OrgId && p.SoType == "P" && p.EffectiveDate <= today).ToListAsync())
@@ -345,7 +356,7 @@ public static class WarehouseWave6Endpoints
         {
             if (shippingStartFrom > shippingStartTo || shippingEndFrom > shippingEndTo
                 || cqStartFrom > cqStartTo || plCreatedFrom > plCreatedTo || coDateFrom > coDateTo)
-                return Results.BadRequest(new { error = "Khoảng thời gian từ phải nhỏ hơn hoặc bằng thời gian đến.", code = "ErrHTC.CommonAppData_InvalidDateInput" });
+                return Results.BadRequest(new { error = "Khoảng thời gian từ phải nhỏ hơn hoặc bằng thời gian đến.", code = "ErrHTC.Car_VIN_Get" });
 
             var vinFilter = (vin ?? "").Trim().ToUpperInvariant();
             var plFilter = (plNo ?? "").Trim().ToUpperInvariant();
@@ -623,7 +634,7 @@ public static class WarehouseWave6Endpoints
                     var key = $"{dl.DealerCode.ToUpperInvariant()}|{m.ModelCode.ToUpperInvariant()}";
                     double qtyTonKho = stockByDealerModel.GetValueOrDefault(key);
                     double qtySaleTotal = salesByDealerModel.GetValueOrDefault(key);
-                    double qtySaleAvg = Math.Ceiling(qtySaleTotal / months);
+                    double qtySaleAvg = Math.Ceiling(Math.Round(qtySaleTotal / months, 0, MidpointRounding.AwayFromZero));
                     double tiLe = qtySaleAvg == 0 ? 0 : Math.Round(qtyTonKho / qtySaleAvg, 1);
                     perModel[m.ModelCode] = new { qtyTonKho, qtySaleTotal, qtySaleAvg, tiLe };
                     sumTotal += qtyTonKho;
@@ -1158,6 +1169,7 @@ public static class WarehouseWave6Endpoints
             }
 
             // Lịch SX mới nhất là 1 mốc toàn cục Max(CreatedDate) <= asOf
+            await EnsureWoWorkOrderSchemaAsync(db);
             var schedLines = await db.WoScheduleLines.Where(l => l.OrgId == t.OrgId).ToListAsync();
             var latestCreated = schedLines.Where(l => l.CreatedDate != null && l.CreatedDate.Value.Date <= asOf)
                 .Select(l => l.CreatedDate!.Value).DefaultIfEmpty().Max();
@@ -1172,8 +1184,61 @@ public static class WarehouseWave6Endpoints
                 haveVin[wk] = haveVin.GetValueOrDefault(wk) + 1m;
             }
 
+            // #tbl_WO_Done + #tbl_WO_DoneButNotFraming (Biz.HTC.WH.cs:161790-161890)
+            var doneWoNos = await ReadDoneWorkOrderNosAsync(db, t.OrgId, asOf);
+            var donePiDtls = doneWoNos.Count == 0
+                ? new List<OrdPerformanceInvoiceDetail>()
+                : await db.OrdPerformanceInvoiceDetails
+                    .Where(d => d.OrgId == t.OrgId && d.WorkOrderNo != null && doneWoNos.Contains(d.WorkOrderNo))
+                    .ToListAsync();
+            var doneButNotFraming = donePiDtls
+                .GroupBy(d => new
+                {
+                    WorkOrderNo = d.WorkOrderNo ?? "",
+                    SpecCode = d.SpecCode ?? "",
+                    ModelCode = d.ModelCode ?? "",
+                    ColorCode = d.ColorCode ?? ""
+                })
+                .Select(grp => new
+                {
+                    grp.Key.WorkOrderNo,
+                    grp.Key.SpecCode,
+                    grp.Key.ModelCode,
+                    grp.Key.ColorCode,
+                    SumQty = grp.Sum(x => x.Quantity ?? 0m)
+                })
+                .Where(x =>
+                {
+                    var wk = $"{x.WorkOrderNo}{SEP}{x.SpecCode}{SEP}{x.ModelCode}{SEP}{x.ColorCode}";
+                    return x.SumQty != haveVin.GetValueOrDefault(wk);
+                })
+                .ToList();
+
+            var woCombined = schedLatest
+                .Select(l => new
+                {
+                    l.WorkOrderNo,
+                    l.ModelCode,
+                    l.SpecCode,
+                    l.ColorCode,
+                    QtyOrder = (decimal)l.QtyOrder,
+                    QtyProduct = (decimal)l.QtyProduct,
+                    l.QtyRemainOrder
+                })
+                .Concat(doneButNotFraming.Select(w => new
+                {
+                    w.WorkOrderNo,
+                    w.ModelCode,
+                    w.SpecCode,
+                    w.ColorCode,
+                    QtyOrder = w.SumQty,
+                    QtyProduct = w.SumQty,
+                    QtyRemainOrder = 0m
+                }))
+                .ToList();
+
             var sumWoSch = new Dictionary<string, decimal[]>();
-            foreach (var l in schedLatest)
+            foreach (var l in woCombined)
             {
                 var k = GKey(l.ModelCode, l.SpecCode, l.ColorCode);
                 if (k is null) continue;
@@ -1246,7 +1311,7 @@ public static class WarehouseWave6Endpoints
                     dtRptDtl_CVInStock = inStockCars,
                     dtRptDtl_CVAtPort = atPortCars,
                     dtRptDtl_CVOnShip = onShipCars,
-                    dtRptDtl_WOSchDtl = schedLatest.Select(l => new { l.WorkOrderNo, l.ModelCode, l.SpecCode, l.ColorCode, l.QtyOrder, l.QtyProduct, l.QtyRemainOrder }).ToList()
+                    dtRptDtl_WOSchDtl = woCombined.Select(l => new { l.WorkOrderNo, l.ModelCode, l.SpecCode, l.ColorCode, l.QtyOrder, l.QtyProduct, l.QtyRemainOrder }).ToList()
                 } : null
             });
         });
@@ -1270,14 +1335,19 @@ public static class WarehouseWave6Endpoints
             .Where(v => v.OrgId == orgId && (v.FlagActive == null || v.FlagActive == "1") && (v.FlagEarlyCancel == null || v.FlagEarlyCancel == "0"))
             .ToListAsync();
 
+        var carByKey = new Dictionary<string, CarVinMaster>(StringComparer.OrdinalIgnoreCase);
+        foreach (var v in cars)
+        {
+            if (!string.IsNullOrWhiteSpace(v.CarId)) carByKey.TryAdd(v.CarId, v);
+            if (!string.IsNullOrWhiteSpace(v.VIN)) carByKey.TryAdd(v.VIN, v);
+        }
+
         var deals = await db.DealerDeals.Where(d => d.OrgId == orgId).ToListAsync();
         var dealMap = deals.ToDictionary(d => d.Id);
         var dealDtls = await db.DealerDealDetails.Where(dd => dd.OrgId == orgId).ToListAsync();
         var dtlsByCar = dealDtls.GroupBy(d => d.CarId, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(grp => grp.Key, grp => grp.ToList(), StringComparer.OrdinalIgnoreCase);
 
-        var soApproved = (await db.SalesOrders.Where(o => o.OrgId == orgId && o.Status == "A2").Select(o => o.SoCode).ToListAsync())
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var soLines = await (from sol in db.SalesOrderLines
                              join so in db.SalesOrders on sol.SalesOrderId equals so.Id
                              where sol.OrgId == orgId && so.OrgId == orgId
@@ -1288,13 +1358,14 @@ public static class WarehouseWave6Endpoints
         foreach (var v in cars)
         {
             var cid = v.CarId ?? v.VIN;
-            var dc = v.DealerCode ?? "";
-            if (!validCodes.Contains(dc)) continue;
-
             var isShipped = cdodKeys.Contains(cid) || cdodKeys.Contains(v.VIN);
+            string dc;
             string statusChung;
             if (!isShipped)
             {
+                dc = v.DealerCode ?? "";
+                if (!validCodes.Contains(dc)) continue;
+
                 if (v.DeliveryStatus == "A") statusChung = "BOChuaXuatKho";
                 else if (!string.IsNullOrWhiteSpace(v.MappedVin) || !string.IsNullOrWhiteSpace(v.VIN))
                     statusChung = string.Equals(v.DeliveryStatus, "P", StringComparison.OrdinalIgnoreCase) ? "BODangMapVIN" : "BOChuaXuatKho";
@@ -1309,19 +1380,51 @@ public static class WarehouseWave6Endpoints
             }
             else
             {
-                dtlsByCar.TryGetValue(cid, out var dList);
-                var lastDtl = dList?.OrderByDescending(x => x.Id).FirstOrDefault();
-                if (lastDtl is not null && dealMap.TryGetValue(lastDtl.DealId, out var dl))
+                if (!dtlsByCar.TryGetValue(cid, out var dList) && !string.Equals(cid, v.VIN, StringComparison.OrdinalIgnoreCase))
+                    dtlsByCar.TryGetValue(v.VIN, out dList);
+
+                var orderedDtls = dList?.OrderByDescending(x => x.Id).ToList();
+                // Nếu xe đã giao bán lẻ tới khách cuối (DealerCodeBuyer rỗng & DeliveryDate <= asOf) -> loại khỏi báo cáo (SELLCUSTOMER)
+                var hasRetailSold = orderedDtls?.Any(dd =>
+                    dealMap.TryGetValue(dd.DealId, out var dHdr)
+                    && string.IsNullOrEmpty(dHdr.DealerCodeBuyer)
+                    && dd.DeliveryDate is not null
+                    && dd.DeliveryDate.Value.Date <= asOf) ?? false;
+                if (hasRetailSold) continue;
+
+                // Quy chủ xe theo DLSDDealerCodeOwner (dl.DealerCodeBuyer) của giao dịch sở hữu hiện hành
+                DealerDealDetail? ownerDtl = null;
+                DealerDeal? ownerDeal = null;
+                if (orderedDtls is not null)
                 {
-                    if (string.IsNullOrEmpty(dl.DealerCodeBuyer) && lastDtl.DeliveryDate is not null && lastDtl.DeliveryDate.Value.Date <= asOf)
-                        statusChung = "SELLCUSTOMER";
-                    else if (!string.IsNullOrEmpty(dl.DealerCodeBuyer) && lastDtl.DeliveryDate is not null && lastDtl.DeliveryDate.Value.Date <= asOf)
-                        statusChung = dl.FlagInitDeal == "1" ? "INSTOCK" : "BUYDEALER";
-                    else if (dl.FlagInitDeal == "1")
-                        statusChung = "ONWAY";
-                    else statusChung = "INSTOCK";
+                    foreach (var dd in orderedDtls)
+                    {
+                        if (!dealMap.TryGetValue(dd.DealId, out var dHdr)) continue;
+                        if (string.IsNullOrEmpty(dHdr.DealerCodeBuyer)) continue;
+                        if (dHdr.FlagInitDeal == "1" || (dd.DeliveryDate is not null && dd.DeliveryDate.Value.Date <= asOf))
+                        {
+                            ownerDtl = dd;
+                            ownerDeal = dHdr;
+                            break;
+                        }
+                    }
                 }
-                else statusChung = "ONWAY";
+
+                if (ownerDtl is not null && ownerDeal is not null)
+                {
+                    dc = ownerDeal.DealerCodeBuyer!;
+                    if (ownerDeal.FlagInitDeal == "1")
+                        statusChung = (ownerDtl.DeliveryDate is not null && ownerDtl.DeliveryDate.Value.Date <= asOf) ? "INSTOCK" : "ONWAY";
+                    else
+                        statusChung = "BUYDEALER";
+                }
+                else
+                {
+                    dc = v.DealerCode ?? "";
+                    statusChung = "ONWAY";
+                }
+
+                if (!validCodes.Contains(dc)) continue;
             }
 
             result.Add(new WhDealerCarStatusItem(
@@ -1329,52 +1432,123 @@ public static class WarehouseWave6Endpoints
                 v.UnitPriceActual ?? 0m, false, statusChung));
         }
 
-        // Gen CarID ảo cho hợp đồng đại lý (CARID.{DlrContractNo}.{00000})
-        var contracts = (await db.DlrContracts.Where(c => c.OrgId == orgId && c.Status != "C").ToListAsync())
+        // Gen CarID ảo cho hợp đồng đại lý (CARID.{DlrContractNo}.{00000}) = TotalQty - TotalQtyCancel - TotalQtyDeal
+        var contracts = (await db.DlrContracts
+                .Where(c => c.OrgId == orgId && c.Status != "C" && c.SalesType != "F6" && c.SalesType != "F7" && c.CreatedDate <= asOf.AddDays(1).AddTicks(-1))
+                .ToListAsync())
             .Where(c => validCodes.Contains(c.DealerCode)).ToList();
         var ctrIds = contracts.Select(c => c.Id).ToHashSet();
         var ctrNos = contracts.Select(c => c.DlrContractNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var ctrDtls = (await db.DlrContractDetails.Where(d => d.OrgId == orgId && d.Qty > 0).ToListAsync())
             .Where(d => ctrIds.Contains(d.ContractId) || (d.DlrContractNo != null && ctrNos.Contains(d.DlrContractNo))).ToList();
+        var ctrNoById = contracts.ToDictionary(c => c.Id, c => c.DlrContractNo);
+
+        var approvedCancels = (await db.DlrContractCancels
+                .Where(cc => cc.OrgId == orgId && cc.ContractCancelStatus == "A" && (cc.ApprovedDate == null || cc.ApprovedDate <= asOf.AddDays(1).AddTicks(-1)))
+                .Select(cc => cc.ContractCNo)
+                .ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var cancelQtyMap = (await db.DlrContractCancelDtls
+                .Where(cd => cd.OrgId == orgId && approvedCancels.Contains(cd.ContractCNo) && ctrNos.Contains(cd.DlrContractNo))
+                .ToListAsync())
+            .GroupBy(cd => $"{cd.DlrContractNo.ToUpperInvariant()}|{(cd.SpecCode ?? "").ToUpperInvariant()}|{(cd.ModelCode ?? "").ToUpperInvariant()}|{(cd.ColorCode ?? "").ToUpperInvariant()}")
+            .ToDictionary(grp => grp.Key, grp => grp.Sum(x => x.Qty ?? 0m), StringComparer.OrdinalIgnoreCase);
+
+        var ctrDealIds = deals
+            .Where(dd => !string.IsNullOrWhiteSpace(dd.DlrContractNo) && ctrNos.Contains(dd.DlrContractNo) && dd.CreatedDate.Date <= asOf)
+            .ToDictionary(dd => dd.Id, dd => dd.DlrContractNo!);
+        var ctrDealQtyMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ddd in dealDtls)
+        {
+            if (!ctrDealIds.TryGetValue(ddd.DealId, out var cNo)) continue;
+            if (!carByKey.TryGetValue(ddd.CarId, out var cv)) continue;
+            var k = $"{cNo.ToUpperInvariant()}|{(cv.ActualSpec ?? cv.SpecCode ?? "").ToUpperInvariant()}|{(cv.ModelCode ?? "").ToUpperInvariant()}|{(cv.ColorCode ?? "").ToUpperInvariant()}";
+            ctrDealQtyMap[k] = ctrDealQtyMap.GetValueOrDefault(k) + 1;
+        }
 
         foreach (var c in contracts)
         {
-            var dtls = ctrDtls.Where(x => x.ContractId == c.Id || string.Equals(x.DlrContractNo, c.DlrContractNo, StringComparison.OrdinalIgnoreCase));
+            var dtls = ctrDtls
+                .Where(x => x.ContractId == c.Id || string.Equals(x.DlrContractNo, c.DlrContractNo, StringComparison.OrdinalIgnoreCase))
+                .GroupBy(x => new { SpecCode = x.SpecCode ?? "", ModelCode = x.ModelCode ?? "", ColorCode = x.ColorCode ?? "" });
             int nScan = 0;
-            foreach (var dtl in dtls)
+            foreach (var grp in dtls)
             {
-                for (int i = 0; i < dtl.Qty; i++)
+                var cNo = !string.IsNullOrWhiteSpace(grp.First().DlrContractNo) ? grp.First().DlrContractNo! : (ctrNoById.TryGetValue(c.Id, out var cn) ? cn : c.DlrContractNo);
+                var k = $"{cNo.ToUpperInvariant()}|{grp.Key.SpecCode.ToUpperInvariant()}|{grp.Key.ModelCode.ToUpperInvariant()}|{grp.Key.ColorCode.ToUpperInvariant()}";
+                var totalQty = (decimal)grp.Sum(x => x.Qty);
+                var qtyCancel = cancelQtyMap.GetValueOrDefault(k);
+                var qtyDeal = (decimal)ctrDealQtyMap.GetValueOrDefault(k);
+                int qtyRemain = (int)Math.Max(0m, totalQty - qtyCancel - qtyDeal);
+                var first = grp.First();
+                for (int i = 0; i < qtyRemain; i++)
                 {
                     nScan++;
                     var virtId = $"CARID.{c.DlrContractNo}.{nScan:D5}";
                     result.Add(new WhDealerCarStatusItem(
-                        virtId, virtId, c.DealerCode, dtl.ModelCode ?? "", dtl.SpecCode ?? "", dtl.ColorCode ?? "",
-                        dtl.UnitPrice ?? dtl.Price, true, "DlrContractNoDeal"));
+                        virtId, virtId, c.DealerCode, grp.Key.ModelCode, grp.Key.SpecCode, grp.Key.ColorCode,
+                        first.UnitPrice ?? first.Price, true, "DlrContractNoDeal"));
                 }
             }
         }
 
-        // Gen CarID ảo cho đơn hàng gốc chưa duyệt hết (CARID.{SORCode}.{00000})
-        var soRoots = (await db.Dms40SoRoots.Where(r => r.OrgId == orgId && r.Status != "C").ToListAsync())
+        // Gen CarID ảo cho đơn hàng gốc chưa duyệt hết (CARID.{SORCode}.{00000}) = RequestedQuantity - ApprovedQuantity
+        var soRoots = (await db.Dms40SoRoots.Where(r => r.OrgId == orgId && r.Status != "F" && r.Status != "C").ToListAsync())
             .Where(r => validCodes.Contains(r.DealerCode)).ToList();
         var rootIds = soRoots.Select(r => r.Id).ToHashSet();
-        var rootDtls = (await db.Dms40SoRootDetails.Where(d => d.OrgId == orgId && (d.Approved1Quantity > 0 || d.RequestedQuantity > 0)).ToListAsync())
+        var rootDtls = (await db.Dms40SoRootDetails.Where(d => d.OrgId == orgId && d.RequestedQuantity > 0).ToListAsync())
             .Where(d => rootIds.Contains(d.SoRootId)).ToList();
+
+        var sorCodes = soRoots.Select(r => r.SORCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var genSoToSor = soRoots.Where(r => !string.IsNullOrWhiteSpace(r.GeneratedSoCode))
+            .GroupBy(r => r.GeneratedSoCode!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(grp => grp.Key, grp => grp.First().SORCode, StringComparer.OrdinalIgnoreCase);
+        var linkedSos = await db.SalesOrders
+            .Where(o => o.OrgId == orgId && ((o.SORCode != null && sorCodes.Contains(o.SORCode)) || genSoToSor.Keys.Contains(o.SoCode)))
+            .Select(o => new { o.Id, o.SoCode, o.SORCode })
+            .ToListAsync();
+        var soIdToSor = new Dictionary<long, string>();
+        foreach (var o in linkedSos)
+        {
+            var sor = !string.IsNullOrWhiteSpace(o.SORCode) ? o.SORCode! : (genSoToSor.TryGetValue(o.SoCode, out var mapped) ? mapped : "");
+            if (!string.IsNullOrEmpty(sor)) soIdToSor[o.Id] = sor;
+        }
+        var soApprQtyMap = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        if (soIdToSor.Count > 0)
+        {
+            var linkedIds = soIdToSor.Keys.ToList();
+            var apprLines = await db.SalesOrderLines
+                .Where(l => l.OrgId == orgId && linkedIds.Contains(l.SalesOrderId))
+                .Select(l => new { l.SalesOrderId, l.SpecCode, l.ModelCode, l.ColorCode, l.ApprovedQuantity })
+                .ToListAsync();
+            foreach (var l in apprLines)
+            {
+                if (!soIdToSor.TryGetValue(l.SalesOrderId, out var sor)) continue;
+                var k = $"{sor.ToUpperInvariant()}|{(l.SpecCode ?? "").ToUpperInvariant()}|{(l.ModelCode ?? "").ToUpperInvariant()}|{(l.ColorCode ?? "").ToUpperInvariant()}";
+                soApprQtyMap[k] = soApprQtyMap.GetValueOrDefault(k) + (l.ApprovedQuantity ?? 0);
+            }
+        }
 
         foreach (var r in soRoots)
         {
-            var dtls = rootDtls.Where(x => x.SoRootId == r.Id);
+            var dtls = rootDtls
+                .Where(x => x.SoRootId == r.Id)
+                .GroupBy(x => new { SpecCode = x.SpecCode ?? "", ModelCode = x.ModelCode ?? "", ColorCode = x.ColorCode ?? "" });
             int nScan = 0;
-            foreach (var dtl in dtls)
+            foreach (var grp in dtls)
             {
-                int qtyRemain = (int)Math.Max(0, (dtl.Approved1Quantity > 0 ? dtl.Approved1Quantity : dtl.RequestedQuantity) - dtl.CancelQuantityTotal);
+                var k = $"{r.SORCode.ToUpperInvariant()}|{grp.Key.SpecCode.ToUpperInvariant()}|{grp.Key.ModelCode.ToUpperInvariant()}|{grp.Key.ColorCode.ToUpperInvariant()}";
+                var qtyRequest = grp.Sum(x => x.RequestedQuantity);
+                var qtyAppr = soApprQtyMap.GetValueOrDefault(k);
+                int qtyRemain = (int)Math.Max(0m, qtyRequest - qtyAppr);
+                var unitPrice = grp.First().UnitPriceInit;
                 for (int i = 0; i < qtyRemain; i++)
                 {
                     nScan++;
                     var virtId = $"CARID.{r.SORCode}.{nScan:D5}";
                     result.Add(new WhDealerCarStatusItem(
-                        virtId, virtId, r.DealerCode, dtl.ModelCode ?? "", dtl.SpecCode ?? "", dtl.ColorCode ?? "",
-                        dtl.UnitPriceInit, true, "OrderNotAppr"));
+                        virtId, virtId, r.DealerCode, grp.Key.ModelCode, grp.Key.SpecCode, grp.Key.ColorCode,
+                        unitPrice, true, "OrderNotAppr"));
                 }
             }
         }
@@ -1400,6 +1574,49 @@ public static class WarehouseWave6Endpoints
         "EstimateDeliveryPlan" => "Dự kiến giao xe",
         _ => code
     };
+
+    private static async Task EnsureWoWorkOrderSchemaAsync(AppDbContext db)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "WO_WorkOrder" (
+                "OrgId" TEXT NOT NULL,
+                "WorkOrderNo" TEXT NOT NULL,
+                "ScheduleEndDate" TEXT NULL,
+                "CreatedDate" TEXT NULL,
+                "CreatedBy" TEXT NULL,
+                "LogLUDateTime" TEXT NULL,
+                "LogLUBy" TEXT NULL,
+                PRIMARY KEY ("OrgId", "WorkOrderNo")
+            );
+            """);
+    }
+
+    private static async Task<HashSet<string>> ReadDoneWorkOrderNosAsync(AppDbContext db, Guid orgId, DateTime asOf)
+    {
+        var list = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await db.Database.OpenConnectionAsync();
+        await using var cmd = db.Database.GetDbConnection().CreateCommand();
+        cmd.CommandText = """SELECT "WorkOrderNo", "ScheduleEndDate" FROM "WO_WorkOrder" WHERE "OrgId" = @orgId""";
+        var p = cmd.CreateParameter();
+        p.ParameterName = "@orgId";
+        p.Value = orgId.ToString();
+        cmd.Parameters.Add(p);
+
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            var wo = Convert.ToString(r["WorkOrderNo"]);
+            var rawEnd = r["ScheduleEndDate"] is DBNull ? null : Convert.ToString(r["ScheduleEndDate"]);
+            if (!string.IsNullOrWhiteSpace(wo) && !string.IsNullOrWhiteSpace(rawEnd)
+                && DateTime.TryParse(rawEnd, CultureInfo.InvariantCulture, DateTimeStyles.None, out var endDt)
+                && endDt.Date <= asOf)
+            {
+                list.Add(wo);
+            }
+        }
+        return list;
+    }
 
     private static async Task EnsureSalesBalanceOrderSchemaAsync(AppDbContext db, Guid orgId)
     {
@@ -1638,14 +1855,25 @@ public static class WarehouseWave6Endpoints
                 balAfterExpOrd, balExcepted, balHtcNext, salesMonthAgo);
         }).ToList();
 
+        var sboSum12 = pre.Sum(p => p.r.Sum_Sales12M);
+        var sboSalesAgo = pre.Sum(p => p.salesMonthAgo);
         var modelTotals = pre.GroupBy(x => x.r.ModelCode, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(grp => grp.Key, grp => new
+            .ToDictionary(grp => grp.Key, grp =>
             {
-                QtyBalanceHTC_HTMV_DL = grp.Sum(x => x.qtyHtcHtmvDl),
-                Sum_Sales12M = grp.Sum(x => x.r.Sum_Sales12M),
-                SalesMonthAgo = grp.Sum(x => x.salesMonthAgo),
-                TotalPG = grp.Sum(x => x.totalPg),
-                DistributionTarget = 5300d / Math.Max(1, pre.Select(p => p.r.ModelCode).Distinct().Count())
+                var mSum12 = grp.Sum(x => x.r.Sum_Sales12M);
+                var mSalesAgo = grp.Sum(x => x.salesMonthAgo);
+                // DistributionTarget cấp Model = SalesRate_Model * 5300 (CommonSQLQuery.cs:1687,1830)
+                var mSalesRate = (sboSum12 != 0 && sboSalesAgo != 0)
+                    ? Math.Round((mSum12 / sboSum12) * 0.4 + (mSalesAgo / sboSalesAgo) * 0.6, 4)
+                    : 0d;
+                return new
+                {
+                    QtyBalanceHTC_HTMV_DL = grp.Sum(x => x.qtyHtcHtmvDl),
+                    Sum_Sales12M = mSum12,
+                    SalesMonthAgo = mSalesAgo,
+                    TotalPG = grp.Sum(x => x.totalPg),
+                    DistributionTarget = mSalesRate * 5300d
+                };
             }, StringComparer.OrdinalIgnoreCase);
 
         return pre.Select(x =>
@@ -1730,6 +1958,10 @@ public static class WarehouseWave6Endpoints
                 var salesAgo = grp.Sum(x => x.SalesMonthAgo);
                 var sr11 = sboSum12 == 0 ? sum12Raw : Math.Round(sum12Raw / sboSum12, 4);
                 var sr1 = sboSalesAgo == 0 ? salesAgo : Math.Round(salesAgo / sboSalesAgo, 4);
+                var srModel = (sboSum12 != 0 && sboSalesAgo != 0)
+                    ? Math.Round((sum12Raw / sboSum12) * 0.4 + (salesAgo / sboSalesAgo) * 0.6, 4)
+                    : 0d;
+                var distTargetModel = Math.Round(srModel * 5300d, 2);
                 models.TryGetValue(grp.Key, out var mName);
 
                 return (object)new
@@ -1740,6 +1972,8 @@ public static class WarehouseWave6Endpoints
                     salesRate_11M = sr11,
                     salesMonthAgo = salesAgo,
                     salesRate_1M = sr1,
+                    salesRate = srModel,
+                    distributionTarget = distTargetModel,
                     total_VinForYearAgo = grp.Sum(x => x.Total_VinForYearAgo),
                     total_VinForYearNow = grp.Sum(x => x.Total_VinForYearNow),
                     qtyBlance_HTC = qtyHtc,
