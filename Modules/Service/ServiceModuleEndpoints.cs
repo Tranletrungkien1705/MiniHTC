@@ -1593,6 +1593,10 @@ public static class ServiceModuleEndpoints
         //         Services, ServiceSearch, ServiceTypeSearch/Modify, OrderPart_SearchPart,
         //         SupplierPaymentMng, SupplierPayment_Part_Search)
         app.MapModuleServiceWave3();
+
+        // Wave 4: 10 màn FrmSer* (OrderComplainMng, CampaignMarketingMng/Detail/DealerMng/DealerDetail,
+        //         InventoryAccStockIn/Out01, FilePathVideoSearch, ModelAudImageSearch, ServiceReportListReport)
+        app.MapModuleServiceWave4();
     }
 
     // =========================================================================

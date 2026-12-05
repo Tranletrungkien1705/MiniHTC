@@ -47,6 +47,24 @@ public static class ServiceModuleSeeder
                 "ALTER TABLE public.\"ServiceWarrantyClaims\" ADD COLUMN IF NOT EXISTS \"HMCApiStatus\" text NOT NULL DEFAULT 'P'",
                 "ALTER TABLE public.\"ServiceWarrantyClaims\" ADD COLUMN IF NOT EXISTS \"ClmRcptNo\" text NULL",
                 "ALTER TABLE public.\"Dealers\" ADD COLUMN IF NOT EXISTS \"WarrantyStaffInCharge\" text NULL",
+                // Wave 4: đảm bảo cột idempotent cho CampaignMarketing / SerFilePathVideo / SerModelAudImage trên PostgreSQL DB cũ
+                "ALTER TABLE public.\"CampaignMarketings\" ADD COLUMN IF NOT EXISTS \"ConditionFullVIN\" text NULL",
+                "ALTER TABLE public.\"CampaignMarketings\" ADD COLUMN IF NOT EXISTS \"Remark\" text NULL",
+                "ALTER TABLE public.\"CampaignMarketings\" ADD COLUMN IF NOT EXISTS \"CamMarketingStatus\" text NOT NULL DEFAULT 'P'",
+                "ALTER TABLE public.\"CampaignMarketings\" ADD COLUMN IF NOT EXISTS \"ApprDTime\" timestamp NULL",
+                "ALTER TABLE public.\"CampaignMarketings\" ADD COLUMN IF NOT EXISTS \"ApprBy\" text NULL",
+                "ALTER TABLE public.\"CampaignMarketings\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL",
+                "ALTER TABLE public.\"CampaignMarketings\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
+                "ALTER TABLE public.\"CampaignMarketingParts\" ADD COLUMN IF NOT EXISTS \"CamMarketingPartStatus\" text NULL",
+                "ALTER TABLE public.\"CampaignMarketingVins\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL",
+                "ALTER TABLE public.\"CampaignMarketingVins\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
+                "ALTER TABLE public.\"SerFilePathVideos\" ADD COLUMN IF NOT EXISTS \"Remark\" text NULL",
+                "ALTER TABLE public.\"SerFilePathVideos\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL",
+                "ALTER TABLE public.\"SerFilePathVideos\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
+                "ALTER TABLE public.\"SerModelAudImages\" ADD COLUMN IF NOT EXISTS \"Remark\" text NULL",
+                "ALTER TABLE public.\"SerModelAudImages\" ADD COLUMN IF NOT EXISTS \"FlagActive\" text NOT NULL DEFAULT '1'",
+                "ALTER TABLE public.\"SerModelAudImages\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL",
+                "ALTER TABLE public.\"SerModelAudImages\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
             }
             : new[]
             {
@@ -80,6 +98,24 @@ public static class ServiceModuleSeeder
                 "ALTER TABLE \"ServiceWarrantyClaims\" ADD COLUMN \"HMCApiStatus\" TEXT NOT NULL DEFAULT 'P'",
                 "ALTER TABLE \"ServiceWarrantyClaims\" ADD COLUMN \"ClmRcptNo\" TEXT NULL",
                 "ALTER TABLE \"Dealers\" ADD COLUMN \"WarrantyStaffInCharge\" TEXT NULL",
+                // Wave 4: SQLite idempotent ALTER TABLE cho CampaignMarketing / SerFilePathVideo / SerModelAudImage
+                "ALTER TABLE \"CampaignMarketings\" ADD COLUMN \"ConditionFullVIN\" TEXT NULL",
+                "ALTER TABLE \"CampaignMarketings\" ADD COLUMN \"Remark\" TEXT NULL",
+                "ALTER TABLE \"CampaignMarketings\" ADD COLUMN \"CamMarketingStatus\" TEXT NOT NULL DEFAULT 'P'",
+                "ALTER TABLE \"CampaignMarketings\" ADD COLUMN \"ApprDTime\" TEXT NULL",
+                "ALTER TABLE \"CampaignMarketings\" ADD COLUMN \"ApprBy\" TEXT NULL",
+                "ALTER TABLE \"CampaignMarketings\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
+                "ALTER TABLE \"CampaignMarketings\" ADD COLUMN \"LogLUBy\" TEXT NULL",
+                "ALTER TABLE \"CampaignMarketingParts\" ADD COLUMN \"CamMarketingPartStatus\" TEXT NULL",
+                "ALTER TABLE \"CampaignMarketingVins\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
+                "ALTER TABLE \"CampaignMarketingVins\" ADD COLUMN \"LogLUBy\" TEXT NULL",
+                "ALTER TABLE \"SerFilePathVideos\" ADD COLUMN \"Remark\" TEXT NULL",
+                "ALTER TABLE \"SerFilePathVideos\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
+                "ALTER TABLE \"SerFilePathVideos\" ADD COLUMN \"LogLUBy\" TEXT NULL",
+                "ALTER TABLE \"SerModelAudImages\" ADD COLUMN \"Remark\" TEXT NULL",
+                "ALTER TABLE \"SerModelAudImages\" ADD COLUMN \"FlagActive\" TEXT NOT NULL DEFAULT '1'",
+                "ALTER TABLE \"SerModelAudImages\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
+                "ALTER TABLE \"SerModelAudImages\" ADD COLUMN \"LogLUBy\" TEXT NULL",
             };
 
         foreach (var sql in stmts)
@@ -133,6 +169,43 @@ public static class ServiceModuleSeeder
                         new Models.MstStaff { OrgId = orgId, StaffCode = "SCC", StaffName = "KTV Sửa chữa chung", FlagActive = "1", CreatedBy = "SEED" },
                         new Models.MstStaff { OrgId = orgId, StaffCode = "KTVD", StaffName = "KTV Đồng", FlagActive = "1", CreatedBy = "SEED" },
                         new Models.MstStaff { OrgId = orgId, StaffCode = "KTVS", StaffName = "KTV Sơn", FlagActive = "1", CreatedBy = "SEED" }
+                    );
+                }
+
+                // Wave 4: bổ sung danh mục nền idempotent cho đầu mục ảnh TN-GX, model chuẩn, video tư vấn nếu trống
+                if (!await db.ReceptionFAudTypeMsts.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.ReceptionFAudTypeMsts.AddRange(
+                        new Models.ReceptionFAudTypeMst { OrgId = orgId, ReceptionFAudType = "BODYPAINT", ReceptionFAudTypeName = "Thân vỏ & Sơn (Body/Paint)", FlagActive = "1", CreatedBy = "SEED" },
+                        new Models.ReceptionFAudTypeMst { OrgId = orgId, ReceptionFAudType = "KHOANGLAI", ReceptionFAudTypeName = "Khoang lái & Táp lô", FlagActive = "1", CreatedBy = "SEED" },
+                        new Models.ReceptionFAudTypeMst { OrgId = orgId, ReceptionFAudType = "KHOANGDONGCO", ReceptionFAudTypeName = "Khoang động cơ", FlagActive = "1", CreatedBy = "SEED" },
+                        new Models.ReceptionFAudTypeMst { OrgId = orgId, ReceptionFAudType = "LOPXE", ReceptionFAudTypeName = "Lốp & Mâm xe", FlagActive = "1", CreatedBy = "SEED" }
+                    );
+                }
+
+                if (!await db.CarModelStds.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.CarModelStds.AddRange(
+                        new Models.CarModelStd { OrgId = orgId, ModelCode = "ACCENT", ModelName = "Hyundai Accent", FlagActive = "1", FlagBusinessPlan = "1", CreatedBy = "SEED" },
+                        new Models.CarModelStd { OrgId = orgId, ModelCode = "TUCSON", ModelName = "Hyundai Tucson", FlagActive = "1", FlagBusinessPlan = "1", CreatedBy = "SEED" },
+                        new Models.CarModelStd { OrgId = orgId, ModelCode = "SANTAFE", ModelName = "Hyundai Santa Fe", FlagActive = "1", FlagBusinessPlan = "1", CreatedBy = "SEED" },
+                        new Models.CarModelStd { OrgId = orgId, ModelCode = "CRETA", ModelName = "Hyundai Creta", FlagActive = "1", FlagBusinessPlan = "1", CreatedBy = "SEED" }
+                    );
+                }
+
+                if (!await db.SerFilePathVideos.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.SerFilePathVideos.AddRange(
+                        new Models.SerFilePathVideo { OrgId = orgId, FilePathVideoCode = "VID-BD10K", FilePathVideoName = "Quy trình bảo dưỡng cấp 10.000km", FilePathVideo = "https://cdn.hyundai.vn/videos/bd-10k.mp4", FilePathAvatar = "https://cdn.hyundai.vn/img/bd-10k.jpg", IdxView = 1, FlagActive = "1", Remark = "Video tư vấn chuẩn HTC", LogLUBy = "SEED", LogLUDateTime = DateTime.Now },
+                        new Models.SerFilePathVideo { OrgId = orgId, FilePathVideoCode = "VID-PHANH", FilePathVideoName = "Kiểm tra & bảo dưỡng hệ thống phanh", FilePathVideo = "https://cdn.hyundai.vn/videos/phanh.mp4", FilePathAvatar = "https://cdn.hyundai.vn/img/phanh.jpg", IdxView = 2, FlagActive = "1", Remark = "Tư vấn thay má phanh", LogLUBy = "SEED", LogLUDateTime = DateTime.Now }
+                    );
+                }
+
+                if (!await db.SerModelAudImages.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.SerModelAudImages.AddRange(
+                        new Models.SerModelAudImage { OrgId = orgId, ModelCode = "ACCENT", ReceptionFAudType = "BODYPAINT", FilePath = "/assets/aud/accent_body.png", FlagActive = "1", Remark = "Sơ đồ thân vỏ Accent", LogLUBy = "SEED", LogLUDateTime = DateTime.Now },
+                        new Models.SerModelAudImage { OrgId = orgId, ModelCode = "TUCSON", ReceptionFAudType = "BODYPAINT", FilePath = "/assets/aud/tucson_body.png", FlagActive = "1", Remark = "Sơ đồ thân vỏ Tucson", LogLUBy = "SEED", LogLUDateTime = DateTime.Now }
                     );
                 }
 

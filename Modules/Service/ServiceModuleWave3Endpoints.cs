@@ -168,12 +168,11 @@ public static class ServiceModuleWave3Endpoints
                 (e.StartWorkDate == null || e.StartWorkDate.Value.Date <= today)
                 && (e.FinishWorkDate == null || e.FinishWorkDate.Value.Date >= today)).ToList();
 
-            // Lọc loại KTV nguồn FrmSer_AssignmentWorkEngineerList.GetStringType(): BDN,SCC,KTVD,KTVS
+            // Lọc cứng loại KTV nguồn FrmSer_AssignmentWorkEngineerList.GetStringType(): IN ('BDN','SCC','KTVD','KTVS')
             if (onlyServiceTypes != false)
             {
-                var filteredByType = allActive.Where(e =>
-                    string.IsNullOrWhiteSpace(e.IsEngineer) || AllowedEngineerStaffTypes.Contains(e.IsEngineer.Trim())).ToList();
-                if (filteredByType.Count > 0) allActive = filteredByType;
+                allActive = allActive.Where(e =>
+                    !string.IsNullOrWhiteSpace(e.IsEngineer) && AllowedEngineerStaffTypes.Contains(e.IsEngineer.Trim())).ToList();
             }
 
             // LIKE cho EngineerNo, EngineerName
@@ -290,84 +289,94 @@ public static class ServiceModuleWave3Endpoints
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            var aw = await db.SerAssignmentWorks.FirstOrDefaultAsync(w =>
-                w.OrgId == t.OrgId && (w.RONo == ro.RONo || w.ROID == ro.Id.ToString()));
-            if (aw is null)
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
             {
-                aw = new SerAssignmentWork
+                var aw = await db.SerAssignmentWorks.FirstOrDefaultAsync(w =>
+                    w.OrgId == t.OrgId && (w.RONo == ro.RONo || w.ROID == ro.Id.ToString()));
+                if (aw is null)
                 {
-                    OrgId = t.OrgId,
-                    ROID = ro.Id.ToString(),
-                    RONo = ro.RONo,
-                    CreateDTime = now,
-                    CreateBy = who,
-                    LogLUDateTime = now,
-                    LogLUBy = who,
-                    UpdatedAt = now
-                };
-                db.SerAssignmentWorks.Add(aw);
-                await db.SaveChangesAsync();
-            }
-
-            // Xoá danh sách cũ của loại công việc này rồi ghi lại 1:1 nguồn Ser_AssignmentWorkEngineer
-            var oldRows = await db.SerAssignmentWorkEngineers
-                .Where(x => x.OrgId == t.OrgId && x.AssignmentWorkId == aw.Id && x.WorkType.ToUpper() == workType)
-                .ToListAsync();
-            if (oldRows.Count > 0) db.SerAssignmentWorkEngineers.RemoveRange(oldRows);
-
-            foreach (var eno in engNos)
-            {
-                db.SerAssignmentWorkEngineers.Add(new SerAssignmentWorkEngineer
-                {
-                    OrgId = t.OrgId,
-                    AssignmentWorkId = aw.Id,
-                    EngineerNo = eno,
-                    WorkType = workType,
-                    UpdatedAt = now,
-                    UpdatedBy = who
-                });
-            }
-
-            // Side-effect 1:1 nguồn: đồng bộ RoServiceItemEngineer cho các hạng mục RO cùng loại công việc
-            var roSvcItems = await db.RoServiceItems
-                .Where(s => s.OrgId == t.OrgId && s.RoId == ro.Id && (s.ROType == null || s.ROType.ToUpper() == workType || workType == "SCC"))
-                .ToListAsync();
-            var roSvcIds = roSvcItems.Select(s => s.Id).ToList();
-            if (roSvcIds.Count > 0)
-            {
-                var oldSvcEng = await db.RoServiceItemEngineers
-                    .Where(x => x.OrgId == t.OrgId && roSvcIds.Contains(x.RoServiceItemId))
-                    .ToListAsync();
-                if (oldSvcEng.Count > 0) db.RoServiceItemEngineers.RemoveRange(oldSvcEng);
-
-                foreach (var item in roSvcItems)
-                {
-                    foreach (var eno in engNos)
+                    aw = new SerAssignmentWork
                     {
-                        db.RoServiceItemEngineers.Add(new RoServiceItemEngineer
+                        OrgId = t.OrgId,
+                        ROID = ro.Id.ToString(),
+                        RONo = ro.RONo,
+                        CreateDTime = now,
+                        CreateBy = who,
+                        LogLUDateTime = now,
+                        LogLUBy = who,
+                        UpdatedAt = now
+                    };
+                    db.SerAssignmentWorks.Add(aw);
+                    await db.SaveChangesAsync();
+                }
+
+                // Xoá danh sách cũ của loại công việc này rồi ghi lại 1:1 nguồn Ser_AssignmentWorkEngineer
+                var oldRows = await db.SerAssignmentWorkEngineers
+                    .Where(x => x.OrgId == t.OrgId && x.AssignmentWorkId == aw.Id && x.WorkType.ToUpper() == workType)
+                    .ToListAsync();
+                if (oldRows.Count > 0) db.SerAssignmentWorkEngineers.RemoveRange(oldRows);
+
+                foreach (var eno in engNos)
+                {
+                    db.SerAssignmentWorkEngineers.Add(new SerAssignmentWorkEngineer
+                    {
+                        OrgId = t.OrgId,
+                        AssignmentWorkId = aw.Id,
+                        EngineerNo = eno,
+                        WorkType = workType,
+                        UpdatedAt = now,
+                        UpdatedBy = who
+                    });
+                }
+
+                // Side-effect 1:1 nguồn: đồng bộ RoServiceItemEngineer cho các hạng mục RO cùng loại công việc
+                var roSvcItems = await db.RoServiceItems
+                    .Where(s => s.OrgId == t.OrgId && s.RoId == ro.Id && (s.ROType == null || s.ROType.ToUpper() == workType))
+                    .ToListAsync();
+                var roSvcIds = roSvcItems.Select(s => s.Id).ToList();
+                if (roSvcIds.Count > 0)
+                {
+                    var oldSvcEng = await db.RoServiceItemEngineers
+                        .Where(x => x.OrgId == t.OrgId && roSvcIds.Contains(x.RoServiceItemId))
+                        .ToListAsync();
+                    if (oldSvcEng.Count > 0) db.RoServiceItemEngineers.RemoveRange(oldSvcEng);
+
+                    foreach (var item in roSvcItems)
+                    {
+                        foreach (var eno in engNos)
                         {
-                            OrgId = t.OrgId,
-                            RoServiceItemId = item.Id,
-                            SerCode = item.SerCode,
-                            EngineerNo = eno
-                        });
+                            db.RoServiceItemEngineers.Add(new RoServiceItemEngineer
+                            {
+                                OrgId = t.OrgId,
+                                RoServiceItemId = item.Id,
+                                SerCode = item.SerCode,
+                                EngineerNo = eno
+                            });
+                        }
                     }
                 }
-            }
 
-            if (engNos.Count > 0)
+                if (engNos.Count > 0)
+                {
+                    var engNames = await db.ServiceEngineers
+                        .Where(e => e.OrgId == t.OrgId && engNos.Contains(e.EngineerNo))
+                        .Select(e => e.EngineerName)
+                        .ToListAsync();
+                    ro.Engineer = engNames.Count > 0 ? string.Join(", ", engNames) : string.Join(", ", engNos);
+                }
+                aw.LogLUDateTime = now;
+                aw.LogLUBy = who;
+                aw.UpdatedAt = now;
+
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            catch
             {
-                var engNames = await db.ServiceEngineers
-                    .Where(e => e.OrgId == t.OrgId && engNos.Contains(e.EngineerNo))
-                    .Select(e => e.EngineerName)
-                    .ToListAsync();
-                ro.Engineer = engNames.Count > 0 ? string.Join(", ", engNames) : string.Join(", ", engNos);
+                await tx.RollbackAsync();
+                throw;
             }
-            aw.LogLUDateTime = now;
-            aw.LogLUBy = who;
-            aw.UpdatedAt = now;
-
-            await db.SaveChangesAsync();
 
             return Results.Ok(new
             {
@@ -422,7 +431,6 @@ public static class ServiceModuleWave3Endpoints
             }
 
             var ros = await q.OrderByDescending(r => r.CheckInDate ?? r.CreatedAt)
-                .Take(500)
                 .ToListAsync();
 
             // Join Car, Model, TradeMark để lấy PlateNo, FrameNo, ModelName, TradeMarkName, ColorCode
@@ -430,7 +438,7 @@ public static class ServiceModuleWave3Endpoints
             var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).ToListAsync();
             var trademarks = await db.ServiceTradeMarks.Where(tm => tm.OrgId == t.OrgId).ToListAsync();
 
-            var result = new List<object>(ros.Count);
+            var result = new List<object>();
             var hasDateFilter = TryParseDate(checkInDate, out var dtCheckIn);
 
             foreach (var r in ros)
@@ -443,7 +451,7 @@ public static class ServiceModuleWave3Endpoints
                 var effectivePlate = FirstNonEmpty(r.LicensePlate, car?.PlateNo);
                 var effectiveVin = FirstNonEmpty(r.Vin, car?.FrameNo);
 
-                // LIKE cho FrameNo & PlateNo (1:1 BizCarSv.Service01.cs:714-715)
+                // Lọc frameNo / plateNo / checkInDate TRƯỚC Take(500) (1:1 BizCarSv.Service01.cs:714-715)
                 if (!string.IsNullOrWhiteSpace(frameNo) && !effectiveVin.Contains(frameNo.Trim(), StringComparison.OrdinalIgnoreCase))
                     continue;
                 if (!string.IsNullOrWhiteSpace(plateNo) && !effectivePlate.Contains(plateNo.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -452,6 +460,8 @@ public static class ServiceModuleWave3Endpoints
                 var effCheckIn = r.CheckInDate ?? r.CreatedAt;
                 if (hasDateFilter && effCheckIn.Date != dtCheckIn.Date)
                     continue;
+
+                if (result.Count >= 500) break;
 
                 var mdlCode = FirstNonEmpty(r.ModelID, car?.ModelCode);
                 var mdl = models.FirstOrDefault(m => string.Equals(m.ModelID, mdlCode, StringComparison.OrdinalIgnoreCase)
@@ -508,6 +518,60 @@ public static class ServiceModuleWave3Endpoints
                 {
                     errorCode = "ErrCarSv.Ser_RO_CheckDB_StatusNotMatch",
                     message = $"Mã trạng thái '{target}' không thuộc TConst.Ser_RO_Stage."
+                });
+            }
+
+            // State machine 1:1 SerROStatusUpdate (BizCarSv.Service01.cs:9505-9736)
+            var current = (ro.Status ?? "").Trim().ToUpperInvariant();
+            if (target == "INGA" && current is not ("CRE" or "PRT" or "HRO"))
+            {
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.Ser_RO_UpdateStatus_InvalidStatusInGarage",
+                    message = $"Chỉ chuyển sang Đang sửa (INGA) từ CRE/PRT/HRO (hiện tại: '{current}')."
+                });
+            }
+            if (target == "RPRD")
+            {
+                if (current != "INGA")
+                {
+                    return Results.BadRequest(new
+                    {
+                        errorCode = "ErrCarSv.Ser_RO_UpdateStatus_InvalidStatusRepaired",
+                        message = $"Chỉ chuyển sang Sửa xong (RPRD) từ Đang sửa (INGA), hiện tại: '{current}'."
+                    });
+                }
+                if (string.Equals(ro.FlagPause, "0", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Results.BadRequest(new
+                    {
+                        errorCode = "ErrCarSv.Ser_RO_UpdateStatus_InvalidFlagPause",
+                        message = "Không thể chuyển sang Sửa xong (RPRD) khi FlagPause = '0'!"
+                    });
+                }
+            }
+            if (target == "CEND" && current != "RPRD")
+            {
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.Ser_RO_UpdateStatus_InvalidStatusCheckEnd",
+                    message = $"Chỉ chuyển sang Kiểm tra cuối cùng (CEND) từ Sửa xong (RPRD), hiện tại: '{current}'."
+                });
+            }
+            if (target == "PAID" && current != "CEND")
+            {
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.Ser_RO_UpdateStatus_InvalidStatusPaid",
+                    message = $"Chỉ chuyển sang Thanh toán xong (PAID) từ Kiểm tra cuối cùng (CEND), hiện tại: '{current}'."
+                });
+            }
+            if (target == "FNS" && current != "PAID")
+            {
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.Ser_RO_UpdateStatus_InvalidStatusFinished",
+                    message = $"Chỉ chuyển sang Đã giao xe (FNS) từ Thanh toán xong (PAID), hiện tại: '{current}'."
                 });
             }
 
@@ -585,6 +649,11 @@ public static class ServiceModuleWave3Endpoints
                 .OrderByDescending(r => r.FinishedDate ?? r.CreatedAt)
                 .ToListAsync();
 
+            var plateTokens = (plateNo ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => x.ToUpperInvariant()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var vinTokens = (frameNo ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => x.ToUpperInvariant()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
             var items = new List<object>();
             foreach (var r in ros)
             {
@@ -596,10 +665,10 @@ public static class ServiceModuleWave3Endpoints
                 var effPlate = FirstNonEmpty(r.LicensePlate, car?.PlateNo);
                 var effVin = FirstNonEmpty(r.Vin, car?.FrameNo);
 
-                // Exact match như SqlUtils.BuildClauseConditionList("and", "car.PlateNo", strPlateNo, "|") khi tìm theo biển số chính xác hoặc VIN
-                if (plateFilter.Length > 0 && !effPlate.Contains(plateFilter, StringComparison.OrdinalIgnoreCase))
+                // Exact `==` / IN theo danh sách '|' 1:1 SqlUtils.BuildClauseConditionList (BizCarSv.Service01.cs:513)
+                if (plateTokens.Count > 0 && !plateTokens.Contains(effPlate))
                     continue;
-                if (vinFilter.Length > 0 && !effVin.Contains(vinFilter, StringComparison.OrdinalIgnoreCase))
+                if (vinTokens.Count > 0 && !vinTokens.Contains(effVin))
                     continue;
 
                 // Luật CanShowDetail 1:1 BizCarSv.Service01.cs:497: cùng đại lý mới mở báo giá chi tiết (=1), khác đại lý = 0 (chỉ xem phụ tùng)
@@ -906,103 +975,116 @@ public static class ServiceModuleWave3Endpoints
                 ? dto.DealerCode.Trim().ToUpperInvariant()
                 : (entity?.DealerCode is { Length: > 0 } existingDc ? existingDc.ToUpperInvariant() : "HTC");
 
-            if (entity is not null)
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
             {
-                // CheckExistServiceCodeModify (BizCarSv.Service.cs:30)
-                var dupModify = await db.ServiceItemMsts.AnyAsync(s =>
-                    s.OrgId == t.OrgId && s.Id != entity.Id && s.FlagActive == "1"
-                    && s.SerCode.ToUpper() == serCode.ToUpper()
-                    && (s.DealerCode ?? "").ToUpper() == dealerCode);
-                if (dupModify)
+                if (entity is not null)
                 {
-                    return Results.BadRequest(new
+                    // CheckExistServiceCodeModify (BizCarSv.Service.cs:30)
+                    var dupModify = await db.ServiceItemMsts.AnyAsync(s =>
+                        s.OrgId == t.OrgId && s.Id != entity.Id && s.FlagActive == "1"
+                        && s.SerCode.ToUpper() == serCode.ToUpper()
+                        && (s.DealerCode ?? "").ToUpper() == dealerCode);
+                    if (dupModify)
                     {
-                        errorCode = "ErrCarSv.Ser_ServiceCode_Exist",
-                        message = $"Mã dịch vụ '{serCode}' đã tồn tại ở đại lý '{dealerCode}'!"
-                    });
-                }
+                        await tx.RollbackAsync();
+                        return Results.BadRequest(new
+                        {
+                            errorCode = "ErrCarSv.Ser_ServiceCode_Exist",
+                            message = $"Mã dịch vụ '{serCode}' đã tồn tại ở đại lý '{dealerCode}'!"
+                        });
+                    }
 
-                // Anti-wipe: chỉ cập nhật các trường khác null
-                entity.DealerCode = dealerCode;
-                if (dto.SerCode is not null) entity.SerCode = serCode;
-                if (dto.SerName is not null) entity.SerName = serName;
-                if (dto.SerTypeID is not null) entity.SerTypeID = string.IsNullOrWhiteSpace(dto.SerTypeID) ? null : dto.SerTypeID.Trim();
-                if (dto.StdManHour.HasValue) entity.StdManHour = dto.StdManHour.Value;
-                if (dto.Cost.HasValue) entity.Cost = dto.Cost.Value;
-                if (dto.Price.HasValue) entity.Price = dto.Price.Value;
-                if (dto.VAT.HasValue) entity.Vat = dto.VAT.Value;
-                if (dto.Model is not null) entity.Model = dto.Model.Trim();
-                if (dto.Note is not null) entity.Note = dto.Note.Trim();
-                if (!string.IsNullOrWhiteSpace(dto.IsActive)) entity.FlagActive = ServiceModuleConst.StandardizeFlag(dto.IsActive);
-                entity.LogLUDateTime = now;
-                entity.LogLUBy = who;
-            }
-            else
-            {
-                // CheckExistSerCode (BizCarSv.Service.cs:92)
-                var dupCreate = await db.ServiceItemMsts.AnyAsync(s =>
-                    s.OrgId == t.OrgId
-                    && s.SerCode.ToUpper() == serCode.ToUpper()
-                    && (s.DealerCode ?? "").ToUpper() == dealerCode);
-                if (dupCreate)
+                    // Anti-wipe: chỉ cập nhật các trường khác null
+                    entity.DealerCode = dealerCode;
+                    if (dto.SerCode is not null) entity.SerCode = serCode;
+                    if (dto.SerName is not null) entity.SerName = serName;
+                    if (dto.SerTypeID is not null) entity.SerTypeID = string.IsNullOrWhiteSpace(dto.SerTypeID) ? null : dto.SerTypeID.Trim();
+                    if (dto.StdManHour.HasValue) entity.StdManHour = dto.StdManHour.Value;
+                    if (dto.Cost.HasValue) entity.Cost = dto.Cost.Value;
+                    if (dto.Price.HasValue) entity.Price = dto.Price.Value;
+                    if (dto.VAT.HasValue) entity.Vat = dto.VAT.Value;
+                    if (dto.Model is not null) entity.Model = dto.Model.Trim();
+                    if (dto.Note is not null) entity.Note = dto.Note.Trim();
+                    if (!string.IsNullOrWhiteSpace(dto.IsActive)) entity.FlagActive = ServiceModuleConst.StandardizeFlag(dto.IsActive);
+                    entity.LogLUDateTime = now;
+                    entity.LogLUBy = who;
+                }
+                else
                 {
-                    return Results.BadRequest(new
+                    // CheckExistSerCode (BizCarSv.Service.cs:92)
+                    var dupCreate = await db.ServiceItemMsts.AnyAsync(s =>
+                        s.OrgId == t.OrgId
+                        && s.SerCode.ToUpper() == serCode.ToUpper()
+                        && (s.DealerCode ?? "").ToUpper() == dealerCode);
+                    if (dupCreate)
                     {
-                        errorCode = "ErrCarSv.Ser_ServiceCode_Exist",
-                        message = $"Mã dịch vụ '{serCode}' đã tồn tại ở đại lý '{dealerCode}'!"
-                    });
-                }
+                        await tx.RollbackAsync();
+                        return Results.BadRequest(new
+                        {
+                            errorCode = "ErrCarSv.Ser_ServiceCode_Exist",
+                            message = $"Mã dịch vụ '{serCode}' đã tồn tại ở đại lý '{dealerCode}'!"
+                        });
+                    }
 
-                // Luật 1:1 BizCarSv.Service.cs:1438-1449: nếu SerCode trùng Ser_MST_ROWarrantyWork đang active thì ghi đè thông số bảo hành & FlagWarranty='1'
-                var warrWork = await db.ROWarrantyWorks.FirstOrDefaultAsync(w =>
-                    w.OrgId == t.OrgId && w.FlagActive == "1" && w.ROWWorkCode.ToUpper() == serCode.ToUpper());
+                    // Luật 1:1 BizCarSv.Service.cs:1438-1449: nếu SerCode trùng Ser_MST_ROWarrantyWork đang active thì ghi đè thông số bảo hành & FlagWarranty='1'
+                    var warrWork = await db.ROWarrantyWorks.FirstOrDefaultAsync(w =>
+                        w.OrgId == t.OrgId && w.FlagActive == "1" && w.ROWWorkCode.ToUpper() == serCode.ToUpper());
 
-                entity = new ServiceItemMst
-                {
-                    OrgId = t.OrgId,
-                    DealerCode = dealerCode,
-                    SerCode = serCode,
-                    SerName = warrWork is not null ? (warrWork.ROWWorkName ?? serName) : serName,
-                    SerTypeID = warrWork is not null ? "1" : (string.IsNullOrWhiteSpace(dto.SerTypeID) ? null : dto.SerTypeID.Trim()),
-                    StdManHour = warrWork?.RateHour ?? dto.StdManHour!.Value,
-                    Cost = warrWork?.RatePrice ?? dto.Cost ?? 0m,
-                    Price = warrWork?.Price ?? dto.Price!.Value,
-                    Vat = warrWork?.VAT ?? dto.VAT!.Value,
-                    Model = warrWork is not null ? (warrWork.Model ?? "") : (dto.Model ?? "").Trim(),
-                    Note = warrWork is not null ? (warrWork.Remark ?? "") : (dto.Note ?? "").Trim(),
-                    FlagActive = "1",
-                    FlagWarranty = warrWork is not null ? "1" : "0",
-                    CreatedDate = now,
-                    CreatedBy = who,
-                    LogLUDateTime = now,
-                    LogLUBy = who,
-                    CreatedAt = now
-                };
-                db.ServiceItemMsts.Add(entity);
-            }
-
-            await db.SaveChangesAsync();
-
-            // Cập nhật hệ số theo loại khách hàng (Ser_Mst_CusServiceFactor_Update) nếu có gửi Factors
-            if (dto.Factors is not null && dto.Factors.Count > 0)
-            {
-                var oldFactors = await db.CusServiceFactors
-                    .Where(f => f.OrgId == t.OrgId && f.SerID == entity.Id.ToString() && f.DealerCode == dealerCode)
-                    .ToListAsync();
-                if (oldFactors.Count > 0) db.CusServiceFactors.RemoveRange(oldFactors);
-
-                foreach (var fac in dto.Factors)
-                {
-                    db.CusServiceFactors.Add(new CusServiceFactor
+                    entity = new ServiceItemMst
                     {
                         OrgId = t.OrgId,
-                        SerID = entity.Id.ToString(),
-                        CusTypeID = fac.CusTypeID,
                         DealerCode = dealerCode,
-                        Factor = fac.Factor
-                    });
+                        SerCode = serCode,
+                        SerName = warrWork is not null ? (warrWork.ROWWorkName ?? serName) : serName,
+                        SerTypeID = warrWork is not null ? "1" : (string.IsNullOrWhiteSpace(dto.SerTypeID) ? null : dto.SerTypeID.Trim()),
+                        StdManHour = warrWork?.RateHour ?? dto.StdManHour!.Value,
+                        Cost = warrWork?.RatePrice ?? dto.Cost ?? 0m,
+                        Price = warrWork?.Price ?? dto.Price!.Value,
+                        Vat = warrWork?.VAT ?? dto.VAT!.Value,
+                        Model = warrWork is not null ? (warrWork.Model ?? "") : (dto.Model ?? "").Trim(),
+                        Note = warrWork is not null ? (warrWork.Remark ?? "") : (dto.Note ?? "").Trim(),
+                        FlagActive = "1",
+                        FlagWarranty = warrWork is not null ? "1" : "0",
+                        CreatedDate = now,
+                        CreatedBy = who,
+                        LogLUDateTime = now,
+                        LogLUBy = who,
+                        CreatedAt = now
+                    };
+                    db.ServiceItemMsts.Add(entity);
                 }
+
                 await db.SaveChangesAsync();
+
+                // Cập nhật hệ số theo loại khách hàng (Ser_Mst_CusServiceFactor_Update) nếu có gửi Factors
+                if (dto.Factors is not null && dto.Factors.Count > 0)
+                {
+                    var oldFactors = await db.CusServiceFactors
+                        .Where(f => f.OrgId == t.OrgId && f.SerID == entity.Id.ToString() && f.DealerCode == dealerCode)
+                        .ToListAsync();
+                    if (oldFactors.Count > 0) db.CusServiceFactors.RemoveRange(oldFactors);
+
+                    foreach (var fac in dto.Factors)
+                    {
+                        db.CusServiceFactors.Add(new CusServiceFactor
+                        {
+                            OrgId = t.OrgId,
+                            SerID = entity.Id.ToString(),
+                            CusTypeID = fac.CusTypeID,
+                            DealerCode = dealerCode,
+                            Factor = fac.Factor
+                        });
+                    }
+                    await db.SaveChangesAsync();
+                }
+
+                await tx.CommitAsync();
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
             }
 
             return Results.Ok(new
@@ -1028,8 +1110,8 @@ public static class ServiceModuleWave3Endpoints
             });
         });
 
-        // 4.4. Xoá công việc dịch vụ (1:1 Ser_Mst_Service_Delete, BizCarSv.Service.cs:1613)
-        g.MapDelete("/services/{id:long}", async (AppDbContext db, ITenantContext t, long id) =>
+        // 4.4. Xoá công việc dịch vụ (1:1 Ser_Mst_Service_Delete, BizCarSv.Service.cs:1698-1762)
+        g.MapDelete("/services/{id:long}", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, long id) =>
         {
             var entity = await db.ServiceItemMsts.FirstOrDefaultAsync(s => s.OrgId == t.OrgId && s.Id == id);
             if (entity is null)
@@ -1049,10 +1131,19 @@ public static class ServiceModuleWave3Endpoints
             var usedInPkg = await db.ServicePackageServices.AnyAsync(x => x.OrgId == t.OrgId && x.SerCode == entity.SerCode);
             if (usedInRo || usedInPkg)
             {
-                return Results.BadRequest(new
+                // Khớp BizCarSv.Service.cs:1698-1762: dịch vụ đang có phát sinh => soft-delete FlagActive = "0"
+                entity.FlagActive = "0";
+                entity.LogLUDateTime = DateTime.Now;
+                entity.LogLUBy = GetActor(user);
+                await db.SaveChangesAsync();
+                return Results.Ok(new
                 {
-                    errorCode = "ErrCarSv.Ser_Mst_Service_Delete",
-                    message = $"Dịch vụ '{entity.SerCode}' đang được sử dụng trong lệnh sửa chữa hoặc gói dịch vụ, không thể xóa!"
+                    deleted = true,
+                    softDeleted = true,
+                    flagActive = entity.FlagActive,
+                    serID = id,
+                    serCode = entity.SerCode,
+                    message = $"Dịch vụ '{entity.SerCode}' đã có phát sinh nên được chuyển sang ngừng hoạt động (FlagActive = 0)."
                 });
             }
 
@@ -1061,7 +1152,7 @@ public static class ServiceModuleWave3Endpoints
             db.ServiceItemMsts.Remove(entity);
             await db.SaveChangesAsync();
 
-            return Results.Ok(new { deleted = true, serID = id, serCode = entity.SerCode });
+            return Results.Ok(new { deleted = true, softDeleted = false, serID = id, serCode = entity.SerCode });
         });
 
         // 4.5. Xuất CSV danh sách công việc dịch vụ (1:1 FrmServices.btnExport_Click:781-786)
@@ -1346,10 +1437,19 @@ public static class ServiceModuleWave3Endpoints
                 .Where(sb => sb.OrgId == t.OrgId && (dl.Length == 0 || sb.DealerCode == null || sb.DealerCode == "" || sb.DealerCode.ToUpper() == dl))
                 .ToListAsync();
 
+            // Tra bảng giá hiệu lực thực từ Ser_Inv_PartPrice (1:1 BizCarSv.Service.cs:19152-19189 Ser_Mst_Part_Get02)
+            var nowPriceDt = DateTime.Now;
+            var activePrices = (await db.PartPrices
+                .Where(pp => pp.OrgId == t.OrgId && pp.EffectiveDate <= nowPriceDt && (pp.IsActive == null || pp.IsActive == "1") && pp.Status == "1")
+                .ToListAsync())
+                .GroupBy(pp => pp.PartCode, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(gp => gp.Key, gp => gp.OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.Id).First().Price, StringComparer.OrdinalIgnoreCase);
+
             var items = parts.Select((p, idx) =>
             {
                 tstParts.TryGetValue(p.PartCode, out var tp);
                 exchUnits.TryGetValue(p.PartCode, out var eu);
+                var priceEffect = activePrices.TryGetValue(p.PartCode, out var pe) ? pe : p.Price;
 
                 var sbRows = stockBalances.Where(sb =>
                     (!string.IsNullOrWhiteSpace(p.PartID) && sb.PartID == p.PartID)
@@ -1377,7 +1477,7 @@ public static class ServiceModuleWave3Endpoints
                     minQuantity = p.MinQuantity,
                     cost = p.Cost,
                     price = p.Price,
-                    priceEffect = p.Price,
+                    priceEffect,
                     tstPrice = tp?.TSTPrice ?? p.TSTPrice ?? p.Price,
                     tstPriceBefore = tp?.TSTPriceBefore ?? p.TSTPriceBefore ?? 0m,
                     inStockQuantity = inStock,
@@ -1642,16 +1742,8 @@ public static class ServiceModuleWave3Endpoints
                 {
                     return Results.BadRequest(new
                     {
-                        errorCode = "ErrCarSv.Ser_SupplierPayment_Save_Input_QtyPayNotEnough",
+                        errorCode = "ErrCarSv.Ser_SupplierPayment_Save_Input_InvaildQtyPay",
                         message = $"Số lượng thanh toán của phụ tùng '{l.PartCode}' phải lớn hơn 0!"
-                    });
-                }
-                if (l.InStockQuantity.HasValue && l.QtyPay > l.InStockQuantity.Value)
-                {
-                    return Results.BadRequest(new
-                    {
-                        errorCode = "ErrCarSv.Ser_SupplierPayment_Save_Input_QtyInventoryNotEnough",
-                        message = $"Số lượng trả '{l.PartCode}' ({l.QtyPay}) không được vượt quá tồn vị trí ({l.InStockQuantity.Value})!"
                     });
                 }
             }
@@ -1670,84 +1762,192 @@ public static class ServiceModuleWave3Endpoints
                 });
             }
 
-            if (existing is null)
-            {
-                if (string.IsNullOrWhiteSpace(no))
-                {
-                    var prefix = $"SP-{dealerCode}-{now:yyyyMMdd}-";
-                    var cnt = await db.SupplierPayments.CountAsync(x => x.OrgId == t.OrgId && x.PaymentNo.StartsWith(prefix));
-                    no = $"{prefix}{cnt + 1:0000}";
-                }
-                existing = new SupplierPayment
-                {
-                    OrgId = t.OrgId,
-                    PaymentNo = no,
-                    Status = "P",
-                    CreatedAt = now,
-                    CreateBy = who
-                };
-                db.SupplierPayments.Add(existing);
-            }
-
-            existing.DealerCode = dealerCode;
-            if (!isUpdate || sup is not null || !string.IsNullOrWhiteSpace(dto.SupplierID))
-                existing.SupplierID = sup?.SupplierID ?? dto.SupplierID ?? sup?.Id.ToString() ?? existing.SupplierID ?? "";
-            if (!isUpdate || sup is not null || !string.IsNullOrWhiteSpace(dto.SupplierCode))
-                existing.SupplierCode = sup?.SupplierCode ?? dto.SupplierCode ?? existing.SupplierCode ?? "";
-            if (!isUpdate || dto.OrderPartNo is not null)
-                existing.OrderPartNo = dto.OrderPartNo;
-            if (!isUpdate || dto.TSTRequestNo is not null)
-                existing.TSTRequestNo = dto.TSTRequestNo;
-            if (!isUpdate || dto.PaymentType is not null)
-                existing.PaymentType = string.IsNullOrWhiteSpace(dto.PaymentType) ? "PMT" : dto.PaymentType.Trim().ToUpperInvariant();
-            if (!isUpdate || dto.Address is not null)
-                existing.Address = dto.Address ?? sup?.Address;
-            if (!isUpdate || dto.Description is not null)
-                existing.Description = ServiceModuleConst.StandardizeString(dto.Description);
-            if (!isUpdate || dto.PaymentDate.HasValue)
-                existing.PaymentDate = dto.PaymentDate ?? now.Date;
-            existing.PaymentBy = who;
-            existing.LogLUDTime = now;
-            existing.LogLUBy = who;
-
+            // Kiểm tra đối chiếu DB thật: NCC phiếu nhập + số lượng nhập còn được trả + tồn Ser_Inv_StockBalance
             if (!isUpdate || dto.Lines is not null)
             {
-                var prevLines = await db.SupplierPaymentLines.Where(l => l.OrgId == t.OrgId && l.PaymentNo == existing.PaymentNo).ToListAsync();
-                if (prevLines.Count > 0) db.SupplierPaymentLines.RemoveRange(prevLines);
+                var stockBalances = await db.SerInvStockBalances
+                    .Where(sb => sb.OrgId == t.OrgId && (sb.DealerCode == null || sb.DealerCode == "" || sb.DealerCode.ToUpper() == dealerCode))
+                    .ToListAsync();
+                var partsMaster = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).ToListAsync();
+                var stockInNos = lines.Where(x => !string.IsNullOrWhiteSpace(x.StockInNo))
+                    .Select(x => x.StockInNo!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var stockIns = stockInNos.Count == 0
+                    ? new List<PartStockIn>()
+                    : await db.PartStockIns.Where(si => si.OrgId == t.OrgId && stockInNos.Contains(si.StockInNo)).ToListAsync();
+                var stockInIds = stockIns.Select(si => si.Id).ToList();
+                var stockInLines = stockInIds.Count == 0
+                    ? new List<PartStockInLine>()
+                    : await db.PartStockInLines.Where(sl => sl.OrgId == t.OrgId && stockInIds.Contains(sl.StockInId)).ToListAsync();
+                var otherPayLines = stockInNos.Count == 0
+                    ? new List<SupplierPaymentLine>()
+                    : await db.SupplierPaymentLines.Where(pl => pl.OrgId == t.OrgId && pl.StockInNo != null && stockInNos.Contains(pl.StockInNo) && pl.PaymentNo != no).ToListAsync();
 
-                decimal total = 0m;
-                foreach (var l in lines)
+                var supCode = sup?.SupplierCode ?? dto.SupplierCode ?? existing?.SupplierCode ?? "";
+                var supId = sup?.SupplierID ?? dto.SupplierID ?? existing?.SupplierID ?? "";
+
+                foreach (var grp in lines.GroupBy(x => new { StockInNo = (x.StockInNo ?? "").Trim().ToUpperInvariant(), PartCode = x.PartCode.Trim().ToUpperInvariant() }))
                 {
-                    var lineAmt = Math.Round(l.QtyPay * l.Price * (1m + l.Vat / 100m), 2, MidpointRounding.AwayFromZero);
-                    total += lineAmt;
-                    db.SupplierPaymentLines.Add(new SupplierPaymentLine
+                    if (grp.Key.StockInNo.Length > 0)
                     {
-                        OrgId = t.OrgId,
-                        PaymentNo = existing.PaymentNo,
-                        PartID = l.PartID,
-                        PartCode = l.PartCode.Trim().ToUpperInvariant(),
-                        PartName = l.PartName,
-                        Unit = l.Unit,
-                        StockInID = l.StockInID,
-                        StockInNo = l.StockInNo,
-                        QtyInventory = l.QtyInventory,
-                        InStockQuantity = l.InStockQuantity ?? l.QtyInventory,
-                        LocationID = l.LocationID,
-                        LocationCode = l.LocationCode,
-                        LocationName = l.LocationName,
-                        QtyPay = l.QtyPay,
-                        Price = l.Price,
-                        Vat = l.Vat,
-                        Amount = lineAmt,
-                        SupplierPaymentDtlStatus = "P",
-                        LogLUDTime = now,
-                        LogLUBy = who
-                    });
+                        var si = stockIns.FirstOrDefault(s => string.Equals(s.StockInNo, grp.Key.StockInNo, StringComparison.OrdinalIgnoreCase));
+                        if (si is not null)
+                        {
+                            if (!string.IsNullOrWhiteSpace(si.SupplierID)
+                                && !string.Equals(si.SupplierID, supId, StringComparison.OrdinalIgnoreCase)
+                                && !string.Equals(si.SupplierID, supCode, StringComparison.OrdinalIgnoreCase))
+                            {
+                                return Results.BadRequest(new
+                                {
+                                    errorCode = "ErrCarSv.Ser_SupplierPayment_Save_Input_SupplierNotMatch",
+                                    message = $"Phiếu nhập '{si.StockInNo}' thuộc NCC '{si.SupplierID}', không khớp NCC đang chọn!"
+                                });
+                            }
+
+                            var siLine = stockInLines.FirstOrDefault(sl => sl.StockInId == si.Id && string.Equals(sl.PartCode, grp.Key.PartCode, StringComparison.OrdinalIgnoreCase));
+                            if (siLine is not null)
+                            {
+                                var alreadyPaid = otherPayLines
+                                    .Where(pl => string.Equals(pl.StockInNo, si.StockInNo, StringComparison.OrdinalIgnoreCase)
+                                        && string.Equals(pl.PartCode, grp.Key.PartCode, StringComparison.OrdinalIgnoreCase))
+                                    .Sum(pl => pl.QtyPay);
+                                var sumRequest = grp.Sum(x => x.QtyPay);
+                                if (alreadyPaid + sumRequest > siLine.Quantity)
+                                {
+                                    return Results.BadRequest(new
+                                    {
+                                        errorCode = "ErrCarSv.Ser_SupplierPayment_Save_Input_QtyPayNotEnough",
+                                        message = $"Tổng SL thanh toán ({alreadyPaid + sumRequest}) của '{grp.Key.PartCode}' trên phiếu '{si.StockInNo}' vượt quá SL nhập ({siLine.Quantity})!"
+                                    });
+                                }
+                            }
+                        }
+                    }
                 }
 
-                existing.Amount = Math.Round(total, 2, MidpointRounding.AwayFromZero);
+                foreach (var l in lines)
+                {
+                    var pCode = l.PartCode.Trim().ToUpperInvariant();
+                    var mp = partsMaster.FirstOrDefault(p => string.Equals(p.PartCode, pCode, StringComparison.OrdinalIgnoreCase));
+                    var partId = FirstNonEmpty(l.PartID, mp?.PartID, mp?.Id.ToString(), pCode);
+                    var matchingBalances = stockBalances.Where(sb =>
+                        (string.Equals(sb.PartID, partId, StringComparison.OrdinalIgnoreCase)
+                         || string.Equals(sb.PartID, pCode, StringComparison.OrdinalIgnoreCase))
+                        && (string.IsNullOrWhiteSpace(l.LocationID) || string.Equals(sb.LocationID, l.LocationID.Trim(), StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(sb.LocationCode, l.LocationID.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
+                    if (matchingBalances.Count > 0)
+                    {
+                        var realInStock = matchingBalances.Sum(sb => sb.InStockQuantity);
+                        if (l.QtyPay > realInStock)
+                        {
+                            return Results.BadRequest(new
+                            {
+                                errorCode = "ErrCarSv.Ser_SupplierPayment_Save_Input_QtyInventoryNotEnough",
+                                message = $"Số lượng trả '{l.PartCode}' ({l.QtyPay}) vượt quá tồn thực tế trong kho ({realInStock})!"
+                            });
+                        }
+                    }
+                    else if (l.InStockQuantity.HasValue && l.QtyPay > l.InStockQuantity.Value)
+                    {
+                        return Results.BadRequest(new
+                        {
+                            errorCode = "ErrCarSv.Ser_SupplierPayment_Save_Input_QtyInventoryNotEnough",
+                            message = $"Số lượng trả '{l.PartCode}' ({l.QtyPay}) không được vượt quá tồn vị trí ({l.InStockQuantity.Value})!"
+                        });
+                    }
+                }
             }
-            await db.SaveChangesAsync();
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                if (existing is null)
+                {
+                    if (string.IsNullOrWhiteSpace(no))
+                    {
+                        var prefix = $"SP-{dealerCode}-{now:yyyyMMdd}-";
+                        var cnt = await db.SupplierPayments.CountAsync(x => x.OrgId == t.OrgId && x.PaymentNo.StartsWith(prefix));
+                        no = $"{prefix}{cnt + 1:0000}";
+                    }
+                    existing = new SupplierPayment
+                    {
+                        OrgId = t.OrgId,
+                        PaymentNo = no,
+                        Status = "P",
+                        CreatedAt = now,
+                        CreateBy = who
+                    };
+                    db.SupplierPayments.Add(existing);
+                }
+
+                existing.DealerCode = dealerCode;
+                if (!isUpdate || sup is not null || !string.IsNullOrWhiteSpace(dto.SupplierID))
+                    existing.SupplierID = sup?.SupplierID ?? dto.SupplierID ?? sup?.Id.ToString() ?? existing.SupplierID ?? "";
+                if (!isUpdate || sup is not null || !string.IsNullOrWhiteSpace(dto.SupplierCode))
+                    existing.SupplierCode = sup?.SupplierCode ?? dto.SupplierCode ?? existing.SupplierCode ?? "";
+                if (!isUpdate || dto.OrderPartNo is not null)
+                    existing.OrderPartNo = dto.OrderPartNo;
+                if (!isUpdate || dto.TSTRequestNo is not null)
+                    existing.TSTRequestNo = dto.TSTRequestNo;
+                if (!isUpdate || dto.PaymentType is not null)
+                    existing.PaymentType = string.IsNullOrWhiteSpace(dto.PaymentType) ? "PMT" : dto.PaymentType.Trim().ToUpperInvariant();
+                if (!isUpdate || dto.Address is not null)
+                    existing.Address = dto.Address ?? sup?.Address;
+                if (!isUpdate || dto.Description is not null)
+                    existing.Description = ServiceModuleConst.StandardizeString(dto.Description);
+                // Ở trạng thái Mới tạo (P): PaymentDate & PaymentBy để null; chỉ gán khi Duyệt (A)
+                if (string.Equals(existing.Status, "P", StringComparison.OrdinalIgnoreCase))
+                {
+                    existing.PaymentDate = null;
+                    existing.PaymentBy = null;
+                }
+                existing.LogLUDTime = now;
+                existing.LogLUBy = who;
+
+                if (!isUpdate || dto.Lines is not null)
+                {
+                    var prevLines = await db.SupplierPaymentLines.Where(l => l.OrgId == t.OrgId && l.PaymentNo == existing.PaymentNo).ToListAsync();
+                    if (prevLines.Count > 0) db.SupplierPaymentLines.RemoveRange(prevLines);
+
+                    decimal total = 0m;
+                    foreach (var l in lines)
+                    {
+                        var lineAmt = Math.Round(l.QtyPay * l.Price * (1m + l.Vat / 100m), 2, MidpointRounding.AwayFromZero);
+                        total += lineAmt;
+                        db.SupplierPaymentLines.Add(new SupplierPaymentLine
+                        {
+                            OrgId = t.OrgId,
+                            PaymentNo = existing.PaymentNo,
+                            PartID = l.PartID,
+                            PartCode = l.PartCode.Trim().ToUpperInvariant(),
+                            PartName = l.PartName,
+                            Unit = l.Unit,
+                            StockInID = l.StockInID,
+                            StockInNo = l.StockInNo,
+                            QtyInventory = l.QtyInventory,
+                            InStockQuantity = l.InStockQuantity ?? l.QtyInventory,
+                            LocationID = l.LocationID,
+                            LocationCode = l.LocationCode,
+                            LocationName = l.LocationName,
+                            QtyPay = l.QtyPay,
+                            Price = l.Price,
+                            Vat = l.Vat,
+                            Amount = lineAmt,
+                            SupplierPaymentDtlStatus = "P",
+                            LogLUDTime = now,
+                            LogLUBy = who
+                        });
+                    }
+
+                    existing.Amount = Math.Round(total, 2, MidpointRounding.AwayFromZero);
+                }
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
 
             return Results.Ok(new
             {
@@ -1759,7 +1959,7 @@ public static class ServiceModuleWave3Endpoints
             });
         });
 
-        // 9.4. Duyệt phiếu thanh toán NCC (P -> A, 1:1 Ser_SupplierPayment_Appr)
+        // 9.4. Duyệt phiếu thanh toán NCC (P -> A, 1:1 Ser_SupplierPayment_Appr: trừ tồn kho thật Ser_Inv_StockBalance + PartInstances)
         g.MapPost("/supplier-payments/{paymentNo}/approve", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, string paymentNo) =>
         {
             var no = paymentNo.Trim();
@@ -1781,35 +1981,160 @@ public static class ServiceModuleWave3Endpoints
                 });
             }
 
-            var now = DateTime.Now;
-            var who = GetActor(user);
-            h.Status = "A";
-            h.ApprovedAt = now;
-            h.ApprBy = who;
-            h.LogLUDTime = now;
-            h.LogLUBy = who;
-
-            var lines = await db.SupplierPaymentLines.Where(l => l.OrgId == t.OrgId && l.PaymentNo == h.PaymentNo).ToListAsync();
-            foreach (var l in lines)
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
             {
-                l.SupplierPaymentDtlStatus = "A";
-                l.LogLUDTime = now;
-                l.LogLUBy = who;
-            }
+                var now = DateTime.Now;
+                var who = GetActor(user);
+                var lines = await db.SupplierPaymentLines.Where(l => l.OrgId == t.OrgId && l.PaymentNo == h.PaymentNo).ToListAsync();
+                var dl = (h.DealerCode ?? "").Trim().ToUpperInvariant();
 
-            await db.SaveChangesAsync();
-            return Results.Ok(new { approved = true, supplierPaymentNo = h.PaymentNo, status = h.Status, statusName = "Đã duyệt" });
+                var stockBalances = await db.SerInvStockBalances
+                    .Where(sb => sb.OrgId == t.OrgId && (dl.Length == 0 || sb.DealerCode == null || sb.DealerCode == "" || sb.DealerCode.ToUpper() == dl))
+                    .ToListAsync();
+                var partsMaster = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).ToListAsync();
+                var partInstances = await db.PartInstances
+                    .Where(pi => pi.OrgId == t.OrgId && pi.Status != "OUTSTOCK" && pi.Status != "2" && pi.Status != "4" && pi.Status != "5")
+                    .OrderBy(pi => pi.DateIn ?? DateTime.MaxValue).ThenBy(pi => pi.Id)
+                    .ToListAsync();
+
+                foreach (var l in lines)
+                {
+                    var pCode = l.PartCode.Trim().ToUpperInvariant();
+                    var mp = partsMaster.FirstOrDefault(p => string.Equals(p.PartCode, pCode, StringComparison.OrdinalIgnoreCase));
+                    var partId = FirstNonEmpty(l.PartID, mp?.PartID, mp?.Id.ToString(), pCode);
+
+                    var matchingBalances = stockBalances.Where(sb =>
+                        (string.Equals(sb.PartID, partId, StringComparison.OrdinalIgnoreCase)
+                         || string.Equals(sb.PartID, pCode, StringComparison.OrdinalIgnoreCase))
+                        && (string.IsNullOrWhiteSpace(l.LocationID) || string.Equals(sb.LocationID, l.LocationID.Trim(), StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(sb.LocationCode, l.LocationID.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
+
+                    if (matchingBalances.Count > 0)
+                    {
+                        var totalAvail = matchingBalances.Sum(sb => sb.InStockQuantity);
+                        if (totalAvail < l.QtyPay)
+                        {
+                            await tx.RollbackAsync();
+                            return Results.BadRequest(new
+                            {
+                                errorCode = "ErrCarSv.Ser_SupplierPayment_Save_Input_QtyInventoryNotEnough",
+                                message = $"Tồn kho hiện tại của '{l.PartCode}' ({totalAvail}) không đủ để duyệt xuất trả ({l.QtyPay})!"
+                            });
+                        }
+
+                        var rem = l.QtyPay;
+                        foreach (var sb in matchingBalances.Where(x => x.InStockQuantity > 0).OrderByDescending(x => x.InStockQuantity))
+                        {
+                            if (rem <= 0m) break;
+                            var take = Math.Min(rem, sb.InStockQuantity);
+                            sb.InStockQuantity -= take;
+                            sb.LogLUDateTime = now;
+                            sb.LogLUBy = who;
+                            rem -= take;
+                        }
+                    }
+
+                    // Cập nhật PartInstances sang OUTSTOCK khớp BizCarSv.Inventory.StockOut.cs:17006-17658
+                    var matchingInst = partInstances.Where(pi =>
+                        (string.Equals(pi.PartCode, pCode, StringComparison.OrdinalIgnoreCase)
+                         || (!string.IsNullOrWhiteSpace(pi.PartID) && string.Equals(pi.PartID, partId, StringComparison.OrdinalIgnoreCase)))
+                        && (string.IsNullOrWhiteSpace(l.StockInNo) || string.IsNullOrWhiteSpace(pi.StockInNo)
+                            || string.Equals(pi.StockInNo, l.StockInNo.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
+                    var remInst = l.QtyPay;
+                    foreach (var pi in matchingInst)
+                    {
+                        if (remInst <= 0m) break;
+                        pi.Status = "OUTSTOCK";
+                        pi.StockOutNo = h.PaymentNo;
+                        pi.DateOut = now;
+                        remInst -= pi.Quantity > 0 ? pi.Quantity : remInst;
+                    }
+
+                    l.SupplierPaymentDtlStatus = "A";
+                    l.LogLUDTime = now;
+                    l.LogLUBy = who;
+                }
+
+                h.Status = "A";
+                h.PaymentDate = now;
+                h.PaymentBy = who;
+                h.ApprovedAt = now;
+                h.ApprBy = who;
+                h.LogLUDTime = now;
+                h.LogLUBy = who;
+
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new
+                {
+                    approved = true,
+                    supplierPaymentNo = h.PaymentNo,
+                    status = h.Status,
+                    statusName = "Đã duyệt",
+                    paymentDate = h.PaymentDate?.ToString("yyyy-MM-dd") ?? "",
+                    paymentBy = h.PaymentBy
+                });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
-        // 9.5. Xuất CSV phiếu thanh toán NCC (1:1 FrmSer_SupplierPaymentMng.btnExport_Click:508-546)
-        g.MapGet("/supplier-payments/export", async (AppDbContext db, ITenantContext t, string? supplierPaymentNo, string? supplierPaymentStatus) =>
+        // 9.5. Xuất CSV phiếu thanh toán NCC (1:1 FrmSer_SupplierPaymentMng.btnExport_Click:508-546 — đủ 6 bộ lọc)
+        g.MapGet("/supplier-payments/export", async (
+            AppDbContext db,
+            ITenantContext t,
+            string? supplierPaymentNo,
+            string? createDTimeFrom,
+            string? createDTimeTo,
+            string? paymentDTimeFrom,
+            string? paymentDTimeTo,
+            string? supplierID,
+            string? supplierPaymentStatus,
+            string? partCode,
+            string? dealerCode) =>
         {
             var q = db.SupplierPayments.Where(sp => sp.OrgId == t.OrgId);
+            if (!string.IsNullOrWhiteSpace(dealerCode))
+            {
+                var dl = dealerCode.Trim().ToUpperInvariant();
+                q = q.Where(sp => sp.DealerCode != null && sp.DealerCode.ToUpper() == dl);
+            }
+            if (!string.IsNullOrWhiteSpace(supplierID) && supplierID.Trim() != "0")
+            {
+                var sid = supplierID.Trim();
+                q = q.Where(sp => sp.SupplierID == sid || sp.SupplierCode == sid);
+            }
             if (!string.IsNullOrWhiteSpace(supplierPaymentStatus))
                 q = q.Where(sp => sp.Status.ToUpper() == supplierPaymentStatus.Trim().ToUpperInvariant());
+            if (TryParseDate(createDTimeFrom, out var cFrom))
+                q = q.Where(sp => sp.CreatedAt >= cFrom.Date);
+            if (TryParseDate(createDTimeTo, out var cTo))
+                q = q.Where(sp => sp.CreatedAt <= cTo.Date.AddDays(1).AddTicks(-1));
+            if (TryParseDate(paymentDTimeFrom, out var pFrom))
+                q = q.Where(sp => sp.PaymentDate != null && sp.PaymentDate >= pFrom.Date);
+            if (TryParseDate(paymentDTimeTo, out var pTo))
+                q = q.Where(sp => sp.PaymentDate != null && sp.PaymentDate <= pTo.Date.AddDays(1).AddTicks(-1));
+
             var list = await q.OrderByDescending(sp => sp.CreatedAt).ToListAsync();
             if (!string.IsNullOrWhiteSpace(supplierPaymentNo))
                 list = list.Where(sp => sp.PaymentNo.Contains(supplierPaymentNo.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+            if (!string.IsNullOrWhiteSpace(partCode))
+            {
+                var kw = partCode.Trim();
+                var payNos = list.Select(h => h.PaymentNo).ToList();
+                var matchedNos = (await db.SupplierPaymentLines
+                        .Where(l => l.OrgId == t.OrgId && payNos.Contains(l.PaymentNo))
+                        .ToListAsync())
+                    .Where(l => l.PartCode.Contains(kw, StringComparison.OrdinalIgnoreCase))
+                    .Select(l => l.PaymentNo)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                list = list.Where(h => matchedNos.Contains(h.PaymentNo)).ToList();
+            }
 
             var supMap = (await db.SerMstSuppliers.Where(s => s.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(s => s.SupplierCode, StringComparer.OrdinalIgnoreCase)

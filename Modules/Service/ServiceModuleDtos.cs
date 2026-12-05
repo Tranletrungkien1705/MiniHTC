@@ -340,3 +340,65 @@ public sealed record ModWarrantyPartItemDto(
     string? Note,
     string? WarrantyStatus
 );
+
+// =========================================================================
+// WAVE 4 DTOs: 10 màn FrmSer* (OrderComplainMng, CampaignMarketing*4,
+//              InventoryAccStockIn/Out01, FilePathVideoSearch, ModelAudImageSearch,
+//              ServiceReportListReport)
+// =========================================================================
+
+/// <summary>DTO cập nhật kết quả xử lý NCC cho khiếu nại đơn hàng (Ser_OrderComplain_UpdTST).</summary>
+public sealed record ModOrderComplainUpdTstDto(
+    string? TSTOrderComplainNo,
+    string? TSTOrderComplainStatus,
+    string? TSTEmployeeCode,
+    string? Resolution
+);
+
+/// <summary>DTO lưu/cập nhật chiến dịch marketing dịch vụ (Ser_CampaignMarketing_Create / _Update).</summary>
+public sealed record ModCampaignMarketingSaveDto(
+    string CamMarketingNo,
+    string? CamMarketingName,
+    string? CamMarketingDesc,
+    DateTime? EffDateStart,
+    DateTime? EffDateEnd,
+    DateTime? WarrantyDateStart,
+    DateTime? WarrantyDateEnd,
+    string? ConditionVIN,
+    string? ConditionPlateNo,
+    string? ConditionDealer,
+    string? ConditionFullVIN,
+    string? Remark,
+    List<string>? FullVins,
+    List<ModCampaignMarketingPartItemDto>? Parts
+);
+
+public sealed record ModCampaignMarketingPartItemDto(
+    string PartCode,
+    decimal PercentDiscount
+);
+
+public sealed record ModCampaignMarketingApproveDto(
+    string? Remark,
+    string? ApprBy
+);
+
+/// <summary>DTO tạo/cập nhật video tư vấn dịch vụ (Ser_Mst_FilePathVideo_Add / _Update).</summary>
+public sealed record ModFilePathVideoSaveDto(
+    string? FilePathVideoCode,
+    string? FilePathVideoName,
+    string? FilePathVideo,
+    string? FilePathAvatar,
+    int? IdxView,
+    string? Remark,
+    string? FlagActive
+);
+
+/// <summary>DTO tạo/cập nhật ảnh mẫu trên phiếu tiếp nhận - giao xe (Ser_Mst_ModelAudImage_Add / _Update).</summary>
+public sealed record ModModelAudImageSaveDto(
+    string? ModelCode,
+    string? ReceptionFAudType,
+    string? FilePath,
+    string? Remark,
+    string? FlagActive
+);

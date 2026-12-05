@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý khiếu nại đơn phụ tùng (FrmSer_OrderComplainMng)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1420px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  button.sm{padding:3px 7px;font-size:11px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:460px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12);position:sticky;top:0;z-index:1}
+  td.c,th.c{text-align:center} td.n,th.n{text-align:right}
+  tbody tr{cursor:pointer} tbody tr:hover{background:rgba(37,99,235,.06)}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+  .p-P{background:rgba(217,119,6,.16);color:var(--warn)} .p-A{background:rgba(22,163,74,.16);color:var(--ok)}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block} .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)} .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;max-width:480px;width:95%;padding:16px}
+  dialog::backdrop{background:rgba(0,0,0,.55)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Quản lý khiếu nại đơn đặt phụ tùng</h1>
+      <div class="tag">port 1:1 FrmSer_OrderComplainMng.cs — Ser_OrderComplain / Mst_OrderComplainType</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_order_complain_detail.html">+ Tạo / Chi tiết khiếu nại →</a>
+      <a class="nav" href="/ser_order_part_mng.html">Đơn đặt hàng NCC →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Điều kiện tìm kiếm</span>
+      <span id="msgBox" class="msg"></span>
+    </div>
+    <div class="grid">
+      <div class="field"><label>Số khiếu nại (LIKE)</label><input id="txtOrderComplainNo" placeholder="OC-..."></div>
+      <div class="field"><label>Đại lý (=)</label><select id="selDealer"></select></div>
+      <div class="field"><label>Ngày tạo từ</label><input id="deCreateDTimeFrom" type="date"></div>
+      <div class="field"><label>Ngày tạo đến</label><input id="deCreateDTimeTo" type="date"></div>
+      <div class="field"><label>Trạng thái DMS (=)</label><select id="lueDMSOrderComplainStatus"></select></div>
+      <div class="field"><label>Trạng thái NCC (=)</label><select id="lueTSTOrderComplainStatus"></select></div>
+      <div class="field"><label>Mã vật tư (LIKE)</label><input id="txtPartCode" placeholder="PartCode"></div>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="btnSearch">Tìm kiếm (F3)</button>
+      <button class="ok" id="btnCreate">+ Tạo mới khiếu nại</button>
+      <button id="btnExport">Xuất Excel (CSV)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Danh sách khiếu nại (<span id="rowCount">0</span>)</span><span class="tag">Nhấp đúp dòng để mở chi tiết FrmSer_OrderComplain_Detail</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c">STT</th>
+            <th>Đại lý</th>
+            <th>Số khiếu nại</th>
+            <th>Số KN NCC</th>
+            <th>Phân loại KN</th>
+            <th>Mã vật tư</th>
+            <th>Tên vật tư</th>
+            <th class="n">Số lượng</th>
+            <th>Tình trạng hỏng &amp; NN</th>
+            <th>Số YC giao hàng</th>
+            <th>Số đơn đặt hàng</th>
+            <th>Ngày tạo</th>
+            <th>Người tạo</th>
+            <th>TT DMS</th>
+            <th>TT NCC</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlgTst">
+  <div class="card-title"><span>Cập nhật kết quả NCC — <b id="lblTstNo"></b></span><button class="sm" id="btnDlgClose">Đóng</button></div>
+  <div class="field" style="margin-bottom:8px"><label>Số khiếu nại NCC</label><input id="tNo" placeholder="VD: TST-OC-001"></div>
+  <div class="field" style="margin-bottom:8px"><label>Trạng thái NCC</label><select id="tStatus"></select></div>
+  <div class="field" style="margin-bottom:8px"><label>Nhân viên NCC xử lý</label><input id="tEmp" placeholder="Mã NV NCC"></div>
+  <div class="field" style="margin-bottom:10px"><label>Phương án xử lý (TSTSolution)</label><input id="tRes" placeholder="Nhập kết quả xử lý"></div>
+  <div class="bar"><span id="tMsg" class="msg"></span><span style="flex:1"></span><button class="primary" id="btnDlgSave">Lưu kết quả NCC</button></div>
+</dialog>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+let ROWS = [];
+let CUR_NO = "";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function showMsg(el, txt, err) { el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/wave4-lookups", { headers: hdrs() });
+  const j = await r.json();
+  F("selDealer").innerHTML = ['<option value="">Tất cả</option>'].concat((j.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`)).join("");
+  F("lueDMSOrderComplainStatus").innerHTML = ['<option value="">Tất cả</option>'].concat((j.dmsOrderComplainStatuses || []).map(s => `<option value="${esc(s.code)}">${esc(s.name)}</option>`)).join("");
+  const tstOpts = (j.tstOrderComplainStatuses || []).map(s => `<option value="${esc(s.code)}">${esc(s.name)}</option>`);
+  F("lueTSTOrderComplainStatus").innerHTML = ['<option value="">Tất cả</option>'].concat(tstOpts).join("");
+  F("tStatus").innerHTML = tstOpts.join("");
+}
+
+function buildQuery() {
+  const p = new URLSearchParams();
+  if (F("txtOrderComplainNo").value.trim()) p.set("orderComplainNo", F("txtOrderComplainNo").value.trim());
+  if (F("selDealer").value) p.set("dealerCode", F("selDealer").value);
+  if (F("deCreateDTimeFrom").value) p.set("createDTimeFrom", F("deCreateDTimeFrom").value);
+  if (F("deCreateDTimeTo").value) p.set("createDTimeTo", F("deCreateDTimeTo").value);
+  if (F("lueDMSOrderComplainStatus").value) p.set("dmsStatus", F("lueDMSOrderComplainStatus").value);
+  if (F("lueTSTOrderComplainStatus").value) p.set("tstStatus", F("lueTSTOrderComplainStatus").value);
+  if (F("txtPartCode").value.trim()) p.set("partCode", F("txtPartCode").value.trim());
+  return p;
+}
+
+async function doSearch() {
+  await getToken();
+  const r = await fetch("/api/mod-service/order-complains/mng?" + buildQuery().toString(), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("msgBox"), `[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  ROWS = j.items || [];
+  F("rowCount").textContent = String(ROWS.length);
+  F("gridBody").innerHTML = ROWS.length
+    ? ROWS.map((x, idx) => `<tr data-no="${esc(x.orderComplainNo)}">
+        <td class="c">${idx + 1}</td>
+        <td>${esc(x.dealerCode)}</td>
+        <td><b>${esc(x.orderComplainNo)}</b></td>
+        <td>${esc(x.tstOrderComplainNo)}</td>
+        <td>${esc(x.orderComplainTypeName)}</td>
+        <td><b>${esc(x.partCode)}</b></td>
+        <td>${esc(x.vieName)}</td>
+        <td class="n">${x.quantity}</td>
+        <td>${esc(x.description)}</td>
+        <td>${esc(x.requestOrderNo)}</td>
+        <td>${esc(x.orderNo)}</td>
+        <td>${esc(x.createDate)}</td>
+        <td>${esc(x.createBy)}</td>
+        <td><span class="pill p-${esc(x.dmsOrderComplainStatus)}">${esc(x.dmsOrderComplainStatusName)}</span></td>
+        <td>${esc(x.tstOrderComplainStatusName)}</td>
+        <td class="bar">
+          <button class="sm" data-act="open" data-no="${esc(x.orderComplainNo)}">Chi tiết</button>
+          ${x.dmsOrderComplainStatus === "P" ? `<button class="ok sm" data-act="send" data-no="${esc(x.orderComplainNo)}">Gửi NCC</button>` : `<button class="primary sm" data-act="tst" data-no="${esc(x.orderComplainNo)}">KQ NCC</button>`}
+        </td>
+      </tr>`).join("")
+    : '<tr><td colspan="16" class="c" style="padding:14px;color:var(--muted)">Không có phiếu khiếu nại nào.</td></tr>';
+}
+
+F("gridBody").addEventListener("click", async ev => {
+  const btn = ev.target.closest("button[data-act]");
+  if (!btn) return;
+  ev.stopPropagation();
+  const no = btn.dataset.no;
+  if (btn.dataset.act === "open") {
+    location.href = `/ser_order_complain_detail.html?no=${encodeURIComponent(no)}`;
+  } else if (btn.dataset.act === "send") {
+    await getToken();
+    const r = await fetch(`/api/mod-service/order-complains/mng/${encodeURIComponent(no)}/send-tst`, { method: "POST", headers: hdrs() });
+    const j = await r.json();
+    if (!r.ok) { showMsg(F("msgBox"), `[${j.errorCode || r.status}] ${j.message}`, true); return; }
+    showMsg(F("msgBox"), `Đã gửi phiếu ${no} sang NCC.`, false);
+    await doSearch();
+  } else if (btn.dataset.act === "tst") {
+    const row = ROWS.find(x => x.orderComplainNo === no) || {};
+    CUR_NO = no;
+    F("lblTstNo").textContent = no;
+    F("tNo").value = row.tstOrderComplainNo || "";
+    F("tStatus").value = row.tstOrderComplainStatus || "15";
+    F("tEmp").value = "";
+    F("tRes").value = row.resolution || "";
+    F("tMsg").className = "msg";
+    F("dlgTst").showModal();
+  }
+});
+F("gridBody").addEventListener("dblclick", ev => {
+  const tr = ev.target.closest("tr[data-no]");
+  if (tr) location.href = `/ser_order_complain_detail.html?no=${encodeURIComponent(tr.dataset.no)}`;
+});
+F("btnDlgClose").addEventListener("click", () => F("dlgTst").close());
+F("btnDlgSave").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch(`/api/mod-service/order-complains/${encodeURIComponent(CUR_NO)}/upd-tst`, {
+    method: "POST",
+    headers: hdrs(),
+    body: JSON.stringify({
+      tstOrderComplainNo: F("tNo").value.trim(),
+      tstOrderComplainStatus: F("tStatus").value,
+      tstEmployeeCode: F("tEmp").value.trim() || null,
+      resolution: F("tRes").value.trim()
+    })
+  });
+  const j = await r.json();
+  if (!r.ok) { showMsg(F("tMsg"), `[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  F("dlgTst").close();
+  showMsg(F("msgBox"), `Đã cập nhật kết quả NCC cho ${CUR_NO}.`, false);
+  await doSearch();
+});
+F("btnSearch").addEventListener("click", doSearch);
+F("btnCreate").addEventListener("click", () => { location.href = "/ser_order_complain_detail.html"; });
+F("btnExport").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mod-service/order-complains/mng/export?" + buildQuery().toString(), { headers: hdrs() });
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Ser_OrderComplain.csv"; a.click();
+});
+document.addEventListener("keydown", ev => { if (ev.key === "F3") { ev.preventDefault(); doSearch(); } });
+(async function boot() { await initLookups(); await doSearch(); })();
+</script>
+</body>
+</html>

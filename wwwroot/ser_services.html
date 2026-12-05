@@ -242,9 +242,17 @@ F("svcBody").addEventListener("click", ev => {
 F("factorBody").addEventListener("input", ev => {
   const inp = ev.target.closest("input[data-fidx]");
   if (inp) {
-    FACTORS[Number(inp.dataset.fidx)].factor = Number(inp.value || 1);
-    renderFactors();
+    const idx = Number(inp.dataset.fidx);
+    FACTORS[idx].factor = Number(inp.value || 1);
+    const basePrice = Number(F("txtGiaBan").value || 0);
+    const tdNext = inp.closest("tr")?.children?.[2];
+    if (tdNext) tdNext.textContent = fmtN0(basePrice * FACTORS[idx].factor);
   }
+});
+F("btnEdit").addEventListener("click", () => {
+  if (!CURRENT_ID) { showMsg("Vui lòng chọn 1 công việc trên danh sách để sửa.", true); return; }
+  F("txtTenDV").focus();
+  showMsg(`Đang chỉnh sửa công việc #${CURRENT_ID} (${F("txtMaDV").value}). Bấm Lưu để ghi nhận.`, false);
 });
 F("txtGiaBan").addEventListener("input", renderFactors);
 F("btnAdd").addEventListener("click", () => {
@@ -288,7 +296,11 @@ F("btnDelete").addEventListener("click", async () => {
 });
 F("btnExport").addEventListener("click", async () => {
   await getToken();
-  const r = await fetch("/api/mod-service/services/export", { headers: hdrs() });
+  const p = new URLSearchParams();
+  if (F("fDealer").value) p.set("dealerCode", F("fDealer").value);
+  if (F("txtMaDVSearch").value.trim()) p.set("serCode", F("txtMaDVSearch").value.trim());
+  if (F("txtTenDVSearch").value.trim()) p.set("serName", F("txtTenDVSearch").value.trim());
+  const r = await fetch("/api/mod-service/services/export?" + p.toString(), { headers: hdrs() });
   const blob = await r.blob();
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Service.csv"; a.click();
 });

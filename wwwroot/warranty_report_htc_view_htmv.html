@@ -54,8 +54,8 @@
     <div class="bar">
       <a class="nav" href="/warranty_report_htc_search.html">← Tra cứu BCBH HTC</a>
       <a class="nav" href="/warranty_report_htc_view_ckd.html">Xem BCBH CKD</a>
-      <select id="selClaim" onchange="loadClaim(this.value)" style="min-width:260px"><option value="">-- Chọn báo cáo bảo hành HTMV (RLU% trừ RLUU%) --</option></select>
-      <button class="sm" onclick="reloadCurrent()">Tải lại</button>
+      <select id="selClaim" style="min-width:260px"><option value="">-- Chọn báo cáo bảo hành HTMV (RLU% trừ RLUU%) --</option></select>
+      <button class="sm" id="btnReload">Tải lại</button>
     </div>
   </div>
 
@@ -64,8 +64,8 @@
       <span>Thông tin khách hàng, xe &amp; báo cáo bảo hành HTMV <span id="badgeStatus" class="pill" style="margin-left:6px"></span></span>
       <div class="bar">
         <span id="msgBox" class="msg"></span>
-        <button class="sm" onclick="showAttachments('natural')">Ảnh hiện tượng (<span id="cntNat">0</span>)</button>
-        <button class="sm" onclick="showAttachments('cause')">Ảnh nguyên nhân (<span id="cntCause">0</span>)</button>
+        <button class="sm" id="btnAttNat">Ảnh hiện tượng (<span id="cntNat">0</span>)</button>
+        <button class="sm" id="btnAttCause">Ảnh nguyên nhân (<span id="cntCause">0</span>)</button>
       </div>
     </div>
 
@@ -194,7 +194,7 @@
 <dialog id="dlgAttach">
   <div class="card-title">
     <span id="attTitle">Ảnh đính kèm</span>
-    <button class="sm" onclick="F('dlgAttach').close()">Đóng</button>
+    <button class="sm" id="btnCloseAttach">Đóng</button>
   </div>
   <div class="tbl-wrap">
     <table>
@@ -234,7 +234,7 @@ async function getToken() {
 }
 
 function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
-function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 function fmtN0(v) { return Number(v || 0).toLocaleString("vi-VN", { maximumFractionDigits: 0 }); }
 function fmtN2(v) { return Number(v || 0).toLocaleString("vi-VN", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
 function showMsg(text, isErr) { const el = F("msgBox"); el.textContent = text; el.className = "msg show " + (isErr ? "err" : "ok"); }
@@ -366,6 +366,11 @@ function showAttachments(kind) {
 }
 
 function reloadCurrent() { if (CURRENT_ID) loadClaim(CURRENT_ID); }
+F("selClaim").addEventListener("change", () => loadClaim(F("selClaim").value));
+F("btnReload").addEventListener("click", reloadCurrent);
+F("btnAttNat").addEventListener("click", () => showAttachments("natural"));
+F("btnAttCause").addEventListener("click", () => showAttachments("cause"));
+F("btnCloseAttach").addEventListener("click", () => F("dlgAttach").close());
 
 (async function boot() {
   const list = await loadSelector();
