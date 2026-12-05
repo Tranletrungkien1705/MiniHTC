@@ -4919,6 +4919,12 @@ public sealed class SalesManTypeCertificate
     public string DepartmentCode { get; set; } = "";
     public string SMType { get; set; } = "";
     public string CertificateCode { get; set; } = "";
+    /// <summary>Tên chứng chỉ (`Mst_SalesManTypeCertificate.CertificateName`, DbDefine.cs:2903).</summary>
+    public string? CertificateName { get; set; }
+    /// <summary>Cờ hiệu lực (`FlagActive`: "1"/"0", DbDefine.cs:2906).</summary>
+    public string FlagActive { get; set; } = "1";
+    public DateTime? LogLUDateTime { get; set; }
+    public string? LogLUBy { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
 }
 

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Đăng nhập BankClient (FrmBankLogin)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:960px;margin:28px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:0 0 8px} .muted{opacity:.65;font-size:13px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .card{border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
+  .field{margin-bottom:10px}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:3px}
+  input,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  input{width:100%}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:10.5px;text-transform:uppercase}
+  .ok-txt{color:var(--ok);font-weight:500} .bad-txt{color:var(--bad);font-weight:500}
+  pre{margin:0;white-space:pre-wrap;font-size:12px;opacity:.85}
+</style></head>
+<body>
+<h1>Đăng nhập BankClient <span class="muted">(port 1:1 FrmBankLogin.cs — Sys_User / Mst_Bank)</span></h1>
+<p class="muted">Xác thực tài khoản ngân hàng (<code>Sys_User_LoginBank</code>): kiểm tra tài khoản hoạt động, mật khẩu SHA-256, ngân hàng gán đang hoạt động trong <code>Mst_Bank</code>, sinh <code>SessionId</code> &amp; <code>TIdOrg</code> và ghi nhận phiên vào <code>Sys_SessionHist</code>.</p>
+
+<div class="grid">
+  <div class="card">
+    <h2>Đăng nhập (Welcome!)</h2>
+    <div class="field"><label for="txtUsername">Tên đăng nhập *</label><input id="txtUsername" placeholder="bankuser01" autocomplete="username"></div>
+    <div class="field"><label for="txtPwd">Mật khẩu *</label><input id="txtPwd" type="password" autocomplete="current-password"></div>
+    <div class="bar">
+      <button id="btnLogin" class="primary" type="button">Đăng nhập</button>
+      <button id="btnReset" type="button">Xóa nhập</button>
+    </div>
+    <div id="loginMsg" style="margin-top:10px"></div>
+    <pre id="sessionOut" style="margin-top:8px"></pre>
+  </div>
+
+  <div class="card">
+    <h2>Tạo tài khoản BankClient nhanh (Sys_User)</h2>
+    <div class="field"><label>UserCode *</label><input id="uCode" placeholder="bank_vcb01"></div>
+    <div class="field"><label>Họ tên</label><input id="uName" placeholder="Cán bộ tín dụng VCB"></div>
+    <div class="field"><label>Mật khẩu *</label><input id="uPwd" type="password" placeholder="Ít nhất 6 ký tự"></div>
+    <div class="field"><label>Mã ngân hàng (Mst_Bank) *</label><input id="uBank" placeholder="VCB"></div>
+    <button id="btnCreateUser" class="ok" type="button">Tạo tài khoản</button>
+    <div id="userMsg" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+    <h2 style="margin:0">Lịch sử phiên đăng nhập BankClient gần đây (Sys_SessionHist)</h2>
+    <button id="btnReloadSessions" type="button">Tải lại phiên</button>
+  </div>
+  <table>
+    <thead><tr>
+      <th>SessionId</th><th>UserCode</th><th>Dịch vụ</th><th>Thời gian đăng nhập</th><th>Thông tin ngân hàng</th>
+    </tr></thead>
+    <tbody id="sessRows"><tr><td colspan="5" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+
+async function doLogin(){
+  await getToken();
+  const r=await fetch("/api/ops/w5/bank-auth/login",{
+    method:"POST",headers:H(),
+    body:JSON.stringify({userCode:F("txtUsername").value.trim(),password:F("txtPwd").value})
+  });
+  const d=await r.json();
+  if(!r.ok){
+    F("loginMsg").className="bad-txt";
+    F("loginMsg").textContent="Đăng nhập thất bại ("+(d.error||r.status)+"): "+(d.message||"");
+    F("sessionOut").textContent="";
+    return;
+  }
+  F("loginMsg").className="ok-txt";
+  F("loginMsg").textContent=d.diagnostic?d.message:("Đăng nhập thành công: HTC - "+d.username);
+  F("sessionOut").textContent=JSON.stringify(d,null,2);
+  await loadSessions();
+}
+
+async function createUser(){
+  await getToken();
+  const r=await fetch("/api/ops/w5/bank-auth/users",{
+    method:"POST",headers:H(),
+    body:JSON.stringify({
+      userCode:F("uCode").value.trim(),
+      userName:F("uName").value.trim(),
+      password:F("uPwd").value,
+      bankCode:F("uBank").value.trim()
+    })
+  });
+  const d=await r.json();
+  if(!r.ok){
+    F("userMsg").className="bad-txt";
+    F("userMsg").textContent="Lỗi ("+(d.error||r.status)+"): "+(d.message||"");
+    return;
+  }
+  F("userMsg").className="ok-txt";
+  F("userMsg").textContent="Đã tạo tài khoản "+d.userCode+" (Bank: "+(d.bankCode||"—")+").";
+}
+
+async function loadSessions(){
+  await getToken();
+  const r=await fetch("/api/ops/w5/bank-auth/sessions",{headers:H()});
+  const d=await r.json();
+  if(!r.ok) return;
+  const items=d.items||[];
+  if(!items.length){
+    F("sessRows").innerHTML='<tr><td colspan="5" class="muted">Chưa có phiên đăng nhập nào.</td></tr>';
+    return;
+  }
+  F("sessRows").innerHTML=items.map(s=>`<tr>
+    <td><code>${esc(s.sessionId)}</code></td>
+    <td><b>${esc(s.userCode)}</b></td>
+    <td>${esc(s.serviceCode||"")}</td>
+    <td>${esc(s.dateTimeLogin?String(s.dateTimeLogin).slice(0,19).replace("T"," "):"—")}</td>
+    <td>${esc(s.infoInternal||"")}</td>
+  </tr>`).join("");
+}
+
+F("btnLogin").addEventListener("click",doLogin);
+F("btnReset").addEventListener("click",()=>{ F("txtUsername").value=""; F("txtPwd").value=""; F("loginMsg").textContent=""; F("sessionOut").textContent=""; });
+F("btnCreateUser").addEventListener("click",createUser);
+F("btnReloadSessions").addEventListener("click",loadSessions);
+F("txtPwd").addEventListener("keydown",e=>{ if(e.key==="Enter") doLogin(); });
+F("txtUsername").addEventListener("keydown",e=>{ if(e.key==="Enter") doLogin(); });
+loadSessions();
+</script>
+</body></html>

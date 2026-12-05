@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Danh mục màu xe (FrmColor)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--warn:#d97706;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h2{font-size:15px;margin:0 0 8px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.7;display:block;margin-bottom:2px}
+  input,button,select,textarea{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  textarea{width:100%;min-height:68px}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)} button.bad{color:var(--bad)}
+  button.sm{padding:3px 8px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:10.5px;text-transform:uppercase} td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--line)}
+  .st-NONE{opacity:.6} .st-NEW{color:var(--accent);border-color:var(--accent)}
+  .st-EDIT{color:var(--warn);border-color:var(--warn)} .st-DELETE{color:var(--bad);border-color:var(--bad);text-decoration:line-through}
+  .inp-sm{width:90px} .wrap{overflow-x:auto} #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Danh mục màu xe &amp; Spec áp dụng <span class="muted">(port 1:1 FrmColor.cs — Mst_CarColor / Mst_CarColorSpec)</span></h1>
+<p class="muted">Khóa kép <code>(ModelCode, ColorCode)</code> + danh sách <code>SpecCode</code> phân cách bởi dấu phẩy (<code>Mst_CarColorSpec</code>). Hỗ trợ chỉnh sửa trên lưới DB, import Excel/TSV vào lưới tạm và nhấn <b>Áp dụng (Save)</b>.</p>
+
+<div class="card">
+  <h2>Thêm dòng màu mới vào lưới</h2>
+  <div class="bar">
+    <div><label>Model *</label><input id="aModel" placeholder="ACCENT" style="width:110px"></div>
+    <div><label>Mã màu *</label><input id="aColor" placeholder="W-BK" style="width:100px"></div>
+    <div><label>Spec (phẩy)</label><input id="aSpec" placeholder="SP01,SP02" style="width:130px"></div>
+    <div><label>Loại NT</label><input id="aExtType" placeholder="STD" style="width:80px"></div>
+    <div><label>Mã màu NT</label><input id="aExtCode" placeholder="W" style="width:85px"></div>
+    <div><label>Tên NT (EN)</label><input id="aExtName" placeholder="White" style="width:110px"></div>
+    <div><label>Tên NT (VN)</label><input id="aExtNameVN" placeholder="Trắng" style="width:110px"></div>
+    <div><label>Mã màu Nội</label><input id="aIntCode" placeholder="BK" style="width:85px"></div>
+    <div><label>Tên Nội (EN)</label><input id="aIntName" placeholder="Black" style="width:100px"></div>
+    <div><label>Tên Nội (VN)</label><input id="aIntNameVN" placeholder="Đen" style="width:100px"></div>
+    <div><label>Phụ phí</label><input id="aFee" type="number" min="0" value="0" style="width:95px"></div>
+    <div><label>Active</label><select id="aActive"><option value="1">1</option><option value="0">0</option></select></div>
+    <div><label>Ghi chú</label><input id="aRemark" style="width:120px"></div>
+    <button id="btnAdd" class="primary">+ Thêm vào lưới</button>
+  </div>
+  <details style="margin-top:10px">
+    <summary class="muted" style="cursor:pointer">Import TSV hàng loạt (ModelCode\tColorCode\tSpecCode\tExtType\tExtCode\tExtName\tExtNameVN\tIntCode\tIntName\tIntNameVN\tColorFee\tFlagActive\tRemark)</summary>
+    <textarea id="impText" placeholder="ACCENT&#9;W-BK&#9;SP01&#9;STD&#9;W&#9;White&#9;Trắng&#9;BK&#9;Black&#9;Đen&#9;0&#9;1&#9;Ghi chú"></textarea>
+    <div class="bar" style="margin-top:6px"><button id="btnImport">Nạp vào lưới</button></div>
+  </details>
+</div>
+
+<div class="card">
+  <div class="bar" style="justify-content:space-between">
+    <div class="bar">
+      <div><label>Model</label><input id="qModel" placeholder="ModelCode" style="width:120px"></div>
+      <div><label>Mã màu</label><input id="qColor" placeholder="ColorCode" style="width:120px"></div>
+      <div><label>Hiệu lực</label><select id="qActive"><option value="">Tất cả</option><option value="1">1 — Hiệu lực</option><option value="0">0 — Ngưng</option></select></div>
+      <button id="btnReload">Tải lại</button>
+    </div>
+    <div class="bar">
+      <button id="btnMarkDel" class="bad">Đánh dấu xóa dòng chọn</button>
+      <button id="btnApply" class="ok">Áp dụng (Lưu thay đổi)</button>
+    </div>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="wrap">
+  <table>
+    <thead><tr>
+      <th><input type="checkbox" id="chkAll"></th>
+      <th>STT</th><th>Model</th><th>Mã màu</th><th>Spec</th><th>Loại NT</th><th>Mã NT</th><th>Tên NT (EN)</th><th>Tên NT (VN)</th>
+      <th>Mã Nội</th><th>Tên Nội (EN)</th><th>Tên Nội (VN)</th><th class="num">Phụ phí</th><th>Active</th><th>Ghi chú</th><th>TT</th>
+    </tr></thead>
+    <tbody id="rows"><tr><td colspan="16" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; let GRID=[]; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+function renderGrid(){
+  F("chkAll").checked=false;
+  if(!GRID.length){
+    F("rows").innerHTML='<tr><td colspan="16" class="muted">Chưa có dữ liệu màu xe.</td></tr>';
+    return;
+  }
+  F("rows").innerHTML=GRID.map((r,i)=>`<tr data-idx="${i}">
+    <td><input type="checkbox" class="gChk" data-idx="${i}"></td>
+    <td>${i+1}</td>
+    <td><b>${esc(r.modelCode)}</b></td>
+    <td><code>${esc(r.colorCode)}</code></td>
+    <td><input class="inp-sm gInp" data-idx="${i}" data-field="specCode" value="${esc(r.specCode||"")}"></td>
+    <td>${esc(r.colorExtType||"")}</td>
+    <td>${esc(r.colorExtCode||"")}</td>
+    <td><input class="inp-sm gInp" data-idx="${i}" data-field="colorExtName" value="${esc(r.colorExtName||"")}"></td>
+    <td><input class="inp-sm gInp" data-idx="${i}" data-field="colorExtNameVN" value="${esc(r.colorExtNameVN||"")}"></td>
+    <td>${esc(r.colorIntCode||"")}</td>
+    <td>${esc(r.colorIntName||"")}</td>
+    <td>${esc(r.colorIntNameVN||"")}</td>
+    <td class="num"><input type="number" min="0" class="inp-sm gInp" data-idx="${i}" data-field="colorFee" value="${r.colorFee??0}"></td>
+    <td><select class="gInp" data-idx="${i}" data-field="flagActive"><option value="1"${r.flagActive==="1"?" selected":""}>1</option><option value="0"${r.flagActive==="0"?" selected":""}>0</option></select></td>
+    <td><input class="inp-sm gInp" data-idx="${i}" data-field="remark" value="${esc(r.remark||"")}"></td>
+    <td><span class="pill st-${esc(r._status)}">${esc(r._status)}</span></td>
+  </tr>`).join("");
+}
+
+async function loadData(){
+  await getToken();
+  const qs=new URLSearchParams();
+  if(F("qModel").value.trim()) qs.set("modelCode",F("qModel").value.trim());
+  if(F("qColor").value.trim()) qs.set("colorCode",F("qColor").value.trim());
+  if(F("qActive").value) qs.set("flagActive",F("qActive").value);
+  const r=await fetch("/api/ops/w5/carcolors?"+qs.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  GRID=(d.items||[]).map(x=>({...x,_status:"NONE"}));
+  renderGrid();
+  msg("Đã tải "+GRID.length+" màu xe.");
+}
+
+function addRow(){
+  const mc=F("aModel").value.trim().toUpperCase(), cc=F("aColor").value.trim().toUpperCase();
+  if(!mc||!cc){ msg("Model và Mã màu bắt buộc!"); return; }
+  const row={
+    modelCode:mc, colorCode:cc, specCode:F("aSpec").value.trim(),
+    colorExtType:F("aExtType").value.trim().toUpperCase(),
+    colorExtCode:F("aExtCode").value.trim().toUpperCase(),
+    colorExtName:F("aExtName").value.trim(), colorExtNameVN:F("aExtNameVN").value.trim(),
+    colorIntCode:F("aIntCode").value.trim().toUpperCase(),
+    colorIntName:F("aIntName").value.trim(), colorIntNameVN:F("aIntNameVN").value.trim(),
+    colorFee:Number(F("aFee").value||0), flagActive:F("aActive").value, remark:F("aRemark").value.trim(),
+    _status:"NEW"
+  };
+  const idx=GRID.findIndex(x=>x.modelCode===mc&&x.colorCode===cc);
+  if(idx>=0) GRID[idx]={...row,_status:"EDIT"};
+  else GRID.unshift(row);
+  renderGrid();
+  msg("Đã đưa "+mc+"/"+cc+" vào lưới. Nhấn Áp dụng để lưu.");
+}
+
+function importTsv(){
+  const lines=F("impText").value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  let n=0;
+  for(const line of lines){
+    const p=line.split("\t");
+    if(p.length<2) continue;
+    const mc=(p[0]||"").trim().toUpperCase(), cc=(p[1]||"").trim().toUpperCase();
+    if(!mc||!cc) continue;
+    const row={
+      modelCode:mc,colorCode:cc,specCode:(p[2]||"").trim(),
+      colorExtType:(p[3]||"").trim().toUpperCase(),colorExtCode:(p[4]||"").trim().toUpperCase(),
+      colorExtName:(p[5]||"").trim(),colorExtNameVN:(p[6]||"").trim(),
+      colorIntCode:(p[7]||"").trim().toUpperCase(),colorIntName:(p[8]||"").trim(),colorIntNameVN:(p[9]||"").trim(),
+      colorFee:Number(p[10]||0),flagActive:(p[11]||"1").trim(),remark:(p[12]||"").trim(),_status:"NEW"
+    };
+    const idx=GRID.findIndex(x=>x.modelCode===mc&&x.colorCode===cc);
+    if(idx>=0) GRID[idx]={...row,_status:"EDIT"}; else GRID.push(row);
+    n++;
+  }
+  renderGrid();
+  msg("Đã nạp "+n+" dòng từ TSV.");
+}
+
+async function applyChanges(){
+  const dirty=GRID.filter(r=>r._status!=="NONE");
+  if(!dirty.length){ msg("Không có dòng nào thay đổi."); return; }
+  await getToken();
+  const rows=dirty.map(r=>({
+    flagIsDelete:r._status==="DELETE"?"1":"0",
+    modelCode:r.modelCode, colorCode:r.colorCode, specCode:r.specCode,
+    colorExtType:r.colorExtType, colorExtCode:r.colorExtCode,
+    colorExtName:r.colorExtName, colorExtNameVN:r.colorExtNameVN,
+    colorIntCode:r.colorIntCode, colorIntName:r.colorIntName, colorIntNameVN:r.colorIntNameVN,
+    colorFee:Number(r.colorFee||0), flagActive:r.flagActive, remark:r.remark
+  }));
+  const r=await fetch("/api/ops/w5/carcolors/save",{method:"POST",headers:H(),body:JSON.stringify({rows})});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi ("+(d.error||r.status)+"): "+(d.message||"Lưu thất bại")); return; }
+  msg("Đã lưu "+d.saved+" dòng, xóa "+d.deleted+" dòng.");
+  await loadData();
+}
+
+F("btnAdd").addEventListener("click",addRow);
+F("btnImport").addEventListener("click",importTsv);
+F("btnReload").addEventListener("click",loadData);
+F("btnApply").addEventListener("click",applyChanges);
+F("chkAll").addEventListener("change",e=>{
+  document.querySelectorAll(".gChk").forEach(c=>{ c.checked=e.target.checked; });
+});
+F("btnMarkDel").addEventListener("click",()=>{
+  document.querySelectorAll(".gChk:checked").forEach(c=>{
+    const i=Number(c.dataset.idx);
+    if(GRID[i]) GRID[i]._status="DELETE";
+  });
+  renderGrid();
+  msg("Đã đánh dấu xóa các dòng đã chọn.");
+});
+F("rows").addEventListener("change",e=>{
+  const inp=e.target.closest(".gInp");
+  if(!inp) return;
+  const i=Number(inp.dataset.idx), f=inp.dataset.field;
+  if(!GRID[i]) return;
+  GRID[i][f]=f==="colorFee"?Number(inp.value||0):inp.value;
+  if(GRID[i]._status==="NONE") GRID[i]._status="EDIT";
+  renderGrid();
+});
+loadData();
+</script>
+</body></html>

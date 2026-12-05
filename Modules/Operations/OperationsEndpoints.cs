@@ -28,6 +28,86 @@ public static class OperationsEndpoints
             || string.Equals(f, "Von Tu co", StringComparison.OrdinalIgnoreCase);
     }
 
+    // Kiểm tra guard nguồn DMS40/0.01.Master.cs:10554-10659 & 11886-12002:
+    // Với 1 Spec + 1 đại lý active chỉ có duy nhất 1 Rule đang hiệu lực (FlagActive='1'),
+    // tính cả luật FlagAllDealer='1' nở ra toàn bộ đại lý đang hoạt động.
+    private static async Task<(string SpecCode, string DealerCode)?> FindActiveMinInvBalanceConflictAsync(
+        AppDbContext db, Guid orgId, string? excludeStMinInvNo,
+        List<string> candidateSpecs, bool candidateFlagAll, List<string> candidateDealers)
+    {
+        var specSet = candidateSpecs
+            .Select(s => (s ?? "").Trim().ToUpperInvariant())
+            .Where(s => s.Length > 0)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (specSet.Count == 0) return null;
+
+        var activeRulesQuery = db.MinInvBalances.Where(x => x.OrgId == orgId && x.FlagActive == "1");
+        if (!string.IsNullOrWhiteSpace(excludeStMinInvNo))
+            activeRulesQuery = activeRulesQuery.Where(x => x.StMinInvNo != excludeStMinInvNo);
+
+        var otherActiveRules = await activeRulesQuery
+            .Select(x => new { x.StMinInvNo, x.FlagAllDealer })
+            .ToListAsync();
+        if (otherActiveRules.Count == 0) return null;
+
+        var otherNos = otherActiveRules.Select(x => x.StMinInvNo).ToList();
+        var otherSpecs = await db.StMinInvBalanceSpecs
+            .Where(s => s.OrgId == orgId && otherNos.Contains(s.StMinInvNo))
+            .Select(s => new { s.StMinInvNo, s.SpecCode })
+            .ToListAsync();
+
+        var overlappingByNo = otherSpecs
+            .Where(s => specSet.Contains((s.SpecCode ?? "").Trim()))
+            .GroupBy(s => s.StMinInvNo)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.SpecCode.Trim().ToUpperInvariant()).First());
+        if (overlappingByNo.Count == 0) return null;
+
+        var activeDealers = await db.Dealers
+            .Where(d => d.OrgId == orgId && (d.FlagActive == "1" || (d.FlagActive == null && d.Status == "1")))
+            .Select(d => d.DealerCode.Trim().ToUpperInvariant())
+            .ToListAsync();
+        var activeDealerSet = activeDealers.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var candidateDealerSet = candidateFlagAll
+            ? activeDealerSet
+            : candidateDealers.Select(d => (d ?? "").Trim().ToUpperInvariant()).Where(d => d.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var overlapNos = overlappingByNo.Keys.ToList();
+        var otherDealersByNo = (await db.StMinInvBalanceDealers
+            .Where(d => d.OrgId == orgId && overlapNos.Contains(d.StMinInvNo))
+            .Select(d => new { d.StMinInvNo, d.DealerCode })
+            .ToListAsync())
+            .GroupBy(d => d.StMinInvNo)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(x => x.DealerCode.Trim().ToUpperInvariant()).ToHashSet(StringComparer.OrdinalIgnoreCase));
+
+        foreach (var rule in otherActiveRules)
+        {
+            if (!overlappingByNo.TryGetValue(rule.StMinInvNo, out var conflictSpec)) continue;
+            var otherAll = string.Equals((rule.FlagAllDealer ?? "0").Trim(), "1", StringComparison.Ordinal);
+
+            if (candidateFlagAll && otherAll)
+                return (conflictSpec, activeDealers.FirstOrDefault() ?? "ALL");
+
+            var otherSet = otherAll
+                ? activeDealerSet
+                : (otherDealersByNo.TryGetValue(rule.StMinInvNo, out var ds) ? ds : new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+            var hit = candidateDealerSet.FirstOrDefault(d => otherSet.Contains(d));
+            if (hit is not null)
+                return (conflictSpec, hit);
+
+            // Nếu một phía FlagAllDealer='1' nhưng bảng Dealers chưa seed đại lý nào, vẫn chặn xung đột đại lý chỉ định
+            if (otherAll && candidateDealers.Count > 0 && activeDealers.Count == 0)
+                return (conflictSpec, candidateDealers[0].Trim().ToUpperInvariant());
+            if (candidateFlagAll && !otherAll && otherSet.Count > 0 && activeDealers.Count == 0)
+                return (conflictSpec, otherSet.First());
+        }
+
+        return null;
+    }
+
     public static WebApplication MapOperationsEndpoints(this WebApplication app)
     {
         // =====================================================================
@@ -255,6 +335,7 @@ public static class OperationsEndpoints
             var now = DateTime.Now;
             var rejectedRows = 0;
             var vinsFreed = 0;
+            var approvedCars = 0;
 
             if (dto.ModeApprove == 1)
             {
@@ -293,6 +374,109 @@ public static class OperationsEndpoints
                 if (o.Status != "A1")
                     return Results.BadRequest(new { error = "CommonAppData_CarDeliveryOrderStatusNotMatched", expected = "A1", current = o.Status });
 
+                if (dto.Approved)
+                {
+                    // Guard & cascade chuẩn Biz.HTC.WH.cs:48838-49031 (CarDeliveryOrderApprove2_New20181119):
+                    // 1. Kiểm tra xe còn VIN (CarDeliveryOrderApprove2_InvalidVIN) và đang active + DeliveryStatus='P' (CarDeliveryOrderApprove2_InvalidDetailCarStatus)
+                    // 2. Cascade DeliveryOrderCar (ConfirmStatus='A', DeliveryVIN=cc.VIN, DeliveryOutDate=now),
+                    //    CarVinMaster (DeliveryStatus='A', FlagAllowChangeVIN='0'), VinMyStatus (DeliveryOutDate=now).
+                    var doCars = await db.DeliveryOrderCars
+                        .Where(x => x.OrgId == t.OrgId && x.DoId == o.Id)
+                        .OrderBy(x => x.Id)
+                        .ToListAsync();
+
+                    var carIds = doCars.Select(x => x.CarId).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
+                    var vins = doCars.Select(x => x.Vin).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
+
+                    var matchedCars = await db.CarVinMasters
+                        .Where(c => c.OrgId == t.OrgId
+                            && ((c.CarId != null && carIds.Contains(c.CarId)) || vins.Contains(c.VIN)))
+                        .ToListAsync();
+
+                    var byCarId = matchedCars
+                        .Where(c => !string.IsNullOrWhiteSpace(c.CarId))
+                        .GroupBy(c => c.CarId!, StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                    var byVin = matchedCars
+                        .Where(c => !string.IsNullOrWhiteSpace(c.VIN))
+                        .GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                    var pairs = new List<(DeliveryOrderCar Dc, CarVinMaster Cc)>();
+                    foreach (var dc in doCars)
+                    {
+                        CarVinMaster? cc = null;
+                        if (!string.IsNullOrWhiteSpace(dc.CarId) && byCarId.TryGetValue(dc.CarId, out var cById))
+                            cc = cById;
+                        else if (!string.IsNullOrWhiteSpace(dc.Vin) && byVin.TryGetValue(dc.Vin, out var cByVin))
+                            cc = cByVin;
+
+                        if (cc is null || string.IsNullOrWhiteSpace(cc.VIN))
+                            return Results.BadRequest(new
+                            {
+                                error = "CarDeliveryOrderApprove2_InvalidVIN",
+                                detailCarId = dc.CarId ?? dc.Vin,
+                                detailVIN = cc?.VIN
+                            });
+
+                        var flagActive = (cc.FlagActive ?? "").Trim();
+                        var dlvStatus = (cc.DeliveryStatus ?? "").Trim();
+                        if (!string.Equals(flagActive, "1", StringComparison.Ordinal)
+                            || !string.Equals(dlvStatus, "P", StringComparison.Ordinal))
+                            return Results.BadRequest(new
+                            {
+                                error = "CarDeliveryOrderApprove2_InvalidDetailCarStatus",
+                                detailCarId = cc.CarId ?? dc.CarId ?? dc.Vin,
+                                detailFlagActive = cc.FlagActive,
+                                detailDeliveryStatus = cc.DeliveryStatus
+                            });
+
+                        pairs.Add((dc, cc));
+                    }
+
+                    var vinSet = pairs.Select(p => p.Cc.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    var vmsMap = (await db.VinMyStatuses
+                        .Where(v => v.OrgId == t.OrgId && vinSet.Contains(v.VIN))
+                        .ToListAsync())
+                        .GroupBy(v => v.VIN, StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                    foreach (var (dc, cc) in pairs)
+                    {
+                        dc.ConfirmStatus = "A";
+                        dc.DeliveryVIN = cc.VIN;
+                        dc.DeliveryOutDate = now;
+                        dc.LogLUDateTime = now;
+                        dc.LogLUBy = who;
+
+                        cc.DeliveryStatus = "A";
+                        cc.FlagAllowChangeVIN = "0";
+                        cc.LogLUDateTime = now;
+                        cc.LogLUBy = who;
+
+                        if (vmsMap.TryGetValue(cc.VIN, out var vms))
+                        {
+                            vms.DeliveryOutDate = now;
+                            vms.LogLUDateTime = now;
+                            vms.LogLUBy = who;
+                        }
+                        else
+                        {
+                            var newVms = new VinMyStatus
+                            {
+                                OrgId = t.OrgId,
+                                VIN = cc.VIN,
+                                DeliveryOutDate = now,
+                                LogLUDateTime = now,
+                                LogLUBy = who
+                            };
+                            db.VinMyStatuses.Add(newVms);
+                            vmsMap[cc.VIN] = newVms;
+                        }
+                        approvedCars++;
+                    }
+                }
+
                 o.Status = dto.Approved ? "A2" : "P";
                 o.Approved2At = now;
                 o.ApprovedBy2 = who;
@@ -308,7 +492,8 @@ public static class OperationsEndpoints
                 approved = dto.Approved,
                 status = o.Status,
                 rejectedRows,
-                vinsFreed
+                vinsFreed,
+                approvedCars
             });
         }).RequireAuthorization();
 
@@ -1099,6 +1284,23 @@ public static class OperationsEndpoints
             if (!string.IsNullOrWhiteSpace(flagActive))
                 q = q.Where(x => x.FlagActive == flagActive.Trim());
 
+            var specFilter = (specCode ?? "").Trim().ToUpperInvariant();
+            var dealerFilter = (dealerCode ?? "").Trim().ToUpperInvariant();
+            if (specFilter.Length > 0)
+            {
+                var matchSpecNos = db.StMinInvBalanceSpecs
+                    .Where(s => s.OrgId == t.OrgId && s.SpecCode.ToUpper().Contains(specFilter))
+                    .Select(s => s.StMinInvNo);
+                q = q.Where(x => matchSpecNos.Contains(x.StMinInvNo));
+            }
+            if (dealerFilter.Length > 0)
+            {
+                var matchDealerNos = db.StMinInvBalanceDealers
+                    .Where(d => d.OrgId == t.OrgId && d.DealerCode.ToUpper().Contains(dealerFilter))
+                    .Select(d => d.StMinInvNo);
+                q = q.Where(x => x.FlagAllDealer == "1" || matchDealerNos.Contains(x.StMinInvNo));
+            }
+
             var headers = await q.OrderByDescending(x => x.Id).Take(300).ToListAsync();
             var nos = headers.Select(h => h.StMinInvNo).ToList();
 
@@ -1113,9 +1315,6 @@ public static class OperationsEndpoints
                 .ToDictionary(g => g.Key, g => g.Select(x => x.SpecCode).OrderBy(x => x).ToList());
             var dealersByNo = allDealers.GroupBy(d => d.StMinInvNo)
                 .ToDictionary(g => g.Key, g => g.Select(x => x.DealerCode).OrderBy(x => x).ToList());
-
-            var specFilter = (specCode ?? "").Trim().ToUpperInvariant();
-            var dealerFilter = (dealerCode ?? "").Trim().ToUpperInvariant();
 
             var items = headers.Select(h =>
             {
@@ -1140,10 +1339,7 @@ public static class OperationsEndpoints
                     specs = sp,
                     dealers = dl
                 };
-            })
-            .Where(x => specFilter.Length == 0 || x.specs.Any(s => s.Contains(specFilter, StringComparison.OrdinalIgnoreCase)))
-            .Where(x => dealerFilter.Length == 0 || x.FlagAllDealer == "1" || x.dealers.Any(d => d.Contains(dealerFilter, StringComparison.OrdinalIgnoreCase)))
-            .ToList();
+            }).ToList();
 
             return Results.Ok(new { count = items.Count, items });
         }).RequireAuthorization();
@@ -1207,6 +1403,17 @@ public static class OperationsEndpoints
 
             if (await db.MinInvBalances.AnyAsync(x => x.OrgId == t.OrgId && x.StMinInvNo == stNo))
                 return Results.BadRequest(new { error = "St_MinInvBalance_CheckDB_StMinInvExist", stMinInvNo = stNo, message = $"Mã định mức {stNo} đã tồn tại!" });
+
+            // Guard DMS40/0.01.Master.cs:10554-10659: 1 Spec + 1 đại lý active chỉ có 1 Rule đang hiệu lực
+            var addConflict = await FindActiveMinInvBalanceConflictAsync(db, t.OrgId, null, specs, flagAll, dealers);
+            if (addConflict is not null)
+                return Results.BadRequest(new
+                {
+                    error = "St_MinInvBalance_Add_MapSpecCodeAndDealerExisted",
+                    specCode = addConflict.Value.SpecCode,
+                    dealerCode = addConflict.Value.DealerCode,
+                    message = $"1 Spec ({addConflict.Value.SpecCode}) + 1 đại lý ({addConflict.Value.DealerCode}) chỉ được có 1 Rule đang hiệu lực!"
+                });
 
             db.MinInvBalances.Add(new MinInvBalance
             {
@@ -1299,6 +1506,32 @@ public static class OperationsEndpoints
                     if (dto.Dealers is not null || existingDealerCount == 0)
                         return Results.BadRequest(new { error = "St_MinInvBalance_Update_Input_MinInvBalanceDealerTblInvalid", message = "Không có Đại lý nào được chọn!" });
                 }
+            }
+
+            // Guard DMS40/0.01.Master.cs:11886-12002: nếu rule đang hiệu lực, kiểm không trùng cặp (SpecCode, DealerCode) với rule active khác
+            if (h.FlagActive == "1")
+            {
+                var effSpecs = specs ?? await db.StMinInvBalanceSpecs
+                    .Where(x => x.OrgId == t.OrgId && x.StMinInvNo == stNo)
+                    .Select(x => x.SpecCode)
+                    .ToListAsync();
+                var effDealers = flagAll
+                    ? new List<string>()
+                    : (updatingDealers && dto.Dealers is not null
+                        ? dealers!
+                        : await db.StMinInvBalanceDealers
+                            .Where(x => x.OrgId == t.OrgId && x.StMinInvNo == stNo)
+                            .Select(x => x.DealerCode)
+                            .ToListAsync());
+                var putConflict = await FindActiveMinInvBalanceConflictAsync(db, t.OrgId, stNo, effSpecs, flagAll, effDealers);
+                if (putConflict is not null)
+                    return Results.BadRequest(new
+                    {
+                        error = "St_MinInvBalance_Add_MapSpecCodeAndDealerExisted",
+                        specCode = putConflict.Value.SpecCode,
+                        dealerCode = putConflict.Value.DealerCode,
+                        message = $"1 Spec ({putConflict.Value.SpecCode}) + 1 đại lý ({putConflict.Value.DealerCode}) chỉ được có 1 Rule đang hiệu lực!"
+                    });
             }
 
             var who = Actor(user);
@@ -1490,22 +1723,19 @@ public static class OperationsEndpoints
                     return Results.BadRequest(new { error = "Auto_MapVIN_StorageRate_Save_InvalidValue", check = new { r.MBVal, r.MTVal, r.MNVal } });
             }
 
-            // Kiểm quy tắc WinForm FrmAuto_MapVIN_StorageRate.cs:164-208 trên dòng thêm/sửa (nếu bật StrictWinFormCheck = true mặc định)
-            if (dto.StrictWinFormCheck ?? true)
+            // Guard nguồn DMS40/zTemp.0.20.MapVIN.cs:77525-77538: bắt buộc tổng MB + MT + MN == 100% trên mọi dòng thêm/sửa (không cho phép bypass)
+            foreach (var r in upsertRows)
             {
-                foreach (var r in upsertRows)
-                {
-                    var mb = r.MBVal ?? 0m;
-                    var mt = r.MTVal ?? 0m;
-                    var mn = r.MNVal ?? 0m;
-                    if (mb > 100m || mt > 100m || mn > 100m || (mb + mt + mn) > 100m)
-                        return Results.BadRequest(new
-                        {
-                            error = "Auto_MapVIN_StorageRate_Save_InvalidValue",
-                            message = "Tỷ lệ Cầu map Miền Bắc(%) + Tỷ lệ Cầu map Miền Trung(%) + Tỷ lệ Cầu map Miền Nam(%) phải >= 0 và <= 100!",
-                            check = new { r.StorageCode, r.ModelCode, r.SpecCode, r.ColorExtCode, mb, mt, mn }
-                        });
-                }
+                var mb = r.MBVal ?? 0m;
+                var mt = r.MTVal ?? 0m;
+                var mn = r.MNVal ?? 0m;
+                if (mb < 0m || mb > 100m || mt < 0m || mt > 100m || mn < 0m || mn > 100m || (mb + mt + mn) != 100m)
+                    return Results.BadRequest(new
+                    {
+                        error = "Auto_MapVIN_StorageRate_Save_InvalidValue",
+                        message = "Tổng tỷ lệ Cầu map Miền Bắc(%) + Tỷ lệ Cầu map Miền Trung(%) + Tỷ lệ Cầu map Miền Nam(%) phải bằng đúng 100%!",
+                        check = new { r.StorageCode, r.ModelCode, r.SpecCode, r.ColorExtCode, mb, mt, mn, totalVal = mb + mt + mn }
+                    });
             }
 
             var who = Actor(user);
@@ -1553,6 +1783,9 @@ public static class OperationsEndpoints
                 message = "Lưu thành công!"
             });
         }).RequireAuthorization();
+
+        // Wave 5: đăng ký 8 màn hình 2010.HTC tách riêng (0 dòng sửa thêm trong Program.cs)
+        app.MapOperationsWave5Endpoints();
 
         return app;
     }

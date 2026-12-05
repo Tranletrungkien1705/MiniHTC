@@ -24,7 +24,7 @@
 </style></head>
 <body>
 <h1>Tỷ lệ phân bổ kho Map VIN tự động DMS 4.0 <span class="muted">(port 1:1 FrmAuto_MapVIN_StorageRate.cs — Auto_MapVIN_StorageRate)</span></h1>
-<p class="muted">Khóa bộ bốn <code>(StorageCode, ModelCode, SpecCode, ColorExtCode)</code> với 3 miền độc lập <code>MBVal</code> / <code>MTVal</code> / <code>MNVal</code> (mỗi giá trị <code>0–100%</code> và tổng <code>MB + MT + MN ≤ 100%</code> theo validate WinForm). Lưu theo 2 pha: xóa dòng <code>DELETE</code> (<code>FlagIsDelete='1'</code>) trước, sau đó xóa-và-chèn lại dòng <code>NEW/EDIT</code> (<code>FlagIsDelete='0'</code>).</p>
+<p class="muted">Khóa bộ bốn <code>(StorageCode, ModelCode, SpecCode, ColorExtCode)</code> với 3 miền độc lập <code>MBVal</code> / <code>MTVal</code> / <code>MNVal</code> (mỗi giá trị <code>0–100%</code> và bắt buộc tổng <code>MB + MT + MN = 100%</code> theo chuẩn nguồn <code>Auto_MapVIN_StorageRate_Save</code>). Lưu theo 2 pha: xóa dòng <code>DELETE</code> (<code>FlagIsDelete='1'</code>) trước, sau đó xóa-và-chèn lại dòng <code>NEW/EDIT</code> (<code>FlagIsDelete='0'</code>).</p>
 
 <div class="card">
   <h2>Thêm / Cập nhật dòng tỷ lệ vào lưới</h2>
@@ -76,15 +76,27 @@
 </div>
 
 <script>
-let TOKEN=null; let MASTERS={storages:[],models:[],specs:[],colors:[]}; let GRID=[];
+let TOKEN=localStorage.getItem("minihtc_token")||null; let MASTERS={storages:[],models:[],specs:[],colors:[]}; let GRID=[];
 const KEY="demo-htc"; const F=id=>document.getElementById(id);
 const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 
 async function token(){
   if(TOKEN) return TOKEN;
-  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
-    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
-  TOKEN=(await r.json()).access_token; return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
 }
 function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
 function msg(t){ F("msg").textContent=t; }
@@ -96,7 +108,7 @@ function validateTriple(mb,mt,mn){
   if(mb<0||mb>100) return "Tỷ lệ Cầu map Miền Bắc(%) phải >= 0 và <= 100!";
   if(mt<0||mt>100) return "Tỷ lệ Cầu map Miền Trung(%) phải >= 0 và <= 100!";
   if(mn<0||mn>100) return "Tỷ lệ Cầu map Miền Nam(%) phải >= 0 và <= 100!";
-  if(mb+mt+mn<0||mb+mt+mn>100) return "Tỷ lệ Cầu map Miền Bắc(%) + Miền Trung(%) + Miền Nam(%) phải >= 0 và <= 100!";
+  if(Math.abs((mb+mt+mn)-100)>0.0001) return "Tổng tỷ lệ Cầu map Miền Bắc(%) + Miền Trung(%) + Miền Nam(%) phải bằng đúng 100%!";
   return null;
 }
 
