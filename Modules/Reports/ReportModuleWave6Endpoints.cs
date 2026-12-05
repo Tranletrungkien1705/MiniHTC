@@ -333,8 +333,10 @@ public static class ReportModuleWave6Endpoints
             foreach (var doc in doCars)
             {
                 if (!doById.TryGetValue(doc.DoId, out var hdr)) continue;
-                var vKey = Clean(doc.Vin);
-                if (vKey is not null && !activeDoByCarOrVin.ContainsKey(vKey)) activeDoByCarOrVin[vKey] = (doc, hdr);
+                foreach (var key in new[] { Clean(doc.Vin), Clean(doc.DeliveryVIN), Clean(doc.CarId) }.Where(x => x is not null))
+                {
+                    if (!activeDoByCarOrVin.ContainsKey(key!)) activeDoByCarOrVin[key!] = (doc, hdr);
+                }
             }
 
             var dealDtlsByCarOrVin = new Dictionary<string, List<(DealerDealDetail dtl, DealerDeal deal)>>(StringComparer.OrdinalIgnoreCase);
@@ -381,7 +383,8 @@ public static class ReportModuleWave6Endpoints
                 if (hasRetail) continue;
 
                 (DeliveryOrderCar doc, DeliveryOrder hdr)? actDo = null;
-                if (vKey is not null && activeDoByCarOrVin.TryGetValue(vKey, out var foundDo)) actDo = foundDo;
+                if (cKey is not null && activeDoByCarOrVin.TryGetValue(cKey, out var foundDoByCar)) actDo = foundDoByCar;
+                if (actDo is null && vKey is not null && activeDoByCarOrVin.TryGetValue(vKey, out var foundDo)) actDo = foundDo;
 
                 var curDeal = relDeals?.OrderByDescending(x => x.dtl.FlagCurrent == "1").ThenByDescending(x => x.deal.DealDate).FirstOrDefault();
                 if (actDo is not null && actDo.Value.doc.DeliveryOutDate != null && actDo.Value.doc.DeliveryOutDate <= today)
@@ -427,8 +430,27 @@ public static class ReportModuleWave6Endpoints
                 estBuckets[k] = cur;
             }
 
-            // 4) Hợp nhất toàn bộ bộ khóa có phát sinh
-            var allKeys = dealerBuckets.Keys.Union(contractBuckets.Keys).ToHashSet();
+            // 4) Hợp nhất toàn bộ bộ khóa có phát sinh (bao gồm Rpt_EstimateDeliveryPlan)
+            var colorByExt = colors
+                .Where(c => !string.IsNullOrWhiteSpace(c.ColorExtCode))
+                .GroupBy(c => $"{c.ModelCode}|{c.ColorExtCode}", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().ColorCode, StringComparer.OrdinalIgnoreCase);
+            var coveredEstKeys = dealerBuckets.Keys.Union(contractBuckets.Keys)
+                .Select(k =>
+                {
+                    colorMap.TryGetValue($"{k.m}|{k.c}", out var colObj);
+                    var ext = (Clean(colObj?.ColorExtCode) ?? k.c).ToUpperInvariant();
+                    return (k.dl, k.m, k.s, ext);
+                })
+                .ToHashSet();
+            var extraEstKeys = estBuckets.Keys
+                .Where(ek => !coveredEstKeys.Contains(ek))
+                .Select(ek =>
+                {
+                    var cc = colorByExt.TryGetValue($"{ek.m}|{ek.extColor}", out var mappedCc) ? mappedCc.ToUpperInvariant() : ek.extColor;
+                    return (dl: ek.dl, m: ek.m, s: ek.s, c: cc);
+                });
+            var allKeys = dealerBuckets.Keys.Union(contractBuckets.Keys).Union(extraEstKeys).ToHashSet();
             var items = new List<object>();
             int idx = 0;
 
@@ -459,9 +481,9 @@ public static class ReportModuleWave6Endpoints
                 var qtyMatchDlCtr = Math.Min(totalDealer, totalContract);
                 var qtyCarDealer = Math.Max(0, totalDealer - totalContract);
                 var qtyCarContract = Math.Max(0, totalContract - totalDealer);
+                var qtyPlanDelivery = ebk.qtyPlanMap + ebk.qtyAvailMap;
                 var qtyPlanMap = HasFlag("QtyPlanMap") ? ebk.qtyPlanMap : 0;
                 var qtyAvailMap = HasFlag("QtyAvailMap") ? ebk.qtyAvailMap : 0;
-                var qtyPlanDelivery = qtyPlanMap + qtyAvailMap;
                 var qtyMatchByMonth = Math.Min(totalDealer + qtyPlanDelivery, totalContract);
 
                 if (totalDealer == 0 && totalContract == 0 && qtyPlanDelivery == 0) continue;
@@ -899,6 +921,14 @@ public static class ReportModuleWave6Endpoints
             }
 
             var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            if (mode == "AREA" && !isHtc)
+            {
+                return Results.Json(new
+                {
+                    error = "ErrHTC.CommonAppData_MstDealerCannotAccess",
+                    message = $"Tài khoản đại lý {effUserDealer} không được phép tra cứu báo cáo theo khu vực!"
+                }, statusCode: 403);
+            }
             var reqDealer = Clean(dealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, reqDealer, "ErrHTC") is { } denied)
                 return denied;
@@ -952,7 +982,7 @@ public static class ReportModuleWave6Endpoints
                 var dSmType = Clean(d.SMType) ?? "";
                 if (reqSmType is not null && !string.Equals(dSmType, reqSmType, StringComparison.OrdinalIgnoreCase)) continue;
 
-                var provCode = Clean(d.ProvinceCode) ?? Clean(dlObj.ProvinceCode) ?? "";
+                var provCode = Clean(dlObj.ProvinceCode) ?? Clean(d.ProvinceCode) ?? "";
                 var dArea = provCode.Length > 0 ? provMap.GetValueOrDefault(provCode, "") : "";
                 if (mode == "AREA" && allowedAreas is not null && !allowedAreas.Contains(dArea)) continue;
 
@@ -1300,13 +1330,21 @@ public static class ReportModuleWave6Endpoints
             if (effDealer is not null)
                 dealers = dealers.Where(d => string.Equals(d.DealerCode, effDealer, StringComparison.OrdinalIgnoreCase)).ToList();
 
-            var instances = await db.PartInstances
-                .Where(pi => pi.OrgId == t.OrgId && pi.Status == "1" && pi.StockInId != null)
-                .ToListAsync();
-            var stockByDealerPart = instances
-                .Where(pi => !string.IsNullOrWhiteSpace(pi.DealerCode) && !string.IsNullOrWhiteSpace(pi.PartCode))
-                .GroupBy(pi => (pi.DealerCode!.Trim().ToUpperInvariant(), pi.PartCode.Trim().ToUpperInvariant()))
-                .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+            var svcParts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId && p.FlagActive == "1").ToListAsync();
+            var partIdToCode = svcParts
+                .Where(p => !string.IsNullOrWhiteSpace(p.DealerCode) && !string.IsNullOrWhiteSpace(p.PartID) && !string.IsNullOrWhiteSpace(p.PartCode))
+                .GroupBy(p => (p.DealerCode!.Trim().ToUpperInvariant(), p.PartID!.Trim().ToUpperInvariant()))
+                .ToDictionary(g => g.Key, g => g.First().PartCode.Trim().ToUpperInvariant());
+            var balances = await db.SerInvStockBalances.Where(b => b.OrgId == t.OrgId).ToListAsync();
+            var stockByDealerPart = new Dictionary<(string dl, string partCode), decimal>();
+            foreach (var b in balances)
+            {
+                if (string.IsNullOrWhiteSpace(b.DealerCode) || string.IsNullOrWhiteSpace(b.PartID)) continue;
+                var k = (b.DealerCode.Trim().ToUpperInvariant(), b.PartID.Trim().ToUpperInvariant());
+                if (!partIdToCode.TryGetValue(k, out var pCode)) continue;
+                var dpKey = (k.Item1, pCode);
+                stockByDealerPart[dpKey] = stockByDealerPart.GetValueOrDefault(dpKey) + b.InStockQuantity;
+            }
 
             var items = new List<object>();
             int idx = 0;
@@ -1567,17 +1605,19 @@ public static class ReportModuleWave6Endpoints
         var instances = await db.PartInstances.Where(pi => pi.OrgId == t.OrgId).ToListAsync();
         var stockIns = await db.ServiceStockIns.Where(si => si.OrgId == t.OrgId).ToListAsync();
         var stockInLines = await db.ServiceStockInLines.Where(l => l.OrgId == t.OrgId).ToListAsync();
+        var stockOuts = await db.ServiceStockOuts.Where(so => so.OrgId == t.OrgId).ToListAsync();
+        var partStockOuts = await db.PartStockOuts.Where(so => so.OrgId == t.OrgId).ToListAsync();
 
         var partTypeMap = partTypes.ToDictionary(pt => pt.Id, pt => pt.TypeName);
         var locById = locations.Where(l => !string.IsNullOrWhiteSpace(l.LocationID))
             .GroupBy(l => l.LocationID!.Trim(), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().LocationCode ?? g.Key, StringComparer.OrdinalIgnoreCase);
         var siById = stockIns.ToDictionary(s => s.Id);
+        var soStatusById = stockOuts.ToDictionary(s => s.Id, s => s.Status);
+        var psoStatusById = partStockOuts.ToDictionary(s => s.Id, s => s.Status);
 
         var partByDealerCode = new Dictionary<(string dl, string code), ServicePart>();
         var partByDealerId = new Dictionary<(string dl, string pid), ServicePart>();
-        var partByCodeFallback = parts.GroupBy(p => p.PartCode.Trim(), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         foreach (var p in parts)
         {
@@ -1594,6 +1634,7 @@ public static class ReportModuleWave6Endpoints
         foreach (var pi in instances)
         {
             if (pi.Status is "4" or "5") continue;
+            if (string.IsNullOrWhiteSpace(pi.LocationID)) continue;
             var dlCode = Clean(pi.DealerCode) ?? "";
             if (effDealer is not null && !string.Equals(dlCode, effDealer, StringComparison.OrdinalIgnoreCase)) continue;
 
@@ -1603,8 +1644,6 @@ public static class ReportModuleWave6Endpoints
                 partByDealerId.TryGetValue((dlKey, pi.PartID.Trim().ToUpperInvariant()), out part);
             if (part is null && !string.IsNullOrWhiteSpace(pi.PartCode))
                 partByDealerCode.TryGetValue((dlKey, pi.PartCode.Trim().ToUpperInvariant()), out part);
-            if (part is null && !string.IsNullOrWhiteSpace(pi.PartCode))
-                partByCodeFallback.TryGetValue(pi.PartCode.Trim(), out part);
             if (part is null) continue;
 
             if (partTokens.Count > 0)
@@ -1644,7 +1683,10 @@ public static class ReportModuleWave6Endpoints
                 dQty += pi.Quantity;
                 dVal += val;
             }
-            if (pi.Status == "2" && pi.DateOut.HasValue && pi.DateOut.Value < dtToNext)
+            var outCancelled = pi.StockOutId.HasValue
+                && ((soStatusById.TryGetValue(pi.StockOutId.Value, out var soSt) && soSt is "4" or "5")
+                 || (psoStatusById.TryGetValue(pi.StockOutId.Value, out var psoSt) && psoSt is "4" or "5"));
+            if (!outCancelled && pi.Status == "2" && pi.DateOut.HasValue && pi.DateOut.Value < dtToNext)
             {
                 dQty -= pi.Quantity;
                 dVal -= val;

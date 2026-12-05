@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo tính phạt thanh toán chậm</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1520px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  tfoot td{font-weight:700;background:var(--bg-soft);border-top:2px solid var(--line)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo tính phạt thanh toán chậm <span class="muted">(port 1:1 FrmRptPenaltyPmtDelay.cs — Ord_SalesOrder / Car_Car / Pmt_Payment)</span></h1>
+<p class="muted">Nguồn LIVE: ReportService.Rpt_PenaltyPmtDelay → BizHTC.zTemp.cs:20909,21189 &amp; RptSQLQuery.cs:28048.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện thống kê</h3>
+  <div class="row">
+    <div><label>Ngày XN ĐH từ</label><input id="apprFrom" type="date"></div>
+    <div><label>Ngày XN ĐH đến</label><input id="apprTo" type="date"></div>
+    <div><label>Ngày xem BC (paymentEndDateTo)</label><input id="pmtTo" type="date"></div>
+    <div><label>Đại lý</label><select id="dealerCode"><option value="">-- Tất cả --</option></select></div>
+    <div><label>Số đơn hàng</label><input id="soCode" type="text" placeholder="SO..." style="width:130px"></div>
+    <div><label>Trạng thái TTC</label>
+      <select id="ttcStatus"><option value="0">0 - Chưa tính TTC</option><option value="1">1 - Đã tính TTC</option></select>
+    </div>
+    <div><label>Pháp nhân</label>
+      <select id="flagIsHtc"><option value="2">HTV</option><option value="1">HTC</option><option value="">Tất cả</option></select>
+    </div>
+    <div style="padding-bottom:6px">
+      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="checkWH" type="checkbox"> Dữ liệu lịch sử (WH)
+      </label>
+    </div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Tổng hợp phạt chậm thanh toán theo Đơn hàng</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Mã ĐL</th><th>Đại lý</th><th>Số ĐH</th><th>Ngày XN ĐH</th>
+          <th class="num">SL duyệt</th><th class="num">Giá trị ĐH thực tế</th>
+          <th class="num">Chậm TT cọc</th><th class="num">Chậm PH BL</th><th class="num">Chậm TT BL</th>
+          <th class="num">Chậm TT 60%</th><th class="num">Chậm TT 40%</th><th class="num">Tổng ngày phạt</th>
+          <th class="num">% phạt</th><th class="num">Tiền phạt TTC</th><th class="num">Phạt thực tế</th><th>Sắp hủy</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="17" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Chi tiết xe tính phạt (`Rpt_Car_Car_CalcDateTTC`)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>CarId</th><th>Mã ĐL</th><th>Số ĐH</th><th>VIN</th><th>Model</th><th>Spec</th>
+          <th>Hết hạn cọc</th><th>Hết hạn BL</th><th>Ngày mở BL</th><th>Ngày KT BL</th>
+          <th>TT tối thiểu</th><th>TT 60%</th><th>TT 100%</th><th class="num">% chậm cọc</th><th class="num">Giá thực tế</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyDtl"><tr><td colspan="16" class="muted">Chưa có chi tiết xe.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+let DTL_ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+const now = new Date();
+const y = now.getFullYear(), m = String(now.getMonth()+1).padStart(2,"0"), dStr = String(now.getDate()).padStart(2,"0");
+F("apprFrom").value = `${y}-01-01`;
+F("apprTo").value = `${y}-${m}-${dStr}`;
+F("pmtTo").value = `${y}-${m}-${dStr}`;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function buildParams() {
+  const f = F("apprFrom").value, t = F("apprTo").value, p = F("pmtTo").value;
+  if (!f) { setMsg("Vui lòng nhập Ngày xác nhận ĐH từ!", true); return null; }
+  if (f && t && f > t) { setMsg("Ngày xác nhận ĐH từ không được lớn hơn đến ngày!", true); return null; }
+  if (!p) { setMsg("Vui lòng chọn Ngày xem báo cáo!", true); return null; }
+  const qs = new URLSearchParams();
+  qs.set("approvedDate2From", f);
+  if (t) qs.set("approvedDate2To", t);
+  qs.set("paymentEndDateTo", p);
+  qs.set("ttcStatus", F("ttcStatus").value);
+  if (F("soCode").value.trim()) qs.set("soCode", F("soCode").value.trim());
+  if (F("dealerCode").value) qs.set("dealerCode", F("dealerCode").value);
+  if (F("flagIsHtc").value) qs.set("flagIsHtc", F("flagIsHtc").value);
+  if (F("checkWH").checked) qs.set("checkWH", "true");
+  return qs;
+}
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/mod/reports/penalty-pmt-delay/dealers", {headers: H()});
+  if (!r.ok) return;
+  const d = await r.json();
+  const sel = F("dealerCode");
+  sel.innerHTML = (d.isHtc ? '<option value="">-- Tất cả --</option>' : '')
+    + (d.dealers || []).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} — ${esc(x.dealerName)}</option>`).join("");
+  if (d.lockedDealerCode) { sel.value = d.lockedDealerCode; sel.disabled = true; }
+}
+
+async function searchData() {
+  const qs = buildParams();
+  if (!qs) return;
+  await getToken();
+  const r = await fetch("/api/mod/reports/penalty-pmt-delay?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  DTL_ITEMS = d.detailItems || [];
+  render(d.totalPenaltyAmount || 0);
+  setMsg(`Tìm thấy ${ITEMS.length} đơn hàng (${DTL_ITEMS.length} xe chi tiết).`, false);
+}
+
+function render(totPenalty) {
+  if (!ITEMS.length) {
+    F("tbody").innerHTML = '<tr><td colspan="17" class="muted">Không có dữ liệu phạt chậm thanh toán.</td></tr>';
+    F("tfoot").innerHTML = "";
+  } else {
+    F("tbody").innerHTML = ITEMS.map(x => `<tr>
+      <td class="num">${esc(x.index)}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.dealerName)}</td>
+      <td><b>${esc(x.soCode)}</b></td><td>${esc(x.osodMinApprovedDate || "")}</td>
+      <td class="num">${esc(x.totalApprovedQuantity)}</td><td class="num">${esc(fmtNum(x.totalUnitPriceActual))}</td>
+      <td class="num">${esc(x.maxQtyDateDelayPmtCoc)}</td><td class="num">${esc(x.maxQtyDateDelayOpenGrm)}</td>
+      <td class="num">${esc(x.maxQtyDateDelayPmtGrm)}</td><td class="num">${esc(x.maxQtyDateDelay60Pmt)}</td>
+      <td class="num">${esc(x.maxQtyDelay40PmtRemain)}</td><td class="num"><b>${esc(x.totalDatePenalty)}</b></td>
+      <td class="num">${esc(x.mdcPenaltyPercent)}%</td><td class="num"><b>${esc(fmtNum(x.amountPenaltyTTC))}</b></td>
+      <td class="num">${esc(fmtNum(x.penalizeActual))}</td><td>${esc(x.flagEarlyCancel)}</td>
+    </tr>`).join("");
+    F("tfoot").innerHTML = `<tr><td colspan="14">Số dòng: ${ITEMS.length}</td><td class="num">Tổng:${esc(fmtNum(totPenalty))}</td><td colspan="2"></td></tr>`;
+  }
+  if (!DTL_ITEMS.length) {
+    F("tbodyDtl").innerHTML = '<tr><td colspan="16" class="muted">Không có chi tiết xe.</td></tr>';
+  } else {
+    F("tbodyDtl").innerHTML = DTL_ITEMS.map(x => `<tr>
+      <td class="num">${esc(x.index)}</td><td>${esc(x.carId)}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.soCode)}</td>
+      <td><b>${esc(x.vin)}</b></td><td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td>
+      <td>${esc(x.depositDutyEndDate || "")}</td><td>${esc(x.grtEndDate || "")}</td>
+      <td>${esc(x.pmgDateOpen || "")}</td><td>${esc(x.pmgdDateEnd || "")}</td>
+      <td>${esc(x.cmp1Date || "")}</td><td>${esc(x.cmp60Date || "")}</td><td>${esc(x.dutyCompletedDate || "")}</td>
+      <td class="num">${esc(x.totalPercentDelayPmtCoc)}%</td><td class="num">${esc(fmtNum(x.unitPriceActual))}</td>
+    </tr>`).join("");
+  }
+}
+
+async function exportCsv() {
+  const qs = buildParams();
+  if (!qs) return;
+  await getToken();
+  const r = await fetch("/api/mod/reports/penalty-pmt-delay/export?" + qs.toString(), {headers: H()});
+  if (!r.ok) { const d = await r.json().catch(() => ({})); setMsg(`Lỗi xuất CSV ${r.status}: ${d.message || ""}`, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "PenaltyPmtDelay.csv"; a.click();
+}
+
+F("checkWH").addEventListener("change", () => {
+  if (F("checkWH").checked && !window.confirm("Lấy dữ liệu lịch sử (WH) có thể mất nhiều thời gian. Tiếp tục?")) F("checkWH").checked = false;
+});
+F("btnSearch").addEventListener("click", searchData);
+F("btnExport").addEventListener("click", exportCsv);
+loadLookups();
+</script>
+</body>
+</html>

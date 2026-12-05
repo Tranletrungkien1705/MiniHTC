@@ -234,7 +234,7 @@ public static class ReportModuleWave3Endpoints
                 if (requestedDealers.Count > 0 && requestedDealers.Any(d => !string.Equals(d, effUserDealer, StringComparison.OrdinalIgnoreCase)))
                     return Results.Json(new
                     {
-                        error = "ErrCarSv.CommonNoAbilityForUser",
+                        error = "ErrCarSv.CommonAppData_MstDealerCannotAccess",
                         message = $"Tài khoản đại lý {effUserDealer} không được phép tra cứu báo cáo của đại lý khác!"
                     }, statusCode: 403);
                 requestedDealers = new List<string> { effUserDealer };
@@ -439,7 +439,7 @@ public static class ReportModuleWave3Endpoints
                 if (dealer is not null && !string.Equals(dealer, effUserDealer, StringComparison.OrdinalIgnoreCase))
                     return Results.Json(new
                     {
-                        error = "ErrCarSv.CommonNoAbilityForUser",
+                        error = "ErrCarSv.CommonAppData_MstDealerCannotAccess",
                         message = $"Đại lý {effUserDealer} không có quyền xem KPI của đại lý {dealer}!"
                     }, statusCode: 403);
                 dealer = effUserDealer;
@@ -509,7 +509,7 @@ public static class ReportModuleWave3Endpoints
                 if (dealer is not null && !string.Equals(dealer, effUserDealer, StringComparison.OrdinalIgnoreCase))
                     return Results.Json(new
                     {
-                        error = "ErrCarSv.CommonNoAbilityForUser",
+                        error = "ErrCarSv.CommonAppData_MstDealerCannotAccess",
                         message = $"Đại lý {effUserDealer} không có quyền xem dữ liệu thực tế của đại lý {dealer}!"
                     }, statusCode: 403);
                 dealer = effUserDealer;
@@ -738,7 +738,7 @@ public static class ReportModuleWave3Endpoints
             if (!isHtc && !string.Equals(dealer, effUserDealer, StringComparison.OrdinalIgnoreCase))
                 return Results.Json(new
                 {
-                    error = "ErrCarSv.CommonNoAbilityForUser",
+                    error = "ErrCarSv.CommonAppData_MstDealerCannotAccess",
                     message = $"Đại lý {effUserDealer} không có quyền tạo KPI cho đại lý {dealer}!"
                 }, statusCode: 403);
 
@@ -834,7 +834,7 @@ public static class ReportModuleWave3Endpoints
             if (!isHtc && !string.Equals(row.DealerCode, effUserDealer, StringComparison.OrdinalIgnoreCase))
                 return Results.Json(new
                 {
-                    error = "ErrCarSv.CommonNoAbilityForUser",
+                    error = "ErrCarSv.CommonAppData_MstDealerCannotAccess",
                     message = $"Đại lý {effUserDealer} không có quyền cập nhật KPI của đại lý {row.DealerCode}!"
                 }, statusCode: 403);
 
@@ -902,7 +902,7 @@ public static class ReportModuleWave3Endpoints
             if (dealer is null)
                 return Results.BadRequest(new { error = "ErrCarSv.Ser_RptKPI_Export", message = "Phải chọn đại lý!" });
             if (!isHtc && !string.Equals(dealer, effUserDealer, StringComparison.OrdinalIgnoreCase))
-                return Results.Json(new { error = "ErrCarSv.CommonNoAbilityForUser", message = "Không có quyền xuất KPI đại lý khác!" }, statusCode: 403);
+                return Results.Json(new { error = "ErrCarSv.CommonAppData_MstDealerCannotAccess", message = "Không có quyền xuất KPI đại lý khác!" }, statusCode: 403);
 
             var rows = await db.RptKpiLegacies
                 .Where(x => x.OrgId == t.OrgId && x.DealerCode == dealer && x.RptYear == yr && (x.Status == "1" || x.Status == null))
@@ -1173,7 +1173,7 @@ public static class ReportModuleWave3Endpoints
                 if (reqDealer is not null && !string.Equals(reqDealer, effUserDealer, StringComparison.OrdinalIgnoreCase))
                     return Results.Json(new
                     {
-                        error = "ErrHTC.CommonNoAbilityForUser",
+                        error = "ErrHTC.CommonAppData_MstDealerCannotAccess",
                         message = $"Đại lý {effUserDealer} không có quyền xem kế hoạch giao xe của đại lý {reqDealer}!"
                     }, statusCode: 403);
                 reqDealer = effUserDealer;
