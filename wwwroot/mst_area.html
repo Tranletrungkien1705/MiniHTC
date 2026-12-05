@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý Khu vực</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.72;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box}
+  input,select{width:100%}button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.danger{border:none;background:none;color:var(--bad);padding:2px 6px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.wrap{overflow-x:auto}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Quản lý Khu vực <span class="muted">(port 1:1 FrmArea.cs — Mst_Area)</span></h1>
+
+<div class="card">
+  <h3>Tra cứu &amp; thêm mới</h3>
+  <div class="grid">
+    <div><label>Mã khu vực</label><input id="fCode" placeholder="AreaCode"></div>
+    <div><label>Tên khu vực</label><input id="fName" placeholder="AreaName"></div>
+    <div><label>Trạng thái</label><select id="fStatus"><option value="">Tất cả</option><option value="1">1 - Hoạt động</option><option value="0">0 - Ngừng</option></select></div>
+  </div>
+  <div class="row">
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnReload" type="button">Tải lại</button>
+    <button id="btnApplyDb" class="primary" type="button">Lưu sửa đổi (Apply)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="grid" style="margin-top:10px">
+    <div><label>Mã khu vực mới *</label><input id="cCode" placeholder="VD: MT"></div>
+    <div><label>Tên khu vực mới *</label><input id="cName" placeholder="VD: Miền Trung"></div>
+    <div><label>Mã khu vực cha (AreaRootCode)</label><input id="cRoot" placeholder="Để trống nếu cấp 1"></div>
+    <div><label>AreaBUPattern</label><input id="cBu" placeholder="Tùy chọn"></div>
+  </div>
+  <div class="row">
+    <button id="btnCreate" class="primary" type="button">Thêm mới</button>
+    <span id="cMsg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Danh sách Khu vực</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>STT</th>
+          <th>Mã khu vực</th>
+          <th>Tên khu vực</th>
+          <th>Khu vực cha</th>
+          <th>Cấp (Level)</th>
+          <th>BU Pattern</th>
+          <th>Trạng thái</th>
+          <th>Người tạo</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody id="dbRows"><tr><td colspan="9" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Nhập Excel (CSV/TSV: Mã_khu_vực, Tên_khu_vực, Mã_khu_vực_cha, BU_Pattern, Status)</h3>
+  <div class="row" style="margin-top:0;margin-bottom:8px">
+    <button id="btnTpl" type="button">Xuất file mẫu</button>
+    <input id="fileImport" type="file" accept=".csv,.txt,.tsv" style="width:auto">
+    <button id="btnImportSave" class="primary" type="button">Áp dụng Import</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Mã khu vực</th><th>Tên khu vực</th><th>Khu vực cha</th><th>BU Pattern</th><th>Status</th></tr></thead>
+      <tbody id="exRows"><tr><td colspan="6" class="muted">Chưa nạp dữ liệu import.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+let DB_ROWS = [];
+let EX_ROWS = [];
+const F = id => document.getElementById(id);
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) {
+        const txt = (await r.text()).trim();
+        try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch { TOKEN = txt; }
+        if (TOKEN) return TOKEN;
+      }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+const setMsg = (id, text, isErr) => { const el = F(id); el.textContent = text || ""; el.className = "msg " + (isErr ? "err" : "ok"); };
+
+function renderDb() {
+  const tb = F("dbRows");
+  if (!DB_ROWS.length) {
+    tb.innerHTML = '<tr><td colspan="9" class="muted">Không có dữ liệu.</td></tr>';
+    return;
+  }
+  tb.innerHTML = DB_ROWS.map((o, i) => `
+    <tr>
+      <td>${o.index ?? (i + 1)}</td>
+      <td><b>${esc(o.areaCode)}</b></td>
+      <td><input data-idx="${i}" data-field="areaName" value="${esc(o.areaName)}"></td>
+      <td><input data-idx="${i}" data-field="areaRootCode" value="${esc(o.areaRootCode)}"></td>
+      <td>${o.level ?? 1}</td>
+      <td><input data-idx="${i}" data-field="areaBUPattern" value="${esc(o.areaBUPattern)}"></td>
+      <td>
+        <select data-idx="${i}" data-field="status" style="width:90px">
+          <option value="1" ${o.status === "1" ? "selected" : ""}>1</option>
+          <option value="0" ${o.status === "0" ? "selected" : ""}>0</option>
+        </select>
+      </td>
+      <td>${esc(o.createdBy)}</td>
+      <td><button class="danger btn-del" type="button" data-idx="${i}">Xóa</button></td>
+    </tr>`).join("");
+
+  tb.querySelectorAll("input[data-idx],select[data-idx]").forEach(el => {
+    el.addEventListener("change", ev => {
+      const idx = Number(ev.currentTarget.dataset.idx);
+      const fld = ev.currentTarget.dataset.field;
+      DB_ROWS[idx][fld] = ev.currentTarget.value;
+      DB_ROWS[idx]._dirty = true;
+    });
+  });
+
+  tb.querySelectorAll(".btn-del").forEach(btn => {
+    btn.addEventListener("click", async ev => {
+      const row = DB_ROWS[Number(ev.currentTarget.dataset.idx)];
+      if (!confirm("Xóa khu vực " + row.areaCode + "?")) return;
+      await getToken();
+      const r = await fetch("/api/mst/areas/save", {
+        method: "POST",
+        headers: hdr({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ rows: [{ areaCode: row.areaCode, action: "DELETE" }] })
+      });
+      const d = await r.json();
+      if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+      setMsg("msg", d.message || "Đã xóa.", false);
+      await load();
+    });
+  });
+}
+
+async function load() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fCode").value.trim()) p.set("areaCode", F("fCode").value.trim());
+  if (F("fName").value.trim()) p.set("areaName", F("fName").value.trim());
+  if (F("fStatus").value) p.set("status", F("fStatus").value);
+  const r = await fetch("/api/mst/areas?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  DB_ROWS = d.items || [];
+  renderDb();
+  setMsg("msg", `Tổng ${DB_ROWS.length} bản ghi.`, false);
+}
+
+F("btnCreate").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mst/areas/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      rows: [{
+        areaCode: F("cCode").value.trim(),
+        areaName: F("cName").value.trim(),
+        areaRootCode: F("cRoot").value.trim() || null,
+        areaBUPattern: F("cBu").value.trim() || null,
+        status: "1"
+      }]
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("cMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("cMsg", d.message || "Đã thêm.", false);
+  ["cCode", "cName", "cRoot", "cBu"].forEach(id => { F(id).value = ""; });
+  await load();
+});
+
+F("btnApplyDb").addEventListener("click", async () => {
+  const dirty = DB_ROWS.filter(x => x._dirty);
+  if (!dirty.length) { setMsg("msg", "Chưa có dòng nào chỉnh sửa.", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/areas/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: dirty })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("msg", `Đã lưu (${d.updated} sửa, ${d.added} thêm).`, false);
+  await load();
+});
+
+F("btnTpl").addEventListener("click", () => {
+  const blob = new Blob(["\uFEFFMã_khu_vực,Tên_khu_vực,Mã_khu_vực_cha,BU_Pattern,Status\nAREACODE,AREANAME,AREAROOTCODE,AREABUPATTERN,STATUS\n"], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Import_Mst_Area.csv";
+  a.click();
+});
+
+F("fileImport").addEventListener("change", async ev => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const lines = (await file.text()).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  EX_ROWS = [];
+  for (let i = 2; i < lines.length; i++) {
+    const c = lines[i].split(/[,\t;]/).map(v => v.replace(/^"|"$/g, "").trim());
+    if (!c[0]) continue;
+    EX_ROWS.push({ areaCode: c[0], areaName: c[1] || "", areaRootCode: c[2] || null, areaBUPattern: c[3] || null, status: c[4] || "1" });
+  }
+  F("exRows").innerHTML = EX_ROWS.map((o, i) => `<tr><td>${i + 1}</td><td>${esc(o.areaCode)}</td><td>${esc(o.areaName)}</td><td>${esc(o.areaRootCode)}</td><td>${esc(o.areaBUPattern)}</td><td>${esc(o.status)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Không có dòng dữ liệu.</td></tr>';
+});
+
+F("btnImportSave").addEventListener("click", async () => {
+  if (!EX_ROWS.length) { setMsg("msg", "Chưa có dữ liệu import.", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/areas/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: EX_ROWS })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  EX_ROWS = [];
+  F("exRows").innerHTML = '<tr><td colspan="6" class="muted">Đã nạp xong.</td></tr>';
+  setMsg("msg", d.message || "Import thành công.", false);
+  await load();
+});
+
+F("btnSearch").addEventListener("click", load);
+F("btnReload").addEventListener("click", load);
+load();
+</script>
+</body>
+</html>

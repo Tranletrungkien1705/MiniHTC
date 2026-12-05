@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý lịch sử công tác NVĐL</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px}.muted{opacity:.68;font-size:13px}h3{font-size:14px;margin:0 0 8px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.72;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box}
+  input,select{width:100%}button{cursor:pointer;width:auto}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.72;font-size:11px;text-transform:uppercase}.wrap{overflow-x:auto}
+  .msg{font-size:13px;margin-left:6px}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Quản lý lịch sử công tác NVĐL <span class="muted">(port 1:1 FrmQuanLyLSCongTac.cs — Mst_DlSalesMan)</span></h1>
+
+<div class="card">
+  <h3>Tra cứu lịch sử công tác</h3>
+  <div class="grid">
+    <div><label>Đại lý</label><select id="fDealer"><option value="">Tất cả</option></select></div>
+    <div><label>Mã NV Hyundai</label><input id="fSmCode" placeholder="SMHyundaiCode"></div>
+    <div><label>Tên nhân viên</label><input id="fSmName" placeholder="SMName"></div>
+    <div><label>Bắt đầu từ</label><input id="fSf" type="date"></div>
+    <div><label>Bắt đầu đến</label><input id="fSt" type="date"></div>
+    <div><label>Kết thúc từ</label><input id="fEf" type="date"></div>
+    <div><label>Kết thúc đến</label><input id="fEt" type="date"></div>
+  </div>
+  <div class="row">
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnSave" class="primary" type="button">Lưu lý do / mô tả đã sửa</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Danh sách lịch sử công tác</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>STT</th>
+          <th>Mã NV</th>
+          <th>Mã NV Hyundai</th>
+          <th>Tên nhân viên</th>
+          <th>Ngày bắt đầu</th>
+          <th>Ngày kết thúc</th>
+          <th>Lý do (SMReason)</th>
+          <th>Mô tả (SMDesc)</th>
+          <th>Đại lý</th>
+          <th>Loại NV</th>
+          <th>Trạng thái</th>
+        </tr>
+      </thead>
+      <tbody id="dbRows"><tr><td colspan="11" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = null;
+let DB_ROWS = [];
+const F = id => document.getElementById(id);
+const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const fmtDate = d => d ? new Date(d).toLocaleDateString("vi-VN") : "";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const qp = new URLSearchParams(location.search).get("token");
+  if (qp) { TOKEN = qp; return TOKEN; }
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r.ok) {
+        const txt = (await r.text()).trim();
+        try { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; } catch { TOKEN = txt; }
+        if (TOKEN) return TOKEN;
+      }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+
+const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {});
+const setMsg = (id, text, isErr) => { const el = F(id); el.textContent = text || ""; el.className = "msg " + (isErr ? "err" : "ok"); };
+
+async function loadLookups() {
+  await getToken();
+  const r = await fetch("/api/mst/work-history/lookups", { headers: hdr() });
+  const d = await r.json();
+  const opts = (d.dealers || []).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} - ${esc(x.dealerName)}</option>`).join("");
+  F("fDealer").innerHTML = '<option value="">Tất cả</option>' + opts;
+}
+
+function renderDb() {
+  const tb = F("dbRows");
+  if (!DB_ROWS.length) {
+    tb.innerHTML = '<tr><td colspan="11" class="muted">Không tìm thấy kết quả.</td></tr>';
+    return;
+  }
+  tb.innerHTML = DB_ROWS.map((o, i) => `
+    <tr>
+      <td>${o.index ?? (i + 1)}</td>
+      <td><b>${esc(o.smCode)}</b></td>
+      <td>${esc(o.smHyundaiCode)}</td>
+      <td>${esc(o.smName)}</td>
+      <td>${esc(fmtDate(o.startDate))}</td>
+      <td>${esc(fmtDate(o.endDate))}</td>
+      <td><input data-idx="${i}" data-field="smReason" value="${esc(o.smReason)}"></td>
+      <td><input data-idx="${i}" data-field="smDesc" value="${esc(o.smDesc)}"></td>
+      <td>${esc(o.dealerCode)}</td>
+      <td>${esc(o.smType)}</td>
+      <td>${esc(o.smStatus)}</td>
+    </tr>`).join("");
+
+  tb.querySelectorAll("input[data-idx]").forEach(el => {
+    el.addEventListener("change", ev => {
+      const idx = Number(ev.currentTarget.dataset.idx);
+      const fld = ev.currentTarget.dataset.field;
+      DB_ROWS[idx][fld] = ev.currentTarget.value;
+      DB_ROWS[idx]._dirty = true;
+    });
+  });
+}
+
+async function load() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fDealer").value) p.set("dealerCode", F("fDealer").value);
+  if (F("fSmCode").value.trim()) p.set("smHyundaiCode", F("fSmCode").value.trim());
+  if (F("fSmName").value.trim()) p.set("smName", F("fSmName").value.trim());
+  if (F("fSf").value) p.set("startDateFrom", F("fSf").value);
+  if (F("fSt").value) p.set("startDateTo", F("fSt").value);
+  if (F("fEf").value) p.set("endDateFrom", F("fEf").value);
+  if (F("fEt").value) p.set("endDateTo", F("fEt").value);
+  const r = await fetch("/api/mst/work-history?" + p.toString(), { headers: hdr() });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  DB_ROWS = d.items || [];
+  renderDb();
+  setMsg("msg", DB_ROWS.length ? `Tổng ${DB_ROWS.length} bản ghi.` : "Không tìm thấy kết quả.", DB_ROWS.length === 0);
+}
+
+F("btnSave").addEventListener("click", async () => {
+  const dirty = DB_ROWS.filter(x => x._dirty).map(x => ({
+    smCode: x.smCode,
+    smReason: x.smReason ?? "",
+    smDesc: x.smDesc ?? ""
+  }));
+  if (!dirty.length) { setMsg("msg", "Dữ liệu không thay đổi!", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/work-history/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: dirty })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg("msg", `Đã lưu ${d.updated} bản ghi.`, false);
+  await load();
+});
+
+F("btnExport").addEventListener("click", () => {
+  if (!DB_ROWS.length) { setMsg("msg", "Không có dữ liệu để xuất.", true); return; }
+  const lines = ["\uFEFFSTT,SMCode,SMHyundaiCode,SMName,StartDate,EndDate,SMReason,SMDesc,DealerCode,SMType,SMStatus"];
+  DB_ROWS.forEach((o, i) => {
+    lines.push([i + 1, o.smCode || "", o.smHyundaiCode || "", o.smName || "", fmtDate(o.startDate), fmtDate(o.endDate), o.smReason || "", o.smDesc || "", o.dealerCode || "", o.smType || "", o.smStatus || ""].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
+  });
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Quan_ly_lich_su_cong_tac.csv";
+  a.click();
+});
+
+F("btnSearch").addEventListener("click", load);
+(async () => { await loadLookups(); await load(); })();
+</script>
+</body>
+</html>

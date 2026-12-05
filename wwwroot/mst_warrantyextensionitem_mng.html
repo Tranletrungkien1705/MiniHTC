@@ -139,6 +139,13 @@ F("btnAddRow").addEventListener("click", () => {
 F("btnSave").addEventListener("click", async () => {
   const dirty = ROWS.filter(r => r._status === "N" || r._status === "E");
   if (!dirty.length) { setMsg("Không có dòng nào thay đổi.", true); return; }
+  const seen = new Set();
+  for (const x of ROWS) {
+    const c = (x.wrtReneCateCode || "").trim().toUpperCase();
+    if (!c) continue;
+    if (seen.has(c)) { setMsg(`Mã hạng mục '${c}' bị trùng trong lưới!`, true); return; }
+    seen.add(c);
+  }
   await getToken();
   const r = await fetch("/api/mst/warranty-ext-items/save", {
     method: "POST",

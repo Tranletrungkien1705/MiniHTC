@@ -303,16 +303,16 @@ public static class MasterModuleWave2Endpoints
         if (!await db.MstInsuranceCompanies.AnyAsync(x => x.OrgId == orgId))
         {
             db.MstInsuranceCompanies.AddRange(
-                new MstInsuranceCompany { OrgId = orgId, InsCompanyCode = "PVI", InsCompanyName = "Bảo hiểm PVI", Remark = "Bảo hiểm dầu khí", FlagActive = "1", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system", UpdatedAt = now },
-                new MstInsuranceCompany { OrgId = orgId, InsCompanyCode = "BVH", InsCompanyName = "Bảo hiểm Bảo Việt", Remark = "Bảo Việt", FlagActive = "1", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system", UpdatedAt = now }
+                new MstInsuranceCompany { OrgId = orgId, InsCompanyCode = "PVINS", InsCompanyName = "Bảo hiểm PVI", Remark = "Bảo hiểm dầu khí", FlagActive = "1", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system", UpdatedAt = now },
+                new MstInsuranceCompany { OrgId = orgId, InsCompanyCode = "BVINS", InsCompanyName = "Bảo hiểm Bảo Việt", Remark = "Bảo Việt", FlagActive = "1", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system", UpdatedAt = now }
             );
         }
 
         if (!await db.MstInsuranceTypes.AnyAsync(x => x.OrgId == orgId))
         {
             db.MstInsuranceTypes.AddRange(
-                new MstInsuranceType { OrgId = orgId, InsCompanyCode = "PVI", InsTypeCode = "MATERIALINS", EffectiveDate = now.Date, InsTypeName = "Bảo hiểm vật chất xe", Rate = 1.5m, Remark = "Chuẩn", FlagActive = "1", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system", UpdatedAt = now },
-                new MstInsuranceType { OrgId = orgId, InsCompanyCode = "PVI", InsTypeCode = "TRANSPORTATIONINS", EffectiveDate = now.Date, InsTypeName = "Bảo hiểm vận chuyển", Rate = 0.25m, Remark = "Vận tải", FlagActive = "1", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system", UpdatedAt = now }
+                new MstInsuranceType { OrgId = orgId, InsCompanyCode = "PVINS", InsTypeCode = "MATERIALINS", EffectiveDate = now.Date, InsTypeName = "Bảo hiểm vật chất xe", Rate = 1.5m, Remark = "Chuẩn", FlagActive = "1", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system", UpdatedAt = now },
+                new MstInsuranceType { OrgId = orgId, InsCompanyCode = "PVINS", InsTypeCode = "TRANSPORTATIONINS", EffectiveDate = now.Date, InsTypeName = "Bảo hiểm vận chuyển", Rate = 0.25m, Remark = "Vận tải", FlagActive = "1", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system", UpdatedAt = now }
             );
         }
 
@@ -399,8 +399,8 @@ public static class MasterModuleWave2Endpoints
             var q = db.MstInsuranceCompanies.Where(x => x.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(insCompanyCode))
             {
-                var c = insCompanyCode.Trim();
-                q = q.Where(x => x.InsCompanyCode == c);
+                var c = insCompanyCode.Trim().ToUpperInvariant();
+                q = q.Where(x => x.InsCompanyCode.Contains(c));
             }
             if (!string.IsNullOrWhiteSpace(insCompanyName))
             {
@@ -445,11 +445,11 @@ public static class MasterModuleWave2Endpoints
             foreach (var r in dto.Rows)
             {
                 var code = (r.InsCompanyCode ?? "").Trim().ToUpperInvariant();
-                if (code.Length == 0)
-                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceCompanyCreate_InvalidstrInsCompanyCode", message = "Mã công ty bảo hiểm không được trống." });
+                if (code.Length < 5)
+                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceCompanyCreate_InvalidstrInsCompanyCode", message = "Mã công ty bảo hiểm phải >= 5 ký tự (MinLengthCode = 5)." });
                 var name = (r.InsCompanyName ?? "").Trim();
-                if (name.Length == 0)
-                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceCompanyCreate_InvalidInsCompanyName", message = "Tên công ty bảo hiểm không được trống.", insCompanyCode = code });
+                if (name.Length < 5)
+                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceCompanyCreate_InvalidInsCompanyName", message = "Tên công ty bảo hiểm phải >= 5 ký tự (MinLengthCode = 5).", insCompanyCode = code });
                 if (created.Contains(code) || await db.MstInsuranceCompanies.AnyAsync(x => x.OrgId == t.OrgId && x.InsCompanyCode == code))
                     return Results.BadRequest(new { error = "ErrHTC.CommonAppData_Mst_InsuranceCompanyFound", message = $"Mã công ty bảo hiểm '{code}' đã tồn tại." });
 
@@ -484,21 +484,21 @@ public static class MasterModuleWave2Endpoints
             var actor = ActorOf(user);
             var now = DateTime.Now;
             var updated = 0;
-            var notFound = new List<string>();
             foreach (var r in dto.Rows)
             {
                 var code = (r.InsCompanyCode ?? "").Trim().ToUpperInvariant();
-                if (code.Length == 0)
-                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceCompanyUpdate_InvalidstrInsCompanyCode", message = "Mã công ty bảo hiểm không được trống." });
-                if (r.InsCompanyName is not null && r.InsCompanyName.Trim().Length == 0)
-                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceCompanyUpdate_InvalidInsCompanyName", message = "Tên công ty bảo hiểm không được trống.", insCompanyCode = code });
+                if (code.Length < 5)
+                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceCompanyUpdate_InvalidstrInsCompanyCode", message = "Mã công ty bảo hiểm phải >= 5 ký tự (MinLengthCode = 5)." });
+                if (r.InsCompanyName is not null && r.InsCompanyName.Trim().Length < 5)
+                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceCompanyUpdate_InvalidInsCompanyName", message = "Tên công ty bảo hiểm phải >= 5 ký tự (MinLengthCode = 5).", insCompanyCode = code });
                 if (!string.IsNullOrWhiteSpace(r.FlagActive) && r.FlagActive.Trim() is not ("0" or "1"))
                     return Results.BadRequest(new { error = "ErrHTC.CommonAppData_Mst_InsuranceCompanyIDInvalidFlagActive", message = "FlagActive chỉ nhận 0 hoặc 1." });
 
                 var cur = r.Id.HasValue && r.Id.Value > 0
                     ? await db.MstInsuranceCompanies.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == r.Id.Value)
                     : await db.MstInsuranceCompanies.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.InsCompanyCode == code);
-                if (cur is null) { notFound.Add(code); continue; }
+                if (cur is null)
+                    return Results.NotFound(new { error = "ErrHTC.CommonAppData_Mst_InsuranceCompanyNotFound", message = $"Không tìm thấy công ty bảo hiểm '{code}'.", insCompanyCode = code });
 
                 if (r.InsCompanyName is not null) cur.InsCompanyName = r.InsCompanyName.Trim();
                 if (!string.IsNullOrWhiteSpace(r.FlagActive)) cur.FlagActive = r.FlagActive.Trim();
@@ -513,7 +513,7 @@ public static class MasterModuleWave2Endpoints
                 updated++;
             }
             await db.SaveChangesAsync();
-            return Results.Ok(new { updated, notFound, message = "Thao tác thành công." });
+            return Results.Ok(new { updated, message = "Thao tác thành công." });
         }).RequireAuthorization();
 
         app.MapPost("/api/mst/ins-companies/delete", async (MstInsCompanyBatchDto dto, AppDbContext db, ITenantContext t) =>
@@ -521,17 +521,26 @@ public static class MasterModuleWave2Endpoints
             if (dto.Rows is null || dto.Rows.Count == 0)
                 return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceCompanyDelete_TableDetailBeBlank", message = "Chưa chọn công ty bảo hiểm để xóa." });
 
-            var ids = dto.Rows.Where(r => r.Id.HasValue && r.Id.Value > 0).Select(r => r.Id!.Value).ToList();
-            var codes = dto.Rows.Select(r => (r.InsCompanyCode ?? "").Trim().ToUpperInvariant()).Where(c => c.Length > 0).Distinct().ToList();
-            if (ids.Count == 0 && codes.Count == 0)
-                return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceCompanyDelete_InvalidInsCompanyCode", message = "Thiếu mã công ty bảo hiểm cần xóa." });
+            var toDelete = new List<MstInsuranceCompany>();
+            var codes = new List<string>();
+            foreach (var r in dto.Rows)
+            {
+                var code = (r.InsCompanyCode ?? "").Trim().ToUpperInvariant();
+                if ((!r.Id.HasValue || r.Id.Value <= 0) && code.Length < 5)
+                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceCompanyDelete_InvalidInsCompanyCode", message = "Mã công ty bảo hiểm cần xóa phải >= 5 ký tự." });
 
-            var rows = await db.MstInsuranceCompanies
-                .Where(x => x.OrgId == t.OrgId && (ids.Contains(x.Id) || codes.Contains(x.InsCompanyCode)))
-                .ToListAsync();
-            db.MstInsuranceCompanies.RemoveRange(rows);
+                var cur = r.Id.HasValue && r.Id.Value > 0
+                    ? await db.MstInsuranceCompanies.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == r.Id.Value)
+                    : await db.MstInsuranceCompanies.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.InsCompanyCode == code);
+                if (cur is null)
+                    return Results.NotFound(new { error = "ErrHTC.CommonAppData_Mst_InsuranceCompanyNotFound", message = $"Không tìm thấy công ty bảo hiểm '{code}'.", insCompanyCode = code });
+                if (!toDelete.Contains(cur)) toDelete.Add(cur);
+                if (!string.IsNullOrEmpty(cur.InsCompanyCode)) codes.Add(cur.InsCompanyCode);
+            }
+
+            db.MstInsuranceCompanies.RemoveRange(toDelete);
             await db.SaveChangesAsync();
-            return Results.Ok(new { deleted = rows.Count, codes, message = "Xóa thành công." });
+            return Results.Ok(new { deleted = toDelete.Count, codes, message = "Xóa thành công." });
         }).RequireAuthorization();
 
         // =========================================================================
@@ -543,12 +552,12 @@ public static class MasterModuleWave2Endpoints
             if (!string.IsNullOrWhiteSpace(insCompanyCode))
             {
                 var cc = insCompanyCode.Trim().ToUpperInvariant();
-                q = q.Where(x => x.InsCompanyCode == cc);
+                q = q.Where(x => x.InsCompanyCode.Contains(cc));
             }
             if (!string.IsNullOrWhiteSpace(insTypeCode))
             {
                 var tc = insTypeCode.Trim().ToUpperInvariant();
-                q = q.Where(x => x.InsTypeCode == tc);
+                q = q.Where(x => x.InsTypeCode.Contains(tc));
             }
             if (!string.IsNullOrWhiteSpace(flagActive))
             {
@@ -590,53 +599,84 @@ public static class MasterModuleWave2Endpoints
 
             var actor = ActorOf(user);
             var now = DateTime.Now;
-            var added = 0;
-            foreach (var r in dto.Rows)
+            var batchKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
             {
-                var comp = (r.InsCompanyCode ?? "").Trim().ToUpperInvariant();
-                if (comp.Length == 0)
-                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidstrInsCompanyCode", message = "Mã công ty bảo hiểm không được trống." });
-                if (!r.Rate.HasValue)
-                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_RateNotFormat", message = "Tỉ lệ phí (Rate) phải là số hợp lệ." });
-                if (r.Rate.Value > 100m)
-                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidRate", message = "Tỉ lệ phí (Rate) không được > 100." });
-
-                var code = (r.InsTypeCode ?? "").Trim().ToUpperInvariant();
-                if (code.Length < 5)
-                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidInsTypeCode", message = "Mã loại bảo hiểm phải >= 5 ký tự." });
-                if (!CanonicalInsTypeCodes.Contains(code))
-                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidInsTypeCode01", message = "Mã loại bảo hiểm chỉ nhận MATERIALINS hoặc TRANSPORTATIONINS." });
-
-                var name = (r.InsTypeName ?? "").Trim();
-                if (name.Length < 5)
-                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidInsTypeName", message = "Tên loại bảo hiểm phải >= 5 ký tự." });
-
-                var effDate = (r.EffectiveDate ?? now).Date;
-                var dup = await db.MstInsuranceTypes.AnyAsync(x =>
-                    x.OrgId == t.OrgId && x.InsCompanyCode == comp && x.InsTypeCode == code && x.EffectiveDate == effDate);
-                if (dup)
-                    return Results.BadRequest(new { error = "ErrHTC.CommonAppData_Mst_InsuranceTypeFound", message = $"Đã tồn tại ({comp}, {code}, {effDate:yyyy-MM-dd})." });
-
-                db.MstInsuranceTypes.Add(new MstInsuranceType
+                var added = 0;
+                foreach (var r in dto.Rows)
                 {
-                    OrgId = t.OrgId,
-                    InsCompanyCode = comp,
-                    InsTypeCode = code,
-                    EffectiveDate = effDate,
-                    InsTypeName = name,
-                    Rate = r.Rate,
-                    Remark = r.Remark?.Trim(),
-                    FlagActive = "1",
-                    CreatedDate = now,
-                    CreatedBy = actor,
-                    LogLUDateTime = now,
-                    LogLUBy = actor,
-                    UpdatedAt = now
-                });
-                added++;
+                    var comp = (r.InsCompanyCode ?? "").Trim().ToUpperInvariant();
+                    if (comp.Length == 0)
+                        return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidstrInsCompanyCode", message = "Mã công ty bảo hiểm không được trống." });
+                    if (!await db.MstInsuranceCompanies.AnyAsync(x => x.OrgId == t.OrgId && x.InsCompanyCode == comp))
+                        return Results.BadRequest(new { error = "ErrHTC.CommonAppData_Mst_InsuranceCompanyNotFound", message = $"Công ty bảo hiểm '{comp}' không tồn tại." });
+                    if (!r.Rate.HasValue)
+                        return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_RateNotFormat", message = "Tỉ lệ phí (Rate) phải là số hợp lệ." });
+                    if (r.Rate.Value > 100m)
+                        return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidRate", message = "Tỉ lệ phí (Rate) không được > 100." });
+
+                    var code = (r.InsTypeCode ?? "").Trim().ToUpperInvariant();
+                    if (code.Length < 5)
+                        return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidInsTypeCode", message = "Mã loại bảo hiểm phải >= 5 ký tự." });
+                    if (!CanonicalInsTypeCodes.Contains(code))
+                        return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidInsTypeCode01", message = "Mã loại bảo hiểm chỉ nhận MATERIALINS hoặc TRANSPORTATIONINS." });
+
+                    var name = (r.InsTypeName ?? "").Trim();
+                    if (name.Length < 5)
+                        return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate_InvalidInsTypeName", message = "Tên loại bảo hiểm phải >= 5 ký tự." });
+
+                    if (!r.EffectiveDate.HasValue)
+                        return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeCreate", message = "Thiếu ngày hiệu lực (EffectiveDate)." });
+                    var effDate = r.EffectiveDate.Value.Date;
+                    var batchKey = $"{comp}|{code}|{effDate:yyyy-MM-dd}";
+                    if (!batchKeys.Add(batchKey))
+                        return Results.BadRequest(new { error = "ErrHTC.CommonAppData_Mst_InsuranceTypeFound", message = $"Trùng khóa trong danh sách import ({comp}, {code}, {effDate:yyyy-MM-dd})." });
+
+                    var dup = await db.MstInsuranceTypes.AnyAsync(x =>
+                        x.OrgId == t.OrgId && x.InsCompanyCode == comp && x.InsTypeCode == code && x.EffectiveDate == effDate);
+                    if (dup)
+                        return Results.BadRequest(new { error = "ErrHTC.CommonAppData_Mst_InsuranceTypeFound", message = $"Đã tồn tại ({comp}, {code}, {effDate:yyyy-MM-dd})." });
+
+                    // Side-effect Biz.HTC.WH.cs:120924-120955: ngừng hiệu lực các dòng cũ cùng (InsCompanyCode, InsTypeCode)
+                    var oldActives = await db.MstInsuranceTypes
+                        .Where(x => x.OrgId == t.OrgId && x.InsCompanyCode == comp && x.InsTypeCode == code && x.FlagActive == "1")
+                        .ToListAsync();
+                    foreach (var oldRow in oldActives)
+                    {
+                        oldRow.FlagActive = "0";
+                        oldRow.LogLUDateTime = now;
+                        oldRow.LogLUBy = actor;
+                        oldRow.UpdatedAt = now;
+                    }
+
+                    db.MstInsuranceTypes.Add(new MstInsuranceType
+                    {
+                        OrgId = t.OrgId,
+                        InsCompanyCode = comp,
+                        InsTypeCode = code,
+                        EffectiveDate = effDate,
+                        InsTypeName = name,
+                        Rate = r.Rate,
+                        Remark = r.Remark?.Trim(),
+                        FlagActive = "1",
+                        CreatedDate = now,
+                        CreatedBy = actor,
+                        LogLUDateTime = now,
+                        LogLUBy = actor,
+                        UpdatedAt = now
+                    });
+                    added++;
+                }
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new { inserted = added, message = "Thao tác thành công." });
             }
-            await db.SaveChangesAsync();
-            return Results.Ok(new { inserted = added, message = "Thao tác thành công." });
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         }).RequireAuthorization();
 
         app.MapPost("/api/mst/ins-types/update", async (MstInsTypeBatchDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
@@ -647,18 +687,20 @@ public static class MasterModuleWave2Endpoints
             var actor = ActorOf(user);
             var now = DateTime.Now;
             var updated = 0;
-            var notFound = new List<object>();
             foreach (var r in dto.Rows)
             {
                 var comp = (r.InsCompanyCode ?? "").Trim().ToUpperInvariant();
                 var code = (r.InsTypeCode ?? "").Trim().ToUpperInvariant();
-                var eff = (r.EffectiveDate ?? now).Date;
+                if (!r.EffectiveDate.HasValue)
+                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeUpdate", message = "Thiếu ngày hiệu lực (EffectiveDate) khi cập nhật." });
+                var eff = r.EffectiveDate.Value.Date;
                 if (r.Rate.HasValue && r.Rate.Value > 100m)
                     return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeUpdate_InvalidRate", message = "Tỉ lệ phí không được > 100." });
 
                 var cur = await db.MstInsuranceTypes.FirstOrDefaultAsync(x =>
                     x.OrgId == t.OrgId && x.InsCompanyCode == comp && x.InsTypeCode == code && x.EffectiveDate == eff);
-                if (cur is null) { notFound.Add(new { comp, code, eff }); continue; }
+                if (cur is null)
+                    return Results.NotFound(new { error = "ErrHTC.CommonAppData_Mst_InsuranceTypeNotFound", message = $"Không tìm thấy loại bảo hiểm ({comp}, {code}, {eff:yyyy-MM-dd})." });
 
                 if (r.InsTypeName is not null) cur.InsTypeName = r.InsTypeName.Trim();
                 if (r.Rate.HasValue) cur.Rate = r.Rate;
@@ -676,7 +718,7 @@ public static class MasterModuleWave2Endpoints
                 updated++;
             }
             await db.SaveChangesAsync();
-            return Results.Ok(new { updated, notFound, message = "Thao tác thành công." });
+            return Results.Ok(new { updated, message = "Thao tác thành công." });
         }).RequireAuthorization();
 
         app.MapPost("/api/mst/ins-types/delete", async (MstInsTypeBatchDto dto, AppDbContext db, ITenantContext t) =>
@@ -689,10 +731,13 @@ public static class MasterModuleWave2Endpoints
             {
                 var comp = (r.InsCompanyCode ?? "").Trim().ToUpperInvariant();
                 var code = (r.InsTypeCode ?? "").Trim().ToUpperInvariant();
-                var eff = (r.EffectiveDate ?? DateTime.Now).Date;
+                if (!r.EffectiveDate.HasValue)
+                    return Results.BadRequest(new { error = "ErrHTC.Mst_InsuranceTypeDelete", message = "Thiếu ngày hiệu lực (EffectiveDate) khi xóa." });
+                var eff = r.EffectiveDate.Value.Date;
                 var cur = await db.MstInsuranceTypes.FirstOrDefaultAsync(x =>
                     x.OrgId == t.OrgId && x.InsCompanyCode == comp && x.InsTypeCode == code && x.EffectiveDate == eff);
-                if (cur is null) continue;
+                if (cur is null)
+                    return Results.NotFound(new { error = "ErrHTC.CommonAppData_Mst_InsuranceTypeNotFound", message = $"Không tìm thấy loại bảo hiểm ({comp}, {code}, {eff:yyyy-MM-dd})." });
                 db.MstInsuranceTypes.Remove(cur);
                 deleted++;
             }
@@ -742,8 +787,8 @@ public static class MasterModuleWave2Endpoints
             if (!string.IsNullOrWhiteSpace(flagActive)) { var fa = flagActive.Trim(); q = q.Where(x => x.FlagActive == fa); }
             if (!string.IsNullOrWhiteSpace(dealerCode)) { var dc = dealerCode.Trim().ToUpperInvariant(); q = q.Where(x => x.DealerCode == dc); }
             if (!string.IsNullOrWhiteSpace(modelCode)) { var mc = modelCode.Trim().ToUpperInvariant(); q = q.Where(x => x.ModelCode == mc); }
-            if (!string.IsNullOrWhiteSpace(drvTestPlateNo)) { var pn = drvTestPlateNo.Trim().ToUpperInvariant(); q = q.Where(x => x.DrvTestPlateNo == pn); }
-            if (!string.IsNullOrWhiteSpace(drvTestVIN)) { var vn = drvTestVIN.Trim().ToUpperInvariant(); q = q.Where(x => x.DrvTestVIN == vn); }
+            if (!string.IsNullOrWhiteSpace(drvTestPlateNo)) { var pn = drvTestPlateNo.Trim().ToUpperInvariant(); q = q.Where(x => x.DrvTestPlateNo.Contains(pn)); }
+            if (!string.IsNullOrWhiteSpace(drvTestVIN)) { var vn = drvTestVIN.Trim().ToUpperInvariant(); q = q.Where(x => x.DrvTestVIN != null && x.DrvTestVIN.Contains(vn)); }
 
             var rows = await q.OrderByDescending(x => x.Id).Take(500).ToListAsync();
             var dealerMap = (await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => new { d.DealerCode, d.DealerName }).ToListAsync())
@@ -822,6 +867,14 @@ public static class MasterModuleWave2Endpoints
             if (await db.CarDriverTests.AnyAsync(x => x.OrgId == t.OrgId && x.DrvTestPlateNo == plate))
                 return Results.BadRequest(new { error = "ErrHTC.Mst_CarDrvTestCreate", message = $"Biển số '{plate}' đã tồn tại." });
 
+            var modelCode = (dto.ModelCode ?? "").Trim().ToUpperInvariant();
+            var specCode = (dto.SpecCode ?? "").Trim().ToUpperInvariant();
+            var colorCode = (dto.ColorCode ?? "").Trim().ToUpperInvariant();
+            if (!await db.CarSpecs.AnyAsync(x => x.OrgId == t.OrgId && x.ModelCode == modelCode && x.SpecCode == specCode))
+                return Results.BadRequest(new { error = "ErrHTC.CommonAppData_MstModelNotMatchWithSpecCode", message = $"Model '{modelCode}' không khớp Spec '{specCode}'." });
+            if (!await db.MstCarColors.AnyAsync(x => x.OrgId == t.OrgId && x.ModelCode == modelCode && x.ColorCode == colorCode))
+                return Results.BadRequest(new { error = "ErrHTC.CommonAppData_MstModelNotMatchWithColor", message = $"Model '{modelCode}' không khớp Màu '{colorCode}'." });
+
             var actor = ActorOf(user);
             var now = DateTime.Now;
             var row = new CarDriverTest
@@ -831,9 +884,9 @@ public static class MasterModuleWave2Endpoints
                 DealerCode = dealer,
                 DrvTestVIN = vin,
                 DrvTestEngineNo = dto.DrvTestEngineNo?.Trim(),
-                ModelCode = (dto.ModelCode ?? "").Trim().ToUpperInvariant(),
-                SpecCode = (dto.SpecCode ?? "").Trim().ToUpperInvariant(),
-                ColorCode = (dto.ColorCode ?? "").Trim().ToUpperInvariant(),
+                ModelCode = modelCode,
+                SpecCode = specCode,
+                ColorCode = colorCode,
                 Remark = dto.Remark?.Trim(),
                 FlagActive = string.IsNullOrWhiteSpace(dto.FlagActive) ? "1" : dto.FlagActive.Trim(),
                 CarDrvTestGPS = dto.CarDrvTestGPS?.Trim(),
@@ -869,10 +922,35 @@ public static class MasterModuleWave2Endpoints
             if (cur is null)
                 return Results.BadRequest(new { error = "ErrHTC.Mst_CarDrvTestUpdate_PlateNoNotFound", message = $"Không tìm thấy biển số '{plate}'." });
 
+            var vinCheck = string.IsNullOrWhiteSpace(dto.DrvTestVIN) ? (cur.DrvTestVIN ?? "") : dto.DrvTestVIN.Trim().ToUpperInvariant();
+            if (vinCheck.Length < 17)
+                return Results.BadRequest(new { error = "ErrHTC.Mst_CarDrvTestUpdate", message = "VIN xe lái thử phải >= 17 ký tự." });
+            if (!string.IsNullOrWhiteSpace(dto.DrvTestVIN) && !string.IsNullOrWhiteSpace(cur.DrvTestVIN)
+                && !string.Equals(cur.DrvTestVIN, vinCheck, StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { error = "ErrHTC.Mst_CarDrvTestUpdate", message = $"VIN '{vinCheck}' không khớp cặp (Biển số '{plate}', VIN '{cur.DrvTestVIN}')." });
+
+            var effDealer = string.IsNullOrWhiteSpace(dto.DealerCode) ? cur.DealerCode : dto.DealerCode.Trim().ToUpperInvariant();
+            var dealerRow = await db.Dealers.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DealerCode == effDealer);
+            if (dealerRow is null || (dealerRow.FlagActive != "1" && dealerRow.Status != "1"))
+                return Results.BadRequest(new { error = "ErrHTC.CommonAppData_MstDealerClosed", message = $"Đại lý '{effDealer}' không tồn tại hoặc ngừng hoạt động." });
+
+            if (!string.IsNullOrWhiteSpace(dto.SpecCode))
+            {
+                var sc = dto.SpecCode.Trim().ToUpperInvariant();
+                if (!await db.CarSpecs.AnyAsync(x => x.OrgId == t.OrgId && x.ModelCode == cur.ModelCode && x.SpecCode == sc))
+                    return Results.BadRequest(new { error = "ErrHTC.CommonAppData_MstModelNotMatchWithSpecCode", message = $"Model '{cur.ModelCode}' không khớp Spec '{sc}'." });
+                cur.SpecCode = sc;
+            }
+            if (!string.IsNullOrWhiteSpace(dto.ColorCode))
+            {
+                var cc = dto.ColorCode.Trim().ToUpperInvariant();
+                if (!await db.MstCarColors.AnyAsync(x => x.OrgId == t.OrgId && x.ModelCode == cur.ModelCode && x.ColorCode == cc))
+                    return Results.BadRequest(new { error = "ErrHTC.CommonAppData_MstModelNotMatchWithColor", message = $"Model '{cur.ModelCode}' không khớp Màu '{cc}'." });
+                cur.ColorCode = cc;
+            }
+
             // Đúng nguồn 2010.HTC: DrvTestVIN và ModelCode bất biến khi update; chỉ ghi 12 cột cho phép
-            if (!string.IsNullOrWhiteSpace(dto.DealerCode)) cur.DealerCode = dto.DealerCode.Trim().ToUpperInvariant();
-            if (!string.IsNullOrWhiteSpace(dto.SpecCode)) cur.SpecCode = dto.SpecCode.Trim().ToUpperInvariant();
-            if (!string.IsNullOrWhiteSpace(dto.ColorCode)) cur.ColorCode = dto.ColorCode.Trim().ToUpperInvariant();
+            cur.DealerCode = effDealer;
             if (!string.IsNullOrWhiteSpace(dto.FlagActive))
             {
                 var fa = dto.FlagActive.Trim();
@@ -1534,12 +1612,15 @@ public static class MasterModuleWave2Endpoints
             if (dto.Rows is null || dto.Rows.Count == 0)
                 return Results.BadRequest(new { error = "ErrCarSv.Ser_MST_ROWarrantyRenewalCategory_Save_InvalidValue", message = "Không có dữ liệu." });
 
+            var seenCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < dto.Rows.Count; i++)
             {
                 var r = dto.Rows[i];
                 var code = (r.WrtReneCateCode ?? "").Trim();
                 if (code.Length == 0)
                     return Results.BadRequest(new { error = "ErrCarSv.Ser_MST_ROWarrantyRenewalCategory_Save_InvalidValue", message = $"Dòng {i + 1}: Mã hạng mục không được bỏ trống." });
+                if (!seenCodes.Add(code.ToUpperInvariant()))
+                    return Results.BadRequest(new { error = "ErrCarSv.Ser_MST_ROWarrantyRenewalCategory_Save_InvalidValue", message = $"Dòng {i + 1}: Mã hạng mục '{code.ToUpperInvariant()}' bị trùng trong danh sách lưu." });
                 if (code.Contains('@') || code.Contains('#') || code.Contains('$') || code.Contains('%'))
                     return Results.BadRequest(new { error = "ErrCarSv.Ser_MST_ROWarrantyRenewalCategory_Save_InvalidValue", message = $"Dòng {i + 1}: Mã hạng mục không được chứa ký tự '@'/'#'/'$'/'%'!" });
                 if (string.IsNullOrWhiteSpace(r.WrtReneCateName))
@@ -1594,8 +1675,10 @@ public static class MasterModuleWave2Endpoints
                 return Results.BadRequest(new { error = "ErrCarSv.Ser_MST_ROWarrantyRenewalCategoryDelete_WrtReneCateCodeNotExistInList", message = "Chưa chọn hạng mục cần xóa." });
 
             var rows = await db.WarrantyRenewalCategoryMsts.Where(x => x.OrgId == t.OrgId && codes.Contains(x.WrtReneCateCode)).ToListAsync();
-            if (rows.Count == 0)
-                return Results.NotFound(new { error = "ErrCarSv.Ser_MST_ROWarrantyRenewalCategory_NotFound", message = "Không tìm thấy hạng mục cần xóa." });
+            var foundCodes = rows.Select(x => x.WrtReneCateCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var missingCodes = codes.Where(c => !foundCodes.Contains(c)).ToList();
+            if (missingCodes.Count > 0)
+                return Results.NotFound(new { error = "ErrCarSv.Ser_MST_ROWarrantyRenewalCategory_NotFound", message = $"Không tìm thấy hạng mục cần xóa: {string.Join(", ", missingCodes)}.", missingCodes });
 
             var used = await db.WarrantyExtensionDateLogs
                 .Where(x => x.OrgId == t.OrgId && x.ExtCategoryCode != null && codes.Contains(x.ExtCategoryCode!))

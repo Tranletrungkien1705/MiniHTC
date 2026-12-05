@@ -31,8 +31,8 @@
     <div><label>Trạng thái</label><select id="fFlag"><option value="">Tất cả</option><option value="1">1 - Hoạt động</option><option value="0">0 - Không hoạt động</option></select></div>
     <div><label>Đại lý</label><select id="fDealer"><option value="">Tất cả</option></select></div>
     <div><label>Model</label><select id="fModel"><option value="">Tất cả</option></select></div>
-    <div><label>Biển số (exact)</label><input id="fPlate" placeholder="30A12345"></div>
-    <div><label>VIN (exact)</label><input id="fVin"></div>
+    <div><label>Biển số (tìm gần đúng)</label><input id="fPlate" placeholder="30A12345"></div>
+    <div><label>VIN (tìm gần đúng)</label><input id="fVin"></div>
   </div>
   <div class="row">
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
@@ -74,10 +74,10 @@
     <table>
       <thead>
         <tr>
-          <th>STT</th><th>Biển số</th><th>VIN</th><th>Số máy</th><th>Đại lý</th><th>Model</th><th>Spec</th><th>Mô tả Spec</th><th>OCN</th><th>Màu</th><th>Màu (VN)</th><th>Màu (EN)</th><th>GPS</th><th>Giá</th><th>HT1</th><th>Ngày HT1</th><th>HT2</th><th>Ngày HT2</th><th>Claim</th><th>Ghi chú</th><th>TT</th><th>Thao tác</th>
+          <th>STT</th><th>Biển số</th><th>VIN</th><th>Số máy</th><th>Đại lý</th><th>Model</th><th>Spec</th><th>Mô tả Spec</th><th>OCN</th><th>Màu</th><th>Màu (VN)</th><th>Màu (EN)</th><th>GPS</th><th>Giá</th><th>HT1</th><th>Ngày HT1</th><th>HT2</th><th>Ngày HT2</th><th>Claim</th><th>Ghi chú</th><th>TT</th><th>Ngày tạo</th><th>Thao tác</th>
         </tr>
       </thead>
-      <tbody id="dbRows"><tr><td colspan="22" class="muted">Đang tải…</td></tr></tbody>
+      <tbody id="dbRows"><tr><td colspan="23" class="muted">Đang tải…</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -172,7 +172,7 @@ function fillForm(o) {
 
 function renderDb() {
   const tb = F("dbRows");
-  if (!DB_ROWS.length) { tb.innerHTML = '<tr><td colspan="22" class="muted">Không có dữ liệu.</td></tr>'; return; }
+  if (!DB_ROWS.length) { tb.innerHTML = '<tr><td colspan="23" class="muted">Không có dữ liệu.</td></tr>'; return; }
   tb.innerHTML = DB_ROWS.map((o, i) => `
     <tr>
       <td>${o.index ?? (i + 1)}</td>
@@ -196,6 +196,7 @@ function renderDb() {
       <td>${esc(o.claimNoSupport)}</td>
       <td>${esc(o.remark)}</td>
       <td>${esc(o.flagActive)}</td>
+      <td>${dstr(o.createdDate)}</td>
       <td>
         <button class="link btn-edit" type="button" data-idx="${i}">Sửa</button>
         <button class="danger btn-del" type="button" data-idx="${i}">Xóa</button>

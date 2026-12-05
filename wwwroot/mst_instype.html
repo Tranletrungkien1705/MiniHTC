@@ -72,10 +72,26 @@
   </div>
 </div>
 
+<div class="card">
+  <h3>Nhập Excel (CSV/TSV: InsCompanyCode, InsTypeCode, EffectiveDate, InsTypeName, Rate, Remark)</h3>
+  <div class="row" style="margin-top:0;margin-bottom:8px">
+    <button id="btnTpl" type="button">Xuất file mẫu</button>
+    <input id="fileImport" type="file" accept=".csv,.txt,.tsv" style="width:auto">
+    <button id="btnImportSave" class="primary" type="button">Áp dụng Import</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Công ty BH</th><th>Loại BH</th><th>Ngày hiệu lực</th><th>Tên loại hình</th><th>Rate (%)</th><th>Ghi chú</th></tr></thead>
+      <tbody id="exRows"><tr><td colspan="7" class="muted">Chưa nạp dữ liệu import.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
 <script>
 const KEY = "demo-htc";
 let TOKEN = null;
 let DB_ROWS = [];
+let EX_ROWS = [];
 const F = id => document.getElementById(id);
 const esc = s => (s ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const dstr = v => v ? String(v).slice(0, 10) : "";
@@ -210,6 +226,40 @@ F("btnApplyDb").addEventListener("click", async () => {
 });
 
 F("cEff").value = new Date().toISOString().slice(0, 10);
+F("btnTpl").addEventListener("click", () => {
+  const blob = new Blob(["\uFEFFInsCompanyCode,InsTypeCode,EffectiveDate,InsTypeName,Rate,Remark\nINSCOMPANYCODE,INSTYPECODE,YYYY-MM-DD,INSTYPENAME,1.5,REMARK\n"], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Import_Mst_InsType.csv";
+  a.click();
+});
+F("fileImport").addEventListener("change", async ev => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const lines = (await file.text()).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  EX_ROWS = [];
+  for (let i = 2; i < lines.length; i++) {
+    const c = lines[i].split(/[,\t;]/).map(v => v.replace(/^"|"$/g, "").trim());
+    if (!c[0]) continue;
+    EX_ROWS.push({ insCompanyCode: c[0], insTypeCode: c[1] || "", effectiveDate: c[2] || null, insTypeName: c[3] || "", rate: c[4] === "" || c[4] === undefined ? null : Number(c[4]), remark: c[5] || "" });
+  }
+  F("exRows").innerHTML = EX_ROWS.map((o, i) => `<tr><td>${i + 1}</td><td>${esc(o.insCompanyCode)}</td><td>${esc(o.insTypeCode)}</td><td>${esc(o.effectiveDate)}</td><td>${esc(o.insTypeName)}</td><td>${o.rate ?? ""}</td><td>${esc(o.remark)}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">Không có dòng dữ liệu.</td></tr>';
+});
+F("btnImportSave").addEventListener("click", async () => {
+  if (!EX_ROWS.length) { setMsg("msg", "Chưa có dữ liệu import.", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/ins-types/create", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: EX_ROWS })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  EX_ROWS = [];
+  F("exRows").innerHTML = '<tr><td colspan="7" class="muted">Đã nạp xong.</td></tr>';
+  setMsg("msg", d.message || "Import thành công.", false);
+  await load();
+});
 F("btnSearch").addEventListener("click", load);
 load();
 </script>
