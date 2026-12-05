@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Đại lý tạo mới Đề nghị giao hồ sơ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px} button.danger{color:var(--err);border-color:var(--err)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Đại lý tạo mới Đề nghị giao hồ sơ <span class="muted">(port 1:1 FrmNewDocReqDealer.cs — Car_DocReqList / Car_DocReqDtl)</span></h1>
+
+<div class="card">
+  <div class="bar">
+    <div><label>Số đề nghị (DRListCode)</label><input id="fCode" style="width:160px"></div>
+    <div><label>Mã đại lý</label><input id="fDealer" style="width:110px" value="HTC"></div>
+    <div><label>Loại ĐNGT</label><select id="fType"><option value="DEALER">DEALER - Thường ĐL</option><option value="SPECIAL">SPECIAL - Đặc biệt</option></select></div>
+    <div><label>Người nhận HS</label><input id="fPerson" style="width:150px"></div>
+    <div><label>Số tờ trình</label><input id="fLetterNo" style="width:130px"></div>
+    <div><label>Ngày hỗ trợ VV</label><input id="fLoanDay" type="number" min="0" style="width:100px"></div>
+    <button id="btnGen" type="button">Sinh mã</button>
+    <button id="btnSave" class="primary" type="button">Lưu đề nghị</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <div class="bar">
+    <b>Tìm xe đủ điều kiện lập ĐNGT</b>
+    <div><label>VIN</label><input id="sVin" style="width:150px"></div>
+    <div><label>CarId</label><input id="sCarId" style="width:120px"></div>
+    <div><label>Model</label><input id="sModel" style="width:110px"></div>
+    <button id="btnSearchCars" type="button">Tìm xe</button>
+    <button id="btnAddSelected" class="primary" type="button">+ Đưa xe vào ĐN</button>
+  </div>
+  <table style="margin-top:8px">
+    <thead><tr><th><input id="chkPool" type="checkbox"></th><th>STT</th><th>CarId</th><th>VIN</th><th>Đại lý</th><th>Model</th><th>Spec</th><th>Màu</th><th>% TT</th><th>% BL</th></tr></thead>
+    <tbody id="poolRows"><tr><td colspan="10" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <b>Xe đã chọn trong Đề nghị (<span id="selCnt">0</span>)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>CarId</th><th>VIN</th><th>ĐL xuất HĐ</th><th>Ghi chú</th><th>Bỏ</th></tr></thead>
+    <tbody id="selRows"><tr><td colspan="6" class="muted">Chưa chọn xe nào.</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = elId => document.getElementById(elId);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let POOL = [];
+let SELECTED = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const st = localStorage.getItem("minihtc_token");
+  if (st && st.split(".").length === 3) { TOKEN = st; return TOKEN; }
+  for (const u of ["http://127.0.0.1:8140/token?sub=admin&name=Admin&role=admin", "http://localhost:8140/token?sub=admin&name=Admin&role=admin"]) {
+    try {
+      const r = await fetch(u);
+      if (r.ok) {
+        const raw = (await r.text()).trim();
+        let tok = raw;
+        if (raw.startsWith("{")) { const j = JSON.parse(raw); tok = j.access_token || j.token || ""; }
+        if (tok && tok.split(".").length === 3) { TOKEN = tok; localStorage.setItem("minihtc_token", tok); return TOKEN; }
+      }
+    } catch {}
+  }
+  throw new Error("Không lấy được SSO token (8140)");
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function genNo() {
+  await getToken();
+  const r = await fetch("/api/sales/doc-req-dealer-new/gen-no", { headers: headers() });
+  const d = await r.json();
+  if (r.ok) F("fCode").value = d.drListCode || "";
+}
+
+async function searchCars() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("fDealer").value.trim()) p.set("dealerCode", F("fDealer").value.trim());
+  if (F("sVin").value.trim()) p.set("vin", F("sVin").value.trim());
+  if (F("sCarId").value.trim()) p.set("carId", F("sCarId").value.trim());
+  if (F("sModel").value.trim()) p.set("modelCode", F("sModel").value.trim());
+  const r = await fetch("/api/sales/doc-req-dealer-new/eligible-cars?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error), false); return; }
+  POOL = d.items || [];
+  F("poolRows").innerHTML = POOL.map(x => `<tr>
+    <td><input class="p-chk" type="checkbox" data-cid="${esc(x.carId)}"></td>
+    <td>${Number(x.index)}</td><td>${esc(x.carId)}</td><td><b>${esc(x.vin)}</b></td>
+    <td>${esc(x.dealerCode || "")}</td><td>${esc(x.modelCode || "")}</td><td>${esc(x.specCode || "")}</td><td>${esc(x.colorCode || "")}</td>
+    <td>${Number(x.paymentPercent || 0)}%</td><td>${Number(x.grtPercent || 0)}%</td>
+  </tr>`).join("") || '<tr><td colspan="10" class="muted">Không tìm thấy xe đủ điều kiện.</td></tr>';
+}
+
+function renderSelected() {
+  F("selCnt").textContent = String(SELECTED.length);
+  F("selRows").innerHTML = SELECTED.map((x, idx) => `<tr>
+    <td>${idx + 1}</td><td>${esc(x.carId)}</td><td>${esc(x.vin)}</td>
+    <td><input class="s-dlr" data-idx="${idx}" value="${esc(x.dealerCodeInvoice)}" style="width:110px"></td>
+    <td><input class="s-rem" data-idx="${idx}" value="${esc(x.remark)}" style="width:180px"></td>
+    <td><button class="sm danger act-rm" data-idx="${idx}" type="button">Bỏ</button></td>
+  </tr>`).join("") || '<tr><td colspan="6" class="muted">Chưa chọn xe nào.</td></tr>';
+}
+
+function addSelected() {
+  const cids = [...document.querySelectorAll(".p-chk:checked")].map(c => c.dataset.cid);
+  for (const cid of cids) {
+    if (SELECTED.some(s => s.carId === cid)) continue;
+    const item = POOL.find(p => p.carId === cid);
+    if (item) SELECTED.push({ carId: item.carId, vin: item.vin, dealerCodeInvoice: F("fDealer").value.trim() || item.dealerCode || "", remark: "" });
+  }
+  renderSelected();
+}
+
+async function saveDocReq() {
+  if (SELECTED.length === 0) { say("Chưa chọn xe đưa vào đề nghị.", false); return; }
+  await getToken();
+  const dlrInputs = document.querySelectorAll(".s-dlr");
+  const remInputs = document.querySelectorAll(".s-rem");
+  SELECTED.forEach((s, i) => {
+    if (dlrInputs[i]) s.dealerCodeInvoice = dlrInputs[i].value.trim();
+    if (remInputs[i]) s.remark = remInputs[i].value.trim();
+  });
+  const payload = {
+    drListCode: F("fCode").value.trim(),
+    dealerCode: F("fDealer").value.trim(),
+    typeCRR: F("fType").value,
+    receivedPerson: F("fPerson").value.trim(),
+    letterRepresentationNo: F("fLetterNo").value.trim() || null,
+    loanSupportDay: F("fLoanDay").value !== "" ? Number(F("fLoanDay").value) : null,
+    cars: SELECTED
+  };
+  const r = await fetch("/api/sales/doc-req-dealer-new/create", {
+    method: "POST",
+    headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify(payload)
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  say(`Tạo thành công ĐNGT ${d.drListCode} (${d.lines} xe).`, true);
+  SELECTED = [];
+  renderSelected();
+  genNo();
+  searchCars();
+}
+
+F("chkPool").addEventListener("change", e => { document.querySelectorAll(".p-chk").forEach(c => { c.checked = e.target.checked; }); });
+F("selRows").addEventListener("click", e => {
+  const b = e.target.closest(".act-rm");
+  if (b) { SELECTED.splice(Number(b.dataset.idx), 1); renderSelected(); }
+});
+F("btnGen").addEventListener("click", genNo);
+F("btnSearchCars").addEventListener("click", searchCars);
+F("btnAddSelected").addEventListener("click", addSelected);
+F("btnSave").addEventListener("click", saveDocReq);
+genNo();
+searchCars();
+</script>
+</body></html>

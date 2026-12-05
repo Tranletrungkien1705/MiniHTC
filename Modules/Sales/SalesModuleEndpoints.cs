@@ -2267,6 +2267,7 @@ public static class SalesModuleEndpoints
         app.MapSalesModuleWave3Endpoints();
         app.MapSalesModuleWave4Endpoints();
         app.MapSalesModuleWave5Endpoints();
+        app.MapSalesModuleWave6Endpoints();
 
         return app;
     }

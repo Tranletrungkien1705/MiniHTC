@@ -36,12 +36,13 @@
     <div><label>L/C tạm</label><input id="nLc" style="width:120px"></div>
     <div><label>SpecCode</label><select id="nSpec" style="width:220px"></select></div>
     <div><label>Model</label><input id="nModel" readonly style="width:110px"></div>
-    <div><label>Mã màu</label><input id="nColor" style="width:90px"></div>
+    <div><label>Mã màu</label><select id="nColor" style="width:150px"></select></div>
     <div><label>Lệnh SX (WO)</label><input id="nWo" style="width:130px"></div>
     <div><label>Cảng</label><select id="nPort" style="width:130px"></select></div>
     <div><label>Nhà máy</label><input id="nPlant" style="width:100px" value="HMC"></div>
     <div><label>Số lượng</label><input id="nQty" type="number" min="0" value="1" style="width:80px"></div>
     <button id="btnAdd" type="button">+ Thêm dòng</button>
+    <div><label>Import CSV (LCTemp,Spec,Model,Color,WO,Port,Plant,Qty)</label><input id="fCsvFile" type="file" accept=".csv,.txt" style="width:220px"></div>
   </div>
 </div>
 
@@ -59,6 +60,7 @@ const KEY = "demo-htc";
 const F = id => document.getElementById(id);
 const esc = s => (s == null ? "" : String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 let SPECS = [];
+let COLORS = [];
 let LINES = [];
 
 async function getToken() {
@@ -93,17 +95,21 @@ async function loadPi() {
   F("fOrdMonth").value = (h.orderMonth || "").slice(0,10);
   F("fFlagAutoPL").value = h.flagAutoPL || "1";
   SPECS = d.specs || [];
+  COLORS = d.colors || [];
   F("nSpec").innerHTML = SPECS.map(s => `<option value="${esc(s.specCode)}">${esc(s.specCode)} — ${esc(s.specDesc || "")}</option>`).join("");
   F("nPort").innerHTML = '<option value="">--</option>' + (d.ports || []).map(p => `<option value="${esc(p.portCode)}">${esc(p.portCode)} — ${esc(p.portName || "")}</option>`).join("");
   syncModel();
-  LINES = (d.lines || []).map(x => Object.assign({}, x, { flagDelete: "0" }));
+  LINES = (d.lines || []).map(x => Object.assign({}, x, { flagDelete: "0", isExisting: true }));
   renderLines();
   say(`Đã tải PI ${h.refNo} (${LINES.length} dòng).`, true);
 }
 
 function syncModel() {
   const sp = SPECS.find(s => s.specCode === F("nSpec").value);
-  F("nModel").value = sp ? (sp.modelCode || "") : "";
+  const mc = sp ? (sp.modelCode || "") : "";
+  F("nModel").value = mc;
+  const cols = COLORS.filter(c => !mc || (c.modelCode || "").toUpperCase() === mc.toUpperCase());
+  F("nColor").innerHTML = cols.map(c => `<option value="${esc(c.colorCode)}">${esc(c.colorCode)} — ${esc(c.colorExtNameVN || c.colorExtName || "")}</option>`).join("") || '<option value="">-- Không có màu --</option>';
 }
 
 function renderLines() {
@@ -114,7 +120,7 @@ function renderLines() {
     <td>${esc(x.specCode)}</td>
     <td>${esc(x.modelCode)}</td>
     <td>${esc(x.colorCode)}</td>
-    <td><input class="ed-wo" data-idx="${idx}" value="${esc(x.workOrderNo || "")}" style="width:120px"></td>
+    <td>${x.isExisting ? esc(x.workOrderNo || "") : `<input class="ed-wo" data-idx="${idx}" value="${esc(x.workOrderNo || "")}" style="width:120px">`}</td>
     <td>${esc(x.portCode || "")}</td>
     <td>${esc(x.plantCode || "")}</td>
     <td><input class="ed-qty" data-idx="${idx}" type="number" min="0" value="${Number(x.quantity || 0)}" style="width:80px"></td>
@@ -128,13 +134,39 @@ function addLine() {
   const specCode = F("nSpec").value;
   const modelCode = F("nModel").value.trim();
   const colorCode = F("nColor").value.trim().toUpperCase();
-  const workOrderNo = F("nWo").value.trim();
+  const workOrderNo = F("nWo").value.trim().toUpperCase();
   const portCode = F("nPort").value;
   const plantCode = F("nPlant").value.trim();
   const quantity = Number(F("nQty").value);
-  if (!lcTemp || !specCode || workOrderNo.length < 5) { say("Cần LCTemp, SpecCode và WorkOrderNo >= 5 ký tự.", false); return; }
-  LINES.push({ lcTemp, specCode, modelCode, colorCode, workOrderNo, portCode, plantCode, quantity, contractNo: "", flagDelete: "0" });
+  if (!lcTemp || !specCode || !colorCode || workOrderNo.length < 5) { say("Cần LCTemp, SpecCode, ColorCode và WorkOrderNo >= 5 ký tự.", false); return; }
+  LINES.push({ lcTemp, specCode, modelCode, colorCode, workOrderNo, portCode, plantCode, quantity, contractNo: "", flagDelete: "0", isExisting: false });
   renderLines();
+}
+
+function importCsvFile(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const text = String(reader.result || "").replace(/^\uFEFF/, "");
+    let added = 0;
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      const p = line.split(/[,\t;]/).map(s => s.trim().replace(/^"|"$/g, ""));
+      if (!p[0] || /^lctemp$/i.test(p[0])) continue;
+      const lcTemp = p[0], specCode = (p[1] || "").toUpperCase(), modelCode = (p[2] || "").toUpperCase(),
+        colorCode = (p[3] || "").toUpperCase(), workOrderNo = (p[4] || "").toUpperCase(),
+        portCode = p[5] || "", plantCode = p[6] || "HMC", quantity = Number(p[7] || 1);
+      if (lcTemp && specCode && colorCode && workOrderNo.length >= 5) {
+        LINES.push({ lcTemp, specCode, modelCode, colorCode, workOrderNo, portCode, plantCode, quantity, contractNo: "", flagDelete: "0", isExisting: false });
+        added++;
+      }
+    }
+    renderLines();
+    say(`Đã import ${added} dòng từ file ${file.name}. Bấm "Lưu thay đổi PI" để ghi.`, true);
+  };
+  reader.readAsText(file, "utf-8");
 }
 
 async function savePi() {
@@ -166,6 +198,7 @@ async function savePi() {
 }
 
 F("nSpec").addEventListener("change", syncModel);
+F("fCsvFile").addEventListener("change", importCsvFile);
 F("btnLoad").addEventListener("click", loadPi);
 F("btnAdd").addEventListener("click", addLine);
 F("btnSave").addEventListener("click", savePi);

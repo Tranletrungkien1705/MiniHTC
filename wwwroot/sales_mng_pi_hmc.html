@@ -27,6 +27,7 @@
     <div><label>Tháng đặt hàng</label><input id="fOrdMonth" type="month"></div>
     <div><label>Ngày tạo từ</label><input id="fFrom" type="date"></div>
     <div><label>Đến ngày</label><input id="fTo" type="date"></div>
+    <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><input id="fWh" type="checkbox"> Data WH</label>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
     <button id="btnDelete" class="danger" type="button">Xóa PI đã chọn</button>
     <button id="btnExport" type="button">Xuất CSV</button>
@@ -87,6 +88,7 @@ async function loadData() {
   if (F("fOrdMonth").value) p.set("orderMonth", F("fOrdMonth").value);
   if (F("fFrom").value) p.set("createdDateFrom", F("fFrom").value);
   if (F("fTo").value) p.set("createdDateTo", F("fTo").value);
+  if (F("fWh").checked) p.set("checkWH", "true");
   const r = await fetch("/api/sales/pi-hmc?" + p.toString(), { headers: headers() });
   const d = await r.json();
   if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }

@@ -31,8 +31,8 @@
 <div class="card wrap">
   <b>Tổng hợp Doanh số &amp; Doanh thu trước VAT theo Spec (<span id="cnt">0</span>)</b>
   <table style="margin-top:8px">
-    <thead><tr><th>Model</th><th>Actual Spec</th><th>Mô tả Spec</th><th>CKD/CBU</th><th class="num">SL T1</th><th class="num">SL T2</th><th class="num">SL T3</th><th class="num">SL T4</th><th class="num">SL T5</th><th class="num">SL T6</th><th class="num">SL T7</th><th class="num">SL T8</th><th class="num">SL T9</th><th class="num">SL T10</th><th class="num">SL T11</th><th class="num">SL T12</th><th class="num">Tổng SL</th><th class="num">Tổng Doanh thu</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="18" class="muted">Đang tải...</td></tr></tbody>
+    <thead><tr><th>Model</th><th>Actual Spec</th><th>Mô tả Spec</th><th>CKD/CBU</th><th class="num">SL T1</th><th class="num">SL T2</th><th class="num">SL T3</th><th class="num">SL T4</th><th class="num">SL T5</th><th class="num">SL T6</th><th class="num">SL T7</th><th class="num">SL T8</th><th class="num">SL T9</th><th class="num">SL T10</th><th class="num">SL T11</th><th class="num">SL T12</th><th class="num">Tổng SL</th><th class="num">DT T1</th><th class="num">DT T2</th><th class="num">DT T3</th><th class="num">DT T4</th><th class="num">DT T5</th><th class="num">DT T6</th><th class="num">DT T7</th><th class="num">DT T8</th><th class="num">DT T9</th><th class="num">DT T10</th><th class="num">DT T11</th><th class="num">DT T12</th><th class="num">Tổng Doanh thu</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="30" class="muted">Đang tải...</td></tr></tbody>
   </table>
 </div>
 
@@ -79,16 +79,20 @@ async function loadData() {
     <td class="num">${Number(x.soluong_01)}</td><td class="num">${Number(x.soluong_02)}</td><td class="num">${Number(x.soluong_03)}</td><td class="num">${Number(x.soluong_04)}</td>
     <td class="num">${Number(x.soluong_05)}</td><td class="num">${Number(x.soluong_06)}</td><td class="num">${Number(x.soluong_07)}</td><td class="num">${Number(x.soluong_08)}</td>
     <td class="num">${Number(x.soluong_09)}</td><td class="num">${Number(x.soluong_10)}</td><td class="num">${Number(x.soluong_11)}</td><td class="num">${Number(x.soluong_12)}</td>
-    <td class="num"><b>${Number(x.soluong)}</b></td><td class="num"><b>${nf(x.tongdoanhthu)}</b></td>
-  </tr>`).join("") || '<tr><td colspan="18" class="muted">Không có hóa đơn xuất trong năm.</td></tr>';
+    <td class="num"><b>${Number(x.soluong)}</b></td>
+    <td class="num">${nf(x.tongdoanhthu_01)}</td><td class="num">${nf(x.tongdoanhthu_02)}</td><td class="num">${nf(x.tongdoanhthu_03)}</td><td class="num">${nf(x.tongdoanhthu_04)}</td>
+    <td class="num">${nf(x.tongdoanhthu_05)}</td><td class="num">${nf(x.tongdoanhthu_06)}</td><td class="num">${nf(x.tongdoanhthu_07)}</td><td class="num">${nf(x.tongdoanhthu_08)}</td>
+    <td class="num">${nf(x.tongdoanhthu_09)}</td><td class="num">${nf(x.tongdoanhthu_10)}</td><td class="num">${nf(x.tongdoanhthu_11)}</td><td class="num">${nf(x.tongdoanhthu_12)}</td>
+    <td class="num"><b>${nf(x.tongdoanhthu)}</b></td>
+  </tr>`).join("") || '<tr><td colspan="30" class="muted">Không có hóa đơn xuất trong năm.</td></tr>';
   say(`Tải ${items.length} spec.`, true);
 }
 
 function exportCsv() {
   if (!ITEMS.length) { say("Chưa có dữ liệu để xuất.", false); return; }
-  const hdr = ["ModelCode","ActualSpec","SpecDesc","AssemblyStatus","T1","T2","T3","T4","T5","T6","T7","T8","T9","T10","T11","T12","TongSL","TongDoanhThu"];
+  const hdr = ["ModelCode","ActualSpec","SpecDesc","AssemblyStatus","SL_T1","SL_T2","SL_T3","SL_T4","SL_T5","SL_T6","SL_T7","SL_T8","SL_T9","SL_T10","SL_T11","SL_T12","TongSL","DT_T1","DT_T2","DT_T3","DT_T4","DT_T5","DT_T6","DT_T7","DT_T8","DT_T9","DT_T10","DT_T11","DT_T12","TongDoanhThu"];
   const ce = v => '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"';
-  const lines = [hdr.join(",")].concat(ITEMS.map(x => [x.modelCode,x.actualSpec,x.specDesc,x.assemblyStatus,x.soluong_01,x.soluong_02,x.soluong_03,x.soluong_04,x.soluong_05,x.soluong_06,x.soluong_07,x.soluong_08,x.soluong_09,x.soluong_10,x.soluong_11,x.soluong_12,x.soluong,x.tongdoanhthu].map(ce).join(",")));
+  const lines = [hdr.join(",")].concat(ITEMS.map(x => [x.modelCode,x.actualSpec,x.specDesc,x.assemblyStatus,x.soluong_01,x.soluong_02,x.soluong_03,x.soluong_04,x.soluong_05,x.soluong_06,x.soluong_07,x.soluong_08,x.soluong_09,x.soluong_10,x.soluong_11,x.soluong_12,x.soluong,x.tongdoanhthu_01,x.tongdoanhthu_02,x.tongdoanhthu_03,x.tongdoanhthu_04,x.tongdoanhthu_05,x.tongdoanhthu_06,x.tongdoanhthu_07,x.tongdoanhthu_08,x.tongdoanhthu_09,x.tongdoanhthu_10,x.tongdoanhthu_11,x.tongdoanhthu_12,x.tongdoanhthu].map(ce).join(",")));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
   a.download = "pivot_revenue_by_spec.csv";

@@ -33,8 +33,8 @@
 <div class="card wrap">
   <b>Danh sách xe đủ điều kiện (<span id="cnt">0</span>)</b>
   <table style="margin-top:8px">
-    <thead><tr><th><input id="chkAll" type="checkbox"></th><th>STT</th><th>CarID</th><th>VIN</th><th>Đại lý</th><th>SpecCode</th><th>Mô tả Spec</th><th>Ngày hoàn tất giao</th><th>Ngày giao</th><th>Số HĐ ĐL</th><th>TVBH</th><th>Ngày HĐ KH</th><th>Đơn giá thực tế</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="13" class="muted">Đang tải...</td></tr></tbody>
+    <thead><tr><th><input id="chkAll" type="checkbox"></th><th>STT</th><th>CarID</th><th>VIN</th><th>Đại lý</th><th>SpecCode</th><th>Mô tả Spec</th><th>Loại bán</th><th>Ngày xuất kho</th><th>Ngày hoàn tất giao</th><th>Ngày giao</th><th>Số HĐ ĐL</th><th>TVBH</th><th>Ngày HĐ KH</th><th>Đơn giá thực tế</th><th>HT TTC+TTBL</th><th>HT ĐK giao xe</th><th>HT Cọc 100%</th><th>HT TT tối thiểu (CBU30/CKD15)</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="19" class="muted">Đang tải...</td></tr></tbody>
   </table>
 </div>
 
@@ -83,10 +83,13 @@ async function loadData() {
     <td><input class="row-chk" type="checkbox" data-vin="${esc(x.vin)}"></td>
     <td>${Number(x.index)}</td><td>${esc(x.carId)}</td><td><b>${esc(x.vin)}</b></td>
     <td>${esc(x.dealerCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.specDescription)}</td>
+    <td>${esc(x.salesTypeName || x.salesType || "")}</td><td>${esc(d10(x.deliveryOutDate))}</td>
     <td>${esc(d10(x.deliveryEndDate))}</td><td>${esc(d10(x.deliveryDate))}</td>
     <td>${esc(x.dlrContractNo)}</td><td>${esc(x.smName)}</td><td>${esc(d10(x.cusInvoiceDate))}</td>
     <td><b>${fmt(x.unitPriceActual)}</b></td>
-  </tr>`).join("") || '<tr><td colspan="13" class="muted">Không có xe phù hợp.</td></tr>';
+    <td>${esc(d10(x.dutyCompletedDateTTC_TTBL))}</td><td>${esc(d10(x.dutyCompletedDate))}</td>
+    <td>${esc(d10(x.cocOnly_CompletedDate))}</td><td>${esc(d10(x.cmp1_PaymentEndDate_CBU30_CKD15))}</td>
+  </tr>`).join("") || '<tr><td colspan="19" class="muted">Không có xe phù hợp.</td></tr>';
   say(`Tìm thấy ${ITEMS.length} xe.`, true);
 }
 
@@ -94,7 +97,7 @@ function exportCsv() {
   const checked = new Set([...document.querySelectorAll(".row-chk:checked")].map(c => c.dataset.vin));
   const list = checked.size ? ITEMS.filter(x => checked.has(x.vin)) : ITEMS;
   if (!list.length) { say("Không có dữ liệu để xuất.", false); return; }
-  const cols = ["carId","vin","dealerCode","specCode","specDescription","deliveryEndDate","deliveryDate","dlrContractNo","smName","cusInvoiceDate","unitPriceActual"];
+  const cols = ["carId","vin","dealerCode","specCode","specDescription","salesType","salesTypeName","deliveryOutDate","deliveryEndDate","deliveryDate","dlrContractNo","smName","cusInvoiceDate","unitPriceActual","dutyCompletedDateTTC_TTBL","dutyCompletedDate","cocOnly_CompletedDate","cmp1_PaymentEndDate_CBU30_CKD15"];
   const lines = [cols.join(",")].concat(list.map(r => cols.map(k => `"${String(r[k] ?? "").replace(/"/g,'""')}"`).join(",")));
   const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");

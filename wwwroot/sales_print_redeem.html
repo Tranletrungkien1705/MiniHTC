@@ -46,8 +46,8 @@
     <div class="muted">Đại lý: <span id="pDlr">—</span> · Ngày lập: <span id="pDate">—</span></div>
   </div>
   <table>
-    <thead><tr><th>STT</th><th>VIN</th><th>Số máy</th><th>Mô tả Spec</th><th>Loại ĐN GC</th><th>NH bàn giao TS</th><th>NH bảo lãnh</th><th>NH giám sát</th><th>Số BL</th><th>Số nguồn gốc (CO)</th><th>Số ĐK (CQ)</th><th>Số TKHQ</th><th>Số ĐNGT</th><th>TT ĐN GC</th></tr></thead>
-    <tbody id="dtlRows"><tr><td colspan="14" class="muted">Chọn 1 đề nghị giải chấp để xem bản in.</td></tr></tbody>
+    <thead><tr><th>STT</th><th>VIN</th><th>Số máy</th><th>Mô tả Spec</th><th>Loại ĐN GC</th><th>NH bàn giao TS</th><th>NH bảo lãnh</th><th>NH giám sát</th><th>Số BL</th><th>Số nguồn gốc (CO)</th><th>Số ĐK (CQ)</th><th>Số TKHQ</th><th>Số ĐNGT</th><th>TT CT ĐNGT</th><th>TT ĐN GC</th></tr></thead>
+    <tbody id="dtlRows"><tr><td colspan="15" class="muted">Chọn 1 đề nghị giải chấp để xem bản in.</td></tr></tbody>
   </table>
 </div>
 
@@ -121,9 +121,9 @@ async function loadDetail(no) {
     <td>${esc(x.acSpecDescription)}</td><td>${esc(x.typeDMReqLabel)}</td>
     <td>${esc(x.mortageBankCode)}</td><td>${esc(x.pgBankCode)}</td><td>${esc(x.pgBankCodeMonitor)}</td>
     <td>${esc(x.guaranteeNo)}</td><td>${esc(x.coNo)}</td><td>${esc(x.cqNo)}</td>
-    <td>${esc(x.declarationNo)}</td><td>${esc(x.drListCode || "")}</td>
+    <td>${esc(x.declarationNo)}</td><td>${esc(x.drListCode || "")}</td><td>${esc(x.drDtlStatus || "")}</td>
     <td><span class="pill p-${esc(x.dmReqDtlStatus)}">${esc(x.dmReqDtlStatus)}</span></td>
-  </tr>`).join("") || '<tr><td colspan="14" class="muted">Không có dòng chi tiết giải chấp.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="15" class="muted">Không có dòng chi tiết giải chấp.</td></tr>';
 }
 
 F("rows").addEventListener("click", e => {
@@ -131,7 +131,10 @@ F("rows").addEventListener("click", e => {
   if (b) loadDetail(b.dataset.no);
 });
 F("btnSearch").addEventListener("click", loadData);
-F("btnPrint").addEventListener("click", () => window.print());
+F("btnPrint").addEventListener("click", () => {
+  if (!F("fBank").value) { say("Vui lòng chọn NH bàn giao TS (MortageBankCode) trước khi in.", false); return; }
+  window.print();
+});
 loadData();
 </script>
 </body></html>
