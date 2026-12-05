@@ -31,6 +31,7 @@
     <div><label for="fCond7">7. Số bảo lãnh</label><input id="fCond7" placeholder="GRT..." style="width:130px"></div>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
     <button id="btnSaveCols" type="button">Lưu cấu hình cột</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
     <button id="btnSelect" class="ok" type="button">OK</button>
   </div>
   <div id="colChecks" class="bar" style="margin-top:8px"></div>
@@ -39,7 +40,7 @@
 
 <div class="card">
   <table>
-    <thead><tr><th>Chọn</th><th>STT</th><th>CarId</th><th>VIN</th><th>Spec</th><th>Số HĐ</th><th>Số BL</th><th>NH BL</th><th>Số BBBG</th><th>TT BBBG</th><th>Số LXX</th><th>Ngày nhận xe</th></tr></thead>
+    <thead><tr id="theadRow"><th>Chọn</th><th>STT</th></tr></thead>
     <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải…</td></tr></tbody>
   </table>
 </div>
@@ -47,6 +48,25 @@
 <script>
 let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
 const SELECTED=new Set();
+const COL_MAP={
+  CarID:{label:"CarId",val:x=>x.carId},
+  VIN:{label:"VIN",val:x=>x.vin},
+  SpecCode:{label:"Spec",val:x=>x.specCode||"—"},
+  SpecDescription:{label:"Mô tả Spec",val:x=>x.specDescription||"—"},
+  EngineNo:{label:"Số máy",val:x=>x.engineNo||"—"},
+  ColorCode:{label:"Mã màu",val:x=>x.colorCode||"—"},
+  ColorNameVn:{label:"Tên màu",val:x=>x.colorNameVn||"—"},
+  DlrCtrNo:{label:"Số HĐ",val:x=>x.dlrCtrNo||"—"},
+  GuaranteeNo:{label:"Số BL",val:x=>x.guaranteeNo||"—"},
+  BankCode:{label:"NH BL",val:x=>x.bankCode||"—"},
+  GuaranteeStatus:{label:"TT BL",val:x=>x.guaranteeStatus||"—"},
+  TransportMinutesNo:{label:"Số BBBG",val:x=>x.transportMinutesNo||"—"},
+  TransportMinutesDtlStatus:{label:"TT BBBG",val:x=>x.transportMinutesDtlStatus||"—"},
+  DeliveryOrderNo:{label:"Số LXX",val:x=>x.deliveryOrderNo||"—"},
+  DeliveryEndDate:{label:"Ngày nhận xe",val:x=>(x.deliveryEndDate||"").slice(0,10)||"—"},
+  UnitPriceActual:{label:"Giá thực tế",val:x=>Number(x.unitPriceActual||0).toLocaleString("vi-VN")}
+};
+let VISIBLE_COLS=Object.keys(COL_MAP);
 function el(tag,attrs,...kids){
   const n=document.createElement(tag);
   if(attrs) for(const[k,v] of Object.entries(attrs)){
@@ -78,22 +98,8 @@ async function getToken(){
 function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
 function msg(t){ F("msg").textContent=t; }
 
-async function loadColumns(){
-  await getToken();
-  const r=await fetch("/api/ops/w10/dms40-search-car-tm/columns",{headers:H()});
-  if(!r.ok) return;
-  const d=await r.json();
-  F("colChecks").replaceChildren(...(d.columns||[]).map(c=>{
-    const cb=el("input",{type:"checkbox",class:"chkCol","data-col":c.fieldName});
-    cb.checked=!!c.visible;
-    const lbl=el("label",{style:"display:flex;align-items:center;gap:4px;font-size:12px"},cb,c.columnName);
-    return lbl;
-  }));
-}
-
-async function searchRows(){
-  await getToken();
-  const conditions=[
+function getConditions(){
+  return [
     {code:"1",value:F("fCond1").value.trim()},
     {code:"2",value:F("fCond2").value.trim()},
     {code:"3",value:F("fCond3").value.trim()},
@@ -102,12 +108,48 @@ async function searchRows(){
     {code:"6",value:F("fCond6").value},
     {code:"7",value:F("fCond7").value.trim()}
   ].filter(x=>x.value);
+}
+
+function renderHeader(){
+  const active=VISIBLE_COLS.filter(c=>COL_MAP[c]);
+  F("theadRow").replaceChildren(
+    el("th",null,"Chọn"),
+    el("th",null,"STT"),
+    ...active.map(c=>el("th",null,COL_MAP[c].label))
+  );
+  return active;
+}
+
+async function loadColumns(){
+  await getToken();
+  const r=await fetch("/api/ops/w10/dms40-search-car-tm/columns",{headers:H()});
+  if(!r.ok) return;
+  const d=await r.json();
+  const vis=Array.isArray(d.visibleColumns)&&d.visibleColumns.length?d.visibleColumns:Object.keys(COL_MAP);
+  VISIBLE_COLS=vis.filter(c=>COL_MAP[c]);
+  if(!VISIBLE_COLS.length) VISIBLE_COLS=Object.keys(COL_MAP);
+  F("colChecks").replaceChildren(...(d.columns||[]).map(c=>{
+    const cb=el("input",{type:"checkbox",class:"chkCol","data-col":c.fieldName});
+    cb.checked=!!c.visible;
+    return el("label",{style:"display:flex;align-items:center;gap:4px;font-size:12px"},cb,c.columnName);
+  }));
+  renderHeader();
+}
+
+async function searchRows(){
+  await getToken();
+  const conditions=getConditions();
+  if(!conditions.length){
+    msg("Phải nhập ít nhất 1 điều kiện tìm kiếm!");
+    return;
+  }
+  const active=renderHeader();
   const r=await fetch("/api/ops/w10/dms40-search-car-tm/query",{method:"POST",headers:H(),body:JSON.stringify({conditions})});
   const d=await r.json();
   if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
   const items=d.items||[];
   if(!items.length){
-    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:12,class:"muted"},"Không tìm thấy xe phù hợp.")));
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:active.length+2,class:"muted"},"Không tìm thấy xe phù hợp.")));
     msg("0 kết quả.");
     return;
   }
@@ -117,16 +159,7 @@ async function searchRows(){
     return el("tr",null,
       el("td",null,cb),
       el("td",null,x.stt),
-      el("td",null,x.carId),
-      el("td",null,el("code",null,x.vin)),
-      el("td",null,x.specCode||"—"),
-      el("td",null,x.dlrCtrNo||"—"),
-      el("td",null,x.guaranteeNo||"—"),
-      el("td",null,x.bankCode||"—"),
-      el("td",null,x.transportMinutesNo||"—"),
-      el("td",null,x.transportMinutesDtlStatus||"—"),
-      el("td",null,x.deliveryOrderNo||"—"),
-      el("td",null,(x.deliveryEndDate||"").slice(0,10)||"—")
+      ...active.map(c=>el("td",null,c==="VIN"?el("code",null,COL_MAP[c].val(x)):COL_MAP[c].val(x)))
     );
   }));
   msg("Tìm thấy "+d.total+" xe (hiển thị "+d.count+").");
@@ -138,7 +171,21 @@ F("btnSaveCols").addEventListener("click",async()=>{
   const r=await fetch("/api/ops/w10/dms40-search-car-tm/columns",{method:"PUT",headers:H(),body:JSON.stringify({visibleColumns})});
   const d=await r.json();
   if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  VISIBLE_COLS=d.visibleColumns.filter(c=>COL_MAP[c]);
+  renderHeader();
   msg("Đã lưu cấu hình "+d.visibleColumns.length+" cột hiển thị.");
+  if(getConditions().length) await searchRows();
+});
+F("btnCsv").addEventListener("click",async()=>{
+  await getToken();
+  const conditions=getConditions();
+  if(!conditions.length){ msg("Phải nhập ít nhất 1 điều kiện để xuất CSV!"); return; }
+  const r=await fetch("/api/ops/w10/dms40-search-car-tm/query",{method:"POST",headers:H(),body:JSON.stringify({conditions,export:"csv"})});
+  if(!r.ok){ msg("Lỗi xuất CSV: "+r.status); return; }
+  const blob=await r.blob();
+  const a=el("a",{href:URL.createObjectURL(blob),download:"dms40_search_car_tm.csv"});
+  document.body.appendChild(a); a.click(); a.remove();
+  msg("Đã xuất CSV toàn bộ kết quả.");
 });
 F("btnSearch").addEventListener("click",searchRows);
 F("rows").addEventListener("change",e=>{
@@ -153,6 +200,6 @@ F("btnSelect").addEventListener("click",async()=>{
   if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
   msg("Đã chọn "+d.count+" xe BBBG: "+d.carIds.join(", "));
 });
-loadColumns().then(searchRows);
+loadColumns().then(()=>{ if(!F("fCond4").value) F("fCond4").value="1"; return searchRows(); });
 </script>
 </body></html>

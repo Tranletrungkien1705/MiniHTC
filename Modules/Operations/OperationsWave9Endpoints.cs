@@ -136,6 +136,10 @@ public static class OperationsWave9Endpoints
         var dc = user.DealerCode.Trim();
         if (string.Equals(dc, "HTC", StringComparison.OrdinalIgnoreCase) || string.Equals(dc, "HTC.PUBLIC", StringComparison.OrdinalIgnoreCase))
             return null;
+        var dealer = await db.Dealers.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.OrgId == orgId && d.DealerCode.ToUpper() == dc.ToUpperInvariant());
+        if (dealer is not null && string.Equals(dealer.FlagDirect, "1", StringComparison.OrdinalIgnoreCase))
+            return null;
         return dc;
     }
 

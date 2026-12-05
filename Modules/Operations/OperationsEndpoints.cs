@@ -1796,6 +1796,8 @@ public static class OperationsEndpoints
         app.MapOperationsWave9Endpoints();
         // Wave 10: đăng ký 12 màn hình Operations/Common/Utility/Popup/Bank/DMS40/ServiceClient tách riêng (0 dòng sửa thêm trong Program.cs)
         app.MapOperationsWave10Endpoints();
+        // Wave 11: đăng ký 14 màn hình Operations/Common/Utility/Popup/Support còn lại trên master (0 dòng sửa thêm trong Program.cs)
+        app.MapOperationsWave11Endpoints();
 
         return app;
     }

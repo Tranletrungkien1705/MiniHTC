@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Đặt lịch Gửi Email tự động (FrmSendEmailSetAutoSend)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1050px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Popup Đặt lịch Gửi Email tự động <span class="muted">(port 1:1 V20 FrmSendEmailSetAutoSend.cs — Email_AutoConfig)</span></h1>
+<p class="muted">Đặt ngày và giờ gửi email tự động (<code>yyyy-MM-dd HH:mm:00</code>) theo từng loại Email.</p>
+
+<div class="card">
+  <div class="bar">
+    <div><label for="fType">Loại Email (EmailType)</label><input id="fType" value="MAINTENANCE_REMIND" style="width:200px"></div>
+    <div><label for="fDate">Ngày gửi</label><input id="fDate" type="date"></div>
+    <div><label for="fTime">Giờ gửi (HH:mm)</label><input id="fTime" type="time" value="08:30"></div>
+    <div><label for="fMode">Chế độ</label><select id="fMode"><option value="AUTO">AUTO</option><option value="MANUAL">MANUAL</option></select></div>
+    <div><label for="fDesc">Mô tả</label><input id="fDesc" placeholder="Nhắc bảo dưỡng tự động..." style="width:220px"></div>
+    <button id="btnSave" class="ok" type="button">Lưu lịch gửi</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <strong>Danh sách cấu hình gửi tự động</strong>
+  <table>
+    <thead><tr><th>EmailType</th><th>Giờ gửi</th><th>Ngày bắt đầu</th><th>Chế độ</th><th>Kích hoạt</th><th>Mô tả</th><th>Cập nhật</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="7" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else if(k.startsWith("data-")) n.setAttribute(k,String(v));
+    else n[k]=v;
+  }
+  for(const k of kids){ if(k==null) continue; n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k); }
+  return n;
+}
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+async function loadConfigs(){
+  await getToken();
+  const r=await fetch("/api/ops/w11/email-set-autosend",{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  const items=d.autoConfigs||[];
+  if(!items.length){
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:7,class:"muted"},"Chưa có cấu hình lịch gửi.")));
+  }else{
+    F("rows").replaceChildren(...items.map(x=>el("tr",null,
+      el("td",null,el("code",null,x.emailType)),
+      el("td",null,x.autoTime||"—"),
+      el("td",null,(x.startDate||"").slice(0,10)||"—"),
+      el("td",null,x.sendMode||"—"),
+      el("td",null,x.flagActive==="1"?"Bật":"Tắt"),
+      el("td",null,x.description||"—"),
+      el("td",null,(x.updatedAt||"").slice(0,19).replace("T"," "))
+    )));
+  }
+  msg(d.scheduledAt?("Lịch gần nhất: "+d.scheduledAt):"Sẵn sàng đặt lịch gửi.");
+}
+
+F("btnSave").addEventListener("click",async()=>{
+  await getToken();
+  const key=F("fType").value.trim();
+  const r=await fetch("/api/ops/w11/email-set-autosend/"+encodeURIComponent(key),{method:"PUT",headers:H(),body:JSON.stringify({
+    autoDate:F("fDate").value||null,
+    autoTime:F("fTime").value||null,
+    sendMode:F("fMode").value,
+    description:F("fDesc").value.trim()||null
+  })});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg("Đã đặt lịch gửi "+d.emailType+" lúc "+d.effectDate);
+  await loadConfigs();
+});
+if(!F("fDate").value) F("fDate").value=new Date().toISOString().slice(0,10);
+loadConfigs();
+</script>
+</body></html>
