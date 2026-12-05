@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using MiniHTC.Data;
 using MiniHTC.Models;
 using MiniHTC.Services;
@@ -46,7 +47,7 @@ public static class SalesModuleWave7Endpoints
             ? ""
             : raw.Trim().Replace(" ", "").Replace("-", "").ToUpperInvariant();
 
-    private static string Q(bool pg, string identifier) => $"\"{identifier}\"";
+    private static string Q(bool pg, string table) => pg ? $"public.\"{table}\"" : $"\"{table}\"";
 
     private static void AddParam(System.Data.Common.DbCommand cmd, string name, object? value)
     {
@@ -684,8 +685,8 @@ public static class SalesModuleWave7Endpoints
                     var c = contracts.FirstOrDefault(x => string.Equals(x.DlrContractNo, no, StringComparison.OrdinalIgnoreCase));
                     if (c is null)
                         return Err("ErrHTC.CommonAppData_DlrContractNotFound", $"Không tìm thấy hợp đồng '{no}'.", 404);
-                    if (c.Status != "P" && c.Status != "A")
-                        return Err("ErrHTC.Dlr_Contract_CheckDB_DlrCtrStatusNotMatched", $"Hợp đồng '{c.DlrContractNo}' đang ở trạng thái '{c.Status}', không thể hủy.");
+                    if (c.Status != "P")
+                        return Err("ErrHTC.Dlr_Contract_CheckDB_DlrCtrStatusNotMatched", $"Hợp đồng '{c.DlrContractNo}' đang ở trạng thái '{c.Status}', chỉ được hủy hợp đồng ở trạng thái 'P'.");
 
                     var delivered = await db.DlrContractCars.AnyAsync(cc => cc.OrgId == t.OrgId && cc.DlrContractNo == c.DlrContractNo && cc.FlagDelivery == "1");
                     if (delivered)
@@ -696,6 +697,16 @@ public static class SalesModuleWave7Endpoints
                     c.CancelBy = actor;
                     c.LogLUDateTime = now;
                     c.LogLUBy = actor;
+
+                    var cCars = await db.DlrContractCars
+                        .Where(cc => cc.OrgId == t.OrgId && cc.DlrContractNo == c.DlrContractNo)
+                        .ToListAsync();
+                    foreach (var cc in cCars)
+                    {
+                        cc.FlagCancel = "1";
+                        cc.LogLUDateTime = now;
+                        cc.LogLUBy = actor;
+                    }
                 }
 
                 await db.SaveChangesAsync();
@@ -740,16 +751,21 @@ public static class SalesModuleWave7Endpoints
                         return Err("ErrHTC.Dlr_ContractDetail_Save_DuplicateKeyDetail", $"Trùng dòng chi tiết hợp đồng ({dk}).");
                 }
 
-                var deliveredCars = await db.DlrContractCars
-                    .Where(cc => cc.OrgId == t.OrgId && cc.DlrContractNo == hdr.DlrContractNo && cc.FlagDelivery == "1")
-                    .CountAsync();
-                if (rows.Sum(r => r.Qty) < deliveredCars)
-                    return Err("ErrHTC.Dlr_ContractDetail_Save_CtrCarIdisCancelorDelivery", $"Tổng số lượng mới ({rows.Sum(r => r.Qty)}) nhỏ hơn số xe đã giao ({deliveredCars}).");
+                var blockedCar = await db.DlrContractCars.FirstOrDefaultAsync(cc =>
+                    cc.OrgId == t.OrgId && cc.DlrContractNo == hdr.DlrContractNo &&
+                    (cc.FlagCancel != "0" || cc.FlagDelivery != "0"));
+                if (blockedCar is not null)
+                    return Err("ErrHTC.Dlr_ContractDetail_Save_CtrCarIdisCancelorDelivery", $"Hợp đồng '{hdr.DlrContractNo}' có xe '{blockedCar.CtrCarId}' đã hủy hoặc đã giao (FlagCancel='{blockedCar.FlagCancel}', FlagDelivery='{blockedCar.FlagDelivery}'), không thể sửa chi tiết.");
 
                 var oldDetails = await db.DlrContractDetails
                     .Where(d => d.OrgId == t.OrgId && (d.ContractId == hdr.Id || d.DlrContractNo == hdr.DlrContractNo))
                     .ToListAsync();
                 db.DlrContractDetails.RemoveRange(oldDetails);
+
+                var oldCars = await db.DlrContractCars
+                    .Where(cc => cc.OrgId == t.OrgId && cc.DlrContractNo == hdr.DlrContractNo)
+                    .ToListAsync();
+                db.DlrContractCars.RemoveRange(oldCars);
 
                 hdr.VersionDTimeOld = hdr.VersionDTimeCurr;
                 hdr.VersionDTimeCurr = now;
@@ -759,6 +775,7 @@ public static class SalesModuleWave7Endpoints
                 hdr.LogLUBy = actor;
 
                 var updType = string.IsNullOrWhiteSpace(dto.ContractUpdateType) ? "UPDATE" : dto.ContractUpdateType.Trim().ToUpperInvariant();
+                int carSeq = 0;
                 foreach (var r in rows)
                 {
                     var vat = r.VAT;
@@ -806,6 +823,26 @@ public static class SalesModuleWave7Endpoints
                         LogLUDateTime = now,
                         LogLUBy = actor
                     });
+
+                    for (int qIdx = 0; qIdx < r.Qty; qIdx++)
+                    {
+                        carSeq++;
+                        db.DlrContractCars.Add(new DlrContractCar
+                        {
+                            OrgId = t.OrgId,
+                            DlrContractNo = hdr.DlrContractNo,
+                            CtrCarId = $"{hdr.DlrContractNo}.{carSeq:D2}",
+                            ModelCode = model,
+                            SpecCode = spec,
+                            ColorCode = color,
+                            DlvExpectedDate = r.DlvExpectedDate,
+                            UnitPrice = r.Price,
+                            FlagCancel = "0",
+                            FlagDelivery = "0",
+                            LogLUDateTime = now,
+                            LogLUBy = actor
+                        });
+                    }
                 }
 
                 await db.SaveChangesAsync();
@@ -890,6 +927,9 @@ public static class SalesModuleWave7Endpoints
                     if (car is null)
                         return Err("ErrHTC.File_CarVINUpdate_CarVinNotFound", $"Không tìm thấy VIN '{key}'.", 404);
 
+                    if (!string.Equals(car.DocumentsStatus, "P", StringComparison.Ordinal))
+                        return Err("ErrHTC.CarVINUpdateMulti_InvalidDocumentsStatus", $"VIN '{key}' có DocumentsStatus = '{car.DocumentsStatus}', chỉ được cập nhật khi đang 'P'.");
+
                     if (!string.IsNullOrWhiteSpace(item.PackingListNo))
                     {
                         var plKey = item.PackingListNo.Trim().ToUpperInvariant();
@@ -899,33 +939,83 @@ public static class SalesModuleWave7Endpoints
                         car.PackingListNo = plKey;
                     }
 
+                    if (!string.IsNullOrWhiteSpace(car.StorageCodeInit) && !string.IsNullOrWhiteSpace(item.StorageCodeInit) &&
+                        !string.Equals(car.StorageCodeInit.Trim(), item.StorageCodeInit.Trim(), StringComparison.OrdinalIgnoreCase))
+                        return Err("ErrHTC.CarVINUpdate_VINBeInStorage", $"VIN '{key}' đã có kho khởi tạo '{car.StorageCodeInit}', không thể thay đổi.");
+
+                    if (car.StoreDate.HasValue && item.StoreDate.HasValue && car.StoreDate.Value.Date != item.StoreDate.Value.Date)
+                        return Err("ErrHTC.CarVINUpdate_VINBeInStorage", $"VIN '{key}' đã có ngày nhập kho '{car.StoreDate:yyyy-MM-dd}', không thể thay đổi.");
+
                     if (!string.IsNullOrWhiteSpace(item.StorageCodeInit))
                     {
                         var stKey = item.StorageCodeInit.Trim().ToUpperInvariant();
-                        var stExists = await db.Storages.AnyAsync(s => s.OrgId == t.OrgId && s.StorageCode.ToUpper() == stKey && s.FlagActive == "1");
-                        if (!stExists)
+                        var storage = await db.Storages.FirstOrDefaultAsync(s => s.OrgId == t.OrgId && s.StorageCode.ToUpper() == stKey && s.FlagActive == "1");
+                        if (storage is null)
                             return Err("ErrHTC.CarVINUpdate_InvalidStorageCodeInit", $"Kho '{stKey}' không tồn tại hoặc đã ngưng sử dụng.");
-                        car.StorageCodeInit = stKey;
+                        if (string.Equals(storage.StorageType, "DT", StringComparison.OrdinalIgnoreCase))
+                            return Err("ErrHTC.CarVINUpdateMulti_StorageTypeInvalid", $"Kho '{stKey}' có StorageType = 'DT' (đơn vị đóng thùng), không được làm kho khởi tạo.");
+
+                        if (string.IsNullOrWhiteSpace(car.StorageCodeInit))
+                        {
+                            car.StorageCodeInit = stKey;
+                            car.StorageCodeCurrent = stKey;
+                        }
                     }
 
+                    var effCoDate = item.CODate ?? car.CODate;
+                    if (effCoDate.HasValue && string.IsNullOrWhiteSpace(car.StorageCodeInit))
+                        return Err("ErrHTC.CarVINUpdate_InvalidStorageCodeInit", $"VIN '{key}' chưa có kho đầu (StorageCodeInit), không thể nhập ngày CO.");
+
+                    var spec = string.IsNullOrWhiteSpace(car.SpecCode)
+                        ? null
+                        : await db.CarSpecs.AsNoTracking().FirstOrDefaultAsync(s => s.OrgId == t.OrgId && s.SpecCode == car.SpecCode);
+                    var isCanHoaDon = spec is not null && (
+                        string.Equals(spec.AssemblyStatus, "CKD", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(spec.FlagInvoiceFactory, "1", StringComparison.Ordinal));
+
+                    var effStoreDate = item.StoreDate ?? car.StoreDate;
                     var effCqStart = item.CQStartDate ?? car.CQStartDate;
                     var effCqExp = item.CQExpectedDate ?? car.CQExpectedDate;
                     var effCqEnd = item.CQEndDate ?? car.CQEndDate;
+                    var effClearance = item.CustomsClearanceDate ?? car.CustomsClearanceDate;
                     if (effCqStart.HasValue && effCqEnd.HasValue && effCqEnd.Value.Date < effCqStart.Value.Date)
                         return Err("ErrHTC.CarVINUpdate_InvalidSomeDates", $"VIN '{key}': Ngày kết thúc CQ không được nhỏ hơn ngày bắt đầu CQ.");
                     if (effCqStart.HasValue && effCqExp.HasValue && effCqExp.Value.Date < effCqStart.Value.Date)
                         return Err("ErrHTC.CarVINUpdate_InvalidSomeDates", $"VIN '{key}': Ngày dự kiến CQ không được nhỏ hơn ngày bắt đầu CQ.");
+                    if (!isCanHoaDon)
+                    {
+                        var cbuDates = new DateTime?[] { effStoreDate, effCqStart, effCqEnd, effClearance, effCoDate };
+                        DateTime? prevDate = null;
+                        foreach (var dtVal in cbuDates)
+                        {
+                            if (!dtVal.HasValue) continue;
+                            if (prevDate.HasValue && dtVal.Value.Date < prevDate.Value.Date)
+                                return Err("ErrHTC.CarVINUpdate_InvalidSomeDates", $"VIN '{key}': Thứ tự ngày CBU phải đảm bảo StoreDate <= CQStartDate <= CQEndDate <= CustomsClearanceDate <= CODate.");
+                            prevDate = dtVal;
+                        }
+                    }
 
                     if (item.DeclarationNo is not null) car.DeclarationNo = item.DeclarationNo.Trim().ToUpperInvariant();
                     if (item.EngineNo is not null) car.EngineNo = item.EngineNo.Trim().ToUpperInvariant();
                     if (item.KeyNo is not null) car.KeyNo = item.KeyNo.Trim().ToUpperInvariant();
                     if (item.ProductionMonth is not null) car.ProductionMonth = item.ProductionMonth.Trim();
                     if (item.ActualSpec is not null) car.ActualSpec = item.ActualSpec.Trim().ToUpperInvariant();
-                    if (item.StoreDate.HasValue) car.StoreDate = item.StoreDate;
+                    if (!car.StoreDate.HasValue && item.StoreDate.HasValue) car.StoreDate = item.StoreDate;
                     if (item.CQStartDate.HasValue) car.CQStartDate = item.CQStartDate;
                     if (item.CQExpectedDate.HasValue) car.CQExpectedDate = item.CQExpectedDate;
                     if (item.CQEndDate.HasValue) car.CQEndDate = item.CQEndDate;
                     if (item.CustomsClearanceDate.HasValue) car.CustomsClearanceDate = item.CustomsClearanceDate;
+                    if (item.CODate.HasValue)
+                    {
+                        car.CODate = item.CODate;
+                        car.DocumentsStatus = "A";
+                        if (!isCanHoaDon && !string.IsNullOrWhiteSpace(car.CONo))
+                        {
+                            car.StatusMortageEnd = "A";
+                            car.LogDateTimeStatusMortageEnd = now;
+                            car.DRFullDocDate = now;
+                        }
+                    }
                     if (item.TaxPaymentDate.HasValue) car.TaxPaymentDate = item.TaxPaymentDate;
                     if (item.Remark is not null) car.RepairRemark = item.Remark.Trim();
 
@@ -996,7 +1086,19 @@ public static class SalesModuleWave7Endpoints
                 .Select(d => new { d.DocReqId, d.DRListCode, d.DRDtlStatus, d.ApprovedDate1, d.ApprovedDate2, d.BankApprStatus })
                 .ToListAsync();
 
-            return Results.Ok(new { car, guarantees, docReqs });
+            var conn = db.Database.GetDbConnection();
+            if (conn.State != ConnectionState.Open) await conn.OpenAsync();
+            var pg = db.Database.IsNpgsql();
+            string? invoiceTransferredSearch = null;
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = $@"SELECT ""InvoiceTransferredSearch"" FROM {Q(pg, "CarVinMasters")} WHERE ""Id"" = @id";
+                AddParam(cmd, "@id", car.Id);
+                var scalar = await cmd.ExecuteScalarAsync();
+                if (scalar is not null && scalar != DBNull.Value) invoiceTransferredSearch = scalar.ToString();
+            }
+
+            return Results.Ok(new { car, invoiceTransferredSearch, guarantees, docReqs });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/vin-profile/update-profile", async (
@@ -1030,6 +1132,15 @@ public static class SalesModuleWave7Endpoints
                     if (!string.IsNullOrWhiteSpace(item.MortageBankCode))
                     {
                         var bk = item.MortageBankCode.Trim().ToUpperInvariant();
+                        if (!string.Equals(bk, car.MortageBankCode ?? "", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var hasActiveRedeem = await db.RedeemRequestLines.AnyAsync(r =>
+                                r.OrgId == t.OrgId &&
+                                ((r.VIN != null && r.VIN.ToUpper() == key) || (r.CarId != null && r.CarId.ToUpper() == key)) &&
+                                r.DMReqDtlStatus != "R" && r.DMReqDtlStatus != "C");
+                            if (hasActiveRedeem)
+                                return Err("ErrHTC.CarVINUpdate_ExistRDNo", $"VIN '{key}' đã có đề nghị giải chấp (DMReqDtlStatus khác R/C), không thể đổi ngân hàng thế chấp.");
+                        }
                         var bankOk = await db.MstBanks.AnyAsync(b => b.OrgId == t.OrgId && b.BankCode.ToUpper() == bk && b.FlagActive == "1");
                         if (!bankOk)
                             return Err("ErrHTC.File_CarVINUpdate_InvalidMortageBankCode", $"Ngân hàng thế chấp '{bk}' không hợp lệ.");
@@ -1113,6 +1224,13 @@ public static class SalesModuleWave7Endpoints
                         !string.Equals(item.PackingListNo.Trim(), car.PackingListNo.Trim(), StringComparison.OrdinalIgnoreCase))
                         return Err("ErrHTC.Car_VIN_Upd_BillNoAndMgrEndDate_InvalidPackingListNo", $"VIN '{key}' không thuộc PackingListNo '{item.PackingListNo}'.");
 
+                    var hasPendingDocReq = await db.DocReqCars.AnyAsync(d =>
+                        d.OrgId == t.OrgId &&
+                        (d.Vin.ToUpper() == key || (d.CarId != null && d.CarId.ToUpper() == key)) &&
+                        (d.DRDtlStatus == "P" || d.DRDtlStatus == "A1"));
+                    if (hasPendingDocReq)
+                        return Err("ErrHTC.Car_VIN_Upd_BillNoAndMgrEndDate_InvalidDRDtlStatus", $"VIN '{key}' còn đề nghị giao hồ sơ ở trạng thái 'P'/'A1', chưa thể cập nhật BillNo / ngày hết thế chấp.");
+
                     if (!string.IsNullOrWhiteSpace(item.HandOverBankCode))
                     {
                         var bk = item.HandOverBankCode.Trim().ToUpperInvariant();
@@ -1172,24 +1290,52 @@ public static class SalesModuleWave7Endpoints
                 {
                     if (string.IsNullOrWhiteSpace(item.VIN))
                         return Err("ErrHTC.Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_InvalidVIN", "VIN không được để trống.");
-                    if (string.IsNullOrWhiteSpace(item.InvoiceNoFactory))
-                        return Err("ErrHTC.Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_InvalidInvoiceNoFactory", $"VIN '{item.VIN}': Số hóa đơn nhà máy không được để trống.");
-                    if (!item.InvoiceFactoryDate.HasValue)
-                        return Err("ErrHTC.Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_InvalidInvoiceFactoryDate", $"VIN '{item.VIN}': Ngày hóa đơn nhà máy không được để trống.");
 
                     var key = item.VIN.Trim().ToUpperInvariant();
                     var car = await db.CarVinMasters.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.VIN.ToUpper() == key);
                     if (car is null)
                         return Err("ErrHTC.Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_InvalidVIN", $"Không tìm thấy VIN '{key}'.", 404);
 
-                    if (!string.IsNullOrWhiteSpace(car.CONo) && !string.IsNullOrWhiteSpace(item.CONo) &&
-                        !string.Equals(car.CONo, item.CONo.Trim(), StringComparison.OrdinalIgnoreCase))
-                        return Err("ErrHTC.Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_CONoIsNotNull", $"VIN '{key}' đã có số CO '{car.CONo}', không thể thay đổi.");
+                    var spec = string.IsNullOrWhiteSpace(car.SpecCode)
+                        ? null
+                        : await db.CarSpecs.AsNoTracking().FirstOrDefaultAsync(s => s.OrgId == t.OrgId && s.SpecCode == car.SpecCode);
+                    var isCanHoaDon = spec is null || (
+                        string.Equals(spec.AssemblyStatus, "CKD", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(spec.FlagInvoiceFactory, "1", StringComparison.Ordinal));
 
-                    car.InvoiceNoFactory = item.InvoiceNoFactory.Trim().ToUpperInvariant();
-                    car.InvoiceFactoryDate = item.InvoiceFactoryDate;
-                    car.InvoiceFactorySearch = CleanSearchCode(item.InvoiceFactorySearch ?? item.InvoiceNoFactory);
-                    if (item.InvoiceSpecName is not null) car.InvoiceSpecName = item.InvoiceSpecName.Trim();
+                    if (!isCanHoaDon)
+                    {
+                        if (!string.IsNullOrWhiteSpace(item.InvoiceNoFactory))
+                            return Err("ErrHTC.Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_InvalidvinFlagInvoiceFactory", $"VIN '{key}' thuộc spec CBU không xuất hóa đơn nhà máy.");
+                        if (!string.IsNullOrWhiteSpace(car.DocumentsStatus) && !string.IsNullOrWhiteSpace(car.CONo))
+                        {
+                            car.StatusMortageEnd = "A";
+                            car.LogDateTimeStatusMortageEnd = now;
+                            car.DRFullDocDate = now;
+                        }
+                    }
+                    else
+                    {
+                        if (string.IsNullOrWhiteSpace(item.InvoiceNoFactory))
+                            return Err("ErrHTC.Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_InvalidInvoiceNoFactory", $"VIN '{key}': Số hóa đơn nhà máy không được để trống.");
+                        if (!item.InvoiceFactoryDate.HasValue)
+                            return Err("ErrHTC.Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_InvalidInvoiceFactoryDate", $"VIN '{key}': Ngày hóa đơn nhà máy không được để trống.");
+                        if (string.IsNullOrWhiteSpace(car.CONo))
+                            return Err("ErrHTC.Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_CONoIsNotNull", $"VIN '{key}' chưa có số CO trong hồ sơ, không thể cập nhật hóa đơn nhà máy.");
+
+                        car.InvoiceNoFactory = item.InvoiceNoFactory.Trim().ToUpperInvariant();
+                        car.InvoiceFactoryDate = item.InvoiceFactoryDate;
+                        car.InvoiceFactorySearch = CleanSearchCode(item.InvoiceFactorySearch ?? item.InvoiceNoFactory);
+                        if (item.InvoiceSpecName is not null) car.InvoiceSpecName = item.InvoiceSpecName.Trim();
+
+                        if (!string.IsNullOrWhiteSpace(car.DocumentsStatus) && !string.IsNullOrWhiteSpace(car.CONo) && car.CODate.HasValue)
+                        {
+                            car.StatusMortageEnd = "A";
+                            car.LogDateTimeStatusMortageEnd = now;
+                            car.DRFullDocDate = now;
+                        }
+                    }
+
                     car.LogLUDateTime = now;
                     car.LogLUBy = actor;
                     updated.Add(car.VIN);
@@ -1217,6 +1363,7 @@ public static class SalesModuleWave7Endpoints
             return await RunInTxAsync(db, async Task<IResult> () =>
             {
                 var updated = new List<string>();
+                var searchUpdates = new List<(CarVinMaster Car, string SearchVal)>();
                 foreach (var item in items)
                 {
                     if (string.IsNullOrWhiteSpace(item.VIN))
@@ -1226,6 +1373,8 @@ public static class SalesModuleWave7Endpoints
                     var car = await db.CarVinMasters.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.VIN.ToUpper() == key);
                     if (car is null)
                         return Err("ErrHTC.File_CarVINUpdate_CarVinNotFound", $"Không tìm thấy VIN '{key}'.", 404);
+                    if (!string.Equals(car.FlagisHTC, "1", StringComparison.Ordinal))
+                        return Err("ErrHTC.CommonAppData_CarVINNotFound", $"VIN '{key}' chưa ở trạng thái FlagisHTC = '1', không thể gán hóa đơn chuyển giao.");
 
                     var hasHtcInv = await db.VatHtcInvoiceDetails.AnyAsync(v =>
                         v.OrgId == t.OrgId && v.VIN.ToUpper() == key &&
@@ -1250,9 +1399,25 @@ public static class SalesModuleWave7Endpoints
                     car.LogLUDateTime = now;
                     car.LogLUBy = actor;
                     updated.Add(car.VIN);
+                    searchUpdates.Add((car, CleanSearchCode(item.InvoiceTransferredSearch ?? item.InvoiceNoTransferred)));
                 }
 
                 await db.SaveChangesAsync();
+
+                var conn = db.Database.GetDbConnection();
+                if (conn.State != ConnectionState.Open) await conn.OpenAsync();
+                var pg = db.Database.IsNpgsql();
+                var dbTx = db.Database.CurrentTransaction?.GetDbTransaction();
+                foreach (var (car, searchVal) in searchUpdates)
+                {
+                    using var cmd = conn.CreateCommand();
+                    cmd.Transaction = dbTx;
+                    cmd.CommandText = $@"UPDATE {Q(pg, "CarVinMasters")} SET ""InvoiceTransferredSearch"" = @val WHERE ""Id"" = @id";
+                    AddParam(cmd, "@val", searchVal);
+                    AddParam(cmd, "@id", car.Id);
+                    await cmd.ExecuteNonQueryAsync();
+                }
+
                 return Results.Ok(new { updated = updated.Count, vins = updated });
             });
         }).RequireAuthorization();
@@ -1485,8 +1650,10 @@ public static class SalesModuleWave7Endpoints
                 var tm = await db.TransportMinutes.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.TransportMinutesNo.ToUpper() == key);
                 if (tm is null)
                     return Err("ErrHTC.Car_TransportMinutes_CheckDB_TransportMinutesNoNotFound", $"Không tìm thấy biên bản '{key}'.", 404);
-                if (tm.Status == "C")
-                    return Err("ErrHTC.Car_TransportMinutes_CheckDB_InvalidTransportMinutesStatusNotMatch", $"Biên bản '{key}' đã bị hủy trước đó.");
+                if (tm.DLTransportMinutesStatus != "A" ||
+                    (tm.HTCTransportMinutesStatus != "P" && tm.HTCTransportMinutesStatus != "A1") ||
+                    tm.Status != "P")
+                    return Err("ErrHTC.Car_TransportMinutes_CheckDB_InvalidTransportMinutesStatusNotMatch", $"Biên bản '{key}' không đủ điều kiện HTC hủy (DL='{tm.DLTransportMinutesStatus}', HTC='{tm.HTCTransportMinutesStatus}', Status='{tm.Status}').");
 
                 tm.Status = "C";
                 tm.HTCTransportMinutesStatus = "C";
@@ -1524,8 +1691,8 @@ public static class SalesModuleWave7Endpoints
                 var denied = await SalesScopeHelper.CheckDealerAccessAsync(user, db, t.OrgId, tm.DealerCode);
                 if (denied is not null) return denied;
 
-                if (tm.Status != "P" || tm.HTCTransportMinutesStatus != "P")
-                    return Err("ErrHTC.Car_TransportMinutes_CheckDB_InvalidTransportMinutesStatusNotMatch", $"Biên bản '{key}' không còn ở trạng thái 'P', không thể xóa.");
+                if (tm.DLTransportMinutesStatus != "P" || tm.Status != "P" || tm.HTCTransportMinutesStatus != "P")
+                    return Err("ErrHTC.Car_TransportMinutes_CheckDB_InvalidTransportMinutesStatusNotMatch", $"Biên bản '{key}' không còn ở trạng thái 'P' (DL='{tm.DLTransportMinutesStatus}', HTC='{tm.HTCTransportMinutesStatus}'), không thể xóa.");
 
                 var cars = await db.TransportMinutesCars.Where(c => c.OrgId == t.OrgId && c.MinutesId == tm.Id).ToListAsync();
                 db.TransportMinutesCars.RemoveRange(cars);
@@ -1672,28 +1839,36 @@ public static class SalesModuleWave7Endpoints
                     if (!doCar.DeliveryEndDate.HasValue)
                         return Err("ErrHTC.Car_TransportMinutes_Create_NotExistCDODDeliveryEndDate", $"Xe '{vinKey}' chưa có ngày kết thúc giao xe (DeliveryEndDate).");
 
-                    if (!string.IsNullOrWhiteSpace(doCar.BankGrtNo))
-                    {
-                        var grtDtl = await (
-                            from gd in db.BankGuaranteeDtls
-                            join gh in db.BankGuarantees on gd.GuaranteeId equals gh.Id
-                            where gd.OrgId == t.OrgId && gh.OrgId == t.OrgId && gd.VIN.ToUpper() == vinKey
-                            select new { gd.GuaranteeDetailStatus, gh.BankCode }
-                        ).FirstOrDefaultAsync();
-                        if (grtDtl is not null)
-                        {
-                            if (grtDtl.GuaranteeDetailStatus != "A" && grtDtl.GuaranteeDetailStatus != "F")
-                                return Err("ErrHTC.Car_TransportMinutes_Create_InvalidGuaranteeDetail_A_F", $"Bảo lãnh cho xe '{vinKey}' chưa duyệt (A/F).");
-                            if (!string.IsNullOrWhiteSpace(grtDtl.BankCode))
-                                grtBanks.Add(grtDtl.BankCode);
-                        }
-                    }
-
-                    string? doNoVal = item.DoNo;
+                    string? doNoVal = item.DoNo?.Trim().ToUpperInvariant();
                     if (string.IsNullOrWhiteSpace(doNoVal))
                     {
                         doNoVal = await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId && d.Id == doCar.DoId)
                             .Select(d => d.DoNo).FirstOrDefaultAsync();
+                    }
+
+                    var hasValidTranspReq = await db.TransportReqCars.AnyAsync(tr =>
+                        tr.OrgId == t.OrgId &&
+                        (tr.Vin.ToUpper() == vinKey || (tr.CarId != null && tr.CarId.ToUpper() == vinKey)) &&
+                        (tr.TransportReqDtlStatus == "A" || tr.TransportReqDtlStatus == "F") &&
+                        (string.IsNullOrWhiteSpace(doNoVal) || string.IsNullOrWhiteSpace(tr.DoNo) || tr.DoNo.ToUpper() == doNoVal.ToUpper()));
+                    if (!hasValidTranspReq)
+                        return Err("ErrHTC.Car_TransportMinutes_Create_InvalidTransportReqDtlStatus", $"Xe '{vinKey}' chưa có yêu cầu vận chuyển ở trạng thái duyệt/hoàn thành ('A'/'F').");
+
+                    var grtDtls = await (
+                        from gd in db.BankGuaranteeDtls
+                        join gh in db.BankGuarantees on gd.GuaranteeId equals gh.Id
+                        where gd.OrgId == t.OrgId && gh.OrgId == t.OrgId
+                              && (gd.VIN.ToUpper() == vinKey || (vinMaster != null && gd.VIN.ToUpper() == vinMaster.VIN.ToUpper()))
+                              && (gd.GuaranteeDetailStatus == "A" || gd.GuaranteeDetailStatus == "F")
+                              && gh.BankCode != "TCGBANK"
+                        select new { gd.GuaranteeDetailStatus, gh.BankCode }
+                    ).ToListAsync();
+                    if (grtDtls.Count == 0)
+                        return Err("ErrHTC.Car_TransportMinutes_Create_InvalidGuaranteeDetail_A_F", $"Xe '{vinKey}' chưa có bảo lãnh hợp lệ ở trạng thái A/F (khác TCGBANK).");
+                    foreach (var g in grtDtls)
+                    {
+                        if (!string.IsNullOrWhiteSpace(g.BankCode))
+                            grtBanks.Add(g.BankCode.Trim().ToUpperInvariant());
                     }
 
                     usedSet.Add(vinKey);
@@ -1950,8 +2125,96 @@ public static class SalesModuleWave7Endpoints
                     return Err("ErrHTC.DealerSalesDealDelete_CannotDeleteDealWithAnotherDealer", $"Không thể xóa giao dịch của đại lý khác ('{deal.DealerCode}').", 403);
 
                 var details = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId && d.DealId == deal.Id).ToListAsync();
-                if (details.Any(d => d.DeliveryDate.HasValue || string.Equals(d.DeliveryStatus, "F", StringComparison.OrdinalIgnoreCase)))
+                if (details.Any(d =>
+                    d.DeliveryDate.HasValue ||
+                    string.Equals(d.DeliveryStatus, "A", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(d.DeliveryStatus, "F", StringComparison.OrdinalIgnoreCase)))
                     return Err("ErrHTC.DealerSalesDealDelete_CarDeliveried", $"Giao dịch '{deal.DealNo}' đã có xe giao cho khách, không thể xóa.");
+
+                // 4 side-effect hoàn trả theo Biz.HTC.WH.cs:96200-96367
+                // (1) Reset CarVinMaster.SellStatus = "P" (Entities.cs không map SellDate/SellBy nên chỉ reset SellStatus)
+                var detailCarKeys = details
+                    .SelectMany(d => new[] { d.VIN, d.CarId })
+                    .Where(s => !string.IsNullOrWhiteSpace(s))
+                    .Select(s => s!.Trim().ToUpperInvariant())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (detailCarKeys.Count > 0)
+                {
+                    var carsToReset = await db.CarVinMasters
+                        .Where(c => c.OrgId == t.OrgId && (detailCarKeys.Contains(c.VIN.ToUpper()) || (c.CarId != null && detailCarKeys.Contains(c.CarId.ToUpper()))))
+                        .ToListAsync();
+                    foreach (var c in carsToReset)
+                    {
+                        c.SellStatus = "P";
+                        c.LogLUDateTime = now;
+                        c.LogLUBy = actor;
+                    }
+                }
+
+                // (2) Reset DlrContract liên quan: FlagDealFinish = "0", Status = "A"
+                if (!string.IsNullOrWhiteSpace(deal.DlrContractNo))
+                {
+                    var ctrKey = deal.DlrContractNo.Trim().ToUpperInvariant();
+                    var ctr = await db.DlrContracts.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.DlrContractNo.ToUpper() == ctrKey);
+                    if (ctr is not null)
+                    {
+                        ctr.FlagDealFinish = "0";
+                        if (ctr.Status != "C") ctr.Status = "A";
+                        ctr.LogLUDateTime = now;
+                        ctr.LogLUBy = actor;
+                    }
+
+                    // (3) Reset DlrContractCar liên quan: FlagDelivery = "0"
+                    var ctrCarIds = details
+                        .Where(d => !string.IsNullOrWhiteSpace(d.CtrCarId))
+                        .Select(d => d.CtrCarId!.Trim())
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                    if (ctrCarIds.Count > 0)
+                    {
+                        var ctrCars = await db.DlrContractCars
+                            .Where(cc => cc.OrgId == t.OrgId && cc.DlrContractNo.ToUpper() == ctrKey && ctrCarIds.Contains(cc.CtrCarId))
+                            .ToListAsync();
+                        foreach (var cc in ctrCars)
+                        {
+                            cc.FlagDelivery = "0";
+                            cc.LogLUDateTime = now;
+                            cc.LogLUBy = actor;
+                        }
+                    }
+                }
+
+                // (4) Khôi phục FlagCurrent = "1" cho DealerDealDetail trước qua DealNoPrevious
+                var prevPairs = details
+                    .Where(d => d.FlagCurrent == "1" && !string.IsNullOrWhiteSpace(d.DealNoPrevious))
+                    .Select(d => new { DealNo = d.DealNoPrevious!.Trim().ToUpperInvariant(), d.CarId })
+                    .ToList();
+                if (prevPairs.Count > 0)
+                {
+                    var prevDealNos = prevPairs.Select(p => p.DealNo).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    var prevDeals = await db.DealerDeals
+                        .Where(dd => dd.OrgId == t.OrgId && prevDealNos.Contains(dd.DealNo.ToUpper()))
+                        .ToListAsync();
+                    var prevDealIds = prevDeals.Select(dd => dd.Id).ToList();
+                    if (prevDealIds.Count > 0)
+                    {
+                        var prevDetails = await db.DealerDealDetails
+                            .Where(p => p.OrgId == t.OrgId && prevDealIds.Contains(p.DealId))
+                            .ToListAsync();
+                        foreach (var pair in prevPairs)
+                        {
+                            var pd = prevDeals.FirstOrDefault(x => string.Equals(x.DealNo, pair.DealNo, StringComparison.OrdinalIgnoreCase));
+                            if (pd is null) continue;
+                            foreach (var prevDtl in prevDetails.Where(x => x.DealId == pd.Id && string.Equals(x.CarId, pair.CarId, StringComparison.OrdinalIgnoreCase)))
+                            {
+                                prevDtl.FlagCurrent = "1";
+                                prevDtl.LogLUDateTime = now;
+                                prevDtl.LogLUBy = actor;
+                            }
+                        }
+                    }
+                }
 
                 var attaches = await db.DealerDealAttaches.Where(a => a.OrgId == t.OrgId && a.DealNo == deal.DealNo).ToListAsync();
                 await InsertDealUpdLogAsync(db, t.OrgId, deal.DealNo, actor, now,
@@ -2404,8 +2667,9 @@ public static class SalesModuleWave7Endpoints
         var pg = db.Database.IsNpgsql();
 
         using var cmd = conn.CreateCommand();
+        cmd.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
         cmd.CommandText = $@"INSERT INTO {Q(pg, "SalesDealUpds")}
-            ({Q(pg, "OrgId")},{Q(pg, "DealNo")},{Q(pg, "UpdDTime")},{Q(pg, "UpdBy")},{Q(pg, "CtmCareFlag")},{Q(pg, "CtmCareFlagOLD")},{Q(pg, "CustomerCodeBuyer")},{Q(pg, "CustomerCodeHolder")},{Q(pg, "CustomerCodeDriver")},{Q(pg, "CustomerCodeBuyerOLD")},{Q(pg, "CustomerCodeHolderOLD")},{Q(pg, "CustomerCodeDriverOLD")},{Q(pg, "SalesType")},{Q(pg, "SalesTypeOLD")},{Q(pg, "FlagDel")})
+            (""OrgId"",""DealNo"",""UpdDTime"",""UpdBy"",""CtmCareFlag"",""CtmCareFlagOLD"",""CustomerCodeBuyer"",""CustomerCodeHolder"",""CustomerCodeDriver"",""CustomerCodeBuyerOLD"",""CustomerCodeHolderOLD"",""CustomerCodeDriverOLD"",""SalesType"",""SalesTypeOLD"",""FlagDel"")
             VALUES (@org,@dn,@dt,@by,@ccn,@cco,@bn,@hn,@drn,@bo,@ho,@dro,@stn,@sto,@fd)";
         AddParam(cmd, "@org", pg ? (object)orgId : orgId.ToString());
         AddParam(cmd, "@dn", dealNo);
@@ -2434,8 +2698,9 @@ public static class SalesModuleWave7Endpoints
         var pg = db.Database.IsNpgsql();
 
         using var cmd = conn.CreateCommand();
+        cmd.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
         cmd.CommandText = $@"INSERT INTO {Q(pg, "SalesDealDetailUpds")}
-            ({Q(pg, "OrgId")},{Q(pg, "DealNo")},{Q(pg, "CarId")},{Q(pg, "DealDate")},{Q(pg, "DealDateOLD")},{Q(pg, "PlateNo")},{Q(pg, "PlateNoOLD")},{Q(pg, "UpdDTime")},{Q(pg, "UpdBy")})
+            (""OrgId"",""DealNo"",""CarId"",""DealDate"",""DealDateOLD"",""PlateNo"",""PlateNoOLD"",""UpdDTime"",""UpdBy"")
             VALUES (@org,@dn,@cid,@ddn,@ddo,@pn,@po,@dt,@by)";
         AddParam(cmd, "@org", pg ? (object)orgId : orgId.ToString());
         AddParam(cmd, "@dn", dealNo);
@@ -2457,10 +2722,11 @@ public static class SalesModuleWave7Endpoints
         var list = new List<object>();
 
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = $@"SELECT {Q(pg, "UpdDTime")},{Q(pg, "UpdBy")},{Q(pg, "CtmCareFlagOLD")},{Q(pg, "CtmCareFlag")},{Q(pg, "CustomerCodeBuyerOLD")},{Q(pg, "CustomerCodeBuyer")},{Q(pg, "SalesTypeOLD")},{Q(pg, "SalesType")},{Q(pg, "FlagDel")}
+        cmd.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+        cmd.CommandText = $@"SELECT ""UpdDTime"",""UpdBy"",""CtmCareFlagOLD"",""CtmCareFlag"",""CustomerCodeBuyerOLD"",""CustomerCodeBuyer"",""SalesTypeOLD"",""SalesType"",""FlagDel""
             FROM {Q(pg, "SalesDealUpds")}
-            WHERE {Q(pg, "OrgId")} = @org AND {Q(pg, "DealNo")} = @dn
-            ORDER BY {Q(pg, "Id")} DESC";
+            WHERE ""OrgId"" = @org AND ""DealNo"" = @dn
+            ORDER BY ""Id"" DESC";
         AddParam(cmd, "@org", pg ? (object)orgId : orgId.ToString());
         AddParam(cmd, "@dn", dealNo);
         using var r = await cmd.ExecuteReaderAsync();
@@ -2495,7 +2761,7 @@ public record W7ContractMultiDto(List<string>? DlrContractNos);
 public record W7ContractDetailLineDto(string? ModelCode, string? SpecCode, string? ColorCode, int Qty, DateTime? DlvExpectedDate, decimal Price, decimal VAT = 10);
 public record W7ContractDetailSaveDto(string? ContractUpdateType, List<W7ContractDetailLineDto>? Details);
 
-public record W7CarXnkItemDto(string? VIN, string? PackingListNo, string? DeclarationNo, string? EngineNo, string? KeyNo, string? ProductionMonth, string? ActualSpec, string? StorageCodeInit, DateTime? StoreDate, DateTime? CQStartDate, DateTime? CQExpectedDate, DateTime? CQEndDate, DateTime? CustomsClearanceDate, DateTime? TaxPaymentDate, string? Remark);
+public record W7CarXnkItemDto(string? VIN, string? PackingListNo, string? DeclarationNo, string? EngineNo, string? KeyNo, string? ProductionMonth, string? ActualSpec, string? StorageCodeInit, DateTime? StoreDate, DateTime? CQStartDate, DateTime? CQExpectedDate, DateTime? CQEndDate, DateTime? CustomsClearanceDate, DateTime? TaxPaymentDate, string? Remark, DateTime? CODate = null);
 public record W7CarXnkUpdateMultiDto(List<W7CarXnkItemDto>? Items);
 
 public record W7VinProfileItemDto(string? VIN, string? MortageBankCode, DateTime? MortageStartDate, DateTime? MortageEndDate, DateTime? RedeemDate, string? CQNo, string? CONo, DateTime? CODate, string? DocumentsStatus, string? Remark);

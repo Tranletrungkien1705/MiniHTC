@@ -188,7 +188,7 @@ async function openEdit(vin) {
     document.getElementById('eCqExp').value = fmtDt(c.cqExpectedDate);
     document.getElementById('eCqEnd').value = fmtDt(c.cqEndDate);
     document.getElementById('eClearance').value = fmtDt(c.customsClearanceDate);
-    document.getElementById('eRemark').value = c.remark || '';
+    document.getElementById('eRemark').value = c.repairRemark ?? c.remark ?? '';
     document.getElementById('editPanel').style.display = 'block';
   } catch (e) {
     showMsg(e.message, true);
