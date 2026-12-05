@@ -44,13 +44,15 @@
   </div>
   <div class="bar">
     <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button id="btnBatch">Cập nhật hàng loạt đã chọn</button>
+    <button id="btnCsv">Xuất CSV</button>
     <span id="kpis"></span>
     <span id="msg"></span>
   </div>
   <div class="wrap">
     <table>
-      <thead><tr><th>Mã phiếu</th><th>Khách hàng</th><th>Biển số</th><th>Model</th><th>Di động</th><th>Email</th><th>Ngày sinh nhật</th><th>Ngày liên hệ</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th><input type="checkbox" id="chkAll"></th><th>Mã phiếu</th><th>Khách hàng</th><th>Biển số</th><th>Model</th><th>ĐT bàn</th><th>Di động</th><th>Email</th><th>Ngày sinh nhật</th><th>Ngày liên hệ</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -121,11 +123,13 @@ async function search() {
   if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
   LIST = d.items || [];
   F("kpis").innerHTML = (d.summary || []).map(s => `<span class="kpi">${esc(s.statusText)}: <b>${s.count}</b></span>`).join("");
+  F("chkAll").checked = false;
   F("rows").innerHTML = LIST.map((x, i) => `<tr class="bth-row" data-i="${i}">
+    <td><input type="checkbox" class="bth-chk" data-i="${i}"></td>
     <td><b>${esc(x.careBthId)}</b></td><td>${esc(x.cusName)}</td><td>${esc(x.plateNo)}</td><td>${esc(x.modelName)}</td>
-    <td>${esc(x.mobile)}</td><td>${esc(x.email)}</td><td>${esc(x.dateBth)}</td><td>${esc(x.contactDate)}</td>
+    <td>${esc(x.tel)}</td><td>${esc(x.mobile)}</td><td>${esc(x.email)}</td><td>${esc(x.dateBth)}</td><td>${esc(x.contactDate)}</td>
     <td><span class="pill">${esc(x.statusText)}</span></td><td>${esc(x.remark)}</td>
-  </tr>`).join("") || '<tr><td colspan="10" class="muted">Không có dữ liệu.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có dữ liệu.</td></tr>';
   if (LIST.length) pick(LIST[0]); else pick(null);
 }
 
@@ -155,6 +159,43 @@ F("rows").addEventListener("click", e => {
   for (const r of F("rows").querySelectorAll("tr")) r.classList.remove("sel");
   tr.classList.add("sel");
   pick(LIST[Number(tr.dataset.i)]);
+});
+F("chkAll").addEventListener("change", () => {
+  const on = F("chkAll").checked;
+  document.querySelectorAll(".bth-chk").forEach(cb => { cb.checked = on; });
+});
+F("btnBatch").addEventListener("click", async () => {
+  const idxs = Array.from(document.querySelectorAll(".bth-chk:checked")).map(cb => Number(cb.dataset.i));
+  if (!idxs.length) { F("msg").textContent = "Chưa chọn phiếu sinh nhật nào."; return; }
+  await getToken();
+  let okCnt = 0;
+  for (const idx of idxs) {
+    const item = LIST[idx];
+    const r = await fetch("/api/war/care-bth/save", {
+      method: "POST", headers: H(true),
+      body: JSON.stringify({
+        careBthId: item.careBthId,
+        cusId: item.cusId,
+        dealerCode: item.dealerCode,
+        carId: item.carId,
+        status: F("fStatus").value,
+        contactDate: F("fContactDate").value || null,
+        remark: F("fRemark").value.trim() || item.remark
+      })
+    });
+    if (!r.ok) { const d = await r.json(); F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+    okCnt++;
+  }
+  F("msg").textContent = `Đã cập nhật hàng loạt ${okCnt} phiếu sinh nhật.`;
+  search();
+});
+F("btnCsv").addEventListener("click", () => {
+  if (!LIST.length) return;
+  const hdr = ["CareBthId","CusName","PlateNo","ModelName","Tel","Mobile","Email","DateBth","ContactDate","StatusText","Remark"];
+  const lines = [hdr.join(","), ...LIST.map(x => [x.careBthId,x.cusName,x.plateNo,x.modelName,x.tel,x.mobile,x.email,x.dateBth,x.contactDate,x.statusText,x.remark].map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(","))];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" }));
+  a.download = "cskh_sinh_nhat.csv"; a.click();
 });
 F("btnSearch").addEventListener("click", search);
 F("btnSave").addEventListener("click", save);

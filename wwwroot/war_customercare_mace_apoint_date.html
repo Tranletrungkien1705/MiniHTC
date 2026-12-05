@@ -41,8 +41,8 @@
   <b>Danh sách khách hàng hẹn bảo dưỡng (<span id="cnt">0</span>)</b>
   <div class="wrap">
     <table>
-      <thead><tr><th>STT</th><th>Mã MACE</th><th>Đại lý</th><th>Khách hàng</th><th>SĐT</th><th>Biển số</th><th>Model</th><th>Loại BD</th><th>Ngày hẹn</th><th>Ngày liên hệ</th><th>Ghi chú</th><th>Lịch hẹn</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th>STT</th><th>Mã MACE</th><th>Đại lý</th><th>Khách hàng</th><th>Di động</th><th>ĐT bàn</th><th>Biển số</th><th>Số khung (VIN)</th><th>Hãng xe</th><th>Model</th><th>Km</th><th>Loại BD</th><th>Ngày nhắc BD</th><th>Ngày hẹn</th><th>Ngày liên hệ</th><th>Ghi chú</th><th>Lịch hẹn</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="17" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -85,11 +85,11 @@ async function search() {
   F("cnt").textContent = LAST_ITEMS.length;
   F("rows").innerHTML = LAST_ITEMS.map((x, i) => `<tr>
     <td>${i + 1}</td><td><b>${esc(x.maceId)}</b></td><td>${esc(x.dealerCode)}</td>
-    <td>${esc(x.cusName)}</td><td>${esc(x.mobile)}</td><td>${esc(x.plateNo)}</td>
-    <td>${esc(x.modelName)}</td><td>${esc(x.maceTypeText)}</td>
-    <td><b>${esc(x.apointDate)}</b></td><td>${esc(x.contactDate)}</td><td>${esc(x.remark)}</td>
+    <td>${esc(x.cusName)}</td><td>${esc(x.mobile)}</td><td>${esc(x.tel)}</td><td>${esc(x.plateNo)}</td>
+    <td>${esc(x.frameNo)}</td><td>${esc(x.tradeMarkCode)}</td><td>${esc(x.modelName)}</td><td>${esc(x.km)}</td><td>${esc(x.maceTypeText)}</td>
+    <td>${esc(x.maceRecomentDate)}</td><td><b>${esc(x.apointDate)}</b></td><td>${esc(x.contactDate)}</td><td>${esc(x.remark)}</td>
     <td><button class="sm primary btn-app" data-id="${esc(x.maceId)}" data-dt="${esc(x.apointDate)}">Tạo lịch hẹn</button></td>
-  </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có lịch hẹn bảo dưỡng.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="17" class="muted">Không có lịch hẹn bảo dưỡng.</td></tr>';
 }
 
 F("rows").addEventListener("click", async e => {

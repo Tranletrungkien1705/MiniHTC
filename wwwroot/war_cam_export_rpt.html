@@ -39,6 +39,7 @@
 </div>
 <div class="card">
   <b>Tổng hợp RO (<span id="cnt">0</span>) · Tổng phụ tùng: <span id="totPart">0</span> · Tổng công: <span id="totSer">0</span></b>
+  <p class="muted" id="brandSummary" style="margin:4px 0 8px"></p>
   <div class="wrap">
     <table>
       <thead><tr><th>STT</th><th>Số RO</th><th>Đại lý</th><th>Khách hàng</th><th>Biển số</th><th>VIN</th><th>Km</th><th>Ngày giao xe</th><th class="num">Tiền PT</th><th class="num">Tiền công</th><th class="num">Tổng</th></tr></thead>
@@ -102,6 +103,8 @@ async function search() {
   F("cnt").textContent = items.length;
   F("totPart").textContent = fmt(d.totalPartAmount);
   F("totSer").textContent = fmt(d.totalServiceAmount);
+  const hs = d.hyundaiSummary || {}, os = d.otherSummary || {};
+  F("brandSummary").textContent = `Xe Hyundai: ${hs.carCount || 0} xe (PT: ${fmt(hs.partAmount)} · Công: ${fmt(hs.serviceAmount)} · Tổng: ${fmt(hs.totalAmount)}) | Hãng khác: ${os.carCount || 0} xe (PT: ${fmt(os.partAmount)} · Công: ${fmt(os.serviceAmount)} · Tổng: ${fmt(os.totalAmount)})`;
   F("rows").innerHTML = items.map((x, i) => `<tr>
     <td>${i + 1}</td><td><b>${esc(x.roNo)}</b></td><td>${esc(x.dealerCode)}</td>
     <td>${esc(x.cusName)}</td><td>${esc(x.plateNo)}</td><td>${esc(x.frameNo)}</td>

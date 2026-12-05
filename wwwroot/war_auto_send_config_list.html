@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Cấu hình gửi Email tự động CSKH</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:3px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .ok{color:#16a34a;font-weight:600} .err{color:#dc2626;font-weight:600}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Danh sách cấu hình gửi Email tự động CSKH <span class="muted">(port 1:1 FrmAutoSendConfigList.cs — Email_ConfigSendAuto_Get)</span></h1>
+<p class="muted">Quản lý lịch gửi Email tự động (một lần / hàng ngày / hàng tuần) theo loại email CSKH và đại lý.</p>
+<div class="card">
+  <b>Cấu hình (<span id="modeLbl">Tạo mới</span>)</b>
+  <div class="grid" style="margin-top:8px">
+    <div><label>Đại lý *</label><input id="fDealer" value="VN001"></div>
+    <div><label>Chế độ gửi *</label><select id="fMode"><option value="1">1 - Gửi một lần</option><option value="2" selected>2 - Gửi hàng ngày</option><option value="3">3 - Gửi hàng tuần</option></select></div>
+    <div><label>Loại email *</label><select id="fType"><option value="1">1 - Thông báo chiến dịch</option><option value="2" selected>2 - Nhắc bảo dưỡng</option><option value="3">3 - Mừng sinh nhật</option><option value="4">4 - Hẹn khách hàng</option><option value="5">5 - Khuyến mại</option><option value="6">6 - Thông báo sửa xong</option><option value="7">7 - Khác</option></select></div>
+    <div><label>Giờ gửi</label><input id="fTime" value="08:30"></div>
+    <div><label>Ngày trong tháng</label><input id="fAutoDate" placeholder="01"></div>
+    <div><label>Thứ trong tuần</label><input id="fAutoDay" placeholder="T2"></div>
+    <div><label>Từ ngày</label><input type="date" id="fStart"></div>
+    <div><label>Đến ngày</label><input type="date" id="fEnd"></div>
+    <div><label>Trạng thái</label><select id="fActive"><option value="1">1 - Kích hoạt</option><option value="0">0 - Ngừng</option></select></div>
+    <div><label>Mô tả</label><input id="fDesc" placeholder="Nhắc bảo dưỡng định kỳ"></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnSave">Lưu cấu hình</button>
+    <button id="btnReset">Làm mới</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <div class="bar" style="margin-top:0">
+    <input id="qDealer" placeholder="Đại lý..." style="max-width:120px">
+    <select id="qMode" style="max-width:170px"><option value="">Tất cả chế độ</option><option value="1">1 - Một lần</option><option value="2">2 - Hàng ngày</option><option value="3">3 - Hàng tuần</option></select>
+    <select id="qActive" style="max-width:150px"><option value="">Tất cả TT</option><option value="1">Kích hoạt</option><option value="0">Ngừng</option></select>
+    <button id="btnSearch">Tìm kiếm</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Đại lý</th><th>Chế độ</th><th>Loại email</th><th>Giờ gửi</th><th>Ngày/Thứ</th><th>Hiệu lực</th><th>Mô tả</th><th>TT</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null, EDIT_ID = null, ITEMS = []; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H(json) { const h = { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; if (json) h["Content-Type"] = "application/json"; return h; }
+
+function resetForm() {
+  EDIT_ID = null; F("modeLbl").textContent = "Tạo mới";
+  F("fDealer").value = "VN001"; F("fMode").value = "2"; F("fType").value = "2";
+  F("fTime").value = "08:30"; F("fAutoDate").value = ""; F("fAutoDay").value = "";
+  F("fStart").value = ""; F("fEnd").value = ""; F("fActive").value = "1"; F("fDesc").value = "";
+}
+
+async function loadList() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+  if (F("qMode").value) p.set("sendMode", F("qMode").value);
+  if (F("qActive").value) p.set("isActive", F("qActive").value);
+  const r = await fetch("/api/war/email-autosend-config/list?" + p.toString(), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  ITEMS = d.items || [];
+  F("rows").innerHTML = ITEMS.map((x, i) => `<tr>
+    <td>#${x.id}</td><td><b>${esc(x.dealerCode)}</b></td><td>${esc(x.sendModeName)}</td><td>${esc(x.typeEmailName)}</td>
+    <td>${esc(x.autoTime)}</td><td>${esc(x.autoDate || "")} ${esc(x.autoDay || "")}</td>
+    <td>${esc(x.startDate || "")} → ${esc(x.endDate || "")}</td><td>${esc(x.description)}</td>
+    <td>${x.isActive === "1" ? "Kích hoạt" : "Ngừng"}</td>
+    <td><button class="sm edit-btn" data-idx="${i}">Sửa</button> <button class="sm del-btn" data-idx="${i}">Xóa</button></td>
+  </tr>`).join("") || '<tr><td colspan="10" class="muted">Chưa có cấu hình.</td></tr>';
+}
+
+async function saveCfg() {
+  await getToken();
+  const payload = {
+    dealerCode: F("fDealer").value.trim(),
+    sendMode: F("fMode").value,
+    typeEmail: F("fType").value,
+    autoTime: F("fTime").value.trim(),
+    autoDate: F("fAutoDate").value.trim() || null,
+    autoDay: F("fAutoDay").value.trim() || null,
+    startDate: F("fStart").value || null,
+    endDate: F("fEnd").value || null,
+    isActive: F("fActive").value,
+    description: F("fDesc").value.trim()
+  };
+  const url = EDIT_ID ? `/api/war/email-autosend-config/${EDIT_ID}` : "/api/war/email-autosend-config";
+  const r = await fetch(url, { method: EDIT_ID ? "PUT" : "POST", headers: H(true), body: JSON.stringify(payload) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("msg").className = "ok"; F("msg").textContent = EDIT_ID ? `Đã cập nhật cấu hình #${EDIT_ID}.` : `Đã tạo cấu hình #${d.id}.`;
+  resetForm();
+  await loadList();
+}
+
+F("rows").addEventListener("click", async e => {
+  const ed = e.target.closest(".edit-btn");
+  if (ed) {
+    const x = ITEMS[Number(ed.dataset.idx)];
+    EDIT_ID = x.id; F("modeLbl").textContent = "Sửa #" + x.id;
+    F("fDealer").value = x.dealerCode || ""; F("fMode").value = x.sendMode || "2"; F("fType").value = x.typeEmail || "2";
+    F("fTime").value = x.autoTime || ""; F("fAutoDate").value = x.autoDate || ""; F("fAutoDay").value = x.autoDay || "";
+    F("fStart").value = x.startDate || ""; F("fEnd").value = x.endDate || "";
+    F("fActive").value = x.isActive || "1"; F("fDesc").value = x.description || "";
+    return;
+  }
+  const dl = e.target.closest(".del-btn");
+  if (dl) {
+    const x = ITEMS[Number(dl.dataset.idx)];
+    await getToken();
+    const r = await fetch(`/api/war/email-autosend-config/${x.id}?dealerCode=${encodeURIComponent(x.dealerCode || "")}`, { method: "DELETE", headers: H(false) });
+    const d = await r.json();
+    if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+    F("msg").className = "ok"; F("msg").textContent = `Đã xóa cấu hình #${x.id}.`;
+    await loadList();
+  }
+});
+F("btnSave").addEventListener("click", saveCfg);
+F("btnReset").addEventListener("click", resetForm);
+F("btnSearch").addEventListener("click", loadList);
+loadList();
+</script>
+</body>
+</html>

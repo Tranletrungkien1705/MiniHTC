@@ -29,6 +29,8 @@
     <div><label>Mã đại lý</label><input id="qDealer" placeholder="VN001"></div>
     <div><label>Biển số</label><input id="qPlate"></div>
     <div><label>Số RO</label><input id="qRo"></div>
+    <div><label>Tên khách hàng</label><input id="qCus"></div>
+    <div><label>Số khung (VIN)</label><input id="qVin"></div>
     <div><label>Trạng thái</label>
       <select id="qStatus">
         <option value="">Tất cả</option>
@@ -81,6 +83,8 @@ async function search() {
   if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
   if (F("qPlate").value.trim()) p.set("plateNo", F("qPlate").value.trim());
   if (F("qRo").value.trim()) p.set("roNo", F("qRo").value.trim());
+  if (F("qCus").value.trim()) p.set("cusName", F("qCus").value.trim());
+  if (F("qVin").value.trim()) p.set("frameNo", F("qVin").value.trim());
   if (F("qStatus").value) p.set("status", F("qStatus").value);
   if (F("qCall").value) p.set("isCall", F("qCall").value);
   if (F("qFrom").value) p.set("fromDate", F("qFrom").value);
@@ -112,10 +116,12 @@ F("rows").addEventListener("click", async e => {
   const btn = e.target.closest(".btn-save"); if (!btn) return;
   const tr = btn.closest("tr");
   await getToken();
+  const st = tr.querySelector(".st-sel").value;
   const body = {
-    status: tr.querySelector(".st-sel").value,
+    status: st,
     contactDate: tr.querySelector(".dt-inp").value || null,
-    isCall: "1",
+    isCall: (st === "CINFB" || st === "CIFB") ? "1" : "0",
+    isFeedback: st === "CIFB" ? "1" : "0",
     cusFeedback: tr.querySelector(".fb-inp").value,
     note: tr.querySelector(".note-inp").value
   };

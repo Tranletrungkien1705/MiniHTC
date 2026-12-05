@@ -525,6 +525,15 @@ public static class WarrantyWave2Endpoints
                 var st = Norm(status);
                 caresQ = caresQ.Where(x => x.Status == st);
             }
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var qt = q.Trim().ToLower();
+                caresQ = caresQ.Where(x =>
+                    x.CareNo.ToLower().Contains(qt) ||
+                    (x.CusName != null && x.CusName.ToLower().Contains(qt)) ||
+                    (x.PlateNo != null && x.PlateNo.ToLower().Contains(qt)) ||
+                    (x.RONo != null && x.RONo.ToLower().Contains(qt)));
+            }
             var cares = await caresQ.OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync();
             var nos = cares.Select(c => c.CareNo).ToList();
             var surveys = await db.CustomerCareSurveys.Where(s => s.OrgId == t.OrgId && nos.Contains(s.CareNo))
@@ -563,16 +572,6 @@ public static class WarrantyWave2Endpoints
                 };
             }).ToList();
 
-            if (!string.IsNullOrWhiteSpace(q))
-            {
-                var qt = q.Trim();
-                items = items.Where(x =>
-                    x.CareNo.Contains(qt, StringComparison.OrdinalIgnoreCase) ||
-                    (x.CusName ?? "").Contains(qt, StringComparison.OrdinalIgnoreCase) ||
-                    (x.PlateNo ?? "").Contains(qt, StringComparison.OrdinalIgnoreCase) ||
-                    (x.RONo ?? "").Contains(qt, StringComparison.OrdinalIgnoreCase)).ToList();
-            }
-
             return Results.Ok(new { count = items.Count, items });
         });
 
@@ -587,9 +586,6 @@ public static class WarrantyWave2Endpoints
             var newStatus = Norm(dto.Status);
             if (newStatus is not ("CINFB" or "CIFB" or "REJ"))
                 return Results.BadRequest(new { error = "Trạng thái chỉ nhận CINFB | CIFB | REJ.", code = "ErrCarSv.Ser_CustomerCare72h" });
-
-            if (string.Equals(care.Status, newStatus, StringComparison.OrdinalIgnoreCase))
-                return Results.BadRequest(new { error = $"Phiếu đã ở trạng thái '{CareStatusTexts[newStatus]}'.", code = "ErrCarSv.Ser_CustomerCare72h" });
 
             foreach (var (key, allowed) in CareSurveyAllowed)
             {
@@ -652,6 +648,7 @@ public static class WarrantyWave2Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -667,6 +664,15 @@ public static class WarrantyWave2Endpoints
             {
                 var st = Norm(status);
                 caresQ = caresQ.Where(x => x.Status == st);
+            }
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var qt = q.Trim().ToLower();
+                caresQ = caresQ.Where(x =>
+                    x.CareNo.ToLower().Contains(qt) ||
+                    (x.CusName != null && x.CusName.ToLower().Contains(qt)) ||
+                    (x.PlateNo != null && x.PlateNo.ToLower().Contains(qt)) ||
+                    (x.RONo != null && x.RONo.ToLower().Contains(qt)));
             }
             var cares = await caresQ.OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync();
             var nos = cares.Select(c => c.CareNo).ToList();
@@ -706,16 +712,6 @@ public static class WarrantyWave2Endpoints
                     yourHopeOfOur = sv?.YourHopeOfOur ?? sv?.Note ?? c.Note ?? ""
                 };
             }).ToList();
-
-            if (!string.IsNullOrWhiteSpace(q))
-            {
-                var qt = q.Trim();
-                items = items.Where(x =>
-                    x.CareNo.Contains(qt, StringComparison.OrdinalIgnoreCase) ||
-                    (x.CusName ?? "").Contains(qt, StringComparison.OrdinalIgnoreCase) ||
-                    (x.PlateNo ?? "").Contains(qt, StringComparison.OrdinalIgnoreCase) ||
-                    (x.RONo ?? "").Contains(qt, StringComparison.OrdinalIgnoreCase)).ToList();
-            }
 
             return Results.Ok(new { count = items.Count, items });
         });
@@ -799,6 +795,7 @@ public static class WarrantyWave2Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -820,29 +817,74 @@ public static class WarrantyWave2Endpoints
                 ? await db.RepairOrders.FirstOrDefaultAsync(r => r.OrgId == t.OrgId && r.RONo == care.RONo)
                 : null;
             var appDate = dto.AppDate ?? DateTime.Now.Date.AddDays(3);
-            var appNo = $"APP{DateTime.Now:yyMMddHHmmss}_{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}";
-            var appt = new ServiceAppointment
+            var who = Who(user);
+            var now = DateTime.Now;
+            var appNo = $"APP{now:yyMMddHHmmss}_{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}";
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
             {
-                OrgId = t.OrgId,
-                AppNo = appNo,
-                DealerCode = care.DealerCode ?? ro?.DealerCode,
-                PlateNo = care.PlateNo ?? ro?.LicensePlate,
-                CusName = care.CusName ?? ro?.CusName,
-                Mobile = care.CusPhone,
-                CusID = care.CusID ?? ro?.CusID,
-                CarID = care.CarID ?? ro?.CarID,
-                Vin = ro?.Vin,
-                AppFrom = appDate.Date.AddHours(9),
-                AppTo = appDate.Date.AddHours(10),
-                AppDateTime = appDate.ToString("yyyy-MM-dd"),
-                AppTime = string.IsNullOrWhiteSpace(dto.AppTime) ? "09:00" : dto.AppTime.Trim(),
-                AppStatus = "1",
-                CusRequest = string.IsNullOrWhiteSpace(dto.CusRequest) ? (ro?.CusRequest ?? "Tái kiểm tra sau CSKH 72h") : dto.CusRequest.Trim(),
-                Note = $"Tạo từ CSKH 72h {no} (by {Who(user)})"
-            };
-            db.ServiceAppointments.Add(appt);
-            await db.SaveChangesAsync();
-            return Results.Ok(new { appt.AppNo, appt.AppDateTime, appt.AppTime, appt.AppStatus, careNo = no });
+                var appt = new ServiceAppointment
+                {
+                    OrgId = t.OrgId,
+                    AppNo = appNo,
+                    DealerCode = care.DealerCode ?? ro?.DealerCode,
+                    PlateNo = care.PlateNo ?? ro?.LicensePlate,
+                    CusName = care.CusName ?? ro?.CusName,
+                    Mobile = care.CusPhone,
+                    CusID = care.CusID ?? ro?.CusID,
+                    CarID = care.CarID ?? ro?.CarID,
+                    Vin = ro?.Vin,
+                    AppFrom = appDate.Date.AddHours(9),
+                    AppTo = appDate.Date.AddHours(10),
+                    AppDateTime = appDate.ToString("yyyy-MM-dd"),
+                    AppTime = string.IsNullOrWhiteSpace(dto.AppTime) ? "09:00" : dto.AppTime.Trim(),
+                    AppStatus = "1",
+                    CusRequest = string.IsNullOrWhiteSpace(dto.CusRequest) ? (ro?.CusRequest ?? "Tái kiểm tra sau CSKH 72h") : dto.CusRequest.Trim(),
+                    Note = $"Tạo từ CSKH 72h {no} (by {who})",
+                    Source = "CSKH",
+                    Creator = who,
+                    CreatedDate = now,
+                    LogLUBy = who,
+                    LogLUDateTime = now
+                };
+                db.ServiceAppointments.Add(appt);
+
+                int copiedSer = 0, copiedPart = 0;
+                if (ro is not null)
+                {
+                    var roSers = await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && s.RoId == ro.Id).ToListAsync();
+                    foreach (var s in roSers)
+                    {
+                        db.AppointmentServiceItems.Add(new AppointmentServiceItem
+                        {
+                            OrgId = t.OrgId, AppNo = appNo, SerCode = s.SerCode, SerName = s.SerName,
+                            StdManHour = s.ActManHour ?? 1m, Note = s.Note, LogLUDateTime = now, LogLUBy = who
+                        });
+                        copiedSer++;
+                    }
+                    var roParts = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && p.RoId == ro.Id).ToListAsync();
+                    foreach (var p in roParts)
+                    {
+                        db.AppointmentPartItems.Add(new AppointmentPartItem
+                        {
+                            OrgId = t.OrgId, AppNo = appNo, PartCode = p.PartCode, PartName = p.PartName,
+                            Unit = p.Unit, Quantity = p.NeedQty, Note = p.Note, LogLUDateTime = now, LogLUBy = who
+                        });
+                        copiedPart++;
+                    }
+                }
+
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new { appt.AppNo, appt.AppDateTime, appt.AppTime, appt.AppStatus, careNo = no, copiedSer, copiedPart });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                throw;
+            }
         });
 
         // =========================================================================
@@ -856,6 +898,14 @@ public static class WarrantyWave2Endpoints
             {
                 var st = Norm(status);
                 caresQ = caresQ.Where(x => x.Status == st);
+            }
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var qt = q.Trim().ToLower();
+                caresQ = caresQ.Where(x =>
+                    x.CareNo.ToLower().Contains(qt) ||
+                    (x.CusName != null && x.CusName.ToLower().Contains(qt)) ||
+                    (x.PlateNo != null && x.PlateNo.ToLower().Contains(qt)));
             }
             var cares = await caresQ.OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync();
             var nos = cares.Select(c => c.CareNo).ToList();
@@ -883,15 +933,6 @@ public static class WarrantyWave2Endpoints
                     statusText = CareStatusTexts.TryGetValue(c.Status, out var tx) ? tx : c.Status
                 };
             }).ToList();
-
-            if (!string.IsNullOrWhiteSpace(q))
-            {
-                var qt = q.Trim();
-                items = items.Where(x =>
-                    x.CareNo.Contains(qt, StringComparison.OrdinalIgnoreCase) ||
-                    (x.CusName ?? "").Contains(qt, StringComparison.OrdinalIgnoreCase) ||
-                    (x.PlateNo ?? "").Contains(qt, StringComparison.OrdinalIgnoreCase)).ToList();
-            }
 
             return Results.Ok(new { count = items.Count, items });
         });
@@ -942,6 +983,7 @@ public static class WarrantyWave2Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -967,6 +1009,22 @@ public static class WarrantyWave2Endpoints
             }
             if (dateFrom.HasValue) q = q.Where(x => x.DateBth >= dateFrom.Value.Date);
             if (dateTo.HasValue) q = q.Where(x => x.DateBth < dateTo.Value.Date.AddDays(1));
+            if (!string.IsNullOrWhiteSpace(cusName))
+            {
+                var cn = cusName.Trim().ToLower();
+                var matchedCusIds = await db.ServiceCustomers
+                    .Where(c => c.OrgId == t.OrgId && c.CusName.ToLower().Contains(cn))
+                    .Select(c => c.CusCode).ToListAsync();
+                q = q.Where(x => matchedCusIds.Contains(x.CusId) || x.CusId.ToLower().Contains(cn));
+            }
+            if (!string.IsNullOrWhiteSpace(plateNo))
+            {
+                var pl = Norm(plateNo);
+                var matchedCarIds = await db.ServiceCars
+                    .Where(c => c.OrgId == t.OrgId && c.PlateNo != null && c.PlateNo.ToUpper().Contains(pl))
+                    .Select(c => c.CarID ?? c.FrameNo).ToListAsync();
+                q = q.Where(x => x.CarId != null && matchedCarIds.Contains(x.CarId));
+            }
 
             var rows = await q.OrderBy(x => x.DateBth).Take(1000).ToListAsync();
             var custs = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId)
@@ -1005,11 +1063,6 @@ public static class WarrantyWave2Endpoints
                     x.LogLuDateTime
                 };
             }).ToList();
-
-            if (!string.IsNullOrWhiteSpace(cusName))
-                items = items.Where(x => x.cusName.Contains(cusName.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
-            if (!string.IsNullOrWhiteSpace(plateNo))
-                items = items.Where(x => x.plateNo.Contains(plateNo.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
 
             var summary = CareBthStatusTexts.Select(kv => new
             {
@@ -1062,7 +1115,7 @@ public static class WarrantyWave2Endpoints
             if (dto.DateBth.HasValue) row.DateBth = NormalizeBirthdayToCurrentYear(dto.DateBth.Value);
             row.Status = status;
             if (dto.ContactDate.HasValue) row.ContactDate = dto.ContactDate;
-            else if (status != "1" && isNew) row.ContactDate = null;
+            else if (status != "1") row.ContactDate = null;
             if (dto.Remark is not null) row.Remark = string.IsNullOrWhiteSpace(dto.Remark) ? null : dto.Remark.Trim();
             row.UpdatedAt = now;
             row.UpdatedBy = who;
@@ -1115,10 +1168,10 @@ public static class WarrantyWave2Endpoints
             {
                 if (c.RONo == null || !roByNo.TryGetValue(c.RONo, out var ro)) return false;
                 if ((ro.IsReRepair ?? "") != "1") return false;
-                var d = (ro.ActualDeliveryDate ?? ro.FinishedDate)?.Date;
+                var d = ro.ActualDeliveryDate?.Date.AddDays(1);
                 if (d is null) return false;
                 if (from.HasValue && d.Value < from.Value) return false;
-                if (to.HasValue && d.Value > to.Value) return false;
+                if (to.HasValue && (ro.FinishedDate?.Date > to.Value || d.Value > to.Value)) return false;
                 return true;
             }).ToList();
 
@@ -1135,7 +1188,7 @@ public static class WarrantyWave2Endpoints
             var camps = await db.Campaigns.Where(c => c.OrgId == t.OrgId).ToListAsync();
             if (dc.Length > 0) camps = camps.Where(c => Norm(c.DealerCode) == dc).ToList();
             if (from.HasValue) camps = camps.Where(c => c.StartDate.Date >= from.Value).ToList();
-            if (to.HasValue) camps = camps.Where(c => c.FinishDate == null || c.FinishDate.Value.Date <= to.Value).ToList();
+            if (to.HasValue) camps = camps.Where(c => c.FinishDate != null && c.FinishDate.Value.Date <= to.Value).ToList();
             var camIds = camps.Select(c => c.Id).ToHashSet();
             var contacts = await db.CampaignContacts.Where(x => x.OrgId == t.OrgId && camIds.Contains(x.CampaignId)).ToListAsync();
 
@@ -1339,6 +1392,8 @@ public static class WarrantyWave2Endpoints
         {
             if (storeDateFrom.HasValue && storeDateTo.HasValue && storeDateFrom.Value.Date > storeDateTo.Value.Date)
                 return Results.BadRequest(new { error = "Ngày về kho từ không được lớn hơn đến ngày.", code = "ErrCarSv.Rpt_DMSSer_XeLuuKho" });
+            if (deliveryDateFrom.HasValue && deliveryDateTo.HasValue && deliveryDateFrom.Value.Date > deliveryDateTo.Value.Date)
+                return Results.BadRequest(new { error = "Ngày giao xe từ không được lớn hơn đến ngày.", code = "ErrCarSv.Rpt_DMSSer_XeLuuKho" });
 
             var vins = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && (v.FlagActive == null || v.FlagActive == "1") && v.SellStatus != "F").ToListAsync();
             var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
@@ -1425,12 +1480,25 @@ public static class WarrantyWave2Endpoints
         {
             if (createdFrom.HasValue && createdFrom.Value.Date < new DateTime(2016, 1, 1))
                 return Results.BadRequest(new { error = "Ngày không hợp lệ (>= 2016-01-01).", code = "ErrCarSv.Ser_ROWarrantyReportHTMV_Get" });
+            if (createdFrom.HasValue && createdTo.HasValue && createdFrom.Value.Date > createdTo.Value.Date)
+                return Results.BadRequest(new { error = "Từ ngày không được lớn hơn đến ngày.", code = "ErrCarSv.Ser_ROWarrantyReportHTMV_Get" });
 
-            var q = db.ServiceWarrantyClaims.Where(c => c.OrgId == t.OrgId);
+            var q = db.ServiceWarrantyClaims.Where(c => c.OrgId == t.OrgId
+                && c.Vin != null && c.Vin.ToUpper().StartsWith("RLU") && !c.Vin.ToUpper().StartsWith("RLUU"));
             if (!string.IsNullOrWhiteSpace(dealerCode))
             {
                 var dc = Norm(dealerCode);
                 q = q.Where(c => c.DealerCode != null && c.DealerCode.ToUpper() == dc);
+            }
+            if (!string.IsNullOrWhiteSpace(frameNo))
+            {
+                var fn = Norm(frameNo);
+                q = q.Where(c => c.Vin != null && c.Vin.ToUpper().Contains(fn));
+            }
+            if (!string.IsNullOrWhiteSpace(plateNo))
+            {
+                var pn = Norm(plateNo);
+                q = q.Where(c => c.PlateNo != null && c.PlateNo.ToUpper().Contains(pn));
             }
             if (!string.IsNullOrWhiteSpace(status))
             {
@@ -1441,23 +1509,6 @@ public static class WarrantyWave2Endpoints
             if (createdTo.HasValue) q = q.Where(c => c.CreatedAt < createdTo.Value.Date.AddDays(1));
 
             var claims = await q.OrderByDescending(c => c.Id).Take(1000).ToListAsync();
-            // Lọc HTMV theo nguồn: FrameNo like 'RLU%' AND not like 'RLUU%'
-            claims = claims.Where(c =>
-            {
-                var fn = Norm(c.Vin);
-                return fn.StartsWith("RLU") && !fn.StartsWith("RLUU");
-            }).ToList();
-
-            if (!string.IsNullOrWhiteSpace(frameNo))
-            {
-                var fn = Norm(frameNo);
-                claims = claims.Where(c => Norm(c.Vin).Contains(fn)).ToList();
-            }
-            if (!string.IsNullOrWhiteSpace(plateNo))
-            {
-                var pn = Norm(plateNo);
-                claims = claims.Where(c => Norm(c.PlateNo).Contains(pn)).ToList();
-            }
 
             var claimIds = claims.Select(c => c.Id).ToList();
             // Tính tổng tiền trong bộ nhớ C# (tránh SumAsync decimal trên SQLite)
@@ -1517,6 +1568,21 @@ public static class WarrantyWave2Endpoints
             var next = Norm(dto.Status);
             if (next is not ("CONF" or "ACCE" or "REVERT" or "REJ"))
                 return Results.BadRequest(new { error = "Trạng thái đích chỉ nhận CONF | ACCE | REVERT | REJ.", code = "ErrCarSv.Ser_ROWarrantyReport_StatusNotMatch" });
+
+            var cur = Norm(claim.WarrantyStatus);
+            var validTransition = next switch
+            {
+                "CONF" or "REVERT" => cur == "SENT",
+                "ACCE" or "REJ" => cur is "SENT" or "CONF",
+                _ => false
+            };
+            if (!validTransition)
+                return Results.BadRequest(new
+                {
+                    error = $"Không thể chuyển trạng thái BCBH từ '{cur}' sang '{next}'.",
+                    code = "ErrCarSv.Ser_ROWarrantyReport_StatusNotMatch"
+                });
+
             if ((next is "REVERT" or "REJ") && string.IsNullOrWhiteSpace(dto.Note))
                 return Results.BadRequest(new { error = "Phải nhập lý do khi từ chối hoặc hoàn trả.", code = "ErrCarSv.Ser_ROWarrantyReport_StatusNotMatch" });
 
@@ -1532,6 +1598,28 @@ public static class WarrantyWave2Endpoints
                     claim.ApprovedDate = now;
                     claim.ApprovedBy = who;
                 }
+                claim.LogLUBy = who;
+                claim.LogLUDateTime = now;
+                claim.UpdatedAt = now;
+
+                var partItems = await db.WarrantyClaimPartItems.Where(p => p.OrgId == t.OrgId && p.ClaimId == claim.Id).ToListAsync();
+                foreach (var p in partItems)
+                {
+                    p.WarrantyStatus = next;
+                    p.LogLUDateTime = now;
+                    p.LogLUBy = who;
+                    p.UpdatedAt = now;
+                    if (next == "ACCE") { p.ApprovedDate = now; p.ApprovedBy = who; }
+                }
+                var serItems = await db.WarrantyClaimServiceItems.Where(s => s.OrgId == t.OrgId && s.ClaimId == claim.Id).ToListAsync();
+                foreach (var s in serItems)
+                {
+                    s.WarrantyStatus = next;
+                    s.LogLUDateTime = now;
+                    s.LogLUBy = who;
+                    if (next == "ACCE") { s.ApprovedDate = now; s.ApprovedBy = who; }
+                }
+
                 db.ServiceWarrantyClaimTransactions.Add(new ServiceWarrantyClaimTransaction
                 {
                     OrgId = t.OrgId, ClaimId = claim.Id, Creator = who, CurrentStatus = next,
@@ -1548,6 +1636,7 @@ public static class WarrantyWave2Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });

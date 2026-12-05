@@ -53,6 +53,15 @@ public static class WarrantyWave3Endpoints
         ["BHIEM"] = "Bảo hiểm"
     };
 
+    private static readonly Dictionary<string, string> AppStatusTexts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["1"] = "Mới tạo",
+        ["2"] = "Xác nhận",
+        ["3"] = "Tiếp nhận",
+        ["4"] = "Hủy",
+        ["5"] = "Đã liên hệ & chưa xác nhận"
+    };
+
     private static string Who(ClaimsPrincipal user) =>
         user.Identity?.Name ?? user.FindFirst("email")?.Value ?? user.FindFirst("sub")?.Value ?? "system";
 
@@ -344,7 +353,7 @@ public static class WarrantyWave3Endpoints
                 ModelName = "SOLATI", AppTypeCode = "BD", CavityID = "K01", CVDVCode = "CVDV-01",
                 AppFrom = now.AddDays(3).Date.AddHours(9), AppTo = now.AddDays(3).Date.AddHours(11),
                 AppDateTime = now.AddDays(3).ToString("yyyy-MM-dd"), AppTime = "09:00",
-                AppStatus = "CONF", Source = "CSKH", Creator = "kien",
+                AppStatus = "2", Source = "CSKH", Creator = "kien",
                 CusRequest = "Kiểm tra điều hòa + bảo dưỡng định kỳ",
                 FirstContactDateTime = now.AddDays(-1), LastContactDateTime = now,
                 CreatedDate = now.AddDays(-1)
@@ -501,8 +510,8 @@ public static class WarrantyWave3Endpoints
             long id, WarRluStatusDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
             var nextStatus = Norm(dto.Status);
-            if (!WarrantyStatusTexts.ContainsKey(nextStatus))
-                return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_ROWarrantyReport_StatusNotMatch", error = "Trạng thái BCBH Solati không hợp lệ." });
+            if (nextStatus is not ("CONF" or "ACCE" or "REVERT" or "REJ"))
+                return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_ROWarrantyReport_StatusNotMatch", error = "Trạng thái đích chỉ nhận CONF | ACCE | REVERT | REJ." });
 
             if ((nextStatus == "REVERT" || nextStatus == "REJ") && string.IsNullOrWhiteSpace(dto.Note))
                 return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_ROWarrantyReport_StatusNotMatch", error = "Bắt buộc nhập lý do khi Hoàn trả hoặc Từ chối BCBH Solati." });
@@ -510,6 +519,16 @@ public static class WarrantyWave3Endpoints
             var claim = await db.ServiceWarrantyClaims.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.Id == id);
             if (claim is null)
                 return Results.NotFound(new { errorCode = "ErrCarSv.Ser_ROWarrantyReportHTC_RLU_Get", error = "Không tìm thấy báo cáo bảo hành Solati." });
+
+            var cur = Norm(claim.WarrantyStatus);
+            var validTransition = nextStatus switch
+            {
+                "CONF" or "REVERT" => cur == "SENT",
+                "ACCE" or "REJ" => cur is "SENT" or "CONF",
+                _ => false
+            };
+            if (!validTransition)
+                return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_ROWarrantyReport_StatusNotMatch", error = $"Không thể chuyển trạng thái Solati từ '{cur}' sang '{nextStatus}'." });
 
             var who = Who(user);
             var now = DateTime.Now;
@@ -519,7 +538,7 @@ public static class WarrantyWave3Endpoints
                 claim.WarrantyStatus = nextStatus;
                 if (!string.IsNullOrWhiteSpace(dto.Note))
                     claim.HtcNote = dto.Note.Trim();
-                if (nextStatus == "ACCE")
+                if (nextStatus is "CONF" or "ACCE")
                 {
                     claim.ApprovedBy = who;
                     claim.ApprovedDate = now;
@@ -527,6 +546,24 @@ public static class WarrantyWave3Endpoints
                 claim.LogLUBy = who;
                 claim.LogLUDateTime = now;
                 claim.UpdatedAt = now;
+
+                var partItems = await db.WarrantyClaimPartItems.Where(p => p.OrgId == t.OrgId && p.ClaimId == claim.Id).ToListAsync();
+                foreach (var p in partItems)
+                {
+                    p.WarrantyStatus = nextStatus;
+                    p.LogLUDateTime = now;
+                    p.LogLUBy = who;
+                    p.UpdatedAt = now;
+                    if (nextStatus == "ACCE") { p.ApprovedDate = now; p.ApprovedBy = who; }
+                }
+                var serItems = await db.WarrantyClaimServiceItems.Where(s => s.OrgId == t.OrgId && s.ClaimId == claim.Id).ToListAsync();
+                foreach (var s in serItems)
+                {
+                    s.WarrantyStatus = nextStatus;
+                    s.LogLUDateTime = now;
+                    s.LogLUBy = who;
+                    if (nextStatus == "ACCE") { s.ApprovedDate = now; s.ApprovedBy = who; }
+                }
 
                 db.ServiceWarrantyClaimTransactions.Add(new ServiceWarrantyClaimTransaction
                 {
@@ -555,6 +592,7 @@ public static class WarrantyWave3Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -621,6 +659,10 @@ public static class WarrantyWave3Endpoints
             if (rows.Count == 0)
                 return Results.BadRequest(new { errorCode = "ErrCarSv.SerCarHTCUpdateWarrantyDate", error = "Chưa có dòng VIN cần cập nhật ngày đăng ký bảo hành." });
 
+            var dupVin = rows.GroupBy(r => Norm(r.FrameNo)).FirstOrDefault(g => g.Count() > 1);
+            if (dupVin is not null)
+                return Results.BadRequest(new { errorCode = "ErrCarSv.SerCarHTCUpdateWarrantyDate", error = $"Trùng số khung (VIN) '{dupVin.Key}' trong cùng danh sách cập nhật." });
+
             var who = Who(user);
             var now = DateTime.Now;
             var updated = new List<object>();
@@ -635,10 +677,21 @@ public static class WarrantyWave3Endpoints
                     if (!DateTime.TryParseExact(regStr, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var regDate))
                     {
                         await tx.RollbackAsync();
+                        db.ChangeTracker.Clear();
                         return Results.BadRequest(new
                         {
                             errorCode = "ErrCarSv.SerCarHTCUpdateWarrantyDate_InvalidWarrantyRegistrationDate",
                             error = $"Ngày bảo hành của VIN {vin} chưa đúng định dạng yyyy-MM-dd."
+                        });
+                    }
+                    if (regDate.Date > now.Date)
+                    {
+                        await tx.RollbackAsync();
+                        db.ChangeTracker.Clear();
+                        return Results.BadRequest(new
+                        {
+                            errorCode = "ErrCarSv.SerCarHTCUpdateWarrantyDate_InvalidWarrantyRegistrationDate",
+                            error = $"VIN {vin}: Ngày đăng ký bảo hành ({regDate:yyyy-MM-dd}) không được lớn hơn ngày hiện tại ({now:yyyy-MM-dd})."
                         });
                     }
 
@@ -648,6 +701,7 @@ public static class WarrantyWave3Endpoints
                     if (matchedCars.Count == 0)
                     {
                         await tx.RollbackAsync();
+                        db.ChangeTracker.Clear();
                         return Results.BadRequest(new
                         {
                             errorCode = "ErrCarSv.SerCarHTCUpdateWarrantyDate_SerCarNotFound",
@@ -662,6 +716,7 @@ public static class WarrantyWave3Endpoints
                             && buyDate.Date > regDate.Date)
                         {
                             await tx.RollbackAsync();
+                            db.ChangeTracker.Clear();
                             return Results.BadRequest(new
                             {
                                 errorCode = "ErrCarSv.SerCarHTCUpdateWarrantyDate_InvalidWarrantyRegistrationDate",
@@ -703,6 +758,7 @@ public static class WarrantyWave3Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -735,7 +791,8 @@ public static class WarrantyWave3Endpoints
                 return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_CampaignDealerRpt", error = "Từ ngày không được lớn hơn đến ngày." });
 
             var dc = Norm(dealerCode);
-            var camQuery = db.ServiceCampaigns.Where(c => c.OrgId == t.OrgId);
+            var camQuery = db.ServiceCampaigns.Where(c => c.OrgId == t.OrgId
+                && (c.ConditionDealer == null || c.ConditionDealer == "" || c.ConditionDealer.ToUpper().Contains(dc)));
             if (!string.IsNullOrWhiteSpace(camNo))
             {
                 var cn = Norm(camNo);
@@ -744,8 +801,20 @@ public static class WarrantyWave3Endpoints
             var cams = await camQuery.ToListAsync();
             var camSet = cams.Select(c => c.CamNo.ToUpperInvariant()).ToHashSet();
 
+            var roIdsWithCam = await db.RoPartItems
+                .Where(p => p.OrgId == t.OrgId && p.CamID != null && p.CamID != ""
+                    && (string.IsNullOrWhiteSpace(camNo) || p.CamID.ToUpper() == Norm(camNo)))
+                .Select(p => p.RoId)
+                .Union(db.RoServiceItems
+                    .Where(s => s.OrgId == t.OrgId && s.CamID != null && s.CamID != ""
+                        && (string.IsNullOrWhiteSpace(camNo) || s.CamID.ToUpper() == Norm(camNo)))
+                    .Select(s => s.RoId))
+                .Distinct()
+                .ToListAsync();
+
             var roQuery = db.RepairOrders
-                .Where(r => r.OrgId == t.OrgId && r.DealerCode != null && r.DealerCode.ToUpper() == dc && r.Status == "FNS");
+                .Where(r => r.OrgId == t.OrgId && r.DealerCode != null && r.DealerCode.ToUpper() == dc
+                    && r.Status == "FNS" && roIdsWithCam.Contains(r.Id));
             if (fromDate.HasValue)
             {
                 var fd = fromDate.Value.Date;
@@ -849,11 +918,36 @@ public static class WarrantyWave3Endpoints
                 grandTotal = Math.Round(partByRo.GetValueOrDefault(r.Id) + serByRo.GetValueOrDefault(r.Id), 2)
             }).ToList();
 
+            var hyundaiRoIds = matchedRos.Where(r =>
+                string.Equals(r.TradeMarkCode, "Hyundai", StringComparison.OrdinalIgnoreCase)
+                || Norm(r.Vin).StartsWith("RLU") || Norm(r.Vin).StartsWith("KMH")).Select(r => r.Id).ToHashSet();
+
+            var hyundaiSummary = new
+            {
+                carCount = hyundaiRoIds.Count,
+                partAmount = Math.Round(detailParts.Where(p => hyundaiRoIds.Contains(p.RoId)).Sum(p => p.totalWithVat), 2),
+                serviceAmount = Math.Round(detailServices.Where(s => hyundaiRoIds.Contains(s.RoId)).Sum(s => s.totalWithVat), 2),
+                totalAmount = Math.Round(
+                    detailParts.Where(p => hyundaiRoIds.Contains(p.RoId)).Sum(p => p.totalWithVat)
+                    + detailServices.Where(s => hyundaiRoIds.Contains(s.RoId)).Sum(s => s.totalWithVat), 2)
+            };
+            var otherSummary = new
+            {
+                carCount = matchedRos.Count - hyundaiRoIds.Count,
+                partAmount = Math.Round(detailParts.Where(p => !hyundaiRoIds.Contains(p.RoId)).Sum(p => p.totalWithVat), 2),
+                serviceAmount = Math.Round(detailServices.Where(s => !hyundaiRoIds.Contains(s.RoId)).Sum(s => s.totalWithVat), 2),
+                totalAmount = Math.Round(
+                    detailParts.Where(p => !hyundaiRoIds.Contains(p.RoId)).Sum(p => p.totalWithVat)
+                    + detailServices.Where(s => !hyundaiRoIds.Contains(s.RoId)).Sum(s => s.totalWithVat), 2)
+            };
+
             return Results.Ok(new
             {
                 count = items.Count,
                 totalPartAmount = Math.Round(detailParts.Sum(x => x.totalWithVat), 2),
                 totalServiceAmount = Math.Round(detailServices.Sum(x => x.totalWithVat), 2),
+                hyundaiSummary,
+                otherSummary,
                 items,
                 detailParts,
                 detailServices
@@ -924,11 +1018,14 @@ public static class WarrantyWave3Endpoints
             });
         });
 
-        war.MapGet("/dealer-history-share/{roId:long}", async (long roId, AppDbContext db, ITenantContext t) =>
+        war.MapGet("/dealer-history-share/{roId:long}", async (long roId, string? viewerDealer, AppDbContext db, ITenantContext t) =>
         {
             var ro = await db.RepairOrders.FirstOrDefaultAsync(r => r.OrgId == t.OrgId && r.Id == roId);
             if (ro is null)
                 return Results.NotFound(new { errorCode = "ErrCarSv.Ser_RO_NotFound", error = "Không tìm thấy lệnh sửa chữa." });
+
+            var vd = Norm(viewerDealer);
+            var isOtherDealer = vd.Length > 0 && !string.Equals(Norm(ro.DealerCode), vd, StringComparison.OrdinalIgnoreCase);
 
             var dealer = string.IsNullOrWhiteSpace(ro.DealerCode)
                 ? null
@@ -946,16 +1043,17 @@ public static class WarrantyWave3Endpoints
 
             return Results.Ok(new
             {
+                isOtherDealer,
                 ro = new
                 {
                     ro.Id,
-                    roNo = ro.RONo,
+                    roNo = isOtherDealer ? "******" : ro.RONo,
                     ro.DealerCode,
                     dealerName = dealer?.DealerName ?? ro.DealerCode,
                     ro.Status,
                     ro.Km,
                     ro.CusRequest,
-                    ro.AdvisoryCode,
+                    advisoryCode = isOtherDealer ? "******" : ro.AdvisoryCode,
                     checkInDate = ro.CheckInDate?.ToString("yyyy-MM-dd HH:mm"),
                     actualDeliveryDate = ro.ActualDeliveryDate?.ToString("yyyy-MM-dd HH:mm")
                 },
@@ -984,6 +1082,8 @@ public static class WarrantyWave3Endpoints
                 {
                     s.SerCode,
                     s.SerName,
+                    s.Cause,
+                    s.Result,
                     s.Engineer,
                     s.ActManHour,
                     s.Factor,
@@ -1013,8 +1113,8 @@ public static class WarrantyWave3Endpoints
         // 27. FrmCustomerCare24h.cs — Ser_CustomerCare24h (RO đại lý)
         // =========================================================================
         war.MapGet("/care-24h/list", async (
-            string? dealerCode, string? plateNo, string? roNo, string? status, string? isCall,
-            DateTime? fromDate, DateTime? toDate,
+            string? dealerCode, string? plateNo, string? roNo, string? cusName, string? frameNo,
+            string? status, string? isCall, DateTime? fromDate, DateTime? toDate,
             AppDbContext db, ITenantContext t) =>
         {
             if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
@@ -1035,6 +1135,19 @@ public static class WarrantyWave3Endpoints
             {
                 var rn = Norm(roNo);
                 q = q.Where(c => c.RONo != null && c.RONo.ToUpper().Contains(rn));
+            }
+            if (!string.IsNullOrWhiteSpace(cusName))
+            {
+                var cn = cusName.Trim().ToLower();
+                q = q.Where(c => c.CusName != null && c.CusName.ToLower().Contains(cn));
+            }
+            if (!string.IsNullOrWhiteSpace(frameNo))
+            {
+                var fn = Norm(frameNo);
+                var matchedRoNos = await db.RepairOrders
+                    .Where(r => r.OrgId == t.OrgId && r.Vin != null && r.Vin.ToUpper().Contains(fn))
+                    .Select(r => r.RONo).ToListAsync();
+                q = q.Where(c => c.RONo != null && matchedRoNos.Contains(c.RONo));
             }
             if (!string.IsNullOrWhiteSpace(status))
             {
@@ -1098,7 +1211,8 @@ public static class WarrantyWave3Endpoints
         war.MapPut("/care-24h/{careNo}", async (
             string careNo, WarCare24hUpdateDto dto, AppDbContext db, ITenantContext t) =>
         {
-            var care = await db.CustomerCares.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.CareNo == careNo && c.CareType == "24h");
+            var no = Norm(careNo);
+            var care = await db.CustomerCares.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.CareNo == no && c.CareType == "24h");
             if (care is null)
                 return Results.NotFound(new { errorCode = "ErrCarSv.Ser_CustomerCare_NotFound", error = "Không tìm thấy phiếu CSKH 24h." });
 
@@ -1109,15 +1223,34 @@ public static class WarrantyWave3Endpoints
             if ((nextStatus == "CINFB" || nextStatus == "CIFB") && !dto.ContactDate.HasValue && !care.ContactDate.HasValue)
                 return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_CustomerCare72h", error = "Trạng thái đã liên hệ bắt buộc nhập ngày liên hệ." });
 
-            // Partial PUT anti-wipe: chỉ ghi đè khi trường được gửi
+            // Partial PUT anti-wipe: đồng bộ IsCall/IsFeedback theo trạng thái
             care.Status = nextStatus;
             if (dto.ContactDate.HasValue)
             {
                 care.ContactDate = dto.ContactDate.Value;
                 care.ContactedAt = DateTime.Now;
             }
-            if (dto.IsCall is not null) care.IsCall = dto.IsCall;
-            if (dto.IsFeedback is not null) care.IsFeedback = dto.IsFeedback;
+            if (nextStatus == "PEND")
+            {
+                care.IsCall = "0";
+                care.IsFeedback = "0";
+                care.ContactDate = null;
+            }
+            else if (nextStatus == "REJ")
+            {
+                care.IsCall = dto.IsCall == "1" ? "1" : "0";
+                care.IsFeedback = "0";
+            }
+            else if (nextStatus == "CINFB")
+            {
+                care.IsCall = "1";
+                care.IsFeedback = dto.IsFeedback ?? "0";
+            }
+            else if (nextStatus == "CIFB")
+            {
+                care.IsCall = "1";
+                care.IsFeedback = "1";
+            }
             if (dto.CusFeedback is not null) care.CusFeedback = dto.CusFeedback;
             if (dto.Note is not null) care.Note = dto.Note;
 
@@ -1175,12 +1308,12 @@ public static class WarrantyWave3Endpoints
             if (recomentFrom.HasValue)
             {
                 var rf = recomentFrom.Value.Date;
-                q = q.Where(m => m.ApointDate >= rf);
+                q = q.Where(m => m.MaceRecomentDate != null && m.MaceRecomentDate >= rf);
             }
             if (recomentTo.HasValue)
             {
                 var rt = recomentTo.Value.Date.AddDays(1);
-                q = q.Where(m => m.ApointDate < rt);
+                q = q.Where(m => m.MaceRecomentDate != null && m.MaceRecomentDate < rt);
             }
 
             var items = await q.OrderBy(m => m.ApointDate).Take(500).ToListAsync();
@@ -1223,6 +1356,16 @@ public static class WarrantyWave3Endpoints
             if (mace is null)
                 return Results.NotFound(new { errorCode = "ErrCarSv.Ser_CustomerCareMace_NotFound", error = "Thông tin nhắc bảo dưỡng không tồn tại hoặc đã bị xóa." });
 
+            var maceKey = mace.MaceId ?? mace.CareNo;
+            var existedApp = await db.ServiceAppointments.FirstOrDefaultAsync(a =>
+                a.OrgId == t.OrgId && a.AppStatus != "4" && a.Source == "MACE" && a.Note != null && a.Note.Contains(maceKey));
+            if (existedApp is not null)
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.Ser_CustomerCareMaceApointDate_Get",
+                    error = $"Phiếu MACE '{maceKey}' đã có lịch hẹn '{existedApp.AppNo}'."
+                });
+
             var appDate = dto.AppDate ?? mace.ApointDate ?? DateTime.Now.Date.AddDays(1);
             var who = Who(user);
             var now = DateTime.Now;
@@ -1248,8 +1391,8 @@ public static class WarrantyWave3Endpoints
                     AppTo = appDate.Date.AddHours(10),
                     AppDateTime = appDate.ToString("yyyy-MM-dd"),
                     AppTime = string.IsNullOrWhiteSpace(dto.AppTime) ? "08:00" : dto.AppTime.Trim(),
-                    AppStatus = "CONF",
-                    Note = dto.Note?.Trim() ?? mace.Remark ?? "Đặt lịch từ danh sách hẹn bảo dưỡng CSKH MACE",
+                    AppStatus = "1",
+                    Note = $"[{maceKey}] " + (dto.Note?.Trim() ?? mace.Remark ?? "Đặt lịch từ danh sách hẹn bảo dưỡng CSKH MACE"),
                     Source = "MACE",
                     Creator = who,
                     CreatedDate = now,
@@ -1264,11 +1407,12 @@ public static class WarrantyWave3Endpoints
 
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
-                return Results.Ok(new { appNo, maceId = mace.MaceId ?? mace.CareNo, apointDate = appDate.ToString("yyyy-MM-dd") });
+                return Results.Ok(new { appNo, maceId = maceKey, apointDate = appDate.ToString("yyyy-MM-dd"), appStatus = appEntity.AppStatus });
             }
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -1356,6 +1500,7 @@ public static class WarrantyWave3Endpoints
                     if (mace is null)
                     {
                         await tx.RollbackAsync();
+                        db.ChangeTracker.Clear();
                         return Results.NotFound(new { errorCode = "ErrCarSv.Ser_CustomerCareMace_NotFound", error = $"Không tìm thấy phiếu MACE '{key}'." });
                     }
 
@@ -1363,18 +1508,28 @@ public static class WarrantyWave3Endpoints
                     if (!MaceStatusTexts.ContainsKey(nextStatus))
                     {
                         await tx.RollbackAsync();
+                        db.ChangeTracker.Clear();
                         return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_CustomerCareMace_Update", error = $"Trạng thái '{nextStatus}' không hợp lệ (chỉ chấp nhận 0/1/2)." });
                     }
                     if (nextStatus == "1" && !r.ContactDate.HasValue && !mace.ContactDate.HasValue)
                     {
                         await tx.RollbackAsync();
+                        db.ChangeTracker.Clear();
                         return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_CustomerCareMace_Update", error = $"Phiếu {key}: Đã liên hệ (1) bắt buộc có Ngày liên hệ." });
                     }
 
-                    // Partial PUT anti-wipe
+                    // Partial PUT anti-wipe; khi chuyển về 0 hoặc 2 thì clear ContactDate & ApointDate
                     mace.Status = nextStatus;
-                    if (r.ContactDate.HasValue) mace.ContactDate = r.ContactDate.Value.Date;
-                    if (r.ApointDate.HasValue) mace.ApointDate = r.ApointDate.Value.Date;
+                    if (nextStatus is "0" or "2")
+                    {
+                        mace.ContactDate = null;
+                        mace.ApointDate = null;
+                    }
+                    else
+                    {
+                        if (r.ContactDate.HasValue) mace.ContactDate = r.ContactDate.Value.Date;
+                        if (r.ApointDate.HasValue) mace.ApointDate = r.ApointDate.Value.Date;
+                    }
                     if (r.Remark is not null) mace.Remark = r.Remark;
                     if (!string.IsNullOrWhiteSpace(r.MaceType)) mace.MaceType = r.MaceType.Trim();
                     mace.LogLUBy = who;
@@ -1398,6 +1553,7 @@ public static class WarrantyWave3Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -1503,7 +1659,7 @@ public static class WarrantyWave3Endpoints
         // =========================================================================
         war.MapGet("/customer-detail/{cusCode}", async (string cusCode, AppDbContext db, ITenantContext t) =>
         {
-            var cus = await db.ServiceCustomers.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.CusCode == cusCode);
+            var cus = await db.ServiceCustomers.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.CusCode == cusCode && c.FlagActive == "1");
             if (cus is null)
                 return Results.NotFound(new { errorCode = "ErrCarSv.Ser_Customer_CheckDB_CusIDNotFound", error = $"Không tìm thấy khách hàng '{cusCode}'." });
 
@@ -1574,6 +1730,12 @@ public static class WarrantyWave3Endpoints
                 : dto.CusCode.Trim();
             if (await db.ServiceCustomers.AnyAsync(c => c.OrgId == t.OrgId && c.CusCode == code))
                 return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_Customer_CheckDB_CusIDExist", error = $"Mã khách hàng '{code}' đã tồn tại." });
+            if (!string.IsNullOrWhiteSpace(dto.IDCardNo))
+            {
+                var idCard = Norm(dto.IDCardNo);
+                if (await db.ServiceCustomers.AnyAsync(c => c.OrgId == t.OrgId && c.FlagActive == "1" && c.IDCardNo != null && c.IDCardNo.ToUpper() == idCard))
+                    return Results.BadRequest(new { errorCode = "ErrCarSv.mycheck_Ser_Customer_ExistIDCardNo", error = $"Số CMND/CCCD '{dto.IDCardNo.Trim()}' đã tồn tại." });
+            }
 
             var who = Who(user);
             var now = DateTime.Now;
@@ -1615,12 +1777,19 @@ public static class WarrantyWave3Endpoints
 
         war.MapPut("/customer-detail/{cusCode}", async (string cusCode, WarCustomerDetailDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
-            var cus = await db.ServiceCustomers.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.CusCode == cusCode);
+            var cus = await db.ServiceCustomers.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.CusCode == cusCode && c.FlagActive == "1");
             if (cus is null)
                 return Results.NotFound(new { errorCode = "ErrCarSv.Ser_Customer_CheckDB_CusIDNotFound", error = $"Không tìm thấy khách hàng '{cusCode}'." });
 
             if (dto.CusName is not null && string.IsNullOrWhiteSpace(dto.CusName))
                 return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_Customer_Update", error = "Tên khách hàng không được để trống." });
+
+            if (!string.IsNullOrWhiteSpace(dto.IDCardNo))
+            {
+                var idCard = Norm(dto.IDCardNo);
+                if (await db.ServiceCustomers.AnyAsync(c => c.OrgId == t.OrgId && c.FlagActive == "1" && c.CusCode != cus.CusCode && c.IDCardNo != null && c.IDCardNo.ToUpper() == idCard))
+                    return Results.BadRequest(new { errorCode = "ErrCarSv.mycheck_Ser_Customer_ExistIDCardNo", error = $"Số CMND/CCCD '{dto.IDCardNo.Trim()}' đã tồn tại." });
+            }
 
             // Partial PUT anti-wipe
             if (dto.CusName is not null) cus.CusName = dto.CusName.Trim();
@@ -1655,12 +1824,16 @@ public static class WarrantyWave3Endpoints
 
         war.MapPost("/customer-detail/{cusCode}/cars", async (string cusCode, WarCustomerCarAddDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
-            var cus = await db.ServiceCustomers.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.CusCode == cusCode);
+            var cus = await db.ServiceCustomers.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.CusCode == cusCode && c.FlagActive == "1");
             if (cus is null)
                 return Results.NotFound(new { errorCode = "ErrCarSv.Ser_Customer_CheckDB_CusIDNotFound", error = $"Không tìm thấy khách hàng '{cusCode}'." });
 
             if (string.IsNullOrWhiteSpace(dto.FrameNo))
                 return Results.BadRequest(new { errorCode = "ErrCarSv.CarSv_Ser_CustomerCar_Create", error = "Số khung (VIN) là bắt buộc." });
+
+            var fn = Norm(dto.FrameNo);
+            if (await db.ServiceCars.AnyAsync(c => c.OrgId == t.OrgId && c.FlagActive == "1" && c.FrameNo.ToUpper() == fn))
+                return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_FrameNo_Exist", error = $"Số khung (VIN) '{dto.FrameNo.Trim()}' đã tồn tại." });
 
             if (!string.IsNullOrWhiteSpace(dto.PlateNo))
             {
@@ -1705,10 +1878,13 @@ public static class WarrantyWave3Endpoints
         war.MapGet("/support-ser-app/search", async (
             string? dealerCode, string? appNo, string? plateNo, string? cusName,
             string? appStatus, string? creator, DateTime? fromDate, DateTime? toDate,
+            DateTime? createdDateFrom, DateTime? createdDateTo,
             AppDbContext db, ITenantContext t) =>
         {
             if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
                 return Results.BadRequest(new { errorCode = "ErrCarSv.idocNet_Support_Ser_App_Get", error = "Từ ngày không được lớn hơn đến ngày." });
+            if (createdDateFrom.HasValue && createdDateTo.HasValue && createdDateFrom.Value.Date > createdDateTo.Value.Date)
+                return Results.BadRequest(new { errorCode = "ErrCarSv.idocNet_Support_Ser_App_Get", error = "Ngày tạo từ không được lớn hơn đến ngày." });
 
             var q = db.ServiceAppointments.Where(a => a.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -1733,8 +1909,8 @@ public static class WarrantyWave3Endpoints
             }
             if (!string.IsNullOrWhiteSpace(appStatus))
             {
-                var st = Norm(appStatus);
-                q = q.Where(a => a.AppStatus.ToUpper() == st);
+                var st = appStatus.Trim();
+                q = q.Where(a => a.AppStatus == st);
             }
             if (!string.IsNullOrWhiteSpace(creator))
             {
@@ -1751,8 +1927,18 @@ public static class WarrantyWave3Endpoints
                 var td = toDate.Value.Date.AddDays(1);
                 q = q.Where(a => a.AppFrom < td);
             }
+            if (createdDateFrom.HasValue)
+            {
+                var cfd = createdDateFrom.Value.Date;
+                q = q.Where(a => (a.CreatedDate ?? a.CreatedAt) >= cfd);
+            }
+            if (createdDateTo.HasValue)
+            {
+                var ctd = createdDateTo.Value.Date.AddDays(1);
+                q = q.Where(a => (a.CreatedDate ?? a.CreatedAt) < ctd);
+            }
 
-            var apps = await q.OrderByDescending(a => a.AppFrom).Take(500).ToListAsync();
+            var apps = await q.OrderBy(a => a.AppDateTime ?? "").ThenBy(a => a.AppFrom).Take(500).ToListAsync();
             var appNos = apps.Select(a => a.AppNo).ToList();
             var serItems = appNos.Count == 0
                 ? new()
@@ -1777,9 +1963,11 @@ public static class WarrantyWave3Endpoints
                         a.DealerCode,
                         dealerName = dealerMap.GetValueOrDefault(dc, a.DealerCode ?? ""),
                         a.AppStatus,
+                        appStatusText = AppStatusTexts.GetValueOrDefault(a.AppStatus, a.AppStatus),
                         a.Source,
                         appDateTime = a.AppDateTime ?? a.AppFrom.ToString("yyyy-MM-dd"),
                         appTime = a.AppTime ?? a.AppFrom.ToString("HH:mm"),
+                        createdDate = (a.CreatedDate ?? a.CreatedAt).ToString("yyyy-MM-dd HH:mm"),
                         a.PlateNo,
                         a.CusName,
                         a.Mobile,
@@ -1805,10 +1993,9 @@ public static class WarrantyWave3Endpoints
             if (appEntity is null)
                 return Results.NotFound(new { errorCode = "ErrCarSv.idocNet_Support_Ser_App_Get", error = $"Không tìm thấy lịch hẹn '{appNo}'." });
 
-            var nextStatus = string.IsNullOrWhiteSpace(dto.AppStatus) ? appEntity.AppStatus : Norm(dto.AppStatus);
-            var allowed = new HashSet<string> { "NEW", "CONF", "DONE", "CANC", "PEND" };
-            if (!allowed.Contains(nextStatus))
-                return Results.BadRequest(new { errorCode = "ErrCarSv.idocNet_Support_Ser_App_Get", error = $"Trạng thái lịch hẹn '{nextStatus}' không hợp lệ." });
+            var nextStatus = string.IsNullOrWhiteSpace(dto.AppStatus) ? appEntity.AppStatus : dto.AppStatus.Trim();
+            if (!AppStatusTexts.ContainsKey(nextStatus))
+                return Results.BadRequest(new { errorCode = "ErrCarSv.idocNet_Support_Ser_App_Get", error = $"Trạng thái lịch hẹn '{nextStatus}' không hợp lệ (chỉ nhận 1..5)." });
 
             var who = Who(user);
             var now = DateTime.Now;
@@ -1822,7 +2009,14 @@ public static class WarrantyWave3Endpoints
             appEntity.LogLUDateTime = now;
 
             await db.SaveChangesAsync();
-            return Results.Ok(new { appEntity.AppNo, appEntity.AppStatus, appEntity.Note, appEntity.CavityID });
+            return Results.Ok(new
+            {
+                appEntity.AppNo,
+                appEntity.AppStatus,
+                appStatusText = AppStatusTexts.GetValueOrDefault(appEntity.AppStatus, appEntity.AppStatus),
+                appEntity.Note,
+                appEntity.CavityID
+            });
         });
     }
 }

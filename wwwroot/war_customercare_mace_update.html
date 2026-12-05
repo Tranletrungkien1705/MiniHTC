@@ -29,6 +29,9 @@
     <div><label>Mã đại lý</label><input id="qDealer" placeholder="VN001"></div>
     <div><label>Biển số</label><input id="qPlate"></div>
     <div><label>Số khung (VIN)</label><input id="qVin"></div>
+    <div><label>Loại nhắc BD</label>
+      <select id="qMaceType"><option value="">Tất cả</option><option value="1">1 - CVDV chỉ định</option><option value="2">2 - Sau 6 tháng</option><option value="3">3 - Theo tần suất</option></select>
+    </div>
     <div><label>Trạng thái</label>
       <select id="qStatus"><option value="">Tất cả</option><option value="0">0 - Chưa liên hệ</option><option value="1">1 - Đã liên hệ</option><option value="2">2 - Không liên hệ</option></select>
     </div>
@@ -51,8 +54,8 @@
   <b>Danh sách phiếu CSKH MACE (<span id="cnt">0</span>)</b>
   <div class="wrap">
     <table>
-      <thead><tr><th>Chọn</th><th>Mã MACE</th><th>Đại lý</th><th>Biển số</th><th>Khách hàng</th><th>Loại</th><th>Trạng thái</th><th>Ngày liên hệ</th><th>Ngày hẹn</th><th>Ghi chú</th><th>Lưu</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th>Chọn</th><th>Mã MACE</th><th>Đại lý</th><th>Biển số</th><th>Model</th><th>Khách hàng</th><th>Loại</th><th>Ngày nhắc BD</th><th>Trạng thái</th><th>Ngày liên hệ</th><th>Ngày hẹn</th><th>Ghi chú</th><th>Lưu</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="13" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -84,6 +87,7 @@ async function search() {
   if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
   if (F("qPlate").value.trim()) p.set("plateNo", F("qPlate").value.trim());
   if (F("qVin").value.trim()) p.set("frameNo", F("qVin").value.trim());
+  if (F("qMaceType").value) p.set("maceType", F("qMaceType").value);
   if (F("qStatus").value) p.set("status", F("qStatus").value);
   const r = await fetch("/api/war/care-mace/list?" + p.toString(), { headers: H(false) });
   const d = await r.json();
@@ -92,8 +96,8 @@ async function search() {
   F("cnt").textContent = items.length;
   F("rows").innerHTML = items.map(x => `<tr data-id="${esc(x.maceId)}">
     <td><input type="checkbox" class="chk" value="${esc(x.maceId)}"></td>
-    <td><b>${esc(x.maceId)}</b></td><td>${esc(x.dealerCode)}</td><td>${esc(x.plateNo)}</td>
-    <td>${esc(x.cusName)}</td><td>${esc(x.maceTypeText)}</td>
+    <td><b>${esc(x.maceId)}</b></td><td>${esc(x.dealerCode)}</td><td>${esc(x.plateNo)}</td><td>${esc(x.modelName)}</td>
+    <td>${esc(x.cusName)}</td><td>${esc(x.maceTypeText)}</td><td>${esc(x.maceRecomentDate)}</td>
     <td>
       <select class="st-sel">
         <option value="0"${x.status==="0"?" selected":""}>0 - Chưa LH</option>
@@ -105,7 +109,7 @@ async function search() {
     <td><input type="date" class="dt-a" value="${esc(x.apointDate)}"></td>
     <td><input class="rm-inp" value="${esc(x.remark)}"></td>
     <td><button class="sm primary btn-one">Lưu</button></td>
-  </tr>`).join("") || '<tr><td colspan="11" class="muted">Không có phiếu MACE.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="13" class="muted">Không có phiếu MACE.</td></tr>';
 }
 
 async function saveBatch(items) {

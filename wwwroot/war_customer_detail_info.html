@@ -28,12 +28,21 @@
     <div><label>Mã khách hàng</label><input id="cCode" value="CUS-W3-001"></div>
     <div><label>Tên khách hàng (*)</label><input id="cName"></div>
     <div><label>Loại KH</label><select id="cType"><option value="CN">CN - Cá nhân</option><option value="DN">DN - Doanh nghiệp</option></select></div>
+    <div><label>Đại lý</label><input id="cDealer" value="VN001"></div>
     <div><label>Di động</label><input id="cMobile"></div>
     <div><label>Email</label><input id="cEmail"></div>
     <div><label>Địa chỉ</label><input id="cAddr"></div>
+    <div><label>Tỉnh/Thành</label><select id="cProvince"><option value="">-- Chọn tỉnh --</option></select></div>
+    <div><label>Quận/Huyện</label><input id="cDistrict"></div>
+    <div><label>CMND/CCCD</label><input id="cIdCard"></div>
+    <div><label>Giới tính</label><select id="cSex"><option value="">-- Chọn --</option><option value="1">Nam</option><option value="0">Nữ</option></select></div>
+    <div><label>Ngày sinh</label><input id="cDob" type="date"></div>
     <div><label>Mã số thuế</label><input id="cTax"></div>
     <div><label>Người liên hệ</label><input id="cContName"></div>
     <div><label>SĐT liên hệ</label><input id="cContMobile"></div>
+    <div><label>ĐT bàn liên hệ</label><input id="cContTel"></div>
+    <div><label>Email liên hệ</label><input id="cContEmail"></div>
+    <div><label>Địa chỉ liên hệ</label><input id="cContAddr"></div>
     <div><label>Ghi chú</label><input id="cNote"></div>
   </div>
   <div class="bar">
@@ -90,12 +99,21 @@ function readPayload(includeCode) {
   const p = {
     cusName: F("cName").value.trim(),
     cusTypeID: F("cType").value,
+    dealerCode: F("cDealer").value.trim() || null,
     mobile: F("cMobile").value.trim(),
     email: F("cEmail").value.trim(),
     address: F("cAddr").value.trim(),
+    provinceCode: F("cProvince").value || null,
+    districtCode: F("cDistrict").value.trim() || null,
+    idCardNo: F("cIdCard").value.trim() || null,
+    sex: F("cSex").value || null,
+    dob: F("cDob").value || null,
     taxCode: F("cTax").value.trim(),
     contName: F("cContName").value.trim(),
     contMobile: F("cContMobile").value.trim(),
+    contTel: F("cContTel").value.trim() || null,
+    contEmail: F("cContEmail").value.trim() || null,
+    contAddress: F("cContAddr").value.trim() || null,
     note: F("cNote").value.trim()
   };
   if (includeCode) p.cusCode = F("cCode").value.trim();
@@ -108,15 +126,31 @@ async function loadDetail() {
   const r = await fetch("/api/war/customer-detail/" + encodeURIComponent(code), { headers: H(false) });
   const d = await r.json();
   if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  const lk = d.lookups || {};
+  if ((lk.cusTypes || []).length) {
+    F("cType").innerHTML = lk.cusTypes.map(t => `<option value="${esc(t.cusTypeCode)}">${esc(t.cusTypeCode)} - ${esc(t.cusTypeName)}</option>`).join("");
+  }
+  if ((lk.provinces || []).length) {
+    F("cProvince").innerHTML = '<option value="">-- Chọn tỉnh --</option>' + lk.provinces.map(p => `<option value="${esc(p.provinceCode)}">${esc(p.provinceName)}</option>`).join("");
+  }
   const c = d.customer;
   F("cName").value = c.cusName || "";
   F("cType").value = c.cusTypeID || "CN";
+  F("cDealer").value = c.dealerCode || "";
   F("cMobile").value = c.mobile || "";
   F("cEmail").value = c.email || "";
   F("cAddr").value = c.address || "";
+  F("cProvince").value = c.provinceCode || "";
+  F("cDistrict").value = c.districtCode || "";
+  F("cIdCard").value = c.idCardNo || "";
+  F("cSex").value = c.sex || "";
+  F("cDob").value = c.dob || "";
   F("cTax").value = c.taxCode || "";
   F("cContName").value = c.contName || "";
   F("cContMobile").value = c.contMobile || "";
+  F("cContTel").value = c.contTel || "";
+  F("cContEmail").value = c.contEmail || "";
+  F("cContAddr").value = c.contAddress || "";
   F("cNote").value = c.note || "";
   const cars = d.cars || [];
   F("carCnt").textContent = cars.length;

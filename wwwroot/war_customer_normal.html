@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Hồ sơ nhanh khách hàng dịch vụ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1200px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  input[type=checkbox]{width:auto}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:3px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .ok{color:#16a34a;font-weight:600} .err{color:#dc2626;font-weight:600}
+  #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Cập nhật nhanh khách hàng cá nhân / tổ chức <span class="muted">(port 1:1 FrmCustomerNormal.cs — CustomerCreate / CustomerUpdate)</span></h1>
+<p class="muted">Tạo mới, cập nhật (partial PUT anti-wipe) và ngừng hoạt động hồ sơ khách hàng dịch vụ với đầy đủ ràng buộc ký tự &amp; giới tính.</p>
+<div class="card">
+  <b>Thông tin khách hàng (<span id="modeLbl">Tạo mới</span>)</b>
+  <div class="grid" style="margin-top:8px">
+    <div><label>Mã KH (để trống tự sinh)</label><input id="fCode" placeholder="CUSN..."></div>
+    <div><label>Họ tên / Tên tổ chức *</label><input id="fName" placeholder="Nguyễn Văn A"></div>
+    <div><label>Di động *</label><input id="fMobile" placeholder="090..."></div>
+    <div><label>Giới tính *</label><select id="fSex"><option value="">-- Chọn --</option><option value="1">Nam</option><option value="0">Nữ</option></select></div>
+    <div><label>Địa chỉ *</label><input id="fAddress" placeholder="Số nhà, đường, quận..."></div>
+    <div><label>Điện thoại cố định</label><input id="fTel"></div>
+    <div><label>Email</label><input id="fEmail"></div>
+    <div><label>Mã số thuế</label><input id="fTax"></div>
+    <div><label>Fax</label><input id="fFax"></div>
+    <div><label>Đại lý</label><input id="fDealer" value="VN001"></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnSave">Lưu khách hàng</button>
+    <button id="btnReset">Làm mới</button>
+    <button id="btnDelete" disabled>Ngừng hoạt động (Xóa mềm)</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <div class="bar" style="margin-top:0">
+    <input id="qText" placeholder="Tìm theo mã, tên, SĐT, địa chỉ..." style="max-width:280px">
+    <label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="qInact"> Hiện cả khách ngừng hoạt động</label>
+    <button id="btnSearch">Tìm</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Mã KH</th><th>Họ tên</th><th>Giới tính</th><th>Di động</th><th>Email</th><th>Địa chỉ</th><th>MST</th><th>Đại lý</th><th>TT</th><th>Chọn</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null, EDIT_CODE = null, ITEMS = []; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H(json) { const h = { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; if (json) h["Content-Type"] = "application/json"; return h; }
+
+function resetForm() {
+  EDIT_CODE = null;
+  F("modeLbl").textContent = "Tạo mới";
+  F("fCode").disabled = false; F("fCode").value = "";
+  F("fName").value = ""; F("fMobile").value = ""; F("fSex").value = "";
+  F("fAddress").value = ""; F("fTel").value = ""; F("fEmail").value = "";
+  F("fTax").value = ""; F("fFax").value = ""; F("fDealer").value = "VN001";
+  F("btnDelete").disabled = true;
+}
+
+function fillForm(x) {
+  EDIT_CODE = x.cusCode;
+  F("modeLbl").textContent = "Cập nhật " + x.cusCode;
+  F("fCode").value = x.cusCode; F("fCode").disabled = true;
+  F("fName").value = x.cusName || "";
+  F("fMobile").value = x.mobile || "";
+  F("fSex").value = x.sex || "";
+  F("fAddress").value = x.address || "";
+  F("fTel").value = x.tel || "";
+  F("fEmail").value = x.email || "";
+  F("fTax").value = x.taxCode || "";
+  F("fFax").value = x.fax || "";
+  F("fDealer").value = x.dealerCode || "";
+  F("btnDelete").disabled = false;
+}
+
+async function loadList() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qText").value.trim()) p.set("q", F("qText").value.trim());
+  if (F("qInact").checked) p.set("includeInactive", "true");
+  const r = await fetch("/api/war/customer-normal/list?" + p.toString(), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
+  ITEMS = d.items || [];
+  F("rows").innerHTML = ITEMS.map((x, i) => `<tr>
+    <td>${i + 1}</td><td><b>${esc(x.cusCode)}</b></td><td>${esc(x.cusName)}</td>
+    <td>${x.sex === "1" ? "Nam" : x.sex === "0" ? "Nữ" : ""}</td>
+    <td>${esc(x.mobile)}</td><td>${esc(x.email)}</td><td>${esc(x.address)}</td>
+    <td>${esc(x.taxCode)}</td><td>${esc(x.dealerCode)}</td>
+    <td>${x.flagActive === "1" ? "Hoạt động" : "Ngưng"}</td>
+    <td><button class="sm pick-cus" data-idx="${i}">Sửa</button></td>
+  </tr>`).join("") || '<tr><td colspan="11" class="muted">Không có khách hàng.</td></tr>';
+}
+
+async function saveCustomer() {
+  await getToken();
+  const payload = {
+    cusCode: F("fCode").value.trim() || null,
+    cusName: F("fName").value.trim(),
+    mobile: F("fMobile").value.trim(),
+    sex: F("fSex").value,
+    address: F("fAddress").value.trim(),
+    tel: F("fTel").value.trim() || null,
+    email: F("fEmail").value.trim() || null,
+    taxCode: F("fTax").value.trim() || null,
+    fax: F("fFax").value.trim() || null,
+    dealerCode: F("fDealer").value.trim() || null
+  };
+  const url = EDIT_CODE ? `/api/war/customer-normal/${encodeURIComponent(EDIT_CODE)}` : "/api/war/customer-normal";
+  const r = await fetch(url, { method: EDIT_CODE ? "PUT" : "POST", headers: H(true), body: JSON.stringify(payload) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("msg").className = "ok";
+  F("msg").textContent = EDIT_CODE ? `Đã cập nhật ${d.cusCode}.` : `Đã tạo ${d.cusCode}.`;
+  resetForm();
+  await loadList();
+}
+
+async function deleteCustomer() {
+  if (!EDIT_CODE) return;
+  await getToken();
+  const r = await fetch(`/api/war/customer-normal/${encodeURIComponent(EDIT_CODE)}`, { method: "DELETE", headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("msg").className = "ok";
+  F("msg").textContent = `Đã ngừng hoạt động KH ${EDIT_CODE}.`;
+  resetForm();
+  await loadList();
+}
+
+F("rows").addEventListener("click", e => {
+  const btn = e.target.closest(".pick-cus");
+  if (btn) fillForm(ITEMS[Number(btn.dataset.idx)]);
+});
+F("btnSave").addEventListener("click", saveCustomer);
+F("btnReset").addEventListener("click", resetForm);
+F("btnDelete").addEventListener("click", deleteCustomer);
+F("btnSearch").addEventListener("click", loadList);
+loadList();
+</script>
+</body>
+</html>

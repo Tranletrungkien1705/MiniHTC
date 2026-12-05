@@ -111,8 +111,10 @@ async function search() {
     <td class="num">${fmt(x.totalAmount)}</td><td>${esc(x.createdDate)}</td>
     <td><span class="pill">${esc(x.warrantyStatusText)}</span></td>
     <td>
-      <button class="sm btn-act" data-id="${x.id}" data-st="CONF">Duyệt CONF</button>
-      <button class="sm btn-act" data-id="${x.id}" data-st="ACCE">Chấp thuận</button>
+      <button class="sm btn-act" data-id="${x.id}" data-st="CONF">CONF</button>
+      <button class="sm btn-act" data-id="${x.id}" data-st="ACCE">ACCE</button>
+      <button class="sm btn-act" data-id="${x.id}" data-st="REJ">Từ chối</button>
+      <button class="sm btn-act" data-id="${x.id}" data-st="REVERT">Hoàn trả</button>
     </td>
   </tr>`).join("") || '<tr><td colspan="13" class="muted">Không có BCBH HTMV phù hợp.</td></tr>';
 
@@ -127,9 +129,11 @@ async function search() {
 F("rows").addEventListener("click", async e => {
   const btn = e.target.closest(".btn-act"); if (!btn) return;
   await getToken();
+  const st = btn.dataset.st;
+  const note = (st === "REVERT" || st === "REJ") ? (prompt("Nhập lý do hoàn trả / từ chối:") || "") : "Cập nhật từ màn HTC-HTMV Search";
   const r = await fetch("/api/war/report-htc-htmv/" + encodeURIComponent(btn.dataset.id) + "/status", {
     method: "POST", headers: H(true),
-    body: JSON.stringify({ status: btn.dataset.st, note: "Cập nhật từ màn HTC-HTMV Search" })
+    body: JSON.stringify({ status: st, note })
   });
   const d = await r.json();
   if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }

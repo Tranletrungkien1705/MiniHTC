@@ -29,7 +29,8 @@
     <div><label>Biển số</label><input id="qPlate" value="29B-55301" placeholder="29B-55301"></div>
     <div><label>Số khung (VIN)</label><input id="qVin" placeholder="RLU..."></div>
     <div><label>Số RO</label><input id="qRo" placeholder="RO-..."></div>
-    <div><label>Mã đại lý</label><input id="qDealer" placeholder="VN001"></div>
+    <div><label>Mã đại lý RO</label><input id="qDealer" placeholder="VN001"></div>
+    <div><label>Đại lý đang xem</label><input id="qViewer" value="VN001" placeholder="VN001"></div>
   </div>
   <div class="bar">
     <button class="primary" id="btnSearch">Tra cứu lịch sử</button>
@@ -48,9 +49,10 @@
 <div class="card" id="detailCard" style="display:none">
   <b>Chi tiết RO: <span id="dRoNo"></span> · Xe: <span id="dCar"></span> · Tổng: <span id="dTot">0</span></b>
   <p class="muted" id="dMeta"></p>
+  <p class="muted" id="dCarExtra"></p>
   <div class="wrap">
     <table>
-      <thead><tr><th>Loại</th><th>Mã</th><th>Tên hạng mục</th><th>KTV / ĐVT</th><th>Loại chi phí</th><th class="num">SL / Hệ số</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
+      <thead><tr><th>Loại</th><th>Mã</th><th>Tên hạng mục</th><th>Nguyên nhân / Kết quả</th><th>KTV / ĐVT</th><th>Loại chi phí</th><th class="num">SL / Hệ số</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
       <tbody id="dtlRows"></tbody>
     </table>
   </div>
@@ -101,7 +103,9 @@ async function search() {
 
 async function viewDetail(id) {
   await getToken();
-  const r = await fetch("/api/war/dealer-history-share/" + encodeURIComponent(id), { headers: H(false) });
+  const vd = F("qViewer").value.trim();
+  const qs = vd ? "?viewerDealer=" + encodeURIComponent(vd) : "";
+  const r = await fetch("/api/war/dealer-history-share/" + encodeURIComponent(id) + qs, { headers: H(false) });
   const d = await r.json();
   if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
   F("detailCard").style.display = "";
@@ -109,15 +113,16 @@ async function viewDetail(id) {
   F("dCar").textContent = (d.car.plateNo || "") + " / " + (d.car.frameNo || "");
   F("dTot").textContent = fmt(d.grandTotal);
   F("dMeta").textContent = `Khách hàng: ${d.customer.cusName || ""} (${d.customer.mobile || ""}) · CVDV: ${d.ro.advisoryCode || ""} · ĐK BH: ${d.car.warrantyRegistrationDate || "-"} → ${d.car.warrantyExpiresDate || "-"}`;
+  F("dCarExtra").textContent = `Số máy: ${d.car.engineNo || "-"} · Hãng: ${d.car.tradeMark || "-"} · Model: ${d.car.modelCode || "-"} · Màu: ${d.car.colorCode || "-"}`;
   const merged = [
-    ...(d.services || []).map(s => ({ kind: "Công việc", code: s.serCode, name: s.serName, extra: s.engineer, exp: s.expenseTypeText, qty: s.factor, price: s.price, amt: s.amount })),
-    ...(d.parts || []).map(p => ({ kind: "Phụ tùng", code: p.partCode, name: p.partName, extra: p.unit, exp: p.expenseTypeText, qty: p.needQty, price: p.unitPrice, amt: p.amount }))
+    ...(d.services || []).map(s => ({ kind: "Công việc", code: s.serCode, name: s.serName, cr: [s.cause, s.result].filter(Boolean).join(" / "), extra: s.engineer, exp: s.expenseTypeText, qty: s.factor, price: s.price, amt: s.amount })),
+    ...(d.parts || []).map(p => ({ kind: "Phụ tùng", code: p.partCode, name: p.partName, cr: "", extra: p.unit, exp: p.expenseTypeText, qty: p.needQty, price: p.unitPrice, amt: p.amount }))
   ];
   F("dtlRows").innerHTML = merged.map(m => `<tr>
-    <td>${esc(m.kind)}</td><td>${esc(m.code)}</td><td>${esc(m.name)}</td>
+    <td>${esc(m.kind)}</td><td>${esc(m.code)}</td><td>${esc(m.name)}</td><td>${esc(m.cr)}</td>
     <td>${esc(m.extra)}</td><td>${esc(m.exp)}</td><td class="num">${esc(m.qty)}</td>
     <td class="num">${fmt(m.price)}</td><td class="num">${fmt(m.amt)}</td>
-  </tr>`).join("") || '<tr><td colspan="8" class="muted">RO chưa có hạng mục.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="9" class="muted">RO chưa có hạng mục.</td></tr>';
 }
 
 F("rows").addEventListener("click", e => {

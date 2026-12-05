@@ -129,6 +129,7 @@ public static class WarrantyModuleEndpoints
         EnsureWarrantyIndexes(app);
         app.MapWarrantyWave2Endpoints();
         app.MapWarrantyWave3Endpoints();
+        app.MapWarrantyWave4Endpoints();
 
         var war = app.MapGroup("/api/war").RequireAuthorization();
 
@@ -498,6 +499,7 @@ public static class WarrantyModuleEndpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
             return Results.Ok(new
