@@ -212,7 +212,7 @@ F("gridBody").addEventListener("click", async ev => {
     F("lblTstNo").textContent = no;
     F("tNo").value = row.tstOrderComplainNo || "";
     F("tStatus").value = row.tstOrderComplainStatus || "15";
-    F("tEmp").value = "";
+    F("tEmp").value = row.tstEmployeeCode || "";
     F("tRes").value = row.resolution || "";
     F("tMsg").className = "msg";
     F("dlgTst").showModal();

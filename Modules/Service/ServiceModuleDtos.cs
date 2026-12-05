@@ -370,7 +370,8 @@ public sealed record ModCampaignMarketingSaveDto(
     string? ConditionFullVIN,
     string? Remark,
     List<string>? FullVins,
-    List<ModCampaignMarketingPartItemDto>? Parts
+    List<ModCampaignMarketingPartItemDto>? Parts,
+    bool? IsUpdate = null
 );
 
 public sealed record ModCampaignMarketingPartItemDto(
@@ -469,4 +470,32 @@ public sealed record ModRptKpiSaveDto(
     decimal? AmountServiceBP,
     decimal? HourGJ,
     decimal? HourBP
+);
+
+// =========================================================================
+// WAVE 6 DTOs: 12 màn Service (ParamInventory, GroupRepairSearch,
+//              ListDealerUpdate + 9 màn tra cứu/báo cáo/biểu đồ)
+// =========================================================================
+
+/// <summary>DTO lưu tham số phương pháp tính giá vốn kho phụ tùng (FrmParamInventory → Mst_Param).</summary>
+public sealed record ModParamInventorySaveDto(
+    string? DealerCode,
+    string MethodCostCapital,
+    string? DateMCC
+);
+
+/// <summary>DTO tạo/cập nhật tổ kỹ thuật (FrmGroupRepairSearch / FrmGroupRepairCreate → Ser_GroupRepair).</summary>
+public sealed record ModGroupRepairSaveDto(
+    long? Id,
+    string? GroupRNo,
+    string? GroupRName,
+    string? DealerCode,
+    string? Note,
+    string? IsActive
+);
+
+/// <summary>DTO cập nhật danh sách đại lý áp dụng chiến dịch Marketing (FrmListDealerUpdate → Ser_CampaignMarketingDealer).</summary>
+public sealed record ModCampaignListDealerUpdateDto(
+    string? CamMarketingNo,
+    List<string>? DealerCodes
 );

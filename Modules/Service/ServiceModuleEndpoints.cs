@@ -1602,6 +1602,15 @@ public static class ServiceModuleEndpoints
         //         ROSearchInfo, StockOutOrder_SerROSearch, Support_Ser_App, PartSearchInfo_HTC,
         //         Rpt_InventoryBalance_StationInvQtyMin, Report_KPI, Report_KPI_RealHTC)
         app.MapServiceWave5Endpoints();
+
+        // Wave 6: 12 màn Service (DealerHistoryShareDisplay, OnlyCarSearchPublic, SharePartHTC,
+        //         PartInvSearch, ParamInventory, GroupRepairSearch, ReportInOutStockHTC,
+        //         Rpt_InventoryBalance_GroupByPartHTC, ChartWarrantyArea/Model/Month, ListDealerUpdate)
+        app.MapServiceWave6Endpoints();
+
+        // Wave 6 FINAL: 6 màn Service cuối cùng (InvReportListReport, ReportCountCus_OnlyHTC,
+        //               ReportCountCus_ToHTC, ReportROStatistic_Part, ReportWarranty_XeLuuKho, RptCarWarrantyInformation)
+        app.MapServiceWave6FinalEndpoints();
     }
 
     // =========================================================================

@@ -137,6 +137,14 @@ public static class ServiceModuleWave4Endpoints
             string? orderComplainNo, string? createDTimeFrom, string? createDTimeTo,
             string? dmsStatus, string? tstStatus, string? partCode, string? dealerCode) =>
         {
+            if (TryParseDate(createDTimeFrom, out var dtFrom) && TryParseDate(createDTimeTo, out var dtTo) && dtFrom.Date > dtTo.Date)
+            {
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.Ser_OrderComplain_Get",
+                    message = "Từ ngày không được lớn hơn đến ngày!"
+                });
+            }
             var rows = await BuildOrderComplainMngQuery(db, t.OrgId, orderComplainNo, createDTimeFrom, createDTimeTo, dmsStatus, tstStatus, partCode, dealerCode);
             var sb = new StringBuilder();
             // Đúng 13 cột InitTableExport() trong FrmSer_OrderComplainMng.cs:248-270
@@ -182,6 +190,14 @@ public static class ServiceModuleWave4Endpoints
                     message = $"Phiếu '{key}' đang ở trạng thái '{oc.DMSStatus}', chỉ gửi NCC khi đang ở Mới tạo (P)!"
                 });
             }
+            if (!string.IsNullOrWhiteSpace(oc.TSTStatus) && !string.Equals(oc.TSTStatus, "1", StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.Ser_OrderComplain_CheckDB_TSTOrderComplainStatusNotMatch",
+                    message = $"Phiếu '{key}' có trạng thái NCC '{oc.TSTStatus}', chỉ gửi NCC khi đang ở Chờ gửi / Khởi tạo (1)!"
+                });
+            }
 
             await using var tx = await db.Database.BeginTransactionAsync();
             try
@@ -206,6 +222,7 @@ public static class ServiceModuleWave4Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -265,6 +282,7 @@ public static class ServiceModuleWave4Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -275,7 +293,7 @@ public static class ServiceModuleWave4Endpoints
         g.MapGet("/campaign-marketing", async (
             AppDbContext db, ITenantContext t,
             string? dealerCode, string? camMarketingNo, string? camMarketingName,
-            string? effDateFrom, string? effDateTo, string? status, bool? isDealerView) =>
+            string? effDateFrom, string? effDateTo, string? status, bool? isDealerView, bool? queryFullHistory) =>
         {
             if (TryParseDate(effDateFrom, out var dFrom) && TryParseDate(effDateTo, out var dTo) && dFrom.Date > dTo.Date)
             {
@@ -286,16 +304,24 @@ public static class ServiceModuleWave4Endpoints
                 });
             }
 
-            var items = await BuildCampaignListAsync(db, t.OrgId, dealerCode, camMarketingNo, camMarketingName, effDateFrom, effDateTo, status, isDealerView == true);
-            return Results.Ok(new { total = items.Count, items });
+            var items = await BuildCampaignListAsync(db, t.OrgId, dealerCode, camMarketingNo, camMarketingName, effDateFrom, effDateTo, status, isDealerView == true, queryFullHistory);
+            return Results.Ok(new { total = items.Count, queryFullHistory = queryFullHistory == true, items });
         });
 
         g.MapGet("/campaign-marketing/export", async (
             AppDbContext db, ITenantContext t,
             string? dealerCode, string? camMarketingNo, string? camMarketingName,
-            string? effDateFrom, string? effDateTo, string? status, bool? isDealerView) =>
+            string? effDateFrom, string? effDateTo, string? status, bool? isDealerView, bool? queryFullHistory) =>
         {
-            var rows = await BuildCampaignListAsync(db, t.OrgId, dealerCode, camMarketingNo, camMarketingName, effDateFrom, effDateTo, status, isDealerView == true);
+            if (TryParseDate(effDateFrom, out var dFrom) && TryParseDate(effDateTo, out var dTo) && dFrom.Date > dTo.Date)
+            {
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.Ser_CampaignMarketing_Get",
+                    message = "Từ ngày hiệu lực không được lớn hơn đến ngày!"
+                });
+            }
+            var rows = await BuildCampaignListAsync(db, t.OrgId, dealerCode, camMarketingNo, camMarketingName, effDateFrom, effDateTo, status, isDealerView == true, queryFullHistory);
             var sb = new StringBuilder();
             sb.AppendLine("Ma chien dich,Ten chien dich,Ngay tao,Noi dung chien dich,Ngay bat dau,Ngay ket thuc,Trang thai,So FullVIN,So phu tung");
             foreach (var r in rows)
@@ -442,6 +468,22 @@ public static class ServiceModuleWave4Endpoints
             }
 
             var existing = await db.CampaignMarketings.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.CamMarketingNo == no);
+            if (dto.IsUpdate == true && existing is null)
+            {
+                return Results.NotFound(new
+                {
+                    errorCode = "ErrCarSv.Ser_CampaignMarketing_Check_CamMarketingNoNotFound",
+                    message = $"Không tìm thấy chiến dịch '{no}' để cập nhật!"
+                });
+            }
+            if (dto.IsUpdate != true && existing is not null)
+            {
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.Ser_CampaignMarketing_Check_CamMarketingIDExist",
+                    message = $"Mã chiến dịch '{no}' đã tồn tại!"
+                });
+            }
             var isUpdate = existing is not null;
 
             if (isUpdate && !string.Equals(existing!.CamMarketingStatus, "P", StringComparison.OrdinalIgnoreCase))
@@ -464,11 +506,11 @@ public static class ServiceModuleWave4Endpoints
             }
 
             var desc = dto.CamMarketingDesc is null ? existing?.CamMarketingDesc : dto.CamMarketingDesc.Trim();
-            if (!isUpdate && string.IsNullOrWhiteSpace(desc))
+            if (string.IsNullOrWhiteSpace(desc))
             {
                 return Results.BadRequest(new
                 {
-                    errorCode = "ErrCarSv.Ser_CampaignMarketing_Create",
+                    errorCode = isUpdate ? "ErrCarSv.Ser_CampaignMarketing_Update" : "ErrCarSv.Ser_CampaignMarketing_Create",
                     message = "Nội dung chiến dịch không được để trống!"
                 });
             }
@@ -525,10 +567,64 @@ public static class ServiceModuleWave4Endpoints
                 }
             }
 
+            // Kiểm tra trùng lặp trên ConditionVIN / ConditionPlateNo / ConditionDealer và tồn tại DealerCode
+            List<string>? parsedCondVins = null;
+            if (dto.ConditionVIN is not null)
+            {
+                if (!TrySplitCsvNoDup(dto.ConditionVIN, out parsedCondVins, out var dupVin))
+                {
+                    return Results.BadRequest(new
+                    {
+                        errorCode = isUpdate ? "ErrCarSv.Ser_CampaignMarketing_Update_Input_CampaignMarketingVINTbl_DuplicateKeyDetail" : "ErrCarSv.Ser_CampaignMarketing_Create_Input_CampaignMarketingVINTbl_DuplicateKeyDetail",
+                        message = $"Đầu VIN '{dupVin}' bị lặp trong điều kiện VIN!"
+                    });
+                }
+            }
+            List<string>? parsedCondPlates = null;
+            if (dto.ConditionPlateNo is not null)
+            {
+                if (!TrySplitCsvNoDup(dto.ConditionPlateNo, out parsedCondPlates, out var dupPlate))
+                {
+                    return Results.BadRequest(new
+                    {
+                        errorCode = isUpdate ? "ErrCarSv.Ser_CampaignMarketing_Update_Input_CampaignMarketingPlateNoTbl_DuplicateKeyDetail" : "ErrCarSv.Ser_CampaignMarketing_Create_Input_CampaignMarketingPlateNoTbl_DuplicateKeyDetail",
+                        message = $"Đầu biển số '{dupPlate}' bị lặp trong điều kiện biển số!"
+                    });
+                }
+            }
+            List<string>? parsedCondDealers = null;
+            if (dto.ConditionDealer is not null)
+            {
+                if (!TrySplitCsvNoDup(dto.ConditionDealer, out parsedCondDealers, out var dupDl))
+                {
+                    return Results.BadRequest(new
+                    {
+                        errorCode = isUpdate ? "ErrCarSv.Ser_CampaignMarketing_Update_Input_CampaignMarketingDealerTbl_DuplicateKeyDetail" : "ErrCarSv.Ser_CampaignMarketing_Create_Input_CampaignMarketingDealerTbl_DuplicateKeyDetail",
+                        message = $"Mã đại lý '{dupDl}' bị lặp trong danh sách đại lý!"
+                    });
+                }
+                if (parsedCondDealers.Count > 0)
+                {
+                    var knownDealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => d.DealerCode).ToListAsync())
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    var badDl = parsedCondDealers.FirstOrDefault(dl => !knownDealers.Contains(dl));
+                    if (badDl is not null)
+                    {
+                        return Results.BadRequest(new
+                        {
+                            errorCode = "ErrCarSv.CommonAppData_MstDealerNotFound",
+                            message = $"Không tìm thấy mã đại lý '{badDl}' trong danh mục!"
+                        });
+                    }
+                }
+            }
+
             // Kiểm tra danh sách Parts nếu được truyền lên
             List<(string PartCode, decimal PercentDiscount)>? cleanedParts = null;
             if (dto.Parts is not null)
             {
+                var knownParts = (await db.ServiceParts.Where(sp => sp.OrgId == t.OrgId).Select(sp => sp.PartCode).ToListAsync())
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
                 cleanedParts = new List<(string, decimal)>();
                 var seenPart = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var p in dto.Parts)
@@ -541,6 +637,14 @@ public static class ServiceModuleWave4Endpoints
                         {
                             errorCode = isUpdate ? "ErrCarSv.Ser_CampaignMarketing_Update_Input_CampaignMarketingPartTbl_DuplicateKeyDetail" : "ErrCarSv.Ser_CampaignMarketing_Create_Input_CampaignMarketingPartTbl_DuplicateKeyDetail",
                             message = $"Mã phụ tùng '{pc}' bị lặp trên lưới!"
+                        });
+                    }
+                    if (knownParts.Count > 0 && !knownParts.Contains(pc))
+                    {
+                        return Results.BadRequest(new
+                        {
+                            errorCode = "ErrCarSv.Ser_MST_Part_CheckDB_MST_PartNotFound",
+                            message = $"Không tìm thấy mã phụ tùng '{pc}' trong danh mục!"
                         });
                     }
                     if (p.PercentDiscount < 0m || p.PercentDiscount > 100m)
@@ -586,7 +690,10 @@ public static class ServiceModuleWave4Endpoints
                 if (dto.ConditionVIN is not null) entity.ConditionVIN = dto.ConditionVIN.Trim();
                 if (dto.ConditionPlateNo is not null) entity.ConditionPlateNo = dto.ConditionPlateNo.Trim();
                 if (dto.ConditionDealer is not null) entity.ConditionDealer = dto.ConditionDealer.Trim();
-                if (dto.ConditionFullVIN is not null) entity.ConditionFullVIN = dto.ConditionFullVIN.Trim();
+                if (cleanedFullVins is not null)
+                    entity.ConditionFullVIN = cleanedFullVins.Count > 0 ? "X" : (string.IsNullOrWhiteSpace(dto.ConditionFullVIN) ? null : dto.ConditionFullVIN.Trim());
+                else if (dto.ConditionFullVIN is not null)
+                    entity.ConditionFullVIN = dto.ConditionFullVIN.Trim();
                 if (dto.Remark is not null) entity.Remark = dto.Remark.Trim();
                 entity.LogLUDateTime = now;
                 entity.LogLUBy = who;
@@ -594,11 +701,11 @@ public static class ServiceModuleWave4Endpoints
                 await db.SaveChangesAsync();
 
                 // Đồng bộ 3 bảng CSV điều kiện (VIN / PlateNo / Dealer) khi field tương ứng được truyền
-                if (dto.ConditionVIN is not null)
+                if (parsedCondVins is not null)
                 {
                     var oldVins = await db.CampaignMarketingVins.Where(x => x.OrgId == t.OrgId && x.CamNo == entity.CamMarketingNo).ToListAsync();
                     db.CampaignMarketingVins.RemoveRange(oldVins);
-                    foreach (var v in SplitCsvUnique(entity.ConditionVIN))
+                    foreach (var v in parsedCondVins)
                     {
                         db.CampaignMarketingVins.Add(new CampaignMarketingVin
                         {
@@ -612,11 +719,11 @@ public static class ServiceModuleWave4Endpoints
                     }
                 }
 
-                if (dto.ConditionPlateNo is not null)
+                if (parsedCondPlates is not null)
                 {
                     var oldPlates = await db.CampaignMarketingPlateNos.Where(x => x.OrgId == t.OrgId && x.CamNo == entity.CamMarketingNo).ToListAsync();
                     db.CampaignMarketingPlateNos.RemoveRange(oldPlates);
-                    foreach (var pl in SplitCsvUnique(entity.ConditionPlateNo))
+                    foreach (var pl in parsedCondPlates)
                     {
                         db.CampaignMarketingPlateNos.Add(new CampaignMarketingPlateNo
                         {
@@ -628,11 +735,11 @@ public static class ServiceModuleWave4Endpoints
                     }
                 }
 
-                if (dto.ConditionDealer is not null)
+                if (parsedCondDealers is not null)
                 {
                     var oldDealers = await db.CampaignMarketingDealers.Where(x => x.OrgId == t.OrgId && x.CamNo == entity.CamMarketingNo).ToListAsync();
                     db.CampaignMarketingDealers.RemoveRange(oldDealers);
-                    foreach (var dl in SplitCsvUnique(entity.ConditionDealer))
+                    foreach (var dl in parsedCondDealers)
                     {
                         db.CampaignMarketingDealers.Add(new CampaignMarketingDealer
                         {
@@ -686,6 +793,7 @@ public static class ServiceModuleWave4Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -754,6 +862,7 @@ public static class ServiceModuleWave4Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -803,6 +912,7 @@ public static class ServiceModuleWave4Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -845,6 +955,14 @@ public static class ServiceModuleWave4Endpoints
             string? dealerCode, string? fromDate, string? toDate,
             string? partCode, string? stockInNo, string? supplierCode) =>
         {
+            if (TryParseDate(fromDate, out var dFrom) && TryParseDate(toDate, out var dTo) && dFrom.Date > dTo.Date)
+            {
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.SerInventoryAccStockIn",
+                    message = "Từ ngày không được lớn hơn đến ngày!"
+                });
+            }
             var rows = await BuildInventoryAccStockInAsync(db, t.OrgId, dealerCode, fromDate, toDate, partCode, stockInNo, supplierCode);
             var sb = new StringBuilder();
             sb.AppendLine("Ngay nhap,So phieu nhap,Ma hang,Ten hang,DVT,So luong,Don gia,Tien truoc thue,VAT %,Tien thue VAT,Thanh tien sau VAT,Vi tri,Ma NCC,Ten NCC,Dai ly");
@@ -905,6 +1023,14 @@ public static class ServiceModuleWave4Endpoints
             string? dealerCode, string? fromDate, string? toDate,
             string? partCode, string? stockOutNo, string? roNo) =>
         {
+            if (TryParseDate(fromDate, out var dFrom) && TryParseDate(toDate, out var dTo) && dFrom.Date > dTo.Date)
+            {
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.SerInventoryAccStockOut01",
+                    message = "Từ ngày không được lớn hơn đến ngày!"
+                });
+            }
             var rows = await BuildInventoryAccStockOutAsync(db, t.OrgId, dealerCode, fromDate, toDate, partCode, stockOutNo, roNo);
             var sb = new StringBuilder();
             sb.AppendLine("Ngay xuat,So phieu xuat,So yeu cau xuat,So lenh SC,Ma hang,Ten hang,Ten tieng Anh,DVT,So luong,Don gia,VAT %,Thanh tien,Dai ly");
@@ -944,7 +1070,7 @@ public static class ServiceModuleWave4Endpoints
                 .ToListAsync();
 
             var items = rows
-                .Where(x => (cFilter.Length == 0 || x.FilePathVideoCode.Contains(cFilter, StringComparison.OrdinalIgnoreCase))
+                .Where(x => (cFilter.Length == 0 || string.Equals(x.FilePathVideoCode, cFilter, StringComparison.OrdinalIgnoreCase))
                     && (nFilter.Length == 0 || (x.FilePathVideoName ?? "").Contains(nFilter, StringComparison.OrdinalIgnoreCase))
                     && (fFilter.Length == 0 || string.Equals(x.FlagActive, fFilter, StringComparison.OrdinalIgnoreCase)))
                 .Select(x => new
@@ -1303,7 +1429,23 @@ public static class ServiceModuleWave4Endpoints
             AppDbContext db, ITenantContext t,
             string? reportKey, string? fromDate, string? toDate, string? dealerCode, string? status) =>
         {
-            var key = (reportKey ?? "RO_SUMARY_DATE").Trim().ToUpperInvariant();
+            var key = (reportKey ?? "").Trim().ToUpperInvariant();
+            if (key is not ("RO_SUMARY_DATE" or "SERVICE_SUMARY" or "SER_RO_SUMARY_NOTRESPONDING" or "SER_RO_SUMARY_REVENUE" or "SER_RO_REPORTRESULT_REVENUE"))
+            {
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.Ser_RO_Sumary",
+                    message = $"Loại báo cáo '{key}' không hợp lệ!"
+                });
+            }
+            if (TryParseDate(fromDate, out var dFrom) && TryParseDate(toDate, out var dTo) && dFrom.Date > dTo.Date)
+            {
+                return Results.BadRequest(new
+                {
+                    errorCode = GetReportErrorCode(key),
+                    message = "Từ ngày không được lớn hơn đến ngày!"
+                });
+            }
             var payload = await BuildServiceReportAsync(db, t.OrgId, key, fromDate, toDate, dealerCode, status);
             var sb = new StringBuilder();
             sb.AppendLine(string.Join(",", payload.Columns.Select(c => CsvEsc(c.Label))));
@@ -1345,6 +1487,7 @@ public static class ServiceModuleWave4Endpoints
         string DMSOrderComplainStatusName,
         string TSTOrderComplainStatus,
         string TSTOrderComplainStatusName,
+        string TSTEmployeeCode,
         string Resolution,
         DateTime? DeliveryDateTime,
         string DeliveryBy,
@@ -1406,6 +1549,7 @@ public static class ServiceModuleWave4Endpoints
                     ServiceModuleConst.GetDMSOrderComplainStatusName(x.DMSStatus),
                     x.TSTStatus,
                     ServiceModuleConst.GetTSTOrderComplainStatusName(x.TSTStatus),
+                    x.TSTEmployeeCode ?? "",
                     x.Resolution ?? "",
                     x.DeliveryDateTime,
                     x.DeliveryBy ?? "",
@@ -1443,7 +1587,7 @@ public static class ServiceModuleWave4Endpoints
     private static async Task<List<CampaignListRow>> BuildCampaignListAsync(
         AppDbContext db, Guid orgId,
         string? dealerCode, string? camMarketingNo, string? camMarketingName,
-        string? effDateFrom, string? effDateTo, string? status, bool isDealerView)
+        string? effDateFrom, string? effDateTo, string? status, bool isDealerView, bool? queryFullHistory = null)
     {
         var campaigns = await db.CampaignMarketings
             .Where(x => x.OrgId == orgId)
@@ -1468,11 +1612,13 @@ public static class ServiceModuleWave4Endpoints
         var stF = isDealerView ? "A" : (status ?? "").Trim();
         var hasFrom = TryParseDate(effDateFrom, out var dtFrom);
         var hasTo = TryParseDate(effDateTo, out var dtTo);
+        var whCutoff = DateTime.Today.AddYears(-1);
 
         return campaigns
             .Where(c =>
             {
                 if (stF.Length > 0 && !string.Equals(c.CamMarketingStatus, stF, StringComparison.OrdinalIgnoreCase)) return false;
+                if (isDealerView && queryFullHistory == false && c.EffDateEnd.Date < whCutoff) return false;
                 if (noF.Length > 0 && !c.CamMarketingNo.Contains(noF, StringComparison.OrdinalIgnoreCase)) return false;
                 if (nameF.Length > 0 && !c.CamMarketingName.Contains(nameF, StringComparison.OrdinalIgnoreCase)) return false;
                 if (hasFrom && c.EffDateEnd.Date < dtFrom.Date) return false;
@@ -1573,6 +1719,22 @@ public static class ServiceModuleWave4Endpoints
         if (csvList.Count == 0 && dealerRows.Count == 0) return true; // không giới hạn đại lý
         if (csvList.Any(x => string.Equals(x, dealerCode, StringComparison.OrdinalIgnoreCase))) return true;
         return dealerRows.Any(x => string.Equals(x.DealerCode, dealerCode, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool TrySplitCsvNoDup(string? csv, out List<string> items, out string dupValue)
+    {
+        items = new List<string>();
+        dupValue = "";
+        if (string.IsNullOrWhiteSpace(csv)) return true;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var val = raw.ToUpperInvariant();
+            if (val.Length == 0) continue;
+            if (!seen.Add(val)) { dupValue = val; return false; }
+            items.Add(val);
+        }
+        return true;
     }
 
     private static List<string> SplitCsvUnique(string? csv)
@@ -1807,11 +1969,24 @@ public static class ServiceModuleWave4Endpoints
 
         var filteredRos = ros.Where(r =>
         {
-            var checkIn = (r.CheckInDate ?? r.CreatedAt).Date;
             if (dlF.Length > 0 && !string.Equals(r.DealerCode, dlF, StringComparison.OrdinalIgnoreCase)) return false;
-            if (hasFrom && checkIn < dtFrom.Date) return false;
-            if (hasTo && checkIn > dtTo.Date) return false;
             if (stF.Length > 0 && !string.Equals(r.Status, stF, StringComparison.OrdinalIgnoreCase)) return false;
+            if (reportKey == "SER_RO_REPORTRESULT_REVENUE")
+            {
+                if (hasFrom || hasTo)
+                {
+                    if (!r.PaidCreatedDate.HasValue) return false;
+                    var paidDt = r.PaidCreatedDate.Value.Date;
+                    if (hasFrom && paidDt < dtFrom.Date) return false;
+                    if (hasTo && paidDt > dtTo.Date) return false;
+                }
+            }
+            else
+            {
+                var checkIn = (r.CheckInDate ?? r.CreatedAt).Date;
+                if (hasFrom && checkIn < dtFrom.Date) return false;
+                if (hasTo && checkIn > dtTo.Date) return false;
+            }
             return true;
         }).ToList();
 
@@ -1920,7 +2095,7 @@ public static class ServiceModuleWave4Endpoints
                     ["plateNo"] = r.LicensePlate,
                     ["checkInDate"] = (r.CheckInDate ?? r.CreatedAt).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
                     ["creator"] = r.Creator ?? r.CreatedBy ?? "",
-                    ["cusRequest"] = FirstNonEmpty(r.RejectNote, r.CusRequest)
+                    ["cusRequest"] = r.CusRequest ?? ""
                 }).ToList();
             return new ServiceReportPayload(reportKey, "Thống kê lệnh hủy (NORE)", cols, rows,
                 new Dictionary<string, object?> { ["count"] = rows.Count });
@@ -1978,6 +2153,67 @@ public static class ServiceModuleWave4Endpoints
         var costMap = allParts.GroupBy(p => p.PartCode, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().Cost, StringComparer.OrdinalIgnoreCase);
 
+        // Tính giá vốn PT FIFO từ Ser_Inv_StockInDetail qua PartInstance + Ser_Inv_StockOutOrder (BizCarSv.Service.Report.cs:1389-1430)
+        var paidRoNos = filteredRos
+            .Where(r => string.Equals(r.Status, "FNS", StringComparison.OrdinalIgnoreCase) || string.Equals(r.Status, "PAID", StringComparison.OrdinalIgnoreCase))
+            .Select(r => r.RONo)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var roFifoCostMap = new Dictionary<(string RoNo, string PartCode), (decimal TotalCost, decimal TotalQty)>();
+        if (paidRoNos.Count > 0)
+        {
+            var soOrders = await db.SerStockOutOrders
+                .Where(o => o.OrgId == orgId && o.RONo != null && paidRoNos.Contains(o.RONo))
+                .ToListAsync();
+            if (soOrders.Count > 0)
+            {
+                var orderIds = soOrders.Select(o => o.Id).ToHashSet();
+                var orderLinks = await db.SerStockOutOrderStockOuts
+                    .Where(l => l.OrgId == orgId && orderIds.Contains(l.StockOutOrderId))
+                    .ToListAsync();
+                var soIds = orderLinks.Select(l => l.StockOutId).ToHashSet();
+                if (soIds.Count > 0)
+                {
+                    var finishedSoIds = (await db.PartStockOuts
+                            .Where(so => so.OrgId == orgId && soIds.Contains(so.Id) && so.Status == "3")
+                            .Select(so => so.Id)
+                            .ToListAsync())
+                        .ToHashSet();
+                    var soToRoMap = orderLinks
+                        .Where(l => finishedSoIds.Contains(l.StockOutId))
+                        .Join(soOrders, l => l.StockOutOrderId, o => o.Id, (l, o) => new { l.StockOutId, RoNo = o.RONo ?? "" })
+                        .GroupBy(x => x.StockOutId)
+                        .ToDictionary(g => g.Key, g => g.First().RoNo);
+                    if (soToRoMap.Count > 0)
+                    {
+                        var finishedKeys = soToRoMap.Keys.ToList();
+                        var insts = await db.PartInstances
+                            .Where(pi => pi.OrgId == orgId && pi.StockOutId.HasValue && finishedKeys.Contains(pi.StockOutId.Value) && pi.StockInId.HasValue)
+                            .ToListAsync();
+                        var siIds = insts.Select(pi => pi.StockInId!.Value).Distinct().ToList();
+                        var siLines = siIds.Count == 0
+                            ? new List<PartStockInLine>()
+                            : await db.PartStockInLines.Where(l => l.OrgId == orgId && siIds.Contains(l.StockInId)).ToListAsync();
+                        var siPriceMap = siLines
+                            .GroupBy(l => (l.StockInId, l.PartCode.ToUpperInvariant()))
+                            .ToDictionary(g => g.Key, g => g.First().Price);
+
+                        foreach (var pi in insts)
+                        {
+                            if (!pi.StockOutId.HasValue || !soToRoMap.TryGetValue(pi.StockOutId.Value, out var roNo)) continue;
+                            var pcKey = (pi.PartCode ?? "").Trim().ToUpperInvariant();
+                            if (pcKey.Length == 0) continue;
+                            var unitCost = pi.SIPrice ?? (pi.StockInId.HasValue && siPriceMap.TryGetValue((pi.StockInId.Value, pcKey), out var sp) ? sp : (costMap.TryGetValue(pcKey, out var mc) ? mc : 0m));
+                            var key = (roNo.ToUpperInvariant(), pcKey);
+                            var cur = roFifoCostMap.TryGetValue(key, out var prev) ? prev : (TotalCost: 0m, TotalQty: 0m);
+                            roFifoCostMap[key] = (cur.TotalCost + unitCost * pi.Quantity, cur.TotalQty + pi.Quantity);
+                        }
+                    }
+                }
+            }
+        }
+
         var resRows = filteredRos
             .Where(r => string.Equals(r.Status, "FNS", StringComparison.OrdinalIgnoreCase) || string.Equals(r.Status, "PAID", StringComparison.OrdinalIgnoreCase))
             .Select(r =>
@@ -1986,7 +2222,14 @@ public static class ServiceModuleWave4Endpoints
                     .Sum(s => s.Amount > 0 ? s.Amount : s.Price * s.Factor * (1m + s.Vat / 100m)), 2, MidpointRounding.AwayFromZero);
                 var rParts = partItems.Where(p => p.RoId == r.Id).ToList();
                 var partOut = Math.Round(rParts.Sum(p => p.Amount > 0 ? p.Amount : p.UnitPrice * p.NeedQty * p.Factor * (1m + p.Vat / 100m)), 2, MidpointRounding.AwayFromZero);
-                var partIn = Math.Round(rParts.Sum(p => (costMap.TryGetValue(p.PartCode, out var c) ? c : 0m) * p.NeedQty), 2, MidpointRounding.AwayFromZero);
+                var roKey = (r.RONo ?? "").Trim().ToUpperInvariant();
+                var partIn = Math.Round(rParts.Sum(p =>
+                {
+                    var pk = (p.PartCode ?? "").Trim().ToUpperInvariant();
+                    if (roFifoCostMap.TryGetValue((roKey, pk), out var fifo) && fifo.TotalQty > 0m)
+                        return (fifo.TotalCost / fifo.TotalQty) * p.NeedQty;
+                    return (costMap.TryGetValue(p.PartCode, out var c) ? c : 0m) * p.NeedQty;
+                }), 2, MidpointRounding.AwayFromZero);
                 var profit = Math.Round(serPrice + partOut - partIn, 2, MidpointRounding.AwayFromZero);
                 return new Dictionary<string, object?>
                 {

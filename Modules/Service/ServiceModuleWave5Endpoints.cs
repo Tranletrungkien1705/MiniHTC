@@ -345,8 +345,14 @@ public static class ServiceModuleWave5Endpoints
                     if (newValue is null) return; // partial update anti-wipe: không ghi đè khi không gửi
                     var existing = await db.MstParams.FirstOrDefaultAsync(x =>
                         x.OrgId == t.OrgId
+                        && x.ParamType == "Optional"
                         && x.ParamCode.ToUpper() == code.ToUpper()
-                        && (x.DealerCode == dealerCode || x.DealerCode == ""));
+                        && x.DealerCode.ToUpper() == dealerCode.ToUpper())
+                        ?? await db.MstParams.FirstOrDefaultAsync(x =>
+                        x.OrgId == t.OrgId
+                        && x.ParamType == "Optional"
+                        && x.ParamCode.ToUpper() == code.ToUpper()
+                        && x.DealerCode == "");
 
                     if (existing is null)
                     {
@@ -385,6 +391,7 @@ public static class ServiceModuleWave5Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 return Results.BadRequest(new
                 {
                     error = "ErrCarSv.Mst_Param_Update",
@@ -511,12 +518,19 @@ public static class ServiceModuleWave5Endpoints
             string? cusName,
             bool? isHistory) =>
         {
-            TryParseDate(fromDate, out var dtFrom);
-            TryParseDate(toDate, out var dtTo);
+            var hasFrom = TryParseDate(fromDate, out var dtFrom);
+            var hasTo = TryParseDate(toDate, out var dtTo);
+            if (!string.IsNullOrWhiteSpace(fromDate) && !hasFrom)
+                return Results.BadRequest(new { error = "ErrCarSv.Ser_RO_GetStatusList02", message = "Ngày bắt đầu không hợp lệ." });
+            if (!string.IsNullOrWhiteSpace(toDate) && !hasTo)
+                return Results.BadRequest(new { error = "ErrCarSv.Ser_RO_GetStatusList02", message = "Ngày kết thúc không hợp lệ." });
+            if (hasFrom && hasTo && dtFrom.Date > dtTo.Date)
+                return Results.BadRequest(new { error = "ErrCarSv.Ser_RO_GetStatusList02", message = "Từ ngày phải nhỏ hơn hoặc bằng Đến ngày." });
+
             var items = await QueryRoStatus02Async(
                 db, t.OrgId, dealerCode,
-                string.IsNullOrWhiteSpace(fromDate) ? null : dtFrom,
-                string.IsNullOrWhiteSpace(toDate) ? null : dtTo,
+                hasFrom ? dtFrom : null,
+                hasTo ? dtTo : null,
                 null, null, statuses, plateNo, frameNo, cusName, isHistory ?? false);
 
             var sb = new StringBuilder();
@@ -684,7 +698,8 @@ public static class ServiceModuleWave5Endpoints
             string? dealerCode,
             string? creator,
             string? plateNo,
-            string? cusName) =>
+            string? cusName,
+            bool? queryFullHistory) =>
         {
             var hasAppFrom = TryParseDate(appDateFrom, out var dtAppFrom);
             var hasAppTo = TryParseDate(appDateTo, out var dtAppTo);
@@ -705,9 +720,9 @@ public static class ServiceModuleWave5Endpoints
                 db, t.OrgId, appId, appNo,
                 hasAppFrom ? dtAppFrom : null, hasAppTo ? dtAppTo : null,
                 hasCreFrom ? dtCreFrom : null, hasCreTo ? dtCreTo : null,
-                statuses, dealerCode, creator, plateNo, cusName);
+                statuses, dealerCode, creator, plateNo, cusName, queryFullHistory);
 
-            return Results.Ok(new { total = items.Count, items });
+            return Results.Ok(new { total = items.Count, queryFullHistory = queryFullHistory == true, items });
         });
 
         g.MapPost("/support-appointments/bulk-update-status", async (
@@ -797,6 +812,7 @@ public static class ServiceModuleWave5Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 return Results.BadRequest(new
                 {
                     error = "ErrCarSv.Ser_App_UpdateStatus",
@@ -818,23 +834,33 @@ public static class ServiceModuleWave5Endpoints
             string? dealerCode,
             string? creator,
             string? plateNo,
-            string? cusName) =>
+            string? cusName,
+            bool? queryFullHistory) =>
         {
-            TryParseDate(appDateFrom, out var dtAppFrom);
-            TryParseDate(appDateTo, out var dtAppTo);
-            TryParseDate(createdDateFrom, out var dtCreFrom);
-            TryParseDate(createdDateTo, out var dtCreTo);
+            var hasAppFrom = TryParseDate(appDateFrom, out var dtAppFrom);
+            var hasAppTo = TryParseDate(appDateTo, out var dtAppTo);
+            var hasCreFrom = TryParseDate(createdDateFrom, out var dtCreFrom);
+            var hasCreTo = TryParseDate(createdDateTo, out var dtCreTo);
+            if ((hasAppFrom && hasAppTo && dtAppFrom.Date > dtAppTo.Date)
+                || (hasCreFrom && hasCreTo && dtCreFrom.Date > dtCreTo.Date))
+            {
+                return Results.BadRequest(new
+                {
+                    error = "ErrCarSv.idocNet_Support_Ser_App_Get",
+                    message = "Khoảng ngày lọc lịch hẹn không hợp lệ (Từ ngày > Đến ngày)."
+                });
+            }
 
             var items = await QuerySupportAppointmentsAsync(
                 db, t.OrgId, appId, appNo,
-                string.IsNullOrWhiteSpace(appDateFrom) ? null : dtAppFrom,
-                string.IsNullOrWhiteSpace(appDateTo) ? null : dtAppTo,
-                string.IsNullOrWhiteSpace(createdDateFrom) ? null : dtCreFrom,
-                string.IsNullOrWhiteSpace(createdDateTo) ? null : dtCreTo,
-                statuses, dealerCode, creator, plateNo, cusName);
+                hasAppFrom ? dtAppFrom : null,
+                hasAppTo ? dtAppTo : null,
+                hasCreFrom ? dtCreFrom : null,
+                hasCreTo ? dtCreTo : null,
+                statuses, dealerCode, creator, plateNo, cusName, queryFullHistory);
 
             var sb = new StringBuilder();
-            sb.AppendLine("STT,AppID,Số lịch hẹn,Đại lý,Biển số,Số khung VIN,Khách hàng,Điện thoại,Model,Ngày hẹn,Giờ hẹn,Trạng thái,CVDV,Người tạo,Ngày tạo,Ghi chú");
+            sb.AppendLine("STT,AppID,Số lịch hẹn,Đại lý,Biển số,Số khung VIN,Khách hàng,Điện thoại,Model,Ngày hẹn,Giờ hẹn,Trạng thái,CVDV,Người tạo,Ngày tạo,Phiếu tiếp nhận,Nguồn,Liên hệ đầu,Liên hệ cuối,Ghi chú");
             for (var i = 0; i < items.Count; i++)
             {
                 var x = items[i];
@@ -854,6 +880,10 @@ public static class ServiceModuleWave5Endpoints
                     CsvCell(x.CvdvCode),
                     CsvCell(x.Creator),
                     CsvCell(x.CreatedDate),
+                    CsvCell(x.ReceptionFNo),
+                    CsvCell(x.Source),
+                    CsvCell(x.FirstContactDateTime),
+                    CsvCell(x.LastContactDateTime),
                     CsvCell(x.Note)));
             }
             return CsvUtf8("Ser_SupportApp.csv", sb.ToString());
@@ -872,7 +902,8 @@ public static class ServiceModuleWave5Endpoints
             string? deliveryDateTo,
             string? statuses,
             string? plateNo,
-            string? frameNo) =>
+            string? frameNo,
+            bool? isHistory) =>
         {
             var hasInFrom = TryParseDate(checkInDateFrom, out var dtInFrom);
             var hasInTo = TryParseDate(checkInDateTo, out var dtInTo);
@@ -893,7 +924,7 @@ public static class ServiceModuleWave5Endpoints
                 db, t.OrgId, dealerCode,
                 hasInFrom ? dtInFrom : null, hasInTo ? dtInTo : null,
                 hasOutFrom ? dtOutFrom : null, hasOutTo ? dtOutTo : null,
-                statuses, plateNo, frameNo, null, false);
+                statuses, plateNo, frameNo, null, isHistory ?? false);
 
             return Results.Ok(new { total = items.Count, items });
         });
@@ -908,20 +939,30 @@ public static class ServiceModuleWave5Endpoints
             string? deliveryDateTo,
             string? statuses,
             string? plateNo,
-            string? frameNo) =>
+            string? frameNo,
+            bool? isHistory) =>
         {
-            TryParseDate(checkInDateFrom, out var dtInFrom);
-            TryParseDate(checkInDateTo, out var dtInTo);
-            TryParseDate(deliveryDateFrom, out var dtOutFrom);
-            TryParseDate(deliveryDateTo, out var dtOutTo);
+            var hasInFrom = TryParseDate(checkInDateFrom, out var dtInFrom);
+            var hasInTo = TryParseDate(checkInDateTo, out var dtInTo);
+            var hasOutFrom = TryParseDate(deliveryDateFrom, out var dtOutFrom);
+            var hasOutTo = TryParseDate(deliveryDateTo, out var dtOutTo);
+            if ((hasInFrom && hasInTo && dtInFrom.Date > dtInTo.Date)
+                || (hasOutFrom && hasOutTo && dtOutFrom.Date > dtOutTo.Date))
+            {
+                return Results.BadRequest(new
+                {
+                    error = "ErrCarSv.Ser_RO_GetStatusList02_ForHTC_FromiCIC",
+                    message = "Khoảng ngày kiểm tra hoặc ngày giao xe không hợp lệ (Từ ngày > Đến ngày)."
+                });
+            }
 
             var items = await QueryRoStatus02Async(
                 db, t.OrgId, dealerCode,
-                string.IsNullOrWhiteSpace(checkInDateFrom) ? null : dtInFrom,
-                string.IsNullOrWhiteSpace(checkInDateTo) ? null : dtInTo,
-                string.IsNullOrWhiteSpace(deliveryDateFrom) ? null : dtOutFrom,
-                string.IsNullOrWhiteSpace(deliveryDateTo) ? null : dtOutTo,
-                statuses, plateNo, frameNo, null, false);
+                hasInFrom ? dtInFrom : null,
+                hasInTo ? dtInTo : null,
+                hasOutFrom ? dtOutFrom : null,
+                hasOutTo ? dtOutTo : null,
+                statuses, plateNo, frameNo, null, isHistory ?? false);
 
             var sb = new StringBuilder();
             sb.AppendLine("STT,Đại lý,Biển số,Số khung VIN,Số BG/RO,Khách hàng,Màu,Model/Nhãn hiệu,Người tạo,Ngày vào xưởng,Dự kiến giao,Thanh toán xong,Giao xe thực tế,Trạng thái,Yêu cầu KH");
@@ -1080,6 +1121,56 @@ public static class ServiceModuleWave5Endpoints
         g.MapPost("/report-kpi/save", async (ModRptKpiSaveDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
             await SaveRptKpiCoreAsync(dto, db, t, user, requireHtcDealer: false));
 
+        g.MapGet("/report-kpi/export", async (
+            AppDbContext db, ITenantContext t,
+            string? dealerCode, string? rptYear, string? rptMonth, string? status) =>
+        {
+            var q = db.RptKpiLegacies.Where(x => x.OrgId == t.OrgId);
+            if (!string.IsNullOrWhiteSpace(dealerCode))
+            {
+                var dl = dealerCode.Trim().ToUpperInvariant();
+                q = q.Where(x => x.DealerCode != null && x.DealerCode.ToUpper() == dl);
+            }
+            if (!string.IsNullOrWhiteSpace(rptYear)) { var yr = rptYear.Trim(); q = q.Where(x => x.RptYear == yr); }
+            if (!string.IsNullOrWhiteSpace(rptMonth)) { var mo = NormalizeMonth(rptMonth); q = q.Where(x => x.RptMonth == mo); }
+            if (!string.IsNullOrWhiteSpace(status)) { var st = status.Trim(); q = q.Where(x => x.Status == st); }
+
+            var list = await q.OrderByDescending(x => x.RptYear).ThenByDescending(x => x.RptMonth).ThenByDescending(x => x.Id).ToListAsync();
+            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
+            var sb = new StringBuilder();
+            sb.AppendLine("STT,AutoID,Dai ly,Ten dai ly,Nam,Thang,Nguoi lap,Ngay tao,Tong NS,Tong khoang,Luot GJ,Luot BP,DT Cong GJ,DT Cong BP,DT PT RO,DT PT SO,DT Dau nhot,Gio GJ,Gio BP");
+            for (var i = 0; i < list.Count; i++)
+            {
+                var k = list[i];
+                var dl = dealers.FirstOrDefault(d => string.Equals(d.DealerCode, k.DealerCode, StringComparison.OrdinalIgnoreCase));
+                var emp = (k.AdvisoryNumber ?? 0m) + (k.EnginerNumber ?? 0m) + (k.EnginerBP ?? 0m) + (k.StaffOrther ?? 0m);
+                var cav = (k.CavityRONumber ?? 0m) + (k.CavityBPNumber ?? 0m) + (k.CavityParkingNumber ?? 0m);
+                var gj = (k.CountPaymentGJ ?? 0m) + (k.CountWarrantyGJ ?? 0m) + (k.CountLocalGJ ?? 0m);
+                var bp = (k.CountPaymentBP ?? 0m) + (k.CountWarrantyBP ?? 0m) + (k.CountLocalBP ?? 0m) + (k.CountInsurancePaymentBP ?? 0m);
+                sb.AppendLine(string.Join(",",
+                    i + 1,
+                    CsvCell(k.AutoID ?? k.Id.ToString(CultureInfo.InvariantCulture)),
+                    CsvCell(k.DealerCode),
+                    CsvCell(dl?.DealerName ?? k.DealerCode),
+                    CsvCell(k.RptYear),
+                    CsvCell(k.RptMonth),
+                    CsvCell(k.RptBy),
+                    CsvCell(k.CreatedDate?.ToString("yyyy-MM-dd HH:mm") ?? ""),
+                    emp.ToString("0.##", CultureInfo.InvariantCulture),
+                    cav.ToString("0.##", CultureInfo.InvariantCulture),
+                    gj.ToString("0.##", CultureInfo.InvariantCulture),
+                    bp.ToString("0.##", CultureInfo.InvariantCulture),
+                    (k.AmountServiceGJ ?? 0m).ToString("0.##", CultureInfo.InvariantCulture),
+                    (k.AmountServiceBP ?? 0m).ToString("0.##", CultureInfo.InvariantCulture),
+                    (k.AmountPartRO ?? 0m).ToString("0.##", CultureInfo.InvariantCulture),
+                    (k.AmountPartSO ?? 0m).ToString("0.##", CultureInfo.InvariantCulture),
+                    (k.AmountOill ?? 0m).ToString("0.##", CultureInfo.InvariantCulture),
+                    (k.HourGJ ?? 0m).ToString("0.##", CultureInfo.InvariantCulture),
+                    (k.HourBP ?? 0m).ToString("0.##", CultureInfo.InvariantCulture)));
+            }
+            return CsvUtf8("Rpt_KPI.csv", sb.ToString());
+        });
+
         // =========================================================================
         // MÀN 10: FrmReport_KPI_RealHTC.cs — Báo cáo KPI thực tế cấp HTC
         // =========================================================================
@@ -1147,8 +1238,9 @@ public static class ServiceModuleWave5Endpoints
                 var monthStart = new DateTime(yrNum, moNum, 1);
                 var monthEnd = monthStart.AddMonths(1);
                 var ymCode = yrStr.Length >= 4 ? "-" + yrStr.Substring(2, 2) + moStr : "";
+                var ymKey = $"{yrStr}-{moStr}";
 
-                // Nguồn BizCarSv.Service.Report.cs:4618-4620 — Status IN ('FNS','PAID')
+                // Nguồn CampaignMarketing/BizCarSv.ZTemp.cs:2533-2855 (RptKPIGetReal_New20160602)
                 var ros = await db.RepairOrders
                     .Where(r => r.OrgId == t.OrgId
                         && r.DealerCode != null && r.DealerCode.ToUpper() == dl
@@ -1158,24 +1250,126 @@ public static class ServiceModuleWave5Endpoints
                     .ToListAsync();
 
                 var roIds = ros.Select(r => r.Id).ToList();
-                var svItems = await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && roIds.Contains(s.RoId)).ToListAsync();
-                var ptItems = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && roIds.Contains(p.RoId)).ToListAsync();
+                var roMap = ros.ToDictionary(r => r.Id);
+                var svItems = roIds.Count == 0
+                    ? new List<RoServiceItem>()
+                    : await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && roIds.Contains(s.RoId)).ToListAsync();
+                var ptItems = roIds.Count == 0
+                    ? new List<RoPartItem>()
+                    : await db.RoPartItems.Where(p => p.OrgId == t.OrgId && roIds.Contains(p.RoId)).ToListAsync();
 
-                var bpTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "SCD", "SCS", "BP", "KTVD", "KTVS" };
-                var roBpIds = svItems.Where(s => !string.IsNullOrWhiteSpace(s.ROType) && bpTypes.Contains(s.ROType!)).Select(s => s.RoId).ToHashSet();
+                // Nhân sự (Ser_Engineer.IsEngineer 1..4) & Khoang (Ser_Cavity.CavityType 1..3)
+                var engs = await db.ServiceEngineers
+                    .Where(e => e.OrgId == t.OrgId && e.IsActive == "1" && (e.DealerCode == null || e.DealerCode == "" || e.DealerCode.ToUpper() == dl))
+                    .ToListAsync();
+                bool InMonth(DateTime? start, DateTime? finish)
+                {
+                    var sYm = start?.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+                    var fYm = finish?.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+                    if (sYm is null && fYm is null) return true;
+                    if (sYm is not null && string.CompareOrdinal(sYm, ymKey) <= 0 && fYm is null) return true;
+                    if (sYm is not null && fYm is not null && string.CompareOrdinal(sYm, ymKey) <= 0 && string.CompareOrdinal(fYm, ymKey) >= 0) return true;
+                    return false;
+                }
+                var activeEngs = engs.Where(e => InMonth(e.StartWorkDate, e.FinishWorkDate)).ToList();
+                var advisoryNumber = activeEngs.Count(e => e.IsEngineer == "1");
+                var enginerNumber = activeEngs.Count(e => e.IsEngineer == "2");
+                var enginerBP = activeEngs.Count(e => e.IsEngineer == "3");
+                var staffOrther = activeEngs.Count(e => e.IsEngineer == "4");
 
-                var countCarBP = ros.Count(r => string.Equals(r.ROType, "BP", StringComparison.OrdinalIgnoreCase) || roBpIds.Contains(r.Id));
-                var countCarGJ = ros.Count - countCarBP;
+                var cavs = await db.Cavities
+                    .Where(c => c.OrgId == t.OrgId && c.FlagActive == "1" && (c.DealerCode == null || c.DealerCode == "" || c.DealerCode.ToUpper() == dl))
+                    .ToListAsync();
+                var activeCavs = cavs.Where(c =>
+                {
+                    var sYm = string.IsNullOrWhiteSpace(c.StartUseDate) ? null : c.StartUseDate.Trim()[..Math.Min(7, c.StartUseDate.Trim().Length)];
+                    var fYm = string.IsNullOrWhiteSpace(c.FinishUseDate) ? null : c.FinishUseDate.Trim()[..Math.Min(7, c.FinishUseDate.Trim().Length)];
+                    if (sYm is null && fYm is null) return true;
+                    if (sYm is not null && string.CompareOrdinal(sYm, ymKey) <= 0 && fYm is null) return true;
+                    if (sYm is not null && fYm is not null && string.CompareOrdinal(sYm, ymKey) <= 0 && string.CompareOrdinal(fYm, ymKey) >= 0) return true;
+                    return false;
+                }).ToList();
+                var cavityRONumber = activeCavs.Count(c => c.CavityType == "1");
+                var cavityBPNumber = activeCavs.Count(c => c.CavityType == "2");
+                var cavityParkingNumber = activeCavs.Count(c => c.CavityType == "3");
 
-                var amountServiceBP = svItems.Where(s => !string.IsNullOrWhiteSpace(s.ROType) && bpTypes.Contains(s.ROType!))
-                    .Sum(s => Math.Round(s.Factor * s.Price, 2, MidpointRounding.AwayFromZero));
-                var amountServiceGJ = svItems.Where(s => string.IsNullOrWhiteSpace(s.ROType) || !bpTypes.Contains(s.ROType!))
-                    .Sum(s => Math.Round(s.Factor * s.Price, 2, MidpointRounding.AwayFromZero));
-                var hourBP = svItems.Where(s => !string.IsNullOrWhiteSpace(s.ROType) && bpTypes.Contains(s.ROType!))
-                    .Sum(s => s.Factor);
-                var hourGJ = svItems.Where(s => string.IsNullOrWhiteSpace(s.ROType) || !bpTypes.Contains(s.ROType!))
-                    .Sum(s => s.Factor);
-                var amountPartRO = ptItems.Sum(p => Math.Round(p.NeedQty * p.Factor * p.UnitPrice, 2, MidpointRounding.AwayFromZero));
+                // #tblCountService: DISTINCT (DealerCode, RoId, ROType, ExpenseType, IsReRepair) từ RoPartItems UNION RoServiceItems
+                var countTuples = new HashSet<(long RoId, string RoType, string ExpenseType, string IsReRepair)>();
+                foreach (var p in ptItems)
+                {
+                    if (!roMap.TryGetValue(p.RoId, out var ro)) continue;
+                    countTuples.Add((ro.Id, (ro.ROType ?? "1").Trim(), (p.ExpenseType ?? "").Trim().ToUpperInvariant(), (ro.IsReRepair ?? "0").Trim()));
+                }
+                foreach (var s in svItems)
+                {
+                    if (!roMap.TryGetValue(s.RoId, out var ro)) continue;
+                    countTuples.Add((ro.Id, (ro.ROType ?? "1").Trim(), (s.ExpenseType ?? "").Trim().ToUpperInvariant(), (ro.IsReRepair ?? "0").Trim()));
+                }
+
+                var countPaymentGJ = countTuples.Count(x => x.RoType == "1" && x.ExpenseType is "ROREPAIR" or "ROINSURANCE");
+                var countWarrantyGJ = countTuples.Count(x => x.RoType == "1" && x.ExpenseType == "ROWARRANTY");
+                var countRepairedGJ = countTuples.Count(x => x.RoType == "1" && x.ExpenseType == "LOCAL" && x.IsReRepair == "1");
+                var countOtherGJ = countTuples.Count(x => x.RoType == "1" && x.ExpenseType == "LOCAL" && x.IsReRepair != "1");
+                var countLocalGJ = countRepairedGJ + countOtherGJ;
+
+                var countPaymentBP = countTuples.Count(x => x.RoType == "2" && x.ExpenseType == "ROREPAIR");
+                var countWarrantyBP = countTuples.Count(x => x.RoType == "2" && x.ExpenseType == "ROWARRANTY");
+                var countInsurancePaymentBP = countTuples.Count(x => x.RoType == "2" && x.ExpenseType == "ROINSURANCE");
+                var countRepairedBP = countTuples.Count(x => x.RoType == "2" && x.ExpenseType == "LOCAL" && x.IsReRepair == "1");
+                var countOrtherBP = countTuples.Count(x => x.RoType == "2" && x.ExpenseType == "LOCAL" && x.IsReRepair != "1");
+                var countLocalBP = countRepairedBP + countOrtherBP;
+
+                decimal SumPt(Func<RoPartItem, RepairOrder, bool> pred) => Math.Round(ptItems
+                    .Where(p => roMap.TryGetValue(p.RoId, out var ro) && pred(p, ro))
+                    .Sum(p => p.Factor * p.NeedQty * p.UnitPrice * (1m + p.Vat * 0.01m)), 2, MidpointRounding.AwayFromZero);
+
+                decimal SumSv(Func<RoServiceItem, RepairOrder, bool> pred) => Math.Round(svItems
+                    .Where(s => roMap.TryGetValue(s.RoId, out var ro) && pred(s, ro))
+                    .Sum(s => s.Factor * s.Price * (1m + s.Vat * 0.01m)), 2, MidpointRounding.AwayFromZero);
+
+                var amountGJPayment = SumPt((p, ro) => (ro.ROType ?? "1") == "1" && p.ExpenseType is "ROREPAIR" or "ROINSURANCE")
+                    + SumSv((s, ro) => (ro.ROType ?? "1") == "1" && s.ExpenseType is "ROREPAIR" or "ROINSURANCE");
+                var amountGJWarranty = SumPt((p, ro) => (ro.ROType ?? "1") == "1" && p.ExpenseType == "ROWARRANTY")
+                    + SumSv((s, ro) => (ro.ROType ?? "1") == "1" && s.ExpenseType == "ROWARRANTY");
+                var amountGJLocal = SumPt((p, ro) => (ro.ROType ?? "1") == "1" && p.ExpenseType == "LOCAL")
+                    + SumSv((s, ro) => (ro.ROType ?? "1") == "1" && s.ExpenseType == "LOCAL");
+
+                var amountBPPayment = SumPt((p, ro) => ro.ROType == "2" && p.ExpenseType == "ROREPAIR")
+                    + SumSv((s, ro) => ro.ROType == "2" && s.ExpenseType == "ROREPAIR");
+                var amountBPWarranty = SumPt((p, ro) => ro.ROType == "2" && p.ExpenseType == "ROWARRANTY")
+                    + SumSv((s, ro) => ro.ROType == "2" && s.ExpenseType == "ROWARRANTY");
+                var amountBPLocal = SumPt((p, ro) => ro.ROType == "2" && p.ExpenseType == "LOCAL")
+                    + SumSv((s, ro) => ro.ROType == "2" && s.ExpenseType == "LOCAL");
+                var amountBPPaymentInsurance = SumPt((p, ro) => ro.ROType == "2" && p.ExpenseType == "ROINSURANCE")
+                    + SumSv((s, ro) => ro.ROType == "2" && s.ExpenseType == "ROINSURANCE");
+
+                var oilExcludeCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "D001", "D002", "D003", "D004", "D005", "D006", "D007", "D008" };
+                var oilIncludeCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "D001", "D002", "D003", "D004", "D005", "D006", "D007", "D008", "0510000441", "0520000611" };
+
+                var amountPartRO = SumPt((p, _) => !oilExcludeCodes.Contains(p.PartCode));
+                var amountOillRO = SumPt((p, _) => oilIncludeCodes.Contains(p.PartCode));
+
+                var soHeaders = await db.PartStockOuts
+                    .Where(so => so.OrgId == t.OrgId && so.DealerCode != null && so.DealerCode.ToUpper() == dl
+                        && so.StockOutType == "2" && so.Status == "3"
+                        && ((so.StockOutDate >= monthStart && so.StockOutDate < monthEnd) || (ymCode.Length > 0 && so.StockOutNo.Contains(ymCode))))
+                    .ToListAsync();
+                var soIds = soHeaders.Select(x => x.Id).ToList();
+                var soLines = soIds.Count == 0
+                    ? new List<PartStockOutLine>()
+                    : await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && soIds.Contains(l.StockOutId)).ToListAsync();
+                var amountPartSO = Math.Round(soLines.Where(l => !oilExcludeCodes.Contains(l.PartCode))
+                    .Sum(l => l.Quantity * (l.Price ?? 0m) * (1m + l.VAT * 0.01m)), 2, MidpointRounding.AwayFromZero);
+                var amountOillSO = Math.Round(soLines.Where(l => oilIncludeCodes.Contains(l.PartCode))
+                    .Sum(l => l.Quantity * (l.Price ?? 0m) * (1m + l.VAT * 0.01m)), 2, MidpointRounding.AwayFromZero);
+
+                var amountServiceGJ = SumSv((_, ro) => (ro.ROType ?? "1") == "1");
+                var amountServiceBP = SumSv((_, ro) => ro.ROType == "2");
+                var hourGJ = Math.Round(ros.Where(r => (r.ROType ?? "1") == "1").Sum(r => r.TotalActHours ?? 0m), 2, MidpointRounding.AwayFromZero);
+                var hourBP = Math.Round(ros.Where(r => r.ROType == "2").Sum(r => r.TotalActHours ?? 0m), 2, MidpointRounding.AwayFromZero);
+
+                var countCarGJ = countPaymentGJ + countWarrantyGJ + countLocalGJ;
+                var countCarBP = countPaymentBP + countWarrantyBP + countLocalBP + countInsurancePaymentBP;
 
                 realMetrics = new
                 {
@@ -1185,9 +1379,36 @@ public static class ServiceModuleWave5Endpoints
                     roCount = ros.Count,
                     realCountCarGJ = countCarGJ,
                     realCountCarBP = countCarBP,
+                    realAdvisoryNumber = advisoryNumber,
+                    realEnginerNumber = enginerNumber,
+                    realEnginerBP = enginerBP,
+                    realStaffOrther = staffOrther,
+                    realCavityRONumber = cavityRONumber,
+                    realCavityBPNumber = cavityBPNumber,
+                    realCavityParkingNumber = cavityParkingNumber,
+                    realCountPaymentGJ = countPaymentGJ,
+                    realCountWarrantyGJ = countWarrantyGJ,
+                    realCountLocalGJ = countLocalGJ,
+                    realCountRepairedGJ = countRepairedGJ,
+                    realCountOtherGJ = countOtherGJ,
+                    realCountPaymentBP = countPaymentBP,
+                    realCountWarrantyBP = countWarrantyBP,
+                    realCountLocalBP = countLocalBP,
+                    realCountRepairedBP = countRepairedBP,
+                    realCountOrtherBP = countOrtherBP,
+                    realCountInsurancePaymentBP = countInsurancePaymentBP,
+                    realAmountGJPayment = amountGJPayment,
+                    realAmountGJWarranty = amountGJWarranty,
+                    realAmountGJLocal = amountGJLocal,
+                    realAmountBPPayment = amountBPPayment,
+                    realAmountBPWarranty = amountBPWarranty,
+                    realAmountBPLocal = amountBPLocal,
+                    realAmountBPPaymentInsurance = amountBPPaymentInsurance,
+                    realAmountPartRO = amountPartRO,
+                    realAmountPartSO = amountPartSO,
+                    realAmountOill = amountOillRO + amountOillSO,
                     realAmountServiceGJ = amountServiceGJ,
                     realAmountServiceBP = amountServiceBP,
-                    realAmountPartRO = amountPartRO,
                     realHourGJ = hourGJ,
                     realHourBP = hourBP
                 };
@@ -1405,9 +1626,6 @@ public static class ServiceModuleWave5Endpoints
         if (statusSet.Count > 0)
             q = q.Where(r => statusSet.Contains(r.Status.ToUpper()));
 
-        if (isHistory)
-            q = q.Where(r => r.Status == "FNS" || r.Status == "PAID" || r.Status == "REJ");
-
         if (checkInFrom.HasValue)
         {
             var d0 = checkInFrom.Value.Date;
@@ -1452,9 +1670,14 @@ public static class ServiceModuleWave5Endpoints
             var effPlate = FirstNonEmpty(r.LicensePlate, car?.PlateNo);
             var effVin = FirstNonEmpty(r.Vin, car?.FrameNo);
 
-            // Lọc trước .Take(500)
-            if (!string.IsNullOrWhiteSpace(plateNo) && !effPlate.Contains(plateNo.Trim(), StringComparison.OrdinalIgnoreCase))
-                continue;
+            // Lọc trước .Take(500) — chuẩn hóa biển số bỏ ' ', '.', '-', '_' khớp BizCarSv.Service.RO.cs:756-762
+            if (!string.IsNullOrWhiteSpace(plateNo))
+            {
+                var normNeedle = NormalizePlate(plateNo);
+                var normPlate = NormalizePlate(effPlate);
+                if (!normPlate.Contains(normNeedle, StringComparison.OrdinalIgnoreCase))
+                    continue;
+            }
             if (!string.IsNullOrWhiteSpace(frameNo) && !effVin.Contains(frameNo.Trim(), StringComparison.OrdinalIgnoreCase))
                 continue;
 
@@ -1513,6 +1736,10 @@ public static class ServiceModuleWave5Endpoints
         string Creator,
         string UserName,
         string CreatedDate,
+        string ReceptionFNo,
+        string Source,
+        string FirstContactDateTime,
+        string LastContactDateTime,
         string Note,
         string CusRequest);
 
@@ -1521,7 +1748,8 @@ public static class ServiceModuleWave5Endpoints
         string? appId, string? appNo,
         DateTime? appDateFrom, DateTime? appDateTo,
         DateTime? createdDateFrom, DateTime? createdDateTo,
-        string? statuses, string? dealerCode, string? creator, string? plateNo, string? cusName)
+        string? statuses, string? dealerCode, string? creator, string? plateNo, string? cusName,
+        bool? queryFullHistory = null)
     {
         var q = db.ServiceAppointments.Where(a => a.OrgId == orgId);
 
@@ -1537,7 +1765,7 @@ public static class ServiceModuleWave5Endpoints
         if (!string.IsNullOrWhiteSpace(appNo))
         {
             var no = appNo.Trim().ToUpperInvariant();
-            q = q.Where(a => a.AppNo.ToUpper().Contains(no));
+            q = q.Where(a => a.AppNo.ToUpper() == no);
         }
         if (!string.IsNullOrWhiteSpace(dealerCode))
         {
@@ -1587,6 +1815,11 @@ public static class ServiceModuleWave5Endpoints
             var d1 = createdDateTo.Value.Date.AddDays(1);
             q = q.Where(a => (a.CreatedDate ?? a.CreatedAt) < d1);
         }
+        if (queryFullHistory == false)
+        {
+            var whCutoff = DateTime.Today.AddYears(-1);
+            q = q.Where(a => a.AppFrom >= whCutoff);
+        }
 
         // Lọc trước .Take(500)
         var list = await q
@@ -1596,6 +1829,8 @@ public static class ServiceModuleWave5Endpoints
             .ToListAsync();
 
         var users = await db.SysUsers.Where(u => u.OrgId == orgId).ToListAsync();
+        var ros = await db.RepairOrders.Where(r => r.OrgId == orgId && r.AppId.HasValue && r.ReceptionFNo != null).ToListAsync();
+        var roRecMap = ros.GroupBy(r => r.AppId!.Value).ToDictionary(g => g.Key, g => g.First().ReceptionFNo ?? "");
 
         return list.Select(a =>
         {
@@ -1606,6 +1841,7 @@ public static class ServiceModuleWave5Endpoints
             var appTime = !string.IsNullOrWhiteSpace(a.AppTimeFrom)
                 ? a.AppTimeFrom!
                 : a.AppFrom.ToString("HH:mm");
+            roRecMap.TryGetValue(a.Id, out var recNo);
 
             return new SupportAppProjection(
                 a.Id,
@@ -1626,6 +1862,10 @@ public static class ServiceModuleWave5Endpoints
                 a.Creator ?? "",
                 u?.UserName ?? a.Creator ?? "",
                 (a.CreatedDate ?? a.CreatedAt).ToString("yyyy-MM-dd HH:mm"),
+                recNo ?? "",
+                a.Source ?? "",
+                a.FirstContactDateTime?.ToString("yyyy-MM-dd HH:mm") ?? "",
+                a.LastContactDateTime?.ToString("yyyy-MM-dd HH:mm") ?? "",
                 a.Note ?? "",
                 a.CusRequest ?? "");
         }).ToList();
@@ -1671,24 +1911,23 @@ public static class ServiceModuleWave5Endpoints
             foreach (var line in lines)
             {
                 var pCode = line.PartCode ?? "";
-                var dealerPart = parts.FirstOrDefault(p =>
+                var exactDealerPart = parts.FirstOrDefault(p =>
                     string.Equals(p.PartCode, pCode, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(p.DealerCode, d.DealerCode, StringComparison.OrdinalIgnoreCase))
-                    ?? parts.FirstOrDefault(p => string.Equals(p.PartCode, pCode, StringComparison.OrdinalIgnoreCase));
+                    && string.Equals(p.DealerCode, d.DealerCode, StringComparison.OrdinalIgnoreCase));
+                var metaPart = exactDealerPart ?? parts.FirstOrDefault(p => string.Equals(p.PartCode, pCode, StringComparison.OrdinalIgnoreCase));
 
+                // Tuyệt đối không lấy fallback Quantity của đại lý khác (1:1 BizCarSv.ZTemp.cs:1432-1468)
                 decimal stockQty = 0m;
-                if (dealerPart is not null)
-                {
-                    var partBalances = balances.Where(b =>
-                        string.Equals(b.DealerCode, d.DealerCode, StringComparison.OrdinalIgnoreCase)
-                        && (!string.IsNullOrWhiteSpace(dealerPart.PartID) && string.Equals(b.PartID, dealerPart.PartID, StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(b.PartID, dealerPart.PartCode, StringComparison.OrdinalIgnoreCase)))
-                        .ToList();
+                var partBalances = balances.Where(b =>
+                    string.Equals(b.DealerCode, d.DealerCode, StringComparison.OrdinalIgnoreCase)
+                    && ((exactDealerPart != null && !string.IsNullOrWhiteSpace(exactDealerPart.PartID) && string.Equals(b.PartID, exactDealerPart.PartID, StringComparison.OrdinalIgnoreCase))
+                        || string.Equals(b.PartID, pCode, StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
 
-                    stockQty = partBalances.Count > 0
-                        ? partBalances.Sum(b => b.InStockQuantity)
-                        : dealerPart.Quantity;
-                }
+                if (partBalances.Count > 0)
+                    stockQty = partBalances.Sum(b => b.InStockQuantity);
+                else if (exactDealerPart is not null)
+                    stockQty = exactDealerPart.Quantity;
 
                 var qtyMin = line.QtyMin;
                 var shortage = Math.Max(0m, qtyMin - stockQty);
@@ -1696,8 +1935,8 @@ public static class ServiceModuleWave5Endpoints
                     d.DealerCode,
                     d.DealerName,
                     pCode,
-                    FirstNonEmpty(line.PartName, dealerPart?.PartName),
-                    FirstNonEmpty(line.Unit, dealerPart?.Unit, "Cái"),
+                    FirstNonEmpty(line.PartName, metaPart?.PartName),
+                    FirstNonEmpty(line.Unit, metaPart?.Unit, "Cái"),
                     qtyMin,
                     stockQty,
                     shortage,
@@ -1754,9 +1993,13 @@ public static class ServiceModuleWave5Endpoints
 
         if (requireHtcDealer)
         {
-            var dealer = await db.Dealers.FirstOrDefaultAsync(d =>
-                d.OrgId == t.OrgId && d.DealerCode.ToUpper() == dealerCode.ToUpper());
-            if (dealer is null || string.Equals(dealer.DealerCode, "HTC", StringComparison.OrdinalIgnoreCase))
+            var allDealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
+            var anyHtcFlag = allDealers.Any(x => !string.IsNullOrWhiteSpace(x.FlagDealerHTC));
+            var dealer = allDealers.FirstOrDefault(d => string.Equals(d.DealerCode, dealerCode, StringComparison.OrdinalIgnoreCase));
+            if (dealer is null
+                || string.Equals(dealer.DealerCode, "HTC", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(dealer.DealerCode, "FL001", StringComparison.OrdinalIgnoreCase)
+                || (anyHtcFlag && dealer.FlagDealerHTC != "1"))
             {
                 return Results.BadRequest(new
                 {
@@ -1798,6 +2041,7 @@ public static class ServiceModuleWave5Endpoints
                 if (found is null)
                 {
                     await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
                     return Results.NotFound(new
                     {
                         error = "ErrCarSv.Ser_RptKPI_NotFound",
@@ -1817,6 +2061,7 @@ public static class ServiceModuleWave5Endpoints
                 if (dup)
                 {
                     await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
                     return Results.BadRequest(new
                     {
                         error = "ErrCarSv.Ser_RptKPI_Exits",
@@ -1896,6 +2141,7 @@ public static class ServiceModuleWave5Endpoints
         catch
         {
             await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
             return Results.BadRequest(new
             {
                 error = dto.Id.HasValue ? "ErrCarSv.Ser_RptKPI_Update" : "ErrCarSv.Ser_RptKPI_Create",
@@ -1978,6 +2224,9 @@ public static class ServiceModuleWave5Endpoints
 
     private static string NormalizeFlag(string? value)
         => string.Equals(value?.Trim(), "0", StringComparison.OrdinalIgnoreCase) ? "0" : "1";
+
+    private static string NormalizePlate(string? s)
+        => string.IsNullOrWhiteSpace(s) ? "" : s.Trim().Replace(" ", "").Replace(".", "").Replace("-", "").Replace("_", "");
 
     private static string NormalizeMonth(string? month)
     {

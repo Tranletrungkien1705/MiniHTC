@@ -63,23 +63,48 @@
         <option value="05">05</option><option value="06">06</option><option value="07">07</option><option value="08">08</option>
         <option value="09">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
       </select></div>
-      <button class="primary" id="btnCalc">Lấy số thực tế & danh sách</button>
+      <button class="primary" id="btnCalc">Lấy số thực tế &amp; danh sách</button>
       <button id="btnApplyReal">Áp số thực tế vào form lưu</button>
+      <button id="btnExport">Xuất CSV</button>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-title"><span>Số liệu tổng hợp thực tế từ RO (Status IN ('FNS','PAID'))</span></div>
+    <div class="card-title"><span>Số liệu tổng hợp thực tế từ RO (Status IN ('FNS','PAID') — 34 chỉ tiêu RptKPIGetReal)</span></div>
     <div class="kpi-strip" id="realStrip"></div>
     <div class="grid-form">
+      <div class="field"><label>CVDV (AdvisoryNumber)</label><input id="fAdvisoryNumber" type="number" value="0"></div>
+      <div class="field"><label>KTV SCC (EnginerNumber)</label><input id="fEnginerNumber" type="number" value="0"></div>
+      <div class="field"><label>KTV Đồng sơn (EnginerBP)</label><input id="fEnginerBP" type="number" value="0"></div>
+      <div class="field"><label>NV khác (StaffOrther)</label><input id="fStaffOrther" type="number" value="0"></div>
+      <div class="field"><label>Khoang SCC (CavityRONumber)</label><input id="fCavityRONumber" type="number" value="0"></div>
+      <div class="field"><label>Khoang BP (CavityBPNumber)</label><input id="fCavityBPNumber" type="number" value="0"></div>
+      <div class="field"><label>Khoang đỗ (CavityParkingNumber)</label><input id="fCavityParkingNumber" type="number" value="0"></div>
       <div class="field"><label>Lượt GJ trả tiền</label><input id="fCountPaymentGJ" type="number" value="0"></div>
+      <div class="field"><label>Lượt GJ bảo hành</label><input id="fCountWarrantyGJ" type="number" value="0"></div>
+      <div class="field"><label>Lượt GJ nội bộ</label><input id="fCountLocalGJ" type="number" value="0"></div>
+      <div class="field"><label>Lượt GJ sửa lại</label><input id="fCountRepairedGJ" type="number" value="0"></div>
+      <div class="field"><label>Lượt GJ khác</label><input id="fCountOtherGJ" type="number" value="0"></div>
       <div class="field"><label>Lượt BP trả tiền</label><input id="fCountPaymentBP" type="number" value="0"></div>
+      <div class="field"><label>Lượt BP bảo hành</label><input id="fCountWarrantyBP" type="number" value="0"></div>
+      <div class="field"><label>Lượt BP bảo hiểm</label><input id="fCountInsurancePaymentBP" type="number" value="0"></div>
+      <div class="field"><label>Lượt BP nội bộ</label><input id="fCountLocalBP" type="number" value="0"></div>
+      <div class="field"><label>Lượt BP sửa lại</label><input id="fCountRepairedBP" type="number" value="0"></div>
+      <div class="field"><label>Lượt BP khác</label><input id="fCountOrtherBP" type="number" value="0"></div>
+      <div class="field"><label>DT GJ KH trả tiền</label><input id="fAmountGJPayment" type="number" value="0"></div>
+      <div class="field"><label>DT GJ bảo hành</label><input id="fAmountGJWarranty" type="number" value="0"></div>
+      <div class="field"><label>DT GJ nội bộ</label><input id="fAmountGJLocal" type="number" value="0"></div>
+      <div class="field"><label>DT BP KH trả tiền</label><input id="fAmountBPPayment" type="number" value="0"></div>
+      <div class="field"><label>DT BP bảo hành</label><input id="fAmountBPWarranty" type="number" value="0"></div>
+      <div class="field"><label>DT BP nội bộ</label><input id="fAmountBPLocal" type="number" value="0"></div>
+      <div class="field"><label>DT BP bảo hiểm</label><input id="fAmountBPPaymentInsurance" type="number" value="0"></div>
+      <div class="field"><label>DT Phụ tùng RO</label><input id="fAmountPartRO" type="number" value="0"></div>
+      <div class="field"><label>DT Phụ tùng bán lẻ SO</label><input id="fAmountPartSO" type="number" value="0"></div>
+      <div class="field"><label>DT Dầu nhớt (AmountOill)</label><input id="fAmountOill" type="number" value="0"></div>
       <div class="field"><label>DT Công GJ</label><input id="fAmountServiceGJ" type="number" value="0"></div>
       <div class="field"><label>DT Công BP</label><input id="fAmountServiceBP" type="number" value="0"></div>
-      <div class="field"><label>DT Phụ tùng RO</label><input id="fAmountPartRO" type="number" value="0"></div>
       <div class="field"><label>Giờ công GJ</label><input id="fHourGJ" type="number" step="0.1" value="0"></div>
       <div class="field"><label>Giờ công BP</label><input id="fHourBP" type="number" step="0.1" value="0"></div>
-      <div class="field"><label>DT Dầu nhớt (AmountOill)</label><input id="fAmountOill" type="number" value="0"></div>
     </div>
     <div class="bar" style="margin-top:10px">
       <button class="primary" id="btnSaveReal">Lưu KPI thực tế HTC</button>
@@ -193,16 +218,21 @@ async function loadRealHtc() {
   </tr>`).join("");
 }
 
+const REAL_FIELDS = [
+  "AdvisoryNumber","EnginerNumber","EnginerBP","StaffOrther","CavityRONumber","CavityBPNumber","CavityParkingNumber",
+  "CountPaymentGJ","CountWarrantyGJ","CountLocalGJ","CountRepairedGJ","CountOtherGJ",
+  "CountPaymentBP","CountWarrantyBP","CountInsurancePaymentBP","CountLocalBP","CountRepairedBP","CountOrtherBP",
+  "AmountGJPayment","AmountGJWarranty","AmountGJLocal","AmountBPPayment","AmountBPWarranty","AmountBPLocal","AmountBPPaymentInsurance",
+  "AmountPartRO","AmountPartSO","AmountOill","AmountServiceGJ","AmountServiceBP","HourGJ","HourBP"
+];
+
 function applyReal() {
   if (!LAST_REAL) { showMsg("Chưa có số liệu thực tế để áp dụng.", true); return; }
-  F("fCountPaymentGJ").value = String(LAST_REAL.realCountCarGJ || 0);
-  F("fCountPaymentBP").value = String(LAST_REAL.realCountCarBP || 0);
-  F("fAmountServiceGJ").value = String(LAST_REAL.realAmountServiceGJ || 0);
-  F("fAmountServiceBP").value = String(LAST_REAL.realAmountServiceBP || 0);
-  F("fAmountPartRO").value = String(LAST_REAL.realAmountPartRO || 0);
-  F("fHourGJ").value = String(LAST_REAL.realHourGJ || 0);
-  F("fHourBP").value = String(LAST_REAL.realHourBP || 0);
-  showMsg("Đã điền số liệu thực tế từ RO vào biểu mẫu.", false);
+  REAL_FIELDS.forEach(k => {
+    const val = LAST_REAL["real" + k];
+    if (val !== undefined) F("f" + k).value = String(val);
+  });
+  showMsg("Đã điền đủ 34 chỉ tiêu thực tế từ RO vào biểu mẫu.", false);
 }
 
 async function saveRealHtc() {
@@ -210,16 +240,12 @@ async function saveRealHtc() {
   const payload = {
     dealerCode: F("selDealer").value,
     rptYear: F("txtYear").value.trim(),
-    rptMonth: F("cbbMonth").value,
-    countPaymentGJ: Number(F("fCountPaymentGJ").value || 0),
-    countPaymentBP: Number(F("fCountPaymentBP").value || 0),
-    amountServiceGJ: Number(F("fAmountServiceGJ").value || 0),
-    amountServiceBP: Number(F("fAmountServiceBP").value || 0),
-    amountPartRO: Number(F("fAmountPartRO").value || 0),
-    hourGJ: Number(F("fHourGJ").value || 0),
-    hourBP: Number(F("fHourBP").value || 0),
-    amountOill: Number(F("fAmountOill").value || 0)
+    rptMonth: F("cbbMonth").value
   };
+  REAL_FIELDS.forEach(k => {
+    const camel = k.charAt(0).toLowerCase() + k.slice(1);
+    payload[camel] = Number(F("f" + k).value || 0);
+  });
   const r = await fetch("/api/mod-service/report-kpi-real-htc/save", {
     method: "POST", headers: hdrs(), body: JSON.stringify(payload)
   });
@@ -232,6 +258,17 @@ async function saveRealHtc() {
 F("btnCalc").addEventListener("click", loadRealHtc);
 F("btnApplyReal").addEventListener("click", applyReal);
 F("btnSaveReal").addEventListener("click", saveRealHtc);
+F("btnExport").addEventListener("click", async () => {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("selDealer").value) p.set("dealerCode", F("selDealer").value);
+  if (F("txtYear").value.trim()) p.set("rptYear", F("txtYear").value.trim());
+  if (F("cbbMonth").value) p.set("rptMonth", F("cbbMonth").value);
+  const r = await fetch("/api/mod-service/report-kpi/export?" + p.toString(), { headers: hdrs() });
+  if (!r.ok) { showMsg("Lỗi xuất CSV", true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Rpt_KPI_RealHTC.csv"; a.click();
+});
 (async function boot() { await initLookups(); await loadRealHtc(); })();
 </script>
 </body>

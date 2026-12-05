@@ -71,6 +71,7 @@
       <label><input type="checkbox" id="chkDaGiaoXe" checked> Đã giao xe</label>
       <label><input type="checkbox" id="chkKhongDung"> Không dùng</label>
       <label><input type="checkbox" id="chkROReject"> Lệnh hủy</label>
+      <label><input type="checkbox" id="chkWH"> Lịch sử toàn bộ (WH)</label>
     </div>
     <div class="bar" style="margin-top:10px">
       <button class="primary" id="btnSearch">Tìm kiếm</button>
@@ -140,6 +141,7 @@ function buildParams() {
   if (F("deOutTo").value) p.set("deliveryDateTo", F("deOutTo").value);
   if (F("txtPlateNo").value.trim()) p.set("plateNo", F("txtPlateNo").value.trim());
   if (F("txtFrameNo").value.trim()) p.set("frameNo", F("txtFrameNo").value.trim());
+  if (F("chkWH").checked) p.set("isHistory", "true");
   const st = [];
   if (F("chkChoSua").checked) st.push("CRE","PRT","HRO");
   if (F("chkDangSua").checked) st.push("INGA");

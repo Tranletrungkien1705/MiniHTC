@@ -119,7 +119,7 @@ async function initLookups() {
 
 async function doSearch() {
   await getToken();
-  const p = new URLSearchParams({ isDealerView: "true" });
+  const p = new URLSearchParams({ isDealerView: "true", queryFullHistory: F("chkHistory").checked ? "true" : "false" });
   if (F("selDealer").value) p.set("dealerCode", F("selDealer").value);
   if (F("txtCamNo").value.trim()) p.set("camMarketingNo", F("txtCamNo").value.trim());
   if (F("txtCamName").value.trim()) p.set("camMarketingName", F("txtCamName").value.trim());

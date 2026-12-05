@@ -122,6 +122,7 @@ let TOKEN = null;
 let FULL_VINS = [];
 let PARTS = [];
 let IS_APPROVED = false;
+let IS_EDIT = false;
 
 async function getToken() {
   if (TOKEN) return TOKEN;
@@ -168,6 +169,7 @@ async function loadDetail(no) {
   if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
   F("txtCamNo").value = j.camMarketingNo || "";
   F("txtCamNo").readOnly = true;
+  IS_EDIT = true;
   F("txtCreateDTime").value = j.createDTime || "";
   F("txtCamName").value = j.camMarketingName || "";
   F("txtCamDesc").value = j.camMarketingDesc || "";
@@ -224,7 +226,8 @@ F("btnApply").addEventListener("click", async () => {
     conditionDealer: F("txtCondDealer").value.trim(),
     remark: F("txtRemark").value.trim(),
     fullVins: FULL_VINS,
-    parts: PARTS
+    parts: PARTS,
+    isUpdate: IS_EDIT
   };
   const r = await fetch("/api/mod-service/campaign-marketing/save", { method: "POST", headers: hdrs(), body: JSON.stringify(body) });
   const j = await r.json();

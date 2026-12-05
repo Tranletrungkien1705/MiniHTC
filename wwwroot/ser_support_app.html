@@ -71,6 +71,7 @@
       <label><input type="checkbox" id="chkTiepNhan" checked> 3 - Tiếp nhận</label>
       <label><input type="checkbox" id="chkHuy"> 4 - Hủy</label>
       <label><input type="checkbox" id="chkDaLH" checked> 5 - Đã liên hệ và chưa xác nhận</label>
+      <label><input type="checkbox" id="chkQueryFullHistory"> Truy vấn toàn bộ lịch sử (WH)</label>
     </div>
     <div class="bar" style="margin-top:10px">
       <button class="primary" id="btnSearch">Tìm kiếm</button>
@@ -110,6 +111,10 @@
             <th>Trạng thái</th>
             <th>CVDV</th>
             <th>Người tạo</th>
+            <th>Phiếu tiếp nhận</th>
+            <th>Nguồn</th>
+            <th>Liên hệ đầu</th>
+            <th>Liên hệ cuối</th>
             <th>Ghi chú</th>
           </tr>
         </thead>
@@ -155,6 +160,7 @@ function buildParams() {
   if (F("deCreTo").value) p.set("createdDateTo", F("deCreTo").value);
   if (F("txtPlateNo").value.trim()) p.set("plateNo", F("txtPlateNo").value.trim());
   if (F("txtCusName").value.trim()) p.set("cusName", F("txtCusName").value.trim());
+  p.set("queryFullHistory", F("chkQueryFullHistory").checked ? "true" : "false");
   const st = [];
   if (F("chkMoiTao").checked) st.push("1");
   if (F("chkXacNhan").checked) st.push("2");
@@ -183,7 +189,7 @@ async function searchApps() {
   const rows = j.items || [];
   F("rowCount").textContent = String(rows.length);
   if (!rows.length) {
-    F("gridBody").innerHTML = '<tr><td colspan="16" class="c" style="padding:14px;color:var(--muted)">Không có lịch hẹn nào.</td></tr>';
+    F("gridBody").innerHTML = '<tr><td colspan="20" class="c" style="padding:14px;color:var(--muted)">Không có lịch hẹn nào.</td></tr>';
     return;
   }
   F("gridBody").innerHTML = rows.map((x, i) => `<tr>
@@ -202,6 +208,10 @@ async function searchApps() {
     <td><b>${esc(x.statusName)}</b> (${esc(x.appStatus)})</td>
     <td>${esc(x.cvdvCode)}</td>
     <td>${esc(x.creator)}</td>
+    <td>${esc(x.receptionFNo)}</td>
+    <td>${esc(x.source)}</td>
+    <td>${esc(x.firstContactDateTime)}</td>
+    <td>${esc(x.lastContactDateTime)}</td>
     <td>${esc(x.note)}</td>
   </tr>`).join("");
 }

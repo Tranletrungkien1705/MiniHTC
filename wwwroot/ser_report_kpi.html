@@ -61,6 +61,7 @@
         <option value="09">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
       </select></div>
       <div class="field"><label>Người lập (RptBy)</label><input id="txtRptBy" placeholder="kien"></div>
+      <div class="field"><label>Ngày tạo (CreatedDate)</label><input id="fCreatedDate" readonly></div>
       <div class="field"><label>CVDV (AdvisoryNumber)</label><input id="fAdvisoryNumber" type="number" step="1" value="0"></div>
       <div class="field"><label>KTV SCC (EnginerNumber)</label><input id="fEnginerNumber" type="number" step="1" value="0"></div>
       <div class="field"><label>KTV Đồng sơn (EnginerBP)</label><input id="fEnginerBP" type="number" step="1" value="0"></div>
@@ -96,13 +97,24 @@
     </div>
     <div class="bar" style="margin-top:10px">
       <button class="primary" id="btnSave">Lưu báo cáo KPI</button>
+      <button id="btnViewReal">Xem dữ liệu thực tế</button>
       <button id="btnNew">Tạo mới (Reset)</button>
       <button id="btnReload">Tải danh sách</button>
+      <button id="btnExport">Xuất CSV</button>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-title"><span>Danh sách báo cáo KPI đã lập (<span id="rowCount">0</span> bản ghi)</span></div>
+    <div class="card-title">
+      <span>Danh sách báo cáo KPI đã lập (<span id="rowCount">0</span> bản ghi)</span>
+      <div class="bar">
+        <select id="fDealer"></select>
+        <input id="fYear" placeholder="Năm" style="width:75px">
+        <select id="fMonth"><option value="">Tháng</option><option value="01">01</option><option value="02">02</option><option value="03">03</option><option value="04">04</option><option value="05">05</option><option value="06">06</option><option value="07">07</option><option value="08">08</option><option value="09">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
+        <select id="fStatus"><option value="">Tất cả TT</option><option value="1">1 - Hoạt động</option><option value="0">0 - Nháp</option></select>
+        <button class="sm" id="btnFilter">Lọc</button>
+      </div>
+    </div>
     <div class="tbl-wrap">
       <table>
         <thead>
@@ -166,6 +178,7 @@ async function initLookups() {
   const r = await fetch("/api/mod-service/wave5-lookups", { headers: hdrs() });
   const j = await r.json();
   F("selDealer").innerHTML = (j.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`).join("");
+  F("fDealer").innerHTML = ['<option value="">Tất cả đại lý</option>'].concat((j.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`)).join("");
   const now = new Date();
   F("txtNam").value = String(now.getFullYear());
   F("cbbMonth").value = String(now.getMonth() + 1).padStart(2, "0");
@@ -174,6 +187,7 @@ async function initLookups() {
 function resetForm() {
   EDIT_ID = null;
   F("modeLbl").textContent = "Tạo mới";
+  F("fCreatedDate").value = "";
   NUM_FIELDS.forEach(k => { F("f" + k).value = "0"; });
 }
 
@@ -184,15 +198,25 @@ function fillForm(item) {
   F("txtNam").value = item.rptYear || "";
   F("cbbMonth").value = item.rptMonth || "01";
   F("txtRptBy").value = item.rptBy || "";
+  F("fCreatedDate").value = item.createdDate || "";
   NUM_FIELDS.forEach(k => {
     const camel = k.charAt(0).toLowerCase() + k.slice(1);
     F("f" + k).value = String(item[camel] ?? 0);
   });
 }
 
+function buildFilterParams() {
+  const p = new URLSearchParams();
+  if (F("fDealer").value) p.set("dealerCode", F("fDealer").value);
+  if (F("fYear").value.trim()) p.set("rptYear", F("fYear").value.trim());
+  if (F("fMonth").value) p.set("rptMonth", F("fMonth").value);
+  if (F("fStatus").value) p.set("status", F("fStatus").value);
+  return p;
+}
+
 async function loadList() {
   await getToken();
-  const r = await fetch("/api/mod-service/report-kpi", { headers: hdrs() });
+  const r = await fetch("/api/mod-service/report-kpi?" + buildFilterParams().toString(), { headers: hdrs() });
   const j = await r.json();
   if (!r.ok) { showMsg(j.message || "Lỗi tải danh sách KPI", true); return; }
   const rows = j.items || [];
@@ -250,9 +274,37 @@ F("gridBody").addEventListener("click", async ev => {
   if (r.ok) fillForm(j);
 });
 
+async function viewRealData() {
+  await getToken();
+  const p = new URLSearchParams({
+    dealerCode: F("selDealer").value || "",
+    rptYear: F("txtNam").value.trim(),
+    rptMonth: F("cbbMonth").value
+  });
+  const r = await fetch("/api/mod-service/report-kpi-real-htc?" + p.toString(), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(j.message || "Lỗi lấy số thực tế", true); return; }
+  const m = j.realMetrics;
+  if (!m) { showMsg("Không có dữ liệu thực tế cho kỳ này.", true); return; }
+  NUM_FIELDS.forEach(k => {
+    const realKey = "real" + k;
+    if (m[realKey] !== undefined) F("f" + k).value = String(m[realKey]);
+  });
+  showMsg(`Đã nạp 34 chỉ tiêu thực tế từ ${m.roCount} RO (${m.rptMonth}/${m.rptYear}).`, false);
+}
+
 F("btnSave").addEventListener("click", saveKpi);
+F("btnViewReal").addEventListener("click", viewRealData);
 F("btnNew").addEventListener("click", resetForm);
 F("btnReload").addEventListener("click", loadList);
+F("btnFilter").addEventListener("click", loadList);
+F("btnExport").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mod-service/report-kpi/export?" + buildFilterParams().toString(), { headers: hdrs() });
+  if (!r.ok) { showMsg("Lỗi xuất CSV", true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Rpt_KPI.csv"; a.click();
+});
 (async function boot() { await initLookups(); await loadList(); })();
 </script>
 </body>

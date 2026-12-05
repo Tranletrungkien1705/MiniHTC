@@ -76,6 +76,15 @@ public static class ServiceModuleSeeder
                 "ALTER TABLE public.\"BomLines\" ADD COLUMN IF NOT EXISTS \"PartCode\" text NULL",
                 "ALTER TABLE public.\"MstParams\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL",
                 "ALTER TABLE public.\"MstParams\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
+                // Wave 6: đảm bảo cột idempotent cho GroupRepairs & MstVinModelOrginals trên PostgreSQL DB cũ
+                "ALTER TABLE public.\"GroupRepairs\" ADD COLUMN IF NOT EXISTS \"DealerCode\" text NULL",
+                "ALTER TABLE public.\"GroupRepairs\" ADD COLUMN IF NOT EXISTS \"IsActive\" text NULL DEFAULT '1'",
+                "ALTER TABLE public.\"GroupRepairs\" ADD COLUMN IF NOT EXISTS \"CreatedDate\" timestamp NULL",
+                "ALTER TABLE public.\"GroupRepairs\" ADD COLUMN IF NOT EXISTS \"CreatedBy\" text NULL",
+                "ALTER TABLE public.\"GroupRepairs\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL",
+                "ALTER TABLE public.\"GroupRepairs\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
+                "ALTER TABLE public.\"MstVinModelOrginals\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL",
+                "ALTER TABLE public.\"MstVinModelOrginals\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
             }
             : new[]
             {
@@ -138,6 +147,15 @@ public static class ServiceModuleSeeder
                 "ALTER TABLE \"BomLines\" ADD COLUMN \"PartCode\" TEXT NULL",
                 "ALTER TABLE \"MstParams\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
                 "ALTER TABLE \"MstParams\" ADD COLUMN \"LogLUBy\" TEXT NULL",
+                // Wave 6: SQLite idempotent ALTER TABLE cho GroupRepairs & MstVinModelOrginals
+                "ALTER TABLE \"GroupRepairs\" ADD COLUMN \"DealerCode\" TEXT NULL",
+                "ALTER TABLE \"GroupRepairs\" ADD COLUMN \"IsActive\" TEXT NULL DEFAULT '1'",
+                "ALTER TABLE \"GroupRepairs\" ADD COLUMN \"CreatedDate\" TEXT NULL",
+                "ALTER TABLE \"GroupRepairs\" ADD COLUMN \"CreatedBy\" TEXT NULL",
+                "ALTER TABLE \"GroupRepairs\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
+                "ALTER TABLE \"GroupRepairs\" ADD COLUMN \"LogLUBy\" TEXT NULL",
+                "ALTER TABLE \"MstVinModelOrginals\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
+                "ALTER TABLE \"MstVinModelOrginals\" ADD COLUMN \"LogLUBy\" TEXT NULL",
             };
 
         foreach (var sql in stmts)
@@ -300,6 +318,335 @@ public static class ServiceModuleSeeder
                             CreatedAt = DateTime.Now
                         }
                     );
+                }
+
+                // Wave 6: bổ sung idempotent MCC/DateMCC, GroupRepairs, MstVinModelOrginals nếu trống
+                var existingMcc = await db.MstParams.Where(x => x.OrgId == orgId && x.ParamType == "MCC" && x.DealerCode == defaultDealer)
+                    .Select(x => x.ParamCode.ToUpper()).ToListAsync();
+                if (!existingMcc.Contains("MCC"))
+                {
+                    db.MstParams.Add(new Models.MstParam { OrgId = orgId, DealerCode = defaultDealer, ParamCode = "MCC", ParamType = "MCC", ParamValue = "FIFO", Description = "Phương pháp tính giá vốn kho phụ tùng", LogLUBy = "SEED", LogLUDateTime = DateTime.Now });
+                }
+                if (!existingMcc.Contains("DATEMCC"))
+                {
+                    db.MstParams.Add(new Models.MstParam { OrgId = orgId, DealerCode = defaultDealer, ParamCode = "DateMCC", ParamType = "MCC", ParamValue = "", Description = "Thời điểm tính giá vốn kho phụ tùng", LogLUBy = "SEED", LogLUDateTime = DateTime.Now });
+                }
+                if (!await db.GroupRepairs.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.GroupRepairs.AddRange(
+                        new Models.GroupRepair { OrgId = orgId, GroupRNo = "TO-SCC", GroupRName = "Tổ Sửa chữa chung", DealerCode = defaultDealer, Note = "Tổ kỹ thuật bảo dưỡng và sửa chữa chung", IsActive = "1", CreatedBy = "SEED", CreatedDate = DateTime.Now, LogLUBy = "SEED", LogLUDateTime = DateTime.Now },
+                        new Models.GroupRepair { OrgId = orgId, GroupRNo = "TO-DS", GroupRName = "Tổ Đồng Sơn", DealerCode = defaultDealer, Note = "Tổ kỹ thuật thân vỏ và sơn", IsActive = "1", CreatedBy = "SEED", CreatedDate = DateTime.Now, LogLUBy = "SEED", LogLUDateTime = DateTime.Now }
+                    );
+                }
+                if (!await db.MstVinModelOrginals.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.MstVinModelOrginals.AddRange(
+                        new Models.MstVinModelOrginal { OrgId = orgId, VINCode = "KMJW", ModelCode = "STAREX", OrginalCode = "HMC", FlagActive = "1", CreatedBy = "SEED", CreatedDate = DateTime.Now, LogLUBy = "SEED", LogLUDateTime = DateTime.Now },
+                        new Models.MstVinModelOrginal { OrgId = orgId, VINCode = "RLUD", ModelCode = "ACCENT", OrginalCode = "HTMV", FlagActive = "1", CreatedBy = "SEED", CreatedDate = DateTime.Now, LogLUBy = "SEED", LogLUDateTime = DateTime.Now },
+                        new Models.MstVinModelOrginal { OrgId = orgId, VINCode = "MALA", ModelCode = "GRANDI10", OrginalCode = "HMI", FlagActive = "1", CreatedBy = "SEED", CreatedDate = DateTime.Now, LogLUBy = "SEED", LogLUDateTime = DateTime.Now }
+                    );
+                }
+
+                // Wave 6 FINAL: dữ liệu nền Clean-DB idempotent cho Dealers, SysUsers, Parts, Customers, Cars, ROs, Warranty, Stock
+                if (!await db.Dealers.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.Dealers.AddRange(
+                        new Models.Dealer { OrgId = orgId, DealerCode = "HTC", DealerName = "Hyundai Thành Công (HTC)", FlagDirect = "1", FlagActive = "1", FlagDealerHTC = "0", Status = "1" },
+                        new Models.Dealer { OrgId = orgId, DealerCode = "VN054", DealerName = "Hyundai Đông Đô", FlagDirect = "0", FlagActive = "1", FlagDealerHTC = "1", Status = "1", Address = "Hà Nội", Phone = "02437668899" },
+                        new Models.Dealer { OrgId = orgId, DealerCode = "VN055", DealerName = "Hyundai Giải Phóng", FlagDirect = "0", FlagActive = "1", FlagDealerHTC = "1", Status = "1", Address = "Hà Nội", Phone = "02438645566" }
+                    );
+                    await db.SaveChangesAsync();
+                }
+
+                if (!await db.SysUsers.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.SysUsers.AddRange(
+                        new Models.SysUser { OrgId = orgId, UserCode = "kien", UserName = "Kien", DealerCode = "HTC", FlagSysAdmin = "1", FlagActive = "1" },
+                        new Models.SysUser { OrgId = orgId, UserCode = "dl_vn054", UserName = "Dealer VN054", DealerCode = "VN054", FlagSysAdmin = "0", FlagActive = "1" }
+                    );
+                }
+
+                if (!await db.ServiceTradeMarks.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.ServiceTradeMarks.Add(new Models.ServiceTradeMark { OrgId = orgId, TradeMarkCode = "HYUNDAI", TradeMarkName = "Hyundai", DealerCode = "VN054", FlagActive = "1", CreatedBy = "SEED", CreatedDate = DateTime.Now });
+                }
+
+                if (!await db.ServiceModels.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.ServiceModels.AddRange(
+                        new Models.ServiceModel { OrgId = orgId, ModelCode = "ACCENT", ModelName = "Hyundai Accent", TradeMarkCode = "HYUNDAI", DealerCode = "VN054", FlagActive = "1", IsActive = "1" },
+                        new Models.ServiceModel { OrgId = orgId, ModelCode = "STAREX", ModelName = "Hyundai Starex", TradeMarkCode = "HYUNDAI", DealerCode = "VN054", FlagActive = "1", IsActive = "1" }
+                    );
+                }
+
+                if (!await db.SerMstSuppliers.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.SerMstSuppliers.Add(new Models.SerMstSupplier { OrgId = orgId, SupplierID = "SUP-TST", SupplierCode = "TST", SupplierName = "HTC Phụ Tùng Chính Hãng", DealerCode = "VN054", FlagActive = "1" });
+                }
+
+                if (!await db.ServiceParts.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.ServiceParts.AddRange(
+                        new Models.ServicePart { OrgId = orgId, PartID = "PT001", PartCode = "26300-35505", PartName = "Lọc dầu động cơ", EngName = "Oil Filter", Unit = "Cái", Price = 180000m, Cost = 120000m, VAT = 10m, Quantity = 25m, MinQuantity = 5m, DealerCode = "VN054", Location = "K1-A1", Model = "ACCENT", FlagActive = "1" },
+                        new Models.ServicePart { OrgId = orgId, PartID = "PT002", PartCode = "28113-H8100", PartName = "Lọc gió động cơ", EngName = "Air Filter", Unit = "Cái", Price = 290000m, Cost = 200000m, VAT = 10m, Quantity = 12m, MinQuantity = 4m, DealerCode = "VN055", Location = "K2-B1", Model = "ACCENT", FlagActive = "1" }
+                    );
+                }
+
+                if (!await db.SerInvStockBalances.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.SerInvStockBalances.AddRange(
+                        new Models.SerInvStockBalance { OrgId = orgId, StockBalanceID = "SB-01", DealerCode = "VN054", PartID = "PT001", LocationCode = "K1-A1", LocationID = "LOC1", InStockQuantity = 25m, CreatedBy = "SEED", CreatedDate = DateTime.Now },
+                        new Models.SerInvStockBalance { OrgId = orgId, StockBalanceID = "SB-02", DealerCode = "VN055", PartID = "PT002", LocationCode = "K2-B1", LocationID = "LOC2", InStockQuantity = 12m, CreatedBy = "SEED", CreatedDate = DateTime.Now }
+                    );
+                }
+
+                if (!await db.ShareParts.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.ShareParts.Add(new Models.SharePart { OrgId = orgId, ShareNo = "SP-VN055-001", DealerCode = "VN055", PartCode = "26300-35505", PartName = "Lọc dầu động cơ", Unit = "Cái", InStock = 18m, MinQuantity = 5m, QuantityShare = 10m, Remark = "Sẵn sàng điều chuyển", Status = "Open" });
+                }
+
+                if (!await db.ServiceCustomers.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.ServiceCustomers.Add(new Models.ServiceCustomer { OrgId = orgId, CusCode = "CUS-001", CusName = "Nguyễn Văn An", DealerCode = "VN054", Mobile = "0912345678", Address = "123 Cầu Giấy, Hà Nội", IDCardNo = "001090001234", ProvinceCode = "HN", DistrictCode = "CG", CreatedBy = "SEED", CreatedDate = DateTime.Now });
+                }
+
+                if (!await db.ServiceCars.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.ServiceCars.Add(new Models.ServiceCar
+                    {
+                        OrgId = orgId,
+                        FrameNo = "RLUD411BAPN000001",
+                        PlateNo = "30A-12345",
+                        EngineNo = "G4FL123456",
+                        ModelCode = "ACCENT",
+                        ColorCode = "PW6",
+                        TradeMark = "HYUNDAI",
+                        DealerCode = "VN054",
+                        CusID = "CUS-001",
+                        CusName = "Nguyễn Văn An",
+                        CusMobile = "0912345678",
+                        WarrantyRegistrationDate = DateTime.Today.AddMonths(-6),
+                        WarrantyExpiresDate = DateTime.Today.AddYears(4),
+                        CusConfirmedWarrantyDate = DateTime.Today.AddMonths(-6),
+                        BatteryNo = "BAT-001",
+                        SerialNo = "AVN-001",
+                        FlagActive = "1",
+                        CreatedBy = "SEED",
+                        CreatedDate = DateTime.Now
+                    });
+                }
+
+                if (!await db.InvCarWarranties.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.InvCarWarranties.Add(new Models.InvCarWarranty
+                    {
+                        OrgId = orgId,
+                        VIN = "RLUD411BAPN000001",
+                        PlateNo = "30A-12345",
+                        ModelCode = "ACCENT",
+                        DealerCode = "VN054",
+                        ReceiveDate = DateTime.Today.AddMonths(-7),
+                        DeliveryDate = DateTime.Today.AddMonths(-6),
+                        CustomerConfirmDate = DateTime.Today.AddMonths(-6),
+                        CustomerName = "Nguyễn Văn An",
+                        CustomerPhoneNo = "0912345678",
+                        WarrantyKm = "100000",
+                        CarWarrantyStatus = "A",
+                        CreateBy = "SEED",
+                        CreateDTime = DateTime.Now
+                    });
+                }
+
+                if (!await db.WarrantyExtensionDateLogs.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.WarrantyExtensionDateLogs.Add(new Models.WarrantyExtensionDateLog
+                    {
+                        OrgId = orgId,
+                        VIN = "RLUD411BAPN000001",
+                        ExtCategoryCode = "EXT-ACQUY",
+                        ExtCategoryName = "Gia hạn bảo hành Ắc quy",
+                        ExtensionDate = DateTime.Today.AddYears(2),
+                        Remark = "Gói gia hạn tiêu chuẩn",
+                        FlagActive = "1",
+                        CreatedBy = "SEED",
+                        CreatedAt = DateTime.Now,
+                        UpdatedAt = DateTime.Now
+                    });
+                }
+
+                if (!await db.RepairOrders.AnyAsync(x => x.OrgId == orgId))
+                {
+                    var ro = new Models.RepairOrder
+                    {
+                        OrgId = orgId,
+                        RONo = "RO-2026-001",
+                        DealerCode = "VN054",
+                        LicensePlate = "30A-12345",
+                        Vin = "RLUD411BAPN000001",
+                        EngineNo = "G4FL123456",
+                        ModelID = "ACCENT",
+                        TradeMarkCode = "HYUNDAI",
+                        TrademarkNameModel = "Hyundai - Hyundai Accent",
+                        ColorCode = "PW6",
+                        CusID = "CUS-001",
+                        CusName = "Nguyễn Văn An",
+                        CusMobile = "0912345678",
+                        CusAddress = "123 Cầu Giấy, Hà Nội",
+                        Km = "15000",
+                        CusRequest = "Bảo dưỡng định kỳ 15.000km + thay lọc dầu",
+                        Status = "PAID",
+                        ROType = "1",
+                        Creator = "kien",
+                        CheckInDate = DateTime.Today.AddDays(-2),
+                        ActualDeliveryDate = DateTime.Today.AddDays(-1),
+                        FinishedDate = DateTime.Today.AddDays(-1),
+                        PaidCreatedDate = DateTime.Today.AddDays(-1),
+                        BatteryNo = "BAT-001",
+                        SerialNo = "AVN-001",
+                        WarrantyKM = 100000m,
+                        CreatedAt = DateTime.Today.AddDays(-2)
+                    };
+                    db.RepairOrders.Add(ro);
+                    await db.SaveChangesAsync();
+
+                    db.RoServiceItems.Add(new Models.RoServiceItem
+                    {
+                        OrgId = orgId,
+                        RoId = ro.Id,
+                        SerCode = "BD-15K",
+                        SerName = "Bảo dưỡng cấp 15.000km",
+                        ExpenseType = "ROREPAIR",
+                        Factor = 1.5m,
+                        Price = 300000m,
+                        Vat = 10m,
+                        Amount = 495000m,
+                        Engineer = "Nguyễn Văn KTV"
+                    });
+                    db.RoPartItems.Add(new Models.RoPartItem
+                    {
+                        OrgId = orgId,
+                        RoId = ro.Id,
+                        PartCode = "26300-35505",
+                        PartName = "Lọc dầu động cơ",
+                        Unit = "Cái",
+                        ExpenseType = "ROREPAIR",
+                        NeedQty = 1m,
+                        Factor = 1m,
+                        UnitPrice = 180000m,
+                        Vat = 10m,
+                        Amount = 198000m
+                    });
+                }
+
+                if (!await db.PartStockIns.AnyAsync(x => x.OrgId == orgId))
+                {
+                    var si = new Models.PartStockIn
+                    {
+                        OrgId = orgId,
+                        StockInNo = "SI-2026-001",
+                        StockInDate = DateTime.Today.AddDays(-5),
+                        StockInType = "1",
+                        WarehouseCode = "KHO-VN054",
+                        DealerCode = "VN054",
+                        SupplierID = "SUP-TST",
+                        Status = "3"
+                    };
+                    db.PartStockIns.Add(si);
+                    await db.SaveChangesAsync();
+
+                    db.PartStockInLines.Add(new Models.PartStockInLine
+                    {
+                        OrgId = orgId,
+                        StockInId = si.Id,
+                        PartCode = "26300-35505",
+                        PartName = "Lọc dầu động cơ",
+                        Unit = "Cái",
+                        Location = "K1-A1",
+                        Quantity = 30m,
+                        Price = 120000m,
+                        VAT = 10m,
+                        BeforeTax = 3600000m,
+                        AfterTax = 3960000m
+                    });
+                    db.PartInstances.Add(new Models.PartInstance
+                    {
+                        OrgId = orgId,
+                        DealerCode = "VN054",
+                        PartCode = "26300-35505",
+                        PartID = "PT001",
+                        Status = "1",
+                        StockInId = si.Id,
+                        StockInNo = si.StockInNo,
+                        LocationID = "K1-A1",
+                        Quantity = 25m,
+                        SIPrice = 120000m,
+                        SIVAT = 10m,
+                        DateIn = DateTime.Today.AddDays(-5)
+                    });
+                }
+
+                if (!await db.ServiceWarrantyClaims.AnyAsync(x => x.OrgId == orgId))
+                {
+                    var clm = new Models.ServiceWarrantyClaim
+                    {
+                        OrgId = orgId,
+                        ROWNo = "BCBH-2026-001",
+                        DealerCode = "VN054",
+                        RONo = "RO-2026-001",
+                        Vin = "RLUD411BAPN000001",
+                        PlateNo = "30A-12345",
+                        ModelID = "ACCENT",
+                        ROWTypeCode = "SB",
+                        ROWTypeDtlCode = "W",
+                        WarrantyStatus = "ACCE",
+                        Amount = 693000m,
+                        CreatedBy = "SEED"
+                    };
+                    db.ServiceWarrantyClaims.Add(clm);
+                    await db.SaveChangesAsync();
+
+                    db.WarrantyClaimPartItems.Add(new Models.WarrantyClaimPartItem
+                    {
+                        OrgId = orgId,
+                        ClaimId = clm.Id,
+                        PartCode = "26300-35505",
+                        PartName = "Lọc dầu động cơ",
+                        Quantity = 1m,
+                        Price = 180000m,
+                        Factor = 1m,
+                        Vat = 10m,
+                        WarrantyStatus = "ACCE"
+                    });
+                    db.WarrantyClaimServiceItems.Add(new Models.WarrantyClaimServiceItem
+                    {
+                        OrgId = orgId,
+                        ClaimId = clm.Id,
+                        SerID = "BD-15K",
+                        SerCode = "BD-15K",
+                        SerName = "Bảo dưỡng cấp 15.000km",
+                        ROWSerType = "CVC",
+                        Factor = 1.5m,
+                        Price = 300000m,
+                        VAT = 10m,
+                        WarrantyStatus = "ACCE"
+                    });
+                }
+
+                if (!await db.CampaignMarketings.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.CampaignMarketings.Add(new Models.CampaignMarketing
+                    {
+                        OrgId = orgId,
+                        CamMarketingNo = "CM-2026-001",
+                        CamMarketingName = "Chiến dịch chăm sóc xe hè 2026",
+                        CamMarketingDesc = "Giảm 15% lọc dầu động cơ",
+                        CamMarketingStatus = "P",
+                        EffDateStart = DateTime.Today.AddDays(-5),
+                        EffDateEnd = DateTime.Today.AddMonths(2),
+                        ConditionDealer = "VN054",
+                        CreateBy = "SEED",
+                        CreateDTime = DateTime.Now
+                    });
                 }
 
                 await db.SaveChangesAsync();

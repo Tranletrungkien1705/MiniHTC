@@ -96,6 +96,8 @@
             <th>Ngày vào xưởng</th>
             <th>Dự kiến giao</th>
             <th>Thanh toán xong</th>
+            <th>Người tạo</th>
+            <th>Nội dung CV</th>
             <th>Chi tiết</th>
           </tr>
         </thead>
@@ -159,7 +161,7 @@ function buildParams() {
   if (F("txtCusName").value.trim()) p.set("cusName", F("txtCusName").value.trim());
   if (F("chkWH").checked) p.set("isHistory", "true");
   const st = [];
-  if (F("chkChoSua").checked) st.push("CRE","PRT","HRO");
+  if (F("chkChoSua").checked) st.push("PRT","HRO");
   if (F("chkDangSua").checked) st.push("INGA");
   if (F("chkSuaXong").checked) st.push("RPRD");
   if (F("checkEnd").checked) st.push("CEND");
@@ -187,7 +189,7 @@ async function searchRO() {
   const rows = j.items || [];
   F("rowCount").textContent = String(rows.length);
   if (!rows.length) {
-    F("gridBody").innerHTML = '<tr><td colspan="12" class="c" style="padding:14px;color:var(--muted)">Không có lệnh sửa chữa phù hợp.</td></tr>';
+    F("gridBody").innerHTML = '<tr><td colspan="14" class="c" style="padding:14px;color:var(--muted)">Không có lệnh sửa chữa phù hợp.</td></tr>';
     return;
   }
   F("gridBody").innerHTML = rows.map((x, i) => `<tr>
@@ -202,6 +204,8 @@ async function searchRO() {
     <td>${esc(x.checkInDate)}</td>
     <td>${esc(x.planedDeliveryDate)}</td>
     <td>${esc(x.paidCreatedDate)}</td>
+    <td>${esc(x.creator)}</td>
+    <td>${esc(x.cusRequest)}</td>
     <td><button class="sm" data-roid="${x.roId}">Xem RO</button></td>
   </tr>`).join("");
 }

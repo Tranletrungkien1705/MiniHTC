@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo Nhập - Xuất - Tồn HTC (FrmReportInOutStockHTC)</title>
+<style>
+  :root{color-scheme:light dark;--bg:#0b1020;--card:#11182c;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--muted:#94a3b8}
+  @media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--muted:#475569}}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:16px 20px;background:var(--bg);line-height:1.45;font-size:13px}
+  .wrap{max-width:1520px;margin:0 auto}
+  .hdr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:19px;margin:0} .tag{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .card-title{font-weight:700;font-size:13px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;max-height:460px}
+  table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left}
+  th{font-size:11px;font-weight:700;background:rgba(148,163,184,.12);position:sticky;top:0;z-index:1}
+  tfoot td{font-weight:700;background:rgba(148,163,184,.08)}
+  td.c,th.c{text-align:center} td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .msg{font-size:12px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
+  .msg.show{display:inline-block}
+  .msg.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+  .msg.err{background:rgba(220,38,38,.14);color:var(--err)}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>Báo cáo Nhập - Xuất - Tồn kho phụ tùng (HTC)</h1>
+      <div class="tag">port 1:1 FrmReportInOutStockHTC.cs — Ser_InventoryReport_InOutBalance_HTC</div>
+    </div>
+    <div class="bar">
+      <a class="nav" href="/ser_inventory_acc_stock_in.html">Kế toán nhập kho →</a>
+      <a class="nav" href="/ser_inventory_acc_stock_out_01.html">Kế toán xuất kho →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Điều kiện báo cáo</span><span id="msgBox" class="msg"></span></div>
+    <div class="grid">
+      <div class="field"><label>Đại lý (HTC) *</label><select id="lueDealer"></select></div>
+      <div class="field"><label>Từ ngày *</label><input id="deFrom" type="date"></div>
+      <div class="field"><label>Đến ngày *</label><input id="deTo" type="date"></div>
+      <div class="field"><label>Mã phụ tùng</label><input id="txtPartCode" placeholder="Lọc mã PT..."></div>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <button class="primary" id="btnSearch">Xem báo cáo</button>
+      <button id="btnExport">Xuất CSV</button>
+      <span class="tag" style="margin-left:auto">Số dòng: <b id="rowCount">0</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c">STT</th>
+            <th>Mã phụ tùng</th>
+            <th>Tên hàng</th>
+            <th>ĐVT</th>
+            <th>Kho-Vị trí</th>
+            <th class="n">SL đầu (SLD)</th>
+            <th class="n">Trị giá đầu (TGD)</th>
+            <th class="n">SL nhập (SLN)</th>
+            <th class="n">Trị giá nhập (TGN)</th>
+            <th class="n">SL xuất (SLX)</th>
+            <th class="n">Trị giá xuất (TGX)</th>
+            <th class="n">SL cuối (SLC)</th>
+            <th class="n">Trị giá cuối (TGC)</th>
+          </tr>
+        </thead>
+        <tbody id="gridBody"></tbody>
+        <tfoot id="gridFoot"></tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = "demo-htc";
+const F = id => document.getElementById(id);
+let TOKEN = null;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const cached = localStorage.getItem("minihtc_token");
+  if (cached) { TOKEN = cached; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const j = JSON.parse(txt); TOKEN = j.access_token || j.token; }
+      else if (txt.length > 20) TOKEN = txt;
+      if (TOKEN) return TOKEN;
+    }
+  } catch (_) {}
+  return "";
+}
+function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function fmt(n) { return Number(n || 0).toLocaleString("vi-VN", { maximumFractionDigits: 2 }); }
+function showMsg(txt, err) { const el = F("msgBox"); el.textContent = txt; el.className = "msg show " + (err ? "err" : "ok"); }
+
+async function initLookups() {
+  await getToken();
+  const r = await fetch("/api/mod-service/wave6-lookups", { headers: hdrs() });
+  const j = await r.json();
+  const dls = j.htcDealers && j.htcDealers.length ? j.htcDealers : (j.dealers || []);
+  F("lueDealer").innerHTML = dls.map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`).join("");
+}
+
+function buildParams() {
+  const p = new URLSearchParams();
+  if (F("lueDealer").value) p.set("dealerCode", F("lueDealer").value);
+  if (F("deFrom").value) p.set("fromDate", F("deFrom").value);
+  if (F("deTo").value) p.set("toDate", F("deTo").value);
+  if (F("txtPartCode").value.trim()) p.set("partCode", F("txtPartCode").value.trim());
+  return p;
+}
+
+async function doSearch() {
+  await getToken();
+  F("msgBox").className = "msg";
+  const r = await fetch("/api/mod-service/report-in-out-stock-htc?" + buildParams().toString(), { headers: hdrs() });
+  const j = await r.json();
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  const rows = j.items || [];
+  F("rowCount").textContent = String(rows.length);
+  F("gridBody").innerHTML = rows.length
+    ? rows.map((x, i) => `<tr>
+        <td class="c">${i + 1}</td>
+        <td><b>${esc(x.partCode)}</b></td>
+        <td>${esc(x.vieName)}</td>
+        <td>${esc(x.unit)}</td>
+        <td>${esc(x.location)}</td>
+        <td class="n">${fmt(x.sld)}</td>
+        <td class="n">${fmt(x.tgd)}</td>
+        <td class="n">${fmt(x.sln)}</td>
+        <td class="n">${fmt(x.tgn)}</td>
+        <td class="n">${fmt(x.slx)}</td>
+        <td class="n">${fmt(x.tgx)}</td>
+        <td class="n"><b>${fmt(x.slc)}</b></td>
+        <td class="n"><b>${fmt(x.tgc)}</b></td>
+      </tr>`).join("")
+    : '<tr><td colspan="13" class="c" style="padding:14px;color:var(--muted)">Không có phát sinh tồn kho trong kỳ.</td></tr>';
+  F("gridFoot").innerHTML = rows.length
+    ? `<tr><td colspan="5">TỔNG CỘNG</td><td class="n">${fmt(j.sumSLD)}</td><td class="n">${fmt(j.sumTGD)}</td><td class="n">${fmt(j.sumSLN)}</td><td class="n">${fmt(j.sumTGN)}</td><td class="n">${fmt(j.sumSLX)}</td><td class="n">${fmt(j.sumTGX)}</td><td class="n">${fmt(j.sumSLC)}</td><td class="n">${fmt(j.sumTGC)}</td></tr>`
+    : "";
+}
+
+F("btnSearch").addEventListener("click", doSearch);
+F("btnExport").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/mod-service/report-in-out-stock-htc/export?" + buildParams().toString(), { headers: hdrs() });
+  if (!r.ok) { const j = await r.json(); showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "InOutStockHTC.csv"; a.click();
+});
+(async function boot() {
+  const now = new Date();
+  F("deFrom").value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+  F("deTo").value = now.toISOString().slice(0, 10);
+  await initLookups();
+  if (F("lueDealer").value) await doSearch();
+})();
+</script>
+</body>
+</html>

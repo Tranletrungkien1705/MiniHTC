@@ -163,6 +163,7 @@ F("btnView").addEventListener("click", loadReport);
 F("btnExport").addEventListener("click", async () => {
   await getToken();
   const r = await fetch("/api/mod-service/service-reports/export?" + buildParams().toString(), { headers: hdrs() });
+  if (!r.ok) { const j = await r.json(); showMsg(`[${j.errorCode || r.status}] ${j.message}`, true); return; }
   const blob = await r.blob();
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${CUR_KEY}.csv`; a.click();
 });

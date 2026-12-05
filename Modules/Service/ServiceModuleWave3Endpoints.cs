@@ -375,6 +375,7 @@ public static class ServiceModuleWave3Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
 
@@ -988,6 +989,7 @@ public static class ServiceModuleWave3Endpoints
                     if (dupModify)
                     {
                         await tx.RollbackAsync();
+                        db.ChangeTracker.Clear();
                         return Results.BadRequest(new
                         {
                             errorCode = "ErrCarSv.Ser_ServiceCode_Exist",
@@ -1020,6 +1022,7 @@ public static class ServiceModuleWave3Endpoints
                     if (dupCreate)
                     {
                         await tx.RollbackAsync();
+                        db.ChangeTracker.Clear();
                         return Results.BadRequest(new
                         {
                             errorCode = "ErrCarSv.Ser_ServiceCode_Exist",
@@ -1084,6 +1087,7 @@ public static class ServiceModuleWave3Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
 
@@ -1946,6 +1950,7 @@ public static class ServiceModuleWave3Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
 
@@ -2016,6 +2021,7 @@ public static class ServiceModuleWave3Endpoints
                         if (totalAvail < l.QtyPay)
                         {
                             await tx.RollbackAsync();
+                            db.ChangeTracker.Clear();
                             return Results.BadRequest(new
                             {
                                 errorCode = "ErrCarSv.Ser_SupplierPayment_Save_Input_QtyInventoryNotEnough",
@@ -2079,6 +2085,7 @@ public static class ServiceModuleWave3Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });

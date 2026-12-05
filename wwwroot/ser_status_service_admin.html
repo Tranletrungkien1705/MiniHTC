@@ -59,6 +59,13 @@
       <div class="field"><label>Đại lý</label><select id="selDealer"></select></div>
       <div class="field"><label>Chu kỳ làm mới (giây)</label><input id="txtRefresh" type="number" min="5" max="3600" value="30"></div>
       <div class="field"><label>URL ảnh quảng cáo</label><input id="txtBanner" placeholder="https://..."></div>
+      <div class="field"><label>Ngày hiển thị</label><input id="deDate" type="date"></div>
+      <div class="field"><label>Lọc ngày &amp; cỡ trang</label>
+        <div class="bar">
+          <label><input type="checkbox" id="chkAllDates" checked> Tất cả ngày</label>
+          <select id="cboPageSize"><option value="20" selected>20</option><option value="30">30</option><option value="50">50</option></select>
+        </div>
+      </div>
       <div class="field"><label>Trạng thái hiển thị</label>
         <div class="bar">
           <label><input type="checkbox" id="chkDangSua" checked> Đang sửa</label>
@@ -70,11 +77,19 @@
     <div class="bar" style="margin-top:10px">
       <button class="primary" id="btnSaveCfg">Lưu cấu hình Mst_Param</button>
       <button id="btnReload">Tải lại bảng</button>
+      <span id="bannerWrap" style="display:none"><img id="imgBannerPreview" alt="Ads Banner" style="max-height:42px;border-radius:6px;border:1px solid var(--line)"></span>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-title"><span>Bảng giám sát tiến độ sửa chữa (<span id="rowCount">0</span> xe)</span></div>
+    <div class="card-title">
+      <span>Bảng giám sát tiến độ sửa chữa (<span id="rowCount">0</span> xe)</span>
+      <div class="bar">
+        <button id="btnPrev">← Trước</button>
+        <span>Trang <b id="lblPage">1/1</b></span>
+        <button id="btnNext">Sau →</button>
+      </div>
+    </div>
     <div class="tbl-wrap">
       <table>
         <thead>
@@ -100,6 +115,9 @@
 const API_KEY = "demo-htc";
 const F = id => document.getElementById(id);
 let TOKEN = null;
+let CUR_PAGE = 1;
+let TOTAL_PAGES = 1;
+let REFRESH_TIMER = null;
 
 async function getToken() {
   if (TOKEN) return TOKEN;
@@ -128,20 +146,42 @@ async function initLookups() {
     .concat((j.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} - ${esc(d.dealerName)}</option>`)).join("");
 }
 
-async function loadAdmin() {
+function renderBannerPreview(url) {
+  const u = (url || "").trim();
+  if (/^(https?:\/\/|\/)/i.test(u)) {
+    F("imgBannerPreview").src = u;
+    F("bannerWrap").style.display = "inline-block";
+  } else {
+    F("imgBannerPreview").removeAttribute("src");
+    F("bannerWrap").style.display = "none";
+  }
+}
+
+async function loadAdmin(page) {
   await getToken();
+  if (typeof page === "number" && page >= 1) CUR_PAGE = page;
   const p = new URLSearchParams();
   if (F("selDealer").value) p.set("dealerCode", F("selDealer").value);
+  if (F("deDate").value) p.set("dateCurrent", F("deDate").value);
+  p.set("allDates", F("chkAllDates").checked ? "true" : "false");
+  p.set("page", String(CUR_PAGE));
+  p.set("pageSize", F("cboPageSize").value || "20");
   const r = await fetch("/api/mod-service/status-service/admin?" + p.toString(), { headers: hdrs() });
   const j = await r.json();
   if (!r.ok) { showMsg(j.message || "Lỗi tải dữ liệu Admin", true); return; }
   F("lblTime").textContent = j.serverTime || "";
+  TOTAL_PAGES = Math.max(1, j.totalPages || 1);
+  F("lblPage").textContent = `${CUR_PAGE}/${TOTAL_PAGES}`;
   if (j.paramsConfig) {
     F("chkDangSua").checked = j.paramsConfig.flagDangSua === "1";
     F("chkChoGiao").checked = j.paramsConfig.flagChoGiaoXe === "1";
     F("chkTamDung").checked = j.paramsConfig.flagTamDung === "1";
-    F("txtRefresh").value = String(j.paramsConfig.refreshIntervalSec || 30);
+    const sec = Number(j.paramsConfig.refreshIntervalSec || 30);
+    F("txtRefresh").value = String(sec);
     F("txtBanner").value = j.paramsConfig.adsBannerUrl || "";
+    renderBannerPreview(j.paramsConfig.adsBannerUrl);
+    if (REFRESH_TIMER) clearInterval(REFRESH_TIMER);
+    if (sec >= 5 && sec <= 3600) REFRESH_TIMER = setInterval(() => loadAdmin(), sec * 1000);
   }
   const rows = j.items || [];
   F("rowCount").textContent = String(j.total || 0);
@@ -185,9 +225,14 @@ async function saveParams() {
 }
 
 F("btnSaveCfg").addEventListener("click", saveParams);
-F("btnReload").addEventListener("click", loadAdmin);
-F("selDealer").addEventListener("change", loadAdmin);
-(async function boot() { await initLookups(); await loadAdmin(); })();
+F("btnReload").addEventListener("click", () => loadAdmin(1));
+F("selDealer").addEventListener("change", () => loadAdmin(1));
+F("cboPageSize").addEventListener("change", () => loadAdmin(1));
+F("chkAllDates").addEventListener("change", () => loadAdmin(1));
+F("deDate").addEventListener("change", () => loadAdmin(1));
+F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) loadAdmin(CUR_PAGE - 1); });
+F("btnNext").addEventListener("click", () => { if (CUR_PAGE < TOTAL_PAGES) loadAdmin(CUR_PAGE + 1); });
+(async function boot() { F("deDate").value = new Date().toISOString().slice(0, 10); await initLookups(); await loadAdmin(1); })();
 </script>
 </body>
 </html>
