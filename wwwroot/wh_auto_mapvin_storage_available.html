@@ -18,7 +18,7 @@
 </style></head>
 <body>
 <h1>Tỷ lệ phân bổ tổng MapVIN (3 miền) <span class="muted">(port 1:1 FrmAuto_MapVIN_Storage_Available.cs — Auto_MapVIN_DistributionSumRate)</span></h1>
-<p class="muted">Khoá bộ ba (ModelCode, SpecCode, ColorExtCode). Tỷ lệ MBVal, MTVal, MNVal thuộc [0..100] và tổng ≤ 100%.</p>
+<p class="muted">Khoá bộ ba (ModelCode, SpecCode, ColorExtCode). Tỷ lệ MBVal, MTVal, MNVal thuộc [0..100] và tổng = 100%.</p>
 <div class="card">
   <div class="bar">
     <div><label>Model</label><input id="fModel" style="width:120px" placeholder="Lọc Model"></div>
@@ -107,7 +107,7 @@ function validateRow(x){
   if(!x.modelCode||!x.specCode||!x.colorExtCode) return "Mã Model, Spec và Màu ngoại thất không được để trống!";
   const mb=+x.mbVal, mt=+x.mtVal, mn=+x.mnVal;
   if([mb,mt,mn].some(v=>!Number.isFinite(v)||v<0||v>100)) return "Tỷ lệ Cầu map 3 miền phải nằm trong [0..100]!";
-  if(mb+mt+mn>100) return "Tổng tỷ lệ MB(%) + MT(%) + MN(%) phải <= 100!";
+  if(Math.abs((mb+mt+mn)-100)>0.0001) return "Tổng tỷ lệ MB(%) + MT(%) + MN(%) phải bằng đúng 100%!";
   return null;
 }
 
@@ -161,12 +161,12 @@ F("btnSave").addEventListener("click",async ()=>{
   if(dels.length===0&&edits.length===0){ say("Không có dòng nào thay đổi.",false); return; }
   const mapDto=x=>({modelCode:x.modelCode,specCode:x.specCode,colorExtCode:x.colorExtCode,mbVal:+x.mbVal,mtVal:+x.mtVal,mnVal:+x.mnVal});
   if(dels.length>0){
-    const r=await fetch("/api/dms40/mapvin-distsum-rates/save",{method:"POST",headers:H(true),body:JSON.stringify({flagIsDelete:"1",rows:dels.map(mapDto)})});
-    const d=await r.json(); if(!r.ok){ say("Lỗi xóa: "+(d.error||r.status),false); return; }
+    const r=await fetch("/api/wh/mapvin-distsum-rates/save",{method:"POST",headers:H(true),body:JSON.stringify({flagIsDelete:"1",rows:dels.map(mapDto)})});
+    const d=await r.json(); if(!r.ok){ say("Lỗi xóa: "+(d.error||d.code||r.status),false); return; }
   }
   if(edits.length>0){
-    const r=await fetch("/api/dms40/mapvin-distsum-rates/save",{method:"POST",headers:H(true),body:JSON.stringify({flagIsDelete:"0",rows:edits.map(mapDto)})});
-    const d=await r.json(); if(!r.ok){ say("Lỗi lưu: "+(d.error||r.status),false); return; }
+    const r=await fetch("/api/wh/mapvin-distsum-rates/save",{method:"POST",headers:H(true),body:JSON.stringify({flagIsDelete:"0",rows:edits.map(mapDto)})});
+    const d=await r.json(); if(!r.ok){ say("Lỗi lưu: "+(d.error||d.code||r.status),false); return; }
   }
   say("Lưu thành công!",true); await load();
 });

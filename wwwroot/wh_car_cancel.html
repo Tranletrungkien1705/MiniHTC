@@ -40,10 +40,10 @@
 <table>
   <thead><tr>
     <th><input id="chkAll" type="checkbox"></th><th>STT</th><th>CarID</th><th>VIN</th><th>Model</th><th>Spec</th><th>Mô tả</th>
-    <th>Màu</th><th>Tên màu</th><th>Số ĐH</th><th>% TT</th><th>Ghi chú hủy</th>
+    <th>Màu</th><th>Tên màu</th><th>Mã màu VIN</th><th>Tên màu VIN</th><th>Số ĐH</th><th>% TT</th><th>Ghi chú hủy</th>
     <th>FlagMapVIN</th><th>FlagEarlyCancel</th><th>FlagLXX</th><th>FlagTestCar</th>
   </tr></thead>
-  <tbody id="rows"><tr><td colspan="16" class="muted">Tìm kiếm để thêm xe vào lưới.</td></tr></tbody>
+  <tbody id="rows"><tr><td colspan="18" class="muted">Tìm kiếm để thêm xe vào lưới.</td></tr></tbody>
 </table>
 </div>
 <script>
@@ -83,13 +83,13 @@ function render(){
     <td><input type="checkbox" class="r-chk" data-idx="${i}" ${x._chk?"checked":""}></td>
     <td>${i+1}</td>
     <td><b>${esc(x.carId)}</b></td><td>${esc(x.vin)}</td><td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.description)}</td>
-    <td>${esc(x.colorCode)}</td><td>${esc(x.colorName)}</td><td>${esc(x.soCode)}</td><td>${x.paymentPercent??0}%</td>
+    <td>${esc(x.colorCode)}</td><td>${esc(x.colorName)}</td><td>${esc(x.colorVinCode??x.colorCode)}</td><td>${esc(x.colorVinName??x.colorName)}</td><td>${esc(x.soCode)}</td><td>${x.paymentPercent??0}%</td>
     <td><input class="rmk f-rmk" data-idx="${i}" value="${esc(x.carCancelRemark)}"></td>
     <td><input class="cell f-mv" data-idx="${i}" value="${esc(x.flagMapVIN)}"></td>
     <td><input class="cell f-ec" data-idx="${i}" value="${esc(x.flagEarlyCancel)}"></td>
     <td><input class="cell f-do" data-idx="${i}" value="${esc(x.flagCarDeliveryOrder)}"></td>
     <td><input class="cell f-tc" data-idx="${i}" value="${esc(x.flagTestCar)}"></td>
-  </tr>`).join("")||'<tr><td colspan="16" class="muted">Chưa có xe trong lưới.</td></tr>';
+  </tr>`).join("")||'<tr><td colspan="18" class="muted">Chưa có xe trong lưới.</td></tr>';
 }
 
 F("chkAll").addEventListener("change",e=>{
@@ -194,7 +194,7 @@ F("btnCancel").addEventListener("click",async ()=>{
   await token();
   const closed=[];
   for(const x of sel){
-    const r=await fetch("/api/cancels",{
+    const r=await fetch("/api/wh/cancels",{
       method:"POST",headers:H(true),
       body:JSON.stringify({vin:x.vin,cancelTypeCode:tp,carCancelRemark:x.carCancelRemark??"",flagEarlyCancel:x.flagEarlyCancel,flagMapVIN:x.flagMapVIN})
     });

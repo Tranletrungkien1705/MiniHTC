@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo thiết bị đã tháo (Unmap) chưa nhập kho</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1160px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Báo cáo thiết bị đã tháo (Unmap) chưa nhập kho <span class="muted">(port 1:1 FrmRptThietBiUnMapChuaNhapKho.cs — Rpt_GPSDvUnMapButNotInSto_ForGPS)</span></h1>
+<p class="muted">Liệt kê thiết bị GPS có MapStatus = '0' và InStatus = '0' (đã tháo khỏi xe nhưng chưa nhập lại kho thiết bị).</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Mã thiết bị GPS</label><input id="fGps" style="width:180px"></div>
+    <div><label>Unmap từ ngày</label><input id="fFrom" type="date"></div>
+    <div><label>Unmap đến ngày</label><input id="fTo" type="date"></div>
+    <label style="display:flex;gap:5px;align-items:center;padding-bottom:6px"><input id="chkWh" type="checkbox"> Kho lưu trữ (WH)</label>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>STT</th><th>Kho</th><th>Mã thiết bị GPS</th><th>VIN đã tháo</th><th>Thời gian Unmap</th><th>Người Unmap</th><th>Mã Đại lý</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="7" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){ const txt=(await r.text()).trim(); if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; } else TOKEN=txt; if(TOKEN) return TOKEN; }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}; }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+async function search(){
+  await token();
+  const q=new URLSearchParams();
+  if(F("fGps").value.trim()) q.set("gpsDvNo",F("fGps").value.trim());
+  if(F("fFrom").value) q.set("fromDate",F("fFrom").value);
+  if(F("fTo").value) q.set("toDate",F("fTo").value);
+  if(F("chkWh").checked) q.set("dataWH","true");
+  const r=await fetch("/api/wh/reports/gps-unmap-not-in-sto?"+q.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi: "+(d.error||r.status),false); return; }
+  const items=d.items||[];
+  F("rows").innerHTML=items.map((x,i)=>`<tr>
+    <td>${i+1}</td>
+    <td>${esc(x.storageCode)}</td>
+    <td><b>${esc(x.gpsDvNo)}</b></td>
+    <td>${esc(x.vin)}</td>
+    <td>${esc(String(x.unMapDateTime||"").slice(0,19).replace("T"," "))}</td>
+    <td>${esc(x.unMapBy)}</td>
+    <td>${esc(x.md_DealerCode)}</td>
+  </tr>`).join("")||'<tr><td colspan="7" class="muted">Không có thiết bị nào chưa nhập kho.</td></tr>';
+  say(`Số dòng: ${items.length}`,true);
+}
+
+F("btnSearch").addEventListener("click",search);
+search();
+</script>
+</body></html>

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Map VIN thủ công</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px} @media(max-width:980px){.cols{grid-template-columns:1fr}}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} .scroll{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Map VIN thủ công <span class="muted">(port 1:1 FrmVinMap.cs — CarVINMap / Car_Car / Car_VIN)</span></h1>
+<p class="muted">Tìm xe chờ ghép VIN (Car_Car) và VIN trống trong kho (Car_VIN), ghép 1-1 hoặc tự động theo Spec+Màu và lưu (CarVINMap_New20210923).</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Đại lý</label><input id="fDealer" style="width:110px"></div>
+    <div><label>Số đơn hàng</label><input id="fSo" style="width:130px"></div>
+    <div><label>Mã xe (CarId)</label><input id="fCarId" style="width:140px"></div>
+    <div><label>Đặc tả (Spec)</label><input id="fSpec" style="width:130px"></div>
+    <label style="display:flex;gap:5px;align-items:center;padding-bottom:6px"><input id="chkUnmapped" type="checkbox" checked> Chỉ xe chưa Map VIN</label>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnReloadVin" type="button">Tải lại VIN trống</button>
+    <button id="btnAutoMatch" type="button">Map tự động (cùng Spec+Màu)</button>
+    <button id="btnApply" class="primary" type="button">Lưu Map VIN</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="cols">
+  <div class="card">
+    <h3>Danh sách Xe (Car_Car)</h3>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Chọn</th><th>STT</th><th>Mã xe</th><th>Spec</th><th>Màu</th><th>Đại lý</th><th>Đơn hàng</th><th>VIN ghép</th><th>Ranking</th></tr></thead>
+        <tbody id="carRows"><tr><td colspan="9" class="muted">Đang tải…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Danh sách VIN trống (Car_VIN)</h3>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Chọn</th><th>STT</th><th>VIN</th><th>Spec</th><th>Màu</th><th>Kho</th><th>Lệnh SX</th><th>Số máy</th></tr></thead>
+        <tbody id="vinRows"><tr><td colspan="8" class="muted">Đang tải…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let CARS=[]; let VINS=[]; let PENDING=new Map();
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){ const txt=(await r.text()).trim(); if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; } else TOKEN=txt; if(TOKEN) return TOKEN; }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(json){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY},json?{"Content-Type":"application/json"}:{}); }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+function render(){
+  const usedVins=new Set([...PENDING.values()]);
+  F("carRows").innerHTML=CARS.map((c,i)=>{
+    const staged=PENDING.get(c.carId)||"";
+    const shownVin=staged||c.vin||"";
+    return `<tr>
+      <td><input type="radio" name="selCar" class="car-rad" data-carid="${esc(c.carId)}" ${i===0?"checked":""}></td>
+      <td>${c.index}</td>
+      <td><b>${esc(c.carId)}</b></td>
+      <td>${esc(c.specCode)}</td>
+      <td>${esc(c.colorCode)}</td>
+      <td>${esc(c.dealerCode)}</td>
+      <td>${esc(c.soCode)}</td>
+      <td>${staged?`<span class="ok"><b>${esc(staged)}</b> (chờ lưu)</span>`:esc(shownVin)}</td>
+      <td>${esc(c.mapVINRanking)}</td>
+    </tr>`;
+  }).join("")||'<tr><td colspan="9" class="muted">Không có xe phù hợp.</td></tr>';
+
+  const avail=VINS.filter(v=>!usedVins.has(v.vin));
+  F("vinRows").innerHTML=avail.map((v,i)=>`<tr>
+    <td><button type="button" class="sm primary pair-btn" data-vin="${esc(v.vin)}">Ghép</button></td>
+    <td>${i+1}</td>
+    <td><b>${esc(v.vin)}</b></td>
+    <td>${esc(v.specCode)}</td>
+    <td>${esc(v.colorCode)}</td>
+    <td>${esc(v.storageCodeCurrent)}</td>
+    <td>${esc(v.workOrderNo)}</td>
+    <td>${esc(v.engineNo)}</td>
+  </tr>`).join("")||'<tr><td colspan="8" class="muted">Không còn VIN trống.</td></tr>';
+}
+
+async function loadCars(){
+  await token();
+  const q=new URLSearchParams();
+  if(F("fDealer").value.trim()) q.set("dealerCode",F("fDealer").value.trim());
+  if(F("fSo").value.trim()) q.set("soCode",F("fSo").value.trim());
+  if(F("fCarId").value.trim()) q.set("carId",F("fCarId").value.trim());
+  if(F("fSpec").value.trim()) q.set("specCode",F("fSpec").value.trim());
+  if(F("chkUnmapped").checked) q.set("unmappedOnly","1");
+  const r=await fetch("/api/wh/vin-map/cars?"+q.toString(),{headers:H(false)});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi tải xe: "+(d.error||r.status),false); return; }
+  CARS=d.items||[];
+  render();
+}
+
+async function loadVins(){
+  await token();
+  const q=new URLSearchParams();
+  if(F("fSpec").value.trim()) q.set("specCode",F("fSpec").value.trim());
+  const r=await fetch("/api/wh/vin-map/avail-vins?"+q.toString(),{headers:H(false)});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi tải VIN trống: "+(d.error||r.status),false); return; }
+  VINS=d.items||[];
+  render();
+}
+
+F("vinRows").addEventListener("click",e=>{
+  const btn=e.target.closest("button.pair-btn");
+  if(!btn) return;
+  const rad=document.querySelector("input.car-rad:checked");
+  if(!rad){ say("Hãy chọn xe trước khi ghép VIN.",false); return; }
+  PENDING.set(rad.dataset.carid, btn.dataset.vin);
+  render();
+  say(`Đã ghép tạm ${rad.dataset.carid} <-> ${btn.dataset.vin} (nhấn Lưu Map VIN).`,true);
+});
+
+F("btnAutoMatch").addEventListener("click",()=>{
+  const used=new Set([...PENDING.values()]);
+  let matched=0;
+  for(const c of CARS){
+    if(c.vin||PENDING.has(c.carId)) continue;
+    const v=VINS.find(x=>!used.has(x.vin)&&x.specCode===c.specCode&&x.colorCode===c.colorCode);
+    if(v){ PENDING.set(c.carId,v.vin); used.add(v.vin); matched++; }
+  }
+  render();
+  say(`Map tự động được ${matched} cặp (chưa lưu DB).`,matched>0);
+});
+
+F("btnApply").addEventListener("click",async ()=>{
+  if(PENDING.size===0){ say("Chưa có cặp xe-VIN nào cần lưu.",false); return; }
+  await token();
+  const items=[...PENDING.entries()].map(([carId,vin])=>({carId,vin}));
+  const r=await fetch("/api/wh/vin-map/map",{method:"POST",headers:H(true),body:JSON.stringify({items})});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi lưu ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  PENDING.clear();
+  say(`Map thành công ${d.count} VINs!`,true);
+  await Promise.all([loadCars(),loadVins()]);
+});
+
+F("btnSearch").addEventListener("click",loadCars);
+F("btnReloadVin").addEventListener("click",loadVins);
+Promise.all([loadCars(),loadVins()]);
+</script>
+</body></html>

@@ -68,6 +68,7 @@ const ALL_COLS=[
   ["bankCodeMonitor","NH giám sát",true],["drFullDocDate","Ngày đủ hồ sơ",true],
   ["documentsStatus","TT giấy tờ",true],["typeCRR","Loại ĐNGT",true],["drDtlStatus","TT ĐNGT",true],
   ["transportMinutesNo","Số BBBG",true],["transportMinutesStatus","TT BBBG",true],
+  ["mmsDocReqIdx","STT nội bộ",true],
   ["reqRMNo","Số ĐN thế chấp",false],["typeDMReq","Loại giải chấp",true]
 ];
 
@@ -118,7 +119,7 @@ F("btnSearch").addEventListener("click",async ()=>{
     ["transportMinutesNo","r_tmNo"],["dateExpired","r_exp"],["transportMinutesStatus","r_tmSt"],
     ["documentsStatus","r_docSt"],["mortageEndDate","r_meDate"],["typeCRR","r_typeCRR"],["bankCodeMonitor","r_bankMon"]];
   for(const [k,id] of map){ const v=F(id).value.trim(); if(v) q.set(k,v); }
-  const r=await fetch("/api/reports/car-vin-for-req-redeem?"+q.toString(),{headers:H()});
+  const r=await fetch("/api/wh/reports/car-vin-for-req-redeem?"+q.toString(),{headers:H()});
   const d=await r.json();
   if(!r.ok){ say("Lỗi ("+r.status+"): "+(d.error||r.status),true); LAST=[]; render(); return; }
   LAST=d.items||[];

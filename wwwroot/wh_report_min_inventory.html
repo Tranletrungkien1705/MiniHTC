@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý tồn kho tối thiểu (Mst_MinInventory)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626;--warn:#d97706}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button,textarea{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase} td.num input{width:90px;text-align:right}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Quản lý &amp; Báo cáo tồn kho tối thiểu <span class="muted">(port 1:1 FrmReportMinInventory.cs — Mst_MinInventory)</span></h1>
+<p class="muted">Quản trị định mức tồn kho tối thiểu theo cặp (ModelCode, SpecCode): xem, sửa SL/trạng thái, xóa hoặc thêm hàng loạt (Mst_MinInventory_CreateMulti).</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Model</label><input id="fModel" style="width:120px" placeholder="Lọc Model"></div>
+    <div><label>Spec</label><input id="fSpec" style="width:140px" placeholder="Lọc Spec"></div>
+    <div><label>Trạng thái</label><select id="fActive"><option value="">Tất cả</option><option value="1">Hoạt động (1)</option><option value="0">Ngưng (0)</option></select></div>
+    <button id="btnReload" type="button">Tải lại</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <h3>Thêm mới nhiều dòng (Mst_MinInventory_CreateMulti)</h3>
+  <div class="bar" style="margin-bottom:8px">
+    <div><label>Model *</label><select id="nModel" style="min-width:150px"></select></div>
+    <div><label>Spec *</label><select id="nSpec" style="min-width:200px"></select></div>
+    <div><label>SL tồn tối thiểu *</label><input id="nQty" type="number" min="0" step="1" value="1" style="width:130px"></div>
+    <button id="btnAdd" class="primary" type="button">Thêm vào DB</button>
+  </div>
+  <details>
+    <summary class="muted" style="cursor:pointer">Import nhanh nhiều dòng (mỗi dòng: ModelCode,SpecCode,QtyInv)</summary>
+    <textarea id="bulk" rows="3" style="width:100%;margin-top:6px" placeholder="ACCENT,ACC-AT,5"></textarea>
+    <button id="btnBulk" type="button" class="sm" style="margin-top:4px">Lưu hàng loạt</button>
+  </details>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>STT</th><th>Mã Model</th><th>Tên Model</th><th>Mã Spec</th><th>Đặc tả</th><th>SL tồn tối thiểu</th><th>FlagActive</th><th>Cập nhật</th><th>Thao tác</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="9" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let LOOKUPS={models:[],specs:[]}; let ITEMS=[];
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){ const txt=(await r.text()).trim(); if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; } else TOKEN=txt; if(TOKEN) return TOKEN; }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(json){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY},json?{"Content-Type":"application/json"}:{}); }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+function syncSpecs(){
+  const m=F("nModel").value;
+  const list=LOOKUPS.specs.filter(s=>!m||s.modelCode===m);
+  F("nSpec").innerHTML=list.map(s=>`<option value="${esc(s.specCode)}">${esc(s.specCode)} — ${esc(s.specDesc)}</option>`).join("");
+}
+
+function render(){
+  F("rows").innerHTML=ITEMS.map((x,i)=>`<tr data-idx="${i}">
+    <td>${x.index}</td>
+    <td><b>${esc(x.modelCode)}</b></td>
+    <td>${esc(x.modelName)}</td>
+    <td>${esc(x.specCode)}</td>
+    <td>${esc(x.specDescription)}</td>
+    <td class="num"><input class="q-inp" data-idx="${i}" type="number" min="0" step="1" value="${x.qtyInv??0}"></td>
+    <td><select class="a-sel" data-idx="${i}"><option value="1" ${x.flagActive==="1"?"selected":""}>1</option><option value="0" ${x.flagActive==="0"?"selected":""}>0</option></select></td>
+    <td class="muted">${esc(String(x.logLUDateTime||"").slice(0,19).replace("T"," "))}</td>
+    <td>
+      <button type="button" class="sm primary" data-act="save" data-idx="${i}">Lưu</button>
+      <button type="button" class="sm danger" data-act="del" data-idx="${i}">Xóa</button>
+    </td>
+  </tr>`).join("")||'<tr><td colspan="9" class="muted">Chưa có dữ liệu tồn kho tối thiểu.</td></tr>';
+}
+
+async function load(){
+  await token();
+  const q=new URLSearchParams();
+  if(F("fModel").value.trim()) q.set("modelCode",F("fModel").value.trim());
+  if(F("fSpec").value.trim()) q.set("specCode",F("fSpec").value.trim());
+  if(F("fActive").value) q.set("flagActive",F("fActive").value);
+  const [r,lk]=await Promise.all([
+    fetch("/api/wh/mst-min-inventory?"+q.toString(),{headers:H(false)}),
+    fetch("/api/wh/mst-min-inventory/lookups",{headers:H(false)})
+  ]);
+  if(lk.ok){
+    LOOKUPS=await lk.json();
+    F("nModel").innerHTML=LOOKUPS.models.map(m=>`<option value="${esc(m.modelCode)}">${esc(m.modelCode)} — ${esc(m.modelName)}</option>`).join("");
+    syncSpecs();
+  }
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi: "+(d.error||d.code||r.status),false); return; }
+  ITEMS=d.items||[];
+  render();
+}
+
+F("nModel").addEventListener("change",syncSpecs);
+F("btnReload").addEventListener("click",load);
+
+F("rows").addEventListener("click",async e=>{
+  const btn=e.target.closest("button[data-act]");
+  if(!btn) return;
+  const i=+btn.dataset.idx; const row=ITEMS[i]; if(!row) return;
+  await token();
+  if(btn.dataset.act==="save"){
+    const qty=Number(F("rows").querySelector(`.q-inp[data-idx="${i}"]`).value);
+    const fa=F("rows").querySelector(`.a-sel[data-idx="${i}"]`).value;
+    const r=await fetch("/api/wh/mst-min-inventory",{method:"PUT",headers:H(true),body:JSON.stringify({modelCode:row.modelCode,specCode:row.specCode,qtyInv:qty,flagActive:fa})});
+    const d=await r.json();
+    if(!r.ok){ say("Lỗi cập nhật: "+(d.error||d.code||r.status),false); return; }
+    say(`Đã lưu (${row.modelCode}, ${row.specCode}).`,true);
+    await load();
+  }else if(btn.dataset.act==="del"){
+    const r=await fetch(`/api/wh/mst-min-inventory/${encodeURIComponent(row.modelCode)}/${encodeURIComponent(row.specCode)}`,{method:"DELETE",headers:H(false)});
+    const d=await r.json();
+    if(!r.ok){ say("Lỗi xóa: "+(d.error||d.code||r.status),false); return; }
+    say(`Đã xóa (${row.modelCode}, ${row.specCode}).`,true);
+    await load();
+  }
+});
+
+F("btnAdd").addEventListener("click",async ()=>{
+  await token();
+  const r=await fetch("/api/wh/mst-min-inventory/create-multi",{
+    method:"POST",headers:H(true),
+    body:JSON.stringify({items:[{modelCode:F("nModel").value,specCode:F("nSpec").value,qtyInv:Number(F("nQty").value),flagActive:"1"}]})
+  });
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi thêm: "+(d.error||d.code||r.status),false); return; }
+  say("Thêm mới thành công!",true);
+  await load();
+});
+
+F("btnBulk").addEventListener("click",async ()=>{
+  const lines=F("bulk").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(!lines.length){ say("Chưa nhập dữ liệu import.",false); return; }
+  const items=lines.map(l=>{ const [mc,sp,q]=l.split(",").map(x=>(x||"").trim()); return {modelCode:mc,specCode:sp,qtyInv:Number(q),flagActive:"1"}; });
+  await token();
+  const r=await fetch("/api/wh/mst-min-inventory/create-multi",{method:"POST",headers:H(true),body:JSON.stringify({items})});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi import: "+(d.error||d.code||r.status),false); return; }
+  say(`Đã thêm ${d.count} dòng.`,true);
+  F("bulk").value="";
+  await load();
+});
+
+load();
+</script>
+</body></html>

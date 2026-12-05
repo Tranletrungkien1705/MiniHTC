@@ -302,6 +302,219 @@ public static class WarehouseModuleEndpoints
             return Results.Ok(new { models, specs, colors });
         });
 
+        // ===== 3b. Lưu tỷ lệ phân bổ tổng MapVIN (3 miền) — bắt buộc MBVal+MTVal+MNVal == 100 (Biz LIVE zTemp.0.20.MapVIN.cs:78566-78580) =====
+        g.MapPost("/mapvin-distsum-rates/save", async (
+            WhAutoMapVinDistSumRateSaveDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            if (dto.Rows is null)
+                return Results.BadRequest(new { error = "Bảng Auto_MapVIN_DistributionSumRate trống.", code = "ErrHTC.Auto_MapVIN_DistributionSumRate_Save_Input_Auto_MapVIN_DistributionSumRateTblNotFound" });
+
+            var isDelete = (dto.FlagIsDelete ?? "0").Trim() == "1";
+            var by = GetActor(user);
+            var now = DateTime.Now;
+
+            var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).Select(m => m.ModelCode).ToListAsync())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var specKeys = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).Select(s => new { s.ModelCode, s.SpecCode }).ToListAsync())
+                .Select(s => (s.ModelCode ?? "") + "|#|" + s.SpecCode)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var colorKeys = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).Select(c => new { c.ModelCode, c.ColorExtCode }).ToListAsync())
+                .Select(c => (c.ModelCode ?? "") + "|#|" + (c.ColorExtCode ?? ""))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var r in dto.Rows)
+            {
+                var mc = (r.ModelCode ?? "").Trim();
+                var sp = (r.SpecCode ?? "").Trim();
+                var ce = (r.ColorExtCode ?? "").Trim();
+                if (!models.Contains(mc))
+                    return Results.BadRequest(new { error = $"ModelCode '{mc}' không hợp lệ.", code = "ErrHTC.Auto_MapVIN_DistributionSumRate_Save_InvalidModelCode", modelCode = mc });
+                if (!specKeys.Contains(mc + "|#|" + sp))
+                    return Results.BadRequest(new { error = $"SpecCode '{sp}' không hợp lệ cho Model '{mc}'.", code = "ErrHTC.Auto_MapVIN_DistributionSumRate_Save_InvalidSpecCode", modelCode = mc, specCode = sp });
+                if (!colorKeys.Contains(mc + "|#|" + ce))
+                    return Results.BadRequest(new { error = $"ColorExtCode '{ce}' không hợp lệ cho Model '{mc}'.", code = "ErrHTC.Auto_MapVIN_DistributionSumRate_Save_InvalidColorExtCode", modelCode = mc, colorExtCode = ce });
+
+                var mb = r.MBVal ?? 0m;
+                var mt = r.MTVal ?? 0m;
+                var mn = r.MNVal ?? 0m;
+                if (!isDelete && (mb < 0m || mt < 0m || mn < 0m || mb + mt + mn != 100m))
+                    return Results.BadRequest(new
+                    {
+                        error = $"Tổng tỷ lệ phân bổ 3 miền (MB={mb}, MT={mt}, MN={mn}) phải bằng đúng 100%.",
+                        code = "ErrHTC.Auto_MapVIN_DistributionSumRate_Save_InvalidValue",
+                        mbVal = mb, mtVal = mt, mnVal = mn
+                    });
+            }
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                var keys = dto.Rows.Select(r => ((r.ModelCode ?? "").Trim(), (r.SpecCode ?? "").Trim(), (r.ColorExtCode ?? "").Trim()))
+                    .ToHashSet();
+                var existing = await db.AutoMapVinDistSumRates.Where(x => x.OrgId == t.OrgId).ToListAsync();
+                var toDelete = existing.Where(x => keys.Contains((x.ModelCode, x.SpecCode, x.ColorExtCode))).ToList();
+                db.AutoMapVinDistSumRates.RemoveRange(toDelete);
+
+                var inserted = 0;
+                if (!isDelete)
+                {
+                    foreach (var r in dto.Rows)
+                    {
+                        db.AutoMapVinDistSumRates.Add(new AutoMapVinDistSumRate
+                        {
+                            OrgId = t.OrgId,
+                            ModelCode = (r.ModelCode ?? "").Trim(),
+                            SpecCode = (r.SpecCode ?? "").Trim(),
+                            ColorExtCode = (r.ColorExtCode ?? "").Trim(),
+                            MBVal = r.MBVal ?? 0m,
+                            MTVal = r.MTVal ?? 0m,
+                            MNVal = r.MNVal ?? 0m,
+                            LogLUDateTime = now,
+                            LogLUBy = by
+                        });
+                        inserted++;
+                    }
+                }
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new { flagIsDelete = isDelete ? "1" : "0", deleted = toDelete.Count, inserted });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
+        });
+
+        // ===== 8b. Tìm VIN tạo Đề nghị giải chấp — bổ sung cột MMSDocReqIdx (STT nội bộ, FrmCar_VIN_Get_ForReqRedeem.cs:315) =====
+        g.MapGet("/reports/car-vin-for-req-redeem", async (
+            AppDbContext db, ITenantContext t,
+            string? vin, string? engineNo, string? cqNo, string? coNo, string? mortageBankCode, string? dealerCode,
+            string? guaranteeNo, string? transportMinutesNo, string? dateExpired, string? transportMinutesStatus,
+            string? documentsStatus, string? mortageEndDate, string? typeCRR, string? bankCodeMonitor) =>
+        {
+            if (mortageEndDate == "0" || mortageEndDate == "1")
+                return Results.Ok(new { count = 0, items = Array.Empty<object>() });
+
+            var typeCRRSet = (typeCRR ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim()).Where(x => x.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var tmStatusSet = (transportMinutesStatus ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim()).Where(x => x.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var liveMortgage = await db.ReqMortgageCars.Where(x => x.OrgId == t.OrgId && x.RMDtlStatus == "A").ToListAsync();
+            var vinsWithMortgage = liveMortgage.Select(x => x.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+            var q = db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.CarId != null && vinsWithMortgage.Contains(c.VIN));
+            if (!string.IsNullOrWhiteSpace(vin)) q = q.Where(c => c.VIN == vin.Trim());
+            if (!string.IsNullOrWhiteSpace(engineNo)) q = q.Where(c => c.EngineNo == engineNo.Trim());
+            if (!string.IsNullOrWhiteSpace(cqNo)) q = q.Where(c => c.CQNo == cqNo.Trim());
+            if (!string.IsNullOrWhiteSpace(coNo)) q = q.Where(c => c.CONo == coNo.Trim());
+            if (!string.IsNullOrWhiteSpace(mortageBankCode)) q = q.Where(c => c.MortageBankCode == mortageBankCode.Trim());
+            if (!string.IsNullOrWhiteSpace(documentsStatus)) q = q.Where(c => c.DocumentsStatus == documentsStatus.Trim());
+            if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(c => c.DealerCode == dealerCode.Trim());
+            var cars = await q.ToListAsync();
+
+            var vins0 = cars.Select(c => c.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var docReqCarsByVin = (await db.DocReqCars.Where(x => x.OrgId == t.OrgId && vins0.Contains(x.Vin)).ToListAsync())
+                .GroupBy(x => x.Vin, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.ToList(), StringComparer.OrdinalIgnoreCase);
+            var docReqHdrAll = (await db.DocReqs.Where(h => h.OrgId == t.OrgId).ToListAsync()).ToDictionary(h => h.Id);
+            cars = cars.Where(c => docReqCarsByVin.ContainsKey(c.VIN)).ToList();
+
+            var carIds = cars.Select(c => c.CarId!).Distinct().ToList();
+            var grt = await (from gd in db.BankGuaranteeDtls
+                             where gd.OrgId == t.OrgId && gd.GuaranteeDetailStatus == "A"
+                             join h in db.BankGuarantees on gd.GuaranteeId equals h.Id
+                             where h.OrgId == t.OrgId && h.Status == "A"
+                             select new { gd, h }).ToListAsync();
+            var grtByVin = grt.GroupBy(x => x.gd.VIN, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(guaranteeNo))
+                cars = cars.Where(c => grtByVin.TryGetValue(c.VIN, out var gv) && gv.h.GuaranteeNo == guaranteeNo.Trim()).ToList();
+            if (!string.IsNullOrWhiteSpace(bankCodeMonitor))
+                cars = cars.Where(c => grtByVin.TryGetValue(c.VIN, out var gv) && gv.h.BankCodeMonitor == bankCodeMonitor.Trim()).ToList();
+            if (dateExpired == "0") cars = cars.Where(c => grtByVin.TryGetValue(c.VIN, out var gv) && gv.gd.DateExpired != null).ToList();
+            else if (dateExpired == "1") cars = cars.Where(c => !grtByVin.TryGetValue(c.VIN, out var gv) || gv.gd.DateExpired == null).ToList();
+
+            var transp = await db.TransportMinutesCars.Where(x => x.OrgId == t.OrgId && x.CarId != null && carIds.Contains(x.CarId)).ToListAsync();
+            var transpHdr = (await db.TransportMinutes.Where(x => x.OrgId == t.OrgId).ToListAsync()).ToDictionary(x => x.Id);
+            var transpByCarId = transp.GroupBy(x => x.CarId!).ToDictionary(grp => grp.Key, grp => grp.Select(x =>
+                transpHdr.TryGetValue(x.MinutesId, out var h) ? h : null).Where(h => h != null).Select(h => h!).ToList());
+            if (!string.IsNullOrWhiteSpace(transportMinutesNo))
+                cars = cars.Where(c => transpByCarId.TryGetValue(c.CarId!, out var tl) && tl.Any(h => h.TransportMinutesNo == transportMinutesNo.Trim())).ToList();
+            if (tmStatusSet.Count > 0)
+                cars = cars.Where(c => transpByCarId.TryGetValue(c.CarId!, out var tl) && tl.Any(h => tmStatusSet.Contains(h.Status))).ToList();
+
+            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+                .GroupBy(s => s.SpecCode).ToDictionary(grp => grp.Key, grp => grp.First());
+            var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+                .GroupBy(d => d.DealerCode).ToDictionary(grp => grp.Key, grp => grp.First());
+            var today = DateTime.Today;
+
+            var rows = new List<object>();
+            foreach (var c in cars)
+            {
+                var docRows = docReqCarsByVin[c.VIN];
+                var qualifying = docRows.Where(dr => docReqHdrAll.TryGetValue(dr.DocReqId, out var h) && h != null
+                        && ((dr.DRDtlStatus == "A2" && h.TypeCRR == "NORMAL")
+                            || (dr.DRDtlStatus == "A1" && (h.TypeCRR == "DEALER" || h.TypeCRR == "SPECIAL"))))
+                    .Select(dr => (dr.DRDtlStatus, TypeCRR: docReqHdrAll[dr.DocReqId].TypeCRR)).ToList();
+                string? typeDMReq = null;
+                if (qualifying.Count == 1)
+                    typeDMReq = qualifying[0].TypeCRR == "NORMAL" ? "GUARANTEE" : "DIRECT";
+                else if (qualifying.Count == 2
+                         && qualifying.Any(x => x.TypeCRR == "NORMAL" && x.DRDtlStatus == "A2")
+                         && qualifying.Any(x => x.TypeCRR == "SPECIAL" && x.DRDtlStatus == "A1"))
+                    typeDMReq = "DIRECT";
+
+                if (typeCRRSet.Count > 0 && !docRows.Any(dr => docReqHdrAll.TryGetValue(dr.DocReqId, out var h) && h != null && typeCRRSet.Contains(h.TypeCRR)))
+                    continue;
+
+                var first = docRows.FirstOrDefault(dr => docReqHdrAll.ContainsKey(dr.DocReqId));
+                var firstHdr = first != null ? docReqHdrAll[first.DocReqId] : null;
+                specs.TryGetValue(c.SpecCode ?? "", out var mcs);
+                dealers.TryGetValue(c.DealerCode ?? "", out var md);
+                grtByVin.TryGetValue(c.VIN, out var gv2);
+                var reqMort = liveMortgage.FirstOrDefault(x => string.Equals(x.VIN, c.VIN, StringComparison.OrdinalIgnoreCase));
+                transpByCarId.TryGetValue(c.CarId!, out var tmList);
+                var tm0 = tmList?.FirstOrDefault();
+                int qtyGrtDateRemain = gv2 != null && gv2.gd.DateExpired != null
+                    ? Math.Max(0, (int)(today - gv2.gd.DateExpired.Value.Date).TotalDays) : 0;
+
+                rows.Add(new
+                {
+                    c.VIN,
+                    c.SpecCode,
+                    SpecDescription = mcs?.SpecDesc,
+                    c.ModelCode,
+                    c.EngineNo,
+                    c.CQNo,
+                    c.CONo,
+                    c.DeclarationNo,
+                    c.MortageBankCode,
+                    c.CarId,
+                    c.DealerCode,
+                    DealerName = md?.DealerName,
+                    DRDtlStatus = first?.DRDtlStatus,
+                    GuaranteeNo = gv2?.h.GuaranteeNo,
+                    BankCode = gv2?.h.BankCode,
+                    QtyGrtDateRemain = qtyGrtDateRemain,
+                    BankCodeMonitor = gv2?.h.BankCodeMonitor,
+                    c.DRFullDocDate,
+                    c.DocumentsStatus,
+                    TypeCRR = firstHdr?.TypeCRR,
+                    DRListStatus = firstHdr?.Status,
+                    TransportMinutesNo = tm0?.TransportMinutesNo,
+                    TransportMinutesStatus = tm0?.Status,
+                    c.OrderNoMnfPlMMS,
+                    ReqRMNo = reqMort?.ReqMortgageId,
+                    TypeDMReq = typeDMReq,
+                    mmsDocReqIdx = c.MMSDocReqIdx ?? reqMort?.MMSDocReqIdx
+                });
+            }
+
+            return Results.Ok(new { count = rows.Count, items = rows });
+        });
+
         // ===== 5. Báo cáo lịch sử đổi màu xe theo CarID (port 1:1 FrmBC_LichSuDoiMauCarID.cs — Rpt_CarColorChangeHistory) =====
         g.MapGet("/reports/car-colorchange-history", async (
             AppDbContext db, ITenantContext t,
@@ -322,13 +535,13 @@ public static class WarehouseModuleEndpoints
             }
             if (!string.IsNullOrWhiteSpace(carId))
             {
-                var cid = carId.Trim();
-                q = q.Where(c => c.CarId == cid);
+                var cid = carId.Trim().ToUpperInvariant();
+                q = q.Where(c => c.CarId != null && c.CarId.ToUpper().Contains(cid));
             }
             if (!string.IsNullOrWhiteSpace(soCode))
             {
-                var so = soCode.Trim();
-                q = q.Where(c => c.SOCode == so);
+                var so = soCode.Trim().ToUpperInvariant();
+                q = q.Where(c => c.SOCode != null && c.SOCode.ToUpper().Contains(so));
             }
             if (!string.IsNullOrWhiteSpace(dealerCode))
             {
@@ -400,21 +613,23 @@ public static class WarehouseModuleEndpoints
             if (statusFilter != "ALL")
                 carsQuery = carsQuery.Where(c => (c.FlagActive ?? "1") == statusFilter);
 
-            var cars = await carsQuery.OrderByDescending(c => c.Id).Take(500).ToListAsync();
             if (idList.Count > 0)
             {
-                cars = cars.Where(c =>
-                    (!string.IsNullOrWhiteSpace(c.CarId) && idList.Contains(c.CarId))
-                    || idList.Contains(c.VIN)).ToList();
+                var upperIds = idList.Select(x => x.ToUpperInvariant()).ToList();
+                carsQuery = carsQuery.Where(c =>
+                    (c.CarId != null && upperIds.Contains(c.CarId.ToUpper()))
+                    || upperIds.Contains(c.VIN.ToUpper()));
             }
             else if (!string.IsNullOrWhiteSpace(q))
             {
-                var kw = q.Trim();
-                cars = cars.Where(c =>
-                    (!string.IsNullOrWhiteSpace(c.CarId) && c.CarId.Contains(kw, StringComparison.OrdinalIgnoreCase))
-                    || c.VIN.Contains(kw, StringComparison.OrdinalIgnoreCase)
-                    || (!string.IsNullOrWhiteSpace(c.SOCode) && c.SOCode.Contains(kw, StringComparison.OrdinalIgnoreCase))).ToList();
+                var kw = q.Trim().ToUpperInvariant();
+                carsQuery = carsQuery.Where(c =>
+                    (c.CarId != null && c.CarId.ToUpper().Contains(kw))
+                    || c.VIN.ToUpper().Contains(kw)
+                    || (c.SOCode != null && c.SOCode.ToUpper().Contains(kw)));
             }
+
+            var cars = await carsQuery.OrderByDescending(c => c.Id).Take(500).ToListAsync();
 
             var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(s => s.SpecCode).ToDictionary(grp => grp.Key, grp => grp.First().SpecDesc);
@@ -448,6 +663,8 @@ public static class WarehouseModuleEndpoints
                     description = desc,
                     c.ColorCode,
                     colorName,
+                    colorVinCode = c.ColorCode,
+                    colorVinName = colorName,
                     c.SOCode,
                     paymentPercent = pct,
                     c.CarCancelRemark,
@@ -489,7 +706,7 @@ public static class WarehouseModuleEndpoints
                     return Results.BadRequest(new { error = $"{name} chỉ nhận giá trị '0' hoặc '1'.", code = "ErrHTC.CarCarUpdate02" });
             }
 
-            // Guard bất đối xứng 1:1 CarCarUpdate02_New20260409 (Biz.HTC.WH.My.cs:27578)
+            // Guard bất đối xứng 1:1 CarCarUpdate02_New20230306 (ERP.V15.DataWH.Release.20220125\TERP.BizHTC\DataWH\Biz.HTC.WH.My.cs:27394-27553)
             var nextMap = flagMapVIN ?? car.FlagMapVIN;
             var nextEarly = flagEarlyCancel ?? car.FlagEarlyCancel;
             if (!string.IsNullOrWhiteSpace(car.MappedVin) && nextMap != "1" && nextEarly != "0")
@@ -524,6 +741,67 @@ public static class WarehouseModuleEndpoints
             });
         });
 
+        // ===== 9b. Hủy xe chuẩn mã lỗi ErrHTC.* (port 1:1 CarCarCancel_New20181119) =====
+        g.MapPost("/cancels", async (WhCarCancelDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            if (string.IsNullOrWhiteSpace(dto.Vin))
+                return Results.BadRequest(new { error = "Cần Vin.", code = "ErrHTC.CommonAppData_VINIsEmpty" });
+            if (string.IsNullOrWhiteSpace(dto.CancelTypeCode) || dto.CancelTypeCode.Trim().ToUpperInvariant() == "NONE")
+                return Results.BadRequest(new { error = "Cần loại hủy (CancelTypeCode) hợp lệ.", code = "ErrHTC.CarCarCancel_InvalidCarCancelType" });
+
+            var vinC = dto.Vin.Trim().ToUpperInvariant();
+            var cvmC = await db.CarVinMasters.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.VIN == vinC);
+            if (cvmC is null)
+                return Results.NotFound(new { error = $"Không tìm thấy xe {vinC}.", code = "ErrHTC.CommonAppData_CarCarIdNotFound", vin = vinC });
+            if ((cvmC.FlagActive ?? "1") != "1")
+                return Results.BadRequest(new { error = $"Xe {vinC} đang không hoạt động — không huỷ lại được.", code = "ErrHTC.CommonAppData_CarInvalidFlagActive" });
+
+            var carIdC = string.IsNullOrWhiteSpace(cvmC.CarId) ? vinC : cvmC.CarId!;
+            var paidC = (await (from d in db.PmtPaymentDetails
+                                join p in db.PmtPayments on d.PaymentNo equals p.PaymentNo
+                                where d.OrgId == t.OrgId && p.OrgId == t.OrgId && d.CarId == carIdC && (p.PaymentStatus == "A" || p.PaymentStatus == "F")
+                                select d.Amount).ToListAsync()).Sum(a => a ?? 0m);
+            if (paidC != 0m)
+                return Results.BadRequest(new { error = $"Xe {vinC} đã phát sinh thanh toán — tổng thanh toán phải bằng 0.", code = "ErrHTC.CarCarCancel_PaymentMustBeZero", AmountTotal = paidC });
+
+            if (await db.DeliveryOrderCars.AnyAsync(x => x.OrgId == t.OrgId && (x.Vin == vinC || (x.CarId != null && x.CarId == carIdC))))
+                return Results.BadRequest(new { error = $"Xe {vinC} đang nằm trong lệnh giao xe — không huỷ được.", code = "ErrHTC.CarCarCancel_CarDeliveryOrderExisting" });
+
+            var code = "HX" + DateTime.Now.ToString("yyMMddHHmmss");
+            var who = GetActor(user);
+            var now = DateTime.Now;
+            var c = new CarCancel
+            {
+                OrgId = t.OrgId,
+                Code = code,
+                Vin = vinC,
+                CancelTypeCode = dto.CancelTypeCode.Trim(),
+                CarCancelRemark = dto.CarCancelRemark,
+                FlagEarlyCancel = dto.FlagEarlyCancel,
+                FlagMapVIN = dto.FlagMapVIN,
+                Status = "Requested",
+                CreatedBy = who,
+                LogLUDateTime = now,
+                LogLUBy = who
+            };
+            db.CarCancels.Add(c);
+            cvmC.FlagActive = "0";
+            cvmC.CarCancelType = dto.CancelTypeCode.Trim();
+            cvmC.CarCancelRemark = dto.CarCancelRemark;
+            cvmC.CarCancelDate = now;
+            cvmC.CarCancelBy = who;
+            cvmC.LogLUDateTime = now;
+            cvmC.LogLUBy = who;
+            await db.SaveChangesAsync();
+
+            return Results.Ok(new
+            {
+                c.Code, c.Vin, status = c.Status, flagActive = cvmC.FlagActive,
+                cvmC.CarCancelType, cvmC.CarCancelDate, cvmC.CarCancelBy,
+                c.CreatedBy, c.LogLUDateTime, c.LogLUBy
+            });
+        });
+
         // ===== 11 & 12. Báo cáo xe đã xuất kho nhưng chưa hoàn tất nghĩa vụ giao dịch (port 1:1 FrmCarDeliOutButNotDuty / BySpec) =====
         g.MapGet("/reports/car-deli-out-but-not-duty", async (
             AppDbContext db, ITenantContext t,
@@ -548,7 +826,7 @@ public static class WarehouseModuleEndpoints
             var cdod = await db.DeliveryOrderCars
                 .Where(x => x.OrgId == t.OrgId && (x.ConfirmStatus == "A" || x.ConfirmStatus == "F")
                             && x.DeliveryOutDate != null && x.DeliveryOutDate <= asOf)
-                .Select(x => new { Key = x.CarId ?? x.Vin, x.Vin, x.DeliveryOutDate, x.DoId })
+                .Select(x => new { CarId = x.CarId ?? "", Key = x.CarId ?? x.Vin, x.Vin, x.DeliveryOutDate, x.DoId })
                 .ToListAsync();
 
             var carsQuery = db.CarVinMasters.Where(c => c.OrgId == t.OrgId);
@@ -562,11 +840,14 @@ public static class WarehouseModuleEndpoints
                 var d1 = dateTo.Value.Date.AddDays(1);
                 carsQuery = carsQuery.Where(c => (c.CreatedDate ?? c.LogLUDateTime) < d1);
             }
-            var byVin = (await carsQuery.ToListAsync()).GroupBy(c => c.VIN).ToDictionary(grp => grp.Key, grp => grp.First());
+            // Join theo CarId 1:1 RptSQLQuery.cs:37058 (chỉ fallback VIN khi CarId null nếu cần, ưu tiên CarId thật)
+            var byCarId = (await carsQuery.Where(c => c.CarId != null && c.CarId != "").ToListAsync())
+                .GroupBy(c => c.CarId!, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
             var rows = cdod
-                .Where(x => byVin.ContainsKey(x.Vin))
-                .Select(x => new { Cdod = x, Car = byVin[x.Vin] })
+                .Where(x => x.CarId.Length > 0 && byCarId.ContainsKey(x.CarId))
+                .Select(x => new { Cdod = x, Car = byCarId[x.CarId] })
                 .Where(z => z.Car.DealerCode != null && scope.Contains(z.Car.DealerCode))
                 .ToList();
 
@@ -574,7 +855,7 @@ public static class WarehouseModuleEndpoints
             var payDeposits = (await (from pd in db.PmtPaymentDetails
                                       join p in db.PmtPayments on pd.PaymentNo equals p.PaymentNo
                                       where pd.OrgId == t.OrgId && p.OrgId == t.OrgId
-                                            && (p.PaymentStatus == "A" || p.PaymentStatus == "F")
+                                            && p.PaymentStatus == "F"
                                             && pd.GuaranteeNo == null
                                             && pd.CarId != null && carIds.Contains(pd.CarId)
                                       select new { pd.CarId, pd.Amount }).ToListAsync())
@@ -638,7 +919,7 @@ public static class WarehouseModuleEndpoints
                 };
             }).ToList();
 
-            var notDutyRows = detailAll.Where(x => (x.dutyCompletedPercent ?? 0m) < 100m).ToList();
+            var notDutyRows = detailAll.Where(x => x.dutyCompletedPercent != null && x.dutyCompletedPercent < 100m).ToList();
 
             var summary = mode == "spec"
                 ? notDutyRows.GroupBy(x => x.specCode).OrderBy(grp => grp.Key).Select(grp => new
@@ -677,6 +958,8 @@ public static class WarehouseModuleEndpoints
                 detail = notDutyRows
             });
         });
+
+        app.MapWarehouseWave2Endpoints();
     }
 
     private static string GetActor(ClaimsPrincipal user) =>
@@ -742,3 +1025,6 @@ public static class WarehouseModuleEndpoints
 public record WhMinInvCopyDto(string? SourceStMinInvNo, int TotalQty, string? FlagAllDealer, List<string>? Specs, List<string>? Dealers, string? Remark);
 public record WhMinInvUpdateDealersDto(string? FlagAllDealer, List<string>? Dealers);
 public record WhCarUpdateFlagsDto(string? CarId, string? CarCancelRemark, string? FlagMapVIN, string? FlagEarlyCancel, string? FlagCarDeliveryOrder, string? FlagTestCar);
+public record WhAutoMapVinDistSumRateRowDto(string? ModelCode, string? SpecCode, string? ColorExtCode, decimal? MBVal, decimal? MTVal, decimal? MNVal);
+public record WhAutoMapVinDistSumRateSaveDto(string? FlagIsDelete, List<WhAutoMapVinDistSumRateRowDto>? Rows);
+public record WhCarCancelDto(string? Vin, string? CancelTypeCode, string? CarCancelRemark, string? FlagEarlyCancel, string? FlagMapVIN);
