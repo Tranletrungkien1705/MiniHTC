@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Biểu đồ diễn biến Hợp đồng bán lẻ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.75;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+  svg{width:100%;height:280px;display:block}
+</style></head>
+<body>
+<h1>Biểu đồ diễn biến Hợp đồng bán lẻ <span class="muted">(port 1:1 FrmChartRetailContract.cs — Rpt_DlrContractGet)</span></h1>
+<div class="card">
+  <div class="bar">
+    <div><label>Loại thống kê</label>
+      <select id="cbbReportType"><option value="week">Tuần</option><option value="month">Tháng</option></select>
+    </div>
+    <div><label id="lblFrom">Từ tuần</label><input id="dateFrom" type="date"></div>
+    <div><label id="lblCount">Số tuần (≤15 tuần / ≤24 tháng)</label><input id="txtCount" type="number" value="6" min="1" max="24" style="width:110px"></div>
+    <div><label>Năm gốc</label><select id="cbYear"></select></div>
+    <div><label>Khu vực</label><select id="lueArea"><option value="">Tất cả</option></select></div>
+    <div><label>Đại lý</label><select id="lueDealer"><option value="">Tất cả</option></select></div>
+    <label style="display:flex;gap:6px;align-items:center;opacity:1;margin:0 0 6px"><input id="checkWH" type="checkbox"> DataWH</label>
+    <button id="btnQuery" class="primary" type="button">Lấy dữ liệu</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+    <b>DIỄN BIẾN HỢP ĐỒNG BÁN LẺ</b>
+    <span class="muted"><span style="color:#2563eb">● Phát sinh HĐ trong kỳ</span> &nbsp; <span style="color:#16a34a">● Tồn HĐ Cuối kỳ</span></span>
+  </div>
+  <svg id="chart" viewBox="0 0 900 260"></svg>
+</div>
+<div class="card">
+  <table>
+    <thead><tr><th>Kỳ</th><th class="num">Tồn đầu chưa giao</th><th class="num">Phát sinh trong kỳ</th><th class="num">Giao xe trong kỳ</th><th class="num">Số lượng hủy</th><th class="num">Tồn cuối chưa giao</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="6" class="muted">Nhấn "Lấy dữ liệu".</td></tr></tbody>
+  </table>
+</div>
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function init() {
+  const now = new Date();
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  F("dateFrom").value = prev.toISOString().slice(0, 10);
+  const ySel = F("cbYear");
+  for (let y = 2000; y <= 2050; y++) {
+    const o = document.createElement("option"); o.value = String(y); o.textContent = String(y);
+    if (y === now.getFullYear() - (now.getMonth() < 6 ? 1 : 0)) o.selected = true;
+    ySel.appendChild(o);
+  }
+}
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const saved = localStorage.getItem("minihtc_token");
+  if (saved) { TOKEN = saved; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { TOKEN = (await r.text()).trim(); return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function headers() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+function drawChart(series) {
+  const svg = F("chart");
+  if (!series.length) { svg.innerHTML = '<text x="450" y="130" text-anchor="middle" fill="currentColor" opacity="0.5">Không có dữ liệu biểu đồ</text>'; return; }
+  const W = 900, H = 260, padL = 48, padR = 20, padT = 20, padB = 34;
+  const maxY = Math.max(1, ...series.flatMap(s => [s.phatSinhTrongKy, s.tonCuoiChuaGiao]));
+  const pw = W - padL - padR, ph = H - padT - padB;
+  const xAt = i => series.length === 1 ? padL + pw / 2 : padL + (i / (series.length - 1)) * pw;
+  const yAt = v => padT + ph - (v / maxY) * ph;
+
+  let html = `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT+ph}" stroke="currentColor" opacity="0.3"/>`;
+  html += `<line x1="${padL}" y1="${padT+ph}" x2="${padL+pw}" y2="${padT+ph}" stroke="currentColor" opacity="0.3"/>`;
+  [0, 0.5, 1].forEach(r => {
+    const val = Math.round(maxY * r), y = yAt(val);
+    html += `<text x="${padL-6}" y="${y+4}" text-anchor="end" font-size="11" fill="currentColor" opacity="0.7">${val}</text>`;
+  });
+  const pts1 = series.map((s, i) => `${xAt(i)},${yAt(s.phatSinhTrongKy)}`).join(" ");
+  const pts2 = series.map((s, i) => `${xAt(i)},${yAt(s.tonCuoiChuaGiao)}`).join(" ");
+  html += `<polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="${pts1}"/>`;
+  html += `<polyline fill="none" stroke="#16a34a" stroke-width="2.5" points="${pts2}"/>`;
+  series.forEach((s, i) => {
+    const x = xAt(i);
+    html += `<circle cx="${x}" cy="${yAt(s.phatSinhTrongKy)}" r="4" fill="#2563eb"/>`;
+    html += `<circle cx="${x}" cy="${yAt(s.tonCuoiChuaGiao)}" r="4" fill="#16a34a"/>`;
+    html += `<text x="${x}" y="${padT+ph+18}" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.75">${esc(s.period)}</text>`;
+  });
+  svg.innerHTML = html;
+}
+
+async function query() {
+  await getToken();
+  const p = new URLSearchParams({
+    reportType: F("cbbReportType").value,
+    dateFrom: F("dateFrom").value,
+    count: F("txtCount").value,
+    baseYear: F("cbYear").value,
+    areaCode: F("lueArea").value,
+    dealerCode: F("lueDealer").value,
+    dataWH: F("checkWH").checked ? "true" : "false"
+  });
+  const r = await fetch("/api/sales/reports/chart-retail-contract?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+
+  if (F("lueArea").options.length <= 1 && (d.areas || []).length) {
+    d.areas.forEach(a => { const o = document.createElement("option"); o.value = a.areaCode; o.textContent = `${a.areaCode} - ${a.areaName}`; F("lueArea").appendChild(o); });
+  }
+  if (F("lueDealer").options.length <= 1 && (d.dealers || []).length) {
+    d.dealers.forEach(dl => { const o = document.createElement("option"); o.value = dl.dealerCode; o.textContent = `${dl.dealerCode} - ${dl.dealerName}`; F("lueDealer").appendChild(o); });
+  }
+
+  const s = d.series || [];
+  drawChart(s);
+  F("rows").innerHTML = s.map(x => `<tr>
+    <td><b>${esc(x.period)}</b></td>
+    <td class="num">${x.tonDauChuaGiao}</td>
+    <td class="num">${x.phatSinhTrongKy}</td>
+    <td class="num">${x.giaoXeTrongKy}</td>
+    <td class="num">${x.soLuongHuy}</td>
+    <td class="num"><b>${x.tonCuoiChuaGiao}</b></td>
+  </tr>`).join("") || '<tr><td colspan="6" class="muted">Không có kỳ dữ liệu.</td></tr>';
+  say(`Đã vẽ ${s.length} kỳ.`, true);
+}
+
+F("cbbReportType").addEventListener("change", () => {
+  const m = F("cbbReportType").value === "month";
+  F("lblFrom").textContent = m ? "Từ tháng" : "Từ tuần";
+  F("lblCount").textContent = m ? "Số tháng (≤24)" : "Số tuần (≤15)";
+});
+F("btnQuery").addEventListener("click", query);
+init();
+</script>
+</body></html>

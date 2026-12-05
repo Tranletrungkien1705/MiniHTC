@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý Loại đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--warn:#d97706}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1060px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,textarea,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+  .st-EDIT{color:var(--warn)} .st-DELETE{color:var(--err);text-decoration:line-through}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Quản lý Loại đại lý <span class="muted">(port 1:1 FrmDealerType.cs — Mst_DealerType)</span></h1>
+<div class="card">
+  <div class="bar">
+    <div><label>Tìm kiếm</label><input id="q" placeholder="Mã / tên..." style="width:180px"></div>
+    <button id="btnReload" type="button">Tải lại</button>
+    <span style="flex:1"></span>
+    <div><label>Mã loại ĐL *</label><input id="fCode" placeholder="VD: 3S" style="width:120px"></div>
+    <div><label>Tên loại ĐL *</label><input id="fName" placeholder="Đại lý 3S..." style="width:240px"></div>
+    <button id="btnAdd" type="button">Thêm vào lưới</button>
+    <button id="btnApply" class="primary" type="button">Lưu</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <b>Loại đại lý (Mst_DealerType)</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>Mã loại ĐL</th><th>Tên loại ĐL</th><th>Trạng thái</th><th>Cập nhật</th><th>Hành động</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="6" class="muted">Đang tải...</td></tr></tbody>
+  </table>
+</div>
+<div class="card">
+  <b>Nhập Excel (dán TSV/CSV: Mã[Tab]Tên mỗi dòng)</b>
+  <div class="bar" style="margin-top:8px">
+    <textarea id="txtImport" rows="3" style="width:100%" placeholder="3S&#9;Đại lý 3S&#10;1S&#9;Đại lý 1S"></textarea>
+    <button id="btnImport" type="button">Nạp xem trước</button>
+    <button id="btnClearExl" type="button">Xóa bảng tạm</button>
+  </div>
+  <table style="margin-top:8px"><thead><tr><th>STT</th><th>Mã loại ĐL</th><th>Tên loại ĐL</th></tr></thead><tbody id="exlRows"></tbody></table>
+</div>
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+let DB_ROWS = [];
+let EXL_ROWS = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const saved = localStorage.getItem("minihtc_token");
+  if (saved) { TOKEN = saved; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { TOKEN = (await r.text()).trim(); return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function load() {
+  await getToken();
+  const r = await fetch("/api/sales/dealer-types?q=" + encodeURIComponent(F("q").value), { headers: headers() });
+  const d = await r.json();
+  DB_ROWS = (d.items || []).map(x => ({
+    dealerType: x.dealerType,
+    dealerTypeName: x.dealerTypeName,
+    logLUDateTime: x.logLUDateTime,
+    status: "NONE"
+  }));
+  renderDb();
+}
+
+function renderDb() {
+  F("rows").innerHTML = DB_ROWS.map((x, idx) => `<tr>
+    <td>${idx + 1}</td>
+    <td><b>${esc(x.dealerType)}</b></td>
+    <td><input class="name-inp" data-idx="${idx}" value="${esc(x.dealerTypeName)}" style="width:100%"></td>
+    <td><span class="pill st-${esc(x.status)}">${esc(x.status)}</span></td>
+    <td class="muted">${x.logLUDateTime ? new Date(x.logLUDateTime).toLocaleString("vi-VN") : "—"}</td>
+    <td><button class="sm act-del" data-idx="${idx}" type="button">Đánh dấu xóa</button></td>
+  </tr>`).join("") || '<tr><td colspan="6" class="muted">Chưa có dữ liệu.</td></tr>';
+}
+
+function renderExl() {
+  F("exlRows").innerHTML = EXL_ROWS.map((x, idx) => `<tr><td>${idx + 1}</td><td>${esc(x.dealerType)}</td><td>${esc(x.dealerTypeName)}</td></tr>`).join("");
+}
+
+F("rows").addEventListener("input", e => {
+  const inp = e.target.closest(".name-inp");
+  if (!inp) return;
+  const idx = Number(inp.dataset.idx);
+  DB_ROWS[idx].dealerTypeName = inp.value;
+  if (DB_ROWS[idx].status === "NONE") DB_ROWS[idx].status = "EDIT";
+});
+
+F("rows").addEventListener("click", e => {
+  const btn = e.target.closest(".act-del");
+  if (!btn) return;
+  const idx = Number(btn.dataset.idx);
+  DB_ROWS[idx].status = DB_ROWS[idx].status === "DELETE" ? "NONE" : "DELETE";
+  renderDb();
+});
+
+F("btnAdd").addEventListener("click", () => {
+  const code = F("fCode").value.trim().toUpperCase();
+  const name = F("fName").value.trim();
+  if (!code || !name) { say("Mã và Tên loại ĐL không được rỗng.", false); return; }
+  EXL_ROWS.push({ dealerType: code, dealerTypeName: name });
+  F("fCode").value = ""; F("fName").value = "";
+  renderExl();
+});
+
+F("btnImport").addEventListener("click", () => {
+  const lines = F("txtImport").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  EXL_ROWS = lines.map(line => {
+    const parts = line.includes("\t") ? line.split("\t") : line.split(",");
+    return { dealerType: (parts[0] || "").trim().toUpperCase(), dealerTypeName: (parts[1] || "").trim() };
+  });
+  renderExl();
+});
+
+F("btnClearExl").addEventListener("click", () => { EXL_ROWS = []; renderExl(); });
+
+F("btnApply").addEventListener("click", async () => {
+  await getToken();
+  const payload = [];
+  DB_ROWS.forEach(x => {
+    if (x.status === "EDIT") payload.push({ dealerType: x.dealerType, dealerTypeName: x.dealerTypeName, action: "SAVE" });
+    else if (x.status === "DELETE") payload.push({ dealerType: x.dealerType, dealerTypeName: x.dealerTypeName, action: "DELETE" });
+  });
+  EXL_ROWS.forEach(x => payload.push({ dealerType: x.dealerType, dealerTypeName: x.dealerTypeName, action: "SAVE" }));
+  if (!payload.length) { say("Không có thay đổi nào để lưu.", false); return; }
+
+  const r = await fetch("/api/sales/dealer-types", {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ items: payload })
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  EXL_ROWS = []; renderExl();
+  say(`Đã lưu ${d.saved}, xóa ${d.deleted}.`, true);
+  load();
+});
+
+F("btnReload").addEventListener("click", load);
+F("q").addEventListener("input", load);
+load();
+</script>
+</body></html>

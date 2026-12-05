@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý Biên bản giao nhận xe (Đại lý)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626;--warn:#d97706}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  .grid input{width:100%}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)} .p-P{color:var(--warn)} .p-A{color:var(--ok)} .p-R{color:var(--err)}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+  @media print{ .no-print{display:none} }
+</style></head>
+<body>
+<h1>Quản lý Biên bản giao nhận xe (Đại lý) <span class="muted">(port 1:1 FrmDealerMngDlvMinutes.cs — Sto_DlvMinutes)</span></h1>
+<div class="card no-print">
+  <div class="bar">
+    <div><label>Số BBGN</label><input id="dlvMnNo" style="width:140px"></div>
+    <div><label>VIN</label><input id="vin" style="width:140px"></div>
+    <div><label>Model</label><input id="modelCode" style="width:100px"></div>
+    <div><label>Kho xuất (Tỉnh đi)</label><input id="fStorage" style="width:110px"></div>
+    <div><label>Kho nhận (Tỉnh đến)</label><input id="tStorage" style="width:110px"></div>
+    <div><label>ĐVVT</label><input id="transporter" style="width:110px"></div>
+    <div><label>TT nhận</label><select id="tStatus"><option value="">Tất cả</option><option value="P">Đang xử lý (P)</option><option value="A">Xác nhận (A)</option></select></div>
+    <div><label>Tạo từ</label><input id="createdFrom" type="date"></div>
+    <div><label>Đến</label><input id="createdTo" type="date"></div>
+    <label style="display:flex;gap:6px;align-items:center;opacity:1;margin:0 0 6px"><input id="checkWH" type="checkbox"> DataWH</label>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnExport" type="button">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div class="card wrap">
+  <b>Danh sách Biên bản giao nhận</b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>Số BBGN</th><th>ĐVVT</th><th>Đại lý</th><th>YCVT</th><th>TT Gửi</th><th>TT Nhận</th><th>Kho xuất</th><th>Kho nhận</th><th>Ngày xuất</th><th>Ngày đến</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="13" class="muted">Nhấn "Tìm kiếm".</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card wrap">
+  <b>Chi tiết xe trong biên bản <span id="selNo" class="muted"></span></b>
+  <table style="margin-top:8px">
+    <thead><tr><th>STT</th><th>Mã xe</th><th>VIN</th><th>Model</th><th>Spec</th><th>Spec thực tế</th><th>Màu</th><th>Số máy</th><th>Ngày xuất</th><th>Ngày đến</th></tr></thead>
+    <tbody id="dtlRows"><tr><td colspan="10" class="muted">Chọn 1 biên bản ở trên để xem chi tiết.</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card no-print" id="confirmBox" style="display:none">
+  <b>Xác nhận nhận xe — <span id="cNo"></span></b>
+  <div class="grid" style="margin-top:8px">
+    <div><label>Biển số xe tại nơi nhận *</label><input id="cPlate"></div>
+    <div><label>CMND/CCCD lái xe *</label><input id="cDrvId"></div>
+    <div><label>Họ tên lái xe *</label><input id="cDrvName"></div>
+    <div><label>Ngày nhận xe *</label><input id="cEndDate" type="date"></div>
+    <div style="grid-column:span 2"><label>Ghi chú nhận</label><input id="cRemark"></div>
+    <label style="display:flex;gap:6px;align-items:center;opacity:1;margin-top:16px"><input id="cGps" type="checkbox" checked style="width:auto"> GPS đầu nhận</label>
+  </div>
+  <div class="bar" style="margin-top:10px">
+    <button id="btnSubmitConfirm" class="primary" type="button">Xác nhận nhận xe</button>
+    <button id="btnCancelConfirm" type="button">Đóng</button>
+  </div>
+</div>
+
+<div class="card" id="printBox" style="display:none"></div>
+
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const d10 = d => d ? String(d).slice(0, 10) : "—";
+let ITEMS = [];
+let CONFIRM_NO = null;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const saved = localStorage.getItem("minihtc_token");
+  if (saved) { TOKEN = saved; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { TOKEN = (await r.text()).trim(); return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function headers(extra) { return Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }, extra || {}); }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+async function search() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("dlvMnNo").value.trim()) p.set("dlvMnNo", F("dlvMnNo").value.trim());
+  if (F("vin").value.trim()) p.set("vin", F("vin").value.trim());
+  if (F("modelCode").value.trim()) p.set("modelCode", F("modelCode").value.trim());
+  if (F("fStorage").value.trim()) p.set("fStorageCode", F("fStorage").value.trim());
+  if (F("tStorage").value.trim()) p.set("tStorageCode", F("tStorage").value.trim());
+  if (F("transporter").value.trim()) p.set("transporterCode", F("transporter").value.trim());
+  if (F("tStatus").value) p.set("tDlvMnStatus", F("tStatus").value);
+  if (F("createdFrom").value) p.set("createdDateFrom", F("createdFrom").value);
+  if (F("createdTo").value) p.set("createdDateTo", F("createdTo").value);
+  if (F("checkWH").checked) p.set("dataWH", "true");
+
+  const r = await fetch("/api/sales/dealer-dlv-minutes?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  ITEMS = d.items || [];
+  F("rows").innerHTML = ITEMS.map((o, idx) => {
+    const canConfirm = o.fDlvMnStatus === "A" && o.tDlvMnStatus === "P";
+    return `<tr class="hdr-row" data-idx="${idx}">
+      <td>${idx + 1}</td>
+      <td><b>${esc(o.dlvMinutesNo)}</b></td>
+      <td>${esc(o.transporterCode)}</td><td>${esc(o.dealerCode)}</td><td>${esc(o.transpReqNo || "")}</td>
+      <td><span class="pill p-${esc(o.fDlvMnStatus)}">${esc(o.fDlvMnStatus)}</span></td>
+      <td><span class="pill p-${esc(o.tDlvMnStatus)}">${esc(o.tDlvMnStatus)}</span></td>
+      <td>${esc(o.fProvinceCode || "")}</td><td>${esc(o.tProvinceCode || "")}</td>
+      <td>${d10(o.dlvStartDate)}</td><td>${d10(o.dlvEndDate)}</td><td>${d10(o.createdAt)}</td>
+      <td>
+        <button class="sm act-view" data-idx="${idx}" type="button">Xem xe</button>
+        ${canConfirm ? `<button class="sm act-confirm" data-no="${esc(o.dlvMinutesNo)}" type="button">Xác nhận</button>` : ""}
+        <button class="sm act-print" data-no="${esc(o.dlvMinutesNo)}" type="button">In</button>
+      </td>
+    </tr>`;
+  }).join("") || '<tr><td colspan="13" class="muted">Không có biên bản.</td></tr>';
+  if (ITEMS.length) showDetail(0);
+  say(`Tìm thấy ${ITEMS.length} biên bản.`, true);
+}
+
+function showDetail(idx) {
+  const o = ITEMS[idx];
+  if (!o) return;
+  F("selNo").textContent = "— " + o.dlvMinutesNo;
+  F("dtlRows").innerHTML = (o.cars || []).map((c, i) => `<tr>
+    <td>${i + 1}</td><td>${esc(c.carId)}</td><td><b>${esc(c.vin)}</b></td><td>${esc(c.modelCode)}</td>
+    <td>${esc(c.specCode)}</td><td>${esc(c.actualSpec)}</td><td>${esc(c.colorCode)}</td><td>${esc(c.engineNo)}</td>
+    <td>${d10(c.dlvStartDate)}</td><td>${d10(c.dlvEndDate)}</td>
+  </tr>`).join("") || '<tr><td colspan="10" class="muted">Không có xe.</td></tr>';
+}
+
+F("rows").addEventListener("click", async e => {
+  const v = e.target.closest(".act-view");
+  if (v) { showDetail(Number(v.dataset.idx)); return; }
+  const cf = e.target.closest(".act-confirm");
+  if (cf) {
+    CONFIRM_NO = cf.dataset.no;
+    F("cNo").textContent = CONFIRM_NO;
+    F("cEndDate").value = new Date().toISOString().slice(0, 10);
+    F("confirmBox").style.display = "block";
+    return;
+  }
+  const pr = e.target.closest(".act-print");
+  if (pr) {
+    await getToken();
+    const r = await fetch("/api/sales/dealer-dlv-minutes/" + encodeURIComponent(pr.dataset.no) + "/print-data", { headers: headers() });
+    const d = await r.json();
+    if (!r.ok) { say("Lỗi in: " + (d.error || r.status), false); return; }
+    const h = d.header || {};
+    F("printBox").style.display = "block";
+    F("printBox").innerHTML = `<h3>PHIẾU IN BBGN ${esc(h.dlvMinutesNo)}</h3>
+      <p>ĐVVT: <b>${esc(h.transporterCode)}</b> · Đại lý: <b>${esc(h.dealerCode)}</b> · Biển số nhận: <b>${esc(h.tPlateNo || "")}</b> · Lái xe: <b>${esc(h.tDriverName || "")}</b> (${esc(h.tDriverId || "")})</p>
+      <p>Checklist (${(d.checklist || []).length} hạng mục): ${(d.checklist || []).map(x => `${esc(x.itemCode)}:${x.tStatus === "1" ? "V" : "X"}`).join(" · ")}</p>`;
+    window.print();
+  }
+});
+
+F("btnSubmitConfirm").addEventListener("click", async () => {
+  if (!CONFIRM_NO) return;
+  await getToken();
+  const body = {
+    tPlateNo: F("cPlate").value.trim(),
+    tDriverId: F("cDrvId").value.trim(),
+    tDriverName: F("cDrvName").value.trim(),
+    dlvEndDate: F("cEndDate").value || null,
+    tRemark: F("cRemark").value.trim() || null,
+    tGPSDvStatus: F("cGps").checked ? "1" : "0"
+  };
+  const r = await fetch("/api/sales/dealer-dlv-minutes/" + encodeURIComponent(CONFIRM_NO) + "/confirm", {
+    method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi xác nhận: " + (d.message || d.error || r.status), false); return; }
+  F("confirmBox").style.display = "none";
+  say("Đã xác nhận nhận xe " + CONFIRM_NO, true);
+  search();
+});
+
+F("btnCancelConfirm").addEventListener("click", () => { CONFIRM_NO = null; F("confirmBox").style.display = "none"; });
+F("btnSearch").addEventListener("click", search);
+F("btnExport").addEventListener("click", () => {
+  if (!ITEMS.length) { say("Chưa có dữ liệu.", false); return; }
+  const lines = ["DlvMinutesNo,TransporterCode,DealerCode,FDlvMnStatus,TDlvMnStatus,VINs,DlvStartDate,DlvEndDate"];
+  ITEMS.forEach(o => lines.push([o.dlvMinutesNo,o.transporterCode,o.dealerCode,o.fDlvMnStatus,o.tDlvMnStatus,o.vinSummary,o.dlvStartDate,o.dlvEndDate].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "BBGN_NoiNhan.csv"; a.click();
+});
+</script>
+</body></html>

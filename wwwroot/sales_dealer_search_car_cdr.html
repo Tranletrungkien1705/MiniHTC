@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tìm kiếm xe tạo Đề nghị giấy tờ / CDR</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .cond-grid{display:grid;grid-template-columns:1fr auto 1.3fr;gap:12px;align-items:center}
+  .cond-btns{display:flex;flex-direction:column;gap:6px}
+  .box{border:1px solid var(--line);border-radius:8px;max-height:240px;overflow:auto;padding:6px}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:3px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.75;font-size:11px;text-transform:uppercase} td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .cols-filter{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:12px}
+  .cols-filter label{display:flex;gap:4px;align-items:center}
+  #msg{font-size:13px;margin-left:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+</style></head>
+<body>
+<h1>Tìm kiếm xe tạo Đề nghị giấy tờ / CDR <span class="muted">(port 1:1 FrmDealerSearchCarCDR.cs — CarCarGet_ForCDRByDealer)</span></h1>
+<div class="card">
+  <div class="cond-grid">
+    <div>
+      <b>Điều kiện tìm kiếm</b>
+      <div class="box">
+        <table><thead><tr><th></th><th>Điều kiện</th></tr></thead><tbody id="availRows"></tbody></table>
+      </div>
+    </div>
+    <div class="cond-btns">
+      <button id="btnAdd" type="button">&gt;</button>
+      <button id="btnAddAll" type="button">&gt;&gt;</button>
+      <button id="btnRemove" type="button">&lt;</button>
+      <button id="btnRemoveAll" type="button">&lt;&lt;</button>
+    </div>
+    <div>
+      <b>Sử dụng (nhập giá trị lọc)</b>
+      <div class="box">
+        <table><thead><tr><th></th><th>Điều kiện</th><th>Giá trị</th></tr></thead><tbody id="usedRows"></tbody></table>
+      </div>
+    </div>
+  </div>
+  <div class="bar" style="margin-top:10px">
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnApplyFilter" type="button">Lọc cột</button>
+    <button id="btnCheckAll" type="button">Chọn tất cả</button>
+    <button id="btnUncheckAll" type="button">Bỏ chọn tất cả</button>
+    <button id="btnExport" type="button">Xuất Excel (CSV)</button>
+    <span id="msg"></span>
+  </div>
+  <div class="cols-filter" id="colFilter"></div>
+</div>
+<div class="card wrap">
+  <table><thead id="resHead"></thead><tbody id="resRows"><tr><td class="muted">Nhập điều kiện và nhấn "Tìm kiếm".</td></tr></tbody></table>
+</div>
+<script>
+let TOKEN = null;
+const KEY = "demo-htc";
+const F = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const N = v => (+v || 0).toLocaleString("vi-VN");
+const d10 = d => d ? String(d).slice(0, 10) : "";
+
+const ALL_CONDITIONS = [
+  ["1", "Mã xe"], ["2", "VIN"], ["3", "Mã model"], ["4", "Đặc tả xe"], ["7", "Đại lý"],
+  ["8", "Số đơn hàng"], ["9", "Ngày tạo từ (yyyy-MM-dd)"], ["10", "Ngày tạo đến (yyyy-MM-dd)"],
+  ["11", "Mã màu"], ["12", "Kho"], ["16", "Số LC"], ["17", "Số PL"],
+  ["18", "TT map VIN (1=đã map)"], ["19", "TT Hủy xe (1=active, 0=đã hủy)"],
+  ["20", "% thanh toán từ"], ["21", "% thanh toán đến"],
+  ["221", "TT bảo lãnh (1=đã BL)"], ["241", "TT giao dịch KH (1=đã tạo)"],
+  ["26", "Số giao dịch KH"], ["29", "TT về kho HTC (1=đã về)"],
+  ["30", "TT giấy tờ (1=đã có)"], ["32", "Số HĐ đại lý"], ["33", "TT HĐ (1=đã tạo)"],
+  ["257", "TT sẵn sàng giao hồ sơ (A/P)"]
+];
+
+let AVAIL = ALL_CONDITIONS.filter(c => c[0] !== "19").map(c => ({ code: c[0], name: c[1], sel: false }));
+let USED = [{ code: "19", name: "TT Hủy xe (1=active, 0=đã hủy)", val: "1", sel: false }];
+
+const COLS = [
+  { k:"carId", l:"Mã xe", on:true },
+  { k:"dealerCode", l:"Mã đại lý", on:true },
+  { k:"dlrCtrNo", l:"Số HĐ", on:true },
+  { k:"ososOCode", l:"Số đơn hàng", on:true },
+  { k:"modelCode", l:"Mã model", on:true },
+  { k:"specCode", l:"Đặc tả xe", on:true },
+  { k:"specDesc", l:"Mô tả", on:true },
+  { k:"vin", l:"VIN", on:true },
+  { k:"colorCode", l:"Mã màu", on:true },
+  { k:"colorExtNameVN", l:"Tên màu ngoại thất", on:true },
+  { k:"cvStorageCodeCurrent", l:"Kho hiện tại", on:true },
+  { k:"unitPriceActual", l:"Giá cuối cùng", num:true, on:true },
+  { k:"pmpdamounttotal", l:"Tổng thanh toán", num:true, on:true },
+  { k:"paymenT_PERCENT", l:"% thanh toán", num:true, on:true },
+  { k:"pmgdguaranteevalue", l:"Giá trị BL", num:true, on:true },
+  { k:"grT_PERCENT", l:"% bảo lãnh", num:true, on:true },
+  { k:"dutyCompletePercent", l:"% HT nghĩa vụ giao xe", num:true, on:true },
+  { k:"cvDocumentsStatus", l:"TT giấy tờ", on:true },
+  { k:"mortageEndDate", l:"Ngày giao hồ sơ", dt:true, on:true }
+];
+
+let LAST_ITEMS = [];
+
+function renderConds() {
+  F("availRows").innerHTML = AVAIL.map((c, i) => `<tr><td><input type="checkbox" class="ac" data-i="${i}" ${c.sel ? "checked" : ""}></td><td>${esc(c.name)}</td></tr>`).join("");
+  F("usedRows").innerHTML = USED.map((c, i) => `<tr><td><input type="checkbox" class="uc" data-i="${i}" ${c.sel ? "checked" : ""}></td><td>${esc(c.name)}</td><td><input class="uv" data-i="${i}" value="${esc(c.val)}" style="width:140px"></td></tr>`).join("");
+}
+
+function renderColFilter() {
+  F("colFilter").innerHTML = COLS.map(c => `<label><input type="checkbox" class="cf" data-k="${c.k}" ${c.on ? "checked" : ""}> ${esc(c.l)}</label>`).join("");
+}
+
+function visibleCols() {
+  const set = new Set([...document.querySelectorAll(".cf:checked")].map(c => c.dataset.k));
+  return COLS.filter(c => set.has(c.k));
+}
+
+function renderTable() {
+  const cols = visibleCols();
+  F("resHead").innerHTML = "<tr><th>Chọn</th><th>STT</th>" + cols.map(c => `<th class="${c.num ? "num" : ""}">${esc(c.l)}</th>`).join("") + "</tr>";
+  if (!LAST_ITEMS.length) {
+    F("resRows").innerHTML = `<tr><td colspan="${cols.length + 2}" class="muted">Không có kết quả.</td></tr>`;
+    return;
+  }
+  F("resRows").innerHTML = LAST_ITEMS.map((r, idx) => `<tr>
+    <td><input type="checkbox" class="row-chk" data-i="${idx}" ${r._chk ? "checked" : ""}></td>
+    <td>${idx + 1}</td>` + cols.map(c => {
+      let v = r[c.k];
+      if (c.dt) v = d10(v);
+      else if (c.num) v = N(v);
+      return `<td class="${c.num ? "num" : ""}">${esc(v ?? "")}</td>`;
+    }).join("") + "</tr>").join("");
+}
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  const saved = localStorage.getItem("minihtc_token");
+  if (saved) { TOKEN = saved; return TOKEN; }
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { TOKEN = (await r.text()).trim(); return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function headers() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; }
+function say(t, ok) { F("msg").textContent = t; F("msg").className = ok ? "ok" : "err"; }
+
+F("availRows").addEventListener("change", e => { const c = e.target.closest(".ac"); if (c) AVAIL[Number(c.dataset.i)].sel = c.checked; });
+F("usedRows").addEventListener("change", e => { const c = e.target.closest(".uc"); if (c) USED[Number(c.dataset.i)].sel = c.checked; });
+F("usedRows").addEventListener("input", e => { const inp = e.target.closest(".uv"); if (inp) USED[Number(inp.dataset.i)].val = inp.value; });
+F("resRows").addEventListener("change", e => { const c = e.target.closest(".row-chk"); if (c) LAST_ITEMS[Number(c.dataset.i)]._chk = c.checked; });
+
+F("btnAdd").addEventListener("click", () => {
+  const move = AVAIL.filter(x => x.sel);
+  AVAIL = AVAIL.filter(x => !x.sel);
+  move.forEach(x => USED.push({ code: x.code, name: x.name, val: "", sel: false }));
+  renderConds();
+});
+F("btnAddAll").addEventListener("click", () => {
+  AVAIL.forEach(x => USED.push({ code: x.code, name: x.name, val: "", sel: false }));
+  AVAIL = [];
+  renderConds();
+});
+F("btnRemove").addEventListener("click", () => {
+  const move = USED.filter(x => x.sel);
+  USED = USED.filter(x => !x.sel);
+  move.forEach(x => AVAIL.push({ code: x.code, name: x.name, sel: false }));
+  renderConds();
+});
+F("btnRemoveAll").addEventListener("click", () => {
+  USED.forEach(x => AVAIL.push({ code: x.code, name: x.name, sel: false }));
+  USED = [];
+  renderConds();
+});
+
+F("btnSearch").addEventListener("click", async () => {
+  await getToken();
+  const p = new URLSearchParams();
+  USED.forEach(c => { if (c.val.trim()) p.set(c.code, c.val.trim()); });
+  const r = await fetch("/api/sales/dealer-search-car-cdr?" + p.toString(), { headers: headers() });
+  const d = await r.json();
+  if (!r.ok) { say("Lỗi: " + (d.message || d.error || r.status), false); return; }
+  LAST_ITEMS = (d.items || []).map(x => Object.assign({ _chk: false }, x));
+  renderTable();
+  say(`Tìm thấy ${LAST_ITEMS.length} xe.`, true);
+});
+
+F("btnApplyFilter").addEventListener("click", renderTable);
+F("btnCheckAll").addEventListener("click", () => { LAST_ITEMS.forEach(x => x._chk = true); renderTable(); });
+F("btnUncheckAll").addEventListener("click", () => { LAST_ITEMS.forEach(x => x._chk = false); renderTable(); });
+F("btnExport").addEventListener("click", () => {
+  if (!LAST_ITEMS.length) { say("Chưa có dữ liệu.", false); return; }
+  const cols = visibleCols();
+  const lines = [cols.map(c => `"${c.l}"`).join(",")];
+  LAST_ITEMS.forEach(r => lines.push(cols.map(c => `"${String(r[c.k] ?? "").replace(/"/g, '""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "CarsCDR.csv"; a.click();
+});
+
+renderConds();
+renderColFilter();
+renderTable();
+</script>
+</body></html>
