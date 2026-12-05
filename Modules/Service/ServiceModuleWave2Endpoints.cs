@@ -35,8 +35,15 @@ public static class ServiceModuleWave2Endpoints
             var dealers = await db.Dealers
                 .Where(d => d.OrgId == t.OrgId && (d.Status == "1" || d.FlagActive == "1"))
                 .OrderBy(d => d.DealerCode)
-                .Select(d => new { dealerCode = d.DealerCode, dealerName = d.DealerName })
+                .Select(d => new { dealerCode = d.DealerCode, dealerName = d.DealerName, warrantyStaffInCharge = d.WarrantyStaffInCharge ?? "" })
                 .ToListAsync();
+            var warrantyStaffInCharges = dealers
+                .Select(d => d.warrantyStaffInCharge)
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(s => s)
+                .Select(s => new { code = s, name = s })
+                .ToList();
 
             var complainTypes = await db.MstOrderComplainTypes
                 .Where(x => x.OrgId == t.OrgId && x.FlagActive == "1")
@@ -104,6 +111,13 @@ public static class ServiceModuleWave2Endpoints
                 },
                 warrantyTypes,
                 warrantyTypeDtls = rowTypesAll,
+                warrantyStaffInCharges,
+                hmcApiStatuses = new[]
+                {
+                    new { code = "P", name = "Chưa gửi" },
+                    new { code = "A", name = "Đã gửi thành công" },
+                    new { code = "R", name = "Gửi Không thành công" },
+                },
                 warrantyStatuses = new[]
                 {
                     new { code = "SENT", name = "Chờ xem xét" },
@@ -297,13 +311,13 @@ public static class ServiceModuleWave2Endpoints
                 });
             }
 
-            // Guard 4: Số lượng > 0 (FrmSer_OrderComplain_Detail.cs:409-431 & BizCarSv.SuggestPrice.cs:3904-3915)
-            if (dto.Quantity is null || dto.Quantity <= 0m)
+            // Guard 4: Số lượng >= 1 (V20.2023.Release.V2 BizCarSv.SuggestPrice.cs:2846)
+            if (dto.Quantity is null || dto.Quantity < 1m)
             {
                 return Results.BadRequest(new
                 {
                     errorCode = "Ser_OrderComplain_Save_InvalidQuantity",
-                    message = "Số lượng vật tư phải lớn hơn 0!"
+                    message = "Số lượng vật tư phải lớn hơn hoặc bằng 1!"
                 });
             }
 
@@ -398,9 +412,10 @@ public static class ServiceModuleWave2Endpoints
                 });
             }
 
-            // Guard 10 (BizCarSv.SuggestPrice.cs:4465-4504): nếu đơn đặt hàng tồn tại trong Ser_Order_Part thì kiểm OrderPartType = 'TST' và có chứa PartCode
+            // Guard 10 (V20.2023.Release.V2 BizCarSv.SuggestPrice.cs:3418): đối chiếu theo OrderPartNo hoặc OrderSuppierNo
             var orderRow = await db.OrderParts.FirstOrDefaultAsync(o =>
-                o.OrgId == t.OrgId && o.OrderPartNo == orderNo && (o.DealerCode == null || o.DealerCode == dealerCode));
+                o.OrgId == t.OrgId && (o.OrderPartNo == orderNo || o.OrderSuppierNo == orderNo)
+                && (o.DealerCode == null || o.DealerCode == "" || o.DealerCode == dealerCode));
             if (orderRow is not null)
             {
                 var orderType = (orderRow.OrderPartType ?? "").Trim().ToUpperInvariant();
@@ -433,6 +448,7 @@ public static class ServiceModuleWave2Endpoints
                 });
             }
 
+            var isUpdate = existing is not null;
             // Tạo mới hoặc cập nhật header (giữ CreateDTime/CreateBy cũ nếu sửa)
             if (existing is null)
             {
@@ -467,35 +483,50 @@ public static class ServiceModuleWave2Endpoints
             existing.DeliveryDateTime = dto.DeliveryDateTime;
             existing.DeliveryBy = deliveryBy;
             existing.TransportUnit = transportUnit;
-            existing.DeliveryLocation = ServiceModuleConst.StandardizeString(dto.DeliveryLocation);
-            existing.ReceiveBy = ServiceModuleConst.StandardizeString(dto.ReceiveBy);
-            existing.AssembleDateTime = dto.AssembleDateTime;
-            existing.AssembleBy = ServiceModuleConst.StandardizeString(dto.AssembleBy);
+            // Anti-wipe partial update: chỉ ghi các trường tuỳ chọn khi client truyền khác null
+            if (!isUpdate || dto.DeliveryLocation is not null)
+                existing.DeliveryLocation = ServiceModuleConst.StandardizeString(dto.DeliveryLocation);
+            if (!isUpdate || dto.ReceiveBy is not null)
+                existing.ReceiveBy = ServiceModuleConst.StandardizeString(dto.ReceiveBy);
+            if (!isUpdate || dto.AssembleDateTime is not null)
+                existing.AssembleDateTime = dto.AssembleDateTime;
+            if (!isUpdate || dto.AssembleBy is not null)
+                existing.AssembleBy = ServiceModuleConst.StandardizeString(dto.AssembleBy);
             existing.LogLUDTime = now;
             existing.LogLUBy = who;
 
-            // Thay thế danh sách ảnh đính kèm Ser_OrderComplainAttachFile
-            var oldAttachments = await db.OrderComplainAttachments
-                .Where(x => x.OrgId == t.OrgId && x.OrderComplainNo == existing.OrderComplainNo)
-                .ToListAsync();
-            if (oldAttachments.Count > 0)
+            int finalAttachmentCount;
+            if (dto.Attachments is not null)
             {
-                db.OrderComplainAttachments.RemoveRange(oldAttachments);
-            }
-
-            foreach (var a in attachList)
-            {
-                db.OrderComplainAttachments.Add(new OrderComplainAttachment
+                // Thay thế danh sách ảnh đính kèm Ser_OrderComplainAttachFile chỉ khi payload có gửi Attachments
+                var oldAttachments = await db.OrderComplainAttachments
+                    .Where(x => x.OrgId == t.OrgId && x.OrderComplainNo == existing.OrderComplainNo)
+                    .ToListAsync();
+                if (oldAttachments.Count > 0)
                 {
-                    OrgId = t.OrgId,
-                    OrderComplainNo = existing.OrderComplainNo,
-                    OrderComplainImageType = string.IsNullOrWhiteSpace(a.OrderComplainImageType) ? "OTHER" : a.OrderComplainImageType.Trim().ToUpperInvariant(),
-                    ImageName = (a.ImageName ?? "").Trim(),
-                    ImagePath = (a.ImagePath ?? "").Trim(),
-                    FileNote = a.FileNote,
-                    LogLUDTime = now,
-                    LogLUBy = who
-                });
+                    db.OrderComplainAttachments.RemoveRange(oldAttachments);
+                }
+
+                foreach (var a in attachList)
+                {
+                    db.OrderComplainAttachments.Add(new OrderComplainAttachment
+                    {
+                        OrgId = t.OrgId,
+                        OrderComplainNo = existing.OrderComplainNo,
+                        OrderComplainImageType = string.IsNullOrWhiteSpace(a.OrderComplainImageType) ? "OTHER" : a.OrderComplainImageType.Trim().ToUpperInvariant(),
+                        ImageName = (a.ImageName ?? "").Trim(),
+                        ImagePath = (a.ImagePath ?? "").Trim(),
+                        FileNote = a.FileNote,
+                        LogLUDTime = now,
+                        LogLUBy = who
+                    });
+                }
+                finalAttachmentCount = attachList.Count;
+            }
+            else
+            {
+                finalAttachmentCount = await db.OrderComplainAttachments
+                    .CountAsync(x => x.OrgId == t.OrgId && x.OrderComplainNo == existing.OrderComplainNo);
             }
 
             await db.SaveChangesAsync();
@@ -509,7 +540,7 @@ public static class ServiceModuleWave2Endpoints
                 message = "Cập nhật khiếu nại đơn hàng thành công",
                 warning,
                 header = ProjectOrderComplain(existing, dealer.DealerName, typeRow?.OrderComplainTypeName),
-                attachmentCount = attachList.Count
+                attachmentCount = finalAttachmentCount
             });
         });
 
@@ -635,7 +666,7 @@ public static class ServiceModuleWave2Endpoints
         // 3. MÀN 2 — FrmWarrantyReportHTCSearch.cs (Ser_ROWarrantyReport / Ser_RO / Mst_Dealer)
         // =========================================================================
 
-        // 3.1. Tra cứu báo cáo bảo hành HTC (1:1 Ser_ROWarrantyReportHTC_Get_New20191107)
+        // 3.1. Tra cứu báo cáo bảo hành HTC (1:1 Ser_ROWarrantyReportHTC_Get_New20230417)
         g.MapGet("/warranty-reports-htc", async (
             AppDbContext db,
             ITenantContext t,
@@ -651,6 +682,8 @@ public static class ServiceModuleWave2Endpoints
             string? rowTypeCode,
             string? rowTypeDtlCode,
             string? rowtId,
+            string? hmcApiStatus,
+            string? warrantyStaffInCharge,
             string? scope,
             bool? fullHistory) =>
         {
@@ -658,6 +691,7 @@ public static class ServiceModuleWave2Endpoints
                 db, t.OrgId,
                 dealerCode, rowNo, rowId, frameNo, plateNo, cusName,
                 fromDate, toDate, statuses, rowTypeCode, rowTypeDtlCode, rowtId,
+                hmcApiStatus, warrantyStaffInCharge,
                 scope, includePendingByDefault: false);
 
             return Results.Ok(new
@@ -1162,7 +1196,7 @@ public static class ServiceModuleWave2Endpoints
             });
         });
 
-        // 3.5. Xuất Excel/CSV 1:1 đúng 18 cột & thứ tự cột FrmWarrantyReportHTCSearch.btnExportExcel_Click (dòng 620-638)
+        // 3.5. Xuất Excel/CSV 1:1 đúng 23 cột & thứ tự cột V20.2023.Release.V2 FrmWarrantyReportHTCSearch.btnExportExcel_Click (:747-769)
         g.MapGet("/warranty-reports-htc/export", async (
             AppDbContext db,
             ITenantContext t,
@@ -1178,25 +1212,29 @@ public static class ServiceModuleWave2Endpoints
             string? rowTypeCode,
             string? rowTypeDtlCode,
             string? rowtId,
+            string? hmcApiStatus,
+            string? warrantyStaffInCharge,
             string? scope) =>
         {
             var rows = await QueryWarrantyReportsAsync(
                 db, t.OrgId,
                 dealerCode, rowNo, rowId, frameNo, plateNo, cusName,
                 fromDate, toDate, statuses, rowTypeCode, rowTypeDtlCode, rowtId,
+                hmcApiStatus, warrantyStaffInCharge,
                 scope, includePendingByDefault: false);
 
             var sb = new StringBuilder();
-            // Đúng thứ tự 18 cột nguồn FrmWarrantyReportHTCSearch.cs:620-638
-            sb.AppendLine("DealerCode,DealerName,RONo,HTCROWNo,FrameNo,PlateNo,WarrantyRegistrationDate,Km,NaturalCode,CauseCode,CarStatus,TotalAmount,WarrantyStatusText,CusRequest,StartDate,FinishedDate,CreatedDate,ApprovedDateView");
+            // Đúng thứ tự 23 cột nguồn V20.2023.Release.V2 FrmWarrantyReportHTCSearch.cs:747-769
+            sb.AppendLine("DealerCode,DealerName,WarrantyStaffInCharge,RONo,HTCROWNo,FrameNo,PlateNo,WarrantyRegistrationDate,Km,NaturalCode,CauseCode,CarStatus,TotalAmount,WarrantyStatusText,CusRequest,StartDate,FinishedDate,CreatedDate,ApprovedDateView,PartCodeError,SerCodeCVC,BulletinNoCVC,PartCodePTC");
             foreach (var r in rows)
             {
-                // Nguồn dòng 588-590: lọc dấu nháy đơn và xuống dòng trong CusRequest/CarStatus
+                // Nguồn dòng 715-717: lọc dấu nháy đơn và xuống dòng trong CusRequest/CarStatus
                 var cleanReq = (r.CusRequest ?? "").Replace("'", "").Replace("\n", " ").Replace("\r", " ");
                 var cleanCarSt = (r.CarStatus ?? "").Replace("'", "").Replace("\n", " ").Replace("\r", " ");
                 sb.AppendLine(string.Join(",",
                     CsvEsc(r.DealerCode),
                     CsvEsc(r.DealerName),
+                    CsvEsc(r.WarrantyStaffInCharge),
                     CsvEsc(r.RONo),
                     CsvEsc(r.HTCROWNo),
                     CsvEsc(r.FrameNo),
@@ -1212,7 +1250,11 @@ public static class ServiceModuleWave2Endpoints
                     CsvEsc(r.StartDate),
                     CsvEsc(r.FinishedDate),
                     CsvEsc(r.CreatedDate),
-                    CsvEsc(r.ApprovedDateView)));
+                    CsvEsc(r.ApprovedDateView),
+                    CsvEsc(r.PartCodeError),
+                    CsvEsc(r.SerCodeCVC),
+                    CsvEsc(r.BulletinNoCVC),
+                    CsvEsc(r.PartCodePTC)));
             }
 
             var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
@@ -1238,9 +1280,10 @@ public static class ServiceModuleWave2Endpoints
                 db, t.OrgId,
                 dealerCode, null, null, frameNo, plateNo, null,
                 fromDate, toDate, statuses, null, null, null,
+                null, null,
                 scope: "CKD", includePendingByDefault: true);
 
-            return Results.Ok(new { total = rows.Count, scope = "CKD", vinRule = "FrameNo LIKE 'RLU%'", items = rows });
+            return Results.Ok(new { total = rows.Count, scope = "CKD", vinRule = "FrameNo LIKE 'RLU%' AND CreatedDate >= '2016-01-01'", items = rows });
         });
 
         // 4.2. Chi tiết xem BCBH CKD (1:1 FrmWarrantyReportHTCView_CKD)
@@ -1257,12 +1300,12 @@ public static class ServiceModuleWave2Endpoints
             }
 
             var effectiveVin = await ResolveClaimVinAsync(db, t.OrgId, claim);
-            if (!ServiceModuleConst.IsCkdVin(effectiveVin))
+            if (!ServiceModuleConst.IsCkdVin(effectiveVin) || claim.CreatedAt < new DateTime(2016, 1, 1))
             {
                 return Results.BadRequest(new
                 {
                     errorCode = "Ser_ROWarrantyReportHTC_RLU_NotCKD",
-                    message = $"Số khung '{effectiveVin}' của BCBH {claim.ROWNo} không thuộc phạm vi CKD (yêu cầu FrameNo bắt đầu bằng 'RLU')."
+                    message = $"BCBH {claim.ROWNo} (VIN '{effectiveVin}', Ngày tạo {claim.CreatedAt:yyyy-MM-dd}) không thuộc phạm vi CKD (yêu cầu FrameNo bắt đầu 'RLU' và CreatedDate >= 2016-01-01)."
                 });
             }
 
@@ -1285,6 +1328,7 @@ public static class ServiceModuleWave2Endpoints
                 db, t.OrgId,
                 dealerCode, null, null, frameNo, plateNo, null,
                 fromDate, toDate, statuses, null, null, null,
+                null, null,
                 scope: "HTMV", includePendingByDefault: true);
 
             return Results.Ok(new
@@ -1310,12 +1354,12 @@ public static class ServiceModuleWave2Endpoints
             }
 
             var effectiveVin = await ResolveClaimVinAsync(db, t.OrgId, claim);
-            if (!ServiceModuleConst.IsHtmvVin(effectiveVin))
+            if (!ServiceModuleConst.IsHtmvVin(effectiveVin) || claim.CreatedAt < new DateTime(2016, 1, 1))
             {
                 return Results.BadRequest(new
                 {
                     errorCode = "Ser_ROWarrantyReportHTMV_NotHTMV",
-                    message = $"Số khung '{effectiveVin}' của BCBH {claim.ROWNo} không thuộc phạm vi HTMV (yêu cầu FrameNo bắt đầu 'RLU' và KHÔNG bắt đầu 'RLUU')."
+                    message = $"BCBH {claim.ROWNo} (VIN '{effectiveVin}', Ngày tạo {claim.CreatedAt:yyyy-MM-dd}) không thuộc phạm vi HTMV (yêu cầu FrameNo bắt đầu 'RLU', KHÔNG bắt đầu 'RLUU' và CreatedDate >= 2016-01-01)."
                 });
             }
 
@@ -1570,6 +1614,7 @@ public static class ServiceModuleWave2Endpoints
         string RONo,
         string DealerCode,
         string DealerName,
+        string WarrantyStaffInCharge,
         string ROWTID,
         string ROWTypeCode,
         string ROWTypeName,
@@ -1586,6 +1631,13 @@ public static class ServiceModuleWave2Endpoints
         string ApprovedDateView,
         string WarrantyStatus,
         string WarrantyStatusText,
+        string HMCApiStatus,
+        string HMCApiStatusName,
+        string ClmRcptNo,
+        string PartCodeError,
+        string SerCodeCVC,
+        string BulletinNoCVC,
+        string PartCodePTC,
         decimal TotalAmount,
         string Km,
         string StartDate,
@@ -1610,6 +1662,8 @@ public static class ServiceModuleWave2Endpoints
         string? rowTypeCode,
         string? rowTypeDtlCode,
         string? rowtId,
+        string? hmcApiStatus,
+        string? warrantyStaffInCharge,
         string? scope,
         bool includePendingByDefault)
     {
@@ -1639,6 +1693,11 @@ public static class ServiceModuleWave2Endpoints
         {
             var tid = rowtId.Trim();
             q = q.Where(c => c.ROWTID != null && c.ROWTID == tid);
+        }
+        if (!string.IsNullOrWhiteSpace(hmcApiStatus))
+        {
+            var hms = hmcApiStatus.Trim().ToUpperInvariant();
+            q = q.Where(c => c.HMCApiStatus != null && c.HMCApiStatus.ToUpper() == hms);
         }
 
         // Date range CreatedDate >= fromDate && <= toDate
@@ -1673,8 +1732,10 @@ public static class ServiceModuleWave2Endpoints
         var claimIds = claims.Select(c => c.Id).ToList();
         var roNos = claims.Where(c => !string.IsNullOrWhiteSpace(c.RONo)).Select(c => c.RONo!).Distinct().ToList();
 
-        var dealers = await db.Dealers.Where(d => d.OrgId == orgId)
-            .ToDictionaryAsync(d => d.DealerCode, d => d.DealerName, StringComparer.OrdinalIgnoreCase);
+        var dealerEntities = await db.Dealers.Where(d => d.OrgId == orgId).ToListAsync();
+        var dealers = dealerEntities
+            .GroupBy(d => d.DealerCode, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
         var ros = roNos.Count == 0
             ? new Dictionary<string, RepairOrder>(StringComparer.OrdinalIgnoreCase)
@@ -1684,6 +1745,9 @@ public static class ServiceModuleWave2Endpoints
 
         var cars = await db.ServiceCars.Where(c => c.OrgId == orgId).ToListAsync();
         var rowTypes = await db.ROWarrantyTypes.Where(r => r.OrgId == orgId).ToListAsync();
+        var bulletinsById = await db.Bulletins.Where(b => b.OrgId == orgId)
+            .ToDictionaryAsync(b => b.Id, b => b.BulletinNo);
+        var partByIdOrCode = (await db.ServiceParts.Where(p => p.OrgId == orgId).ToListAsync());
 
         var svcItems = await db.WarrantyClaimServiceItems
             .Where(s => s.OrgId == orgId && claimIds.Contains(s.ClaimId))
@@ -1696,10 +1760,16 @@ public static class ServiceModuleWave2Endpoints
         var partByClaim = partItems.GroupBy(p => p.ClaimId).ToDictionary(grp => grp.Key, grp => grp.ToList());
 
         var scopeUpper = (scope ?? "").Trim().ToUpperInvariant();
+        var staffFilter = (warrantyStaffInCharge ?? "").Trim();
         var result = new List<WarrantySearchRowProjection>(claims.Count);
 
         foreach (var c in claims)
         {
+            var dealerObj = !string.IsNullOrWhiteSpace(c.DealerCode) && dealers.TryGetValue(c.DealerCode, out var dObj) ? dObj : null;
+            var staff = dealerObj?.WarrantyStaffInCharge ?? "";
+            if (!string.IsNullOrWhiteSpace(staffFilter) && !string.Equals(staff, staffFilter, StringComparison.OrdinalIgnoreCase))
+                continue;
+
             var ro = !string.IsNullOrWhiteSpace(c.RONo) && ros.TryGetValue(c.RONo, out var roObj) ? roObj : null;
             var car = FindCarForClaim(cars, c, ro);
 
@@ -1707,8 +1777,8 @@ public static class ServiceModuleWave2Endpoints
             var plate = FirstNonEmpty(c.PlateNo, ro?.LicensePlate, car?.PlateNo);
             var customerName = FirstNonEmpty(c.CusName, ro?.CusName, car?.CusName);
 
-            // Lọc phạm vi CKD / HTMV theo đúng SQL nguồn
-            if (scopeUpper == "CKD" && !ServiceModuleConst.IsCkdVin(vin))
+            // Lọc phạm vi CKD / HTMV theo đúng SQL nguồn (cả CKD và HTMV đều lọc CreatedDate >= 2016-01-01 ở V20.2023.Release.V2)
+            if (scopeUpper == "CKD" && (!ServiceModuleConst.IsCkdVin(vin) || c.CreatedAt < new DateTime(2016, 1, 1)))
                 continue;
             if (scopeUpper == "HTMV" && (!ServiceModuleConst.IsHtmvVin(vin) || c.CreatedAt < new DateTime(2016, 1, 1)))
                 continue;
@@ -1738,14 +1808,30 @@ public static class ServiceModuleWave2Endpoints
                     && string.Equals(r.ROWTypeCode, c.ROWTypeCode, StringComparison.OrdinalIgnoreCase)
                     && string.Equals(r.ROWTypeDtlCode, c.ROWTypeDtlCode ?? "", StringComparison.OrdinalIgnoreCase)));
 
-            var dlName = !string.IsNullOrWhiteSpace(c.DealerCode) && dealers.TryGetValue(c.DealerCode, out var dn)
-                ? dn
-                : (c.DealerCode ?? "");
+            var dlName = dealerObj?.DealerName ?? (c.DealerCode ?? "");
 
             // Quy tắc 1:1 FrmWarrantyReportHTCSearch.cs:420-428: ApprovedDateView CHỈ có giá trị khi WarrantyStatus == ACCE
             var approvedDateView = string.Equals(c.WarrantyStatus, "ACCE", StringComparison.OrdinalIgnoreCase)
                 ? (c.ApprovedDate?.ToString("yyyy-MM-dd") ?? "")
                 : "";
+
+            var hmcStatus = string.IsNullOrWhiteSpace(c.HMCApiStatus) ? "P" : c.HMCApiStatus.Trim().ToUpperInvariant();
+            var hmcStatusName = hmcStatus switch
+            {
+                "P" => "Chưa gửi",
+                "A" => "Đã gửi thành công",
+                "R" => "Gửi Không thành công",
+                _ => hmcStatus
+            };
+
+            var partErr = string.IsNullOrWhiteSpace(c.PartIDError)
+                ? (c.PartCode ?? "")
+                : (partByIdOrCode.FirstOrDefault(p => p.PartID == c.PartIDError || p.Id.ToString() == c.PartIDError || p.PartCode == c.PartIDError)?.PartCode ?? c.PartIDError);
+            var cvcSvc = svcList.FirstOrDefault(s => string.Equals(s.ROWSerType, "CVC", StringComparison.OrdinalIgnoreCase));
+            var serCodeCvc = cvcSvc?.SerCode ?? "";
+            var bulletinNoCvc = cvcSvc?.BulletinID is long bid && bulletinsById.TryGetValue(bid, out var bno) ? bno : "";
+            var ptcPart = partList.FirstOrDefault(p => string.Equals(p.RowPartType, "PTC", StringComparison.OrdinalIgnoreCase));
+            var partCodePtc = ptcPart?.PartCode ?? "";
 
             var startDt = c.StartDate ?? ro?.StartDate;
             var finishDt = c.FinishedDate ?? ro?.FinishedDate;
@@ -1758,6 +1844,7 @@ public static class ServiceModuleWave2Endpoints
                 RONo: c.RONo ?? "",
                 DealerCode: c.DealerCode ?? "",
                 DealerName: dlName,
+                WarrantyStaffInCharge: staff,
                 ROWTID: c.ROWTID ?? rt?.ROWTID ?? "",
                 ROWTypeCode: c.ROWTypeCode ?? rt?.ROWTypeCode ?? "",
                 ROWTypeName: rt?.ROWTypeName ?? c.ROWTypeCode ?? "",
@@ -1774,6 +1861,13 @@ public static class ServiceModuleWave2Endpoints
                 ApprovedDateView: approvedDateView,
                 WarrantyStatus: c.WarrantyStatus,
                 WarrantyStatusText: ServiceModuleConst.GetWarrantyStatusText(c.WarrantyStatus),
+                HMCApiStatus: hmcStatus,
+                HMCApiStatusName: hmcStatusName,
+                ClmRcptNo: c.ClmRcptNo ?? "",
+                PartCodeError: partErr,
+                SerCodeCVC: serCodeCvc,
+                BulletinNoCVC: bulletinNoCvc,
+                PartCodePTC: partCodePtc,
                 TotalAmount: totalAmount,
                 Km: FirstNonEmpty(c.Km, ro?.Km),
                 StartDate: startDt?.ToString("yyyy-MM-dd") ?? "",

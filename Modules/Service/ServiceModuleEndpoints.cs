@@ -1588,6 +1588,11 @@ public static class ServiceModuleEndpoints
         // Wave 2: FrmSer_OrderComplain_Detail, FrmWarrantyReportHTCSearch,
         //         FrmWarrantyReportHTCView_CKD, FrmWarrantyReportHTCView_HTMV
         app.MapModuleServiceWave2();
+
+        // Wave 3: 10 màn FrmSer* (AssignmentWorkEngineerList, ServiceStatus, ServiceHistory,
+        //         Services, ServiceSearch, ServiceTypeSearch/Modify, OrderPart_SearchPart,
+        //         SupplierPaymentMng, SupplierPayment_Part_Search)
+        app.MapModuleServiceWave3();
     }
 
     // =========================================================================

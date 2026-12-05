@@ -43,8 +43,44 @@ public static class ServiceModuleSeeder
                 "ALTER TABLE public.\"WarrantyClaimServiceItems\" ADD COLUMN IF NOT EXISTS \"ApprovedBy\" text NULL",
                 "ALTER TABLE public.\"WarrantyClaimPartItems\" ADD COLUMN IF NOT EXISTS \"ApprovedDate\" timestamp NULL",
                 "ALTER TABLE public.\"WarrantyClaimPartItems\" ADD COLUMN IF NOT EXISTS \"ApprovedBy\" text NULL",
+                "ALTER TABLE public.\"ServiceWarrantyClaims\" ADD COLUMN IF NOT EXISTS \"PartIDError\" text NULL",
+                "ALTER TABLE public.\"ServiceWarrantyClaims\" ADD COLUMN IF NOT EXISTS \"HMCApiStatus\" text NOT NULL DEFAULT 'P'",
+                "ALTER TABLE public.\"ServiceWarrantyClaims\" ADD COLUMN IF NOT EXISTS \"ClmRcptNo\" text NULL",
+                "ALTER TABLE public.\"Dealers\" ADD COLUMN IF NOT EXISTS \"WarrantyStaffInCharge\" text NULL",
             }
-            : Array.Empty<string>(); // SQLite tự tạo bảng mới đầy đủ qua EnsureCreated trong Seeder chính
+            : new[]
+            {
+                // SQLite idempotent ALTER TABLE cho DB cũ chưa có cột Wave 1/2/3 (bắt lỗi duplicate column)
+                "ALTER TABLE \"OrderParts\" ADD COLUMN \"TotalValOrderBeforeDc\" TEXT NULL",
+                "ALTER TABLE \"OrderParts\" ADD COLUMN \"TotalValOrderAfterDc\" TEXT NULL",
+                "ALTER TABLE \"OrderParts\" ADD COLUMN \"TotalValOrderAfterVAT\" TEXT NULL",
+                "ALTER TABLE \"OrderParts\" ADD COLUMN \"LUDTime\" TEXT NULL",
+                "ALTER TABLE \"OrderParts\" ADD COLUMN \"LUBy\" TEXT NULL",
+                "ALTER TABLE \"OrderParts\" ADD COLUMN \"SupplierLUDTime\" TEXT NULL",
+                "ALTER TABLE \"Receptions\" ADD COLUMN \"BodyPaintFilePath\" TEXT NULL",
+                "ALTER TABLE \"Receptions\" ADD COLUMN \"DeliveryBy\" TEXT NULL",
+                "ALTER TABLE \"OrderComplains\" ADD COLUMN \"DeliveryDateTime\" TEXT NULL",
+                "ALTER TABLE \"OrderComplains\" ADD COLUMN \"DeliveryBy\" TEXT NULL",
+                "ALTER TABLE \"OrderComplains\" ADD COLUMN \"TransportUnit\" TEXT NULL",
+                "ALTER TABLE \"OrderComplains\" ADD COLUMN \"DeliveryLocation\" TEXT NULL",
+                "ALTER TABLE \"OrderComplains\" ADD COLUMN \"ReceiveBy\" TEXT NULL",
+                "ALTER TABLE \"OrderComplains\" ADD COLUMN \"AssembleDateTime\" TEXT NULL",
+                "ALTER TABLE \"OrderComplains\" ADD COLUMN \"AssembleBy\" TEXT NULL",
+                "ALTER TABLE \"OrderComplains\" ADD COLUMN \"TSTOrderComplainNo\" TEXT NULL",
+                "ALTER TABLE \"OrderComplains\" ADD COLUMN \"TSTEmployeeCode\" TEXT NULL",
+                "ALTER TABLE \"OrderComplains\" ADD COLUMN \"LogLUDTime\" TEXT NULL",
+                "ALTER TABLE \"OrderComplains\" ADD COLUMN \"LogLUBy\" TEXT NULL",
+                "ALTER TABLE \"WarrantyClaimServiceItems\" ADD COLUMN \"ActManHour\" TEXT NULL",
+                "ALTER TABLE \"WarrantyClaimServiceItems\" ADD COLUMN \"StdManHour\" TEXT NULL",
+                "ALTER TABLE \"WarrantyClaimServiceItems\" ADD COLUMN \"ApprovedDate\" TEXT NULL",
+                "ALTER TABLE \"WarrantyClaimServiceItems\" ADD COLUMN \"ApprovedBy\" TEXT NULL",
+                "ALTER TABLE \"WarrantyClaimPartItems\" ADD COLUMN \"ApprovedDate\" TEXT NULL",
+                "ALTER TABLE \"WarrantyClaimPartItems\" ADD COLUMN \"ApprovedBy\" TEXT NULL",
+                "ALTER TABLE \"ServiceWarrantyClaims\" ADD COLUMN \"PartIDError\" TEXT NULL",
+                "ALTER TABLE \"ServiceWarrantyClaims\" ADD COLUMN \"HMCApiStatus\" TEXT NOT NULL DEFAULT 'P'",
+                "ALTER TABLE \"ServiceWarrantyClaims\" ADD COLUMN \"ClmRcptNo\" TEXT NULL",
+                "ALTER TABLE \"Dealers\" ADD COLUMN \"WarrantyStaffInCharge\" TEXT NULL",
+            };
 
         foreach (var sql in stmts)
         {
@@ -86,6 +122,17 @@ public static class ServiceModuleSeeder
                         new Models.ROWarrantyType { OrgId = orgId, ROWTID = "4", ROWTypeCode = "PT", ROWTypeName = "Bảo hành phụ tùng", ROWTypeDtlCode = "S", ROWTypeDtlName = "Phụ tùng thay thế", FlagActive = "1", CreatedBy = "SEED" },
                         new Models.ROWarrantyType { OrgId = orgId, ROWTID = "5", ROWTypeCode = "BT", ROWTypeName = "Bản tin / Chiến dịch", ROWTypeDtlCode = "C", ROWTypeDtlName = "Bản tin kỹ thuật (Bulletin)", FlagActive = "1", CreatedBy = "SEED" },
                         new Models.ROWarrantyType { OrgId = orgId, ROWTID = "6", ROWTypeCode = "TC", ROWTypeName = "Bảo hành thiện chí", ROWTypeDtlCode = "R", ROWTypeDtlName = "Thiện chí HTC", FlagActive = "1", CreatedBy = "SEED" }
+                    );
+                }
+
+                // Wave 3: bổ sung danh mục nền idempotent cho KTV / Loại công việc / Loại KH nếu trống
+                if (!await db.MstStaffs.AnyAsync(x => x.OrgId == orgId))
+                {
+                    db.MstStaffs.AddRange(
+                        new Models.MstStaff { OrgId = orgId, StaffCode = "BDN", StaffName = "Bảo dưỡng nhanh", FlagActive = "1", CreatedBy = "SEED" },
+                        new Models.MstStaff { OrgId = orgId, StaffCode = "SCC", StaffName = "KTV Sửa chữa chung", FlagActive = "1", CreatedBy = "SEED" },
+                        new Models.MstStaff { OrgId = orgId, StaffCode = "KTVD", StaffName = "KTV Đồng", FlagActive = "1", CreatedBy = "SEED" },
+                        new Models.MstStaff { OrgId = orgId, StaffCode = "KTVS", StaffName = "KTV Sơn", FlagActive = "1", CreatedBy = "SEED" }
                     );
                 }
 

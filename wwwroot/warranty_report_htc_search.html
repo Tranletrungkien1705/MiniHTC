@@ -67,7 +67,7 @@
         <button class="primary" onclick="searchData()">Tìm kiếm</button>
         <button class="ok" onclick="approveAuto()">Duyệt tự động</button>
         <button class="sm" onclick="openCreateModal()">+ Tạo BCBH mẫu</button>
-        <button class="sm" onclick="exportExcel()">Xuất Excel (18 cột)</button>
+        <button class="sm" onclick="exportExcel()">Xuất Excel (23 cột)</button>
       </div>
     </div>
 
@@ -80,6 +80,8 @@
       <div class="field"><label>Ngày gửi đến</label><input id="dedToDate" type="date"></div>
       <div class="field"><label>Loại BCBH (=)</label><select id="lueWarrantyType" onchange="onWarrantyTypeChange()"></select></div>
       <div class="field"><label>Chi tiết loại BH (=)</label><select id="lueWarrantyTypeDtl"></select></div>
+      <div class="field"><label>Trạng thái gửi HMC (=)</label><select id="lueHMCApiStatus"></select></div>
+      <div class="field"><label>NV NPP phụ trách (=)</label><select id="lueWarrantyStaffInCharge"></select></div>
     </div>
 
     <!-- 5 Checkbox trạng thái 1:1 FrmWarrantyReportHTCSearch.SetLanguage + chkQueryFullHistory -->
@@ -108,6 +110,7 @@
             <th class="c">STT</th>
             <th>Mã đại lý</th>
             <th>Tên đại lý</th>
+            <th>NV NPP phụ trách</th>
             <th>Số báo cáo BH</th>
             <th>Loại BCBH</th>
             <th>Chi tiết loại BH</th>
@@ -118,6 +121,12 @@
             <th>Nội dung CV</th>
             <th>Ngày CT BH</th>
             <th>Trạng thái</th>
+            <th>TT gửi HMC</th>
+            <th>Số tiếp nhận HMC</th>
+            <th>Mã PT lỗi</th>
+            <th>Mã CV CVC</th>
+            <th>Số bản tin CVC</th>
+            <th>Mã PT PTC</th>
             <th class="n">Tổng tiền</th>
             <th class="n">Km</th>
             <th>Số báo cáo BH - HTC</th>
@@ -125,7 +134,7 @@
           </tr>
         </thead>
         <tbody id="gridBody">
-          <tr><td colspan="18" class="c" style="padding:16px;color:var(--muted)">Đang tải danh sách báo cáo bảo hành…</td></tr>
+          <tr><td colspan="25" class="c" style="padding:16px;color:var(--muted)">Đang tải danh sách báo cáo bảo hành…</td></tr>
         </tbody>
       </table>
     </div>
@@ -210,7 +219,7 @@ async function getToken() {
 }
 
 function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
-function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 function fmtN0(v) { return Number(v || 0).toLocaleString("vi-VN", { maximumFractionDigits: 0 }); }
 function showMsg(el, text, isErr) { el.textContent = text; el.className = "msg show " + (isErr ? "err" : "ok"); }
 
@@ -228,6 +237,8 @@ async function initLookups() {
   fillSelect(F("cDealerCode"), LOOKUPS.dealers, "dealerCode", "dealerName", "-- Chọn đại lý --");
   fillSelect(F("lueWarrantyType"), LOOKUPS.warrantyTypes, "rowTypeCode", "rowTypeName", "Tất cả");
   fillSelect(F("cRowType"), LOOKUPS.warrantyTypes, "rowTypeCode", "rowTypeName", "Bảo hành sau bán");
+  fillSelect(F("lueHMCApiStatus"), LOOKUPS.hmcApiStatuses, "code", "name", "Tất cả");
+  fillSelect(F("lueWarrantyStaffInCharge"), LOOKUPS.warrantyStaffInCharges, "code", "name", "Tất cả");
   onWarrantyTypeChange();
 }
 
@@ -253,6 +264,8 @@ function buildSearchParams() {
   const tid = F("lueWarrantyTypeDtl").value;
   if (tid) p.set("rowtId", tid);
   else if (tc) p.set("rowTypeCode", tc);
+  if (F("lueHMCApiStatus").value) p.set("hmcApiStatus", F("lueHMCApiStatus").value);
+  if (F("lueWarrantyStaffInCharge").value) p.set("warrantyStaffInCharge", F("lueWarrantyStaffInCharge").value);
 
   const sts = [];
   if (F("chkIsSent").checked) sts.push("SENT");
@@ -284,19 +297,20 @@ async function searchData() {
 
 function renderGrid() {
   if (!ROWS.length) {
-    F("gridBody").innerHTML = '<tr><td colspan="18" class="c" style="padding:16px;color:var(--muted)">Không có báo cáo bảo hành nào khớp điều kiện.</td></tr>';
+    F("gridBody").innerHTML = '<tr><td colspan="25" class="c" style="padding:16px;color:var(--muted)">Không có báo cáo bảo hành nào khớp điều kiện.</td></tr>';
     return;
   }
   F("gridBody").innerHTML = ROWS.map((x, idx) => {
     const canAct = x.warrantyStatus === "SENT" || x.warrantyStatus === "CONF";
     const viewUrl = x.isHtmv
       ? `/warranty_report_htc_view_htmv.html?id=${x.rowid}`
-      : (x.isCkd ? `/warranty_report_htc_view_ckd.html?id=${x.rowid}` : `/warranty_report_htc_view_ckd.html?id=${x.rowid}`);
-    return `<tr ondblclick="location.href='${viewUrl}'">
-      <td class="c"><input type="checkbox" ${x._checked ? "checked" : ""} onchange="ROWS[${idx}]._checked=this.checked"></td>
+      : (x.isCkd ? `/warranty_report_htc_view_ckd.html?id=${x.rowid}` : `/warranty_report_htc_view_ckd.html?id=${x.rowid}&scope=HTC`);
+    return `<tr data-url="${esc(viewUrl)}">
+      <td class="c"><input type="checkbox" data-idx="${idx}" ${x._checked ? "checked" : ""}></td>
       <td class="c">${idx + 1}</td>
       <td><b>${esc(x.dealerCode)}</b></td>
       <td>${esc(x.dealerName)}</td>
+      <td>${esc(x.warrantyStaffInCharge)}</td>
       <td><b>${esc(x.rowNo)}</b></td>
       <td>${esc(x.rowTypeName)}</td>
       <td>${esc(x.rowTypeDtlName)}</td>
@@ -307,19 +321,42 @@ function renderGrid() {
       <td>${esc(x.cusRequest)}</td>
       <td>${esc(x.approvedDateView)}</td>
       <td><span class="pill p-${esc(x.warrantyStatus)}">${esc(x.warrantyStatusText)}</span></td>
+      <td>${esc(x.hmcApiStatusName)}</td>
+      <td>${esc(x.clmRcptNo)}</td>
+      <td>${esc(x.partCodeError)}</td>
+      <td>${esc(x.serCodeCVC)}</td>
+      <td>${esc(x.bulletinNoCVC)}</td>
+      <td>${esc(x.partCodePTC)}</td>
       <td class="n"><b>${fmtN0(x.totalAmount)}</b></td>
       <td class="n">${esc(x.km)}</td>
       <td>${esc(x.htcrowNo)}</td>
       <td class="bar">
         ${x.isCkd ? `<a class="nav" href="/warranty_report_htc_view_ckd.html?id=${x.rowid}">Xem CKD</a>` : ""}
         ${x.isHtmv ? `<a class="nav" href="/warranty_report_htc_view_htmv.html?id=${x.rowid}">Xem HTMV</a>` : ""}
-        ${canAct ? `<button class="ok sm" onclick="openDecision(${x.rowid},'ACCE','${esc(x.rowNo)}')">Duyệt</button>` : ""}
-        ${canAct ? `<button class="danger sm" onclick="openDecision(${x.rowid},'REJ','${esc(x.rowNo)}')">Từ chối</button>` : ""}
-        ${canAct ? `<button class="warn sm" onclick="openDecision(${x.rowid},'REVERT','${esc(x.rowNo)}')">Hoàn trả</button>` : ""}
+        ${!x.isCkd && !x.isHtmv ? `<a class="nav" href="/warranty_report_htc_view_ckd.html?id=${x.rowid}&scope=HTC">Xem chi tiết</a>` : ""}
+        ${canAct ? `<button class="ok sm" data-action="ACCE" data-id="${x.rowid}" data-rowno="${esc(x.rowNo)}">Duyệt</button>` : ""}
+        ${canAct ? `<button class="danger sm" data-action="REJ" data-id="${x.rowid}" data-rowno="${esc(x.rowNo)}">Từ chối</button>` : ""}
+        ${canAct ? `<button class="warn sm" data-action="REVERT" data-id="${x.rowid}" data-rowno="${esc(x.rowNo)}">Hoàn trả</button>` : ""}
       </td>
     </tr>`;
   }).join("");
 }
+
+F("gridBody").addEventListener("change", ev => {
+  const cb = ev.target.closest("input[type='checkbox'][data-idx]");
+  if (cb) ROWS[Number(cb.dataset.idx)]._checked = cb.checked;
+});
+F("gridBody").addEventListener("click", ev => {
+  const btn = ev.target.closest("button[data-action]");
+  if (btn) {
+    ev.stopPropagation();
+    openDecision(Number(btn.dataset.id), btn.dataset.action, btn.dataset.rowno);
+  }
+});
+F("gridBody").addEventListener("dblclick", ev => {
+  const tr = ev.target.closest("tr[data-url]");
+  if (tr) location.href = tr.dataset.url;
+});
 
 function toggleCheckAll(checked) {
   for (const r of ROWS) r._checked = checked;

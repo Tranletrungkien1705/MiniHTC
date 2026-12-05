@@ -209,7 +209,7 @@ async function getToken() {
   return TOKEN;
 }
 function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
-function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 function fmtN0(v) { return Number(v || 0).toLocaleString("vi-VN", { maximumFractionDigits: 0 }); }
 function fmtN2(v) { return Number(v || 0).toLocaleString("vi-VN", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
 function fmtDate(v) { return v ? String(v).slice(0, 10) : ""; }
@@ -278,9 +278,9 @@ function renderMaster() {
     const vt = isApproveMode ? "approve" : "detail";
     const btnLbl = isApproveMode ? "Duyệt" : "Chi tiết";
     const editDelBtns = o.orderPartStatus === "P"
-      ? ` <button class="sm" onclick="event.stopPropagation();openEditModal('${esc(o.orderPartNo)}')">Sửa</button> <button class="sm" onclick="event.stopPropagation();deleteOrder('${esc(o.orderPartNo)}')">Xóa</button>`
+      ? ` <button class="sm" data-action="edit" data-no="${esc(o.orderPartNo)}">Sửa</button> <button class="sm" data-action="del" data-no="${esc(o.orderPartNo)}">Xóa</button>`
       : "";
-    return `<tr class="${isSel ? "selected" : ""}" onclick="loadDtl('${esc(o.orderPartNo)}')" ondblclick="openDetail('${esc(o.orderPartNo)}','${vt}')">
+    return `<tr class="${isSel ? "selected" : ""}" data-no="${esc(o.orderPartNo)}" data-vt="${esc(vt)}">
       <td class="c">${i + 1}</td>
       <td>${noHtml}</td>
       <td>${esc(o.orderSuppierNo || "")}</td>
@@ -293,10 +293,29 @@ function renderMaster() {
       <td><span class="pill p-${esc(o.orderPartStatus)}">${esc(o.orderPartStatusName)}</span></td>
       <td>${esc(o.supplierStatusName)}</td>
       <td class="n"><b>${fmtN0(o.totalValOrderAfterVAT)}</b></td>
-      <td><button class="sm" onclick="event.stopPropagation();openDetail('${esc(o.orderPartNo)}','${vt}')">${btnLbl}</button>${editDelBtns}</td>
+      <td><button class="sm" data-action="detail" data-no="${esc(o.orderPartNo)}" data-vt="${esc(vt)}">${btnLbl}</button>${editDelBtns}</td>
     </tr>`;
   }).join("");
 }
+
+F("masterBody").addEventListener("click", ev => {
+  const btn = ev.target.closest("button[data-action]");
+  if (btn) {
+    ev.stopPropagation();
+    const act = btn.dataset.action;
+    const no = btn.dataset.no;
+    if (act === "detail") openDetail(no, btn.dataset.vt);
+    else if (act === "edit") openEditModal(no);
+    else if (act === "del") deleteOrder(no);
+    return;
+  }
+  const tr = ev.target.closest("tr[data-no]");
+  if (tr) loadDtl(tr.dataset.no);
+});
+F("masterBody").addEventListener("dblclick", ev => {
+  const tr = ev.target.closest("tr[data-no]");
+  if (tr) openDetail(tr.dataset.no, tr.dataset.vt);
+});
 
 async function loadDtl(no) {
   SELECTED_NO = no;

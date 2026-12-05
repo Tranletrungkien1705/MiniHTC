@@ -61,6 +61,99 @@ public sealed record ModOrderPartApproveLineDto(
     string? Remark
 );
 
+// =========================================================================
+// WAVE 3 DTOs: 10 màn FrmSer* nghiệp vụ dịch vụ & TST
+// =========================================================================
+
+/// <summary>DTO lưu danh sách KTV phân công theo RO & loại công việc (FrmSer_AssignmentWorkEngineerList).</summary>
+public sealed record ModAssignEngineerSaveDto(
+    long? RoId,
+    string? RONo,
+    string? WorkType,
+    List<string>? EngineerNos
+);
+
+/// <summary>DTO cập nhật trạng thái lệnh sửa chữa từ màn Theo dõi trạng thái (FrmServiceStatus).</summary>
+public sealed record ModServiceStatusUpdateDto(
+    string Status,
+    string? Reason,
+    decimal? TotalActHours,
+    string? IsCusPaymentAll
+);
+
+/// <summary>DTO lưu/cập nhật công việc dịch vụ & hệ số khách hàng (FrmServices + FrmServiceSearch).</summary>
+public sealed record ModServiceItemSaveDto(
+    long? Id,
+    string? DealerCode,
+    string? SerCode,
+    string? SerName,
+    string? SerTypeID,
+    decimal? StdManHour,
+    decimal? Cost,
+    decimal? Price,
+    decimal? VAT,
+    string? Model,
+    string? Note,
+    string? IsActive,
+    List<ModServiceFactorItemDto>? Factors
+);
+
+public sealed record ModServiceFactorItemDto(
+    string CusTypeID,
+    decimal Factor
+);
+
+/// <summary>DTO tạo/sửa loại hình dịch vụ (FrmServiceTypeSearch + FrmServiceTypeModify).</summary>
+public sealed record ModServiceTypeSaveDto(
+    string? DealerCode,
+    string? TypeName,
+    string? FlagActive
+);
+
+/// <summary>DTO lưu/cập nhật/xoá phiếu thanh toán NCC (FrmSer_SupplierPaymentMng).</summary>
+public sealed record ModSupplierPaymentSaveDto(
+    string? SupplierPaymentNo,
+    string? DealerCode,
+    string? SupplierID,
+    string? SupplierCode,
+    string? OrderPartNo,
+    string? TSTRequestNo,
+    string? PaymentType,
+    string? Address,
+    string? Description,
+    DateTime? PaymentDate,
+    string? FlagIsDelete,
+    List<ModSupplierPaymentLineSaveDto>? Lines
+);
+
+public sealed record ModSupplierPaymentLineSaveDto(
+    string? PartID,
+    string PartCode,
+    string? PartName,
+    string? Unit,
+    string? StockInID,
+    string? StockInNo,
+    decimal? QtyInventory,
+    decimal? InStockQuantity,
+    string? LocationID,
+    string? LocationCode,
+    string? LocationName,
+    decimal QtyPay,
+    decimal Price,
+    decimal Vat
+);
+
+/// <summary>DTO chọn phụ tùng từ phiếu nhập kho để đưa vào thanh toán NCC (Ser_Mst_Part_GetForSupplierPaymentSave).</summary>
+public sealed record ModSupplierPaymentPartSearchForSaveDto(
+    string? DealerCode,
+    List<ModSupplierPaymentPartKeyDto>? Items
+);
+
+public sealed record ModSupplierPaymentPartKeyDto(
+    string StockInNo,
+    string PartCode
+);
+
 /// <summary>
 /// DTO tạo phiếu nhập kho từ các dòng đã tick trên màn Chi tiết đơn đặt hàng NCC
 /// (FrmSer_Order_Part_Detail.btnTaoPNKho_Click → FrmStockInCreate với loaiNhapKho = "4").
@@ -219,7 +312,7 @@ public sealed record ModWarrantyCreateDto(
 
 public sealed record ModWarrantyServiceItemDto(
     string? SerID,
-    string SerCode,
+    string? SerCode,
     string? SerName,
     decimal? StdManHour,
     decimal? ActManHour,

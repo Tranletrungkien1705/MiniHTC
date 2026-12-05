@@ -209,6 +209,7 @@ const API_KEY = "demo-htc";
 const F = id => document.getElementById(id);
 let TOKEN = null;
 let CURRENT_ID = "";
+let CURRENT_SCOPE = new URLSearchParams(location.search).get("scope") || "CKD";
 let CURRENT_DATA = null;
 
 async function getToken() {
@@ -234,17 +235,20 @@ async function getToken() {
 }
 
 function hdrs() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": API_KEY, "Content-Type": "application/json" }; }
-function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 function fmtN0(v) { return Number(v || 0).toLocaleString("vi-VN", { maximumFractionDigits: 0 }); }
 function fmtN2(v) { return Number(v || 0).toLocaleString("vi-VN", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
 function showMsg(text, isErr) { const el = F("msgBox"); el.textContent = text; el.className = "msg show " + (isErr ? "err" : "ok"); }
 
 async function loadSelector() {
   await getToken();
-  const r = await fetch("/api/mod-service/warranty-reports-htc/ckd", { headers: hdrs() });
+  const listUrl = CURRENT_SCOPE === "HTC" ? "/api/mod-service/warranty-reports-htc" : "/api/mod-service/warranty-reports-htc/ckd";
+  const r = await fetch(listUrl, { headers: hdrs() });
   const j = await r.json();
   const items = j.items || [];
-  const opts = ['<option value="">-- Chọn báo cáo bảo hành CKD (VIN RLU%) --</option>'];
+  const opts = [CURRENT_SCOPE === "HTC"
+    ? '<option value="">-- Chọn báo cáo bảo hành HTC --</option>'
+    : '<option value="">-- Chọn báo cáo bảo hành CKD (VIN RLU%) --</option>'];
   for (const x of items) {
     opts.push(`<option value="${x.rowid}">${esc(x.rowNo)} | ${esc(x.frameNo)} | ${esc(x.dealerCode)} (${esc(x.warrantyStatusText)})</option>`);
   }
@@ -257,9 +261,12 @@ async function loadClaim(id) {
   CURRENT_ID = String(id);
   F("selClaim").value = CURRENT_ID;
   await getToken();
-  const r = await fetch(`/api/mod-service/warranty-reports-htc/ckd/${encodeURIComponent(CURRENT_ID)}`, { headers: hdrs() });
+  const detailUrl = CURRENT_SCOPE === "HTC"
+    ? `/api/mod-service/warranty-reports-htc/${encodeURIComponent(CURRENT_ID)}`
+    : `/api/mod-service/warranty-reports-htc/ckd/${encodeURIComponent(CURRENT_ID)}`;
+  const r = await fetch(detailUrl, { headers: hdrs() });
   const j = await r.json();
-  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message || "Không tải được BCBH CKD"}`, true); return; }
+  if (!r.ok) { showMsg(`[${j.errorCode || r.status}] ${j.message || "Không tải được BCBH"}`, true); return; }
   F("msgBox").className = "msg";
   CURRENT_DATA = j;
   renderDetail(j);
