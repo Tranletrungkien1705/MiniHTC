@@ -3,7 +3,7 @@
 <title>MiniHTC — Map VIN thủ công</title>
 <style>
   :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:24px auto;padding:0 16px;line-height:1.5}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:24px auto;padding:0 16px;line-height:1.5}
   h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
   .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
   .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
@@ -11,24 +11,35 @@
   label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
   input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
   button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
   table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
   th{opacity:.7;font-size:11px;text-transform:uppercase} .scroll{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:8px}
   .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
 </style></head>
 <body>
 <h1>Map VIN thủ công <span class="muted">(port 1:1 FrmVinMap.cs — CarVINMap / Car_Car / Car_VIN)</span></h1>
-<p class="muted">Tìm xe chờ ghép VIN (Car_Car) và VIN trống trong kho (Car_VIN), ghép 1-1 hoặc tự động theo Spec+Màu và lưu (CarVINMap_New20210923).</p>
+<p class="muted">Tìm xe chờ ghép VIN (Car_Car) và VIN trống trong kho (Car_VIN), ghép 1-1, sửa MapVINRanking, Unmap hoặc map tự động theo quy tắc bỏ qua tùy chọn.</p>
 <div class="card">
   <div class="bar">
-    <div><label>Đại lý</label><input id="fDealer" style="width:110px"></div>
-    <div><label>Số đơn hàng</label><input id="fSo" style="width:130px"></div>
-    <div><label>Mã xe (CarId)</label><input id="fCarId" style="width:140px"></div>
-    <div><label>Đặc tả (Spec)</label><input id="fSpec" style="width:130px"></div>
+    <div><label>Đại lý</label><input id="fDealer" style="width:100px"></div>
+    <div><label>Tháng ĐH (yyyy-MM)</label><input id="fOrderMonth" style="width:110px" placeholder="2026-12"></div>
+    <div><label>Số đơn hàng</label><input id="fSo" style="width:120px"></div>
+    <div><label>Mã xe (CarId)</label><input id="fCarId" style="width:120px"></div>
+    <div><label>Đặc tả (Spec)</label><input id="fSpec" style="width:120px"></div>
+    <div><label>Tạo từ</label><input id="fFrom" type="date"></div>
+    <div><label>Tạo đến</label><input id="fTo" type="date"></div>
     <label style="display:flex;gap:5px;align-items:center;padding-bottom:6px"><input id="chkUnmapped" type="checkbox" checked> Chỉ xe chưa Map VIN</label>
+  </div>
+  <div class="bar" style="margin-top:8px">
+    <label style="display:flex;gap:5px;align-items:center"><input id="chkIgnoreWo" type="checkbox"> Map bỏ qua lệnh SX</label>
+    <label style="display:flex;gap:5px;align-items:center"><input id="chkIgnoreInternalColor" type="checkbox"> Map bỏ qua màu nội thất</label>
+    <label style="display:flex;gap:5px;align-items:center"><input id="chkIgnoreExternalColor" type="checkbox"> Map bỏ qua màu ngoại thất</label>
+    <label style="display:flex;gap:5px;align-items:center"><input id="chkIgnoreOCN" type="checkbox"> Map bỏ qua OCN</label>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
     <button id="btnReloadVin" type="button">Tải lại VIN trống</button>
-    <button id="btnAutoMatch" type="button">Map tự động (cùng Spec+Màu)</button>
+    <button id="btnAutoMatch" type="button">Map tự động</button>
     <button id="btnApply" class="primary" type="button">Lưu Map VIN</button>
+    <button id="btnUnmap" class="danger" type="button">Unmap</button>
     <span id="msg"></span>
   </div>
 </div>
@@ -37,8 +48,8 @@
     <h3>Danh sách Xe (Car_Car)</h3>
     <div class="scroll">
       <table>
-        <thead><tr><th>Chọn</th><th>STT</th><th>Mã xe</th><th>Spec</th><th>Màu</th><th>Đại lý</th><th>Đơn hàng</th><th>VIN ghép</th><th>Ranking</th></tr></thead>
-        <tbody id="carRows"><tr><td colspan="9" class="muted">Đang tải…</td></tr></tbody>
+        <thead><tr><th>Chọn</th><th>STT</th><th>Mã xe</th><th>Số PL</th><th>Spec</th><th>ActualSpec</th><th>Màu</th><th>Màu (TA)</th><th>Màu (TV)</th><th>Đại lý</th><th>Đơn hàng</th><th>VIN ghép</th><th>Ranking</th><th>Số máy</th><th>TypeCB</th><th>Loại thùng</th><th>FlagMapVIN</th><th>FlagEarlyCancel</th><th>FlagTestCar</th></tr></thead>
+        <tbody id="carRows"><tr><td colspan="19" class="muted">Đang tải…</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -46,8 +57,8 @@
     <h3>Danh sách VIN trống (Car_VIN)</h3>
     <div class="scroll">
       <table>
-        <thead><tr><th>Chọn</th><th>STT</th><th>VIN</th><th>Spec</th><th>Màu</th><th>Kho</th><th>Lệnh SX</th><th>Số máy</th></tr></thead>
-        <tbody id="vinRows"><tr><td colspan="8" class="muted">Đang tải…</td></tr></tbody>
+        <thead><tr><th>Chọn</th><th>STT</th><th>VIN</th><th>Số PL</th><th>Spec</th><th>ActualSpec</th><th>Màu</th><th>Kho</th><th>Lệnh SX</th><th>Tháng SX</th><th>Số máy</th><th>TypeCB</th></tr></thead>
+        <tbody id="vinRows"><tr><td colspan="12" class="muted">Đang tải…</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -84,35 +95,52 @@ function render(){
       <td><input type="radio" name="selCar" class="car-rad" data-carid="${esc(c.carId)}" ${i===0?"checked":""}></td>
       <td>${c.index}</td>
       <td><b>${esc(c.carId)}</b></td>
+      <td>${esc(c.packingListNo)}</td>
       <td>${esc(c.specCode)}</td>
+      <td>${esc(c.actualSpec)}</td>
       <td>${esc(c.colorCode)}</td>
+      <td>${esc(c.colorPairEn)}</td>
+      <td>${esc(c.colorPairVn)}</td>
       <td>${esc(c.dealerCode)}</td>
       <td>${esc(c.soCode)}</td>
       <td>${staged?`<span class="ok"><b>${esc(staged)}</b> (chờ lưu)</span>`:esc(shownVin)}</td>
-      <td>${esc(c.mapVINRanking)}</td>
+      <td><input class="rk-inp" data-carid="${esc(c.carId)}" value="${esc(c.mapVINRanking)}" style="width:55px"> <button type="button" class="sm rk-btn" data-carid="${esc(c.carId)}">Lưu</button></td>
+      <td>${esc(c.engineNo)}</td>
+      <td>${esc(c.typeCB)}</td>
+      <td>${esc(c.loaiThung)}</td>
+      <td>${esc(c.flagMapVIN)}</td>
+      <td>${esc(c.flagEarlyCancel)}</td>
+      <td>${esc(c.flagTestCar)}</td>
     </tr>`;
-  }).join("")||'<tr><td colspan="9" class="muted">Không có xe phù hợp.</td></tr>';
+  }).join("")||'<tr><td colspan="19" class="muted">Không có xe phù hợp.</td></tr>';
 
   const avail=VINS.filter(v=>!usedVins.has(v.vin));
   F("vinRows").innerHTML=avail.map((v,i)=>`<tr>
     <td><button type="button" class="sm primary pair-btn" data-vin="${esc(v.vin)}">Ghép</button></td>
     <td>${i+1}</td>
     <td><b>${esc(v.vin)}</b></td>
+    <td>${esc(v.packingListNo)}</td>
     <td>${esc(v.specCode)}</td>
+    <td>${esc(v.actualSpec)}</td>
     <td>${esc(v.colorCode)}</td>
     <td>${esc(v.storageCodeCurrent)}</td>
     <td>${esc(v.workOrderNo)}</td>
+    <td>${esc(v.productionMonth)}</td>
     <td>${esc(v.engineNo)}</td>
-  </tr>`).join("")||'<tr><td colspan="8" class="muted">Không còn VIN trống.</td></tr>';
+    <td>${esc(v.typeCB)}</td>
+  </tr>`).join("")||'<tr><td colspan="12" class="muted">Không còn VIN trống.</td></tr>';
 }
 
 async function loadCars(){
   await token();
   const q=new URLSearchParams();
   if(F("fDealer").value.trim()) q.set("dealerCode",F("fDealer").value.trim());
+  if(F("fOrderMonth").value.trim()) q.set("orderMonth",F("fOrderMonth").value.trim());
   if(F("fSo").value.trim()) q.set("soCode",F("fSo").value.trim());
   if(F("fCarId").value.trim()) q.set("carId",F("fCarId").value.trim());
   if(F("fSpec").value.trim()) q.set("specCode",F("fSpec").value.trim());
+  if(F("fFrom").value) q.set("createdFrom",F("fFrom").value);
+  if(F("fTo").value) q.set("createdTo",F("fTo").value);
   if(F("chkUnmapped").checked) q.set("unmappedOnly","1");
   const r=await fetch("/api/wh/vin-map/cars?"+q.toString(),{headers:H(false)});
   const d=await r.json();
@@ -132,6 +160,18 @@ async function loadVins(){
   render();
 }
 
+F("carRows").addEventListener("click",async e=>{
+  const btn=e.target.closest("button.rk-btn"); if(!btn) return;
+  const cid=btn.dataset.carid;
+  const inp=F("carRows").querySelector(`.rk-inp[data-carid="${CSS.escape(cid)}"]`);
+  await token();
+  const r=await fetch("/api/wh/vin-map/ranking",{method:"POST",headers:H(true),body:JSON.stringify({carId:cid,mapVINRanking:inp?inp.value:""})});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ranking ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Đã cập nhật MapVINRanking cho ${d.carId}.`,true);
+  await loadCars();
+});
+
 F("vinRows").addEventListener("click",e=>{
   const btn=e.target.closest("button.pair-btn");
   if(!btn) return;
@@ -144,10 +184,14 @@ F("vinRows").addEventListener("click",e=>{
 
 F("btnAutoMatch").addEventListener("click",()=>{
   const used=new Set([...PENDING.values()]);
+  const igColor=F("chkIgnoreInternalColor").checked||F("chkIgnoreExternalColor").checked;
+  const igSpec=F("chkIgnoreOCN").checked;
   let matched=0;
   for(const c of CARS){
     if(c.vin||PENDING.has(c.carId)) continue;
-    const v=VINS.find(x=>!used.has(x.vin)&&x.specCode===c.specCode&&x.colorCode===c.colorCode);
+    const v=VINS.find(x=>!used.has(x.vin)
+      &&(igSpec?x.modelCode===c.modelCode:x.specCode===c.specCode)
+      &&(igColor||x.colorCode===c.colorCode));
     if(v){ PENDING.set(c.carId,v.vin); used.add(v.vin); matched++; }
   }
   render();
@@ -163,6 +207,17 @@ F("btnApply").addEventListener("click",async ()=>{
   if(!r.ok){ say("Lỗi lưu ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
   PENDING.clear();
   say(`Map thành công ${d.count} VINs!`,true);
+  await Promise.all([loadCars(),loadVins()]);
+});
+
+F("btnUnmap").addEventListener("click",async ()=>{
+  const rad=document.querySelector("input.car-rad:checked");
+  if(!rad){ say("Hãy chọn xe cần Unmap.",false); return; }
+  await token();
+  const r=await fetch("/api/wh/vin-unmap/unmap",{method:"POST",headers:H(true),body:JSON.stringify({carIds:[rad.dataset.carid]})});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi Unmap ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Đã Unmap xe '${rad.dataset.carid}'.`,true);
   await Promise.all([loadCars(),loadVins()]);
 });
 

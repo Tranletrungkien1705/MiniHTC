@@ -52,9 +52,16 @@
     </div>
   </div>
   <table>
-    <thead><tr><th>Số YCVT</th><th>ĐV vận tải</th><th>Hợp đồng</th><th>Số xe</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
-    <tbody id="reqRows"><tr><td colspan="7" class="muted">Đang tải…</td></tr></tbody>
+    <thead><tr><th>Số YCVT</th><th>ĐV vận tải</th><th>Hợp đồng</th><th>Đại lý</th><th>Số xe</th><th>Trạng thái</th><th>Ngày tạo</th><th>Người tạo</th><th>Người duyệt</th><th>Thao tác</th></tr></thead>
+    <tbody id="reqRows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
   </table>
+  <div id="dtlBox" style="margin-top:12px;display:none">
+    <h3 id="dtlTitle">Chi tiết YCVT</h3>
+    <table>
+      <thead><tr><th>STT</th><th>VIN</th><th>Số lệnh ĐT</th><th>Kho đến</th><th>Loại YC</th><th>Trạng thái dòng</th><th>CarId</th></tr></thead>
+      <tbody id="dtlRows"></tbody>
+    </table>
+  </div>
 </div>
 <script>
 const F=id=>document.getElementById(id);
@@ -119,12 +126,15 @@ async function load(){
       <td><b>${esc(r.transpReqNo)}</b></td>
       <td>${esc(r.transporterCode)}</td>
       <td>${esc(r.transportContractNo)}</td>
+      <td>${esc(r.dealerCode||"")}</td>
       <td>${r.cars}</td>
       <td><b>${esc(r.transpReqStatus)}</b></td>
       <td>${esc(String(r.createdDate||"").slice(0,19).replace("T"," "))}</td>
-      <td>${act}</td>
+      <td>${esc(r.createdBy||"")}</td>
+      <td>${esc(r.approvedBy||"")}</td>
+      <td><button type="button" class="sm dtl-btn" data-no="${esc(r.transpReqNo)}">Chi tiết</button> ${act}</td>
     </tr>`;
-  }).join("")||'<tr><td colspan="7" class="muted">Chưa có YCVT đóng thùng.</td></tr>';
+  }).join("")||'<tr><td colspan="10" class="muted">Chưa có YCVT đóng thùng.</td></tr>';
 }
 
 async function searchVins(){
@@ -173,6 +183,20 @@ F("btnSave").addEventListener("click",async ()=>{
   CART=[]; renderCart(); F("reqNo").value=""; await load();
 });
 F("reqRows").addEventListener("click",async e=>{
+  const dtl=e.target.closest("button.dtl-btn");
+  if(dtl){
+    await token();
+    const r=await fetch(`/api/wh/rearcb-transpreqs/${encodeURIComponent(dtl.dataset.no)}`,{headers:H(false)});
+    const d=await r.json();
+    if(!r.ok){ say("Lỗi: "+(d.error||r.status),false); return; }
+    F("dtlBox").style.display="block";
+    F("dtlTitle").textContent=`Chi tiết YCVT '${d.transpReqNo}' (${d.cars?.length||0} xe)`;
+    F("dtlRows").innerHTML=(d.cars||[]).map((c,i)=>`<tr>
+      <td>${i+1}</td><td><b>${esc(c.vin)}</b></td><td>${esc(c.stoRearCBNo||"")}</td><td>${esc(c.storageCodeTo||"")}</td>
+      <td>${esc(c.transpReqType||"")}</td><td>${esc(c.transpReqDtlStatus||"")}</td><td>${esc(c.carId??"NULL")}</td>
+    </tr>`).join("")||'<tr><td colspan="7" class="muted">Không có dòng xe.</td></tr>';
+    return;
+  }
   const b=e.target.closest("button.act-btn"); if(!b) return;
   await token();
   const r=await fetch(`/api/wh/rearcb-transpreqs/${encodeURIComponent(b.dataset.no)}/${b.dataset.act}`,{method:"POST",headers:H(false)});

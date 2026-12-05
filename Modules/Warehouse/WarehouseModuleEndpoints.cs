@@ -645,6 +645,13 @@ public static class WarehouseModuleEndpoints
                 .GroupBy(x => x.CarId!)
                 .ToDictionary(grp => grp.Key, grp => grp.Sum(x => x.Amount ?? 0m));
 
+            var mappedVinSet = cars.Where(c => !string.IsNullOrWhiteSpace(c.MappedVin)).Select(c => c.MappedVin!).Distinct().ToList();
+            var vinCars = mappedVinSet.Count == 0
+                ? new Dictionary<string, CarVinMaster>(StringComparer.OrdinalIgnoreCase)
+                : (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && mappedVinSet.Contains(v.VIN)).ToListAsync())
+                    .GroupBy(v => v.VIN, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
+
             var items = cars.Select(c =>
             {
                 var key = !string.IsNullOrWhiteSpace(c.CarId) ? c.CarId! : c.VIN;
@@ -653,6 +660,13 @@ public static class WarehouseModuleEndpoints
                 var col = colors.FirstOrDefault(cl => cl.ColorCode == c.ColorCode && (cl.ModelCode == c.ModelCode || string.IsNullOrEmpty(c.ModelCode)));
                 var colorName = col is null ? c.ColorCode : $"{col.ColorExtNameVN ?? col.ColorExtName}/{col.ColorIntNameVN}";
                 specs.TryGetValue(c.SpecCode ?? "", out var desc);
+
+                CarVinMaster? vinCar = null;
+                if (!string.IsNullOrWhiteSpace(c.MappedVin)) vinCars.TryGetValue(c.MappedVin, out vinCar);
+                var cVinCode = vinCar?.ColorCode ?? (string.IsNullOrWhiteSpace(c.MappedVin) ? null : c.ColorCode);
+                var vinCol = string.IsNullOrWhiteSpace(cVinCode) ? null
+                    : colors.FirstOrDefault(cl => cl.ColorCode == cVinCode && (cl.ModelCode == (vinCar?.ModelCode ?? c.ModelCode) || string.IsNullOrEmpty(c.ModelCode)));
+                var cVinName = vinCol is null ? cVinCode : $"{vinCol.ColorExtNameVN ?? vinCol.ColorExtName}/{vinCol.ColorIntNameVN}";
 
                 return new
                 {
@@ -663,8 +677,8 @@ public static class WarehouseModuleEndpoints
                     description = desc,
                     c.ColorCode,
                     colorName,
-                    colorVinCode = c.ColorCode,
-                    colorVinName = colorName,
+                    colorVinCode = cVinCode,
+                    colorVinName = cVinName,
                     c.SOCode,
                     paymentPercent = pct,
                     c.CarCancelRemark,
@@ -741,31 +755,42 @@ public static class WarehouseModuleEndpoints
             });
         });
 
-        // ===== 9b. Hủy xe chuẩn mã lỗi ErrHTC.* (port 1:1 CarCarCancel_New20181119) =====
+        // ===== 9b. Hủy xe chuẩn mã lỗi ErrHTC.* (port 1:1 CarCarCancel_New20181119, Biz.HTC.WH.cs:58285) =====
         g.MapPost("/cancels", async (WhCarCancelDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.Vin))
-                return Results.BadRequest(new { error = "Cần Vin.", code = "ErrHTC.CommonAppData_VINIsEmpty" });
+            var rawKey = !string.IsNullOrWhiteSpace(dto.CarId) ? dto.CarId.Trim() : (dto.Vin ?? "").Trim();
+            if (rawKey.Length == 0)
+                return Results.BadRequest(new { error = "Thiếu CarId xe cần hủy.", code = "ErrHTC.CommonAppData_CarCarIdNotFound" });
             if (string.IsNullOrWhiteSpace(dto.CancelTypeCode) || dto.CancelTypeCode.Trim().ToUpperInvariant() == "NONE")
                 return Results.BadRequest(new { error = "Cần loại hủy (CancelTypeCode) hợp lệ.", code = "ErrHTC.CarCarCancel_InvalidCarCancelType" });
 
-            var vinC = dto.Vin.Trim().ToUpperInvariant();
-            var cvmC = await db.CarVinMasters.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.VIN == vinC);
+            var keyUp = rawKey.ToUpperInvariant();
+            var cvmC = await db.CarVinMasters.FirstOrDefaultAsync(x =>
+                x.OrgId == t.OrgId && ((x.CarId != null && x.CarId.ToUpper() == keyUp) || x.VIN == keyUp));
             if (cvmC is null)
-                return Results.NotFound(new { error = $"Không tìm thấy xe {vinC}.", code = "ErrHTC.CommonAppData_CarCarIdNotFound", vin = vinC });
+                return Results.NotFound(new { error = $"Không tìm thấy xe {rawKey}.", code = "ErrHTC.CommonAppData_CarCarIdNotFound", carId = rawKey });
             if ((cvmC.FlagActive ?? "1") != "1")
-                return Results.BadRequest(new { error = $"Xe {vinC} đang không hoạt động — không huỷ lại được.", code = "ErrHTC.CommonAppData_CarInvalidFlagActive" });
+                return Results.BadRequest(new { error = $"Xe {rawKey} đang không hoạt động — không huỷ lại được.", code = "ErrHTC.CommonAppData_CarInvalidFlagActive", carId = rawKey });
+            if ((cvmC.PaymentStatus ?? "P") != "P")
+                return Results.BadRequest(new { error = $"Xe {rawKey} có PaymentStatus = '{cvmC.PaymentStatus}', chỉ hủy khi 'P'.", code = "ErrHTC.CommonAppData_CarInvalidPaymentStatus", carId = rawKey });
+            if ((cvmC.DeliveryStatus ?? "P") != "P")
+                return Results.BadRequest(new { error = $"Xe {rawKey} có DeliveryStatus = '{cvmC.DeliveryStatus}', chỉ hủy khi 'P'.", code = "ErrHTC.CommonAppData_CarInvalidDeliveryStatus", carId = rawKey });
+            if ((cvmC.VINFreeStatus ?? "1") != "1" || !string.IsNullOrWhiteSpace(cvmC.MappedVin))
+                return Results.BadRequest(new { error = $"Xe {rawKey} đã được map VIN — không hủy được.", code = "ErrHTC.CommonAppData_CarVINNotFree", carId = rawKey });
 
-            var carIdC = string.IsNullOrWhiteSpace(cvmC.CarId) ? vinC : cvmC.CarId!;
+            var carIdC = string.IsNullOrWhiteSpace(cvmC.CarId) ? cvmC.VIN : cvmC.CarId!;
             var paidC = (await (from d in db.PmtPaymentDetails
                                 join p in db.PmtPayments on d.PaymentNo equals p.PaymentNo
                                 where d.OrgId == t.OrgId && p.OrgId == t.OrgId && d.CarId == carIdC && (p.PaymentStatus == "A" || p.PaymentStatus == "F")
                                 select d.Amount).ToListAsync()).Sum(a => a ?? 0m);
             if (paidC != 0m)
-                return Results.BadRequest(new { error = $"Xe {vinC} đã phát sinh thanh toán — tổng thanh toán phải bằng 0.", code = "ErrHTC.CarCarCancel_PaymentMustBeZero", AmountTotal = paidC });
+                return Results.BadRequest(new { error = $"Xe {rawKey} đã phát sinh thanh toán — tổng thanh toán phải bằng 0.", code = "ErrHTC.CarCarCancel_PaymentMustBeZero", AmountTotal = paidC });
 
-            if (await db.DeliveryOrderCars.AnyAsync(x => x.OrgId == t.OrgId && (x.Vin == vinC || (x.CarId != null && x.CarId == carIdC))))
-                return Results.BadRequest(new { error = $"Xe {vinC} đang nằm trong lệnh giao xe — không huỷ được.", code = "ErrHTC.CarCarCancel_CarDeliveryOrderExisting" });
+            if (await db.DeliveryOrderCars.AnyAsync(x =>
+                x.OrgId == t.OrgId
+                && ((x.CarId != null && x.CarId == carIdC) || x.Vin == cvmC.VIN)
+                && (x.ConfirmStatus == "P" || x.ConfirmStatus == "A" || x.ConfirmStatus == "F")))
+                return Results.BadRequest(new { error = $"Xe {rawKey} đang nằm trong lệnh giao xe (P/A/F) — không huỷ được.", code = "ErrHTC.CarCarCancel_CarDeliveryOrderExisting" });
 
             var code = "HX" + DateTime.Now.ToString("yyMMddHHmmss");
             var who = GetActor(user);
@@ -774,7 +799,7 @@ public static class WarehouseModuleEndpoints
             {
                 OrgId = t.OrgId,
                 Code = code,
-                Vin = vinC,
+                Vin = cvmC.VIN,
                 CancelTypeCode = dto.CancelTypeCode.Trim(),
                 CarCancelRemark = dto.CarCancelRemark,
                 FlagEarlyCancel = dto.FlagEarlyCancel,
@@ -784,19 +809,30 @@ public static class WarehouseModuleEndpoints
                 LogLUDateTime = now,
                 LogLUBy = who
             };
-            db.CarCancels.Add(c);
-            cvmC.FlagActive = "0";
-            cvmC.CarCancelType = dto.CancelTypeCode.Trim();
-            cvmC.CarCancelRemark = dto.CarCancelRemark;
-            cvmC.CarCancelDate = now;
-            cvmC.CarCancelBy = who;
-            cvmC.LogLUDateTime = now;
-            cvmC.LogLUBy = who;
-            await db.SaveChangesAsync();
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                db.CarCancels.Add(c);
+                cvmC.FlagActive = "0";
+                cvmC.CarCancelType = dto.CancelTypeCode.Trim();
+                cvmC.CarCancelRemark = dto.CarCancelRemark;
+                cvmC.CarCancelDate = now;
+                cvmC.CarCancelBy = who;
+                cvmC.LogLUDateTime = now;
+                cvmC.LogLUBy = who;
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
 
             return Results.Ok(new
             {
-                c.Code, c.Vin, status = c.Status, flagActive = cvmC.FlagActive,
+                c.Code, carId = carIdC, c.Vin, status = c.Status, flagActive = cvmC.FlagActive,
                 cvmC.CarCancelType, cvmC.CarCancelDate, cvmC.CarCancelBy,
                 c.CreatedBy, c.LogLUDateTime, c.LogLUBy
             });
@@ -960,6 +996,7 @@ public static class WarehouseModuleEndpoints
         });
 
         app.MapWarehouseWave2Endpoints();
+        app.MapWarehouseWave3Endpoints();
     }
 
     private static string GetActor(ClaimsPrincipal user) =>
@@ -1027,4 +1064,4 @@ public record WhMinInvUpdateDealersDto(string? FlagAllDealer, List<string>? Deal
 public record WhCarUpdateFlagsDto(string? CarId, string? CarCancelRemark, string? FlagMapVIN, string? FlagEarlyCancel, string? FlagCarDeliveryOrder, string? FlagTestCar);
 public record WhAutoMapVinDistSumRateRowDto(string? ModelCode, string? SpecCode, string? ColorExtCode, decimal? MBVal, decimal? MTVal, decimal? MNVal);
 public record WhAutoMapVinDistSumRateSaveDto(string? FlagIsDelete, List<WhAutoMapVinDistSumRateRowDto>? Rows);
-public record WhCarCancelDto(string? Vin, string? CancelTypeCode, string? CarCancelRemark, string? FlagEarlyCancel, string? FlagMapVIN);
+public record WhCarCancelDto(string? CarId, string? Vin, string? CancelTypeCode, string? CarCancelRemark, string? FlagEarlyCancel, string? FlagMapVIN);

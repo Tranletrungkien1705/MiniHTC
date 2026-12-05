@@ -3,7 +3,7 @@
 <title>MiniHTC — Danh sách Fake VIN chờ lên kế hoạch</title>
 <style>
   :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:24px auto;padding:0 16px;line-height:1.5}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
   h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
   .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
   .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
@@ -30,20 +30,22 @@
 <div class="card">
   <h3>Thêm nhanh Fake VIN vào kế hoạch (Sto_TranspPlan)</h3>
   <div class="bar">
-    <div><label>VIN giả (VINPlan)</label><input id="nVinPlan" style="width:160px" placeholder="Tự sinh nếu trống"></div>
-    <div><label>Model *</label><input id="nModel" style="width:120px" placeholder="ACCENT"></div>
-    <div><label>Spec</label><input id="nSpec" style="width:130px" placeholder="ACC-AT"></div>
-    <div><label>Màu</label><input id="nColor" style="width:90px"></div>
-    <div><label>Đại lý *</label><input id="nDealer" style="width:120px" placeholder="DL001"></div>
+    <div><label>VIN giả (VINPlan)</label><input id="nVinPlan" style="width:155px" placeholder="Tự sinh nếu trống"></div>
+    <div><label>Model *</label><input id="nModel" style="width:110px" placeholder="ACCENT"></div>
+    <div><label>Spec</label><input id="nSpec" style="width:120px" placeholder="ACC-AT"></div>
+    <div><label>Màu</label><input id="nColor" style="width:85px"></div>
+    <div><label>Đại lý</label><input id="nDealer" style="width:110px" placeholder="Tùy chọn"></div>
     <div><label>Kho</label><input id="nStorage" style="width:100px"></div>
-    <div><label>RefNo (PI/LC)</label><input id="nRefNo" style="width:120px"></div>
+    <div><label>RefNo (PI/LC)</label><input id="nRefNo" style="width:115px"></div>
+    <div><label>CQStartDate</label><input id="nCqStart" type="date"></div>
+    <div><label>ExpectedDate *</label><input id="nExpDate" type="date"></div>
     <button id="btnStage" class="primary" type="button">Lên KH Fake VIN</button>
   </div>
 </div>
 <div style="overflow-x:auto">
 <table>
-  <thead><tr><th>STT</th><th>VIN giả (VINPlan)</th><th>RefNo</th><th>Model</th><th>Spec</th><th>Màu</th><th>Đại lý</th><th>Kho</th><th>Ngày dự kiến</th><th>Trạng thái</th></tr></thead>
-  <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
+  <thead><tr><th>STT</th><th>VIN giả (VINPlan)</th><th>RefNo</th><th>LCTemp</th><th>WorkOrderNo</th><th>Model</th><th>Spec</th><th>Màu</th><th>Đại lý</th><th>Kho</th><th>CQStartDate</th><th>ExpectedDate</th><th>Trạng thái</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="13" class="muted">Đang tải…</td></tr></tbody>
 </table>
 </div>
 <script>
@@ -51,6 +53,7 @@ const F=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
 const KEY="demo-htc";
+F("nExpDate").value=new Date().toISOString().slice(0,10);
 
 async function token(){
   if(TOKEN) return TOKEN;
@@ -81,14 +84,17 @@ async function load(){
     <td>${x.index}</td>
     <td><b>${esc(x.vinPlan)}</b></td>
     <td>${esc(x.refNo)}</td>
+    <td>${esc(x.lcTemp||"")}</td>
+    <td>${esc(x.workOrderNo||"")}</td>
     <td>${esc(x.modelCode)}</td>
     <td>${esc(x.specCode)}</td>
     <td>${esc(x.colorCode)}</td>
     <td>${esc(x.dealerCode)}</td>
     <td>${esc(x.storageCode)}</td>
+    <td>${esc(String(x.cqStartDate||"").slice(0,10))}</td>
     <td>${esc(String(x.expectedDate||"").slice(0,10))}</td>
     <td>${esc(x.tpStatus)}</td>
-  </tr>`).join("")||'<tr><td colspan="10" class="muted">Không có Fake VIN.</td></tr>';
+  </tr>`).join("")||'<tr><td colspan="13" class="muted">Không có Fake VIN.</td></tr>';
 }
 
 F("btnGen").addEventListener("click",async ()=>{
@@ -104,7 +110,17 @@ F("btnStage").addEventListener("click",async ()=>{
   await token();
   const r=await fetch("/api/wh/tp-fake-vins/stage",{
     method:"POST",headers:H(true),
-    body:JSON.stringify({vinPlan:F("nVinPlan").value||null,modelCode:F("nModel").value,specCode:F("nSpec").value||null,colorCode:F("nColor").value||null,dealerCode:F("nDealer").value,storageCode:F("nStorage").value||null,refNo:F("nRefNo").value||null})
+    body:JSON.stringify({
+      vinPlan:F("nVinPlan").value||null,
+      modelCode:F("nModel").value,
+      specCode:F("nSpec").value||null,
+      colorCode:F("nColor").value||null,
+      dealerCode:F("nDealer").value||null,
+      storageCode:F("nStorage").value||null,
+      refNo:F("nRefNo").value||null,
+      cqStartDate:F("nCqStart").value||null,
+      expectedDate:F("nExpDate").value||null
+    })
   });
   const d=await r.json();
   if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }

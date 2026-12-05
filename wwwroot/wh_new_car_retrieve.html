@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tạo &amp; Duyệt Lệnh thu hồi xe (Sto_CarRetrieve)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Tạo &amp; Duyệt Lệnh thu hồi xe <span class="muted">(port 1:1 FrmNewCarRetrieve.cs — Sto_CarRetrieve)</span></h1>
+<p class="muted">Lập lệnh thu hồi xe từ đại lý về kho HTC (RetrieveOrderNo, CarId, VIN, StorageCode nhận, ExpectedStartDate, ExpectedEndDate) và duyệt/từ chối (P → A / R).</p>
+<div class="card">
+  <h3>Lập Lệnh thu hồi xe mới</h3>
+  <div class="bar">
+    <div><label>Số lệnh thu hồi *</label><input id="orderNo" style="width:160px"></div>
+    <div><label>Đại lý</label><select id="dealer" style="min-width:210px"><option value="">Theo từng xe</option></select></div>
+    <div><label>Kho nhận mặc định *</label><select id="defStorage" style="min-width:170px"></select></div>
+    <div><label>Từ ngày DK *</label><input id="defStart" type="date"></div>
+    <div><label>Đến ngày DK *</label><input id="defEnd" type="date"></div>
+    <button id="btnPickCar" type="button">+ Chọn xe thu hồi</button>
+    <button id="btnSave" class="primary" type="button">Lưu lệnh thu hồi</button>
+    <span id="msg"></span>
+  </div>
+  <div id="carPicker" style="margin-top:10px;display:none">
+    <div class="bar" style="margin-bottom:6px">
+      <input id="qCar" placeholder="Lọc CarId / VIN / Đại lý" style="width:220px">
+    </div>
+    <table><thead><tr><th>Chọn</th><th>CarId</th><th>VIN</th><th>Đại lý</th><th>Model</th><th>Spec</th><th>Cờ hủy sớm</th></tr></thead><tbody id="availRows"></tbody></table>
+  </div>
+  <h3 style="margin-top:12px">Xe trong lệnh thu hồi</h3>
+  <table>
+    <thead><tr><th>STT</th><th>CarId</th><th>VIN</th><th>Đại lý</th><th>Kho nhận</th><th>Bắt đầu DK</th><th>Kết thúc DK</th><th>Ghi chú</th><th></th></tr></thead>
+    <tbody id="cartRows"><tr><td colspan="9" class="muted">Chưa thêm xe nào.</td></tr></tbody>
+  </table>
+</div>
+<div class="card">
+  <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+    <h3>Danh sách Lệnh thu hồi xe</h3>
+    <div class="bar">
+      <input id="fNo" placeholder="Số lệnh" style="width:140px">
+      <input id="fVin" placeholder="VIN / CarId" style="width:140px">
+      <select id="fStatus"><option value="">Tất cả</option><option value="P">Chờ duyệt (P)</option><option value="A">Đã duyệt (A)</option><option value="R">Từ chối (R)</option></select>
+      <button id="btnReload" type="button">Tải lại</button>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Số lệnh</th><th>Đại lý</th><th>Số xe</th><th>Trạng thái</th><th>Ngày tạo</th><th>Người duyệt</th><th>Thao tác</th></tr></thead>
+    <tbody id="reqRows"><tr><td colspan="7" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let LOOKUPS={dealers:[],storages:[],cars:[]}; let CART=[];
+
+const today=new Date().toISOString().slice(0,10);
+F("defStart").value=today; F("defEnd").value=today;
+
+async function token(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){ const txt=(await r.text()).trim(); if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; } else TOKEN=txt; if(TOKEN) return TOKEN; }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(json){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY},json?{"Content-Type":"application/json"}:{}); }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+function renderAvail(){
+  const kw=F("qCar").value.trim().toUpperCase();
+  const dl=F("dealer").value;
+  const list=(LOOKUPS.cars||[]).filter(c=>{
+    if(dl && c.dealerCode!==dl) return false;
+    if(!kw) return true;
+    return (c.carId||"").toUpperCase().includes(kw)||(c.vin||"").toUpperCase().includes(kw)||(c.dealerCode||"").toUpperCase().includes(kw);
+  });
+  F("availRows").innerHTML=list.slice(0,80).map(c=>`<tr>
+    <td><button type="button" class="sm primary pick-car" data-id="${esc(c.carId)}" data-vin="${esc(c.vin)}" data-dl="${esc(c.dealerCode||"")}">Thêm</button></td>
+    <td><b>${esc(c.carId)}</b></td><td>${esc(c.vin)}</td><td>${esc(c.dealerCode)}</td><td>${esc(c.modelCode)}</td><td>${esc(c.specCode)}</td><td>${esc(c.flagEarlyCancel||"0")}</td>
+  </tr>`).join("")||'<tr><td colspan="7" class="muted">Không có xe phù hợp.</td></tr>';
+}
+
+function renderCart(){
+  const stoOpts=(LOOKUPS.storages||[]).map(s=>`<option value="${esc(s.storageCode)}">${esc(s.storageCode)}</option>`).join("");
+  F("cartRows").innerHTML=CART.map((c,i)=>`<tr>
+    <td>${i+1}</td>
+    <td><b>${esc(c.carId)}</b></td>
+    <td>${esc(c.vin)}</td>
+    <td>${esc(c.dealerCode)}</td>
+    <td><select class="c-sto" data-idx="${i}">${stoOpts}</select></td>
+    <td><input class="c-s" data-idx="${i}" type="date" value="${esc(c.expectedStartDate)}"></td>
+    <td><input class="c-e" data-idx="${i}" type="date" value="${esc(c.expectedEndDate)}"></td>
+    <td><input class="c-rmk" data-idx="${i}" value="${esc(c.remark||"")}" style="width:140px"></td>
+    <td><button type="button" class="sm rm-btn" data-idx="${i}">Xóa</button></td>
+  </tr>`).join("")||'<tr><td colspan="9" class="muted">Chưa thêm xe nào.</td></tr>';
+  CART.forEach((c,i)=>{ const sel=F("cartRows").querySelector(`.c-sto[data-idx="${i}"]`); if(sel) sel.value=c.storageCode; });
+}
+
+async function load(){
+  await token();
+  const q=new URLSearchParams();
+  if(F("fStatus").value) q.set("status",F("fStatus").value);
+  if(F("fNo").value.trim()) q.set("no",F("fNo").value.trim());
+  if(F("fVin").value.trim()) q.set("vin",F("fVin").value.trim());
+  const [lk,r]=await Promise.all([
+    fetch("/api/wh/car-retrieves/lookups",{headers:H(false)}),
+    fetch("/api/wh/car-retrieves?"+q.toString(),{headers:H(false)})
+  ]);
+  if(lk.ok){
+    LOOKUPS=await lk.json();
+    if(!F("orderNo").value) F("orderNo").value=LOOKUPS.suggestedRetrieveOrderNo||"";
+    const dlCur=F("dealer").value;
+    F("dealer").innerHTML='<option value="">Theo từng xe</option>'+(LOOKUPS.dealers||[]).map(d=>`<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)} — ${esc(d.dealerName)}</option>`).join("");
+    if(dlCur) F("dealer").value=dlCur;
+    const stCur=F("defStorage").value;
+    F("defStorage").innerHTML=(LOOKUPS.storages||[]).map(s=>`<option value="${esc(s.storageCode)}">${esc(s.storageCode)} — ${esc(s.storageName)}</option>`).join("");
+    if(stCur) F("defStorage").value=stCur;
+    renderAvail();
+  }
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  F("reqRows").innerHTML=(d.items||[]).map(x=>{
+    const act=x.retrieveStatus==="P"
+      ? `<button type="button" class="sm primary act-btn" data-no="${esc(x.retrieveOrderNo)}" data-act="approve">Duyệt</button> <button type="button" class="sm danger act-btn" data-no="${esc(x.retrieveOrderNo)}" data-act="reject">Từ chối</button>`
+      : "";
+    return `<tr>
+      <td><b>${esc(x.retrieveOrderNo)}</b></td>
+      <td>${esc(x.dealerCode)}</td>
+      <td>${x.cars}</td>
+      <td><b>${esc(x.retrieveStatus)}</b></td>
+      <td>${esc(String(x.createdDate||"").slice(0,19).replace("T"," "))}</td>
+      <td>${esc(x.approvedBy||"")}</td>
+      <td>${act}</td>
+    </tr>`;
+  }).join("")||'<tr><td colspan="7" class="muted">Chưa có lệnh thu hồi xe.</td></tr>';
+}
+
+F("btnPickCar").addEventListener("click",()=>{ const el=F("carPicker"); el.style.display=el.style.display==="none"?"block":"none"; renderAvail(); });
+F("qCar").addEventListener("input",renderAvail);
+F("dealer").addEventListener("change",renderAvail);
+F("availRows").addEventListener("click",e=>{
+  const b=e.target.closest("button.pick-car"); if(!b) return;
+  if(CART.some(x=>x.carId===b.dataset.id)){ say(`Xe ${b.dataset.id} bị trùng trong lệnh!`,false); return; }
+  CART.push({carId:b.dataset.id,vin:b.dataset.vin,dealerCode:b.dataset.dl,storageCode:F("defStorage").value,expectedStartDate:F("defStart").value,expectedEndDate:F("defEnd").value,remark:""});
+  renderCart();
+});
+F("cartRows").addEventListener("change",e=>{
+  const i=+e.target.dataset.idx; if(isNaN(i)||!CART[i]) return;
+  if(e.target.classList.contains("c-sto")) CART[i].storageCode=e.target.value;
+  if(e.target.classList.contains("c-s")) CART[i].expectedStartDate=e.target.value;
+  if(e.target.classList.contains("c-e")) CART[i].expectedEndDate=e.target.value;
+});
+F("cartRows").addEventListener("input",e=>{
+  const i=+e.target.dataset.idx; if(isNaN(i)||!CART[i]) return;
+  if(e.target.classList.contains("c-rmk")) CART[i].remark=e.target.value;
+});
+F("cartRows").addEventListener("click",e=>{
+  const b=e.target.closest("button.rm-btn"); if(!b) return;
+  CART.splice(+b.dataset.idx,1); renderCart();
+});
+F("btnSave").addEventListener("click",async ()=>{
+  await token();
+  const r=await fetch("/api/wh/car-retrieves",{
+    method:"POST",headers:H(true),
+    body:JSON.stringify({retrieveOrderNo:F("orderNo").value,dealerCode:F("dealer").value,cars:CART})
+  });
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Tạo lệnh thu hồi '${d.retrieveOrderNo}' thành công (${d.cars} xe).`,true);
+  CART=[]; renderCart(); F("orderNo").value=""; await load();
+});
+F("reqRows").addEventListener("click",async e=>{
+  const b=e.target.closest("button.act-btn"); if(!b) return;
+  await token();
+  const r=await fetch(`/api/wh/car-retrieves/${encodeURIComponent(b.dataset.no)}/${b.dataset.act}`,{method:"POST",headers:H(false)});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Đã ${b.dataset.act==="approve"?"duyệt":"từ chối"} lệnh '${d.retrieveOrderNo}'.`,true);
+  await load();
+});
+F("btnReload").addEventListener("click",load);
+F("fStatus").addEventListener("change",load);
+load();
+</script>
+</body></html>

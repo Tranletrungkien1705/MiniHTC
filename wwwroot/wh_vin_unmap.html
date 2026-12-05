@@ -3,13 +3,13 @@
 <title>MiniHTC — Gỡ &amp; Chặn Map VIN</title>
 <style>
   :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:24px auto;padding:0 16px;line-height:1.5}
   h1{font-size:20px;margin:0 0 2px} .muted{opacity:.68;font-size:13px}
   .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
   .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
   label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
-  input,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
-  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  input,textarea,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
   button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
   table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
   th{opacity:.7;font-size:11px;text-transform:uppercase}
@@ -17,7 +17,7 @@
 </style></head>
 <body>
 <h1>Gỡ &amp; Chặn Map VIN <span class="muted">(port 1:1 FrmVinUnmap.cs — CarVINUnmap / CarCarUpdate01)</span></h1>
-<p class="muted">Tìm xe đã Map VIN để gỡ Map VIN (CarVINUnmap_New20210923) hoặc chặn Map VIN (FlagAllowChangeVIN = 0).</p>
+<p class="muted">Tìm hoặc Import VIN đã Map để gỡ Map VIN (CarVINUnmap_New20210923) hoặc chặn Map VIN (FlagAllowChangeVIN = 0).</p>
 <div class="card">
   <div class="bar">
     <div><label>VIN</label><input id="fVin" style="width:170px"></div>
@@ -28,13 +28,18 @@
     <button id="btnDisable" type="button">Chặn Map VIN</button>
     <span id="msg"></span>
   </div>
+  <details style="margin-top:8px">
+    <summary class="muted" style="cursor:pointer">Import danh sách VIN / CarId (mỗi dòng 1 mã)</summary>
+    <textarea id="impText" rows="3" style="width:100%;margin-top:6px" placeholder="RLH..."></textarea>
+    <button id="btnImportVin" type="button" class="sm" style="margin-top:4px">Import VIN</button>
+  </details>
 </div>
 <div style="overflow-x:auto">
 <table>
   <thead><tr>
-    <th><input id="chkAll" type="checkbox"></th><th>STT</th><th>Mã xe</th><th>VIN</th><th>Số PL</th><th>Model</th><th>Spec</th><th>Màu</th><th>Đại lý</th><th>Đơn hàng</th><th>FlagMapVIN</th><th>FlagAllowChangeVIN</th>
+    <th><input id="chkAll" type="checkbox"></th><th>STT</th><th>Mã xe</th><th>VIN</th><th>Số PL</th><th>Model</th><th>Spec</th><th>Màu</th><th>Màu (TA)</th><th>Màu (TV)</th><th>Đại lý</th><th>Đơn hàng</th><th>Ranking</th><th>FlagMapVIN</th><th>FlagEarlyCancel</th><th>FlagAllowChangeVIN</th>
   </tr></thead>
-  <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải…</td></tr></tbody>
+  <tbody id="rows"><tr><td colspan="16" class="muted">Đang tải…</td></tr></tbody>
 </table>
 </div>
 <script>
@@ -42,6 +47,7 @@ const F=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
 const KEY="demo-htc";
+let ITEMS=[];
 
 async function token(){
   if(TOKEN) return TOKEN;
@@ -59,6 +65,28 @@ async function token(){
 function H(json){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY},json?{"Content-Type":"application/json"}:{}); }
 function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
 
+function render(items){
+  ITEMS=items||[];
+  F("rows").innerHTML=ITEMS.map(x=>`<tr>
+    <td><input type="checkbox" class="c-chk" data-carid="${esc(x.carId)}" ${x._chk?"checked":""}></td>
+    <td>${x.index}</td>
+    <td><b>${esc(x.carId)}</b></td>
+    <td>${esc(x.vin)}</td>
+    <td>${esc(x.packingListNo)}</td>
+    <td>${esc(x.modelCode)}</td>
+    <td>${esc(x.specCode)}</td>
+    <td>${esc(x.colorCode)}</td>
+    <td>${esc(x.colorPairEn)}</td>
+    <td>${esc(x.colorPairVn)}</td>
+    <td>${esc(x.dealerCode)}</td>
+    <td>${esc(x.soCode)}</td>
+    <td>${esc(x.mapVINRanking)}</td>
+    <td>${esc(x.flagMapVIN)}</td>
+    <td>${esc(x.flagEarlyCancel)}</td>
+    <td>${esc(x.flagAllowChangeVIN)}</td>
+  </tr>`).join("")||'<tr><td colspan="16" class="muted">Không có xe đã Map VIN.</td></tr>';
+}
+
 async function load(){
   await token();
   const q=new URLSearchParams();
@@ -68,21 +96,22 @@ async function load(){
   const r=await fetch("/api/wh/vin-unmap/cars?"+q.toString(),{headers:H(false)});
   const d=await r.json();
   if(!r.ok){ say("Lỗi: "+(d.error||r.status),false); return; }
-  F("rows").innerHTML=(d.items||[]).map(x=>`<tr>
-    <td><input type="checkbox" class="c-chk" data-carid="${esc(x.carId)}"></td>
-    <td>${x.index}</td>
-    <td><b>${esc(x.carId)}</b></td>
-    <td>${esc(x.vin)}</td>
-    <td>${esc(x.packingListNo)}</td>
-    <td>${esc(x.modelCode)}</td>
-    <td>${esc(x.specCode)}</td>
-    <td>${esc(x.colorCode)}</td>
-    <td>${esc(x.dealerCode)}</td>
-    <td>${esc(x.soCode)}</td>
-    <td>${esc(x.flagMapVIN)}</td>
-    <td>${esc(x.flagAllowChangeVIN)}</td>
-  </tr>`).join("")||'<tr><td colspan="12" class="muted">Không có xe đã Map VIN.</td></tr>';
+  render(d.items||[]);
 }
+
+F("btnImportVin").addEventListener("click",async ()=>{
+  const keys=F("impText").value.split(/[\r\n,;]+/).map(s=>s.trim().toUpperCase()).filter(Boolean);
+  if(!keys.length){ say("Chưa nhập danh sách VIN để import.",false); return; }
+  await token();
+  const r=await fetch("/api/wh/vin-unmap/cars",{headers:H(false)});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi: "+(d.error||r.status),false); return; }
+  const keySet=new Set(keys);
+  const matched=(d.items||[]).filter(x=>keySet.has(String(x.vin||"").toUpperCase())||keySet.has(String(x.carId||"").toUpperCase()))
+    .map((x,i)=>Object.assign({},x,{index:i+1,_chk:true}));
+  render(matched);
+  say(`Đã import ${matched.length}/${keys.length} xe khớp.`,matched.length>0);
+});
 
 F("chkAll").addEventListener("change",e=>{ document.querySelectorAll(".c-chk").forEach(c=>{ c.checked=e.target.checked; }); });
 

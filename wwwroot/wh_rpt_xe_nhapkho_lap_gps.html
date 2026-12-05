@@ -27,13 +27,14 @@
     <div><label>Mã thiết bị GPS</label><input id="fGps" style="width:140px"></div>
     <label style="display:flex;gap:5px;align-items:center;padding-bottom:6px"><input id="chkWh" type="checkbox"> Kho lưu trữ (WH)</label>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
     <span id="msg"></span>
   </div>
 </div>
 <div style="overflow-x:auto">
 <table>
-  <thead><tr><th>STT</th><th>VIN</th><th>Mã thiết bị GPS</th><th>Thời gian lắp GPS</th><th>Thời gian nhập kho</th><th>Mã Model</th><th>Tên Model</th><th>Mã Spec</th><th>Đặc tả</th><th>Mã màu</th><th>Tên màu (TV)</th></tr></thead>
-  <tbody id="rows"><tr><td colspan="11" class="muted">Nhấn Tìm kiếm để tải báo cáo.</td></tr></tbody>
+  <thead><tr><th>STT</th><th>VIN</th><th>Mã thiết bị GPS</th><th>Kho GPS</th><th>Thời gian lắp GPS</th><th>Thời gian nhập kho</th><th>Mã Model</th><th>Tên Model</th><th>Mã Spec</th><th>Đặc tả</th><th>Mã màu</th><th>Tên màu (TV)</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="12" class="muted">Nhấn Tìm kiếm để tải báo cáo.</td></tr></tbody>
 </table>
 </div>
 <script>
@@ -58,6 +59,7 @@ async function token(){
 function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}; }
 function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
 
+let LAST_ITEMS=[];
 async function search(){
   if(!F("fFinishFrom").value){ say("Chưa chọn Thời gian nhập kho!",false); return; }
   await token();
@@ -72,10 +74,12 @@ async function search(){
   const d=await r.json();
   if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
   const items=d.items||[];
+  LAST_ITEMS=items;
   F("rows").innerHTML=items.map((x,i)=>`<tr>
     <td>${i+1}</td>
     <td><b>${esc(x.vin)}</b></td>
     <td>${esc(x.gpsDvNo)}</td>
+    <td>${esc(x.storageCode||"")}</td>
     <td>${esc(String(x.mapDateTime||"").slice(0,19).replace("T"," "))}</td>
     <td>${esc(String(x.finishDTime||"").slice(0,19).replace("T"," "))}</td>
     <td>${esc(x.modelCode)}</td>
@@ -84,10 +88,17 @@ async function search(){
     <td>${esc(x.specDescription)}</td>
     <td>${esc(x.colorCode)}</td>
     <td>${esc(x.colorExtNameVN)}</td>
-  </tr>`).join("")||'<tr><td colspan="11" class="muted">Không tìm thấy kết quả.</td></tr>';
+  </tr>`).join("")||'<tr><td colspan="12" class="muted">Không tìm thấy kết quả.</td></tr>';
   say(`Tìm thấy ${items.length} xe.`,true);
 }
 
+F("btnCsv").addEventListener("click",()=>{
+  if(!LAST_ITEMS.length){ say("Chưa có dữ liệu để xuất CSV.",false); return; }
+  const hdr=["VIN","GPSDvNo","StorageCode","MapDateTime","FinishDTime","ModelCode","ModelName","SpecCode","SpecDescription","ColorCode","ColorExtNameVN"];
+  const lines=[hdr.join(","),...LAST_ITEMS.map(x=>[x.vin,x.gpsDvNo,x.storageCode,x.mapDateTime,x.finishDTime,x.modelCode,x.modelName,x.specCode,x.specDescription,x.colorCode,x.colorExtNameVN].map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(","))];
+  const blob=new Blob(["\uFEFF"+lines.join("\n")],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="rpt_car_in_sto_map_gps.csv"; a.click();
+});
 F("btnSearch").addEventListener("click",search);
 search();
 </script>

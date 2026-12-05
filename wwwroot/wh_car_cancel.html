@@ -196,10 +196,10 @@ F("btnCancel").addEventListener("click",async ()=>{
   for(const x of sel){
     const r=await fetch("/api/wh/cancels",{
       method:"POST",headers:H(true),
-      body:JSON.stringify({vin:x.vin,cancelTypeCode:tp,carCancelRemark:x.carCancelRemark??"",flagEarlyCancel:x.flagEarlyCancel,flagMapVIN:x.flagMapVIN})
+      body:JSON.stringify({carId:x.carId,vin:x.vin,cancelTypeCode:tp,carCancelRemark:x.carCancelRemark??"",flagEarlyCancel:x.flagEarlyCancel,flagMapVIN:x.flagMapVIN})
     });
     const d=await r.json();
-    if(!r.ok){ say(`Hủy thất bại xe ${x.vin}: ${d.error||d.code||r.status}`,false); break; }
+    if(!r.ok){ say(`Hủy thất bại xe ${x.carId}: ${d.error||d.code||r.status}`,false); break; }
     closed.push(x.carId);
   }
   if(closed.length){

@@ -24,6 +24,7 @@
     <div><label>Unmap đến ngày</label><input id="fTo" type="date"></div>
     <label style="display:flex;gap:5px;align-items:center;padding-bottom:6px"><input id="chkWh" type="checkbox"> Kho lưu trữ (WH)</label>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
     <span id="msg"></span>
   </div>
 </div>
@@ -55,6 +56,7 @@ async function token(){
 function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}; }
 function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
 
+let LAST_ITEMS=[];
 async function search(){
   await token();
   const q=new URLSearchParams();
@@ -66,6 +68,7 @@ async function search(){
   const d=await r.json();
   if(!r.ok){ say("Lỗi: "+(d.error||r.status),false); return; }
   const items=d.items||[];
+  LAST_ITEMS=items;
   F("rows").innerHTML=items.map((x,i)=>`<tr>
     <td>${i+1}</td>
     <td>${esc(x.storageCode)}</td>
@@ -78,6 +81,13 @@ async function search(){
   say(`Số dòng: ${items.length}`,true);
 }
 
+F("btnCsv").addEventListener("click",()=>{
+  if(!LAST_ITEMS.length){ say("Chưa có dữ liệu để xuất CSV.",false); return; }
+  const hdr=["StorageCode","GPSDvNo","VIN","UnMapDateTime","UnMapBy","DealerCode"];
+  const lines=[hdr.join(","),...LAST_ITEMS.map(x=>[x.storageCode,x.gpsDvNo,x.vin,x.unMapDateTime,x.unMapBy,x.md_DealerCode].map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(","))];
+  const blob=new Blob(["\uFEFF"+lines.join("\n")],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="rpt_gps_unmap_not_in_sto.csv"; a.click();
+});
 F("btnSearch").addEventListener("click",search);
 search();
 </script>

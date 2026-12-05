@@ -124,7 +124,8 @@ document.addEventListener("click",async e=>{
   const r=await fetch("/api/wh/mapvin-tudong/run-step",{method:"POST",headers:H(true),body:JSON.stringify({atmvNo:F("atmvNo").value,step})});
   const d=await r.json();
   if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
-  say(`Chạy bước '${step}' thành công cho ${d.atmvNo}.`,true);
+  const extra=d.mappedCount!==undefined?` (Map ${d.mappedCount} xe, Quota ${d.quotaProcessed??0})`:""
+  say(`Chạy bước '${step}' thành công cho ${d.atmvNo}${extra}.`,true);
   await load();
 });
 
