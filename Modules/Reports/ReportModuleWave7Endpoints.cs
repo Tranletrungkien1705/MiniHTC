@@ -1180,7 +1180,7 @@ public static class ReportModuleWave7Endpoints
                     unitActual, car.FlagEarlyCancel ?? "0"));
             }
 
-            var totalDaysPenalty = max100 > 0 ? max100 : Math.Max(0, Math.Max(maxCoc, Math.Max(maxOpenGrm, Math.Max(maxPmtGrm, Math.Max(max60, max40)))));
+            var totalDaysPenalty = maxCoc + maxOpenGrm + maxPmtGrm + max60 + max40;
             var amtPenalty = Math.Round(totalDaysPenalty * ((penaltyPct / 100m) / 360m) * totalActualPrice, 2, MidpointRounding.AwayFromZero);
             totalPenalty += amtPenalty;
 
@@ -1228,7 +1228,7 @@ public static class ReportModuleWave7Endpoints
         bool isWh, string? userDealerCode)
     {
         var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
-        if (typeReport == "1" && !isHtc)
+        if (!isHtc)
             return (GuardHtcOnly(effUserDealer, "ErrHTC"), null);
 
         DateTime dtFrom, dtTo;
@@ -1462,25 +1462,31 @@ public static class ReportModuleWave7Endpoints
         var cancelPsInPeriod = new Dictionary<(string ctrNo, string m, string s, string c), int>();
         var cancelRcInPeriod = new Dictionary<(string ctrNo, string m, string s, string c), int>();
 
+        var psFilteredContracts = new HashSet<(string ctrNo, string m, string s, string c)>();
+
         foreach (var cd in cancelDtls)
         {
             if (!cancelByNo.TryGetValue(cd.ContractCNo.Trim(), out var ch)) continue;
-            if (ch.CreatedDate < dtBegin || string.IsNullOrWhiteSpace(cd.DlrContractNo)) continue;
+            if (string.IsNullOrWhiteSpace(cd.DlrContractNo)) continue;
             var k = (cd.DlrContractNo.Trim().ToUpperInvariant(),
                 (Clean(cd.ModelCode) ?? "").ToUpperInvariant(),
                 (Clean(cd.SpecCode) ?? "").ToUpperInvariant(),
                 (Clean(cd.ColorCode) ?? "").ToUpperInvariant());
             var q = (int)(cd.Qty ?? 0m);
-            if (ch.CreatedDate < dtCreateFrom)
-                cancelBefore[k] = cancelBefore.GetValueOrDefault(k) + q;
-            else if (ch.CreatedDate <= dtCreateTo)
+            if (ch.CreatedDate >= dtBegin)
             {
-                cancelInPeriod[k] = cancelInPeriod.GetValueOrDefault(k) + q;
-                if (ctrByNo.TryGetValue(cd.DlrContractNo.Trim(), out var ctr))
+                if (ch.CreatedDate < dtCreateFrom)
+                    cancelBefore[k] = cancelBefore.GetValueOrDefault(k) + q;
+                else if (ch.CreatedDate <= dtCreateTo)
+                    cancelInPeriod[k] = cancelInPeriod.GetValueOrDefault(k) + q;
+            }
+            if (ctrByNo.TryGetValue(cd.DlrContractNo.Trim(), out var ctr))
+            {
+                var apprDt = ctr.ApproveDTime ?? ctr.ApprovedDate ?? ctr.CreatedDate;
+                if (apprDt >= dtCreateFrom && apprDt <= dtCreateTo)
                 {
-                    var apprDt = ctr.ApproveDTime ?? ctr.ApprovedDate ?? ctr.CreatedDate;
-                    if (apprDt >= dtCreateFrom && apprDt <= dtCreateTo)
-                        cancelPsInPeriod[k] = cancelPsInPeriod.GetValueOrDefault(k) + q;
+                    cancelPsInPeriod[k] = cancelPsInPeriod.GetValueOrDefault(k) + q;
+                    psFilteredContracts.Add(k);
                 }
             }
         }
@@ -1488,12 +1494,13 @@ public static class ReportModuleWave7Endpoints
         foreach (var cc in cancelCars)
         {
             if (!string.Equals(Clean(cc.CtrCType), "RC1", StringComparison.OrdinalIgnoreCase)) continue;
-            if (!cancelByNo.TryGetValue(cc.ContractCNo.Trim(), out var ch)) continue;
-            if (ch.CreatedDate < dtCreateFrom || ch.CreatedDate > dtCreateTo) continue;
+            if (!cancelByNo.TryGetValue(cc.ContractCNo.Trim(), out _)) continue;
+            if (string.IsNullOrWhiteSpace(cc.DlrContractNo)) continue;
             var k = (cc.DlrContractNo.Trim().ToUpperInvariant(),
                 (Clean(cc.ModelCode) ?? "").ToUpperInvariant(),
                 (Clean(cc.SpecCode) ?? "").ToUpperInvariant(),
                 (Clean(cc.ColorCode) ?? "").ToUpperInvariant());
+            if (!psFilteredContracts.Contains(k)) continue;
             cancelRcInPeriod[k] = cancelRcInPeriod.GetValueOrDefault(k) + 1;
         }
 

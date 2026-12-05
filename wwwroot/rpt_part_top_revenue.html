@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Top phụ tùng doanh thu cao</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  tfoot td{font-weight:700;background:var(--bg-soft);border-top:2px solid var(--line)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Top phụ tùng doanh thu cao <span class="muted">(port 1:1 FrmReportPartTopRevenue.cs — Ser_Inv_StockOut / Ser_Inv_StockOutDetail)</span></h1>
+<p class="muted">Nguồn LIVE: InventoryReportService.Ser_InvReportPartTopRevenue → TERP.BizCarSv/BizCarSv.Inventory.Report.cs:5771.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện thống kê</h3>
+  <div class="row">
+    <div><label>Từ ngày</label><input id="fromDate" type="date"></div>
+    <div><label>Đến ngày</label><input id="toDate" type="date"></div>
+    <div><label>Đại lý</label><select id="dealerCode"><option value="">-- Tất cả --</option></select></div>
+    <div><label>Top N</label><input id="top" type="number" value="10" min="1" style="width:80px"></div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Bảng xếp hạng doanh thu phụ tùng</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Đại lý</th><th>PartID</th><th>Mã phụ tùng</th><th>Tên phụ tùng</th><th>ĐVT</th><th class="num">Doanh thu (gồm VAT)</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="7" class="muted">Nhấn "Tìm kiếm" để tra cứu dữ liệu.</td></tr></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+const now = new Date();
+F("fromDate").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-01`;
+F("toDate").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function buildParams() {
+  const f = F("fromDate").value, t = F("toDate").value;
+  if (f && t && f > t) { setMsg("Từ ngày không được lớn hơn đến ngày!", true); return null; }
+  const qs = new URLSearchParams();
+  if (f) qs.set("fromDate", f);
+  if (t) qs.set("toDate", t);
+  if (F("dealerCode").value) qs.set("dealerCode", F("dealerCode").value);
+  if (F("top").value) qs.set("top", F("top").value);
+  return qs;
+}
+
+async function loadDealers() {
+  await getToken();
+  const r = await fetch("/api/mod/reports/total-stock-in-detail/dealers", {headers: H()});
+  if (!r.ok) return;
+  const d = await r.json();
+  F("dealerCode").innerHTML = '<option value="">-- Tất cả --</option>' + (d.dealers || []).map(x => `<option value="${esc(x.dealerCode)}">${esc(x.dealerCode)} — ${esc(x.dealerName)}</option>`).join("");
+  if (d.lockedDealerCode) { F("dealerCode").value = d.lockedDealerCode; F("dealerCode").disabled = true; }
+}
+
+async function searchData() {
+  const qs = buildParams();
+  if (!qs) return;
+  await getToken();
+  const r = await fetch("/api/mod/reports/part-top-revenue?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  render(d.totalRevenue || 0);
+  setMsg(`Tìm thấy ${ITEMS.length} phụ tùng (${d.sourceMethod || ""}).`, false);
+}
+
+function render(totRev) {
+  if (!ITEMS.length) {
+    F("tbody").innerHTML = '<tr><td colspan="7" class="muted">Không có dữ liệu doanh thu phụ tùng.</td></tr>';
+    F("tfoot").innerHTML = "";
+    return;
+  }
+  F("tbody").innerHTML = ITEMS.map(x => `<tr>
+    <td class="num">${esc(x.index)}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.partID)}</td>
+    <td><b>${esc(x.partCode)}</b></td><td>${esc(x.vieName)}</td><td>${esc(x.unit)}</td>
+    <td class="num"><b>${esc(fmtNum(x.amountFinal))}</b></td>
+  </tr>`).join("");
+  F("tfoot").innerHTML = `<tr><td colspan="6">Tổng doanh thu Top</td><td class="num">${esc(fmtNum(totRev))}</td></tr>`;
+}
+
+async function exportCsv() {
+  const qs = buildParams();
+  if (!qs) return;
+  await getToken();
+  const r = await fetch("/api/mod/reports/part-top-revenue/export?" + qs.toString(), {headers: H()});
+  if (!r.ok) { const d = await r.json().catch(() => ({})); setMsg(`Lỗi xuất CSV ${r.status}: ${d.message || ""}`, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "PartTopRevenue.csv"; a.click();
+}
+
+F("btnSearch").addEventListener("click", searchData);
+F("btnExport").addEventListener("click", exportCsv);
+loadDealers();
+</script>
+</body>
+</html>
