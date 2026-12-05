@@ -213,9 +213,16 @@ public static class WarehouseWave3Endpoints
             if (tr.FlagActive != "1")
                 return Results.BadRequest(new { error = $"Nhà vận tải '{tc}' đang ngừng hoạt động.", code = "ErrHTC.Sto_TranspPlanUpdate_InvalidTransporterStatus" });
 
-            var dup = await db.TransporterCars.AnyAsync(x => x.OrgId == t.OrgId && x.TransporterCode == tc && x.PlateNo == plate);
-            if (dup)
+            var fa = (dto.FlagActive ?? "1").Trim();
+            if (fa != "0" && fa != "1")
+                return Results.BadRequest(new { error = "FlagActive chỉ nhận '0' hoặc '1'.", code = "ErrHTC.CommonSaveMasterData" });
+
+            var dupSame = await db.TransporterCars.AnyAsync(x => x.OrgId == t.OrgId && x.TransporterCode == tc && x.PlateNo == plate);
+            if (dupSame)
                 return Results.BadRequest(new { error = $"Biển số '{plate}' của '{tc}' đã tồn tại.", code = "ErrHTC.CommonSaveMasterData_SpecialRecheck" });
+
+            if (fa == "1" && await db.TransporterCars.AnyAsync(x => x.OrgId == t.OrgId && x.PlateNo == plate && x.FlagActive == "1"))
+                return Results.BadRequest(new { error = $"Biển số '{plate}' đang hoạt động ở nhà vận tải khác.", code = "ErrHTC.CommonSaveMasterData_SpecialRecheck" });
 
             var who = GetActor(user);
             var now = DateTime.Now;
@@ -224,7 +231,7 @@ public static class WarehouseWave3Endpoints
                 OrgId = t.OrgId,
                 TransporterCode = tc,
                 PlateNo = plate,
-                FlagActive = (dto.FlagActive ?? "1").Trim() == "0" ? "0" : "1",
+                FlagActive = fa,
                 CreatedDate = now,
                 CreatedBy = who,
                 LogLUDateTime = now,
@@ -254,7 +261,14 @@ public static class WarehouseWave3Endpoints
                 return Results.NotFound(new { error = $"Không tìm thấy xe vận chuyển id={id}.", code = "ErrHTC.CommonSaveMasterData_TableNotFound" });
 
             if (dto.FlagActive is not null)
-                item.FlagActive = dto.FlagActive.Trim() == "0" ? "0" : "1";
+            {
+                var fa = dto.FlagActive.Trim();
+                if (fa != "0" && fa != "1")
+                    return Results.BadRequest(new { error = "FlagActive chỉ nhận '0' hoặc '1'.", code = "ErrHTC.CommonSaveMasterData" });
+                if (fa == "1" && await db.TransporterCars.AnyAsync(x => x.OrgId == t.OrgId && x.Id != id && x.PlateNo == item.PlateNo && x.FlagActive == "1"))
+                    return Results.BadRequest(new { error = $"Biển số '{item.PlateNo}' đang hoạt động ở nhà vận tải khác.", code = "ErrHTC.CommonSaveMasterData_SpecialRecheck" });
+                item.FlagActive = fa;
+            }
 
             item.LogLUDateTime = DateTime.Now;
             item.LogLUBy = GetActor(user);
@@ -355,9 +369,21 @@ public static class WarehouseWave3Endpoints
             if (tr.FlagActive != "1")
                 return Results.BadRequest(new { error = $"Nhà vận tải '{tc}' đang ngừng hoạt động.", code = "ErrHTC.Sto_TranspPlanUpdate_InvalidTransporterStatus" });
 
-            var dup = await db.TransporterDrivers.AnyAsync(x => x.OrgId == t.OrgId && x.TransporterCode == tc && x.DriverId == did);
-            if (dup)
+            var fullName = (dto.DriverFullName ?? "").Trim();
+            var licenseNo = (dto.DriverLicenseNo ?? "").Trim();
+            if (fullName.Length == 0 || licenseNo.Length == 0)
+                return Results.BadRequest(new { error = "Họ tên tài xế và Số GPLX không được để trống.", code = "ErrHTC.CommonSaveMasterData" });
+
+            var fa = (dto.FlagActive ?? "1").Trim();
+            if (fa != "0" && fa != "1")
+                return Results.BadRequest(new { error = "FlagActive chỉ nhận '0' hoặc '1'.", code = "ErrHTC.CommonSaveMasterData" });
+
+            var dupSame = await db.TransporterDrivers.AnyAsync(x => x.OrgId == t.OrgId && x.TransporterCode == tc && x.DriverId == did);
+            if (dupSame)
                 return Results.BadRequest(new { error = $"Mã tài xế '{did}' thuộc '{tc}' đã tồn tại.", code = "ErrHTC.CommonSaveMasterData_SpecialRecheck" });
+
+            if (fa == "1" && await db.TransporterDrivers.AnyAsync(x => x.OrgId == t.OrgId && x.DriverId == did && x.FlagActive == "1"))
+                return Results.BadRequest(new { error = $"Mã tài xế '{did}' đang hoạt động ở nhà vận tải khác.", code = "ErrHTC.CommonSaveMasterData_SpecialRecheck" });
 
             var who = GetActor(user);
             var now = DateTime.Now;
@@ -366,10 +392,10 @@ public static class WarehouseWave3Endpoints
                 OrgId = t.OrgId,
                 TransporterCode = tc,
                 DriverId = did,
-                DriverFullName = (dto.DriverFullName ?? "").Trim(),
-                DriverLicenseNo = (dto.DriverLicenseNo ?? "").Trim(),
+                DriverFullName = fullName,
+                DriverLicenseNo = licenseNo,
                 DriverPhoneNo = (dto.DriverPhoneNo ?? "").Trim(),
-                FlagActive = (dto.FlagActive ?? "1").Trim() == "0" ? "0" : "1",
+                FlagActive = fa,
                 CreatedDate = now,
                 CreatedBy = who,
                 LogLUDateTime = now,
@@ -401,10 +427,30 @@ public static class WarehouseWave3Endpoints
             if (item is null)
                 return Results.NotFound(new { error = $"Không tìm thấy tài xế id={id}.", code = "ErrHTC.CommonSaveMasterData_TableNotFound" });
 
-            if (dto.DriverFullName is not null) item.DriverFullName = dto.DriverFullName.Trim();
-            if (dto.DriverLicenseNo is not null) item.DriverLicenseNo = dto.DriverLicenseNo.Trim();
+            if (dto.DriverFullName is not null)
+            {
+                var fn = dto.DriverFullName.Trim();
+                if (fn.Length == 0)
+                    return Results.BadRequest(new { error = "Họ tên tài xế không được để trống.", code = "ErrHTC.CommonSaveMasterData" });
+                item.DriverFullName = fn;
+            }
+            if (dto.DriverLicenseNo is not null)
+            {
+                var lic = dto.DriverLicenseNo.Trim();
+                if (lic.Length == 0)
+                    return Results.BadRequest(new { error = "Số GPLX không được để trống.", code = "ErrHTC.CommonSaveMasterData" });
+                item.DriverLicenseNo = lic;
+            }
             if (dto.DriverPhoneNo is not null) item.DriverPhoneNo = dto.DriverPhoneNo.Trim();
-            if (dto.FlagActive is not null) item.FlagActive = dto.FlagActive.Trim() == "0" ? "0" : "1";
+            if (dto.FlagActive is not null)
+            {
+                var fa = dto.FlagActive.Trim();
+                if (fa != "0" && fa != "1")
+                    return Results.BadRequest(new { error = "FlagActive chỉ nhận '0' hoặc '1'.", code = "ErrHTC.CommonSaveMasterData" });
+                if (fa == "1" && await db.TransporterDrivers.AnyAsync(x => x.OrgId == t.OrgId && x.Id != id && x.DriverId == item.DriverId && x.FlagActive == "1"))
+                    return Results.BadRequest(new { error = $"Mã tài xế '{item.DriverId}' đang hoạt động ở nhà vận tải khác.", code = "ErrHTC.CommonSaveMasterData_SpecialRecheck" });
+                item.FlagActive = fa;
+            }
 
             item.LogLUDateTime = DateTime.Now;
             item.LogLUBy = GetActor(user);
@@ -437,13 +483,13 @@ public static class WarehouseWave3Endpoints
             return Results.Ok(new { deleted = true, id });
         });
 
-        // ===== 4. Quản lý tồn kho thiết bị GPS (port 1:1 FrmStoBalanceGPS.cs — Sto_StoBalanceGPS_Get_New20181115) =====
+        // ===== 4. Quản lý tồn kho thiết bị GPS (port 1:1 FrmStoBalanceGPS.cs — Sto_StoBalanceGPS_Get_New20181115 trên GpsInstalls + GpsTransactions) =====
         g.MapGet("/sto-balance-gps", async (
             AppDbContext db, ITenantContext t,
             string? storageCode, string? gpsDvNo, string? vin,
             string? inStatus, string? mapStatus, string? blockStatus) =>
         {
-            var query = db.GpsBalances.Where(x => x.OrgId == t.OrgId);
+            var query = db.GpsInstalls.Where(x => x.OrgId == t.OrgId);
 
             // Mặc định trên FrmStoBalanceGPS.cs:165-166 là InStatus="1", MapStatus="0" (truyền "ALL" để xem tất cả)
             var effIn = string.IsNullOrWhiteSpace(inStatus) ? "1" : inStatus.Trim().ToUpperInvariant();
@@ -459,23 +505,33 @@ public static class WarehouseWave3Endpoints
             if (!string.IsNullOrWhiteSpace(storageCode))
             {
                 var sc = storageCode.Trim().ToUpperInvariant();
-                query = query.Where(x => x.StorageCode != null && x.StorageCode.ToUpper() == sc);
+                query = query.Where(x => x.StorageCode == sc);
             }
             if (!string.IsNullOrWhiteSpace(gpsDvNo))
             {
-                var dv = gpsDvNo.Trim().ToUpperInvariant();
-                query = query.Where(x => x.GpsDvNo.ToUpper().Contains(dv));
+                var dvPat = $"%{gpsDvNo.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+                query = query.Where(x => x.GpsNo != null && EF.Functions.Like(x.GpsNo, dvPat, "\\"));
             }
             if (!string.IsNullOrWhiteSpace(vin))
             {
-                var v = vin.Trim().ToUpperInvariant();
-                query = query.Where(x => x.Vin != null && x.Vin.ToUpper().Contains(v));
+                var vinPat = $"%{vin.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+                query = query.Where(x => (x.Vin != null && EF.Functions.Like(x.Vin, vinPat, "\\"))
+                    || (x.VinReal != null && EF.Functions.Like(x.VinReal, vinPat, "\\")));
             }
 
             var rows = await query
-                .OrderBy(x => x.StorageCode).ThenBy(x => x.GpsDvNo)
+                .OrderBy(x => x.StorageCode).ThenBy(x => x.GpsNo)
                 .Take(500)
                 .ToListAsync();
+
+            var gpsNos = rows.Where(x => !string.IsNullOrWhiteSpace(x.GpsNo)).Select(x => x.GpsNo!).Distinct().ToList();
+            var mapTxs = gpsNos.Count == 0
+                ? new Dictionary<string, GpsTransaction>(StringComparer.OrdinalIgnoreCase)
+                : (await db.GpsTransactions
+                        .Where(tx => tx.OrgId == t.OrgId && tx.RefType == "GPSMAPVIN" && gpsNos.Contains(tx.GpsDvNo))
+                        .ToListAsync())
+                    .GroupBy(tx => $"{tx.StorageCode ?? ""}|{tx.GpsDvNo}", StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(grp => grp.Key, grp => grp.OrderByDescending(z => z.Id).First(), StringComparer.OrdinalIgnoreCase);
 
             var storages = await db.Storages
                 .Where(s => s.OrgId == t.OrgId && s.FlagActive == "1")
@@ -483,25 +539,31 @@ public static class WarehouseWave3Endpoints
                 .Select(s => new { s.StorageCode, s.StorageName })
                 .ToListAsync();
 
-            var items = rows.Select((x, i) => new
+            var items = rows.Select((x, i) =>
             {
-                index = i + 1,
-                x.Id,
-                x.StorageCode,
-                x.GpsDvNo,
-                x.Vin,
-                x.DealerCode,
-                x.DealerName,
-                x.InStatus,
-                x.MapStatus,
-                x.BlockStatus,
-                x.Status,
-                x.MapVINDateTime,
-                x.Address
+                var gpsKey = x.GpsNo ?? "";
+                mapTxs.TryGetValue($"{x.StorageCode ?? ""}|{gpsKey}", out var mtx);
+                return new
+                {
+                    index = i + 1,
+                    x.Id,
+                    storageCode = x.StorageCode ?? "",
+                    gpsDvNo = gpsKey,
+                    gpsBoxNo = x.GpsBoxNo ?? "",
+                    vin = x.Vin ?? "",
+                    vinReal = x.VinReal ?? "",
+                    vinUnMap = x.VinUnMap ?? "",
+                    inStatus = x.InStatus ?? "",
+                    mapStatus = x.MapStatus ?? "",
+                    blockStatus = x.BlockStatus ?? "",
+                    status = x.MapStatus == "1" ? "Mapped" : "Unmapped",
+                    mapVINDateTime = x.MappedAt ?? mtx?.MapDateTime,
+                    address = x.GpsAddress ?? x.VinAddress ?? mtx?.GPSAddress ?? ""
+                };
             }).ToList();
 
             var summaryByStorage = rows
-                .GroupBy(x => x.StorageCode ?? "(Chưa gán kho)")
+                .GroupBy(x => string.IsNullOrWhiteSpace(x.StorageCode) ? "(Chưa gán kho)" : x.StorageCode!)
                 .OrderBy(grp => grp.Key)
                 .Select(grp => new { storageCode = grp.Key, count = grp.Count() })
                 .ToList();
@@ -723,15 +785,37 @@ public static class WarehouseWave3Endpoints
                 return Results.BadRequest(new { error = $"Lệnh thu hồi '{orderNo}' đã tồn tại.", code = "ErrHTC.CommonAppData_StorageStorageRetrieveFound" });
 
             var headerDealer = (dto.DealerCode ?? "").Trim().ToUpperInvariant();
-            var storageCodes = await db.Storages
-                .Where(s => s.OrgId == t.OrgId && s.FlagActive == "1")
-                .Select(s => s.StorageCode)
-                .ToListAsync();
-            var storageSet = storageCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var storageDict = (await db.Storages
+                    .Where(s => s.OrgId == t.OrgId && s.FlagActive == "1")
+                    .ToListAsync())
+                .GroupBy(s => s.StorageCode, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
             var allCars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
             var openRetrieves = await db.CarRetrieves
                 .Where(r => r.OrgId == t.OrgId && (r.RetrieveStatus == "P" || r.RetrieveStatus == "A") && r.RetrieveEndDate == null)
+                .ToListAsync();
+            var openDocReqCars = await db.DocReqCars
+                .Where(d => d.OrgId == t.OrgId && d.DRDtlStatus != "C" && d.DRDtlStatus != "R")
+                .Select(d => new { d.CarId, d.Vin })
+                .ToListAsync();
+            var openCarDocReqCars = await db.CarDocRequestCars
+                .Where(d => d.OrgId == t.OrgId && d.DRDtlStatus != "C" && d.DRDtlStatus != "R")
+                .Select(d => d.CarId)
+                .ToListAsync();
+            var allDoMap = await db.DeliveryOrders
+                .Where(o => o.OrgId == t.OrgId)
+                .ToDictionaryAsync(o => o.Id, o => o.DoNo);
+            var allDoCars = await db.DeliveryOrderCars
+                .Where(d => d.OrgId == t.OrgId && d.ConfirmStatus != "R" && d.ConfirmStatus != "C")
+                .ToListAsync();
+            var openRearrDetails = await db.StorageRearrangeDetails
+                .Where(s => s.OrgId == t.OrgId && s.RearrangeDtlStatus != "R" && s.RearrangeDtlStatus != "C" && s.RearrangeEndDate == null)
+                .Select(s => s.VIN)
+                .ToListAsync();
+            var invoiceLines = await db.InvoiceLines
+                .Where(iv => iv.OrgId == t.OrgId)
+                .Select(iv => new { iv.CarId, iv.Vin })
                 .ToListAsync();
 
             var who = GetActor(user);
@@ -751,24 +835,50 @@ public static class WarehouseWave3Endpoints
                     return Results.BadRequest(new { error = $"Không tìm thấy xe '{keyCar}'.", code = "ErrHTC.CommonAppData_CarCarIdNotFound", carId = keyCar });
                 if (car.FlagActive != "1")
                     return Results.BadRequest(new { error = $"Xe '{keyCar}' đã ngừng hiệu lực (FlagActive != '1').", code = "ErrHTC.CommonAppData_CarInvalidFlagActive", carId = keyCar });
+                if (car.DeliveryStatus != "F")
+                    return Results.BadRequest(new { error = $"Xe '{keyCar}' chưa hoàn tất giao xe tới đại lý (DeliveryStatus != 'F').", code = "ErrHTC.CommonAppData_CarInvalidDeliveryStatus", carId = keyCar });
+                if (car.FlagAllowChangeVIN != "0")
+                    return Results.BadRequest(new { error = $"Xe '{keyCar}' đang bật FlagAllowChangeVIN != '0', không thể thu hồi.", code = "ErrHTC.CommonAppData_CarInvalidFlagAllowChangeVIN", carId = keyCar });
+                if (car.VINFreeStatus != "0")
+                    return Results.BadRequest(new { error = $"Xe '{keyCar}' chưa được map VIN (VINFreeStatus != '0').", code = "ErrHTC.CommonAppData_CarVINFree", carId = keyCar });
 
                 var carDealer = (car.DealerCode ?? "").Trim().ToUpperInvariant();
                 if (headerDealer.Length > 0 && carDealer.Length > 0 && !string.Equals(headerDealer, carDealer, StringComparison.OrdinalIgnoreCase))
                     return Results.BadRequest(new { error = $"Xe '{keyCar}' thuộc đại lý '{carDealer}', khác đại lý '{headerDealer}'.", code = "ErrHTC.StorageCarRetrieveCreate_CarBelongToAnotherDealer", carId = keyCar });
 
                 var sto = (line.StorageCode ?? "").Trim().ToUpperInvariant();
-                if (sto.Length == 0 || !storageSet.Contains(sto))
-                    return Results.BadRequest(new { error = $"Kho nhận xe '{sto}' không hợp lệ.", code = "ErrHTC.StorageCarRetrieveCreate_InvalidStorageType", storageCode = sto });
+                if (sto.Length == 0 || !storageDict.TryGetValue(sto, out var stoEnt)
+                    || !string.Equals(stoEnt.StorageType, "BT", StringComparison.OrdinalIgnoreCase))
+                    return Results.BadRequest(new { error = $"Kho nhận xe '{sto}' phải tồn tại và là kho bình thường (StorageType = 'BT').", code = "ErrHTC.StorageCarRetrieveCreate_InvalidStorageType", storageCode = sto });
 
                 if (!line.ExpectedStartDate.HasValue || !line.ExpectedEndDate.HasValue || line.ExpectedStartDate.Value.Date > line.ExpectedEndDate.Value.Date)
                     return Results.BadRequest(new { error = $"Ngày thu hồi dự kiến không hợp lệ cho xe '{keyCar}'.", code = "ErrHTC.StorageCarRetrieveCreate_InvalidDetailExpectedEndDate", carId = keyCar });
 
                 var effectiveCarId = car.CarId ?? car.VIN;
+                if (openDocReqCars.Any(d => string.Equals(d.CarId, effectiveCarId, StringComparison.OrdinalIgnoreCase)
+                                         || string.Equals(d.Vin, car.VIN, StringComparison.OrdinalIgnoreCase))
+                    || openCarDocReqCars.Any(cid => string.Equals(cid, effectiveCarId, StringComparison.OrdinalIgnoreCase)))
+                    return Results.BadRequest(new { error = $"Xe '{keyCar}' đang có Đề nghị giải tỏa (DocReq) chưa hủy.", code = "ErrHTC.StorageCarRetrieveCreate_ExistCar_DocReqDtl", carId = keyCar });
+
+                if (invoiceLines.Any(iv => string.Equals(iv.CarId, effectiveCarId, StringComparison.OrdinalIgnoreCase)
+                                        || string.Equals(iv.Vin, car.VIN, StringComparison.OrdinalIgnoreCase)))
+                    return Results.BadRequest(new { error = $"Xe '{keyCar}' đã xuất hóa đơn, phải thu hồi hóa đơn trước.", code = "ErrHTC.StorageCarRetrieveCreate_InvoiceExist", carId = keyCar });
+
+                var hasOpenDo = allDoCars.Any(d => d.DeliveryEndDate == null
+                    && (string.Equals(d.CarId, effectiveCarId, StringComparison.OrdinalIgnoreCase) || string.Equals(d.Vin, car.VIN, StringComparison.OrdinalIgnoreCase)));
+                var hasOpenRearr = openRearrDetails.Any(v => string.Equals(v, car.VIN, StringComparison.OrdinalIgnoreCase));
                 var clash = openRetrieves.Any(r =>
                     string.Equals(r.CarId, effectiveCarId, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(r.Vin, car.VIN, StringComparison.OrdinalIgnoreCase));
-                if (clash)
-                    return Results.BadRequest(new { error = $"Xe '{keyCar}' đang nằm trong lệnh thu hồi khác chưa hoàn tất.", code = "ErrHTC.CarRetrieve_Create_ExistOther_NotFinshised", carId = keyCar });
+                if (hasOpenDo || hasOpenRearr || clash)
+                    return Results.BadRequest(new { error = $"Xe '{keyCar}' đang có luồng DO/Điều chuyển/Thu hồi khác chưa kết thúc.", code = "ErrHTC.CarRetrieve_Create_ExistOther_NotFinshised", carId = keyCar });
+
+                var matchedDoCar = allDoCars
+                    .Where(d => (d.ConfirmStatus is "A" or "A1" or "A2" or "F")
+                        && (string.Equals(d.CarId, effectiveCarId, StringComparison.OrdinalIgnoreCase) || string.Equals(d.Vin, car.VIN, StringComparison.OrdinalIgnoreCase)))
+                    .OrderByDescending(d => d.Id)
+                    .FirstOrDefault();
+                var doNo = matchedDoCar is not null && allDoMap.TryGetValue(matchedDoCar.DoId, out var dn) ? dn : "";
 
                 toAdd.Add(new CarRetrieve
                 {
@@ -777,6 +887,7 @@ public static class WarehouseWave3Endpoints
                     Code = orderNo,
                     CarId = effectiveCarId,
                     Vin = car.VIN,
+                    DeliveryOrderNo = doNo,
                     DealerCode = headerDealer.Length > 0 ? headerDealer : carDealer,
                     StorageCode = sto,
                     ExpectedStartDate = line.ExpectedStartDate.Value.Date,
@@ -804,6 +915,7 @@ public static class WarehouseWave3Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -824,34 +936,45 @@ public static class WarehouseWave3Endpoints
             var now = DateTime.Now;
             var updated = 0;
 
-            foreach (var upd in dto.Cars ?? new())
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
             {
-                var target = rows.FirstOrDefault(r =>
-                    (upd.Id.HasValue && r.Id == upd.Id.Value)
-                    || (!string.IsNullOrWhiteSpace(upd.CarId) && string.Equals(r.CarId, upd.CarId.Trim(), StringComparison.OrdinalIgnoreCase))
-                    || (!string.IsNullOrWhiteSpace(upd.Vin) && string.Equals(r.Vin, upd.Vin.Trim(), StringComparison.OrdinalIgnoreCase)));
-                if (target is null) continue;
-
-                var newStart = upd.ExpectedStartDate ?? target.ExpectedStartDate;
-                var newEnd = upd.ExpectedEndDate ?? target.ExpectedEndDate;
-                if (newStart.HasValue && newEnd.HasValue && newStart.Value.Date > newEnd.Value.Date)
-                    return Results.BadRequest(new { error = "Ngày kết thúc dự kiến nhỏ hơn ngày bắt đầu.", code = "ErrHTC.StorageCarRetrieveDetailUpdate_InvalidExpectedEndDate" });
-
-                if (!string.IsNullOrWhiteSpace(upd.StorageCode)) target.StorageCode = upd.StorageCode.Trim().ToUpperInvariant();
-                if (upd.ExpectedStartDate.HasValue) target.ExpectedStartDate = upd.ExpectedStartDate.Value.Date;
-                if (upd.ExpectedEndDate.HasValue) target.ExpectedEndDate = upd.ExpectedEndDate.Value.Date;
-                if (upd.Remark is not null)
+                foreach (var upd in dto.Cars ?? new())
                 {
-                    target.Remark = upd.Remark;
-                    target.RetrieveRemark = upd.Remark;
-                }
-                target.LogLUDateTime = now;
-                target.LogLUBy = who;
-                updated++;
-            }
+                    var target = rows.FirstOrDefault(r =>
+                        (upd.Id.HasValue && r.Id == upd.Id.Value)
+                        || (!string.IsNullOrWhiteSpace(upd.CarId) && string.Equals(r.CarId, upd.CarId.Trim(), StringComparison.OrdinalIgnoreCase))
+                        || (!string.IsNullOrWhiteSpace(upd.Vin) && string.Equals(r.Vin, upd.Vin.Trim(), StringComparison.OrdinalIgnoreCase)));
+                    if (target is null) continue;
 
-            await db.SaveChangesAsync();
-            return Results.Ok(new { retrieveOrderNo = key, updated });
+                    var newStart = upd.ExpectedStartDate ?? target.ExpectedStartDate;
+                    var newEnd = upd.ExpectedEndDate ?? target.ExpectedEndDate;
+                    if (newStart.HasValue && newEnd.HasValue && newStart.Value.Date > newEnd.Value.Date)
+                        return Results.BadRequest(new { error = "Ngày kết thúc dự kiến nhỏ hơn ngày bắt đầu.", code = "ErrHTC.StorageCarRetrieveDetailUpdate_InvalidExpectedEndDate" });
+
+                    if (!string.IsNullOrWhiteSpace(upd.StorageCode)) target.StorageCode = upd.StorageCode.Trim().ToUpperInvariant();
+                    if (upd.ExpectedStartDate.HasValue) target.ExpectedStartDate = upd.ExpectedStartDate.Value.Date;
+                    if (upd.ExpectedEndDate.HasValue) target.ExpectedEndDate = upd.ExpectedEndDate.Value.Date;
+                    if (upd.Remark is not null)
+                    {
+                        target.Remark = upd.Remark;
+                        target.RetrieveRemark = upd.Remark;
+                    }
+                    target.LogLUDateTime = now;
+                    target.LogLUBy = who;
+                    updated++;
+                }
+
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new { retrieveOrderNo = key, updated });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                throw;
+            }
         });
 
         g.MapPost("/car-retrieves/{no}/{action}", async (string no, string action, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
@@ -868,6 +991,18 @@ public static class WarehouseWave3Endpoints
                 return Results.NotFound(new { error = $"Không tìm thấy lệnh thu hồi '{key}'.", code = "ErrHTC.CommonAppData_StorageStorageRetrieveNotFound" });
             if (rows.Any(x => x.RetrieveStatus != "P"))
                 return Results.BadRequest(new { error = $"Lệnh thu hồi '{key}' đang ở trạng thái '{rows[0].RetrieveStatus}', chỉ duyệt/từ chối khi 'P'.", code = "ErrHTC.CommonAppData_StorageStorageRetrieveStatusNotMatched" });
+
+            if (act == "approve")
+            {
+                var carKeys = rows.SelectMany(r => new[] { r.CarId, r.Vin }).Where(k => !string.IsNullOrWhiteSpace(k)).Select(k => k!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var dtlDeals = await db.DealerDealDetails
+                    .Where(d => d.OrgId == t.OrgId && (carKeys.Contains(d.CarId) || (d.VIN != null && carKeys.Contains(d.VIN))))
+                    .Select(d => d.DealId)
+                    .Distinct()
+                    .ToListAsync();
+                if (dtlDeals.Count > 0 && await db.DealerDeals.AnyAsync(dd => dd.OrgId == t.OrgId && dtlDeals.Contains(dd.Id) && dd.FlagInitDeal == "0"))
+                    return Results.BadRequest(new { error = "Xe đang thuộc giao dịch bán hàng của đại lý (FlagInitDeal='0'), phải xóa Deal trước khi duyệt thu hồi.", code = "ErrHTC.StorageCarRetrieveCreate_DealExist" });
+            }
 
             var who = GetActor(user);
             var now = DateTime.Now;
@@ -892,6 +1027,7 @@ public static class WarehouseWave3Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -1048,8 +1184,9 @@ public static class WarehouseWave3Endpoints
             if (await db.StoRearCBs.AnyAsync(x => x.OrgId == t.OrgId && x.StoRearCBNo == cbNo))
                 return Results.BadRequest(new { error = $"Lệnh chuyển kho đóng thùng '{cbNo}' đã tồn tại.", code = "ErrHTC.CommonAppData_StorageRearCBFound" });
 
-            var storageSet = (await db.Storages.Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").Select(s => s.StorageCode).ToListAsync())
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var storageDict = (await db.Storages.Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").ToListAsync())
+                .GroupBy(s => s.StorageCode, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
             var carByVin = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.VIN != null && c.VIN != "").ToListAsync())
                 .GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase)
@@ -1057,9 +1194,15 @@ public static class WarehouseWave3Endpoints
 
             var activeDtls = await db.StoRearCBDtls
                 .Where(d => d.OrgId == t.OrgId && d.RearCBDtlStatus != "R" && d.RearCBDtlStatus != "C")
-                .Select(d => d.VIN)
+                .Select(d => new { d.VIN, d.StorageCodeFrom, d.CBReqNo })
                 .ToListAsync();
-            var busyVinSet = activeDtls.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var cbReqHeadById = await db.StoCBReqs.Where(h => h.OrgId == t.OrgId).ToDictionaryAsync(h => h.Id, h => h.CBReqNo);
+            var cbReqDtls = await db.StoCBReqDtls.Where(d => d.OrgId == t.OrgId && d.CBReqDtlStatus == "A").ToListAsync();
+
+            var distinctTo = lines.Select(l => (l.StorageCodeTo ?? "").Trim().ToUpperInvariant()).Where(s => s.Length > 0).Distinct().ToList();
+            if (distinctTo.Count > 1)
+                return Results.BadRequest(new { error = "Một lệnh đóng thùng chỉ được phép chuyển tới duy nhất 1 đơn vị đóng thùng.", code = "ErrHTC.StorageRearCBCreate_StorageCodeToInvalid" });
 
             var who = GetActor(user);
             var now = DateTime.Now;
@@ -1071,20 +1214,42 @@ public static class WarehouseWave3Endpoints
                 if (vin.Length == 0 || !carByVin.TryGetValue(vin, out var car))
                     return Results.BadRequest(new { error = $"VIN '{vin}' không tồn tại trong kho.", code = "ErrHTC.StorageRearCBCreate_VINNotInStorage", vin });
 
-                var stoFrom = (c.StorageCodeFrom ?? car.StorageCodeCurrent ?? car.StorageCodeInit ?? "").Trim().ToUpperInvariant();
+                if (!string.Equals(car.TypeCB, "N", StringComparison.OrdinalIgnoreCase))
+                    return Results.BadRequest(new { error = $"Chỉ tạo lệnh chuyển kho đóng thùng cho xe chưa đóng thùng (TypeCB='N') — VIN '{vin}' đang là '{car.TypeCB}'.", code = "ErrHTC.StorageRearCBCreate_VINNotInStorage", vin });
+
+                var stoFrom = (car.StorageCodeCurrent ?? "").Trim().ToUpperInvariant();
+                if (stoFrom.Length == 0)
+                    return Results.BadRequest(new { error = $"VIN '{vin}' không có kho hiện tại (StorageCodeCurrent trống).", code = "ErrHTC.StorageRearCBCreate_VINNotInStorage", vin });
+
                 var stoTo = (c.StorageCodeTo ?? "").Trim().ToUpperInvariant();
-                if (stoTo.Length == 0 || !storageSet.Contains(stoTo))
-                    return Results.BadRequest(new { error = $"Kho đến '{stoTo}' không tồn tại hoặc ngừng hoạt động.", code = "ErrHTC.StorageRearCBCreate_StorageToNotExist", vin });
+                if (stoTo.Length == 0)
+                    return Results.BadRequest(new { error = $"Chưa chọn kho đến cho VIN '{vin}'.", code = "ErrHTC.StorageRearCBCreate_InvalidStorageCodeTo", vin });
+                if (!storageDict.TryGetValue(stoTo, out var stoToEnt)
+                    || !string.Equals(stoToEnt.StorageType, "DT", StringComparison.OrdinalIgnoreCase))
+                    return Results.BadRequest(new { error = $"Kho đến '{stoTo}' phải tồn tại và là đơn vị đóng thùng (StorageType = 'DT').", code = "ErrHTC.StorageRearCBCreate_StorageToNotExist", vin });
                 if (string.Equals(stoFrom, stoTo, StringComparison.OrdinalIgnoreCase))
                     return Results.BadRequest(new { error = $"Kho đến '{stoTo}' trùng kho xuất '{stoFrom}' cho VIN '{vin}'.", code = "ErrHTC.StorageRearCBCreate_InvalidStorageCodeTo", vin });
 
-                if (!c.ExpectedStartDate.HasValue)
-                    return Results.BadRequest(new { error = $"Thiếu ngày vận tải dự kiến cho VIN '{vin}'.", code = "ErrHTC.StorageRearCBCreate_InvalidExpectedStartDate", vin });
+                if (!c.ExpectedStartDate.HasValue
+                    || (car.StoreDate.HasValue && c.ExpectedStartDate.Value.Date < car.StoreDate.Value.Date))
+                    return Results.BadRequest(new { error = $"Ngày vận tải dự kiến không hợp lệ (nhỏ hơn StoreDate) cho VIN '{vin}'.", code = "ErrHTC.StorageRearCBCreate_InvalidExpectedStartDate", vin });
                 if (!c.ExpectedEndDate.HasValue || c.ExpectedStartDate.Value.Date > c.ExpectedEndDate.Value.Date)
                     return Results.BadRequest(new { error = $"Ngày giao xe dự kiến không hợp lệ cho VIN '{vin}'.", code = "ErrHTC.StorageRearCBCreate_InvalidRearrangeEndDate", vin });
 
-                if (busyVinSet.Contains(vin))
+                var cbReqNo = (c.CBReqNo ?? "").Trim().ToUpperInvariant();
+                if (cbReqNo.Length == 0 || !cbReqDtls.Any(d =>
+                        string.Equals(d.VIN, vin, StringComparison.OrdinalIgnoreCase)
+                        && cbReqHeadById.TryGetValue(d.StoCBReqId, out var rNo)
+                        && string.Equals(rNo, cbReqNo, StringComparison.OrdinalIgnoreCase)))
+                    return Results.BadRequest(new { error = $"Chưa có Yêu cầu đóng thùng hợp lệ trạng thái 'A' cho VIN '{vin}'.", code = "ErrHTC.StorageRearCBCreate_InvalidCBReqNo", vin, cbReqNo });
+
+                if (activeDtls.Any(d => string.Equals(d.VIN, vin, StringComparison.OrdinalIgnoreCase)
+                                     && string.Equals(d.StorageCodeFrom, stoFrom, StringComparison.OrdinalIgnoreCase)))
                     return Results.BadRequest(new { error = $"VIN '{vin}' đang nằm trong lệnh chuyển kho đóng thùng khác chưa kết thúc.", code = "ErrHTC.StorageRearCBCreate_ExistAnotherStoRearCBNo", vin });
+
+                if (activeDtls.Any(d => string.Equals(d.VIN, vin, StringComparison.OrdinalIgnoreCase)
+                                     && string.Equals(d.CBReqNo, cbReqNo, StringComparison.OrdinalIgnoreCase)))
+                    return Results.BadRequest(new { error = $"Yêu cầu đóng thùng '{cbReqNo}' của VIN '{vin}' đã có lệnh đóng thùng khác.", code = "ErrHTC.StorageRearCBCreate_ExistAnotherStoRearCBNoForCBReq", vin, cbReqNo });
 
                 dtlList.Add(new StoRearCBDtl
                 {
@@ -1097,7 +1262,7 @@ public static class WarehouseWave3Endpoints
                     StorageCodeTo = stoTo,
                     ExpectedStartDate = c.ExpectedStartDate.Value.Date,
                     ExpectedEndDate = c.ExpectedEndDate.Value.Date,
-                    CBReqNo = string.IsNullOrWhiteSpace(c.CBReqNo) ? null : c.CBReqNo.Trim().ToUpperInvariant(),
+                    CBReqNo = cbReqNo,
                     TenLoaiThung = c.TenLoaiThung ?? car.LoaiThung,
                     Remark = c.Remark,
                     RearCBDtlStatus = "P"
@@ -1132,6 +1297,7 @@ public static class WarehouseWave3Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -1146,26 +1312,26 @@ public static class WarehouseWave3Endpoints
             var h = await db.StoRearCBs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.StoRearCBNo == key);
             if (h is null)
                 return Results.NotFound(new { error = $"Không tìm thấy lệnh chuyển kho đóng thùng '{key}'.", code = "ErrHTC.CommonAppData_StorageStoRearCBNotFound" });
-            if (h.RearCBStatus != "P")
-                return Results.BadRequest(new { error = $"Lệnh '{key}' đang ở trạng thái '{h.RearCBStatus}', chỉ duyệt/từ chối khi 'P'.", code = "ErrHTC.CommonAppData_RearCBStatusNotMatched" });
+            if (act == "approve" && h.RearCBStatus != "P")
+                return Results.BadRequest(new { error = $"Lệnh '{key}' đang ở trạng thái '{h.RearCBStatus}', chỉ duyệt khi 'P'.", code = "ErrHTC.CommonAppData_RearCBStatusNotMatched" });
+            if (act == "reject" && h.RearCBStatus is not ("A" or "P"))
+                return Results.BadRequest(new { error = $"Lệnh '{key}' đang ở trạng thái '{h.RearCBStatus}', chỉ từ chối/hủy khi 'A' hoặc 'P'.", code = "ErrHTC.CommonAppData_RearCBStatusNotMatched" });
 
             var dtls = await db.StoRearCBDtls.Where(d => d.OrgId == t.OrgId && d.StoRearCBId == h.Id).ToListAsync();
-            if (act == "approve")
-            {
-                var vins = dtls.Select(d => d.VIN).ToList();
-                var clashVin = await db.RetrieveReqCars
-                    .Where(c => c.OrgId == t.OrgId && vins.Contains(c.Vin)
-                        && (c.RefOrdNo == h.StoRearCBNo || c.TranspReqType == "STORAGEREARRCB")
-                        && c.TranspReqDtlStatus != "R")
+            var vins = dtls.Select(d => d.VIN).ToList();
+            var clashVin = await db.RetrieveReqCars
+                .Where(c => c.OrgId == t.OrgId && vins.Contains(c.Vin)
+                    && c.RefOrdNo == h.StoRearCBNo
+                    && c.TranspReqType == "STORAGEREARRCB"
+                    && c.TranspReqDtlStatus != "R")
+                .Select(c => c.Vin)
+                .FirstOrDefaultAsync()
+                ?? await db.TransportReqCars
+                    .Where(c => c.OrgId == t.OrgId && vins.Contains(c.Vin) && c.TransportReqDtlStatus != "R")
                     .Select(c => c.Vin)
-                    .FirstOrDefaultAsync()
-                    ?? await db.TransportReqCars
-                        .Where(c => c.OrgId == t.OrgId && vins.Contains(c.Vin) && c.TransportReqDtlStatus != "R")
-                        .Select(c => c.Vin)
-                        .FirstOrDefaultAsync();
-                if (clashVin is not null)
-                    return Results.BadRequest(new { error = $"Đã tồn tại YCVT đóng thùng cho VIN '{clashVin}'.", code = "ErrHTC.StorageRearCBApprove_ExistSto_TranspReq", vin = clashVin });
-            }
+                    .FirstOrDefaultAsync();
+            if (clashVin is not null)
+                return Results.BadRequest(new { error = $"Đã tồn tại YCVT đóng thùng cho VIN '{clashVin}'.", code = "ErrHTC.StorageRearCBApprove_ExistSto_TranspReq", vin = clashVin });
 
             var who = GetActor(user);
             var now = DateTime.Now;
@@ -1187,6 +1353,7 @@ public static class WarehouseWave3Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -1230,7 +1397,7 @@ public static class WarehouseWave3Endpoints
             if (outVinList.Count > 0)
                 q = q.Where(c => !outVinList.Contains(c.VIN));
 
-            var inStockCars = await q.Take(500).ToListAsync();
+            var inStockCars = await q.ToListAsync();
 
             var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase)
@@ -1270,74 +1437,112 @@ public static class WarehouseWave3Endpoints
             return Results.Ok(new { count = items.Count, totalCars, dataWH = dataWH ?? false, items });
         });
 
-        // ===== 9. Danh sách tồn PI cho Kế hoạch vận chuyển (port 1:1 FrmTonPIForTspPlan.cs — RptStatistic_PIInStock_ForTrspPlan) =====
+        // ===== 9. Danh sách tồn PI cho Kế hoạch vận chuyển (port 1:1 FrmTonPIForTspPlan.cs — RptStatistic_PIInStock_ForTrspPlan trên OrdPerformanceInvoices/Details/PackingLists/CtLcs/CarVinMasters) =====
         g.MapGet("/reports/ton-pi-for-tsp-plan", async (
             AppDbContext db, ITenantContext t,
             string? prodMonthFrom, string? prodMonthTo, DateTime? dateTo, bool? dataWH) =>
         {
-            var poQuery = db.PurchaseOrders.Where(p => p.OrgId == t.OrgId && p.FlagActive == "1");
+            var asOf = (dateTo ?? DateTime.Today).Date;
+            var piQuery = db.OrdPerformanceInvoices.Where(p => p.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(prodMonthFrom))
             {
                 var pmf = prodMonthFrom.Trim();
-                poQuery = poQuery.Where(p => p.ProductionMonth == null || p.ProductionMonth.CompareTo(pmf) >= 0);
+                piQuery = piQuery.Where(p => p.ProductionMonth != null && p.ProductionMonth.CompareTo(pmf) >= 0);
             }
             if (!string.IsNullOrWhiteSpace(prodMonthTo))
             {
                 var pmt = prodMonthTo.Trim();
-                poQuery = poQuery.Where(p => p.ProductionMonth == null || p.ProductionMonth.CompareTo(pmt) <= 0);
-            }
-            if (dateTo.HasValue)
-            {
-                var d1 = dateTo.Value.Date.AddDays(1).AddSeconds(-1);
-                poQuery = poQuery.Where(p => p.CreatedDate <= d1);
+                piQuery = piQuery.Where(p => p.ProductionMonth != null && p.ProductionMonth.CompareTo(pmt) <= 0);
             }
 
-            var pos = await poQuery.OrderByDescending(p => p.Id).Take(500).ToListAsync();
-            var poIds = pos.Select(p => p.Id).ToList();
-            var poMap = pos.ToDictionary(p => p.Id);
+            var pis = await piQuery.OrderByDescending(p => p.Id).ToListAsync();
+            var piMap = pis.GroupBy(p => p.RefNo, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
+            var refNos = piMap.Keys.ToList();
 
-            var lines = await db.PurchaseOrderLines
-                .Where(l => l.OrgId == t.OrgId && poIds.Contains(l.PurchaseOrderId))
-                .ToListAsync();
+            var opiDtls = refNos.Count == 0
+                ? new List<OrdPerformanceInvoiceDetail>()
+                : await db.OrdPerformanceInvoiceDetails
+                    .Where(d => d.OrgId == t.OrgId && refNos.Contains(d.RefNo) && d.Quantity > 0)
+                    .ToListAsync();
 
             var tps = await db.TransportPlans.Where(tp => tp.OrgId == t.OrgId).ToListAsync();
-            var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+            var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.WorkOrderNo != null && c.WorkOrderNo != "").ToListAsync();
+            var pls = (await db.PackingLists.Where(pl => pl.OrgId == t.OrgId).ToListAsync())
+                .GroupBy(pl => pl.PLNo, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
+            var lcs = (await db.CtLcs.Where(lc => lc.OrgId == t.OrgId).ToListAsync())
+                .GroupBy(lc => lc.LCNo, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
             var specDict = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.First().SpecDesc ?? "", StringComparer.OrdinalIgnoreCase);
 
-            var items = lines.Select(l =>
+            var grouped = opiDtls
+                .GroupBy(d => new
+                {
+                    ContractNo = d.ContractNo ?? "",
+                    WorkOrderNo = d.WorkOrderNo ?? "",
+                    RefNo = d.RefNo,
+                    ModelCode = d.ModelCode ?? "",
+                    SpecCode = d.SpecCode ?? "",
+                    ColorCode = d.ColorCode ?? "",
+                    LCTemp = d.LCTemp ?? ""
+                })
+                .Take(500)
+                .ToList();
+
+            var items = grouped.Select(grp =>
             {
-                poMap.TryGetValue(l.PurchaseOrderId, out var po);
-                var refNo = !string.IsNullOrWhiteSpace(l.POCode) ? l.POCode : (po?.POCode ?? "");
-                var matchingTps = tps.Where(tp =>
-                    (string.Equals(tp.RefNo, refNo, StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(tp.RefNo))
-                    && (string.IsNullOrWhiteSpace(l.ModelCode) || string.Equals(tp.ModelCode, l.ModelCode, StringComparison.OrdinalIgnoreCase))
-                    && (string.IsNullOrWhiteSpace(tp.SpecCode) || string.Equals(tp.SpecCode, l.SpecCode, StringComparison.OrdinalIgnoreCase))
-                    && (string.IsNullOrWhiteSpace(l.ColorCode) || string.IsNullOrWhiteSpace(tp.ColorCode) || string.Equals(tp.ColorCode, l.ColorCode, StringComparison.OrdinalIgnoreCase))).ToList();
+                var k = grp.Key;
+                piMap.TryGetValue(k.RefNo, out var piHdr);
+                var soLuongPI = grp.Sum(x => x.Quantity);
 
-                var daLenTau = matchingTps.Count(tp => tp.TPStatus == "A" || tp.TPStatus == "F");
-                var daToiCang = matchingTps.Count(tp => tp.TPStatus == "F" || !string.IsNullOrWhiteSpace(tp.Vin));
-                var fakeUnmap = matchingTps.Count(tp => string.IsNullOrWhiteSpace(tp.Vin));
-                var soLuongPI = l.Quantity;
-                var tonPI = Math.Max(0, soLuongPI - daToiCang);
-                var balancePI = Math.Max(0, tonPI - fakeUnmap);
-                specDict.TryGetValue(l.SpecCode, out var specDesc);
+                var matchedVins = cars.Where(cv =>
+                    string.Equals(cv.WorkOrderNo, k.WorkOrderNo, StringComparison.OrdinalIgnoreCase)
+                    && (string.IsNullOrEmpty(k.ModelCode) || string.Equals(cv.ModelCode, k.ModelCode, StringComparison.OrdinalIgnoreCase))
+                    && (string.IsNullOrEmpty(k.SpecCode) || string.Equals(cv.SpecCode, k.SpecCode, StringComparison.OrdinalIgnoreCase))
+                    && (string.IsNullOrEmpty(k.ColorCode) || string.Equals(cv.ColorCode, k.ColorCode, StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
 
-                var sampleCar = cars.FirstOrDefault(c =>
-                    string.Equals(c.SpecCode, l.SpecCode, StringComparison.OrdinalIgnoreCase)
-                    && (string.IsNullOrWhiteSpace(l.ColorCode) || string.Equals(c.ColorCode, l.ColorCode, StringComparison.OrdinalIgnoreCase)));
+                var daLenTau = 0;
+                var daToiCang = 0;
+                foreach (var cv in matchedVins)
+                {
+                    if (string.IsNullOrWhiteSpace(cv.PackingListNo) || !pls.TryGetValue(cv.PackingListNo, out var pl)) continue;
+                    if (!string.IsNullOrWhiteSpace(k.ContractNo))
+                    {
+                        if (string.IsNullOrWhiteSpace(pl.LcNo) || !lcs.TryGetValue(pl.LcNo, out var lc)
+                            || !string.Equals(lc.ContractNo, k.ContractNo, StringComparison.OrdinalIgnoreCase))
+                            continue;
+                    }
+                    if (pl.ShippingDateEnd.HasValue && pl.ShippingDateEnd.Value.Date <= asOf)
+                        daToiCang++;
+                    else if (pl.ShippingDateStart != default && pl.ShippingDateStart.Date <= asOf)
+                        daLenTau++;
+                }
+
+                var fakeUnmap = tps.Count(tp =>
+                    string.IsNullOrWhiteSpace(tp.Vin)
+                    && (string.Equals(tp.RefNo, k.RefNo, StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(tp.RefNo))
+                    && (string.IsNullOrEmpty(k.ModelCode) || string.Equals(tp.ModelCode, k.ModelCode, StringComparison.OrdinalIgnoreCase))
+                    && (string.IsNullOrEmpty(k.SpecCode) || string.IsNullOrWhiteSpace(tp.SpecCode) || string.Equals(tp.SpecCode, k.SpecCode, StringComparison.OrdinalIgnoreCase))
+                    && (string.IsNullOrEmpty(k.ColorCode) || string.IsNullOrWhiteSpace(tp.ColorCode) || string.Equals(tp.ColorCode, k.ColorCode, StringComparison.OrdinalIgnoreCase)));
+
+                var tonPI = soLuongPI - daLenTau - daToiCang;
+                var balancePI = tonPI - fakeUnmap;
+                specDict.TryGetValue(k.SpecCode, out var specDesc);
 
                 return new
                 {
-                    refNo,
-                    productionMonth = po?.ProductionMonth ?? po?.OrderMonth ?? "",
-                    modelCode = l.ModelCode ?? "",
-                    specCode = l.SpecCode,
-                    acSpecDesc = specDesc ?? l.SpecCode,
-                    colorCode = l.ColorCode ?? "",
-                    lcTemp = "",
-                    wwoWorkOrderNo = sampleCar?.WorkOrderNo ?? "",
+                    refNo = k.RefNo,
+                    productionMonth = piHdr?.ProductionMonth ?? piHdr?.OrderMonth ?? "",
+                    modelCode = k.ModelCode,
+                    specCode = k.SpecCode,
+                    acSpecDesc = specDesc ?? k.SpecCode,
+                    colorCode = k.ColorCode,
+                    lcTemp = k.LCTemp,
+                    wwoWorkOrderNo = k.WorkOrderNo,
                     soLuongPI,
                     soLuongDaLenTau = daLenTau,
                     soLuongDaToiCang = daToiCang,
@@ -1421,6 +1626,10 @@ public static class WarehouseWave3Endpoints
                 .GroupBy(tr => tr.TransporterCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.First().TransporterName ?? "", StringComparer.OrdinalIgnoreCase);
 
+            var loaiThungMap = (await db.LoaiThungMsts.Where(lt => lt.OrgId == t.OrgId).ToListAsync())
+                .GroupBy(lt => lt.LoaiThung, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(grp => grp.Key, grp => grp.First().TenLoaiThung ?? "", StringComparer.OrdinalIgnoreCase);
+
             var items = new List<object>();
             var summaryTransp = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
@@ -1433,8 +1642,9 @@ public static class WarehouseWave3Endpoints
 
                 var doNo = hdr?.DoNo ?? "";
                 var rc = reqCars.FirstOrDefault(x =>
-                    (!string.IsNullOrWhiteSpace(d.CarId) && string.Equals(x.CarId, d.CarId, StringComparison.OrdinalIgnoreCase) && string.Equals(x.RefOrdNo, doNo, StringComparison.OrdinalIgnoreCase))
-                    || string.Equals(x.Vin, d.Vin, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(x.RefOrdNo, doNo, StringComparison.OrdinalIgnoreCase)
+                    && ((!string.IsNullOrWhiteSpace(d.CarId) && string.Equals(x.CarId, d.CarId, StringComparison.OrdinalIgnoreCase))
+                        || string.Equals(x.Vin, d.Vin, StringComparison.OrdinalIgnoreCase)));
                 RetrieveRequest? reqHdr = null;
                 if (rc is not null) reqMap.TryGetValue(rc.ReqId, out reqHdr);
 
@@ -1451,6 +1661,10 @@ public static class WarehouseWave3Endpoints
                     string.Equals(cl.ColorCode, colCode, StringComparison.OrdinalIgnoreCase)
                     && (string.IsNullOrEmpty(mdlCode) || string.Equals(cl.ModelCode, mdlCode, StringComparison.OrdinalIgnoreCase)));
                 var colorNameVN = col is null ? "" : string.Join("/", new[] { col.ColorExtNameVN ?? col.ColorExtName, col.ColorIntNameVN ?? col.ColorIntName }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                var colorEnCombined = col is null ? "" : string.Join("/", new[] { col.ColorExtName ?? col.ColorExtNameVN, col.ColorIntName ?? col.ColorIntNameVN }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+                var ltCode = car?.LoaiThung ?? "";
+                var tenLoaiThung = ltCode.Length > 0 && loaiThungMap.TryGetValue(ltCode, out var ltName) ? ltName : ltCode;
 
                 var trKey = string.IsNullOrWhiteSpace(trCode) ? "(Chưa gán ĐVVT)" : trCode;
                 summaryTransp[trKey] = summaryTransp.GetValueOrDefault(trKey) + 1;
@@ -1466,8 +1680,10 @@ public static class WarehouseWave3Endpoints
                     specDesc = specDesc ?? specCode,
                     colorCode = colCode,
                     colorVnCombined = colorNameVN,
-                    loaiThung = car?.LoaiThung ?? "",
+                    colorEnCombined,
+                    loaiThung = tenLoaiThung,
                     deliveryOrderNo = doNo,
+                    transportReqNo = reqHdr?.TranspReqNo ?? "",
                     cdodStorageCode = d.StorageCode ?? "",
                     cdodDeliveryStartDate = d.DeliveryStartDate,
                     cdodDeliveryOutDate = d.DeliveryOutDate,

@@ -30,9 +30,9 @@
 </div>
 <div style="overflow-x:auto">
 <table>
-  <thead><tr><th>RefNo</th><th>Tháng SX</th><th>Model</th><th>Spec</th><th>Đặc tả thực</th><th>Màu</th><th>WorkOrder</th><th class="num">SL PI</th><th class="num">Đã lên tàu</th><th class="num">Đã tới cảng</th><th class="num">Tồn PI</th><th class="num">FVIN Unmap</th><th class="num">BalancePI</th></tr></thead>
-  <tbody id="rows"><tr><td colspan="13" class="muted">Đang tải…</td></tr></tbody>
-  <tfoot><tr id="totRow"><th colspan="7" style="text-align:right">Tổng cộng:</th><th class="num">0</th><th class="num">0</th><th class="num">0</th><th class="num">0</th><th class="num">0</th><th class="num">0</th></tr></tfoot>
+  <thead><tr><th>RefNo</th><th>Tháng SX</th><th>Model</th><th>Spec</th><th>Đặc tả thực</th><th>Màu</th><th>LCTemp</th><th>WorkOrder</th><th class="num">SL PI</th><th class="num">Đã lên tàu</th><th class="num">Đã tới cảng</th><th class="num">Tồn PI</th><th class="num">FVIN Unmap</th><th class="num">BalancePI</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="14" class="muted">Đang tải…</td></tr></tbody>
+  <tfoot><tr id="totRow"><th colspan="8" style="text-align:right">Tổng cộng:</th><th class="num">0</th><th class="num">0</th><th class="num">0</th><th class="num">0</th><th class="num">0</th><th class="num">0</th></tr></tfoot>
 </table>
 </div>
 <script>
@@ -75,6 +75,7 @@ async function load(){
     <td>${esc(x.specCode)}</td>
     <td>${esc(x.acSpecDesc)}</td>
     <td>${esc(x.colorCode)}</td>
+    <td>${esc(x.lcTemp||"")}</td>
     <td>${esc(x.wwoWorkOrderNo||"")}</td>
     <td class="num">${x.soLuongPI}</td>
     <td class="num">${x.soLuongDaLenTau}</td>
@@ -85,7 +86,7 @@ async function load(){
   </tr>`).join("")||'<tr><td colspan="13" class="muted">Không có dữ liệu tồn PI.</td></tr>';
 
   const t=d.totals||{};
-  F("totRow").innerHTML=`<th colspan="7" style="text-align:right">Tổng cộng:</th>
+  F("totRow").innerHTML=`<th colspan="8" style="text-align:right">Tổng cộng:</th>
     <th class="num">${t.soLuongPI||0}</th><th class="num">${t.soLuongDaLenTau||0}</th>
     <th class="num">${t.soLuongDaToiCang||0}</th><th class="num">${t.soLuongTonPI||0}</th>
     <th class="num">${t.countFVIN||0}</th><th class="num">${t.balancePI||0}</th>`;

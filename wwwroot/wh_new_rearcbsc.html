@@ -55,6 +55,18 @@
     <tbody id="reqRows"><tr><td colspan="7" class="muted">Đang tải…</td></tr></tbody>
   </table>
 </div>
+<div id="detailCard" class="card" style="display:none;margin-top:12px">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h3 id="detailTitle" style="margin:0">Chi tiết lệnh chuyển kho đóng thùng</h3>
+    <button id="btnCloseDetail" class="sm" type="button">Đóng</button>
+  </div>
+  <div style="overflow-x:auto;margin-top:8px">
+    <table>
+      <thead><tr><th>VIN</th><th>Spec</th><th>Số máy</th><th>Màu</th><th>Kho xuất</th><th>Kho nhận</th><th>BĐ DK</th><th>KT DK</th><th>CBReqNo</th><th>Loại thùng</th><th>Trạng thái CT</th><th>Ghi chú</th></tr></thead>
+      <tbody id="detailRows"></tbody>
+    </table>
+  </div>
+</div>
 <script>
 const F=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
@@ -127,9 +139,12 @@ async function load(){
   const d=await r.json();
   if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
   F("reqRows").innerHTML=(d.items||[]).map(x=>{
-    const act=x.rearCBStatus==="P"
-      ? `<button type="button" class="sm primary act-btn" data-no="${esc(x.stoRearCBNo)}" data-act="approve">Xác nhận</button> <button type="button" class="sm danger act-btn" data-no="${esc(x.stoRearCBNo)}" data-act="reject">Từ chối</button>`
-      : "";
+    const act=`<button type="button" class="sm detail-btn" data-no="${esc(x.stoRearCBNo)}">Chi tiết</button>`
+      +(x.rearCBStatus==="P"
+        ? ` <button type="button" class="sm primary act-btn" data-no="${esc(x.stoRearCBNo)}" data-act="approve">Xác nhận</button> <button type="button" class="sm danger act-btn" data-no="${esc(x.stoRearCBNo)}" data-act="reject">Từ chối</button>`
+        : (x.rearCBStatus==="A"
+          ? ` <button type="button" class="sm danger act-btn" data-no="${esc(x.stoRearCBNo)}" data-act="reject">Từ chối</button>`
+          : ""));
     return `<tr>
       <td><b>${esc(x.stoRearCBNo)}</b></td>
       <td>${x.cars}</td>
@@ -178,6 +193,30 @@ F("btnSave").addEventListener("click",async ()=>{
   CART=[]; renderCart(); F("cbNo").value=""; await load();
 });
 F("reqRows").addEventListener("click",async e=>{
+  const det=e.target.closest("button.detail-btn");
+  if(det){
+    await token();
+    const r=await fetch(`/api/wh/rearcb-sc/${encodeURIComponent(det.dataset.no)}`,{headers:H(false)});
+    const d=await r.json();
+    if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+    F("detailTitle").textContent=`Chi tiết lệnh ${d.stoRearCBNo||det.dataset.no} (${d.rearCBStatus||""})`;
+    F("detailRows").innerHTML=(d.cars||[]).map(c=>`<tr>
+      <td><b>${esc(c.vin)}</b></td>
+      <td>${esc(c.specCode||"")}</td>
+      <td>${esc(c.engineNo||"")}</td>
+      <td>${esc(c.colorCode||"")}</td>
+      <td>${esc(c.storageCodeFrom||"")}</td>
+      <td>${esc(c.storageCodeTo||"")}</td>
+      <td>${esc(String(c.expectedStartDate||"").slice(0,10))}</td>
+      <td>${esc(String(c.expectedEndDate||"").slice(0,10))}</td>
+      <td>${esc(c.cbReqNo||"")}</td>
+      <td>${esc(c.tenLoaiThung||"")}</td>
+      <td><b>${esc(c.rearCBDtlStatus||"")}</b></td>
+      <td class="muted">${esc(c.remark||"")}</td>
+    </tr>`).join("")||'<tr><td colspan="12" class="muted">Không có xe.</td></tr>';
+    F("detailCard").style.display="block";
+    return;
+  }
   const b=e.target.closest("button.act-btn"); if(!b) return;
   await token();
   const r=await fetch(`/api/wh/rearcb-sc/${encodeURIComponent(b.dataset.no)}/${b.dataset.act}`,{method:"POST",headers:H(false)});
@@ -186,6 +225,7 @@ F("reqRows").addEventListener("click",async e=>{
   say(`Đã ${b.dataset.act==="approve"?"xác nhận":"từ chối"} lệnh '${d.stoRearCBNo}'.`,true);
   await load();
 });
+F("btnCloseDetail").addEventListener("click",()=>{ F("detailCard").style.display="none"; });
 F("btnReload").addEventListener("click",load);
 F("fStatus").addEventListener("change",load);
 load();

@@ -27,14 +27,15 @@
     <div><label>Trạng thái Map</label><select id="fMap"><option value="0" selected>0 — Chưa map VIN</option><option value="1">1 — Đã map VIN</option><option value="ALL">Tất cả</option></select></div>
     <div><label>Khóa (Block)</label><select id="fBlock"><option value="ALL">Tất cả</option><option value="0">0 — Bình thường</option><option value="1">1 — Đang khóa</option></select></div>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
     <span id="msg"></span>
   </div>
   <div id="sumBar" style="margin-top:10px"></div>
 </div>
 <div style="overflow-x:auto">
 <table>
-  <thead><tr><th>STT</th><th>Kho</th><th>Mã thiết bị GPS</th><th>VIN</th><th>InStatus</th><th>MapStatus</th><th>BlockStatus</th><th>Trạng thái</th><th>Ngày map</th><th>Thao tác</th></tr></thead>
-  <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
+  <thead><tr><th>STT</th><th>Kho</th><th>Mã thiết bị GPS</th><th>GPSBoxNo</th><th>VIN</th><th>InStatus</th><th>MapStatus</th><th>BlockStatus</th><th>Trạng thái</th><th>Ngày map</th><th>Thao tác</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải…</td></tr></tbody>
 </table>
 </div>
 <script>
@@ -43,6 +44,7 @@ const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>
 let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
 const KEY="demo-htc";
 let STORAGES_LOADED=false;
+let ITEMS=[];
 
 async function token(){
   if(TOKEN) return TOKEN;
@@ -50,7 +52,13 @@ async function token(){
   if(isLocal){
     try{
       const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
-      if(r.ok){ const txt=(await r.text()).trim(); if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; } else TOKEN=txt; if(TOKEN) return TOKEN; }
+      if(r.ok){
+        const txt=(await r.text()).trim();
+        let tok="";
+        if(txt.startsWith("{")){ const d=JSON.parse(txt); tok=(d.access_token||d.token||"").trim(); }
+        else if(txt.split(".").length===3){ tok=txt; }
+        if(tok){ TOKEN=tok; return TOKEN; }
+      }
     }catch(_){}
   }
   const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
@@ -78,10 +86,12 @@ async function load(){
   F("sumBar").innerHTML=`<span class="pill">Tổng dòng: <b>${d.count}</b></span>`
     +(d.summaryByStorage||[]).map(s=>`<span class="pill">${esc(s.storageCode)}: <b>${s.count}</b></span>`).join("");
 
-  F("rows").innerHTML=(d.items||[]).map(x=>`<tr>
+  ITEMS=d.items||[];
+  F("rows").innerHTML=ITEMS.map(x=>`<tr>
     <td>${x.index}</td>
     <td>${esc(x.storageCode||"")}</td>
     <td><b>${esc(x.gpsDvNo)}</b></td>
+    <td>${esc(x.gpsBoxNo||"")}</td>
     <td>${esc(x.vin||"")}</td>
     <td>${esc(x.inStatus)}</td>
     <td>${esc(x.mapStatus)}</td>
@@ -89,9 +99,19 @@ async function load(){
     <td>${esc(x.status)}</td>
     <td class="muted">${esc(String(x.mapVINDateTime||"").slice(0,19).replace("T"," "))}</td>
     <td><a href="/wh_vin_history_map.html?gpsDvNo=${encodeURIComponent(x.gpsDvNo)}"><button type="button" class="sm">Lịch sử map</button></a></td>
-  </tr>`).join("")||'<tr><td colspan="10" class="muted">Không có thiết bị GPS phù hợp.</td></tr>';
-  say(`Đã tải ${d.count} thiết bị GPS.`,true);
+  </tr>`).join("")||'<tr><td colspan="11" class="muted">Không có thiết bị GPS phù hợp.</td></tr>';
+  say(`Đã tải ${Number(d.count)||0} thiết bị GPS.`,true);
 }
+
+F("btnCsv").addEventListener("click",()=>{
+  if(!ITEMS.length){ say("Chưa có dữ liệu để xuất CSV.",false); return; }
+  const hdr=["STT","Kho","GPSDvNo","GPSBoxNo","VIN","InStatus","MapStatus","BlockStatus","TrangThai","NgayMap"];
+  const lines=[hdr.join(",")].concat(ITEMS.map(x=>[
+    x.index,x.storageCode||"",x.gpsDvNo||"",x.gpsBoxNo||"",x.vin||"",x.inStatus||"",x.mapStatus||"",x.blockStatus||"",x.status||"",x.mapVINDateTime||""
+  ].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")));
+  const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8;"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="sto_balance_gps.csv"; a.click(); URL.revokeObjectURL(a.href);
+});
 
 F("btnSearch").addEventListener("click",load);
 load();

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Thiết lập chia kho ảo Map VIN (Mst_MapVINSupplyDistributionSum)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1120px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} h3{font-size:14px;margin:0 0 8px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:4px 8px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Thiết lập chia kho ảo Map VIN tự động <span class="muted">(port 1:1 FrmMst_Kho_Ao_MapVin.cs — Mst_MapVINSupplyDistributionSum)</span></h1>
+<p class="muted">Quản lý danh mục nhóm chia nguồn kho ảo (SPDBSCode bất biến khi sửa, partial PUT SPDBSName / FlagActive).</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Từ khóa</label><input id="fQ" placeholder="Mã hoặc tên nhóm kho ảo" style="width:220px"></div>
+    <div><label>Trạng thái</label><select id="fFlag"><option value="">Tất cả</option><option value="1">1 — Hoạt động</option><option value="0">0 — Ngưng</option></select></div>
+    <button id="btnReload" type="button">Tải lại</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <h3>Thêm mới nhóm kho ảo</h3>
+  <div class="bar">
+    <div><label>Mã SPDBSCode *</label><input id="nCode" placeholder="VD: KHO_AO_01" style="width:170px"></div>
+    <div><label>Tên nhóm (SPDBSName)</label><input id="nName" placeholder="Tên nhóm chia kho ảo" style="width:280px"></div>
+    <div><label>Trạng thái</label><select id="nFlag"><option value="1">1 — Hoạt động</option><option value="0">0 — Ngưng</option></select></div>
+    <button id="btnAdd" class="primary" type="button">Thêm mới</button>
+  </div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>STT</th><th>SPDBSCode</th><th>Tên nhóm (SPDBSName)</th><th>FlagActive</th><th>Cập nhật</th><th>Người sửa</th><th>Thao tác</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="7" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<div class="bar" style="justify-content:space-between;margin-top:10px">
+  <span id="pgInfo" class="muted">Trang 1</span>
+  <div class="bar"><button id="btnPrev" type="button">← Trước</button><button id="btnNext" type="button">Sau →</button></div>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let ITEMS=[], PAGE=1, TOTAL=0, PAGE_SIZE=50;
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){
+        const txt=(await r.text()).trim();
+        if(txt.split(".").length===3){ TOKEN=txt; return TOKEN; }
+        try{ const d=JSON.parse(txt); TOKEN=d.access_token||d.token||null; }catch(_){}
+        if(TOKEN) return TOKEN;
+      }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(json){ return Object.assign({"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY},json?{"Content-Type":"application/json"}:{}); }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+async function load(page){
+  PAGE=Math.max(1,page||1);
+  await getToken();
+  const q=new URLSearchParams({page:String(PAGE),pageSize:String(PAGE_SIZE)});
+  if(F("fQ").value.trim()) q.set("q",F("fQ").value.trim());
+  if(F("fFlag").value) q.set("flagActive",F("fFlag").value);
+  const r=await fetch("/api/wh/mst-kho-ao-mapvin?"+q.toString(),{headers:H(false)});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  ITEMS=d.items||[]; TOTAL=d.total||0;
+  F("rows").innerHTML=ITEMS.map((x,i)=>`<tr>
+    <td>${Number((PAGE-1)*PAGE_SIZE+i+1)}</td>
+    <td><b>${esc(x.spdbsCode)}</b></td>
+    <td><input class="k-name" data-idx="${Number(i)}" value="${esc(x.spdbsName||"")}" style="width:260px"></td>
+    <td><select class="k-fa" data-idx="${Number(i)}"><option value="1" ${x.flagActive==="1"?"selected":""}>1</option><option value="0" ${x.flagActive==="0"?"selected":""}>0</option></select></td>
+    <td class="muted">${esc(String(x.logLUDateTime||"").slice(0,19).replace("T"," "))}</td>
+    <td>${esc(x.logLUBy||"")}</td>
+    <td><button type="button" class="sm primary save-btn" data-idx="${Number(i)}">Lưu</button></td>
+  </tr>`).join("")||'<tr><td colspan="7" class="muted">Chưa có dữ liệu kho ảo.</td></tr>';
+  const maxPg=Math.max(1,Math.ceil(TOTAL/PAGE_SIZE));
+  F("pgInfo").textContent=`Trang ${PAGE}/${maxPg} — Tổng ${TOTAL} dòng`;
+}
+
+F("btnReload").addEventListener("click",()=>load(1));
+F("fFlag").addEventListener("change",()=>load(1));
+F("btnPrev").addEventListener("click",()=>{ if(PAGE>1) load(PAGE-1); });
+F("btnNext").addEventListener("click",()=>{ if(PAGE*PAGE_SIZE<TOTAL) load(PAGE+1); });
+
+F("btnAdd").addEventListener("click",async ()=>{
+  await getToken();
+  const r=await fetch("/api/wh/mst-kho-ao-mapvin",{
+    method:"POST",headers:H(true),
+    body:JSON.stringify({spdbsCode:F("nCode").value,spdbsName:F("nName").value,flagActive:F("nFlag").value})
+  });
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Đã thêm kho ảo '${d.spdbsCode}'.`,true);
+  F("nCode").value=""; F("nName").value="";
+  await load(1);
+});
+
+F("rows").addEventListener("click",async e=>{
+  const b=e.target.closest("button.save-btn"); if(!b) return;
+  const i=+b.dataset.idx; const row=ITEMS[i]; if(!row) return;
+  await getToken();
+  const spdbsName=F("rows").querySelector(`.k-name[data-idx="${i}"]`).value;
+  const flagActive=F("rows").querySelector(`.k-fa[data-idx="${i}"]`).value;
+  const r=await fetch(`/api/wh/mst-kho-ao-mapvin/${encodeURIComponent(row.spdbsCode)}`,{
+    method:"PUT",headers:H(true),body:JSON.stringify({spdbsName,flagActive})
+  });
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Đã lưu '${d.spdbsCode}'.`,true);
+  await load(PAGE);
+});
+
+load(1);
+</script>
+</body></html>

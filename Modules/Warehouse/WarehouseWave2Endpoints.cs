@@ -1069,22 +1069,37 @@ public static class WarehouseWave2Endpoints
             }
 
             var plans = await query.OrderByDescending(p => p.Id).Take(500).ToListAsync();
-            var items = plans.Select((p, i) => new
+            var refNos = plans.Where(p => !string.IsNullOrWhiteSpace(p.RefNo)).Select(p => p.RefNo!).Distinct().ToList();
+            var opiDtls = refNos.Count == 0
+                ? new List<OrdPerformanceInvoiceDetail>()
+                : await db.OrdPerformanceInvoiceDetails.Where(d => d.OrgId == t.OrgId && refNos.Contains(d.RefNo)).ToListAsync();
+
+            var items = plans.Select((p, i) =>
             {
-                index = i + 1,
-                vinPlan = p.VINPlan,
-                refNo = p.RefNo ?? "",
-                modelCode = p.ModelCode,
-                specCode = p.SpecCode ?? "",
-                colorCode = p.ColorCode ?? "",
-                dealerCode = p.DealerCode,
-                storageCode = p.StorageCode ?? "",
-                p.CQStartDate,
-                p.ExpectedDate,
-                tpStatus = p.TPStatus,
-                flagRealVin = (string.IsNullOrEmpty(p.Vin) ? "0" : "1"),
-                p.CreatedDate,
-                p.CreatedBy
+                var od = opiDtls.FirstOrDefault(d =>
+                    string.Equals(d.RefNo, p.RefNo, StringComparison.OrdinalIgnoreCase)
+                    && (string.IsNullOrWhiteSpace(p.ModelCode) || string.Equals(d.ModelCode, p.ModelCode, StringComparison.OrdinalIgnoreCase))
+                    && (string.IsNullOrWhiteSpace(p.SpecCode) || string.Equals(d.SpecCode, p.SpecCode, StringComparison.OrdinalIgnoreCase))
+                    && (string.IsNullOrWhiteSpace(p.ColorCode) || string.Equals(d.ColorCode, p.ColorCode, StringComparison.OrdinalIgnoreCase)));
+                return new
+                {
+                    index = i + 1,
+                    vinPlan = p.VINPlan,
+                    refNo = p.RefNo ?? "",
+                    lcTemp = od?.LCTemp ?? "",
+                    workOrderNo = od?.WorkOrderNo ?? "",
+                    modelCode = p.ModelCode,
+                    specCode = p.SpecCode ?? "",
+                    colorCode = p.ColorCode ?? "",
+                    dealerCode = p.DealerCode,
+                    storageCode = p.StorageCode ?? "",
+                    p.CQStartDate,
+                    p.ExpectedDate,
+                    tpStatus = p.TPStatus,
+                    flagRealVin = (string.IsNullOrEmpty(p.Vin) ? "0" : "1"),
+                    p.CreatedDate,
+                    p.CreatedBy
+                };
             }).ToList();
 
             return Results.Ok(new { count = items.Count, items });
@@ -1112,6 +1127,7 @@ public static class WarehouseWave2Endpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -1123,7 +1139,7 @@ public static class WarehouseWave2Endpoints
                 return Results.BadRequest(new { error = $"ModelCode '{modelCode}' không tồn tại hoặc ngưng hoạt động.", code = "ErrHTC.Sto_TranspPlanCreate_InvalidModelCode" });
 
             var storageCode = (dto.StorageCode ?? "").Trim().ToUpperInvariant();
-            if (storageCode.Length > 0 && !await db.Storages.AnyAsync(s => s.OrgId == t.OrgId && s.StorageCode == storageCode && s.FlagActive == "1"))
+            if (storageCode.Length == 0 || !await db.Storages.AnyAsync(s => s.OrgId == t.OrgId && s.StorageCode == storageCode && s.FlagActive == "1"))
                 return Results.BadRequest(new { error = $"Kho '{storageCode}' không tồn tại hoặc ngưng hoạt động.", code = "ErrHTC.Sto_TranspPlanCreate_InvalidStorageCode" });
 
             // Không ép DealerCode bắt buộc; nếu có nhập thì kiểm tồn tại trong Mst_Dealer
@@ -1144,7 +1160,7 @@ public static class WarehouseWave2Endpoints
                 vinPlan = "FVIN" + DateTime.Now.ToString("yyMMddHHmmss");
 
             var expDate = dto.ExpectedDate.Value.Date;
-            var exists = await db.TransportPlans.AnyAsync(p => p.OrgId == t.OrgId && p.VINPlan == vinPlan);
+            var exists = await db.TransportPlans.AnyAsync(p => p.OrgId == t.OrgId && p.VINPlan == vinPlan && p.ExpectedDate != null && p.ExpectedDate.Value.Date == expDate);
             if (exists)
                 return Results.BadRequest(new { error = $"VINPlan '{vinPlan}' với ngày dự kiến '{expDate:yyyy-MM-dd}' đã tồn tại.", code = "ErrHTC.Sto_TranspPlanCreate_ExistVINandExpectedate" });
 

@@ -57,6 +57,21 @@
     <tbody id="reqRows"><tr><td colspan="7" class="muted">Đang tải…</td></tr></tbody>
   </table>
 </div>
+<div id="detailCard" class="card" style="display:none;margin-top:12px">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h3 id="detailTitle" style="margin:0">Chi tiết lệnh thu hồi</h3>
+    <div style="display:flex;gap:8px">
+      <button id="btnSaveEdit" class="primary sm" type="button" style="display:none">Lưu sửa (trạng thái P)</button>
+      <button id="btnCloseDetail" class="sm" type="button">Đóng</button>
+    </div>
+  </div>
+  <div style="overflow-x:auto;margin-top:8px">
+    <table>
+      <thead><tr><th>Id</th><th>CarId</th><th>VIN</th><th>Kho lưu</th><th>Ngày BĐ DK</th><th>Ngày KT DK</th><th>Ghi chú</th></tr></thead>
+      <tbody id="detailRows"></tbody>
+    </table>
+  </div>
+</div>
 <script>
 const F=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
@@ -137,9 +152,10 @@ async function load(){
   const d=await r.json();
   if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
   F("reqRows").innerHTML=(d.items||[]).map(x=>{
-    const act=x.retrieveStatus==="P"
-      ? `<button type="button" class="sm primary act-btn" data-no="${esc(x.retrieveOrderNo)}" data-act="approve">Duyệt</button> <button type="button" class="sm danger act-btn" data-no="${esc(x.retrieveOrderNo)}" data-act="reject">Từ chối</button>`
-      : "";
+    const act=`<button type="button" class="sm detail-btn" data-no="${esc(x.retrieveOrderNo)}">Chi tiết</button>`
+      +(x.retrieveStatus==="P"
+        ? ` <button type="button" class="sm primary act-btn" data-no="${esc(x.retrieveOrderNo)}" data-act="approve">Duyệt</button> <button type="button" class="sm danger act-btn" data-no="${esc(x.retrieveOrderNo)}" data-act="reject">Từ chối</button>`
+        : "");
     return `<tr>
       <td><b>${esc(x.retrieveOrderNo)}</b></td>
       <td>${esc(x.dealerCode)}</td>
@@ -150,6 +166,37 @@ async function load(){
       <td>${act}</td>
     </tr>`;
   }).join("")||'<tr><td colspan="7" class="muted">Chưa có lệnh thu hồi xe.</td></tr>';
+}
+
+let DETAIL_NO="";
+let DETAIL_STATUS="";
+let DETAIL_CARS=[];
+
+async function openDetail(no){
+  await token();
+  const r=await fetch(`/api/wh/car-retrieves/${encodeURIComponent(no)}`,{headers:H(false)});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  DETAIL_NO=d.retrieveOrderNo||no;
+  DETAIL_STATUS=d.retrieveStatus||"";
+  DETAIL_CARS=(d.cars||[]).map(c=>({...c,
+    expectedStartDate:String(c.expectedStartDate||"").slice(0,10),
+    expectedEndDate:String(c.expectedEndDate||"").slice(0,10),
+    remark:c.remark||""
+  }));
+  F("detailTitle").textContent=`Chi tiết lệnh thu hồi ${DETAIL_NO} (${DETAIL_STATUS})`;
+  F("btnSaveEdit").style.display=DETAIL_STATUS==="P"?"inline-block":"none";
+  const ro=DETAIL_STATUS!=="P"?"disabled":"";
+  F("detailRows").innerHTML=DETAIL_CARS.map((c,i)=>`<tr>
+    <td>${Number(c.id)||0}</td>
+    <td>${esc(c.carId)}</td>
+    <td>${esc(c.vin)}</td>
+    <td><input class="d-sto" data-idx="${i}" value="${esc(c.storageCode||"")}" ${ro} style="width:95px"></td>
+    <td><input type="date" class="d-s" data-idx="${i}" value="${esc(c.expectedStartDate)}" ${ro}></td>
+    <td><input type="date" class="d-e" data-idx="${i}" value="${esc(c.expectedEndDate)}" ${ro}></td>
+    <td><input class="d-rmk" data-idx="${i}" value="${esc(c.remark)}" ${ro}></td>
+  </tr>`).join("")||'<tr><td colspan="7" class="muted">Không có xe.</td></tr>';
+  F("detailCard").style.display="block";
 }
 
 F("btnPickCar").addEventListener("click",()=>{ const el=F("carPicker"); el.style.display=el.style.display==="none"?"block":"none"; renderAvail(); });
@@ -187,6 +234,8 @@ F("btnSave").addEventListener("click",async ()=>{
   CART=[]; renderCart(); F("orderNo").value=""; await load();
 });
 F("reqRows").addEventListener("click",async e=>{
+  const det=e.target.closest("button.detail-btn");
+  if(det){ await openDetail(det.dataset.no); return; }
   const b=e.target.closest("button.act-btn"); if(!b) return;
   await token();
   const r=await fetch(`/api/wh/car-retrieves/${encodeURIComponent(b.dataset.no)}/${b.dataset.act}`,{method:"POST",headers:H(false)});
@@ -195,6 +244,27 @@ F("reqRows").addEventListener("click",async e=>{
   say(`Đã ${b.dataset.act==="approve"?"duyệt":"từ chối"} lệnh '${d.retrieveOrderNo}'.`,true);
   await load();
 });
+F("detailRows").addEventListener("input",e=>{
+  const i=+e.target.dataset.idx; if(isNaN(i)||!DETAIL_CARS[i]) return;
+  if(e.target.classList.contains("d-sto")) DETAIL_CARS[i].storageCode=e.target.value;
+  if(e.target.classList.contains("d-s")) DETAIL_CARS[i].expectedStartDate=e.target.value;
+  if(e.target.classList.contains("d-e")) DETAIL_CARS[i].expectedEndDate=e.target.value;
+  if(e.target.classList.contains("d-rmk")) DETAIL_CARS[i].remark=e.target.value;
+});
+F("btnSaveEdit").addEventListener("click",async ()=>{
+  if(!DETAIL_NO||DETAIL_STATUS!=="P") return;
+  await token();
+  const r=await fetch(`/api/wh/car-retrieves/${encodeURIComponent(DETAIL_NO)}`,{
+    method:"PUT",headers:H(true),
+    body:JSON.stringify({cars:DETAIL_CARS.map(c=>({id:c.id,carId:c.carId,vin:c.vin,storageCode:c.storageCode,expectedStartDate:c.expectedStartDate||null,expectedEndDate:c.expectedEndDate||null,remark:c.remark}))})
+  });
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  say(`Đã cập nhật lệnh thu hồi '${d.retrieveOrderNo}'.`,true);
+  await openDetail(DETAIL_NO);
+  await load();
+});
+F("btnCloseDetail").addEventListener("click",()=>{ F("detailCard").style.display="none"; });
 F("btnReload").addEventListener("click",load);
 F("fStatus").addEventListener("change",load);
 load();

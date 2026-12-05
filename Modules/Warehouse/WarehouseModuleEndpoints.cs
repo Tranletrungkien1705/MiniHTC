@@ -382,6 +382,7 @@ public static class WarehouseModuleEndpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
         });
@@ -827,6 +828,7 @@ public static class WarehouseModuleEndpoints
             catch
             {
                 await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 throw;
             }
 
@@ -997,6 +999,7 @@ public static class WarehouseModuleEndpoints
 
         app.MapWarehouseWave2Endpoints();
         app.MapWarehouseWave3Endpoints();
+        app.MapWarehouseWave4Endpoints();
     }
 
     private static string GetActor(ClaimsPrincipal user) =>
