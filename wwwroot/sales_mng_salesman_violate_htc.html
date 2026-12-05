@@ -110,7 +110,7 @@ async function loadData() {
     <td>${esc(x.violateTypeId)}</td>
     <td>${Number(x.violateNumber)}</td>
     <td><input class="v-st" data-sm="${esc(x.salesManCode)}" data-num="${Number(x.violateNumber)}" data-orig="${esc(d10(x.violateDateStart))}" type="date" value="${esc(d10(x.violateDateStart))}"></td>
-    <td><input class="v-en" data-sm="${esc(x.salesManCode)}" data-num="${Number(x.violateNumber)}" data-orig="${esc(d10(x.violateDateEnd))}" type="date" value="${esc(d10(x.violateDateEnd))}" ${x.violateNumber === 0 ? "disabled" : ""}></td>
+    <td><input class="v-en" data-sm="${esc(x.salesManCode)}" data-num="${Number(x.violateNumber)}" data-orig="${esc(d10(x.violateDateEnd))}" type="date" value="${esc(d10(x.violateDateEnd))}" ${x.violateTypeId === "VV" ? "disabled" : ""}></td>
     <td><input class="v-rm" data-sm="${esc(x.salesManCode)}" data-num="${Number(x.violateNumber)}" data-orig="${esc(x.remark)}" value="${esc(x.remark || "")}" style="width:160px"></td>
     <td>${esc(x.updateBy)} ${esc(d10(x.updateDTime))}</td>
   </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có dữ liệu vi phạm.</td></tr>';

@@ -113,7 +113,11 @@ async function loadData() {
     <td><span class="pill">${esc(x.deliveryOrderStatus)}</span></td>
     <td>${esc(x.approvedBy1 || "—")} / ${esc(x.approvedBy2 || "—")}</td>
     <td>${esc(d10(x.createdAt))}</td>
-    <td><button class="sm act-view" data-code="${esc(x.doNo)}" type="button">Xem xe</button></td>
+    <td>
+      <button class="sm act-view" data-code="${esc(x.doNo)}" type="button">Xem xe</button>
+      ${x.deliveryOrderStatus === "P" ? `<button class="sm act-do" data-code="${esc(x.doNo)}" data-act="approve1" type="button">Duyệt 1</button>` : ""}
+      ${x.deliveryOrderStatus === "A1" ? `<button class="sm act-do" data-code="${esc(x.doNo)}" data-act="approve2" type="button">Duyệt 2</button>` : ""}
+    </td>
   </tr>`).join("") || '<tr><td colspan="10" class="muted">Không có lệnh giao xe nào.</td></tr>';
   if (CURRENT_ITEMS.length > 0) loadDetail(CURRENT_ITEMS[0].doNo);
   say(`Tải ${CURRENT_ITEMS.length} lệnh giao xe.`, true);
@@ -202,7 +206,18 @@ function exportCsv() {
 }
 
 F("chkAllDtl").addEventListener("change", e => { document.querySelectorAll(".dtl-chk").forEach(c => { c.checked = e.target.checked; }); });
-F("rows").addEventListener("click", e => { const b = e.target.closest(".act-view"); if (b) loadDetail(b.dataset.code); });
+F("rows").addEventListener("click", async e => {
+  const b = e.target.closest(".act-view"); if (b) loadDetail(b.dataset.code);
+  const d = e.target.closest(".act-do");
+  if (d) {
+    await getToken();
+    const r = await fetch("/api/sales/do-manage/" + encodeURIComponent(d.dataset.code) + "/" + d.dataset.act, { method: "POST", headers: headers({ "Content-Type": "application/json" }), body: "{}" });
+    const res = await r.json();
+    if (!r.ok) { say("Lỗi: " + (res.message || res.error), false); return; }
+    say(`LXX ${res.doNo} → ${res.deliveryOrderStatus}.`, true);
+    loadData();
+  }
+});
 F("btnSearch").addEventListener("click", loadData);
 F("btnSaveDtl").addEventListener("click", saveOutDates);
 F("btnConfirmDtl").addEventListener("click", confirmSelected);

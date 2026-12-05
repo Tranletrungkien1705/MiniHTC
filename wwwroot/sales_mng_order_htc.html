@@ -112,6 +112,7 @@ async function loadData() {
       <button class="sm act-view" data-code="${esc(x.soCode)}" type="button">Chi tiết</button>
       ${x.soStatus === "P" ? `<button class="sm act-dec" data-code="${esc(x.soCode)}" data-act="approve1" type="button">Duyệt 1</button>` : ""}
       ${x.soStatus === "A1" ? `<button class="sm act-dec" data-code="${esc(x.soCode)}" data-act="approve2" type="button">Duyệt 2</button>` : ""}
+      ${(x.soStatus === "P" || x.soStatus === "A1") ? `<button class="sm danger act-dec" data-code="${esc(x.soCode)}" data-act="reject" type="button">Từ chối</button>` : ""}
     </td>
   </tr>`).join("") || '<tr><td colspan="11" class="muted">Không có đơn hàng nào.</td></tr>';
   if (CURRENT_ITEMS.length > 0) loadDetail(CURRENT_ITEMS[0].soCode);
@@ -128,8 +129,9 @@ async function loadDetail(soCode) {
   F("dtlCnt").textContent = String(list.length);
   F("dtlRows").innerHTML = list.map(x => `<tr>
     <td>${Number(x.index)}</td><td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.specDesc)}</td>
-    <td>${esc(x.colorPairVN)}</td><td>${Number(x.requestedQuantity)}</td><td>${Number(x.approvedQuantity ?? 0)}</td>
-    <td>${Number(x.unitPrice || 0).toLocaleString("vi-VN")}</td>
+    <td>${esc(x.colorPairVN)}</td><td>${Number(x.requestedQuantity)}</td>
+    <td><input class="so-aq" data-lid="${x.id}" type="number" min="0" value="${Number(x.approvedQuantity ?? x.requestedQuantity)}" style="width:68px"></td>
+    <td><input class="so-up" data-lid="${x.id}" type="number" min="1" value="${Number(x.unitPriceInit ?? x.unitPrice ?? 0)}" style="width:110px"></td>
     <td>${esc(d10(x.depositDutyEndDate))}</td><td>${esc(d10(x.grtEndDate))}</td><td>${esc(d10(x.carDueDate))}</td>
     <td>${esc(x.carId || "")}</td>
   </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có dòng chi tiết.</td></tr>';
@@ -153,10 +155,18 @@ async function saveFlagDone() {
 
 async function decideSo(code, act) {
   await getToken();
+  const body = {};
+  if (act === "approve1" && F("dtlSo").textContent === code) {
+    const aqs = [...document.querySelectorAll(".so-aq")];
+    if (aqs.length > 0) {
+      const ups = Object.fromEntries([...document.querySelectorAll(".so-up")].map(el => [el.dataset.lid, Number(el.value || 1)]));
+      body.lines = aqs.map(el => ({ id: Number(el.dataset.lid), approvedQuantity: Number(el.value || 0), unitPriceInit: ups[el.dataset.lid] || 1 }));
+    }
+  }
   const r = await fetch("/api/sales/order-htc/" + encodeURIComponent(code) + "/" + act, {
     method: "POST",
     headers: headers({ "Content-Type": "application/json" }),
-    body: JSON.stringify({})
+    body: JSON.stringify(body)
   });
   const d = await r.json();
   if (!r.ok) { say("Lỗi: " + (d.message || d.error), false); return; }

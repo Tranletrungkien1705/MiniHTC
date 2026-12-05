@@ -112,8 +112,8 @@ public static class SalesModuleWave5Endpoints
         var doVinSet = activeDoKeys.Where(x => !string.IsNullOrWhiteSpace(x.Vin)).Select(x => x.Vin.ToUpperInvariant()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var doCarIdSet = activeDoKeys.Where(x => !string.IsNullOrWhiteSpace(x.CarId)).Select(x => x.CarId!.ToUpperInvariant()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var grtDtls = await (from gd in db.BankGuaranteeDtls.Where(x => x.OrgId == orgId && (x.GuaranteeDetailStatus == "P" || x.GuaranteeDetailStatus == "A"))
-                             join g in db.BankGuarantees.Where(x => x.OrgId == orgId) on gd.GuaranteeId equals g.Id
+        var grtDtls = await (from gd in db.BankGuaranteeDtls.Where(x => x.OrgId == orgId && (x.GuaranteeDetailStatus == "P" || x.GuaranteeDetailStatus == "A" || x.GuaranteeDetailStatus == "F"))
+                             join g in db.BankGuarantees.Where(x => x.OrgId == orgId && x.Status != "R" && x.Status != "C") on gd.GuaranteeId equals g.Id
                              select new { gd.CarId, gd.VIN, gd.GuaranteeDetailStatus, g.Status, gd.DateExpired, gd.GrtValue })
             .ToListAsync();
 
@@ -224,6 +224,12 @@ public static class SalesModuleWave5Endpoints
         try
         {
             var res = await action();
+            if (res is System.Runtime.CompilerServices.ITuple tup && tup.Length > 0 && tup[0] is string errCode && !string.IsNullOrEmpty(errCode))
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                return res;
+            }
             await tx.CommitAsync();
             return res;
         }
@@ -2159,7 +2165,9 @@ public static class SalesModuleWave5Endpoints
             if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
             await using (var cmd = conn.CreateCommand())
             {
-                cmd.CommandText = """SELECT "WorkOrderNo", "ScheduleEndDate" FROM "WO_WorkOrders" """;
+                cmd.CommandText = db.Database.IsNpgsql()
+                    ? """SELECT "WorkOrderNo", "ScheduleEndDate" FROM public."WO_WorkOrders" """
+                    : """SELECT "WorkOrderNo", "ScheduleEndDate" FROM "WO_WorkOrders" """;
                 await using var rdr = await cmd.ExecuteReaderAsync();
                 while (await rdr.ReadAsync())
                 {

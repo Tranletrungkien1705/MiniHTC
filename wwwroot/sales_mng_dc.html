@@ -107,7 +107,7 @@ async function loadData() {
     <td>${esc(x.approvedBy || "—")}</td>
     <td>
       <button class="sm act-view" data-code="${esc(x.dealerContractNo)}" type="button">Chi tiết</button>
-      ${x.contractStatus === "P" ? `<button class="sm act-dec" data-code="${esc(x.dealerContractNo)}" data-act="approve" type="button">Duyệt</button>` : ""}
+      ${x.contractStatus === "P" ? `<button class="sm act-dec" data-code="${esc(x.dealerContractNo)}" data-act="approve" type="button">Duyệt</button> <button class="sm danger act-dec" data-code="${esc(x.dealerContractNo)}" data-act="reject" type="button">Từ chối</button>` : ""}
       ${x.contractStatus === "A" ? `<button class="sm danger act-dec" data-code="${esc(x.dealerContractNo)}" data-act="cancel" type="button">Hủy</button>` : ""}
     </td>
   </tr>`).join("") || '<tr><td colspan="11" class="muted">Không có hợp đồng đại lý.</td></tr>';

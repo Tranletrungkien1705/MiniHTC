@@ -25,6 +25,7 @@
     <div><label>Loại ĐNGT</label><select id="fType"><option value="DEALER">DEALER - Thường ĐL</option><option value="SPECIAL">SPECIAL - Đặc biệt</option></select></div>
     <div><label>Người nhận HS</label><input id="fPerson" style="width:150px"></div>
     <div><label>Số tờ trình</label><input id="fLetterNo" style="width:130px"></div>
+    <div><label>Ngày tờ trình</label><input id="fLetterDate" type="date" style="width:140px"></div>
     <div><label>Ngày hỗ trợ VV</label><input id="fLoanDay" type="number" min="0" style="width:100px"></div>
     <button id="btnGen" type="button">Sinh mã</button>
     <button id="btnSave" class="primary" type="button">Lưu đề nghị</button>
@@ -144,6 +145,7 @@ async function saveDocReq() {
     typeCRR: F("fType").value,
     receivedPerson: F("fPerson").value.trim(),
     letterRepresentationNo: F("fLetterNo").value.trim() || null,
+    letterRepresentationDate: F("fLetterDate").value || null,
     loanSupportDay: F("fLoanDay").value !== "" ? Number(F("fLoanDay").value) : null,
     cars: SELECTED
   };

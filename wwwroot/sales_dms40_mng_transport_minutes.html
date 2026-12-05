@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Quản lý Biên bản bàn giao xe DMS40 — FrmDMS40_2019_MngTransportMinutes</title>
+  <style>
+    body { font-family: system-ui, Segoe UI, sans-serif; margin: 0; background: #f5f7fa; color: #1f2937; }
+    header { background: #0f4c81; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 18px; }
+    .badge { background: rgba(255,255,255,.18); padding: 2px 8px; border-radius: 999px; font-size: 12px; margin-left: 8px; }
+    main { padding: 20px 24px; max-width: 1500px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.07); padding: 16px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+    label { font-size: 12px; color: #475569; display: flex; flex-direction: column; gap: 4px; }
+    input, select { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #fff; }
+    button { padding: 7px 14px; border: 0; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; background: #0f4c81; color: #fff; }
+    button.sec { background: #475569; }
+    button.ok { background: #15803d; }
+    button.warn { background: #b45309; }
+    button.danger { background: #dc2626; }
+    button.sm { padding: 4px 10px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 7px 8px; text-align: left; }
+    th { background: #f8fafc; font-weight: 600; color: #334155; }
+    .st { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-block; }
+    .st-P { background: #fef3c7; color: #92400e; }
+    .st-A, .st-A1, .st-A2 { background: #dcfce7; color: #166534; }
+    .st-C, .st-R { background: #fee2e2; color: #991b1b; }
+    .err { background: #fef2f2; color: #991b1b; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+    .msg { background: #f0fdf4; color: #166534; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+    .split { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
+    @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<header>
+  <div><h1>Quản lý Biên bản bàn giao xe DMS40 <span class="badge">port 1:1 Upgrade2019\FrmDMS40_2019_MngTransportMinutes.cs — Car_TransportMinutes</span></h1></div>
+  <div style="display:flex;gap:16px">
+    <a href="/sales_dms40_new_transport_minutes.html" style="color:#fff;font-size:13px;text-decoration:none">+ Lập BB mới</a>
+    <a href="/sales.html" style="color:#fff;font-size:13px;text-decoration:none">← Sales Hub</a>
+  </div>
+</header>
+<main>
+  <div id="alertBox"></div>
+
+  <div class="card">
+    <div class="grid">
+      <label>Số biên bản<input id="fNo" placeholder="TM..." /></label>
+      <label>Đại lý<select id="fDealer"><option value="">-- Tất cả --</option></select></label>
+      <label>VIN<input id="fVin" placeholder="Số khung..." /></label>
+      <label>Trạng thái Tổng
+        <select id="fSt"><option value="">Tất cả</option><option value="P">P - Chờ</option><option value="A">A - Duyệt</option><option value="C">C - Hủy</option></select>
+      </label>
+      <label>Trục Đại lý (DL)
+        <select id="fDlSt"><option value="">Tất cả</option><option value="P">P - Chờ ĐL</option><option value="A">A - ĐL đã duyệt</option></select>
+      </label>
+      <label>Trục HTC
+        <select id="fHtcSt"><option value="">Tất cả</option><option value="P">P</option><option value="A1">A1</option><option value="A2">A2</option><option value="C">C</option></select>
+      </label>
+      <label>Từ ngày<input id="fFrom" type="date" /></label>
+      <label>Đến ngày<input id="fTo" type="date" /></label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnSearch">Tìm kiếm</button>
+      <button class="sec" id="btnExport">Xuất CSV</button>
+      <span id="lblCount" style="margin-left:auto;font-size:13px;color:#475569">0 biên bản</span>
+    </div>
+  </div>
+
+  <div class="split">
+    <div class="card">
+      <h3 style="margin:0 0 10px;font-size:15px">Danh sách Biên bản (3 trục trạng thái)</h3>
+      <div style="overflow:auto;max-height:560px">
+        <table>
+          <thead>
+            <tr>
+              <th>Số BB</th><th>ĐL</th><th>Ngày BB</th><th>Tổng</th><th>ĐL</th><th>HTC</th><th>Số xe</th><th>Tạo bởi</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="tbList"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 10px;font-size:15px" id="dtlTitle">Chi tiết & Luồng duyệt 3 trục</h3>
+      <div id="dtlMeta" style="font-size:12.5px;color:#475569;margin-bottom:10px">Chọn biên bản bên trái để xem xe và duyệt.</div>
+      <div class="row" style="margin-bottom:12px">
+        <button class="sm ok" id="btnDlAppr">1. Đại lý duyệt (DL)</button>
+        <button class="sm ok" id="btnHtc1">2. HTC duyệt C1</button>
+        <button class="sm ok" id="btnHtc2">3. HTC duyệt C2</button>
+        <button class="sm warn" id="btnHtcSpec">HTC Duyệt đặc biệt</button>
+        <button class="sm danger" id="btnHtcCancel">HTC Hủy</button>
+        <button class="sm danger" id="btnDelete">Xóa BB (P)</button>
+      </div>
+      <div style="overflow:auto;max-height:420px">
+        <table>
+          <thead><tr><th>VIN</th><th>CarId</th><th>DO No</th><th>Màu</th><th>Số máy</th><th>TT Dòng</th></tr></thead>
+          <tbody id="tbCars"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+let TOKEN = '';
+let CUR = null;
+
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const fmtDt = v => v ? String(v).slice(0, 10) : '';
+
+async function getToken() {
+  const qs = new URLSearchParams(location.search);
+  const t = qs.get('token') || localStorage.getItem('minihtc_token') || '';
+  if (t) { TOKEN = t; return TOKEN; }
+  try {
+    const r = await fetch('http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin');
+    if (r.ok) { const j = await r.json(); TOKEN = j.access_token || j.token || ''; }
+  } catch {}
+  return TOKEN;
+}
+
+async function api(url, opt = {}) {
+  if (!TOKEN) await getToken();
+  const headers = { ...(opt.headers || {}), Authorization: 'Bearer ' + TOKEN };
+  if (opt.body && typeof opt.body !== 'string') {
+    headers['Content-Type'] = 'application/json';
+    opt.body = JSON.stringify(opt.body);
+  }
+  const r = await fetch(url, { ...opt, headers });
+  const text = await r.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!r.ok) {
+    const msg = (data && (data.error || data.title)) || ('HTTP ' + r.status);
+    const code = data && data.code ? ' [' + data.code + ']' : '';
+    throw new Error(msg + code);
+  }
+  return data;
+}
+
+function showMsg(txt, isErr = false) {
+  document.getElementById('alertBox').innerHTML = txt ? `<div class="${isErr ? 'err' : 'msg'}">${esc(txt)}</div>` : '';
+}
+
+function queryParams() {
+  const p = new URLSearchParams();
+  const map = {
+    transportMinutesNo: 'fNo', dealerCode: 'fDealer', vin: 'fVin',
+    status: 'fSt', dlStatus: 'fDlSt', htcStatus: 'fHtcSt', fromDate: 'fFrom', toDate: 'fTo'
+  };
+  for (const [k, id] of Object.entries(map)) {
+    const v = document.getElementById(id).value.trim();
+    if (v) p.set(k, v);
+  }
+  return p.toString();
+}
+
+async function searchTm() {
+  showMsg('');
+  try {
+    const r = await api('/api/sales/dms40-transport-minutes/search?' + queryParams());
+    const items = r.items || [];
+    document.getElementById('lblCount').textContent = items.length + ' biên bản';
+    const tb = document.getElementById('tbList');
+    if (!items.length) {
+      tb.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#64748b">Không có biên bản nào.</td></tr>';
+      return;
+    }
+    tb.innerHTML = items.map(x => `
+      <tr>
+        <td><b>${esc(x.transportMinutesNo)}</b></td>
+        <td>${esc(x.dealerCode)}</td>
+        <td>${esc(fmtDt(x.transportMinutesDate))}</td>
+        <td><span class="st st-${esc(x.status)}">${esc(x.status)}</span></td>
+        <td><span class="st st-${esc(x.dlTransportMinutesStatus)}">${esc(x.dlTransportMinutesStatus)}</span></td>
+        <td><span class="st st-${esc(x.htcTransportMinutesStatus)}">${esc(x.htcTransportMinutesStatus)}</span></td>
+        <td>${x.carCount}</td>
+        <td>${esc(x.createdBy)}</td>
+        <td><button class="sm sec btn-open" data-no="${esc(x.transportMinutesNo)}">Chi tiết</button></td>
+      </tr>
+    `).join('');
+    tb.querySelectorAll('.btn-open').forEach(b => b.addEventListener('click', () => loadTm(b.dataset.no)));
+  } catch (e) {
+    showMsg(e.message, true);
+  }
+}
+
+async function loadTm(no) {
+  showMsg('');
+  try {
+    const r = await api('/api/sales/dms40-transport-minutes/' + encodeURIComponent(no));
+    CUR = r.header;
+    document.getElementById('dtlTitle').textContent = 'BB: ' + CUR.transportMinutesNo;
+    document.getElementById('dtlMeta').innerHTML = `ĐL: <b>${esc(CUR.dealerCode)}</b> | Tổng: <b>${esc(CUR.status)}</b> | ĐL: <b>${esc(CUR.dlTransportMinutesStatus)}</b> (${esc(CUR.dlApprBy || '-')}) | HTC: <b>${esc(CUR.htcTransportMinutesStatus)}</b> (C1: ${esc(CUR.htcAppr1By || '-')}, C2: ${esc(CUR.htcAppr2By || '-')})`;
+    document.getElementById('tbCars').innerHTML = (r.cars || []).map(c => `
+      <tr><td><b>${esc(c.vin)}</b></td><td>${esc(c.carId)}</td><td>${esc(c.doNo)}</td><td>${esc(c.colorCode)}</td><td>${esc(c.engineNo)}</td><td><span class="st st-${esc(c.dtlStatus)}">${esc(c.dtlStatus)}</span></td></tr>
+    `).join('') || '<tr><td colspan="6" style="color:#64748b">Không có xe</td></tr>';
+  } catch (e) {
+    showMsg(e.message, true);
+  }
+}
+
+async function doAction(endpoint, method = 'POST', label = '') {
+  if (!CUR) { showMsg('Chưa chọn biên bản.', true); return; }
+  showMsg('');
+  try {
+    await api('/api/sales/dms40-transport-minutes/' + encodeURIComponent(CUR.transportMinutesNo) + endpoint, {
+      method, body: method === 'POST' ? {} : undefined
+    });
+    showMsg((label || endpoint) + ' thành công cho BB ' + CUR.transportMinutesNo);
+    if (method === 'DELETE') {
+      CUR = null;
+      document.getElementById('tbCars').innerHTML = '';
+    }
+    await searchTm();
+    if (CUR) await loadTm(CUR.transportMinutesNo);
+  } catch (e) {
+    showMsg(e.message, true);
+  }
+}
+
+async function exportCsv() {
+  if (!TOKEN) await getToken();
+  const r = await fetch('/api/sales/dms40-transport-minutes/export?' + queryParams(), { headers: { Authorization: 'Bearer ' + TOKEN } });
+  if (!r.ok) { showMsg('Xuất CSV lỗi HTTP ' + r.status, true); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = 'FrmDMS40_2019_MngTransportMinutes.csv';
+  a.click();
+}
+
+(async () => {
+  await getToken();
+  try {
+    const lk = await api('/api/sales/wave7/lookups');
+    document.getElementById('fDealer').innerHTML += (lk.dealers || []).map(d => `<option value="${esc(d.dealerCode)}">${esc(d.dealerCode)}</option>`).join('');
+  } catch {}
+  document.getElementById('btnSearch').addEventListener('click', searchTm);
+  document.getElementById('btnExport').addEventListener('click', exportCsv);
+  document.getElementById('btnDlAppr').addEventListener('click', () => doAction('/dl-approve', 'POST', 'Đại lý duyệt'));
+  document.getElementById('btnHtc1').addEventListener('click', () => doAction('/htc-approve1', 'POST', 'HTC duyệt cấp 1'));
+  document.getElementById('btnHtc2').addEventListener('click', () => doAction('/htc-approve2', 'POST', 'HTC duyệt cấp 2'));
+  document.getElementById('btnHtcSpec').addEventListener('click', () => doAction('/htc-approve-special', 'POST', 'HTC duyệt đặc biệt'));
+  document.getElementById('btnHtcCancel').addEventListener('click', () => doAction('/htc-cancel', 'POST', 'HTC hủy'));
+  document.getElementById('btnDelete').addEventListener('click', () => doAction('', 'DELETE', 'Xóa biên bản'));
+  await searchTm();
+})();
+</script>
+</body>
+</html>

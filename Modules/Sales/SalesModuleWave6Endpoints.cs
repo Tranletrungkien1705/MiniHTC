@@ -342,6 +342,31 @@ public static class SalesModuleWave6Endpoints
                 });
             }
 
+            var myWos = built.Where(x => !string.IsNullOrWhiteSpace(x.WorkOrderNo))
+                .Select(x => x.WorkOrderNo!.ToUpperInvariant()).Distinct().ToList();
+            if (myWos.Count > 0)
+            {
+                var dupWo = await db.OrdPerformanceInvoiceDetails.AsNoTracking()
+                    .Where(d => d.OrgId == t.OrgId && d.RefNo != refNo && d.WorkOrderNo != null && myWos.Contains(d.WorkOrderNo.ToUpper()))
+                    .Select(d => new { d.RefNo, d.WorkOrderNo })
+                    .FirstOrDefaultAsync();
+                if (dupWo != null)
+                    return Err("ErrHTC.OrderPICheck_OtherPIButSameWorkOrderNo", $"WorkOrderNo '{dupWo.WorkOrderNo}' đã thuộc PI '{dupWo.RefNo}'.");
+            }
+
+            var myLcs = built.Where(x => !string.IsNullOrWhiteSpace(x.LCTemp))
+                .Select(x => x.LCTemp!.ToUpperInvariant()).Distinct().ToList();
+            if (myLcs.Count > 0)
+            {
+                var dupLc = await (from d in db.OrdPerformanceInvoiceDetails.AsNoTracking().Where(x => x.OrgId == t.OrgId && x.RefNo != refNo && x.LCTemp != null)
+                                   join p in db.OrdPerformanceInvoices.AsNoTracking().Where(x => x.OrgId == t.OrgId && x.ProductionMonth == prodMonth)
+                                       on d.RefNo equals p.RefNo
+                                   where myLcs.Contains(d.LCTemp!.ToUpper())
+                                   select new { d.RefNo, d.LCTemp }).FirstOrDefaultAsync();
+                if (dupLc != null)
+                    return Err("ErrHTC.OrderPICheck_OtherPIButSameSetPMAndLC", $"LCTemp '{dupLc.LCTemp}' cùng tháng SX đã thuộc PI '{dupLc.RefNo}'.");
+            }
+
             var headerModel = built.Select(b => b.ModelCode).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m));
             var pi = new OrdPerformanceInvoice
             {
@@ -351,7 +376,7 @@ public static class SalesModuleWave6Endpoints
                 OrderMonth = ordMonth,
                 ProductionMonth = prodMonth,
                 ExpectedMonth = expMonth,
-                FlagAutoPL = dto.FlagAutoPL == "1" ? "1" : "0",
+                FlagAutoPL = dto.FlagAutoPL == "0" ? "0" : "1",
                 CreatedDate = now,
                 CreatedBy = who,
                 LogLUDateTime = now,
@@ -575,19 +600,76 @@ public static class SalesModuleWave6Endpoints
             {
                 if (so.Status != "P")
                     return Err("ErrHTC.OrderSO_Upd_02", $"Đơn hàng '{key}' đang ở '{so.Status}', chỉ duyệt cấp 1 khi 'P'.");
+
+                if (!string.IsNullOrWhiteSpace(dto?.SPCode))
+                {
+                    var spCode = dto.SPCode.Trim().ToUpperInvariant();
+                    var anyPolicy = await db.Masters.AnyAsync(m => m.OrgId == t.OrgId && m.Category == "SalesPolicy");
+                    if (anyPolicy)
+                    {
+                        var pol = await db.Masters.FirstOrDefaultAsync(m => m.OrgId == t.OrgId && m.Category == "SalesPolicy" && m.Code.ToUpper() == spCode);
+                        if (pol == null)
+                            return Err("ErrHTC.Mst_SalesPolicy_CheckDB_SPCodeNotFound", $"Chính sách bán hàng '{spCode}' không tồn tại.");
+                        if (pol.Status != "1")
+                            return Err("ErrHTC.Mst_SalesPolicy_CheckDB_FlagActiveNotMatched", $"Chính sách bán hàng '{spCode}' đã ngưng sử dụng.");
+                    }
+                    so.SPCode = spCode;
+                    so.SalesPolicy = spCode;
+                }
+
+                if (dto?.ProductionMonth.HasValue == true)
+                {
+                    var pm = new DateTime(dto.ProductionMonth.Value.Year, dto.ProductionMonth.Value.Month, 1);
+                    if (so.OrderMonth.HasValue && pm < new DateTime(so.OrderMonth.Value.Year, so.OrderMonth.Value.Month, 1))
+                        return Err("ErrHTC.OrderSOApprove1_InvalidProductionMonth", "Tháng sản xuất phải >= Tháng đặt hàng.");
+                    so.ProductionMonth = pm;
+                }
+                if (dto?.ExpectedMonth.HasValue == true)
+                {
+                    var em = new DateTime(dto.ExpectedMonth.Value.Year, dto.ExpectedMonth.Value.Month, 1);
+                    if (so.OrderMonth.HasValue && em < new DateTime(so.OrderMonth.Value.Year, so.OrderMonth.Value.Month, 1))
+                        return Err("ErrHTC.OrderSOApprove1_InvalidExpectedMonth", "Tháng dự kiến giao phải >= Tháng đặt hàng.");
+                    so.ExpectedMonth = em;
+                }
+
+                if (dto?.Lines != null && dto.Lines.Count > 0)
+                {
+                    foreach (var inLine in dto.Lines)
+                    {
+                        var match = lines.FirstOrDefault(l =>
+                            (inLine.Id.HasValue && l.Id == inLine.Id.Value) ||
+                            (string.Equals(l.ModelCode, inLine.ModelCode, StringComparison.OrdinalIgnoreCase) &&
+                             string.Equals(l.SpecCode ?? "", inLine.SpecCode ?? "", StringComparison.OrdinalIgnoreCase) &&
+                             string.Equals(l.ColorCode ?? "", inLine.ColorCode ?? "", StringComparison.OrdinalIgnoreCase)));
+                        if (match == null)
+                            return Err("ErrHTC.OrderSOApprove1_InputDetailNotCorrespondingWithDB", "Chi tiết duyệt đơn không khớp DB.");
+                        if (inLine.ApprovedQuantity.HasValue)
+                        {
+                            if (inLine.ApprovedQuantity.Value < 0)
+                                return Err("ErrHTC.OrderSOApprove1_InvalidDetailApprovedQuantity", "Số lượng duyệt phải >= 0.");
+                            match.ApprovedQuantity = inLine.ApprovedQuantity.Value;
+                        }
+                        if (inLine.ApprovedDate.HasValue) match.ApprovedDate = inLine.ApprovedDate.Value;
+                        if (inLine.UnitPriceInit.HasValue)
+                        {
+                            if (inLine.UnitPriceInit.Value < 1m)
+                                return Err("ErrHTC.OrderSOApprove1_InvalidDetailUnitPriceInit", "Đơn giá duyệt phải >= 1.");
+                            match.UnitPriceInit = inLine.UnitPriceInit.Value;
+                        }
+                        if (inLine.Remark != null) match.Remark = inLine.Remark.Trim();
+                    }
+                }
+
                 so.Status = "A1";
                 so.Approved1At = now;
                 so.ApprovedDate1 = now;
+                so.ApprovedDate ??= now;
                 so.ApprovedBy1 = who;
-                if (!string.IsNullOrWhiteSpace(dto?.SPCode))
-                {
-                    so.SPCode = dto.SPCode.Trim().ToUpperInvariant();
-                    so.SalesPolicy = so.SPCode;
-                }
                 foreach (var l in lines)
                 {
                     l.ApprovedQuantity ??= l.RequestedQuantity;
                     l.ApprovedDate ??= l.RequestedDate ?? now;
+                    l.UnitPriceInit ??= l.UnitPrice > 0 ? l.UnitPrice : 1m;
                     l.LogLUDateTime = now;
                     l.LogLUBy = who;
                 }
@@ -596,10 +678,69 @@ public static class SalesModuleWave6Endpoints
             {
                 if (so.Status != "A1")
                     return Err("ErrHTC.OrderSO_Upd_02", $"Đơn hàng '{key}' đang ở '{so.Status}', chỉ duyệt cấp 2 khi 'A1'.");
-                so.Status = "A2";
-                so.Approved2At = now;
-                so.ApprovedDate2 = now;
-                so.ApprovedBy2 = who;
+
+                if (dto?.FlagUnapprove == "1")
+                {
+                    so.Status = "P";
+                    so.ApprovedDate2 = now;
+                    so.ApprovedBy2 = who;
+                }
+                else
+                {
+                    so.Status = "A2";
+                    so.Approved2At = now;
+                    so.ApprovedDate2 = now;
+                    so.ApprovedBy2 = who;
+
+                    var existingCars = await db.CarVinMasters.CountAsync(c => c.OrgId == t.OrgId && c.SOCode == so.SoCode);
+                    if (existingCars == 0)
+                    {
+                        var counter = await db.SeqCounters.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.SeqTableName == "Seq_Car");
+                        if (counter == null)
+                        {
+                            counter = new SeqCounter { OrgId = t.OrgId, SeqTableName = "Seq_Car", LastValue = 0 };
+                            db.SeqCounters.Add(counter);
+                        }
+                        var ordM = so.OrderMonth ?? so.CreatedAt;
+                        foreach (var l in lines)
+                        {
+                            var qty = l.ApprovedQuantity ?? l.RequestedQuantity;
+                            for (int qIdx = 0; qIdx < qty; qIdx++)
+                            {
+                                counter.LastValue += 1;
+                                var seq = counter.LastValue % 100000L;
+                                var carId = $"{ordM:yyMM}C{seq:00000}{l.ModelCode}";
+                                var priceInit = l.UnitPriceInit ?? (l.UnitPrice > 0 ? l.UnitPrice : 0m);
+                                db.CarVinMasters.Add(new CarVinMaster
+                                {
+                                    OrgId = t.OrgId,
+                                    CarId = carId,
+                                    VIN = "",
+                                    SOCode = so.SoCode,
+                                    ModelCode = l.ModelCode,
+                                    SpecCode = l.SpecCode,
+                                    ColorCode = l.ColorCode,
+                                    DealerCode = so.DealerCode,
+                                    UnitPriceInit = priceInit,
+                                    UnitPriceActual = priceInit,
+                                    PaymentStatus = "P",
+                                    DeliveryStatus = "P",
+                                    SellStatus = "P",
+                                    MapVINRanking = "5.0",
+                                    FlagAllowChangeVIN = "1",
+                                    FlagActive = "1",
+                                    CarCancelType = "NONE",
+                                    TTCStatus = "0",
+                                    CPTCStatus = "0",
+                                    CreatedDate = now,
+                                    CreatedBy = who,
+                                    LogLUDateTime = now,
+                                    LogLUBy = who
+                                });
+                            }
+                        }
+                    }
+                }
             }
             else if (act == "reject")
             {
@@ -733,7 +874,8 @@ public static class SalesModuleWave6Endpoints
         app.MapGet("/api/sales/pl-manage", async (
             AppDbContext db, ITenantContext t, ClaimsPrincipal user,
             string? plNo, string? lcNo, string? contractNo, string? vin,
-            string? plStatus, DateTime? createdDateFrom, DateTime? createdDateTo, bool? checkWH) =>
+            string? plStatus, string? portCode, string? plType,
+            DateTime? createdDateFrom, DateTime? createdDateTo, bool? checkWH) =>
         {
             if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
 
@@ -752,6 +894,16 @@ public static class SalesModuleWave6Endpoints
             {
                 var st = plStatus.Trim().ToUpperInvariant();
                 q = q.Where(p => p.PLStatus.ToUpper() == st);
+            }
+            if (!string.IsNullOrWhiteSpace(portCode))
+            {
+                var pc = portCode.Trim().ToUpperInvariant();
+                q = q.Where(p => p.PortCode != null && p.PortCode.ToUpper() == pc);
+            }
+            if (!string.IsNullOrWhiteSpace(plType))
+            {
+                var pt = plType.Trim().ToUpperInvariant();
+                q = q.Where(p => p.PLType != null && p.PLType.ToUpper() == pt);
             }
             if (createdDateFrom.HasValue) q = q.Where(p => p.CreatedAt >= createdDateFrom.Value.Date);
             if (createdDateTo.HasValue) q = q.Where(p => p.CreatedAt <= createdDateTo.Value.Date.AddDays(1).AddTicks(-1));
@@ -890,6 +1042,8 @@ public static class SalesModuleWave6Endpoints
             var pl = await db.PackingLists.FirstOrDefaultAsync(p => p.OrgId == t.OrgId && p.PLNo.ToUpper() == key);
             if (pl == null)
                 return Err("ErrHTC.CommonAppData_ContractPackingListNotFound", $"Không tìm thấy Packing List '{key}'.", 404);
+            if (!string.Equals(pl.PLType, "HTMV", StringComparison.OrdinalIgnoreCase))
+                return Err("ErrHTC.ContractPackingListApproved", $"Packing List '{key}' thuộc loại '{pl.PLType}', chỉ duyệt PL HTMV.");
             if (!string.Equals(pl.PLStatus, "P", StringComparison.OrdinalIgnoreCase))
                 return Err("ErrHTC.ContractPackingListApproved", $"Packing List '{key}' đang ở '{pl.PLStatus}', chỉ duyệt khi 'P'.");
 
@@ -939,6 +1093,8 @@ public static class SalesModuleWave6Endpoints
 
                     if (dto.UpdateExpectedOnly)
                     {
+                        if (pl.ShippingDateEnd.HasValue)
+                            return Err("ErrHTC.ContractPackingListUpdate", $"PL '{key}' đã có ngày đến cảng thực tế, không thể sửa ngày dự kiến.");
                         if (!r.ShippingDateEndExpected.HasValue)
                             return Err("ErrHTC.ContractPackingListUpdate_ShippingDateExpectedISNull", $"PL '{key}' thiếu ngày DK đến cảng.");
                         if (r.ShippingDateEndExpected.Value.Date < pl.ShippingDateStart.Date)
@@ -947,12 +1103,12 @@ public static class SalesModuleWave6Endpoints
                     }
                     else
                     {
-                        var start = r.ShippingDateStart ?? pl.ShippingDateStart;
-                        var end = r.ShippingDateEnd ?? pl.ShippingDateEnd;
-                        if (end.HasValue && end.Value.Date < start.Date)
+                        if (!r.ShippingDateStart.HasValue || !r.ShippingDateEnd.HasValue)
+                            return Err("ErrHTC.ContractPackingListUpdate_InvalidShippingDate", $"PL '{key}' phải nhập đủ cả ngày lên tàu và ngày đến cảng thực tế.");
+                        if (r.ShippingDateEnd.Value.Date < r.ShippingDateStart.Value.Date)
                             return Err("ErrHTC.ContractPackingListUpdate_InvalidShippingDate", $"PL '{key}' ngày đến cảng phải >= ngày lên tàu.");
-                        pl.ShippingDateStart = start;
-                        if (r.ShippingDateEnd.HasValue) pl.ShippingDateEnd = r.ShippingDateEnd.Value;
+                        pl.ShippingDateStart = r.ShippingDateStart.Value;
+                        pl.ShippingDateEnd = r.ShippingDateEnd.Value;
                     }
                     pl.LogLUDateTime = now;
                     pl.LogLUBy = who;
@@ -1161,26 +1317,66 @@ public static class SalesModuleWave6Endpoints
             var who = CurrentUser(user);
             var now = DateTime.Now;
             var dtls = await db.DealerContractDetails.Where(d => d.OrgId == t.OrgId && d.DealerContractId == dc.Id).ToListAsync();
+            var dtlCarIds = dtls.Select(d => d.CarId).Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+            var cars = dtlCarIds.Count == 0
+                ? new List<CarVinMaster>()
+                : await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && ((c.CarId != null && dtlCarIds.Contains(c.CarId)) || dtlCarIds.Contains(c.VIN))).ToListAsync();
 
             if (act == "approve")
             {
                 if (dc.Status != "P")
                     return Err("ErrHTC.CommonAppData_ContractDealerContractStatusNotMatched", $"Hợp đồng '{key}' đang ở '{dc.Status}', chỉ duyệt khi 'P'.");
+                var noUser = !string.IsNullOrWhiteSpace(dto?.DealerContractNoUser)
+                    ? dto!.DealerContractNoUser!.Trim()
+                    : (dc.DealerContractNoUser ?? "");
+                if (!string.IsNullOrWhiteSpace(dto?.DealerContractNoUser) && noUser.Length < 5)
+                    return Err("ErrHTC.ContractDealerContractCreate_InvalidDealerContractNoUser", "Số hợp đồng người dùng phải từ 5 ký tự trở lên.");
+                if (!string.IsNullOrWhiteSpace(noUser)) dc.DealerContractNoUser = noUser;
+                if (dto?.ContractDate.HasValue == true) dc.ContractDate = dto.ContractDate.Value;
                 dc.Status = "A";
                 dc.ApprovedAt = now;
                 dc.ApprovedBy = who;
                 if (!string.IsNullOrWhiteSpace(dto?.Remark)) dc.Remark = dto.Remark.Trim();
                 foreach (var d in dtls) d.ContractDetailStatus = "A";
+                foreach (var cv in cars)
+                {
+                    cv.DlrCtrNo = dc.DealerContractNo;
+                    cv.FlagDealerContractDMS40 = "0";
+                    cv.LogLUDateTime = now;
+                    cv.LogLUBy = who;
+                }
+            }
+            else if (act == "reject")
+            {
+                if (dc.Status != "P")
+                    return Err("ErrHTC.CommonAppData_ContractDealerContractStatusNotMatched", $"Hợp đồng '{key}' đang ở '{dc.Status}', chỉ từ chối khi 'P'.");
+                dc.Status = "R";
+                dc.ApprovedAt = now;
+                dc.ApprovedBy = who;
+                if (!string.IsNullOrWhiteSpace(dto?.Remark)) dc.Remark = dto.Remark.Trim();
+                foreach (var d in dtls) d.ContractDetailStatus = "R";
+                foreach (var cv in cars)
+                {
+                    cv.DlrCtrNo = null;
+                    cv.LogLUDateTime = now;
+                    cv.LogLUBy = who;
+                }
             }
             else if (act == "cancel")
             {
-                if (dc.Status != "A" && dc.Status != "P")
-                    return Err("ErrHTC.CommonAppData_ContractDealerContractStatusNotMatched", $"Hợp đồng '{key}' đang ở '{dc.Status}', không thể hủy.");
+                if (dc.Status != "A")
+                    return Err("ErrHTC.CommonAppData_ContractDealerContractStatusNotMatched", $"Hợp đồng '{key}' đang ở '{dc.Status}', chỉ hủy khi đã duyệt ('A').");
                 dc.Status = "C";
                 dc.ApprovedAt = now;
                 dc.ApprovedBy = who;
                 if (!string.IsNullOrWhiteSpace(dto?.Remark)) dc.Remark = dto.Remark.Trim();
                 foreach (var d in dtls) d.ContractDetailStatus = "C";
+                foreach (var cv in cars)
+                {
+                    cv.DlrCtrNo = null;
+                    cv.LogLUDateTime = now;
+                    cv.LogLUBy = who;
+                }
             }
             else
                 return Err("ErrHTC.ContractDealerContractApprove_InvalidFlagUnapprove", $"Hành động '{action}' không hợp lệ.");
@@ -1486,6 +1682,55 @@ public static class SalesModuleWave6Endpoints
             return Results.Ok(new { d.DoNo, deliveryOrderStatus = d.Status, d.DealerCode, count = items.Count, items });
         }).RequireAuthorization();
 
+        app.MapPost("/api/sales/do-manage/{doNo}/{action}", async (
+            string doNo, string action, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
+            var key = doNo.Trim().ToUpperInvariant();
+            var act = action.Trim().ToLowerInvariant();
+            var d = await db.DeliveryOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DoNo.ToUpper() == key);
+            if (d == null)
+                return Err("ErrHTC.CommonAppData_CarDeliveryOrderNotFound", $"Không tìm thấy LXX '{key}'.", 404);
+
+            var who = CurrentUser(user);
+            var now = DateTime.Now;
+            var lines = await db.DeliveryOrderCars.Where(c => c.OrgId == t.OrgId && c.DoId == d.Id).ToListAsync();
+
+            if (act == "approve1")
+            {
+                if (d.Status != "P")
+                    return Err("ErrHTC.CarDeliveryOrderApprove1_InvalidFlagUnapprove", $"LXX '{key}' đang ở '{d.Status}', chỉ duyệt cấp 1 khi 'P'.");
+                d.Status = "A1";
+                d.Approved1At = now;
+                d.ApprovedBy1 = who;
+            }
+            else if (act == "approve2")
+            {
+                if (d.Status != "A1")
+                    return Err("ErrHTC.CarDeliveryOrderApprove2_InvalidFlagUnapprove", $"LXX '{key}' đang ở '{d.Status}', chỉ duyệt cấp 2 khi 'A1'.");
+                d.Status = "A2";
+                d.Approved2At = now;
+                d.ApprovedBy2 = who;
+                foreach (var l in lines.Where(x => x.ConfirmStatus == "P"))
+                {
+                    l.ConfirmStatus = "A";
+                    l.LogLUDateTime = now;
+                    l.LogLUBy = who;
+                }
+            }
+            else if (act == "reject")
+            {
+                if (d.Status != "P" && d.Status != "A1")
+                    return Err("ErrHTC.CarDeliveryOrderApprove1_InvalidFlagUnapprove", $"LXX '{key}' đang ở '{d.Status}', không thể từ chối.");
+                d.Status = "R";
+            }
+            else
+                return Err("ErrHTC.CarDeliveryOrderApprove1", $"Hành động '{action}' không hợp lệ.");
+
+            await db.SaveChangesAsync();
+            return Results.Ok(new { d.DoNo, deliveryOrderStatus = d.Status, d.ApprovedBy1, d.ApprovedBy2 });
+        }).RequireAuthorization();
+
         app.MapPost("/api/sales/do-manage/update-details", async (
             SalesDoUpdateDetailsDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
@@ -1512,6 +1757,8 @@ public static class SalesModuleWave6Endpoints
                         return Err("ErrHTC.CarDeliveryOrderDetailUpdate_DeliveryOrderDetailNotFound", $"Không tìm thấy xe '{cid}' trong LXX '{doKey}'.", 404);
                     if (line.ConfirmStatus != "P" && line.ConfirmStatus != "A")
                         return Err("ErrHTC.CommonAppData_CarDeliveryOrderDetailConfirmStatusNotMatched", $"Xe '{cid}' ở trạng thái '{line.ConfirmStatus}', chỉ sửa khi 'P' hoặc 'A'.");
+                    if (r.DeliveryOutDate.HasValue && r.DeliveryOutDate.Value.Date > DateTime.Today)
+                        return Err("ErrHTC.CarDeliveryOrderDetailUpdate_InvalidDeliveryOutDate", $"Ngày xuất kho của '{cid}' không được lớn hơn ngày hiện tại.");
                     if (r.DeliveryOutDate.HasValue && line.DeliveryEndDate.HasValue && r.DeliveryOutDate.Value.Date > line.DeliveryEndDate.Value.Date)
                         return Err("ErrHTC.CarDeliveryOrderDetailUpdate_InvalidDeliveryOutDate", $"Ngày xuất kho của '{cid}' phải <= ngày nhận xe.");
 
@@ -1552,9 +1799,15 @@ public static class SalesModuleWave6Endpoints
                         && ((c.CarId != null && c.CarId.ToUpper() == cid) || c.Vin.ToUpper() == cid));
                     if (line == null)
                         return Err("ErrHTC.CarDeliveryOrderDetailConfirm_DeliveryOrderDetailNotFound", $"Không tìm thấy xe '{cid}' trong LXX '{doKey}'.", 404);
+                    if (line.ConfirmStatus != "A")
+                        return Err("ErrHTC.CommonAppData_CarDeliveryOrderDetailConfirmStatusNotMatched", $"Xe '{cid}' đang ở '{line.ConfirmStatus}', chỉ xác nhận giao khi 'A'.");
+                    if (!line.DeliveryOutDate.HasValue)
+                        return Err("ErrHTC.Sto_DlvMinutes_Confirm_InvalidDeliveryOutDate", $"Xe '{cid}' chưa có ngày xuất kho.");
                     if (!r.DeliveryEndDate.HasValue)
                         return Err("ErrHTC.CarDeliveryOrderDetailConfirm_InvalidDeliveryEndDate", $"Xe '{cid}' chưa chọn ngày nhận xe.");
-                    if (line.DeliveryOutDate.HasValue && r.DeliveryEndDate.Value.Date < line.DeliveryOutDate.Value.Date)
+                    if (r.DeliveryEndDate.Value.Date > DateTime.Today)
+                        return Err("ErrHTC.CarDeliveryOrderDetailConfirm_InvalidDeliveryEndDate", $"Ngày nhận xe của '{cid}' không được lớn hơn ngày hiện tại.");
+                    if (r.DeliveryEndDate.Value.Date < line.DeliveryOutDate.Value.Date)
                         return Err("ErrHTC.CarDeliveryOrderDetailConfirm_InvalidDeliveryEndDate", $"Ngày nhận xe của '{cid}' phải >= ngày xuất kho.");
 
                     line.DeliveryEndDate = r.DeliveryEndDate.Value;
@@ -1613,7 +1866,7 @@ public static class SalesModuleWave6Endpoints
                     return Err("ErrHTC.CarDeliveryOrderDetailDelete_ExistInvoiceListCode", $"Xe '{l.Vin}' đã xuất hóa đơn HTC.");
 
                 if ((l.ConfirmStatus == "A" || l.ConfirmStatus == "F")
-                    && await db.CarDocRequestCars.AnyAsync(d => d.OrgId == t.OrgId && (d.CarId == cid || d.CarId == l.Vin) && d.DRDtlStatus != "R" && d.DRDtlStatus != "C"))
+                    && await db.DocReqCars.AnyAsync(d => d.OrgId == t.OrgId && (d.CarId == cid || d.Vin == l.Vin) && d.DRDtlStatus != "R" && d.DRDtlStatus != "C"))
                     return Err("ErrHTC.CarDeliveryOrderDetailDelete_ExistCar_DocReqDtl", $"Xe '{cid}' đã có đề nghị giao hồ sơ.");
 
                 if (await db.InsuranceReqDtls.AnyAsync(i => i.OrgId == t.OrgId && i.VIN == l.Vin && i.InsReqDtlStatus != "R" && i.InsReqDtlStatus != "C"))
@@ -1629,6 +1882,7 @@ public static class SalesModuleWave6Endpoints
                 var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (vins.Contains(c.VIN) || (c.CarId != null && cids.Contains(c.CarId)))).ToListAsync();
                 foreach (var cv in cars)
                 {
+                    cv.DeliveryStatus = "P";
                     cv.FlagAllowChangeVIN = "1";
                     cv.LogLUDateTime = now;
                     cv.LogLUBy = who;
@@ -1741,8 +1995,16 @@ public static class SalesModuleWave6Endpoints
                 return Err("ErrHTC.Mst_DOATCondition_CheckDB_MstDOATConditionExist", $"Mã điều kiện '{code}' đã tồn tại.");
 
             var flagActive = dto.FlagActive == "0" ? "0" : "1";
-            if (flagActive == "1" && await db.DOATConditions.AnyAsync(x => x.OrgId == t.OrgId && x.FlagActive == "1"))
-                return Err("ErrHTC.Mst_DOATCondition_Add_MoreThanOneDOATConditionCodeActive", "Chỉ được phép có tối đa 1 bộ điều kiện DO tự động đang hiệu lực (FlagActive='1').");
+            if (flagActive == "1")
+            {
+                var prevActive = await db.DOATConditions.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1").ToListAsync();
+                foreach (var old in prevActive)
+                {
+                    old.FlagActive = "0";
+                    old.LogLUDateTime = now;
+                    old.LogLUBy = who;
+                }
+            }
 
             var entity = new DOATCondition
             {
@@ -1834,8 +2096,16 @@ public static class SalesModuleWave6Endpoints
                 return Err("ErrHTC.Mst_DOATCondition_CheckDB_MstDOATConditionNotFound", $"Không tìm thấy điều kiện '{key}'.", 404);
 
             var next = entity.FlagActive == "1" ? "0" : "1";
-            if (next == "1" && await db.DOATConditions.AnyAsync(x => x.OrgId == t.OrgId && x.FlagActive == "1" && x.Id != entity.Id))
-                return Err("ErrHTC.Mst_DOATCondition_Add_MoreThanOneDOATConditionCodeActive", "Đã có bộ điều kiện khác đang hiệu lực ('1').");
+            if (next == "1")
+            {
+                var others = await db.DOATConditions.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1" && x.Id != entity.Id).ToListAsync();
+                foreach (var o in others)
+                {
+                    o.FlagActive = "0";
+                    o.LogLUDateTime = DateTime.Now;
+                    o.LogLUBy = CurrentUser(user);
+                }
+            }
 
             var who = CurrentUser(user);
             var now = DateTime.Now;
@@ -1875,9 +2145,9 @@ public static class SalesModuleWave6Endpoints
             AppDbContext db, ITenantContext t) =>
         {
             var prefix = "DR" + DateTime.Now.ToString("yyyyMMdd");
-            var existing = await db.CarDocRequests
-                .Where(x => x.OrgId == t.OrgId && x.RequestNo.StartsWith(prefix))
-                .Select(x => x.RequestNo).ToListAsync();
+            var existing = await db.DocReqs
+                .Where(x => x.OrgId == t.OrgId && x.DocReqNo.StartsWith(prefix))
+                .Select(x => x.DocReqNo).ToListAsync();
             return Results.Ok(new { drListCode = $"{prefix}{existing.Count + 1:000}" });
         }).RequireAuthorization();
 
@@ -1888,7 +2158,7 @@ public static class SalesModuleWave6Endpoints
             var (scopeDenied, dcFilter) = await ScopeDealerFilterAsync(user, db, t.OrgId, dealerCode);
             if (scopeDenied != null) return scopeDenied;
 
-            var q = db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (c.FlagActive == null || c.FlagActive == "1"));
+            var q = db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (c.FlagActive == null || c.FlagActive == "1") && c.MortageStartDate != null);
             if (dcFilter != null) q = q.Where(c => c.DealerCode == dcFilter);
             if (!string.IsNullOrWhiteSpace(vin))
             {
@@ -1906,36 +2176,48 @@ public static class SalesModuleWave6Endpoints
                 q = q.Where(c => c.ModelCode != null && c.ModelCode.ToUpper() == mc);
             }
 
-            var activeDocKeys = (await db.CarDocRequestCars
-                .Where(d => d.OrgId == t.OrgId && d.DRDtlStatus != "R" && d.DRDtlStatus != "C")
-                .Select(d => d.CarId).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var nonTcgDealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagTCG != "1")
+                .Select(d => d.DealerCode).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            var doA12Keys = (await (from l in db.DeliveryOrderCars.Where(x => x.OrgId == t.OrgId)
-                                    join h in db.DeliveryOrders.Where(x => x.OrgId == t.OrgId && (x.Status == "A1" || x.Status == "A2"))
+            var activeDocKeys = (await db.DocReqCars
+                .Where(d => d.OrgId == t.OrgId && d.DRDtlStatus != "R" && d.DRDtlStatus != "C")
+                .Select(d => new { d.CarId, d.Vin }).ToListAsync())
+                .SelectMany(d => new[] { d.CarId, d.Vin })
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s!)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var doA2FKeys = (await (from l in db.DeliveryOrderCars.Where(x => x.OrgId == t.OrgId)
+                                    join h in db.DeliveryOrders.Where(x => x.OrgId == t.OrgId && (x.Status == "A2" || x.Status == "F"))
                                         on l.DoId equals h.Id
                                     select l.CarId ?? l.Vin).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var pool = await q.OrderByDescending(c => c.Id).ToListAsync();
             var filtered = pool.Where(c =>
             {
+                if (string.IsNullOrWhiteSpace(c.DealerCode) || !nonTcgDealers.Contains(c.DealerCode)) return false;
                 var k = c.CarId ?? c.VIN;
                 return !activeDocKeys.Contains(k) && !activeDocKeys.Contains(c.VIN)
-                    && (doA12Keys.Count == 0 || doA12Keys.Contains(k) || doA12Keys.Contains(c.VIN));
+                    && (doA2FKeys.Contains(k) || doA2FKeys.Contains(c.VIN));
             }).ToList();
 
             var carKeys = filtered.Select(c => c.CarId ?? c.VIN).Distinct().ToList();
             var pmtMap = await ComputePaymentTotalsWave6Async(db, t.OrgId, carKeys, new[] { "A", "F" }, false);
             var grtMap = await ComputeGrtTotalsWave6Async(db, t.OrgId, carKeys);
 
-            var items = filtered.Select((c, i) =>
+            var items = new List<object>();
+            int idx = 0;
+            foreach (var c in filtered)
             {
                 var k = c.CarId ?? c.VIN;
                 var price = c.UnitPriceActual ?? 0m;
                 var pmt = pmtMap.GetValueOrDefault(k, 0m);
                 var grt = grtMap.GetValueOrDefault(k, grtMap.GetValueOrDefault(c.VIN, 0m));
-                return new
+                if (price > 0 && pmt + grt < price) continue;
+                idx++;
+                items.Add(new
                 {
-                    index = i + 1,
+                    index = idx,
                     carId = k,
                     c.VIN,
                     c.DealerCode,
@@ -1950,8 +2232,8 @@ public static class SalesModuleWave6Endpoints
                     grtPercent = price > 0 ? Math.Round(grt * 100m / price, 2) : 0m,
                     paymentPercent = price > 0 ? Math.Round(pmt * 100m / price, 2) : 0m,
                     amountNeg = pmt - price
-                };
-            }).ToList();
+                });
+            }
 
             return Results.Ok(new { count = items.Count, items });
         }).RequireAuthorization();
@@ -1964,11 +2246,13 @@ public static class SalesModuleWave6Endpoints
             var dealer = await db.Dealers.FirstOrDefaultAsync(d => d.OrgId == t.OrgId && d.DealerCode.ToUpper() == dealerCode);
             if (dealer == null)
                 return Err("ErrHTC.CommonAppData_MstDealerNotFound", $"Không tìm thấy đại lý '{dealerCode}'.");
+            if (dealer.FlagTCG == "1")
+                return Err("ErrHTC.CarDocReqCreateDealer_NotDealerTCG", $"Đại lý '{dealerCode}' là đại lý TCG, dùng luồng đề nghị TCG.");
 
             var code = (dto.DRListCode ?? "").Trim().ToUpperInvariant();
             if (code.Length < 5)
                 return Err("ErrHTC.CarDocReqCreateDealer_InvalidDRListCode", "Số đề nghị giấy tờ xe phải từ 5 ký tự trở lên.");
-            if (await db.CarDocRequests.AnyAsync(r => r.OrgId == t.OrgId && r.RequestNo.ToUpper() == code))
+            if (await db.DocReqs.AnyAsync(r => r.OrgId == t.OrgId && r.DocReqNo.ToUpper() == code))
                 return Err("ErrHTC.CarDocReqCreateDealer_InvalidDocRequestNo", $"Số đề nghị '{code}' đã tồn tại.");
 
             var typeCrr = string.IsNullOrWhiteSpace(dto.TypeCRR) ? "DEALER" : dto.TypeCRR.Trim().ToUpperInvariant();
@@ -1982,10 +2266,16 @@ public static class SalesModuleWave6Endpoints
             if (cars.Count == 0)
                 return Err("ErrHTC.CarDocReqCreateDealer_TableDetailBeBlank", "Chưa chọn chi tiết xe cho đề nghị hồ sơ.");
 
+            var doA2FKeys = (await (from l in db.DeliveryOrderCars.Where(x => x.OrgId == t.OrgId)
+                                    join h in db.DeliveryOrders.Where(x => x.OrgId == t.OrgId && (x.Status == "A2" || x.Status == "F"))
+                                        on l.DoId equals h.Id
+                                    select l.CarId ?? l.Vin).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var who = CurrentUser(user);
             var now = DateTime.Now;
-            var built = new List<CarDocRequestCar>();
+            var built = new List<DocReqCar>();
+            var matchedCars = new List<CarVinMaster>();
 
             foreach (var row in cars)
             {
@@ -1998,20 +2288,43 @@ public static class SalesModuleWave6Endpoints
                 if (cv == null)
                     return Err("ErrHTC.CommonAppData_CarDocReqCreateDealer_CarIdNotFound", $"Không tìm thấy xe '{key}'.");
 
+                // Chặn cross-dealer IDOR: đại lý chỉ được lập ĐNGT cho xe thuộc chính đại lý đó
+                if (!string.Equals(cv.DealerCode ?? "", dealer.DealerCode, StringComparison.OrdinalIgnoreCase))
+                    return Err("ErrHTC.CarDocReqCreateDealer_CarIdCantCreatDocReq", $"Xe '{key}' thuộc đại lý '{cv.DealerCode}', không thuộc '{dealer.DealerCode}'.", 403);
+
+                if (!cv.MortageStartDate.HasValue)
+                    return Err("ErrHTC.CommonAppData_CarDocReqCreateDealer_MortageStartDateNotAllowNull", $"Xe '{key}' chưa có ngày bắt đầu thế chấp.");
+
                 var kCarId = cv.CarId ?? cv.VIN;
-                var inActive = await db.CarDocRequestCars.AnyAsync(d => d.OrgId == t.OrgId
-                    && (d.CarId == kCarId || d.CarId == cv.VIN)
+                if (!doA2FKeys.Contains(kCarId) && !doA2FKeys.Contains(cv.VIN))
+                    return Err("ErrHTC.CarDocReqCreateDealer_NotFoundCDODA2", $"Xe '{kCarId}' chưa có lệnh giao xe đã duyệt ('A2'/'F').");
+
+                var inActive = await db.DocReqCars.AnyAsync(d => d.OrgId == t.OrgId
+                    && (d.CarId == kCarId || d.Vin == cv.VIN)
                     && d.DRDtlStatus != "R" && d.DRDtlStatus != "C");
                 if (inActive && typeCrr != "SPECIAL")
                     return Err("ErrHTC.CarDocReqCreateDealer_CarIdBelongToAnotherDocReq", $"Xe '{kCarId}' đã nằm trong đề nghị giấy tờ khác.");
 
-                built.Add(new CarDocRequestCar
+                matchedCars.Add(cv);
+                built.Add(new DocReqCar
                 {
                     OrgId = t.OrgId,
                     CarId = kCarId,
+                    Vin = cv.VIN,
+                    ModelCode = cv.ModelCode,
+                    ColorCode = cv.ColorCode,
+                    EngineNo = cv.EngineNo,
+                    DealerCode = dealer.DealerCode,
                     DRListCode = code,
-                    CarDocReqTypeCRR = typeCrr,
+                    RequestNo = code,
                     DRDtlStatus = "P",
+                    BankApprStatus = "P",
+                    BankCode = cv.HandOverBankCode ?? cv.MortageBankCode,
+                    AmountTotal = cv.UnitPriceActual ?? 0m,
+                    UnitPriceActual = cv.UnitPriceActual,
+                    LetterRepresentationNo = dto.LetterRepresentationNo?.Trim(),
+                    LetterRepresentationDate = dto.LetterRepresentationDate,
+                    LoanSupportDay = dto.LoanSupportDay,
                     DealerCodeInvoice = string.IsNullOrWhiteSpace(row.DealerCodeInvoice) ? dealerCode : row.DealerCodeInvoice.Trim().ToUpperInvariant(),
                     Remark = row.Remark,
                     LogLUDateTime = now,
@@ -2019,26 +2332,47 @@ public static class SalesModuleWave6Endpoints
                 });
             }
 
-            var req = new CarDocRequest
+            if (typeCrr == "DEALER")
+            {
+                var carKeys = matchedCars.Select(c => c.CarId ?? c.VIN).Distinct().ToList();
+                var pmtMap = await ComputePaymentTotalsWave6Async(db, t.OrgId, carKeys, new[] { "A", "F" }, false);
+                var grtMap = await ComputeGrtTotalsWave6Async(db, t.OrgId, carKeys);
+                foreach (var cv in matchedCars)
+                {
+                    var k = cv.CarId ?? cv.VIN;
+                    var price = cv.UnitPriceActual ?? 0m;
+                    var pmt = pmtMap.GetValueOrDefault(k, 0m);
+                    var grt = grtMap.GetValueOrDefault(k, grtMap.GetValueOrDefault(cv.VIN, 0m));
+                    if (price > 0 && pmt + grt < price)
+                        return Err("ErrHTC.CarDocReqCreateDealer_CarIdNotDutyCompleted", $"Xe '{k}' chưa hoàn thành đủ 100% thanh toán/bảo lãnh.");
+                }
+            }
+
+            var req = new DocReq
             {
                 OrgId = t.OrgId,
-                RequestNo = code,
+                DocReqNo = code,
                 DealerCode = dealer.DealerCode,
                 TypeCRR = typeCrr,
                 Status = "P",
-                ReceivedPerson = dto.ReceivedPerson ?? "",
-                ReceivedAddress = dto.ReceivedAddress ?? dealer.Address ?? "",
-                CreatedAt = now
+                LetterRepresentationNo = dto.LetterRepresentationNo?.Trim(),
+                LetterRepresentationDate = dto.LetterRepresentationDate,
+                LoanSupportDay = dto.LoanSupportDay,
+                Remark = dto.ReceivedPerson,
+                CreatedBy = who,
+                CreatedAt = now,
+                LogLUDateTime = now,
+                LogLUBy = who
             };
 
             return await RunInTxAsync(db, async () =>
             {
-                db.CarDocRequests.Add(req);
+                db.DocReqs.Add(req);
                 await db.SaveChangesAsync();
-                foreach (var line in built) line.RequestId = req.Id;
-                db.CarDocRequestCars.AddRange(built);
+                foreach (var line in built) line.DocReqId = req.Id;
+                db.DocReqCars.AddRange(built);
                 await db.SaveChangesAsync();
-                return Results.Ok(new { drListCode = req.RequestNo, req.DealerCode, req.TypeCRR, status = req.Status, lines = built.Count });
+                return Results.Ok(new { drListCode = req.DocReqNo, req.DealerCode, req.TypeCRR, status = req.Status, lines = built.Count, req.LetterRepresentationNo, req.LetterRepresentationDate, req.LoanSupportDay });
             });
         }).RequireAuthorization();
 
@@ -2053,11 +2387,11 @@ public static class SalesModuleWave6Endpoints
         {
             if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
 
-            var q = db.CarDocRequests.Where(r => r.OrgId == t.OrgId && r.TypeCRR != "DEALERTCG");
+            var q = db.DocReqs.Where(r => r.OrgId == t.OrgId && r.TypeCRR != "DEALERTCG");
             if (!string.IsNullOrWhiteSpace(drListCode))
             {
                 var kw = $"%{LikeEsc(drListCode.Trim().ToUpperInvariant())}%";
-                q = q.Where(r => EF.Functions.Like(r.RequestNo.ToUpper(), kw, "\\"));
+                q = q.Where(r => EF.Functions.Like(r.DocReqNo.ToUpper(), kw, "\\"));
             }
             if (!string.IsNullOrWhiteSpace(dealerCode))
             {
@@ -2082,22 +2416,20 @@ public static class SalesModuleWave6Endpoints
                 var vkw = !string.IsNullOrWhiteSpace(vin) ? $"%{LikeEsc(vin.Trim().ToUpperInvariant())}%" : null;
                 var ckw = !string.IsNullOrWhiteSpace(carId) ? $"%{LikeEsc(carId.Trim().ToUpperInvariant())}%" : null;
                 var ds = !string.IsNullOrWhiteSpace(drDtlStatus) ? drDtlStatus.Trim().ToUpperInvariant() : null;
-                var matchedIds = from d in db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId)
-                                 where (ds == null || (d.DRDtlStatus ?? "P").ToUpper() == ds)
-                                    && (ckw == null || EF.Functions.Like(d.CarId.ToUpper(), ckw, "\\"))
-                                    && (vkw == null || db.CarVinMasters.Any(cv => cv.OrgId == t.OrgId
-                                        && (cv.VIN == d.CarId || cv.CarId == d.CarId)
-                                        && EF.Functions.Like(cv.VIN.ToUpper(), vkw, "\\")))
-                                 select d.RequestId;
+                var matchedIds = from d in db.DocReqCars.Where(x => x.OrgId == t.OrgId)
+                                 where (ds == null || d.DRDtlStatus.ToUpper() == ds)
+                                    && (ckw == null || (d.CarId != null && EF.Functions.Like(d.CarId.ToUpper(), ckw, "\\")))
+                                    && (vkw == null || EF.Functions.Like(d.Vin.ToUpper(), vkw, "\\"))
+                                 select d.DocReqId;
                 q = q.Where(r => matchedIds.Contains(r.Id));
             }
 
             var heads = await q.OrderByDescending(r => r.Id).ToListAsync();
             var ids = heads.Select(h => h.Id).ToList();
             var dtls = ids.Count == 0
-                ? new List<CarDocRequestCar>()
-                : await db.CarDocRequestCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.RequestId)).ToListAsync();
-            var keys = dtls.Select(c => c.CarId).Distinct().ToList();
+                ? new List<DocReqCar>()
+                : await db.DocReqCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.DocReqId)).ToListAsync();
+            var keys = dtls.SelectMany(c => new[] { c.CarId ?? "", c.Vin }).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
             var cars = keys.Count == 0
                 ? new List<CarVinMaster>()
                 : await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && (keys.Contains(v.VIN) || (v.CarId != null && keys.Contains(v.CarId)))).ToListAsync();
@@ -2107,7 +2439,7 @@ public static class SalesModuleWave6Endpoints
             var masters = heads.Select((h, i) => new
             {
                 index = i + 1,
-                drListCode = h.RequestNo,
+                drListCode = h.DocReqNo,
                 h.DealerCode,
                 h.TypeCRR,
                 drListStatus = h.Status,
@@ -2116,34 +2448,38 @@ public static class SalesModuleWave6Endpoints
                 h.ApprovedBy1,
                 h.ApprovedDate2,
                 h.ApprovedBy2,
-                h.ReceivedPerson,
-                h.ReceivedAddress,
-                carCount = dtls.Count(d => d.RequestId == h.Id)
+                h.LetterRepresentationNo,
+                h.LetterRepresentationDate,
+                h.LoanSupportDay,
+                h.CancelDate,
+                h.CancelBy,
+                carCount = dtls.Count(d => d.DocReqId == h.Id)
             }).ToList();
 
             var details = dtls.Select(d =>
             {
-                var h = heads.First(x => x.Id == d.RequestId);
-                var cv = cars.FirstOrDefault(v => string.Equals(v.VIN, d.CarId, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(v.CarId, d.CarId, StringComparison.OrdinalIgnoreCase));
-                var price = cv?.UnitPriceActual ?? 0m;
-                var cid = cv?.CarId ?? d.CarId;
-                var paid = pmtMap.GetValueOrDefault(cid, pmtMap.GetValueOrDefault(d.CarId, 0m));
-                var grt = grtMap.GetValueOrDefault(cid, grtMap.GetValueOrDefault(d.CarId, 0m));
+                var h = heads.First(x => x.Id == d.DocReqId);
+                var cv = cars.FirstOrDefault(v => string.Equals(v.VIN, d.Vin, StringComparison.OrdinalIgnoreCase)
+                    || (d.CarId != null && string.Equals(v.CarId, d.CarId, StringComparison.OrdinalIgnoreCase)));
+                var cid = d.CarId ?? cv?.CarId ?? d.Vin;
+                var price = cv?.UnitPriceActual ?? d.UnitPriceActual ?? 0m;
+                var paid = pmtMap.GetValueOrDefault(cid, pmtMap.GetValueOrDefault(d.Vin, 0m));
+                var grt = grtMap.GetValueOrDefault(cid, grtMap.GetValueOrDefault(d.Vin, 0m));
                 return new
                 {
-                    drListCode = h.RequestNo,
+                    drListCode = h.DocReqNo,
                     carId = cid,
-                    vin = cv?.VIN ?? d.CarId,
-                    modelCode = cv?.ModelCode ?? "",
+                    vin = !string.IsNullOrWhiteSpace(d.Vin) ? d.Vin : (cv?.VIN ?? cid),
+                    modelCode = d.ModelCode ?? cv?.ModelCode ?? "",
                     specCode = cv?.SpecCode ?? "",
-                    colorCode = cv?.ColorCode ?? "",
-                    soCode = cv?.SOCode ?? "",
-                    drDtlStatus = d.DRDtlStatus ?? h.Status,
+                    colorCode = d.ColorCode ?? cv?.ColorCode ?? "",
+                    soCode = d.SoCode ?? cv?.SOCode ?? "",
+                    drDtlStatus = d.DRDtlStatus,
+                    bankApprStatus = d.BankApprStatus ?? "P",
                     unitPriceActual = price,
                     paymentPercent = price > 0 ? Math.Round(paid * 100m / price, 2) : 0m,
                     grtPercent = price > 0 ? Math.Round(grt * 100m / price, 2) : 0m,
-                    bankCode = cv?.HandOverBankCode ?? cv?.MortageBankCode ?? "",
+                    bankCode = d.BankCode ?? cv?.HandOverBankCode ?? cv?.MortageBankCode ?? "",
                     d.ApprovedDate1,
                     d.ApprovedDate2,
                     d.RejectDate,
@@ -2160,7 +2496,7 @@ public static class SalesModuleWave6Endpoints
         {
             if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
             var key = no.Trim().ToUpperInvariant();
-            var r = await db.CarDocRequests.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RequestNo.ToUpper() == key);
+            var r = await db.DocReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DocReqNo.ToUpper() == key);
             if (r == null)
                 return Err("ErrHTC.Car_DocReqList_Get", $"Không tìm thấy đề nghị '{key}'.", 404);
             if (r.Status != "P")
@@ -2175,8 +2511,10 @@ public static class SalesModuleWave6Endpoints
                 r.ApprovedBy1 = who;
                 if (isNormal) { r.Status = "A2"; r.ApprovedDate2 = now; r.ApprovedBy2 = who; }
                 else r.Status = "A1";
+                r.LogLUDateTime = now;
+                r.LogLUBy = who;
 
-                var lines = await db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId && x.RequestId == r.Id).ToListAsync();
+                var lines = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId == r.Id).ToListAsync();
                 foreach (var l in lines)
                 {
                     l.DRDtlStatus = r.Status;
@@ -2185,8 +2523,42 @@ public static class SalesModuleWave6Endpoints
                     l.LogLUDateTime = now; l.LogLUBy = who;
                 }
                 await db.SaveChangesAsync();
-                return Results.Ok(new { drListCode = r.RequestNo, drListStatus = r.Status, lines = lines.Count });
+                return Results.Ok(new { drListCode = r.DocReqNo, drListStatus = r.Status, lines = lines.Count });
             });
+        }).RequireAuthorization();
+
+        app.MapPost("/api/sales/doc-req-manage/{no}/bank-approve", async (
+            string no, SalesDocReqVinsDto? dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
+            var key = no.Trim().ToUpperInvariant();
+            var r = await db.DocReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DocReqNo.ToUpper() == key);
+            if (r == null)
+                return Err("ErrHTC.Car_DocReqList_Get", $"Không tìm thấy đề nghị '{key}'.", 404);
+
+            var allLines = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId == r.Id).ToListAsync();
+            var keys = (dto?.CarIds ?? new List<string>()).Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim().ToUpperInvariant()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var selected = keys.Count == 0
+                ? allLines
+                : allLines.Where(l => keys.Contains((l.CarId ?? l.Vin).ToUpperInvariant()) || keys.Contains(l.Vin.ToUpperInvariant())).ToList();
+            if (selected.Count == 0)
+                return Err("ErrHTC.Car_DocReqDtl_BankAppr_MultiX_DocReqDtlTblInvalid", "Không có xe hợp lệ để ngân hàng phê duyệt.");
+
+            var who = CurrentUser(user);
+            var now = DateTime.Now;
+            foreach (var l in selected)
+            {
+                if (l.DRDtlStatus != "A1" && l.DRDtlStatus != "P")
+                    return Err("ErrHTC.Car_DocReqDtl_CheckDB_BankApprStatusStatusNotMatched", $"Xe '{l.CarId ?? l.Vin}' đang ở '{l.DRDtlStatus}', không thể duyệt ngân hàng.");
+                l.BankApprStatus = "A";
+                l.BankApprDTime = now;
+                l.BankApprBy = who;
+                l.LogLUDateTime = now;
+                l.LogLUBy = who;
+            }
+            await db.SaveChangesAsync();
+            return Results.Ok(new { drListCode = r.DocReqNo, bankApproved = selected.Count });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/doc-req-manage/{no}/approve2-lines", async (
@@ -2199,18 +2571,18 @@ public static class SalesModuleWave6Endpoints
             if (keys.Count == 0)
                 return Err("ErrHTC.CarDocReqDtlApprove2", "Chưa chọn xe cần duyệt cấp 2.");
 
-            var r = await db.CarDocRequests.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RequestNo.ToUpper() == key);
+            var r = await db.DocReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DocReqNo.ToUpper() == key);
             if (r == null)
                 return Err("ErrHTC.CarDocReqDtlApprove2", $"Không tìm thấy đề nghị '{key}'.", 404);
 
-            var allLines = await db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId && x.RequestId == r.Id).ToListAsync();
-            var selected = allLines.Where(l => keys.Contains(l.CarId.ToUpperInvariant())).ToList();
+            var allLines = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId == r.Id).ToListAsync();
+            var selected = allLines.Where(l => keys.Contains((l.CarId ?? l.Vin).ToUpperInvariant()) || keys.Contains(l.Vin.ToUpperInvariant())).ToList();
             if (selected.Count == 0)
                 return Err("ErrHTC.Car_DocReqDtlNotFound", "Không tìm thấy xe thuộc đề nghị.", 404);
             foreach (var l in selected)
             {
-                if ((l.DRDtlStatus ?? r.Status) != "A1")
-                    return Err("ErrHTC.CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", $"Xe '{l.CarId}' đang ở '{l.DRDtlStatus}', chỉ duyệt cấp 2 từ 'A1'.");
+                if (l.DRDtlStatus != "A1")
+                    return Err("ErrHTC.CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", $"Xe '{l.CarId ?? l.Vin}' đang ở '{l.DRDtlStatus}', chỉ duyệt cấp 2 từ 'A1'.");
             }
 
             var who = CurrentUser(user);
@@ -2225,7 +2597,7 @@ public static class SalesModuleWave6Endpoints
                     l.LogLUDateTime = now;
                     l.LogLUBy = who;
                 }
-                if (allLines.All(x => (x.DRDtlStatus ?? "") == "A2" || x.DRDtlStatus == "R" || x.DRDtlStatus == "C"))
+                if (allLines.All(x => x.DRDtlStatus == "A2" || x.DRDtlStatus == "R" || x.DRDtlStatus == "C"))
                 {
                     if (allLines.Any(x => x.DRDtlStatus == "A2"))
                     {
@@ -2235,7 +2607,7 @@ public static class SalesModuleWave6Endpoints
                     }
                 }
                 await db.SaveChangesAsync();
-                return Results.Ok(new { drListCode = r.RequestNo, drListStatus = r.Status, approved = selected.Count });
+                return Results.Ok(new { drListCode = r.DocReqNo, drListStatus = r.Status, approved = selected.Count });
             });
         }).RequireAuthorization();
 
@@ -2243,15 +2615,15 @@ public static class SalesModuleWave6Endpoints
             AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
             if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
-            var heads = await db.CarDocRequests.Where(r => r.OrgId == t.OrgId && (r.TypeCRR == "DEALER" || r.TypeCRR == "SPECIAL") && r.Status == "A1").ToListAsync();
+            var heads = await db.DocReqs.Where(r => r.OrgId == t.OrgId && (r.TypeCRR == "DEALER" || r.TypeCRR == "SPECIAL") && r.Status == "A1").ToListAsync();
             var ids = heads.Select(h => h.Id).ToList();
             var lines = ids.Count == 0
-                ? new List<CarDocRequestCar>()
-                : await db.CarDocRequestCars.Where(l => l.OrgId == t.OrgId && ids.Contains(l.RequestId) && l.DRDtlStatus == "A1").ToListAsync();
+                ? new List<DocReqCar>()
+                : await db.DocReqCars.Where(l => l.OrgId == t.OrgId && ids.Contains(l.DocReqId) && l.DRDtlStatus == "A1" && l.BankApprStatus == "A").ToListAsync();
             if (lines.Count == 0)
                 return Results.Ok(new { approved = 0, headersUpdated = 0 });
 
-            var keys = lines.Select(l => l.CarId).Distinct().ToList();
+            var keys = lines.SelectMany(l => new[] { l.CarId ?? "", l.Vin }).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
             var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (keys.Contains(c.VIN) || (c.CarId != null && keys.Contains(c.CarId)))).ToListAsync();
             var pmtMap = await ComputePaymentTotalsWave6Async(db, t.OrgId, keys, new[] { "A", "F" }, false);
 
@@ -2260,9 +2632,10 @@ public static class SalesModuleWave6Endpoints
             int countLines = 0;
             foreach (var l in lines)
             {
-                var cv = cars.FirstOrDefault(c => string.Equals(c.VIN, l.CarId, StringComparison.OrdinalIgnoreCase) || string.Equals(c.CarId, l.CarId, StringComparison.OrdinalIgnoreCase));
-                var price = cv?.UnitPriceActual ?? 0m;
-                var paid = pmtMap.GetValueOrDefault(cv?.CarId ?? l.CarId, pmtMap.GetValueOrDefault(l.CarId, 0m));
+                var cv = cars.FirstOrDefault(c => string.Equals(c.VIN, l.Vin, StringComparison.OrdinalIgnoreCase) || (l.CarId != null && string.Equals(c.CarId, l.CarId, StringComparison.OrdinalIgnoreCase)));
+                var price = cv?.UnitPriceActual ?? l.UnitPriceActual ?? 0m;
+                var cid = l.CarId ?? cv?.CarId ?? l.Vin;
+                var paid = pmtMap.GetValueOrDefault(cid, pmtMap.GetValueOrDefault(l.Vin, 0m));
                 if (price > 0 && paid >= price)
                 {
                     l.DRDtlStatus = "A2";
@@ -2276,7 +2649,7 @@ public static class SalesModuleWave6Endpoints
             int countHeads = 0;
             foreach (var h in heads)
             {
-                var hLines = await db.CarDocRequestCars.Where(l => l.OrgId == t.OrgId && l.RequestId == h.Id).ToListAsync();
+                var hLines = await db.DocReqCars.Where(l => l.OrgId == t.OrgId && l.DocReqId == h.Id).ToListAsync();
                 if (hLines.Count > 0 && hLines.All(x => x.DRDtlStatus == "A2" || x.DRDtlStatus == "R" || x.DRDtlStatus == "C") && hLines.Any(x => x.DRDtlStatus == "A2"))
                 {
                     h.Status = "A2";
@@ -2299,19 +2672,28 @@ public static class SalesModuleWave6Endpoints
             if (keys.Count == 0)
                 return Err("ErrHTC.CarDocReqDtlReject", "Chưa chọn xe cần từ chối.");
 
-            var r = await db.CarDocRequests.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RequestNo.ToUpper() == key);
+            var r = await db.DocReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DocReqNo.ToUpper() == key);
             if (r == null)
                 return Err("ErrHTC.Car_DocReqDtlNotFound", $"Không tìm thấy đề nghị '{key}'.", 404);
 
-            var allLines = await db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId && x.RequestId == r.Id).ToListAsync();
-            var selected = allLines.Where(l => keys.Contains(l.CarId.ToUpperInvariant())).ToList();
+            var allLines = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId == r.Id).ToListAsync();
+            var selected = allLines.Where(l => keys.Contains((l.CarId ?? l.Vin).ToUpperInvariant()) || keys.Contains(l.Vin.ToUpperInvariant())).ToList();
             if (selected.Count == 0)
                 return Err("ErrHTC.Car_DocReqDtlNotFound", "Không tìm thấy xe cần từ chối.", 404);
 
             foreach (var l in selected)
             {
-                if ((l.DRDtlStatus ?? r.Status) != "A2")
-                    return Err("ErrHTC.CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", $"Xe '{l.CarId}' đang ở '{l.DRDtlStatus}', chỉ từ chối từ 'A2'.");
+                if (l.DRDtlStatus != "A2")
+                    return Err("ErrHTC.CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", $"Xe '{l.CarId ?? l.Vin}' đang ở '{l.DRDtlStatus}', chỉ từ chối từ 'A2'.");
+                if (string.Equals(r.TypeCRR, "NORMAL", StringComparison.OrdinalIgnoreCase))
+                {
+                    var hasSpecial = await (from d in db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId != r.Id && x.DRDtlStatus != "R" && x.DRDtlStatus != "C")
+                                            join h in db.DocReqs.Where(x => x.OrgId == t.OrgId && x.TypeCRR == "SPECIAL") on d.DocReqId equals h.Id
+                                            where d.Vin == l.Vin || (l.CarId != null && d.CarId == l.CarId)
+                                            select d.Id).AnyAsync();
+                    if (hasSpecial)
+                        return Err("ErrHTC.CarDocReqDtlReject_ExistAnotherSpecial", $"Xe '{l.CarId ?? l.Vin}' đang tồn tại đề nghị SPECIAL hiệu lực, không thể từ chối NORMAL.");
+                }
             }
 
             var who = CurrentUser(user);
@@ -2328,11 +2710,149 @@ public static class SalesModuleWave6Endpoints
             if (allLines.All(x => x.DRDtlStatus == "R" || x.DRDtlStatus == "C"))
             {
                 r.Status = "R";
-                r.RejectedAt = now;
-                r.RejectReason = dto.Remark;
+                if (!string.IsNullOrWhiteSpace(dto.Remark)) r.Remark = dto.Remark.Trim();
             }
             await db.SaveChangesAsync();
-            return Results.Ok(new { drListCode = r.RequestNo, drListStatus = r.Status, rejected = selected.Count });
+            return Results.Ok(new { drListCode = r.DocReqNo, drListStatus = r.Status, rejected = selected.Count });
+        }).RequireAuthorization();
+
+        app.MapPost("/api/sales/doc-req-manage/{no}/cancel", async (
+            string no, SalesDocReqVinsDto? dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
+            var key = no.Trim().ToUpperInvariant();
+            var r = await db.DocReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DocReqNo.ToUpper() == key);
+            if (r == null)
+                return Err("ErrHTC.CommonAppData_DocReqNotFound", $"Không tìm thấy đề nghị '{key}'.", 404);
+            if (r.Status != "P" && r.Status != "A1")
+                return Err("ErrHTC.CommonAppData_DRListStatusNotMatched", $"Đề nghị '{key}' đang ở '{r.Status}', chỉ hủy khi 'P' hoặc 'A1'.");
+
+            var allLines = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId == r.Id).ToListAsync();
+            if (string.Equals(r.TypeCRR, "NORMAL", StringComparison.OrdinalIgnoreCase))
+            {
+                var vins = allLines.Select(l => l.Vin).Distinct().ToList();
+                if (vins.Count > 0)
+                {
+                    var hasSpec = await (from d in db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId != r.Id && vins.Contains(x.Vin) && x.DRDtlStatus != "R" && x.DRDtlStatus != "C")
+                                         join h in db.DocReqs.Where(x => x.OrgId == t.OrgId && x.TypeCRR == "SPECIAL") on d.DocReqId equals h.Id
+                                         select d.Id).AnyAsync();
+                    if (hasSpec)
+                        return Err("ErrHTC.CarDocReqListCancel_ExistAnotherSpecial", $"Đề nghị '{key}' có xe thuộc đề nghị SPECIAL hiệu lực.");
+                }
+            }
+
+            var who = CurrentUser(user);
+            var now = DateTime.Now;
+            r.Status = "C";
+            r.CancelDate = now;
+            r.CancelBy = who;
+            if (!string.IsNullOrWhiteSpace(dto?.Remark)) r.Remark = dto.Remark.Trim();
+            foreach (var l in allLines)
+            {
+                l.DRDtlStatus = "C";
+                l.CancelDate = now;
+                l.CancelBy = who;
+                l.LogLUDateTime = now;
+                l.LogLUBy = who;
+            }
+            await db.SaveChangesAsync();
+            return Results.Ok(new { drListCode = r.DocReqNo, drListStatus = r.Status, cancelledLines = allLines.Count });
+        }).RequireAuthorization();
+
+        app.MapPost("/api/sales/doc-req-manage/{no}/cancel-lines", async (
+            string no, SalesDocReqVinsDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
+            var key = no.Trim().ToUpperInvariant();
+            var keys = (dto.CarIds ?? new List<string>()).Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim().ToUpperInvariant()).Distinct().ToList();
+            if (keys.Count == 0)
+                return Err("ErrHTC.CarDocReqDtlCancel", "Chưa chọn xe cần hủy.");
+
+            var r = await db.DocReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DocReqNo.ToUpper() == key);
+            if (r == null)
+                return Err("ErrHTC.Car_DocReqDtlNotFound", $"Không tìm thấy đề nghị '{key}'.", 404);
+
+            var allLines = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId == r.Id).ToListAsync();
+            var selected = allLines.Where(l => keys.Contains((l.CarId ?? l.Vin).ToUpperInvariant()) || keys.Contains(l.Vin.ToUpperInvariant())).ToList();
+            if (selected.Count == 0)
+                return Err("ErrHTC.Car_DocReqDtlNotFound", "Không tìm thấy xe cần hủy.", 404);
+
+            foreach (var l in selected)
+            {
+                if (l.DRDtlStatus != "A1" && l.DRDtlStatus != "A2")
+                    return Err("ErrHTC.CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", $"Xe '{l.CarId ?? l.Vin}' ở '{l.DRDtlStatus}', chỉ hủy dòng khi 'A1'/'A2'.");
+                if (string.Equals(r.TypeCRR, "NORMAL", StringComparison.OrdinalIgnoreCase))
+                {
+                    var hasSpec = await (from d in db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId != r.Id && x.DRDtlStatus != "R" && x.DRDtlStatus != "C")
+                                         join h in db.DocReqs.Where(x => x.OrgId == t.OrgId && x.TypeCRR == "SPECIAL") on d.DocReqId equals h.Id
+                                         where d.Vin == l.Vin || (l.CarId != null && d.CarId == l.CarId)
+                                         select d.Id).AnyAsync();
+                    if (hasSpec)
+                        return Err("ErrHTC.CarDocReqDtlCancel_ExistAnotherSpecial", $"Xe '{l.CarId ?? l.Vin}' đang có đề nghị SPECIAL hiệu lực.");
+                }
+            }
+
+            var who = CurrentUser(user);
+            var now = DateTime.Now;
+            foreach (var l in selected)
+            {
+                l.DRDtlStatus = "C";
+                l.CancelDate = now;
+                l.CancelBy = who;
+                if (!string.IsNullOrWhiteSpace(dto.Remark)) l.Remark = dto.Remark.Trim();
+                l.LogLUDateTime = now;
+                l.LogLUBy = who;
+            }
+            if (allLines.All(x => x.DRDtlStatus == "C" || x.DRDtlStatus == "R"))
+            {
+                r.Status = "C";
+                r.CancelDate = now;
+                r.CancelBy = who;
+            }
+            await db.SaveChangesAsync();
+            return Results.Ok(new { drListCode = r.DocReqNo, drListStatus = r.Status, cancelled = selected.Count });
+        }).RequireAuthorization();
+
+        app.MapPost("/api/sales/doc-req-manage/{no}/delete-lines", async (
+            string no, SalesDocReqVinsDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
+            var key = no.Trim().ToUpperInvariant();
+            var keys = (dto.CarIds ?? new List<string>()).Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim().ToUpperInvariant()).Distinct().ToList();
+            if (keys.Count == 0)
+                return Err("ErrHTC.Car_DocReqDtlNotFound", "Chưa chọn xe cần xóa.", 400);
+
+            var r = await db.DocReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DocReqNo.ToUpper() == key);
+            if (r == null)
+                return Err("ErrHTC.CommonAppData_DocReqNotFound", $"Không tìm thấy đề nghị '{key}'.", 404);
+
+            var allLines = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId == r.Id).ToListAsync();
+            var selected = allLines.Where(l => keys.Contains((l.CarId ?? l.Vin).ToUpperInvariant()) || keys.Contains(l.Vin.ToUpperInvariant())).ToList();
+            if (selected.Count == 0)
+                return Err("ErrHTC.Car_DocReqDtlNotFound", "Không tìm thấy xe cần xóa.", 404);
+
+            foreach (var l in selected)
+            {
+                if (l.DRDtlStatus != "P")
+                    return Err("ErrHTC.CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", $"Xe '{l.CarId ?? l.Vin}' ở '{l.DRDtlStatus}', chỉ xóa dòng khi 'P'.");
+                if (string.Equals(r.TypeCRR, "NORMAL", StringComparison.OrdinalIgnoreCase))
+                {
+                    var hasSpec = await (from d in db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId != r.Id && x.DRDtlStatus != "R" && x.DRDtlStatus != "C")
+                                         join h in db.DocReqs.Where(x => x.OrgId == t.OrgId && x.TypeCRR == "SPECIAL") on d.DocReqId equals h.Id
+                                         where d.Vin == l.Vin || (l.CarId != null && d.CarId == l.CarId)
+                                         select d.Id).AnyAsync();
+                    if (hasSpec)
+                        return Err("ErrHTC.CarDocReqDtlDelete_ExistAnotherSpecial", $"Xe '{l.CarId ?? l.Vin}' đang có đề nghị SPECIAL hiệu lực.");
+                }
+            }
+
+            db.DocReqCars.RemoveRange(selected);
+            var remain = allLines.Count - selected.Count;
+            if (remain == 0) db.DocReqs.Remove(r);
+            await db.SaveChangesAsync();
+            return Results.Ok(new { drListCode = key, deleted = selected.Count, headerDeleted = remain == 0 });
         }).RequireAuthorization();
 
         // =========================================================================
@@ -2613,7 +3133,7 @@ public static class SalesModuleWave6Endpoints
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/htc-dlv-minutes/{no}/approve-f", async (
-            string no, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+            string no, SalesDcDecisionDto? dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
             if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
             var key = no.Trim().ToUpperInvariant();
@@ -2621,13 +3141,16 @@ public static class SalesModuleWave6Endpoints
             if (m == null)
                 return Err("ErrHTC.Sto_DlvMinutes_CommonAppData_DlvNoNotFound", $"Không tìm thấy biên bản '{key}'.", 404);
             if (m.FDlvMnStatus != "P")
-                return Err("ErrHTC.Sto_DlvMinutes_Approve_CheckOnDB_Master", $"Biên bản '{key}' đang ở FDlvMnStatus='{m.FDlvMnStatus}', chỉ duyệt phía giao khi 'P'.");
+                return Err("ErrHTC.Sto_DlvMinutes_Approve_CheckOnDB_Master", $"Biên bản '{key}' đang ở FDlvMnStatus='{m.FDlvMnStatus}', chỉ duyệt/từ chối phía giao khi 'P'.");
 
+            var isReject = string.Equals(dto?.FlagUnapprove, "1", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(dto?.Action, "R", StringComparison.OrdinalIgnoreCase);
             var who = CurrentUser(user);
             var now = DateTime.Now;
-            m.FDlvMnStatus = "A";
+            m.FDlvMnStatus = isReject ? "R" : "A";
             m.FApprovedDate = now;
             m.FApprovedBy = who;
+            if (!string.IsNullOrWhiteSpace(dto?.Remark)) m.Remark = dto.Remark.Trim();
             m.LogLUDateTime = now;
             m.LogLUBy = who;
             await db.SaveChangesAsync();
@@ -2680,8 +3203,8 @@ public static class SalesModuleWave6Endpoints
             var m = await db.TranspDlvConfirms.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlvMinutesNo.ToUpper() == key);
             if (m == null)
                 return Err("ErrHTC.Sto_DlvMinutes_CommonAppData_DlvNoNotFound", $"Không tìm thấy biên bản '{key}'.", 404);
-            if (m.TDlvMnStatus == "A")
-                return Err("ErrHTC.Sto_DlvMinutes_Del_DeliveryFinished", $"Biên bản '{key}' đã xác nhận nhận xe (TDlvMnStatus='A'), không thể xóa.");
+            if ((m.FDlvMnStatus != "P" && m.FDlvMnStatus != "A") || m.TDlvMnStatus != "P")
+                return Err("ErrHTC.Sto_DlvMinutes_Del_DeliveryFinished", $"Biên bản '{key}' ở trạng thái F='{m.FDlvMnStatus}', T='{m.TDlvMnStatus}', chỉ xóa khi F in ('P','A') và T='P'.");
 
             var who = CurrentUser(user);
             var now = DateTime.Now;
@@ -2955,24 +3478,33 @@ public static class SalesModuleWave6Endpoints
             var dealerCode = (dto.DealerCode ?? "").Trim().ToUpperInvariant();
             var vType = (dto.ViolateTypeId ?? "").Trim().ToUpperInvariant();
 
-            var sm = await db.SalesMen.FirstOrDefaultAsync(s => s.OrgId == t.OrgId && s.SalesManCode.ToUpper() == smCode);
-            if (sm == null)
-                return Err("ErrHTC.CommonAppData_MstSalesManNotFound", $"Không tìm thấy NVBH '{smCode}'.", 404);
-            if (!string.Equals(sm.DealerCode ?? "", dealerCode, StringComparison.OrdinalIgnoreCase))
-                return Err("ErrHTC.HR_SalesManViolate_Create_DealerCodeNotMatch", $"NVBH '{smCode}' không thuộc đại lý '{dealerCode}'.");
-            if (vType != "TT" && vType != "VV" && !await db.MstViolateTypes.AnyAsync(vt => vt.OrgId == t.OrgId && vt.ViolateTypeId.ToUpper() == vType))
-                return Err("ErrHTC.Mst_ViolateType_CheckDB_ViolateTypeNotFound", $"Loại vi phạm '{vType}' không tồn tại.");
-            if (!dto.ViolateDateStart.HasValue)
-                return Err("ErrHTC.HR_SalesManViolate_Create_ViolateDateStartNotNull", "Chưa nhập ngày bắt đầu chế tài.");
-            if (vType == "TT" && (!dto.ViolateDateEnd.HasValue || dto.ViolateDateEnd.Value.Date < dto.ViolateDateStart.Value.Date))
-                return Err("ErrHTC.HR_SalesManViolate_Create_ViolateDateEndSmallThanToDay", "Vi phạm tạm thời (TT) bắt buộc nhập Ngày kết thúc >= Ngày bắt đầu.");
-            if (await db.SalesManViolates.AnyAsync(v => v.OrgId == t.OrgId && v.SalesManCode.ToUpper() == smCode && v.ViolateNumber == 0))
-                return Err("ErrHTC.HR_SalesManViolate_CheckDB_SalesManViolateExist", $"NVBH '{smCode}' đã có chế tài vĩnh viễn (lần 0).");
+            var dlr = await db.Dealers.FirstOrDefaultAsync(d => d.OrgId == t.OrgId && d.DealerCode.ToUpper() == dealerCode && d.FlagActive == "1");
+            if (dlr == null)
+                return Err("ErrHTC.CommonAppData_MstDealerNotFound", $"Đại lý '{dealerCode}' không tồn tại hoặc đã ngừng hoạt động.");
 
-            var existingNums = await db.SalesManViolates
-                .Where(v => v.OrgId == t.OrgId && v.SalesManCode.ToUpper() == smCode)
-                .Select(v => v.ViolateNumber).ToListAsync();
-            var nextNum = vType == "VV" ? 0 : (existingNums.Count == 0 ? 1 : existingNums.Max() + 1);
+            var sm = await db.SalesMen.FirstOrDefaultAsync(s => s.OrgId == t.OrgId && s.SalesManCode.ToUpper() == smCode && s.Status == "1");
+            if (sm == null)
+                return Err("ErrHTC.HR_SalesManViolate_Create_SaleManNotExist", $"Không tìm thấy NVBH đang hoạt động '{smCode}'.", 404);
+            if (!string.Equals(sm.DealerCode ?? "", dealerCode, StringComparison.OrdinalIgnoreCase))
+                return Err("ErrHTC.HR_SalesManViolate_Create_DealerCodeIsNotOfSaleMan", $"NVBH '{smCode}' không thuộc đại lý '{dealerCode}'.");
+            if (vType != "TT" && vType != "VV" && !await db.MstViolateTypes.AnyAsync(vt => vt.OrgId == t.OrgId && vt.ViolateTypeId.ToUpper() == vType))
+                return Err("ErrHTC.HR_SalesManViolate_Create_ViolateTypeNotExist", $"Loại vi phạm '{vType}' không tồn tại.");
+            if (!dto.ViolateDateStart.HasValue)
+                return Err("ErrHTC.HR_SalesManViolate_Create_ViolateDateStartInvalid", "Chưa nhập ngày bắt đầu chế tài.");
+            if (vType == "TT")
+            {
+                if (!dto.ViolateDateEnd.HasValue || dto.ViolateDateEnd.Value.Date <= DateTime.Today || dto.ViolateDateEnd.Value.Date < dto.ViolateDateStart.Value.Date)
+                    return Err("ErrHTC.HR_SalesManViolate_Create_ViolateDateStartAndDateEndInvalid", "Vi phạm tạm thời (TT) bắt buộc Ngày kết thúc > Hôm nay và >= Ngày bắt đầu.");
+            }
+            if (await db.SalesManViolates.AnyAsync(v => v.OrgId == t.OrgId && v.SalesManCode.ToUpper() == smCode && v.ViolateTypeId == "VV"))
+                return Err("ErrHTC.HR_SalesManViolate_Create_SaleManVVExist", $"NVBH '{smCode}' đã có chế tài vĩnh viễn (VV).");
+
+            var allForSm = await db.SalesManViolates.Where(v => v.OrgId == t.OrgId && v.SalesManCode.ToUpper() == smCode).ToListAsync();
+            var maxPrev = allForSm.OrderByDescending(x => x.ViolateNumber).FirstOrDefault();
+            if (maxPrev != null && maxPrev.ViolateDateEnd.HasValue && dto.ViolateDateStart.Value.Date <= maxPrev.ViolateDateEnd.Value.Date)
+                return Err("ErrHTC.HR_SalesManViolate_Create_ViolateDateStartInvalid", $"Ngày bắt đầu vi phạm phải > ngày kết thúc lần trước ({maxPrev.ViolateDateEnd:yyyy-MM-dd}).");
+
+            var nextNum = allForSm.Count == 0 ? 1 : allForSm.Max(v => v.ViolateNumber) + 1;
 
             var who = CurrentUser(user);
             var now = DateTime.Now;
@@ -3020,23 +3552,28 @@ public static class SalesModuleWave6Endpoints
                     var v = await db.SalesManViolates.FirstOrDefaultAsync(x => x.OrgId == t.OrgId
                         && x.SalesManCode.ToUpper() == smCode && x.ViolateNumber == r.ViolateNumber);
                     if (v == null)
-                        return Err("ErrHTC.HR_SalesManViolate_CheckDB_SalesManViolateNotFound", $"Không tìm thấy vi phạm '{smCode}' lần {r.ViolateNumber}.", 404);
+                        return Err("ErrHTC.HR_SalesManViolate_Update_SalesManViolateNotExist", $"Không tìm thấy vi phạm '{smCode}' lần {r.ViolateNumber}.", 404);
 
                     var allForSm = await db.SalesManViolates.Where(x => x.OrgId == t.OrgId && x.SalesManCode.ToUpper() == smCode).ToListAsync();
-                    if (r.ViolateNumber == 0)
+                    var maxNum = allForSm.Max(x => x.ViolateNumber);
+                    if (maxNum != r.ViolateNumber)
+                        return Err("ErrHTC.HR_SalesManViolate_Update_ViolateUpdateInvalid", $"Chỉ được sửa vi phạm lần lớn nhất ({maxNum}) của NVBH '{smCode}'.");
+
+                    if (string.Equals(v.ViolateTypeId, "VV", StringComparison.OrdinalIgnoreCase))
                     {
-                        var maxPrev = allForSm.Where(x => x.ViolateNumber > 0).OrderByDescending(x => x.ViolateNumber).FirstOrDefault();
+                        var maxPrev = allForSm.Where(x => x.ViolateNumber < v.ViolateNumber).OrderByDescending(x => x.ViolateNumber).FirstOrDefault();
                         if (maxPrev != null && r.ViolateDateStart.HasValue && maxPrev.ViolateDateEnd.HasValue && r.ViolateDateStart.Value.Date <= maxPrev.ViolateDateEnd.Value.Date)
-                            return Err("ErrHTC.HR_SalesManViolate_Update_ViolateDateStartSmallThanViolateDateEnd_Last", "Ngày bắt đầu vĩnh viễn phải sau ngày kết thúc vi phạm tạm thời trước đó.");
+                            return Err("ErrHTC.HR_SalesManViolate_Update_ViolateDateStartVVInvalid", "Ngày bắt đầu vĩnh viễn phải sau ngày kết thúc vi phạm tạm thời trước đó.");
                         v.ViolateDateEnd = null;
                     }
                     else
                     {
-                        var maxNum = allForSm.Max(x => x.ViolateNumber);
-                        if (maxNum != r.ViolateNumber)
-                            return Err("ErrHTC.HR_SalesManViolate_Update_ViolateNumberNotMatch", $"Chỉ được sửa vi phạm lần lớn nhất ({maxNum}) của NVBH '{smCode}'.");
-                        if (r.ViolateDateStart.HasValue && r.ViolateDateEnd.HasValue && r.ViolateDateEnd.Value.Date < r.ViolateDateStart.Value.Date)
-                            return Err("ErrHTC.HR_SalesManViolate_Update_ViolateDateEndSmallThanToDay", "Ngày kết thúc phải >= Ngày bắt đầu.");
+                        if (r.ViolateDateEnd.HasValue && r.ViolateDateEnd.Value.Date <= DateTime.Today)
+                            return Err("ErrHTC.HR_SalesManViolate_Update_ViolateDateStartAndDateEndInvalid", "Ngày kết thúc phải > ngày hiện tại.");
+                        var effStart = r.ViolateDateStart ?? v.ViolateDateStart;
+                        var effEnd = r.ViolateDateEnd ?? v.ViolateDateEnd;
+                        if (effStart.HasValue && effEnd.HasValue && effEnd.Value.Date < effStart.Value.Date)
+                            return Err("ErrHTC.HR_SalesManViolate_Update_ViolateDateStartAndDateEndInvalid", "Ngày kết thúc phải >= Ngày bắt đầu.");
                         if (r.ViolateDateEnd.HasValue) v.ViolateDateEnd = r.ViolateDateEnd.Value.Date;
                     }
                     if (r.ViolateDateStart.HasValue) v.ViolateDateStart = r.ViolateDateStart.Value.Date;
@@ -3056,10 +3593,11 @@ public static class SalesModuleWave6Endpoints
 
 public record SalesCoDeleteDto(List<string>? ContractNos);
 public record SalesNewPiLineDto(string? LCTemp, string? SpecCode, string? ModelCode, string? ColorCode, string? WorkOrderNo, string? PortCode, string? PlantCode, decimal Quantity);
-public record SalesNewPiDto(string? RefNo, string? OrderMonth, string? ProductionMonth, string? ExpectedMonth, string? FlagAutoPL = "0", List<SalesNewPiLineDto>? Lines = null);
+public record SalesNewPiDto(string? RefNo, string? OrderMonth, string? ProductionMonth, string? ExpectedMonth, string? FlagAutoPL = "1", List<SalesNewPiLineDto>? Lines = null);
 public record SalesOrderFlagDoneItemDto(string? SoCode, string? FlagPmtDelayDone);
 public record SalesOrderFlagDoneDto(List<SalesOrderFlagDoneItemDto>? Items);
-public record SalesOrderDecisionDto(string? SPCode = null, string? Remark = null);
+public record SalesOrderApproveLineDto(long? Id = null, string? SpecCode = null, string? ModelCode = null, string? ColorCode = null, int? ApprovedQuantity = null, DateTime? ApprovedDate = null, decimal? UnitPriceInit = null, string? Remark = null);
+public record SalesOrderDecisionDto(string? SPCode = null, string? Remark = null, string? FlagUnapprove = "0", DateTime? ProductionMonth = null, DateTime? ExpectedMonth = null, List<SalesOrderApproveLineDto>? Lines = null);
 public record SalesCreateLcDto(string? LCNo, string? ContractNo, string? BankName);
 public record SalesLcDeleteDto(List<string>? LCNos);
 public record SalesPlDeleteDto(List<string>? PLNos);
@@ -3069,7 +3607,7 @@ public record SalesPlVinRepairItemDto(string? VIN, string? FlagRepair, string? R
 public record SalesPlVinRepairDto(List<SalesPlVinRepairItemDto>? Items);
 public record SalesDcUpdateReceiptItemDto(string? DealerContractNo, DateTime? ReceiptContractDate);
 public record SalesDcUpdateReceiptDto(List<SalesDcUpdateReceiptItemDto>? Items);
-public record SalesDcDecisionDto(string? Remark = null);
+public record SalesDcDecisionDto(string? Remark = null, string? DealerContractNoUser = null, DateTime? ContractDate = null, string? FlagUnapprove = "0", string? Action = null);
 public record SalesPolicyFlagValidItemDto(string? SPSRCode, string? FlagMstValid);
 public record SalesPolicyFlagValidDto(List<SalesPolicyFlagValidItemDto>? Items);
 public record SalesPolicyDeleteDto(List<string>? SPSRCodes);
