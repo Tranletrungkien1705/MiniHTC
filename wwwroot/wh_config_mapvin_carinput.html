@@ -22,9 +22,9 @@
   <h3>Tạo mới cấu hình Cầu Map VIN</h3>
   <div class="bar">
     <div><label>Mã thiết lập *</label><input id="nCode" style="width:150px"></div>
-    <div><label>Model *</label><select id="nModel" style="min-width:160px"></select></div>
+    <div><label>Model (chọn nhiều) *</label><select id="nModel" multiple size="3" style="min-width:170px"></select></div>
     <div><label>Hiệu lực từ (&ge; ngày mai) *</label><input id="nStart" type="date"></div>
-    <div><label>Loại TT (DCPType) *</label><input id="lDcp" placeholder="FULL / BANK" style="width:130px" value="FULL"></div>
+    <div><label>Loại TT (DCPType) *</label><select id="lDcp" style="min-width:140px"><option value="FULL">FULL</option></select></div>
     <div><label>Cọc từ (%)</label><input id="lFrom" type="number" min="0" max="100" value="0" style="width:85px"></div>
     <div><label>Cọc đến (%)</label><input id="lTo" type="number" min="0" max="100" value="100" style="width:85px"></div>
     <div><label>Có bảo lãnh</label><select id="lGrt"><option value="0">0 — Không</option><option value="1">1 — Có</option></select></div>
@@ -41,13 +41,15 @@
   <div class="bar" style="margin-bottom:8px">
     <div><label>Mã thiết lập</label><input id="fCode" style="width:140px"></div>
     <div><label>Model</label><select id="fModel" style="min-width:140px"><option value="">Tất cả</option></select></div>
+    <div><label>Hiệu lực từ</label><input id="fEffFrom" type="date"></div>
+    <div><label>Hiệu lực đến</label><input id="fEffTo" type="date"></div>
     <div><label>Trạng thái</label><select id="fFlag"><option value="">Tất cả</option><option value="1">1 — Hiệu lực</option><option value="0">0 — Ngưng</option></select></div>
     <button id="btnSearch" type="button">Tìm kiếm</button>
   </div>
   <div style="overflow-x:auto">
   <table>
-    <thead><tr><th>STT</th><th>CfgATMVIpCode</th><th>ModelCode</th><th>EffDateStart</th><th>EffDateEnd</th><th>Số dòng TT</th><th>FlagActive</th><th>Người tạo</th><th>Thao tác</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="9" class="muted">Đang tải…</td></tr></tbody>
+    <thead><tr><th>STT</th><th>CfgATMVIpCode</th><th>ModelCode</th><th>EffDateStart</th><th>EffDateEnd</th><th>Số dòng TT</th><th>FlagActive</th><th>CreateDTime</th><th>Người tạo</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
   </table>
   </div>
   <div class="bar" style="justify-content:space-between;margin-top:10px">
@@ -109,6 +111,8 @@ async function load(page){
   const q=new URLSearchParams({page:String(PAGE),pageSize:String(PAGE_SIZE)});
   if(F("fCode").value.trim()) q.set("cfgATMVIpCode",F("fCode").value.trim());
   if(F("fModel").value) q.set("modelCode",F("fModel").value);
+  if(F("fEffFrom").value) q.set("effDateFrom",F("fEffFrom").value);
+  if(F("fEffTo").value) q.set("effDateTo",F("fEffTo").value);
   if(F("fFlag").value) q.set("flagActive",F("fFlag").value);
   const [lk,r]=await Promise.all([
     LK_DONE?Promise.resolve(null):fetch("/api/wh/config-mapvin-carinput/lookups",{headers:H(false)}),
@@ -119,6 +123,8 @@ async function load(page){
     if(!F("nCode").value) F("nCode").value=ld.suggestedCode||"";
     F("nModel").innerHTML=(ld.models||[]).map(m=>`<option value="${esc(m.modelCode)}">${esc(m.modelCode)} — ${esc(m.modelName)}</option>`).join("");
     F("fModel").innerHTML='<option value="">Tất cả</option>'+(ld.models||[]).map(m=>`<option value="${esc(m.modelCode)}">${esc(m.modelCode)}</option>`).join("");
+    const pts=ld.paymentTypes||[];
+    if(pts.length) F("lDcp").innerHTML=pts.map(p=>`<option value="${esc(p.code)}">${esc(p.code)} — ${esc(p.name)}</option>`).join("");
   }
   const d=await r.json();
   if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
@@ -131,12 +137,13 @@ async function load(page){
     <td>${esc(String(x.effDateEnd||"").slice(0,10))}</td>
     <td>${Number(x.lineCount||0)}</td>
     <td><b>${esc(x.flagActive)}</b></td>
+    <td>${esc(String(x.createDTime||"").slice(0,19).replace("T"," "))}</td>
     <td>${esc(x.createBy||"")}</td>
     <td>
       <button type="button" class="sm view-btn" data-idx="${Number(i)}">Chi tiết</button>
       ${x.flagActive==="1"?`<button type="button" class="sm danger deact-btn" data-idx="${Number(i)}">Ngưng</button>`:""}
     </td>
-  </tr>`).join("")||'<tr><td colspan="9" class="muted">Chưa có cấu hình nào.</td></tr>';
+  </tr>`).join("")||'<tr><td colspan="10" class="muted">Chưa có cấu hình nào.</td></tr>';
   const maxPg=Math.max(1,Math.ceil(TOTAL/PAGE_SIZE));
   F("pgInfo").textContent=`Trang ${PAGE}/${maxPg} — Tổng ${TOTAL} dòng`;
 }
@@ -159,11 +166,12 @@ F("lineRows").addEventListener("click",e=>{
 
 F("btnSave").addEventListener("click",async ()=>{
   await getToken();
+  const selModels=Array.from(F("nModel").selectedOptions).map(o=>o.value).filter(Boolean);
   const r=await fetch("/api/wh/config-mapvin-carinput",{
     method:"POST",headers:H(true),
     body:JSON.stringify({
       cfgATMVIpCode:F("nCode").value,
-      modelCode:F("nModel").value,
+      modelCodes:selModels,
       effDateStart:F("nStart").value||null,
       lines:LINES
     })

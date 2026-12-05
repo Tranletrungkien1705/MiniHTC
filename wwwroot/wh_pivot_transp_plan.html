@@ -23,6 +23,7 @@
     <div><label>Từ ngày</label><input id="fFrom" type="date"></div>
     <div><label>Đến ngày</label><input id="fTo" type="date"></div>
     <div><label>Đại lý</label><input id="fDealer" placeholder="DealerCode" style="width:130px"></div>
+    <div><label>TT ĐVVT</label><select id="fTrStatus"><option value="">Tất cả</option><option value="P">P — Chờ ĐVVT</option><option value="F">F — Đã nhận chở</option><option value="D">D — Từ chối</option></select></div>
     <div><label>Loại số liệu</label><select id="fMode"><option value="ALL">ALL — Kế hoạch + Thực tế</option><option value="KH">KH — Kế hoạch</option><option value="TT">TT — Thực tế</option></select></div>
     <label style="display:flex;align-items:center;gap:6px;margin:0 6px 4px 0"><input id="fWh" type="checkbox"> DataWH</label>
     <button id="btnQuery" class="primary" type="button">Truy vấn</button>
@@ -76,6 +77,7 @@ async function load(page){
   if(F("fFrom").value) q.set("dateFrom",F("fFrom").value);
   if(F("fTo").value) q.set("dateTo",F("fTo").value);
   if(F("fDealer").value.trim()) q.set("dealerCode",F("fDealer").value.trim());
+  if(F("fTrStatus").value) q.set("transporterStatus",F("fTrStatus").value);
   if(F("fWh").checked) q.set("dataWH","true");
   const r=await fetch("/api/wh/reports/pivot-transp-plan?"+q.toString(),{headers:H()});
   const d=await r.json();

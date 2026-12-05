@@ -1000,6 +1000,7 @@ public static class WarehouseModuleEndpoints
         app.MapWarehouseWave2Endpoints();
         app.MapWarehouseWave3Endpoints();
         app.MapWarehouseWave4Endpoints();
+        app.MapWarehouseWave5Endpoints();
     }
 
     private static string GetActor(ClaimsPrincipal user) =>

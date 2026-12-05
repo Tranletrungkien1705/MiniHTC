@@ -83,7 +83,7 @@ async function load(){
     <td class="num"><b>${x.soLuongTonPI}</b></td>
     <td class="num">${x.countFVIN}</td>
     <td class="num"><b>${x.balancePI}</b></td>
-  </tr>`).join("")||'<tr><td colspan="13" class="muted">Không có dữ liệu tồn PI.</td></tr>';
+  </tr>`).join("")||'<tr><td colspan="14" class="muted">Không có dữ liệu tồn PI.</td></tr>';
 
   const t=d.totals||{};
   F("totRow").innerHTML=`<th colspan="8" style="text-align:right">Tổng cộng:</th>

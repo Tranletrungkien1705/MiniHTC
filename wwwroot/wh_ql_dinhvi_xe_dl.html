@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Quản lý định vị xe tại Đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1320px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.68;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .pill{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:12px;margin-right:6px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} #msg{font-size:13px}
+</style></head>
+<body>
+<h1>Quản lý định vị xe tại Đại lý <span class="muted">(port 1:1 FrmMngQLDinhViXeTaiDaiLy.cs — Sto_StoBalanceGPS &amp; Sto_DlvMinutes)</span></h1>
+<p class="muted">Theo dõi vị trí GPS, trạng thái đồng bộ Veloca và kho địa phương cho xe đã giao tới Đại lý.</p>
+<div class="card">
+  <div class="bar">
+    <div><label>Đại lý</label><input id="fDealer" placeholder="DealerCode" style="width:120px"></div>
+    <div><label>VIN</label><input id="fVin" placeholder="VIN" style="width:160px"></div>
+    <div><label>Mã GPS</label><input id="fGps" placeholder="GPSNo" style="width:120px"></div>
+    <div><label>Kho xuất</label><input id="fSto" placeholder="StorageCode" style="width:110px"></div>
+    <div><label>Đồng bộ</label><select id="fSync"><option value="">Tất cả</option><option value="Synced">Synced</option><option value="Pending">Pending</option></select></div>
+    <button id="btnQuery" class="primary" type="button">Truy vấn</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
+    <span id="msg"></span>
+  </div>
+  <div id="sumBar" style="margin-top:10px"></div>
+</div>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th>STT</th><th>Đại lý</th><th>Kho ĐL</th><th>VIN</th><th>Model</th><th>Spec</th><th>Màu</th><th>Lệnh giao</th><th>Ngày nhận</th><th>Mã GPS</th><th>Hộp GPS</th><th>Map</th><th>Sync</th><th>Địa chỉ GPS</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="14" class="muted">Đang tải…</td></tr></tbody>
+</table>
+</div>
+<div class="bar" style="justify-content:space-between;margin-top:10px">
+  <span id="pgInfo" class="muted">Trang 1</span>
+  <div class="bar"><button id="btnPrev" type="button">← Trước</button><button id="btnNext" type="button">Sau →</button></div>
+</div>
+<script>
+const F=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN=new URLSearchParams(location.search).get("token")||localStorage.getItem("minihtc_token")||null;
+const KEY="demo-htc";
+let ITEMS=[], PAGE=1, TOTAL=0, PAGE_SIZE=50;
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  const isLocal=location.hostname==="127.0.0.1"||location.hostname==="localhost";
+  if(isLocal){
+    try{
+      const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if(r.ok){
+        const txt=(await r.text()).trim();
+        if(txt.split(".").length===3){ TOKEN=txt; return TOKEN; }
+        try{ const d=JSON.parse(txt); TOKEN=d.access_token||d.token||null; }catch(_){}
+        if(TOKEN) return TOKEN;
+      }
+    }catch(_){}
+  }
+  const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+  TOKEN=(await r.json()).access_token; return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY}; }
+function say(t,ok){ F("msg").textContent=t; F("msg").className=ok?"ok":"bad"; }
+
+async function load(page){
+  PAGE=Math.max(1,page||1);
+  await getToken();
+  const q=new URLSearchParams({page:String(PAGE),pageSize:String(PAGE_SIZE)});
+  if(F("fDealer").value.trim()) q.set("dealerCode",F("fDealer").value.trim());
+  if(F("fVin").value.trim()) q.set("vin",F("fVin").value.trim());
+  if(F("fGps").value.trim()) q.set("gpsNo",F("fGps").value.trim());
+  if(F("fSto").value.trim()) q.set("storageCode",F("fSto").value.trim());
+  if(F("fSync").value) q.set("syncStatus",F("fSync").value);
+  const r=await fetch("/api/wh/gps/dealer-cars?"+q.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ say("Lỗi ("+(d.code||r.status)+"): "+(d.error||r.status),false); return; }
+  ITEMS=d.items||[]; TOTAL=d.total||0;
+  const sm=d.summary||{};
+  F("sumBar").innerHTML=`<span class="pill">Tổng xe tại ĐL: <b>${Number(sm.totalCars||TOTAL)}</b></span>`
+    +`<span class="pill">Đã đồng bộ GPS: <b>${Number(sm.synced||0)}</b></span>`
+    +`<span class="pill">Đã map VIN: <b>${Number(sm.mapped||0)}</b></span>`
+    +`<span class="pill">Chưa gắn GPS: <b>${Number(sm.missingGps||0)}</b></span>`;
+  F("rows").innerHTML=ITEMS.map((x,i)=>`<tr>
+    <td>${Number((PAGE-1)*PAGE_SIZE+i+1)}</td>
+    <td><b>${esc(x.dealerCode)}</b> <span class="muted">${esc(x.dealerName)}</span></td>
+    <td>${esc(x.localStorageCode)}</td>
+    <td><b>${esc(x.vin)}</b></td>
+    <td>${esc(x.modelCode)}</td>
+    <td>${esc(x.specCode)}</td>
+    <td>${esc(x.colorCode)}</td>
+    <td>${esc(x.doNo)}</td>
+    <td>${esc(String(x.deliveryEndDate||"").slice(0,10))}</td>
+    <td><b>${esc(x.gpsNo)}</b></td>
+    <td>${esc(x.gpsBoxNo)}</td>
+    <td>${esc(x.mapStatus)}</td>
+    <td>${esc(x.syncStatus)}</td>
+    <td>${esc(x.vinAddress)}</td>
+  </tr>`).join("")||'<tr><td colspan="14" class="muted">Không có dữ liệu định vị xe tại đại lý.</td></tr>';
+  const maxPg=Math.max(1,Math.ceil(TOTAL/PAGE_SIZE));
+  F("pgInfo").textContent=`Trang ${PAGE}/${maxPg} — Tổng ${TOTAL} xe`;
+  say(`Đã tải ${ITEMS.length} dòng.`,true);
+}
+
+F("btnCsv").addEventListener("click",()=>{
+  if(!ITEMS.length){ say("Không có dữ liệu để xuất.",false); return; }
+  const cols=["dealerCode","dealerName","localStorageCode","vin","modelCode","specCode","colorCode","doNo","deliveryEndDate","gpsNo","gpsBoxNo","mapStatus","syncStatus","vinAddress"];
+  const csv=[cols.join(",")].concat(ITEMS.map(r=>cols.map(c=>`"${String(r[c]??"").replace(/"/g,'""')}"`).join(","))).join("\n");
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="ql_dinhvi_xe_dl.csv"; a.click();
+});
+F("btnQuery").addEventListener("click",()=>load(1));
+F("btnPrev").addEventListener("click",()=>{ if(PAGE>1) load(PAGE-1); });
+F("btnNext").addEventListener("click",()=>{ if(PAGE*PAGE_SIZE<TOTAL) load(PAGE+1); });
+load(1);
+</script>
+</body></html>
