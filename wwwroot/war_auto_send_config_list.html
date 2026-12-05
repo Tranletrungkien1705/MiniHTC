@@ -48,6 +48,8 @@
   <div class="bar" style="margin-top:0">
     <input id="qDealer" placeholder="Đại lý..." style="max-width:120px">
     <select id="qMode" style="max-width:170px"><option value="">Tất cả chế độ</option><option value="1">1 - Một lần</option><option value="2">2 - Hàng ngày</option><option value="3">3 - Hàng tuần</option></select>
+    <select id="qType" style="max-width:170px"><option value="">Tất cả loại email</option><option value="1">1 - Chiến dịch</option><option value="2">2 - Bảo dưỡng</option><option value="3">3 - Sinh nhật</option><option value="4">4 - Hẹn KH</option><option value="5">5 - Khuyến mại</option><option value="6">6 - Sửa xong</option><option value="7">7 - Khác</option></select>
+    <input type="date" id="qAutoDate" style="max-width:155px" title="Ngày cấu hình">
     <select id="qActive" style="max-width:150px"><option value="">Tất cả TT</option><option value="1">Kích hoạt</option><option value="0">Ngừng</option></select>
     <button id="btnSearch">Tìm kiếm</button>
   </div>
@@ -92,6 +94,8 @@ async function loadList() {
   const p = new URLSearchParams();
   if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
   if (F("qMode").value) p.set("sendMode", F("qMode").value);
+  if (F("qType").value) p.set("typeEmail", F("qType").value);
+  if (F("qAutoDate").value) p.set("autoDate", F("qAutoDate").value);
   if (F("qActive").value) p.set("isActive", F("qActive").value);
   const r = await fetch("/api/war/email-autosend-config/list?" + p.toString(), { headers: H(false) });
   const d = await r.json();

@@ -34,6 +34,7 @@
   </div>
   <div class="bar">
     <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button id="btnCsv">Xuất CSV</button>
     <span class="muted">Đã gửi: <b id="kSent" class="ok">0</b> · Chưa gửi: <b id="kPend">0</b> · Lỗi: <b id="kErr" class="err">0</b></span>
     <span id="msg"></span>
   </div>
@@ -42,8 +43,8 @@
   <b>Danh sách lô Email (<span id="tot">0</span>)</b>
   <div class="wrap">
     <table>
-      <thead><tr><th>STT</th><th>Số lô</th><th>Đại lý</th><th>Loại email</th><th>Kiểu gửi</th><th>Người gửi</th><th>Ngày tạo</th><th class="num">SL KH</th><th class="num">Đã gửi</th><th class="num">Chưa gửi</th><th class="num">Lỗi</th><th>Chi tiết</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th>STT</th><th>Số lô</th><th>Đại lý</th><th>Loại email</th><th>Kiểu gửi</th><th>Người gửi</th><th>Ngày tạo</th><th>Ngày gửi</th><th class="num">SL KH</th><th class="num">Đã gửi</th><th class="num">Chưa gửi</th><th class="num">Lỗi</th><th>Chi tiết</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="13" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -61,7 +62,7 @@
 <script>
 const F = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-let TOKEN = null; const KEY = "demo-htc";
+let TOKEN = null, LAST_EMAILS = []; const KEY = "demo-htc";
 
 async function getToken() {
   if (TOKEN) return TOKEN;
@@ -97,13 +98,14 @@ async function loadList() {
   F("kPend").textContent = d.totalPending || 0;
   F("kErr").textContent = d.totalError || 0;
   const items = d.items || [];
+  LAST_EMAILS = items;
   F("tot").textContent = items.length;
   F("rows").innerHTML = items.map((x, i) => `<tr>
     <td>${i + 1}</td><td><b>${esc(x.batchNo)}</b></td><td>${esc(x.dealerCode)}</td>
-    <td>${esc(x.typeEmailName)}</td><td>${esc(x.sendType)}</td><td>${esc(x.userName)}</td><td>${esc(x.createdDate)}</td>
+    <td>${esc(x.typeEmailName)}</td><td>${esc(x.sendType)}</td><td>${esc(x.userName)}</td><td>${esc(x.createdDate)}</td><td>${esc(x.sendDate)}</td>
     <td class="num">${x.slKhachGui}</td><td class="num ok">${x.slDaGui}</td><td class="num">${x.slChuaGui}</td><td class="num err">${x.slLoi}</td>
     <td><button class="sm view-batch" data-id="${esc(x.batchId)}">Xem</button></td>
-  </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có lô email.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="13" class="muted">Không có lô email.</td></tr>';
 }
 
 async function loadDetail(batchId) {
@@ -128,6 +130,12 @@ F("rows").addEventListener("click", e => {
   if (b) loadDetail(b.dataset.id);
 });
 F("btnSearch").addEventListener("click", loadList);
+F("btnCsv").addEventListener("click", () => {
+  if (!LAST_EMAILS.length) return;
+  const cols = ["batchNo","dealerCode","typeEmailName","sendType","userName","createdDate","sendDate","slKhachGui","slDaGui","slChuaGui","slLoi"];
+  const lines = [cols.join(","), ...LAST_EMAILS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(","))];
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" })); a.download = "email_search.csv"; a.click();
+});
 loadList();
 </script>
 </body>

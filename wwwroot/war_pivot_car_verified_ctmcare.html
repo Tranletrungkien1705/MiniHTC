@@ -62,11 +62,20 @@
   </div>
 </div>
 <div class="card">
+  <b>Tổng hợp theo Model</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Model</th><th class="num">Tổng xe</th><th class="num">Đã CSKH</th><th class="num">Chưa CSKH</th></tr></thead>
+      <tbody id="modelRows"><tr><td colspan="4" class="muted">Chưa truy vấn.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<div class="card">
   <b>Chi tiết xe (<span id="tot">0</span>)</b>
   <div class="wrap">
     <table>
-      <thead><tr><th>STT</th><th>Số Deal</th><th>Ngày giao</th><th>Đại lý</th><th>Miền</th><th>VIN</th><th>Model</th><th>Biển số</th><th>Mã KH</th><th>CSKH</th><th>Ngày cập nhật</th></tr></thead>
-      <tbody id="detailRows"><tr><td colspan="11" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th>STT</th><th>Số Deal</th><th>Ngày giao</th><th>Đại lý</th><th>Miền</th><th>VIN</th><th>Model</th><th>Biển số</th><th>Mã KH</th><th class="num">Giá sau VAT</th><th>CSKH</th><th>Ngày cập nhật</th></tr></thead>
+      <tbody id="detailRows"><tr><td colspan="12" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -121,16 +130,21 @@ async function loadPivot() {
     <td class="num">${x.totalCars}</td><td class="num ok">${x.verifiedCars}</td><td class="num warn">${x.unverifiedCars}</td><td class="num">${x.verifyRate}%</td>
   </tr>`).join("") || '<tr><td colspan="8" class="muted">Không có dữ liệu Pivot.</td></tr>';
 
+  const mRows = d.byModel || [];
+  F("modelRows").innerHTML = mRows.map(x => `<tr>
+    <td><b>${esc(x.modelCode)}</b></td><td class="num">${x.totalCars}</td><td class="num ok">${x.verifiedCars}</td><td class="num warn">${x.unverifiedCars}</td>
+  </tr>`).join("") || '<tr><td colspan="4" class="muted">Không có dữ liệu Model.</td></tr>';
+
   LAST_ITEMS = d.items || [];
   F("tot").textContent = LAST_ITEMS.length;
   F("detailRows").innerHTML = LAST_ITEMS.map((x, i) => `<tr>
     <td>${i + 1}</td><td>${esc(x.dealNo)}</td><td>${esc(x.deliveryDate)}</td>
     <td>${esc(x.dealerCode)} - ${esc(x.dealerName)}</td><td>${esc(x.areaName)}</td>
     <td><b>${esc(x.vin)}</b></td><td>${esc(x.modelCode)}</td><td>${esc(x.plateNo)}</td>
-    <td>${esc(x.customerCode)}</td>
+    <td>${esc(x.customerCode)}</td><td class="num">${Number(x.priceAFVAT || 0).toLocaleString("vi-VN")}</td>
     <td class="${x.ctmCareFlag === "1" ? "ok" : "warn"}">${esc(x.ctmCareStatus)}</td>
     <td>${esc(x.ctmCareUpdDate)}</td>
-  </tr>`).join("") || '<tr><td colspan="11" class="muted">Không có xe phù hợp.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có xe phù hợp.</td></tr>';
 }
 
 function exportCsv() {

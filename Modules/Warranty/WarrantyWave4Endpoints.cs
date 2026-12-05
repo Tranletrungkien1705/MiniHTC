@@ -48,6 +48,12 @@ public static class WarrantyWave4Endpoints
 
     private static string Norm(string? s) => (s ?? "").Trim().ToUpperInvariant();
 
+    private static string LikePat(string raw)
+    {
+        var esc = raw.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+        return $"%{esc}%";
+    }
+
     /// <summary>
     /// Đảm bảo index idempotent (SQLite &amp; PostgreSQL) và seed dữ liệu mẫu Wave 4.
     /// </summary>
@@ -157,12 +163,12 @@ public static class WarrantyWave4Endpoints
             {
                 OrgId = orgId, DealNo = "DEAL-W4-001", DealerCode = "VN001", CustomerCodeBuyer = "CUS-W4-001",
                 CtmCareFlag = "1", CtmCareUpdDate = now.AddDays(-5), CtmCareUpdBy = "admin",
-                FlagInitDeal = "0", SalesType = "RETAIL", DealDate = now.AddDays(-20)
+                FlagInitDeal = "0", SalesType = "RETAIL", DealDate = now.AddDays(-20), CreatedDate = now.AddDays(-20)
             };
             var deal2 = new DealerDeal
             {
                 OrgId = orgId, DealNo = "DEAL-W4-002", DealerCode = "VN002", CustomerCodeBuyer = "CUS-W4-002",
-                CtmCareFlag = "0", FlagInitDeal = "0", SalesType = "RETAIL", DealDate = now.AddDays(-12)
+                CtmCareFlag = "0", FlagInitDeal = "0", SalesType = "RETAIL", DealDate = now.AddDays(-12), CreatedDate = now.AddDays(-12)
             };
             db.DealerDeals.AddRange(deal1, deal2);
             db.SaveChanges();
@@ -295,6 +301,7 @@ public static class WarrantyWave4Endpoints
                     OrgId = orgId, CusCode = "CUS-W4-001", CusName = "Nguyễn Văn Thành",
                     CusTypeID = "CN", IsNormal = "1", Sex = "1", DealerCode = "VN001",
                     Address = "Số 18 Láng Hạ, Đống Đa, Hà Nội", Mobile = "0904111401",
+                    IDCardNo = "001088000401",
                     Email = "thanh.nv@demo.vn", DOB = new DateTime(1988, 5, 14), FlagActive = "1",
                     CreatedDate = now.AddDays(-20), CreatedBy = "admin"
                 },
@@ -303,6 +310,7 @@ public static class WarrantyWave4Endpoints
                     OrgId = orgId, CusCode = "CUS-W4-002", CusName = "Trần Minh Quân",
                     CusTypeID = "CN", IsNormal = "1", Sex = "1", DealerCode = "VN002",
                     Address = "210 Nguyễn Thị Minh Khai, Q3, TP.HCM", Mobile = "0908222402",
+                    IDCardNo = "079091000402",
                     Email = "quan.tm@demo.vn", DOB = new DateTime(1991, 9, 20), FlagActive = "1",
                     CreatedDate = now.AddDays(-15), CreatedBy = "admin"
                 }
@@ -503,10 +511,17 @@ public static class WarrantyWave4Endpoints
             var dcFilter = Norm(dealerCode);
             var zFilter = Norm(zoneCode);
             var flagFilter = (ctmCareFlag ?? "").Trim();
+            var includeWh = checkWh == "1" || string.Equals(checkWh, "true", StringComparison.OrdinalIgnoreCase);
+
+            var zones = await db.DealerZones.Where(z => z.OrgId == t.OrgId && z.FlagActive == "1")
+                .Select(z => new { z.DealerCode, z.ZoneCode }).ToListAsync();
+            var zoneMap = zones.GroupBy(z => Norm(z.DealerCode)).ToDictionary(g => g.Key, g => g.First().ZoneCode);
 
             var soldQuery =
                 from f in db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && x.DeliveryDate != null && x.DeliveryDate >= dFrom)
-                join d in db.DealerDeals.Where(x => x.OrgId == t.OrgId && (x.DealerCodeBuyer == null || x.DealerCodeBuyer == ""))
+                join d in db.DealerDeals.Where(x => x.OrgId == t.OrgId
+                    && (x.DealerCodeBuyer == null || x.DealerCodeBuyer == "")
+                    && (x.FlagInitDeal == null || x.FlagInitDeal == "0"))
                     on f.DealId equals d.Id
                 select new
                 {
@@ -516,7 +531,7 @@ public static class WarrantyWave4Endpoints
                     f.DeliveryDate,
                     f.PriceAFVAT,
                     d.DealNo,
-                    d.DealDate,
+                    d.CreatedDate,
                     d.DealerCode,
                     d.CustomerCodeBuyer,
                     d.CtmCareFlag,
@@ -527,9 +542,9 @@ public static class WarrantyWave4Endpoints
             if (dTo.HasValue)
                 soldQuery = soldQuery.Where(x => x.DeliveryDate < dTo.Value);
             if (createDealDateFrom.HasValue)
-                soldQuery = soldQuery.Where(x => x.DealDate >= createDealDateFrom.Value.Date);
+                soldQuery = soldQuery.Where(x => x.CreatedDate >= createDealDateFrom.Value.Date);
             if (createDealDateTo.HasValue)
-                soldQuery = soldQuery.Where(x => x.DealDate < createDealDateTo.Value.Date.AddDays(1));
+                soldQuery = soldQuery.Where(x => x.CreatedDate < createDealDateTo.Value.Date.AddDays(1));
             if (ctmCareUpdDateFrom.HasValue)
                 soldQuery = soldQuery.Where(x => x.CtmCareUpdDate != null && x.CtmCareUpdDate >= ctmCareUpdDateFrom.Value.Date);
             if (ctmCareUpdDateTo.HasValue)
@@ -538,6 +553,16 @@ public static class WarrantyWave4Endpoints
                 soldQuery = soldQuery.Where(x => x.DealerCode == dcFilter);
             if (flagFilter.Length > 0)
                 soldQuery = soldQuery.Where(x => (x.CtmCareFlag ?? "0") == flagFilter);
+            if (!includeWh)
+            {
+                var zonedDealers = zones.Select(z => Norm(z.DealerCode)).Distinct().ToList();
+                soldQuery = soldQuery.Where(x => zonedDealers.Contains(x.DealerCode));
+            }
+            if (zFilter.Length > 0)
+            {
+                var matchedDealers = zones.Where(z => Norm(z.ZoneCode) == zFilter).Select(z => Norm(z.DealerCode)).Distinct().ToList();
+                soldQuery = soldQuery.Where(x => matchedDealers.Contains(x.DealerCode));
+            }
 
             var sold = await soldQuery.OrderByDescending(x => x.DeliveryDate).Take(500).ToListAsync();
 
@@ -551,36 +576,41 @@ public static class WarrantyWave4Endpoints
                 .Select(d => new { d.DealerCode, d.DealerName, d.ProvinceCode }).ToListAsync();
             var dealerMap = dealers.ToDictionary(d => Norm(d.DealerCode), d => d);
 
-            var zones = await db.DealerZones.Where(z => z.OrgId == t.OrgId && z.FlagActive == "1")
-                .Select(z => new { z.DealerCode, z.ZoneCode }).ToListAsync();
-            var zoneMap = zones.GroupBy(z => Norm(z.DealerCode)).ToDictionary(g => g.Key, g => g.First().ZoneCode);
+            var cusCodes = sold.Select(x => x.CustomerCodeBuyer).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
+            var dlrCusMap = cusCodes.Count == 0
+                ? new Dictionary<string, string?>()
+                : (await db.DealerCustomers.Where(c => c.OrgId == t.OrgId && cusCodes.Contains(c.CustomerCode))
+                    .Select(c => new { c.CustomerCode, c.ProvinceCode }).ToListAsync())
+                    .GroupBy(c => Norm(c.CustomerCode)).ToDictionary(g => g.Key, g => g.First().ProvinceCode);
 
             var provMap = await db.MstProvinces.Where(p => p.OrgId == t.OrgId)
                 .ToDictionaryAsync(p => p.ProvinceCode, p => new { p.ProvinceName, p.AreaCode });
             var areaMap = await db.Areas.Where(a => a.OrgId == t.OrgId)
                 .ToDictionaryAsync(a => a.AreaCode, a => a.AreaName);
 
-            var includeWh = checkWh == "1" || string.Equals(checkWh, "true", StringComparison.OrdinalIgnoreCase);
-
             var rows = sold.Select(x =>
             {
                 var dc = Norm(x.DealerCode);
                 dealerMap.TryGetValue(dc, out var dl);
                 zoneMap.TryGetValue(dc, out var zc);
-                var pv = dl?.ProvinceCode is not null && provMap.TryGetValue(dl.ProvinceCode, out var pObj) ? pObj : null;
-                var arName = pv?.AreaCode is not null && areaMap.TryGetValue(pv.AreaCode, out var aName) ? aName : "";
+                var pvDealer = dl?.ProvinceCode is not null && provMap.TryGetValue(dl.ProvinceCode, out var pd) ? pd : null;
+                var arDealer = pvDealer?.AreaCode is not null && areaMap.TryGetValue(pvDealer.AreaCode, out var ad) ? ad : "";
+                var cusProvCode = dlrCusMap.GetValueOrDefault(Norm(x.CustomerCodeBuyer));
+                var pvCus = cusProvCode is not null && provMap.TryGetValue(cusProvCode, out var pc) ? pc : null;
+                var arCus = pvCus?.AreaCode is not null && areaMap.TryGetValue(pvCus.AreaCode, out var ac) ? ac : "";
                 carMap.TryGetValue(x.CarId, out var cv);
                 var verified = (x.CtmCareFlag ?? "0") == "1";
                 return new
                 {
                     dealNo = x.DealNo,
-                    dealDate = x.DealDate.ToString("yyyy-MM-dd"),
+                    dealDate = x.CreatedDate.ToString("yyyy-MM-dd"),
                     deliveryDate = x.DeliveryDate?.ToString("yyyy-MM-dd"),
                     dealerCode = x.DealerCode ?? "",
                     dealerName = dl?.DealerName ?? "",
                     zoneCode = zc ?? "",
-                    areaName = arName,
-                    provinceName = pv?.ProvinceName ?? "",
+                    areaNameDealer = arDealer,
+                    areaName = !string.IsNullOrEmpty(arCus) ? arCus : arDealer,
+                    provinceName = pvCus?.ProvinceName ?? pvDealer?.ProvinceName ?? "",
                     vin = cv?.VIN ?? x.VIN ?? x.CarId,
                     modelCode = cv?.ModelCode ?? "",
                     specCode = cv?.SpecCode ?? "",
@@ -591,9 +621,7 @@ public static class WarrantyWave4Endpoints
                     ctmCareUpdDate = x.CtmCareUpdDate?.ToString("yyyy-MM-dd"),
                     priceAFVAT = x.PriceAFVAT
                 };
-            }).Where(r => (includeWh || !string.IsNullOrEmpty(r.zoneCode))
-                       && (zFilter.Length == 0 || Norm(r.zoneCode) == zFilter))
-              .ToList();
+            }).ToList();
 
             var pivotByDealer = rows
                 .GroupBy(r => new { r.areaName, r.provinceName, r.dealerCode, r.dealerName })
@@ -646,7 +674,7 @@ public static class WarrantyWave4Endpoints
             if (!string.IsNullOrWhiteSpace(vin))
             {
                 var v = Norm(vin);
-                q = q.Where(x => x.VIN.Contains(v));
+                q = q.Where(x => x.VIN.ToUpper().Contains(v));
             }
             if (!string.IsNullOrWhiteSpace(dealerCode))
             {
@@ -707,11 +735,14 @@ public static class WarrantyWave4Endpoints
                 });
 
             var validated = new List<(InvCarWarranty Entity, DateTime WarDate, DateTime ExpDate, string? Remark)>();
+            var seenVins = new HashSet<string>();
             foreach (var r in rows)
             {
                 var vin = Norm(r.VIN);
                 if (vin.Length == 0)
                     return Results.BadRequest(new { errorCode = "ErrHTC.Inv_CarWarrantyUpdate_InvalidValue", error = "VIN không được trống." });
+                if (!seenVins.Add(vin))
+                    return Results.BadRequest(new { errorCode = "ErrHTC.Inv_CarWarrantyUpdate_InvalidValue", error = $"VIN '{vin}' bị trùng trong danh sách cập nhật." });
                 if (!r.WarrantyDate.HasValue)
                     return Results.BadRequest(new { errorCode = "ErrHTC.Inv_CarWarrantyUpdate_InvalidValue", error = $"VIN {vin}: Ngày bảo hành không được trống." });
                 if (!r.DealerDateExpired.HasValue)
@@ -904,7 +935,7 @@ public static class WarrantyWave4Endpoints
                     pointVCUse = used,
                     isUsed = used > 0m
                 };
-            }).ToList();
+            }).Where(x => !isLocked || x.isUsed).ToList();
 
             return Results.Ok(new
             {
@@ -918,7 +949,7 @@ public static class WarrantyWave4Endpoints
         });
 
         war.MapPost("/member-voucher/apply", async (
-            WarMemberVoucherApplyDto dto, AppDbContext db, ITenantContext t) =>
+            WarMemberVoucherApplyDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
             var roNo = Norm(dto.RoNo);
             var memberNo = Norm(dto.MemberNo);
@@ -945,6 +976,18 @@ public static class WarrantyWave4Endpoints
                 {
                     errorCode = "ErrCarSv.Ser_Order_Part_Save_Input_InvalidVoucherInOtherOrderNo",
                     error = "Không có Voucher nào được chọn!"
+                });
+
+            var dupVoucher = lines
+                .Select(l => Norm(l.VoucherNo))
+                .Where(v => v.Length > 0)
+                .GroupBy(v => v)
+                .FirstOrDefault(g => g.Count() > 1);
+            if (dupVoucher is not null)
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.Ser_RO_UpdateMemberVoucher_VoucherNoIsDuplicate",
+                    error = $"Mã Voucher '{dupVoucher.Key}' bị trùng trong danh sách!"
                 });
 
             var today = DateTime.Today;
@@ -1006,7 +1049,7 @@ public static class WarrantyWave4Endpoints
                 accepted.Add((voucher, l.PointVCUse));
             }
 
-            if (dto.AmountFinal > 0m && totalUse > dto.AmountFinal)
+            if (totalUse > dto.AmountFinal)
                 return Results.BadRequest(new
                 {
                     errorCode = "ErrCarSv.Ser_Order_Part_Save_Input_InvalidVoucherInOtherOrderNo",
@@ -1044,6 +1087,10 @@ public static class WarrantyWave4Endpoints
                         AppliedAt = DateTime.Now
                     });
                 }
+
+                ro.PointVoucher = totalUse;
+                ro.LogLUDateTime = DateTime.Now;
+                ro.LogLUBy = Who(user);
 
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
@@ -1084,41 +1131,44 @@ public static class WarrantyWave4Endpoints
                     error = "Tham số phân trang không hợp lệ (page >= 1, pageSize 1..100)."
                 });
 
-            var q = db.ServiceCars.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1");
+            var q = from c in db.ServiceCars.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1")
+                    join cus in db.ServiceCustomers.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1")
+                        on c.CusID equals cus.CusCode
+                    select new { c, cus };
             if (!string.IsNullOrWhiteSpace(plateNo))
             {
                 var p = Norm(plateNo);
-                q = q.Where(c => (c.PlateNo ?? "").ToUpper().Contains(p));
+                q = q.Where(x => (x.c.PlateNo ?? "").ToUpper().Contains(p));
             }
             if (!string.IsNullOrWhiteSpace(frameNo))
             {
                 var f = Norm(frameNo);
-                q = q.Where(c => c.FrameNo.Contains(f));
+                q = q.Where(x => x.c.FrameNo.ToUpper().Contains(f));
             }
             if (!string.IsNullOrWhiteSpace(engineNo))
             {
                 var e = Norm(engineNo);
-                q = q.Where(c => (c.EngineNo ?? "").ToUpper().Contains(e));
+                q = q.Where(x => (x.c.EngineNo ?? "").ToUpper().Contains(e));
             }
             if (!string.IsNullOrWhiteSpace(cusName))
             {
-                var cn = cusName.Trim();
-                q = q.Where(c => (c.CusName ?? "").Contains(cn));
+                var pat = LikePat(cusName);
+                q = q.Where(x => EF.Functions.Like(x.cus.CusName, pat, "\\"));
             }
             if (!string.IsNullOrWhiteSpace(dealerCode))
             {
                 var dc = Norm(dealerCode);
-                q = q.Where(c => c.DealerCode == dc);
+                q = q.Where(x => x.c.DealerCode == dc);
             }
             if (!string.IsNullOrWhiteSpace(tradeMark))
             {
                 var tm = Norm(tradeMark);
-                q = q.Where(c => (c.TradeMark ?? "").ToUpper() == tm);
+                q = q.Where(x => (x.c.TradeMark ?? "").ToUpper() == tm);
             }
 
             var totalCount = await q.CountAsync();
             var pageCount = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
-            var cars = await q.OrderByDescending(c => c.Id)
+            var rows = await q.OrderByDescending(x => x.c.Id)
                 .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
 
             var modelMap = await db.ServiceModels.Where(m => m.OrgId == t.OrgId)
@@ -1126,27 +1176,28 @@ public static class WarrantyWave4Endpoints
             var dealerMap = await db.Dealers.Where(d => d.OrgId == t.OrgId)
                 .ToDictionaryAsync(d => Norm(d.DealerCode), d => d.DealerName);
 
-            var items = cars.Select(c => new
+            var items = rows.Select(x => new
             {
-                c.Id,
-                c.CarID,
-                c.PlateNo,
-                c.FrameNo,
-                c.EngineNo,
-                c.ColorCode,
-                c.TradeMark,
-                c.ModelCode,
-                modelName = c.ModelCode is not null && modelMap.TryGetValue(Norm(c.ModelCode), out var mn) ? mn : c.ModelCode ?? "",
-                c.DealerCode,
-                dealerName = c.DealerCode is not null && dealerMap.TryGetValue(Norm(c.DealerCode), out var dn) ? dn : "",
-                c.CusID,
-                c.CusName,
-                c.CusMobile,
-                c.CurrentKm,
-                c.DateBuyCar,
-                warrantyRegistrationDate = c.WarrantyRegistrationDate?.ToString("yyyy-MM-dd"),
-                warrantyExpiresDate = c.WarrantyExpiresDate?.ToString("yyyy-MM-dd"),
-                cusConfirmedWarrantyDate = c.CusConfirmedWarrantyDate?.ToString("yyyy-MM-dd")
+                x.c.Id,
+                x.c.CarID,
+                x.c.PlateNo,
+                x.c.FrameNo,
+                x.c.EngineNo,
+                x.c.ColorCode,
+                x.c.TradeMark,
+                x.c.ModelCode,
+                modelName = x.c.ModelCode is not null && modelMap.TryGetValue(Norm(x.c.ModelCode), out var mn) ? mn : x.c.ModelCode ?? "",
+                x.c.DealerCode,
+                dealerName = x.c.DealerCode is not null && dealerMap.TryGetValue(Norm(x.c.DealerCode), out var dn) ? dn : "",
+                x.c.CusID,
+                cusName = x.cus.CusName,
+                cusMobile = x.cus.Mobile ?? x.c.CusMobile,
+                cusAddress = x.cus.Address ?? "",
+                x.c.CurrentKm,
+                x.c.DateBuyCar,
+                warrantyRegistrationDate = x.c.WarrantyRegistrationDate?.ToString("yyyy-MM-dd"),
+                warrantyExpiresDate = x.c.WarrantyExpiresDate?.ToString("yyyy-MM-dd"),
+                cusConfirmedWarrantyDate = x.c.CusConfirmedWarrantyDate?.ToString("yyyy-MM-dd")
             }).ToList();
 
             return Results.Ok(new { page, pageSize, pageCount, totalCount, count = items.Count, items });
@@ -1169,8 +1220,11 @@ public static class WarrantyWave4Endpoints
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var s = q.Trim();
-                qry = qry.Where(c => c.CusCode.Contains(s.ToUpper()) || c.CusName.Contains(s)
-                    || (c.Mobile ?? "").Contains(s) || (c.Address ?? "").Contains(s));
+                var su = s.ToUpperInvariant();
+                var pat = LikePat(s);
+                qry = qry.Where(c => c.CusCode.ToUpper().Contains(su) || EF.Functions.Like(c.CusName, pat, "\\")
+                    || (c.Mobile ?? "").Contains(s) || (c.Address != null && EF.Functions.Like(c.Address, pat, "\\"))
+                    || (c.IDCardNo ?? "").ToUpper().Contains(su));
             }
 
             var items = await qry.OrderByDescending(c => c.Id).Take(500)
@@ -1186,6 +1240,7 @@ public static class WarrantyWave4Endpoints
                     c.TaxCode,
                     c.Fax,
                     c.Sex,
+                    c.IDCardNo,
                     c.DealerCode,
                     c.IsNormal,
                     c.FlagActive,
@@ -1201,6 +1256,15 @@ public static class WarrantyWave4Endpoints
             var err = ValidateCustomerNormalInput(dto.CusName, dto.Address, dto.Mobile, dto.Sex, requireAll: true);
             if (err is not null)
                 return Results.BadRequest(new { errorCode = err.Value.Code, error = err.Value.Msg });
+            if (string.IsNullOrWhiteSpace(dto.IDCardNo))
+                return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_Customer_Create", error = "Nhập số CMND/CCCD." });
+            var idCard = dto.IDCardNo.Trim();
+            if (await db.ServiceCustomers.AnyAsync(c => c.OrgId == t.OrgId && c.FlagActive == "1" && c.IDCardNo == idCard))
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.mycheck_Ser_Customer_ExistIDCardNo",
+                    error = $"Số CMND/CCCD '{idCard}' đã tồn tại."
+                });
 
             var who = Who(user);
             var now = DateTime.Now;
@@ -1229,6 +1293,7 @@ public static class WarrantyWave4Endpoints
                 TaxCode = dto.TaxCode?.Trim(),
                 Fax = dto.Fax?.Trim(),
                 Sex = dto.Sex!.Trim(),
+                IDCardNo = idCard,
                 DealerCode = string.IsNullOrWhiteSpace(dto.DealerCode) ? "VN001" : Norm(dto.DealerCode),
                 Note = dto.Note?.Trim(),
                 FlagActive = "1",
@@ -1241,7 +1306,7 @@ public static class WarrantyWave4Endpoints
 
             db.ServiceCustomers.Add(entity);
             await db.SaveChangesAsync();
-            return Results.Ok(new { entity.CusCode, entity.CusName, entity.Mobile, entity.Address, entity.Sex, entity.FlagActive });
+            return Results.Ok(new { entity.CusCode, entity.CusName, entity.Mobile, entity.Address, entity.Sex, entity.IDCardNo, entity.FlagActive });
         });
 
         war.MapPut("/customer-normal/{cusCode}", async (
@@ -1255,21 +1320,39 @@ public static class WarrantyWave4Endpoints
                     errorCode = "ErrCarSv.Ser_Customer_CheckDB_CusIDNotFound",
                     error = $"Không tìm thấy khách hàng '{code}'."
                 });
+            if (entity.FlagActive != "1")
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.Ser_Customer_Delete",
+                    error = $"Khách hàng '{code}' đã ngừng hoạt động, không thể cập nhật."
+                });
 
             // Partial PUT anti-wipe: hợp nhất giá trị mới/cũ trước khi validate
             var nextName = dto.CusName is not null ? dto.CusName.Trim() : entity.CusName;
             var nextAddr = dto.Address is not null ? dto.Address.Trim() : entity.Address;
             var nextMobile = dto.Mobile is not null ? dto.Mobile.Trim() : entity.Mobile;
             var nextSex = dto.Sex is not null ? dto.Sex.Trim() : entity.Sex;
+            var nextIdCard = dto.IDCardNo is not null ? dto.IDCardNo.Trim() : entity.IDCardNo;
 
             var err = ValidateCustomerNormalInput(nextName, nextAddr, nextMobile, nextSex, requireAll: true);
             if (err is not null)
                 return Results.BadRequest(new { errorCode = err.Value.Code, error = err.Value.Msg });
+            if (nextSex is not ("0" or "1"))
+                return Results.BadRequest(new { errorCode = "ErrCarSv.CarSv_Ser_CustomerCar_Create_InvalidGender", error = "Giới tính phải là 0 (Nữ) hoặc 1 (Nam)." });
+            if (string.IsNullOrWhiteSpace(nextIdCard))
+                return Results.BadRequest(new { errorCode = "ErrCarSv.Ser_Customer_Update", error = "Số CMND/CCCD không được trống." });
+            if (await db.ServiceCustomers.AnyAsync(c => c.OrgId == t.OrgId && c.FlagActive == "1" && c.CusCode != code && c.IDCardNo == nextIdCard))
+                return Results.BadRequest(new
+                {
+                    errorCode = "ErrCarSv.mycheck_Ser_Customer_ExistIDCardNo",
+                    error = $"Số CMND/CCCD '{nextIdCard}' đã tồn tại."
+                });
 
             entity.CusName = nextName;
             entity.Address = nextAddr;
             entity.Mobile = nextMobile;
             entity.Sex = nextSex;
+            entity.IDCardNo = nextIdCard;
             if (dto.Tel is not null) entity.Tel = dto.Tel.Trim();
             if (dto.Email is not null) entity.Email = dto.Email.Trim();
             if (dto.TaxCode is not null) entity.TaxCode = dto.TaxCode.Trim();
@@ -1288,7 +1371,7 @@ public static class WarrantyWave4Endpoints
             return Results.Ok(new
             {
                 entity.CusCode, entity.CusName, entity.Address, entity.Mobile,
-                entity.Tel, entity.Email, entity.TaxCode, entity.Fax, entity.Sex, entity.FlagActive
+                entity.Tel, entity.Email, entity.TaxCode, entity.Fax, entity.Sex, entity.IDCardNo, entity.FlagActive
             });
         });
 
@@ -1328,6 +1411,7 @@ public static class WarrantyWave4Endpoints
             AppDbContext db, ITenantContext t,
             string? cusName, string? plateNo, string? frameNo, string? mobile,
             string? tradeMark, string? modelCode, string? dealerCode, int? dobMonth,
+            string? address, string? idCardNo, string? taxCode, string? isActive,
             int page = 1, int pageSize = 30) =>
         {
             if (page < 1 || pageSize < 1 || pageSize > 200)
@@ -1337,16 +1421,35 @@ public static class WarrantyWave4Endpoints
                     error = "Tham số phân trang không hợp lệ (page >= 1, pageSize 1..200)."
                 });
 
-            var cq = db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1");
+            var cq = db.ServiceCustomers.Where(c => c.OrgId == t.OrgId);
+            var activeFilter = string.IsNullOrWhiteSpace(isActive) ? "1" : isActive.Trim().ToUpperInvariant();
+            if (activeFilter != "ALL")
+                cq = cq.Where(c => c.FlagActive == activeFilter);
             if (!string.IsNullOrWhiteSpace(cusName))
             {
-                var cn = cusName.Trim();
-                cq = cq.Where(c => c.CusName.Contains(cn) || c.CusCode.Contains(cn.ToUpper()));
+                var cn = cusName.Trim().ToUpperInvariant();
+                var pat = LikePat(cusName);
+                cq = cq.Where(c => EF.Functions.Like(c.CusName, pat, "\\") || c.CusCode.ToUpper().Contains(cn));
             }
             if (!string.IsNullOrWhiteSpace(mobile))
             {
                 var mb = mobile.Trim();
                 cq = cq.Where(c => (c.Mobile ?? "").Contains(mb) || (c.Tel ?? "").Contains(mb));
+            }
+            if (!string.IsNullOrWhiteSpace(address))
+            {
+                var pat = LikePat(address);
+                cq = cq.Where(c => c.Address != null && EF.Functions.Like(c.Address, pat, "\\"));
+            }
+            if (!string.IsNullOrWhiteSpace(idCardNo))
+            {
+                var ic = idCardNo.Trim().ToUpperInvariant();
+                cq = cq.Where(c => (c.IDCardNo ?? "").ToUpper().Contains(ic));
+            }
+            if (!string.IsNullOrWhiteSpace(taxCode))
+            {
+                var tc = taxCode.Trim().ToUpperInvariant();
+                cq = cq.Where(c => (c.TaxCode ?? "").ToUpper().Contains(tc));
             }
             if (!string.IsNullOrWhiteSpace(dealerCode))
                 cq = cq.Where(c => c.DealerCode == Norm(dealerCode));
@@ -1360,7 +1463,7 @@ public static class WarrantyWave4Endpoints
                 if (!string.IsNullOrWhiteSpace(plateNo))
                     carFilter = carFilter.Where(x => (x.PlateNo ?? "").ToUpper().Contains(Norm(plateNo)));
                 if (!string.IsNullOrWhiteSpace(frameNo))
-                    carFilter = carFilter.Where(x => x.FrameNo.Contains(Norm(frameNo)));
+                    carFilter = carFilter.Where(x => x.FrameNo.ToUpper().Contains(Norm(frameNo)));
                 if (!string.IsNullOrWhiteSpace(tradeMark))
                     carFilter = carFilter.Where(x => (x.TradeMark ?? "").ToUpper() == Norm(tradeMark));
                 if (!string.IsNullOrWhiteSpace(modelCode))
@@ -1390,14 +1493,26 @@ public static class WarrantyWave4Endpoints
                 {
                     c.CusCode,
                     c.CusName,
+                    c.Sex,
                     c.Mobile,
+                    c.Tel,
                     c.Email,
                     c.Address,
+                    c.IDCardNo,
+                    c.TaxCode,
                     c.DealerCode,
+                    c.ContName,
+                    c.ContMobile,
+                    c.FlagActive,
+                    logLUDateTime = c.LogLUDateTime?.ToString("yyyy-MM-dd HH:mm") ?? "",
                     dob = c.DOB?.ToString("yyyy-MM-dd"),
                     carId = firstCar?.CarID ?? "",
                     plateNo = string.Join(", ", ownCars.Select(x => x.PlateNo).Where(x => !string.IsNullOrWhiteSpace(x))),
                     frameNo = firstCar?.FrameNo ?? "",
+                    engineNo = firstCar?.EngineNo ?? "",
+                    productYear = firstCar?.ProductYear,
+                    colorCode = firstCar?.ColorCode ?? "",
+                    memberCarID = firstCar?.MemberCarID ?? "",
                     tradeMark = firstCar?.TradeMark ?? "",
                     modelName = firstCar?.ModelCode is not null && modelMap.TryGetValue(Norm(firstCar.ModelCode), out var mn)
                         ? mn : firstCar?.ModelCode ?? ""
@@ -1519,12 +1634,20 @@ public static class WarrantyWave4Endpoints
                     errorCode = "ErrCarSv.Email_ConfigSendAuto_Create",
                     error = "Loại email (TypeEmail) phải nằm trong 0..7."
                 });
-            if (dto.StartDate.HasValue && dto.EndDate.HasValue && dto.StartDate.Value.Date > dto.EndDate.Value.Date)
+            if (string.IsNullOrWhiteSpace(dto.AutoTime))
+                return Results.BadRequest(new { errorCode = "ErrCarSv.Email_ConfigSendAuto_Create", error = "Chưa nhập giờ gửi (AutoTime)." });
+            if (!dto.StartDate.HasValue || !dto.EndDate.HasValue)
+                return Results.BadRequest(new { errorCode = "ErrCarSv.Email_ConfigSendAuto_Create", error = "Chưa nhập khoảng ngày hiệu lực (StartDate/EndDate)." });
+            if (dto.StartDate.Value.Date > dto.EndDate.Value.Date)
                 return Results.BadRequest(new
                 {
                     errorCode = "ErrCarSv.Email_ConfigSendAuto_Create",
                     error = "Ngày bắt đầu không được lớn hơn ngày kết thúc."
                 });
+            if (sendMode == "1" && string.IsNullOrWhiteSpace(dto.AutoDate))
+                return Results.BadRequest(new { errorCode = "ErrCarSv.Email_ConfigSendAuto_Create", error = "Gửi một lần (SendMode=1) bắt buộc nhập Ngày gửi (AutoDate)." });
+            if (sendMode == "3" && string.IsNullOrWhiteSpace(dto.AutoDay))
+                return Results.BadRequest(new { errorCode = "ErrCarSv.Email_ConfigSendAuto_Create", error = "Gửi hàng tuần (SendMode=3) bắt buộc nhập Thứ trong tuần (AutoDay)." });
 
             var entity = new EmailConfigSendAuto
             {
@@ -1532,11 +1655,11 @@ public static class WarrantyWave4Endpoints
                 DealerCode = string.IsNullOrWhiteSpace(dto.DealerCode) ? "VN001" : Norm(dto.DealerCode),
                 SendMode = sendMode,
                 TypeEmail = typeEmail,
-                AutoTime = string.IsNullOrWhiteSpace(dto.AutoTime) ? "08:30" : dto.AutoTime.Trim(),
+                AutoTime = dto.AutoTime.Trim(),
                 AutoDate = dto.AutoDate?.Trim(),
                 AutoDay = dto.AutoDay?.Trim(),
-                StartDate = dto.StartDate?.Date,
-                EndDate = dto.EndDate?.Date,
+                StartDate = dto.StartDate.Value.Date,
+                EndDate = dto.EndDate.Value.Date,
                 ConfigDate = dto.ConfigDate?.Date ?? DateTime.Today,
                 Description = dto.Description?.Trim(),
                 IsActive = string.IsNullOrWhiteSpace(dto.IsActive) ? "1" : dto.IsActive.Trim()
@@ -1571,21 +1694,43 @@ public static class WarrantyWave4Endpoints
                     return Results.BadRequest(new { errorCode = "ErrCarSv.Email_ConfigSendAuto_Update", error = "TypeEmail phải nằm trong 0..7." });
                 entity.TypeEmail = te;
             }
+            if (dto.IsActive is not null)
+            {
+                var ia = dto.IsActive.Trim();
+                if (ia is not ("0" or "1"))
+                    return Results.BadRequest(new { errorCode = "ErrCarSv.Email_ConfigSendAuto_Update", error = "IsActive phải là 0 hoặc 1." });
+                entity.IsActive = ia;
+            }
+            if (dto.AutoTime is not null)
+            {
+                if (string.IsNullOrWhiteSpace(dto.AutoTime))
+                    return Results.BadRequest(new { errorCode = "ErrCarSv.Email_ConfigSendAuto_Update", error = "AutoTime không được trống." });
+                entity.AutoTime = dto.AutoTime.Trim();
+            }
+
             var nextStart = dto.StartDate ?? entity.StartDate;
             var nextEnd = dto.EndDate ?? entity.EndDate;
-            if (nextStart.HasValue && nextEnd.HasValue && nextStart.Value.Date > nextEnd.Value.Date)
+            if (!nextStart.HasValue || !nextEnd.HasValue)
+                return Results.BadRequest(new { errorCode = "ErrCarSv.Email_ConfigSendAuto_Update", error = "StartDate và EndDate không được trống." });
+            if (nextStart.Value.Date > nextEnd.Value.Date)
                 return Results.BadRequest(new { errorCode = "ErrCarSv.Email_ConfigSendAuto_Update", error = "Ngày bắt đầu không được lớn hơn ngày kết thúc." });
+
+            var nextMode = entity.SendMode;
+            var nextAutoDate = dto.AutoDate is not null ? dto.AutoDate.Trim() : entity.AutoDate;
+            var nextAutoDay = dto.AutoDay is not null ? dto.AutoDay.Trim() : entity.AutoDay;
+            if (nextMode == "1" && string.IsNullOrWhiteSpace(nextAutoDate))
+                return Results.BadRequest(new { errorCode = "ErrCarSv.Email_ConfigSendAuto_Update", error = "SendMode=1 bắt buộc có AutoDate." });
+            if (nextMode == "3" && string.IsNullOrWhiteSpace(nextAutoDay))
+                return Results.BadRequest(new { errorCode = "ErrCarSv.Email_ConfigSendAuto_Update", error = "SendMode=3 bắt buộc có AutoDay." });
 
             // Partial PUT anti-wipe
             if (dto.DealerCode is not null) entity.DealerCode = Norm(dto.DealerCode);
-            if (dto.AutoTime is not null) entity.AutoTime = dto.AutoTime.Trim();
-            if (dto.AutoDate is not null) entity.AutoDate = dto.AutoDate.Trim();
-            if (dto.AutoDay is not null) entity.AutoDay = dto.AutoDay.Trim();
-            if (dto.StartDate.HasValue) entity.StartDate = dto.StartDate.Value.Date;
-            if (dto.EndDate.HasValue) entity.EndDate = dto.EndDate.Value.Date;
+            entity.AutoDate = nextAutoDate;
+            entity.AutoDay = nextAutoDay;
+            entity.StartDate = nextStart.Value.Date;
+            entity.EndDate = nextEnd.Value.Date;
             if (dto.ConfigDate.HasValue) entity.ConfigDate = dto.ConfigDate.Value.Date;
             if (dto.Description is not null) entity.Description = dto.Description.Trim();
-            if (dto.IsActive is not null) entity.IsActive = dto.IsActive.Trim() == "0" ? "0" : "1";
 
             await db.SaveChangesAsync();
             return Results.Ok(new { entity.Id, entity.DealerCode, entity.SendMode, entity.TypeEmail, entity.AutoTime, entity.Description, entity.IsActive });
@@ -1633,8 +1778,17 @@ public static class WarrantyWave4Endpoints
             var bq = db.EmailBatches.Where(x => x.OrgId == t.OrgId);
             if (fromDate.HasValue) bq = bq.Where(x => x.CreatedAt >= fromDate.Value.Date);
             if (toDate.HasValue) bq = bq.Where(x => x.CreatedAt < toDate.Value.Date.AddDays(1));
-            if (!string.IsNullOrWhiteSpace(batchNo)) bq = bq.Where(x => x.BatchNo.Contains(Norm(batchNo)));
+            if (!string.IsNullOrWhiteSpace(batchNo)) bq = bq.Where(x => x.BatchNo.ToUpper().Contains(Norm(batchNo)));
             if (!string.IsNullOrWhiteSpace(dealerCode)) bq = bq.Where(x => x.DealerCode == Norm(dealerCode));
+
+            var teFilter = (typeEmail ?? "").Trim();
+            if (teFilter.Length > 0)
+            {
+                var bSend = await db.EmailSends.Where(s => s.OrgId == t.OrgId && s.EmailType == teFilter).Select(s => s.BatchNo).Distinct().ToListAsync();
+                var bTemp = await db.EmailSendAutoTemps.Where(a => a.OrgId == t.OrgId && a.BatchId != null && a.TypeEmail == teFilter).Select(a => a.BatchId!).Distinct().ToListAsync();
+                var matchedBatches = bSend.Concat(bTemp).Distinct().ToList();
+                bq = bq.Where(b => matchedBatches.Contains(b.BatchNo));
+            }
 
             var batches = await bq.OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync();
             var batchNos = batches.Select(b => b.BatchNo).ToList();
@@ -1649,7 +1803,6 @@ public static class WarrantyWave4Endpoints
             var sendsByBatch = sends.GroupBy(s => s.BatchNo).ToDictionary(g => g.Key, g => g.ToList());
             var tempsByBatch = temps.GroupBy(x => x.BatchId!).ToDictionary(g => g.Key, g => g.ToList());
 
-            var teFilter = (typeEmail ?? "").Trim();
             var items = batches.Select(b =>
             {
                 var bs = sendsByBatch.GetValueOrDefault(b.BatchNo, new List<EmailSend>());
@@ -1749,14 +1902,16 @@ public static class WarrantyWave4Endpoints
         // =========================================================================
         war.MapGet("/sms-mng/list", async (
             AppDbContext db, ITenantContext t,
-            string? batchId, DateTime? fromDate, DateTime? toDate, string? effectStatus, string? batchType) =>
+            string? batchId, string? accountCode, DateTime? fromDate, DateTime? toDate, string? effectStatus, string? batchType) =>
         {
             if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
                 return Results.BadRequest(new { errorCode = "ErrCarSv.SmsAccount_Get", error = "Khoảng ngày không hợp lệ." });
 
             var bq = db.SmsBatches.Where(x => x.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(batchId))
-                bq = bq.Where(x => x.BatchId.Contains(batchId.Trim()));
+                bq = bq.Where(x => x.BatchId.ToUpper().Contains(Norm(batchId)));
+            if (!string.IsNullOrWhiteSpace(accountCode))
+                bq = bq.Where(x => x.AccountCode == Norm(accountCode));
             if (fromDate.HasValue)
                 bq = bq.Where(x => x.CreatedDTime >= fromDate.Value.Date);
             if (toDate.HasValue)
@@ -1856,12 +2011,21 @@ public static class WarrantyWave4Endpoints
         });
 
         war.MapPost("/sms-mng/{batchId}/cancel", async (
-            string batchId, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+            string batchId, string? accountCode, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
             var id = batchId.Trim();
             var batch = await db.SmsBatches.FirstOrDefaultAsync(b => b.OrgId == t.OrgId && b.BatchId == id);
             if (batch is null)
                 return Results.NotFound(new { errorCode = "ErrCarSv.SmsAccount_Get", error = $"Không tìm thấy lô SMS '{id}'." });
+
+            if (!string.IsNullOrWhiteSpace(accountCode))
+            {
+                var callerCode = Norm(accountCode);
+                var callerAcc = await db.SmsAccounts.FirstOrDefaultAsync(a => a.OrgId == t.OrgId && a.AccountCode == callerCode && a.FlagActive == "1");
+                var isSysAdmin = callerAcc?.FlagSysAdmin == "1";
+                if (!isSysAdmin && !string.Equals(Norm(batch.AccountCode), callerCode, StringComparison.OrdinalIgnoreCase))
+                    return Results.BadRequest(new { errorCode = "ErrCarSv.SmsAccount_Get", error = $"Tài khoản '{callerCode}' không có quyền hủy lô thuộc '{batch.AccountCode}'." });
+            }
 
             if (batch.EffectStatus != "P")
                 return Results.BadRequest(new
@@ -1927,7 +2091,7 @@ public static class WarrantyWave4Endpoints
                 return Results.NotFound(new { errorCode = "ErrCarSv.SmsAccount_Get", error = $"Không tìm thấy lô SMS '{id}'." });
 
             var failed = await db.SmsSends
-                .Where(s => s.OrgId == t.OrgId && s.BatchId == id && s.SendStatus == "R")
+                .Where(s => s.OrgId == t.OrgId && s.BatchId == id && s.SendStatus == "R" && !s.InvalidMobile)
                 .ToListAsync();
             if (failed.Count == 0)
                 return Results.BadRequest(new
@@ -2036,7 +2200,7 @@ record WarMemberVoucherLineDto(string? VoucherNo, decimal PointVCUse);
 record WarMemberVoucherApplyDto(string? RoNo, string? MemberNo, decimal AmountFinal, List<WarMemberVoucherLineDto>? Lines);
 record WarCustomerNormalDto(
     string? CusCode, string? CusName, string? Address, string? Mobile, string? Tel,
-    string? Email, string? TaxCode, string? Fax, string? Sex, string? DealerCode,
+    string? Email, string? TaxCode, string? Fax, string? Sex, string? IDCardNo, string? DealerCode,
     string? Note, string? FlagActive);
 record WarCustomerListCareRowDto(string? CusCode, string? CarID, string? PlateNo, string? CusName, string? Mobile, string? DealerCode);
 record WarCustomerListCareDto(string? CareType, DateTime? ContactDate, string? Note, List<WarCustomerListCareRowDto>? Customers);

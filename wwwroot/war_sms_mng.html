@@ -27,6 +27,7 @@
 <div class="card">
   <div class="grid">
     <div><label>Mã lô (BatchId)</label><input id="qBatch" placeholder="SMS-W4-001"></div>
+    <div><label>Tài khoản SMS</label><input id="qAccount" placeholder="ACC-W5-01"></div>
     <div><label>Từ ngày</label><input type="date" id="qFrom"></div>
     <div><label>Đến ngày</label><input type="date" id="qTo"></div>
     <div><label>Trạng thái</label><select id="qStatus"><option value="">Tất cả</option><option value="P">P - Chờ gửi</option><option value="G">G - Đang gửi</option><option value="F">F - Hoàn thành</option><option value="C">C - Đã hủy</option><option value="R">R - Từ chối/Lỗi</option></select></div>
@@ -42,8 +43,8 @@
   <b>Danh sách lô SMS (<span id="tot">0</span>)</b>
   <div class="wrap">
     <table>
-      <thead><tr><th>STT</th><th>Mã lô</th><th>Tài khoản</th><th>Loại</th><th>Trạng thái</th><th>Người gửi</th><th>Ngày tạo</th><th class="num">Tổng</th><th class="num">Xong</th><th class="num">Chờ</th><th class="num">Lỗi/Hủy</th><th class="num">Tiền thực</th><th>Thao tác</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="13" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th>STT</th><th>Mã lô</th><th>Tài khoản</th><th>Loại</th><th>Kiểu gửi</th><th>Trạng thái</th><th>Người gửi</th><th>Ngày hiệu lực</th><th>Ngày tạo</th><th class="num">Tổng</th><th class="num">Xong</th><th class="num">Chờ</th><th class="num">Lỗi/Hủy</th><th class="num">Dự kiến</th><th class="num">Tiền thực</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="16" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -85,6 +86,7 @@ async function loadList() {
   await getToken();
   const p = new URLSearchParams();
   if (F("qBatch").value.trim()) p.set("batchId", F("qBatch").value.trim());
+  if (F("qAccount").value.trim()) p.set("accountCode", F("qAccount").value.trim());
   if (F("qFrom").value) p.set("fromDate", F("qFrom").value);
   if (F("qTo").value) p.set("toDate", F("qTo").value);
   if (F("qStatus").value) p.set("effectStatus", F("qStatus").value);
@@ -99,15 +101,16 @@ async function loadList() {
   const items = d.items || [];
   F("tot").textContent = items.length;
   F("rows").innerHTML = items.map((x, i) => `<tr>
-    <td>${i + 1}</td><td><b>${esc(x.batchId)}</b></td><td>${esc(x.accountCode)}</td><td>${esc(x.batchType)}</td>
-    <td>${esc(x.effectStatusName)}</td><td>${esc(x.senderKind)}</td><td>${esc(x.createdDTime)}</td>
+    <td>${i + 1}</td><td><b>${esc(x.batchId)}</b></td><td>${esc(x.accountCode)}</td><td>${esc(x.batchType)}</td><td>${esc(x.sendType)}</td>
+    <td>${esc(x.effectStatusName)}</td><td>${esc(x.senderKind)}</td><td>${esc(x.effectDTime)}</td><td>${esc(x.createdDTime)}</td>
     <td class="num">${x.countAll}</td><td class="num ok">${x.countFinish}</td><td class="num">${x.countProgress}</td><td class="num err">${x.countCancelAndReject}</td>
+    <td class="num">${Number(x.costInit || 0).toLocaleString("vi-VN")}</td>
     <td class="num">${Number(x.costActual || 0).toLocaleString("vi-VN")}</td>
     <td>
       <button class="sm view-sms" data-id="${esc(x.batchId)}">Chi tiết</button>
       ${x.effectStatus === "P" ? `<button class="sm cancel-sms" data-id="${esc(x.batchId)}">Hủy lô</button>` : ""}
     </td>
-  </tr>`).join("") || '<tr><td colspan="13" class="muted">Không có lô SMS.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="16" class="muted">Không có lô SMS.</td></tr>';
 }
 
 async function loadDetail(batchId) {

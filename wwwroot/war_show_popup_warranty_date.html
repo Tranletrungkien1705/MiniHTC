@@ -36,6 +36,8 @@
   <div class="bar">
     <button class="primary" id="btnSearch">Tìm kiếm</button>
     <button id="btnApply" class="primary">Lưu thay đổi hàng loạt</button>
+    <input id="csvInput" placeholder="Import nhanh: VIN,YYYY-MM-DD,YYYY-MM-DD,Ghi chú" style="max-width:340px">
+    <button id="btnCsvApply">Nhập nhanh &amp; Lưu</button>
     <span id="msg"></span>
   </div>
 </div>
@@ -125,6 +127,20 @@ async function applyBatch() {
 
 F("btnSearch").addEventListener("click", loadList);
 F("btnApply").addEventListener("click", applyBatch);
+F("btnCsvApply").addEventListener("click", async () => {
+  const raw = F("csvInput").value.trim();
+  if (!raw) return;
+  await getToken();
+  const rows = raw.split(";").map(s => s.trim()).filter(Boolean).map(line => {
+    const p = line.split(",");
+    return { vin: (p[0] || "").trim(), warrantyDate: (p[1] || "").trim() || null, dealerDateExpired: (p[2] || "").trim() || null, remark: (p[3] || "").trim() || null };
+  });
+  const r = await fetch("/api/war/inv-car-warranty/batch-update", { method: "POST", headers: H(true), body: JSON.stringify({ rows }) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = (d.errorCode ? `[${d.errorCode}] ` : "") + (d.error || r.status); return; }
+  F("msg").className = "ok"; F("msg").textContent = d.message || `Đã cập nhật ${d.updated} VIN.`;
+  await loadList();
+});
 loadList();
 </script>
 </body>

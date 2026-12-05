@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo Pivot khách thăm Showroom</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .num{text-align:right} .ok{color:#16a34a;font-weight:600} .err{color:#dc2626;font-weight:600} #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Báo cáo Pivot thống kê khách thăm Showroom <span class="muted">(port 1:1 FrmPivotCtmVisit.cs — Dlr_CtmVisit)</span></h1>
+<p class="muted">Thống kê lượt khách ghé thăm theo đại lý, dòng xe quan tâm, giới tính (0 Nam / 1 Nữ) và độ tuổi.</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Từ ngày</label><input type="date" id="qFrom"></div>
+    <div><label>Đến ngày</label><input type="date" id="qTo"></div>
+    <div><label>Đại lý</label><input id="qDealer" placeholder="VN001"></div>
+    <div><label>Giới tính</label><select id="qGender"><option value="">Tất cả</option><option value="0">0 - Nam</option><option value="1">1 - Nữ</option></select></div>
+    <div><label>Model</label><input id="qModel" placeholder="TUCSON"></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnSearch">Truy vấn Pivot</button>
+    <span class="muted">Tổng lượt: <b id="kTot">0</b> · Nam: <b id="kMale">0</b> · Nữ: <b id="kFem">0</b></span>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <b>Ghi nhận lượt khách thăm mới</b>
+  <div class="grid" style="margin-top:8px">
+    <div><label>Đại lý *</label><input id="nDealer" value="VN001"></div>
+    <div><label>Giới tính</label><select id="nGender"><option value="0">0 - Nam</option><option value="1">1 - Nữ</option></select></div>
+    <div><label>Nhóm tuổi</label><select id="nAge"><option value="AGE_25_35">25 - 35 tuổi</option><option value="AGE_36_45">36 - 45 tuổi</option></select></div>
+    <div><label>Model quan tâm</label><input id="nModel" value="TUCSON"></div>
+  </div>
+  <div class="bar"><button class="primary" id="btnAdd">Lưu lượt khách thăm</button></div>
+</div>
+<div class="card">
+  <b>Bảng tổng hợp Pivot</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Mã đại lý</th><th>Tên đại lý</th><th>Model</th><th>Tên dòng xe</th><th>Giới tính</th><th>Nhóm tuổi</th><th class="num">Tổng lượt</th></tr></thead>
+      <tbody id="pRows"><tr><td colspan="8" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<div class="card">
+  <b>Chi tiết lượt khách (<span id="dTot">0</span>)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Mã lượt</th><th>Đại lý</th><th>Giới tính</th><th>Nhóm tuổi</th><th>Model</th><th>Thời gian thăm</th></tr></thead>
+      <tbody id="dRows"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H(json) { const h = { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; if (json) h["Content-Type"] = "application/json"; return h; }
+
+async function loadPivot() {
+  await getToken();
+  F("msg").textContent = "";
+  const p = new URLSearchParams();
+  if (F("qFrom").value) p.set("dateFrom", F("qFrom").value);
+  if (F("qTo").value) p.set("dateTo", F("qTo").value);
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+  if (F("qGender").value) p.set("gender", F("qGender").value);
+  if (F("qModel").value.trim()) p.set("modelCode", F("qModel").value.trim());
+
+  const r = await fetch("/api/war/pivot-ctm-visit?" + p.toString(), { headers: H(false) });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("kTot").textContent = d.totalVisits || 0;
+  F("kMale").textContent = d.maleCount || 0;
+  F("kFem").textContent = d.femaleCount || 0;
+  F("pRows").innerHTML = (d.pivot || []).map((x, i) => `<tr>
+    <td>${i + 1}</td><td><b>${esc(x.dealerCode)}</b></td><td>${esc(x.dealerName)}</td>
+    <td>${esc(x.modelCode)}</td><td>${esc(x.modelName)}</td><td>${esc(x.genderName)}</td>
+    <td>${esc(x.rangeAgeName)}</td><td class="num"><b>${x.total}</b></td>
+  </tr>`).join("") || '<tr><td colspan="8" class="muted">Không có dữ liệu Pivot.</td></tr>';
+
+  const det = d.details || [];
+  F("dTot").textContent = det.length;
+  F("dRows").innerHTML = det.map((x, i) => `<tr>
+    <td>${i + 1}</td><td>${esc(x.ctmVisitCode)}</td><td>${esc(x.dealerName)}</td>
+    <td>${esc(x.genderName)}</td><td>${esc(x.rangeAgeName)}</td><td>${esc(x.modelName)}</td><td>${esc(x.visitDTime)}</td>
+  </tr>`).join("") || '<tr><td colspan="7" class="muted">Chưa có chi tiết.</td></tr>';
+}
+
+F("btnAdd").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/war/pivot-ctm-visit", {
+    method: "POST", headers: H(true),
+    body: JSON.stringify({
+      dealerCode: F("nDealer").value.trim(),
+      gender: F("nGender").value,
+      rangeAgeCode: F("nAge").value,
+      modelCode: F("nModel").value.trim()
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("msg").className = "ok"; F("msg").textContent = "Đã ghi nhận lượt thăm " + d.ctmVisitCode;
+  await loadPivot();
+});
+
+F("btnSearch").addEventListener("click", loadPivot);
+loadPivot();
+</script>
+</body>
+</html>

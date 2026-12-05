@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tra cứu nhanh khách hàng dịch vụ</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .err{color:#dc2626;font-weight:600} #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Tra cứu nhanh khách hàng &amp; xe dịch vụ <span class="muted">(port 1:1 FrmCustomerSearch.cs — Ser_Customer / Ser_Car)</span></h1>
+<p class="muted">Tìm kiếm khách hàng theo họ tên, biển số, số khung, điện thoại với phân trang 20 / 30 / 50 bản ghi.</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Tên khách hàng</label><input id="qName" placeholder="Nguyễn Văn Minh"></div>
+    <div><label>Biển số</label><input id="qPlate" placeholder="30A-55501"></div>
+    <div><label>Số khung (VIN)</label><input id="qFrame" placeholder="RLUW5..."></div>
+    <div><label>Điện thoại</label><input id="qTel" placeholder="0912..."></div>
+    <div><label>Đại lý</label><input id="qDealer" placeholder="VN001"></div>
+    <div><label>Cỡ trang</label><select id="qSize"><option value="20">20</option><option value="30" selected>30</option><option value="50">50</option></select></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button id="btnPrev">Trang trước</button>
+    <span class="muted">Trang <b id="pInfo">1/1</b> (<b id="tot">0</b> kết quả)</span>
+    <button id="btnNext">Trang sau</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Biển số</th><th>Tên khách</th><th>Di động</th><th>Số khung</th><th>Model</th><th>Màu</th><th>Địa chỉ</th><th>Đại lý</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="9" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null, PAGE = 1, PAGE_COUNT = 1; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; }
+
+function buildQuery(p) {
+  const qs = new URLSearchParams();
+  if (F("qName").value.trim()) qs.set("cusName", F("qName").value.trim());
+  if (F("qPlate").value.trim()) qs.set("plateNo", F("qPlate").value.trim());
+  if (F("qFrame").value.trim()) qs.set("frameNo", F("qFrame").value.trim());
+  if (F("qTel").value.trim()) qs.set("tel", F("qTel").value.trim());
+  if (F("qDealer").value.trim()) qs.set("dealerCode", F("qDealer").value.trim());
+  qs.set("page", String(p));
+  qs.set("pageSize", F("qSize").value);
+  return qs.toString();
+}
+
+async function loadPage(p) {
+  await getToken();
+  PAGE = p;
+  const r = await fetch("/api/war/customer-search?" + buildQuery(p), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  PAGE_COUNT = Math.max(1, d.pageCount || 1);
+  F("tot").textContent = d.totalCount || 0;
+  F("pInfo").textContent = `${d.page}/${PAGE_COUNT}`;
+  F("rows").innerHTML = (d.items || []).map((x, i) => `<tr>
+    <td>${((d.page - 1) * d.pageSize) + i + 1}</td>
+    <td><b>${esc(x.plateNo)}</b></td><td>${esc(x.cusName)}</td><td>${esc(x.mobile || x.tel)}</td>
+    <td>${esc(x.frameNo)}</td><td>${esc(x.modelName)}</td><td>${esc(x.colorCode)}</td>
+    <td>${esc(x.address)}</td><td>${esc(x.dealerCode)}</td>
+  </tr>`).join("") || '<tr><td colspan="9" class="muted">Không có khách hàng.</td></tr>';
+}
+
+F("btnSearch").addEventListener("click", () => loadPage(1));
+F("qSize").addEventListener("change", () => loadPage(1));
+F("btnPrev").addEventListener("click", () => { if (PAGE > 1) loadPage(PAGE - 1); });
+F("btnNext").addEventListener("click", () => { if (PAGE < PAGE_COUNT) loadPage(PAGE + 1); });
+loadPage(1);
+</script>
+</body>
+</html>

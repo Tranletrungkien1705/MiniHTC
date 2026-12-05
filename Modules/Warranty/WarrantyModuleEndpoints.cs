@@ -130,6 +130,7 @@ public static class WarrantyModuleEndpoints
         app.MapWarrantyWave2Endpoints();
         app.MapWarrantyWave3Endpoints();
         app.MapWarrantyWave4Endpoints();
+        app.MapWarrantyWave5Endpoints();
 
         var war = app.MapGroup("/api/war").RequireAuthorization();
 

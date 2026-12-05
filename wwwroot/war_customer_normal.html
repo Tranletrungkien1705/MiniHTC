@@ -31,6 +31,7 @@
     <div><label>Mã KH (để trống tự sinh)</label><input id="fCode" placeholder="CUSN..."></div>
     <div><label>Họ tên / Tên tổ chức *</label><input id="fName" placeholder="Nguyễn Văn A"></div>
     <div><label>Di động *</label><input id="fMobile" placeholder="090..."></div>
+    <div><label>Số CMND/CCCD *</label><input id="fIdCard" placeholder="001088000401"></div>
     <div><label>Giới tính *</label><select id="fSex"><option value="">-- Chọn --</option><option value="1">Nam</option><option value="0">Nữ</option></select></div>
     <div><label>Địa chỉ *</label><input id="fAddress" placeholder="Số nhà, đường, quận..."></div>
     <div><label>Điện thoại cố định</label><input id="fTel"></div>
@@ -54,8 +55,8 @@
   </div>
   <div class="wrap">
     <table>
-      <thead><tr><th>STT</th><th>Mã KH</th><th>Họ tên</th><th>Giới tính</th><th>Di động</th><th>Email</th><th>Địa chỉ</th><th>MST</th><th>Đại lý</th><th>TT</th><th>Chọn</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th>STT</th><th>Mã KH</th><th>Họ tên</th><th>CMND/CCCD</th><th>Giới tính</th><th>Di động</th><th>Email</th><th>Địa chỉ</th><th>MST</th><th>Đại lý</th><th>TT</th><th>Chọn</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -85,7 +86,7 @@ function resetForm() {
   EDIT_CODE = null;
   F("modeLbl").textContent = "Tạo mới";
   F("fCode").disabled = false; F("fCode").value = "";
-  F("fName").value = ""; F("fMobile").value = ""; F("fSex").value = "";
+  F("fName").value = ""; F("fMobile").value = ""; F("fIdCard").value = ""; F("fSex").value = "";
   F("fAddress").value = ""; F("fTel").value = ""; F("fEmail").value = "";
   F("fTax").value = ""; F("fFax").value = ""; F("fDealer").value = "VN001";
   F("btnDelete").disabled = true;
@@ -97,6 +98,7 @@ function fillForm(x) {
   F("fCode").value = x.cusCode; F("fCode").disabled = true;
   F("fName").value = x.cusName || "";
   F("fMobile").value = x.mobile || "";
+  F("fIdCard").value = x.idCardNo || "";
   F("fSex").value = x.sex || "";
   F("fAddress").value = x.address || "";
   F("fTel").value = x.tel || "";
@@ -117,13 +119,13 @@ async function loadList() {
   if (!r.ok) { F("msg").textContent = "Lỗi: " + (d.error || r.status); return; }
   ITEMS = d.items || [];
   F("rows").innerHTML = ITEMS.map((x, i) => `<tr>
-    <td>${i + 1}</td><td><b>${esc(x.cusCode)}</b></td><td>${esc(x.cusName)}</td>
+    <td>${i + 1}</td><td><b>${esc(x.cusCode)}</b></td><td>${esc(x.cusName)}</td><td>${esc(x.idCardNo)}</td>
     <td>${x.sex === "1" ? "Nam" : x.sex === "0" ? "Nữ" : ""}</td>
     <td>${esc(x.mobile)}</td><td>${esc(x.email)}</td><td>${esc(x.address)}</td>
     <td>${esc(x.taxCode)}</td><td>${esc(x.dealerCode)}</td>
     <td>${x.flagActive === "1" ? "Hoạt động" : "Ngưng"}</td>
     <td><button class="sm pick-cus" data-idx="${i}">Sửa</button></td>
-  </tr>`).join("") || '<tr><td colspan="11" class="muted">Không có khách hàng.</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có khách hàng.</td></tr>';
 }
 
 async function saveCustomer() {
@@ -132,6 +134,7 @@ async function saveCustomer() {
     cusCode: F("fCode").value.trim() || null,
     cusName: F("fName").value.trim(),
     mobile: F("fMobile").value.trim(),
+    idCardNo: F("fIdCard").value.trim(),
     sex: F("fSex").value,
     address: F("fAddress").value.trim(),
     tel: F("fTel").value.trim() || null,

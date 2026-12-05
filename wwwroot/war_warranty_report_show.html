@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Xem &amp; in báo cáo bảo hành</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1260px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 2px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  label{font-size:12px;opacity:.7;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;box-sizing:border-box;width:100%}
+  button{cursor:pointer;width:auto} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.sm{padding:3px 8px;font-size:12px}
+  .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  .num{text-align:right} .ok{color:#16a34a;font-weight:600} .err{color:#dc2626;font-weight:600} #msg{font-size:13px}
+</style>
+</head>
+<body>
+<h1>Xem báo cáo nghiệm thu &amp; sửa chữa bảo hành <span class="muted">(port 1:1 FrmWarrantyReportShow.cs — Ser_ROWarrantyReport / Ser_ROAttachment)</span></h1>
+<p class="muted">Hai chế độ chuẩn: Giấy chấp thuận thanh toán bảo hành (ACCEPT_REPORT) và Báo cáo sửa chữa bảo hành chi tiết (REPAIR_REPORT).</p>
+<div class="card">
+  <div class="grid">
+    <div><label>Đại lý</label><input id="qDealer" placeholder="VN001"></div>
+    <div><label>Số BCBH (ROWNo)</label><input id="qRowNo" placeholder="ROW-W5-001"></div>
+    <div><label>Tháng chấp thuận (yyyy-MM)</label><input id="qMonth" placeholder="2026-12"></div>
+    <div><label>Tùy chọn VAT</label><select id="qVat"><option value="ALL">ALL</option><option value="8">VAT 8%</option><option value="10">VAT 10%</option></select></div>
+  </div>
+  <div class="bar">
+    <button class="primary" id="btnList">Danh sách BCBH</button>
+    <button class="primary" id="btnAccept">Xem Giấy chấp thuận (ACCEPT)</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<div class="card">
+  <b>Danh sách phiếu bảo hành (<span id="tot">0</span>)</b>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Số BCBH</th><th>Đại lý</th><th>Số RO</th><th>VIN</th><th>Biển số</th><th>Khách hàng</th><th>Trạng thái</th><th class="num">Giá trị</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<div class="card" id="acceptBox" style="display:none">
+  <b>Giấy chấp thuận thanh toán bảo hành — Tháng: <span id="aMonth"></span> (VAT: <span id="aVat"></span>)</b>
+  <p class="muted">Phụ tùng: <b id="aPart">0</b> đ · Công: <b id="aSer">0</b> đ · Tổng: <b id="aTot">0</b> đ</p>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>Số BCBH</th><th>Đại lý</th><th>Số RO</th><th>VIN</th><th>Ngày duyệt</th><th class="num">Phụ tùng</th><th class="num">Công</th><th class="num">Tổng</th></tr></thead>
+      <tbody id="aRows"></tbody>
+    </table>
+  </div>
+</div>
+<div class="card" id="repairBox" style="display:none">
+  <b>Báo cáo sửa chữa bảo hành: <span id="rNo"></span> (<span id="rDealer"></span>)</b>
+  <p class="muted" id="rMeta"></p>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Mã phụ tùng</th><th>Tên phụ tùng</th><th class="num">SL</th><th class="num">Đơn giá</th><th class="num">VAT%</th><th class="num">Thành tiền</th></tr></thead>
+      <tbody id="rParts"></tbody>
+    </table>
+    <table>
+      <thead><tr><th>Mã công việc</th><th>Tên công việc</th><th>Loại</th><th class="num">Giờ công</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
+      <tbody id="rSers"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const F = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let TOKEN = null; const KEY = "demo-htc";
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    try {
+      const r0 = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+      if (r0.ok) { const t0 = (await r0.text()).trim(); try { const j0 = JSON.parse(t0); TOKEN = j0.access_token || j0.token || t0; } catch { TOKEN = t0; } if (TOKEN) return TOKEN; }
+    } catch {}
+  }
+  const r = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r.json()).access_token;
+  return TOKEN;
+}
+function H() { return { "Authorization": "Bearer " + TOKEN, "X-Api-Key": KEY }; }
+
+async function loadList() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+  if (F("qRowNo").value.trim()) p.set("rowNo", F("qRowNo").value.trim());
+  const r = await fetch("/api/war/warranty-report-show/list?" + p.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  const items = d.items || [];
+  F("tot").textContent = items.length;
+  F("rows").innerHTML = items.map((x, i) => `<tr>
+    <td>${i + 1}</td><td><b>${esc(x.rowNo)}</b></td><td>${esc(x.dealerCode)}</td><td>${esc(x.roNo)}</td>
+    <td>${esc(x.vin)}</td><td>${esc(x.plateNo)}</td><td>${esc(x.cusName)}</td><td>${esc(x.warrantyStatus)}</td>
+    <td class="num">${Number(x.amount || 0).toLocaleString("vi-VN")}</td>
+    <td><button class="sm view-rep" data-row="${esc(x.rowNo)}">Xem chi tiết</button></td>
+  </tr>`).join("") || '<tr><td colspan="10" class="muted">Không có phiếu bảo hành.</td></tr>';
+}
+
+async function loadAccept() {
+  await getToken();
+  const p = new URLSearchParams();
+  if (F("qDealer").value.trim()) p.set("dealerCode", F("qDealer").value.trim());
+  if (F("qMonth").value.trim()) p.set("month", F("qMonth").value.trim());
+  p.set("vatOption", F("qVat").value);
+  const r = await fetch("/api/war/warranty-report-show/accept?" + p.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  F("acceptBox").style.display = "block";
+  F("aMonth").textContent = d.month; F("aVat").textContent = d.vatOption;
+  F("aPart").textContent = Number(d.totalPartPrice || 0).toLocaleString("vi-VN");
+  F("aSer").textContent = Number(d.totalServicePrice || 0).toLocaleString("vi-VN");
+  F("aTot").textContent = Number(d.totalPrice || 0).toLocaleString("vi-VN");
+  F("aRows").innerHTML = (d.items || []).map((x, i) => `<tr>
+    <td>${i + 1}</td><td><b>${esc(x.rowNo)}</b></td><td>${esc(x.dealerCode)}</td><td>${esc(x.roNo)}</td>
+    <td>${esc(x.vin)}</td><td>${esc(x.approvedDate)}</td>
+    <td class="num">${Number(x.totalPartPrice || 0).toLocaleString("vi-VN")}</td>
+    <td class="num">${Number(x.totalServicePrice || 0).toLocaleString("vi-VN")}</td>
+    <td class="num">${Number(x.totalPrice || 0).toLocaleString("vi-VN")}</td>
+  </tr>`).join("") || '<tr><td colspan="9" class="muted">Không có hồ sơ ACCE.</td></tr>';
+}
+
+F("rows").addEventListener("click", async e => {
+  const b = e.target.closest(".view-rep");
+  if (!b) return;
+  await getToken();
+  const r = await fetch("/api/war/warranty-report-show/repair/" + encodeURIComponent(b.dataset.row), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { F("msg").className = "err"; F("msg").textContent = d.error || r.status; return; }
+  const c = d.claim;
+  F("repairBox").style.display = "block";
+  F("rNo").textContent = c.rowNo;
+  F("rDealer").textContent = c.dealerName;
+  F("rMeta").textContent = `VIN: ${c.vin} · Biển số: ${c.plateNo} · KH: ${c.cusName} · Ảnh trước/sau: ${(d.imageNatural || []).length}/${(d.imageCause || []).length} · Tổng: ${Number(c.totalPrice || 0).toLocaleString("vi-VN")}đ`;
+  F("rParts").innerHTML = (d.partItems || []).map(p => `<tr><td>${esc(p.partCode)}</td><td>${esc(p.partName)}</td><td class="num">${p.quantity}</td><td class="num">${Number(p.price || 0).toLocaleString("vi-VN")}</td><td class="num">${p.vat}</td><td class="num">${Number(p.amount || 0).toLocaleString("vi-VN")}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Không có phụ tùng.</td></tr>';
+  F("rSers").innerHTML = (d.serviceItems || []).map(s => `<tr><td>${esc(s.serCode)}</td><td>${esc(s.serName)}</td><td>${esc(s.rowSerType)}</td><td class="num">${s.stdManHour || 0}</td><td class="num">${Number(s.price || 0).toLocaleString("vi-VN")}</td><td class="num">${Number(s.amount || 0).toLocaleString("vi-VN")}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Không có công việc.</td></tr>';
+});
+
+F("btnList").addEventListener("click", loadList);
+F("btnAccept").addEventListener("click", loadAccept);
+loadList();
+</script>
+</body>
+</html>
