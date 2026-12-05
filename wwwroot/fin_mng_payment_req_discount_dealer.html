@@ -29,7 +29,7 @@
     <div><label>Đến</label><input id="fTo" type="date"></div>
     <div><label>Duyệt từ</label><input id="fApprFrom" type="date"></div>
     <div><label>Đến</label><input id="fApprTo" type="date"></div>
-    <div><label>CheckWH</label><select id="fWh"><option value="">Tất cả</option><option value="1">1</option><option value="0">0</option></select></div>
+    <div><label>CheckWH</label><select id="fWh"><option value="">Tất cả</option><option value="true">1 - Data WH</option><option value="false">0 - Hiện hành</option></select></div>
     <button id="btnSearch" type="button" class="primary">Tìm kiếm</button>
     <button id="btnAppr1Sel" type="button">Duyệt A1 đã chọn</button>
     <button id="btnAppr2Sel" type="button">Duyệt A2 đã chọn</button>
@@ -111,7 +111,7 @@ async function loadDetail(no) {
   F("eRemark").value = currentMaster.Remark || "";
   F("dtlRows").innerHTML = currentDetails.length ? currentDetails.map((x, idx) => `
     <tr>
-      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarId)}</td><td>${esc(x.SpecCode)} ${esc(x.SpecDescription)}</td>
+      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarID ?? x.CarId)}</td><td>${esc(x.SpecCode)} ${esc(x.SpecDescription)}</td>
       <td>${esc(fmt(x.UnitPriceActual))}</td>
       <td><input data-idx="${idx}" data-f="AmountDealerRequest" type="number" step="1000" value="${esc(x.AmountDealerRequest || 0)}" style="width:120px"></td>
       <td><input data-idx="${idx}" data-f="AmountHTCAppr" type="number" step="1000" value="${esc(x.AmountHTCAppr || 0)}" style="width:120px"></td>
@@ -128,7 +128,9 @@ async function saveDetail() {
     const apprEl = document.querySelector(`#dtlRows input[data-idx="${idx}"][data-f="AmountHTCAppr"]`);
     const custEl = document.querySelector(`#dtlRows input[data-idx="${idx}"][data-f="CustomerName"]`);
     return {
-      CarId: x.CarId, VIN: x.VIN, SpecCode: x.SpecCode, SpecDescription: x.SpecDescription,
+      CarId: x.CarID ?? x.CarId, VIN: x.VIN, SpecCode: x.SpecCode, SpecDescription: x.SpecDescription,
+      DeliveryOutDate: x.DeliveryOutDate, DeliveryEndDate: x.DeliveryEndDate, DeliveryDate: x.DeliveryDate,
+      DlrContractNo: x.DlrContractNo, SMName: x.SMName, CusInvoiceDate: x.CusInvoiceDate,
       UnitPriceActual: Number(x.UnitPriceActual || 0),
       AmountDealerRequest: Number(reqEl ? reqEl.value : x.AmountDealerRequest || 0),
       AmountHTCAppr: Number(apprEl ? apprEl.value : x.AmountHTCAppr || 0),
@@ -176,7 +178,7 @@ async function load() {
     <tr>
       <td><input type="checkbox" class="rowChk" value="${esc(x.PRDiscountNo)}"></td>
       <td><b>${esc(x.PRDiscountNo)}</b></td><td>${esc(x.DealerCode)}</td><td>${esc(x.AreaCode)}</td><td>${esc(x.SPSRCode)}</td>
-      <td>${esc(x.PRDiscountStatus)}</td><td>${esc(x.CarCount || x.TotalQty || "")}</td>
+      <td>${esc(x.PRDiscountStatus)}</td><td>${esc(x.CarCount ?? x.TotalQty ?? "")}</td>
       <td>${esc(fmt(x.TotalDealerRequest))}</td><td>${esc(fmt(x.TotalHTCAppr))}</td>
       <td>${esc((x.CreatedDate || "").slice(0,10))}</td>
       <td>

@@ -102,7 +102,9 @@ async function submitDoc() {
     const reqVal = Number((document.querySelector(`input[data-req="${idx}"]`) || {}).value || 0);
     const custVal = (document.querySelector(`input[data-cust="${idx}"]`) || {}).value || "";
     details.push({
-      CarId: car.CarId, VIN: car.VIN, SpecCode: car.SpecCode, SpecDescription: car.SpecDescription,
+      CarId: car.CarID ?? car.CarId, VIN: car.VIN, SpecCode: car.SpecCode, SpecDescription: car.SpecDescription,
+      DeliveryOutDate: car.DeliveryOutDate || "", DeliveryEndDate: car.DeliveryEndDate || "",
+      DeliveryDate: car.DeliveryDate || "", DlrContractNo: car.DlrContractNo || "",
       UnitPriceActual: Number(car.UnitPriceActual || 0), AmountDealerRequest: reqVal,
       AmountHTCAppr: 0, CustomerName: custVal.trim(), HTCApprDate: null
     });

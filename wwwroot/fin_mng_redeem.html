@@ -102,7 +102,7 @@ async function loadDetail(no) {
   F("dtlRows").innerHTML = dtls.length ? dtls.map(x => `
     <tr>
       <td><input type="checkbox" class="vinChk" value="${esc(x.VIN)}"></td>
-      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarId)}</td><td>${esc(x.DealerCode)}</td><td>${esc(x.MortageBankCode)}</td>
+      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarID ?? x.CarId)}</td><td>${esc(x.DealerCode)}</td><td>${esc(x.MortageBankCode)}</td>
       <td>${esc(x.GuaranteeNo)}</td><td>${esc(x.DMReqDtlStatus)}</td><td>${esc((x.ApprovedDate || "").slice(0,10))}</td>
       <td><button type="button" data-delvin="${esc(x.VIN)}">Xóa dòng</button></td>
     </tr>`).join("") : '<tr><td colspan="9" class="muted">Không có chi tiết.</td></tr>';

@@ -659,7 +659,7 @@ public static class FinanceModuleWave6Endpoints
             if (bankRow is null)
                 return Err(400, "ErrHTC.CommonAppData_BankCodeNotFound", $"Mã ngân hàng '{bk}' không tồn tại trong Mst_Bank.");
             if (S(bankRow, "FlagActive") != "1")
-                return Err(400, "ErrHTC.CmApp_Mst_Bank_FlagActiveNotMatched", $"Ngân hàng '{bk}' đã ngừng hoạt động (FlagActive <> '1').");
+                return Err(400, "ErrBank.CmApp_Mst_Bank_FlagActiveNotMatched", $"Ngân hàng '{bk}' đã ngừng hoạt động (FlagActive <> '1').");
 
             var dup = await QuerySingleAsync(conn, "SELECT DealerCode FROM Fin_Mst_BankDealer WHERE DealerCode = @dl AND BankCode = @bk", ("@dl", dl), ("@bk", bk));
             if (dup is not null)

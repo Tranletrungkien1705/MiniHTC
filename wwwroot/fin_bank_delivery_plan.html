@@ -59,14 +59,18 @@ async function getToken() {
 function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
 function say(t) { F("msg").textContent = t; }
 
-async function load() {
-  await getToken();
+function qsBuild() {
   const qs = new URLSearchParams();
   qs.set("flagMonitorBank", F("fMon").value);
   if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
   if (F("fBank").value.trim()) qs.set("bankCode", F("fBank").value.trim());
   if (F("checkWH").checked) qs.set("checkWH", "true");
-  const r = await fetch("/api/fin/bank/delivery-plan?" + qs.toString(), { headers: H() });
+  return qs;
+}
+
+async function load() {
+  await getToken();
+  const r = await fetch("/api/fin/bank/delivery-plan?" + qsBuild().toString(), { headers: H() });
   const d = await r.json();
   if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
   const s = d.summary || {};
@@ -84,7 +88,7 @@ async function load() {
 F("btnSearch").addEventListener("click", load);
 F("btnCsv").addEventListener("click", async () => {
   await getToken();
-  const r = await fetch("/api/fin/bank/delivery-plan/export?flagMonitorBank=" + encodeURIComponent(F("fMon").value), { headers: H() });
+  const r = await fetch("/api/fin/bank/delivery-plan/export?" + qsBuild().toString(), { headers: H() });
   if (!r.ok) { say("Xuất CSV thất bại"); return; }
   const blob = await r.blob();
   const a = document.createElement("a");

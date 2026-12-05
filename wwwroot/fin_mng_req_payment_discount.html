@@ -83,8 +83,7 @@ async function loadDetail(no) {
     </tr>`).join("") : '<tr><td colspan="10" class="muted">Không có chi tiết.</td></tr>';
 }
 
-async function load() {
-  await getToken();
+function qsBuild() {
   const qs = new URLSearchParams();
   if (F("fNo").value.trim()) qs.set("paymentDiscountNo", F("fNo").value.trim());
   if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
@@ -92,7 +91,12 @@ async function load() {
   if (F("fSt").value) qs.set("pmtDctStatus", F("fSt").value);
   if (F("fFrom").value) qs.set("createFrom", F("fFrom").value);
   if (F("fTo").value) qs.set("createTo", F("fTo").value);
-  const r = await fetch("/api/fin/req-payment-discount?" + qs.toString(), { headers: H() });
+  return qs;
+}
+
+async function load() {
+  await getToken();
+  const r = await fetch("/api/fin/req-payment-discount?" + qsBuild().toString(), { headers: H() });
   const d = await r.json();
   if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
   const items = d.items || [];
@@ -103,8 +107,8 @@ async function load() {
       <td>${esc(fmt(m.TotalAmount))}</td><td>${esc(fmt(m.TotalDiscountPrice))}</td>
       <td>
         <button type="button" data-view="${esc(m.PaymentDiscountNo)}">CT</button>
-        ${m.PmtDctStatus === "NS" && m.DlrSignStatus === "P" && m.HTCSignStatus === "P" ? `<button type="button" data-act="htc-approve" data-no="${esc(m.PaymentDiscountNo)}">HTC Duyệt</button>` : ""}
-        ${m.PmtDctStatus === "NS" && m.DlrSignStatus === "P" && m.HTCSignStatus === "A" ? `<button type="button" data-act="dlr-sign" data-no="${esc(m.PaymentDiscountNo)}">ĐL Ký</button>` : ""}
+        ${m.PmtDctStatus === "NS" && m.DlrSignStatus === "P" && m.HTCSignStatus === "P" ? `<button type="button" data-act="htc-approve" data-no="${esc(m.PaymentDiscountNo)}">HTC Duyệt</button><button type="button" data-rej="${esc(m.PaymentDiscountNo)}">Từ chối</button>` : ""}
+        ${m.PmtDctStatus === "NS" && m.DlrSignStatus === "P" && m.HTCSignStatus === "A" ? `<button type="button" data-act="dlr-sign" data-no="${esc(m.PaymentDiscountNo)}">ĐL Ký</button><button type="button" data-act="htc-cancel" data-no="${esc(m.PaymentDiscountNo)}">HTC Hủy</button>` : ""}
         ${m.PmtDctStatus === "NS" && m.DlrSignStatus === "A1" && m.HTCSignStatus === "A" ? `<button type="button" data-act="htc-sign" data-no="${esc(m.PaymentDiscountNo)}">HTC Ký</button>` : ""}
         ${m.PmtDctStatus === "S" ? `<button type="button" data-fin="${esc(m.PaymentDiscountNo)}">Hoàn thành</button>` : ""}
         ${m.PmtDctStatus === "NS" && m.DlrSignStatus === "P" && m.HTCSignStatus === "P" ? `<button type="button" data-del="${esc(m.PaymentDiscountNo)}">Xóa</button>` : ""}
@@ -115,7 +119,7 @@ async function load() {
 F("btnSearch").addEventListener("click", load);
 F("btnCsv").addEventListener("click", async () => {
   await getToken();
-  const r = await fetch("/api/fin/req-payment-discount/export", { headers: H() });
+  const r = await fetch("/api/fin/req-payment-discount/export?" + qsBuild().toString(), { headers: H() });
   if (!r.ok) { say("Xuất CSV thất bại"); return; }
   const blob = await r.blob();
   const a = document.createElement("a");
@@ -136,6 +140,18 @@ F("rows").addEventListener("click", async e => {
     const d = await r.json();
     if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
     say("Thao tác " + act + " thành công cho " + no);
+    load();
+  }
+  if (e.target.dataset.rej) {
+    const no = e.target.dataset.rej;
+    const reason = prompt("Lý do từ chối đề nghị:", "");
+    if (reason === null) return;
+    const r = await fetch("/api/fin/req-payment-discount/" + encodeURIComponent(no) + "/htc-reject", {
+      method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Action: "REJECT", Reason: reason.trim() })
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã từ chối " + no);
     load();
   }
   if (e.target.dataset.fin) {

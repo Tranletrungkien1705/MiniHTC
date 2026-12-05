@@ -22,9 +22,9 @@
     <div><label>Số Bảng tính</label><input id="fNo" placeholder="CA-"></div>
     <div><label>Số HĐ ĐL</label><input id="fCtr" placeholder="HD-"></div>
     <div><label>Đại lý</label><input id="fDealer" placeholder="VN049"></div>
-    <div><label>TT Bảng tính</label><select id="fSt"><option value="">Tất cả</option><option value="P">P - Chờ duyệt</option><option value="A1">A1 - Duyệt 1</option><option value="A2">A2 - Ký số</option><option value="C">C - Đã hủy</option></select></div>
-    <div><label>TT Ký ĐL</label><select id="fDlrSign"><option value="">Tất cả</option><option value="NS">NS</option><option value="A1">A1</option><option value="S">S</option></select></div>
-    <div><label>TT Ký HTC</label><select id="fHtcSign"><option value="">Tất cả</option><option value="NS">NS</option><option value="A1">A1</option><option value="S">S</option></select></div>
+    <div><label>TT Bảng tính</label><select id="fSt"><option value="">Tất cả</option><option value="NS">NS - Chưa ký</option><option value="S">S - Đã ký</option></select></div>
+    <div><label>TT Ký ĐL</label><select id="fDlrSign"><option value="">Tất cả</option><option value="P">P - Chờ duyệt</option><option value="A1">A1 - Duyệt 1</option><option value="A2">A2 - Ký số</option></select></div>
+    <div><label>TT Ký HTC</label><select id="fHtcSign"><option value="">Tất cả</option><option value="P">P - Chờ duyệt</option><option value="A1">A1 - Duyệt 1</option><option value="A2">A2 - Ký số</option></select></div>
     <div><label>Tạo từ</label><input id="fFrom" type="date"></div>
     <div><label>Đến</label><input id="fTo" type="date"></div>
     <button id="btnSearch" type="button" class="primary">Tìm kiếm</button>
@@ -105,7 +105,7 @@ async function loadDetail(caNo) {
   const dtls = d.details || [];
   F("dtlRows").innerHTML = dtls.length ? dtls.map(x => `
     <tr>
-      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarId)}</td><td>${esc(x.SpecCode)}</td><td>${esc(x.SOCode)}</td>
+      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarID ?? x.CarId)}</td><td>${esc(x.SpecCode)}</td><td>${esc(x.SOCode)}</td>
       <td>${esc(fmt(x.UnitPriceActual))}</td><td>${esc(fmt(x.DepositAmt))}</td><td>${esc(fmt(x.GrtAmt))}</td>
       <td>${esc((x.PaymentDate || "").slice(0,10))}</td><td>${esc(x.DaysCount)}</td>
       <td>${esc(fmt(x.FnExpAmt))}</td><td>${esc(fmt(x.PmtDsTCGAmt))}</td>
@@ -148,7 +148,7 @@ async function load() {
       <td><input type="checkbox" class="rowChk" value="${esc(x.CaNo)}"></td>
       <td><b>${esc(x.CaNo)}</b></td><td>${esc(x.DlrCtrNo)}</td><td>${esc(x.DealerCode)}</td>
       <td>${esc(x.FnExpStatus)}</td><td>${esc(x.DlrSignStatus)}</td><td>${esc(x.HTCSignStatus)}</td>
-      <td>${esc(fmt(x.TotalFnExpAmt))}</td><td>${esc(fmt(x.TotalPmtDsTCGAmt))}</td><td>${esc(x.FilePath || "")}</td>
+      <td>${esc(fmt(x.TotalFnExpAmt))}</td><td>${esc(fmt(x.TotalPmtDsAmt))}</td><td>${esc(x.FilePath || "")}</td>
       <td>
         <button type="button" data-act="view" data-no="${esc(x.CaNo)}">Chi tiết</button>
         <button type="button" data-act="dlr-approve1" data-no="${esc(x.CaNo)}">ĐL A1</button>
