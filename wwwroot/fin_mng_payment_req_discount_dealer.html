@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Quản Lý Đề Nghị Chiết Khấu Thanh Toán (Dealer)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Quản Lý Đề Nghị Chiết Khấu Thanh Toán (Dealer) <span class="muted">(port 1:1 FrmMngPaymentReqDiscountDealer.cs — PRD_PaymentReqDiscount, PRD_PaymentReqDiscountDtl)</span></h1>
+<p class="muted">Tra cứu, xem chi tiết, cập nhật số tiền HTC duyệt/ghi chú, duyệt bước 1 (<code>A1</code>), bước 2 (<code>A2</code>), hủy hoặc xuất CSV.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số đề nghị</label><input id="fNo" placeholder="PRD-"></div>
+    <div><label>Đại lý</label><input id="fDealer" placeholder="VN049"></div>
+    <div><label>Vùng (AreaCode)</label><input id="fArea" placeholder="NORTH"></div>
+    <div><label>SPSRCode</label><input id="fSpsr" placeholder="SPSR"></div>
+    <div><label>VIN</label><input id="fVin" placeholder="RLUB"></div>
+    <div><label>Trạng thái</label><select id="fSt"><option value="">Tất cả</option><option value="P">P - Chờ duyệt</option><option value="A1">A1 - Duyệt 1</option><option value="A2">A2 - Duyệt 2</option><option value="C">C - Đã hủy</option></select></div>
+    <div><label>Tạo từ</label><input id="fFrom" type="date"></div>
+    <div><label>Đến</label><input id="fTo" type="date"></div>
+    <div><label>Duyệt từ</label><input id="fApprFrom" type="date"></div>
+    <div><label>Đến</label><input id="fApprTo" type="date"></div>
+    <div><label>CheckWH</label><select id="fWh"><option value="">Tất cả</option><option value="1">1</option><option value="0">0</option></select></div>
+    <button id="btnSearch" type="button" class="primary">Tìm kiếm</button>
+    <button id="btnAppr1Sel" type="button">Duyệt A1 đã chọn</button>
+    <button id="btnAppr2Sel" type="button">Duyệt A2 đã chọn</button>
+    <button id="btnCancelSel" type="button">Hủy đã chọn</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th><input id="chkAll" type="checkbox"></th><th>Số ĐN</th><th>Đại lý</th><th>Vùng</th><th>SPSR</th><th>Trạng thái</th><th>SL xe</th><th>YC Đại lý</th><th>HTC Duyệt</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between;align-items:center">
+    <h2 style="font-size:15px;margin:0">Chi tiết Đề nghị: <span id="curNo">(chưa chọn)</span></h2>
+    <div class="row">
+      <div><label>SPSRCode</label><input id="eSpsr" placeholder="SPSR"></div>
+      <div><label>Ghi chú</label><input id="eRemark" placeholder="Ghi chú" style="width:240px"></div>
+      <button id="btnSaveDtl" type="button" class="primary">Lưu chỉnh sửa</button>
+    </div>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>VIN</th><th>CarID</th><th>Spec</th><th>Đơn giá</th><th>YC Đại lý</th><th>HTC Duyệt</th><th>Khách hàng</th><th>Ngày duyệt HTC</th></tr></thead>
+      <tbody id="dtlRows"><tr><td colspan="8" class="muted">Chọn 1 đề nghị để xem/sửa chi tiết.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmt = n => Number(n || 0).toLocaleString("vi-VN");
+let currentMaster = null, currentDetails = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const t = (await r.text()).trim();
+      try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; }
+      if (TOKEN) { localStorage.setItem("minihtc_token", TOKEN); return TOKEN; }
+    }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+function qsBuild() {
+  const qs = new URLSearchParams();
+  if (F("fNo").value.trim()) qs.set("prDiscountNo", F("fNo").value.trim());
+  if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
+  if (F("fArea").value.trim()) qs.set("areaCode", F("fArea").value.trim());
+  if (F("fSpsr").value.trim()) qs.set("spsrCode", F("fSpsr").value.trim());
+  if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
+  if (F("fSt").value) qs.set("prDiscountStatus", F("fSt").value);
+  if (F("fFrom").value) qs.set("createdFrom", F("fFrom").value);
+  if (F("fTo").value) qs.set("createdTo", F("fTo").value);
+  if (F("fApprFrom").value) qs.set("apprFrom", F("fApprFrom").value);
+  if (F("fApprTo").value) qs.set("apprTo", F("fApprTo").value);
+  if (F("fWh").value) qs.set("checkWH", F("fWh").value);
+  return qs;
+}
+
+async function loadDetail(no) {
+  await getToken();
+  F("curNo").textContent = no;
+  const r = await fetch("/api/fin/prd-payment-discount/" + encodeURIComponent(no), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  currentMaster = d.master || {};
+  currentDetails = d.details || [];
+  F("eSpsr").value = currentMaster.SPSRCode || "";
+  F("eRemark").value = currentMaster.Remark || "";
+  F("dtlRows").innerHTML = currentDetails.length ? currentDetails.map((x, idx) => `
+    <tr>
+      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarId)}</td><td>${esc(x.SpecCode)} ${esc(x.SpecDescription)}</td>
+      <td>${esc(fmt(x.UnitPriceActual))}</td>
+      <td><input data-idx="${idx}" data-f="AmountDealerRequest" type="number" step="1000" value="${esc(x.AmountDealerRequest || 0)}" style="width:120px"></td>
+      <td><input data-idx="${idx}" data-f="AmountHTCAppr" type="number" step="1000" value="${esc(x.AmountHTCAppr || 0)}" style="width:120px"></td>
+      <td><input data-idx="${idx}" data-f="CustomerName" value="${esc(x.CustomerName || "")}" style="width:140px"></td>
+      <td>${esc((x.HTCApprDate || "").slice(0,10))}</td>
+    </tr>`).join("") : '<tr><td colspan="8" class="muted">Không có chi tiết.</td></tr>';
+}
+
+async function saveDetail() {
+  if (!currentMaster || !currentMaster.PRDiscountNo) { say("Chọn đề nghị trước."); return; }
+  await getToken();
+  const payloadDetails = currentDetails.map((x, idx) => {
+    const reqEl = document.querySelector(`#dtlRows input[data-idx="${idx}"][data-f="AmountDealerRequest"]`);
+    const apprEl = document.querySelector(`#dtlRows input[data-idx="${idx}"][data-f="AmountHTCAppr"]`);
+    const custEl = document.querySelector(`#dtlRows input[data-idx="${idx}"][data-f="CustomerName"]`);
+    return {
+      CarId: x.CarId, VIN: x.VIN, SpecCode: x.SpecCode, SpecDescription: x.SpecDescription,
+      UnitPriceActual: Number(x.UnitPriceActual || 0),
+      AmountDealerRequest: Number(reqEl ? reqEl.value : x.AmountDealerRequest || 0),
+      AmountHTCAppr: Number(apprEl ? apprEl.value : x.AmountHTCAppr || 0),
+      CustomerName: custEl ? custEl.value.trim() : (x.CustomerName || ""),
+      HTCApprDate: x.HTCApprDate || null
+    };
+  });
+  const r = await fetch("/api/fin/prd-payment-discount/" + encodeURIComponent(currentMaster.PRDiscountNo), {
+    method: "PUT", headers: H({"Content-Type":"application/json"}),
+    body: JSON.stringify({ SPSRCode: F("eSpsr").value.trim(), Remark: F("eRemark").value.trim(), Details: payloadDetails })
+  });
+  const d = await r.json();
+  say(r.ok ? "Đã lưu cập nhật " + currentMaster.PRDiscountNo : (d.errorCode || r.status) + ": " + d.error);
+  if (r.ok) { await loadDetail(currentMaster.PRDiscountNo); await load(); }
+}
+
+async function batchAct(act, nos) {
+  if (!nos.length) { say("Chọn ít nhất 1 đề nghị."); return; }
+  await getToken();
+  const r = await fetch("/api/fin/prd-payment-discount/" + act, {
+    method: "POST", headers: H({"Content-Type":"application/json"}),
+    body: JSON.stringify({ PRDiscountNos: nos })
+  });
+  const d = await r.json();
+  say(r.ok ? `${act}: ${d.updatedCount ?? nos.length} phiếu` : (d.errorCode || r.status) + ": " + d.error);
+  if (r.ok) await load();
+}
+
+async function delRow(no) {
+  await getToken();
+  const r = await fetch("/api/fin/prd-payment-discount/" + encodeURIComponent(no), { method: "DELETE", headers: H() });
+  const d = await r.json();
+  say(r.ok ? "Đã xóa " + no : (d.errorCode || r.status) + ": " + d.error);
+  if (r.ok) await load();
+}
+
+async function load() {
+  await getToken();
+  const r = await fetch("/api/fin/prd-payment-discount?" + qsBuild().toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  const items = d.items || [];
+  say(`Tìm thấy ${d.count} đề nghị`);
+  F("rows").innerHTML = items.length ? items.map(x => `
+    <tr>
+      <td><input type="checkbox" class="rowChk" value="${esc(x.PRDiscountNo)}"></td>
+      <td><b>${esc(x.PRDiscountNo)}</b></td><td>${esc(x.DealerCode)}</td><td>${esc(x.AreaCode)}</td><td>${esc(x.SPSRCode)}</td>
+      <td>${esc(x.PRDiscountStatus)}</td><td>${esc(x.CarCount || x.TotalQty || "")}</td>
+      <td>${esc(fmt(x.TotalDealerRequest))}</td><td>${esc(fmt(x.TotalHTCAppr))}</td>
+      <td>${esc((x.CreatedDate || "").slice(0,10))}</td>
+      <td>
+        <button type="button" data-act="view" data-no="${esc(x.PRDiscountNo)}">Xem</button>
+        <button type="button" data-act="approve1" data-no="${esc(x.PRDiscountNo)}">A1</button>
+        <button type="button" data-act="approve2" data-no="${esc(x.PRDiscountNo)}">A2</button>
+        <button type="button" data-act="cancel" data-no="${esc(x.PRDiscountNo)}">Hủy</button>
+        <button type="button" data-act="del" data-no="${esc(x.PRDiscountNo)}">Xóa</button>
+      </td>
+    </tr>`).join("") : '<tr><td colspan="11" class="muted">Không có dữ liệu.</td></tr>';
+}
+
+function selectedNos() { return [...document.querySelectorAll(".rowChk:checked")].map(c => c.value); }
+F("chkAll").addEventListener("change", e => document.querySelectorAll(".rowChk").forEach(c => { c.checked = e.target.checked; }));
+F("rows").addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const no = b.dataset.no, act = b.dataset.act;
+  if (act === "view") loadDetail(no);
+  else if (act === "del") delRow(no);
+  else batchAct(act, [no]);
+});
+F("btnSearch").addEventListener("click", load);
+F("btnSaveDtl").addEventListener("click", saveDetail);
+F("btnAppr1Sel").addEventListener("click", () => batchAct("approve1", selectedNos()));
+F("btnAppr2Sel").addEventListener("click", () => batchAct("approve2", selectedNos()));
+F("btnCancelSel").addEventListener("click", () => batchAct("cancel", selectedNos()));
+F("btnCsv").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/fin/prd-payment-discount/export?" + qsBuild().toString(), { headers: H() });
+  if (!r.ok) { say("Lỗi xuất CSV: " + r.status); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "prd_payment_discount.csv"; a.click();
+});
+load();
+</script>
+</body></html>

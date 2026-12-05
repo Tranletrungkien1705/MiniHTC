@@ -39,13 +39,16 @@
     <div><label>Số máy</label><input id="cEngine" placeholder="G4FGW5020"></div>
     <div><label>Số đăng kiểm (CQNo)</label><input id="cCq" placeholder="CQ-W5-020"></div>
     <div><label>Số nguồn gốc (CONo)</label><input id="cCo" placeholder="CO-W5-020"></div>
+    <div><label>Ngày CO</label><input id="cCoDate" type="date"></div>
     <div><label>Số TKHQ</label><input id="cDec" placeholder="TKHQ-W5-020"></div>
+    <div><label>Số ĐH nhà máy (OrderNoMnfPlMMS)</label><input id="cOrder" placeholder="ORD-001"></div>
+    <div><label>TT Hồ sơ (DRDtlStatus)</label><input id="cDrSt" placeholder="A"></div>
     <button id="btnAddLine" type="button">Thêm dòng</button>
   </div>
   <div class="wrap">
     <table>
-      <thead><tr><th>Chọn</th><th>VIN</th><th>CarID</th><th>Model</th><th>Số máy</th><th>Số CQ</th><th>Số CO</th><th>Số TKHQ</th><th>Xóa</th></tr></thead>
-      <tbody id="lines"><tr><td colspan="9" class="muted">Chưa có xe nào.</td></tr></tbody>
+      <thead><tr><th>Chọn</th><th>VIN</th><th>CarID</th><th>Model</th><th>Số máy</th><th>Số CQ</th><th>Số CO</th><th>Ngày CO</th><th>Số TKHQ</th><th>Số ĐH NM</th><th>TT HS</th><th>Xóa</th></tr></thead>
+      <tbody id="lines"><tr><td colspan="12" class="muted">Chưa có xe nào.</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -76,9 +79,9 @@ function renderLines() {
     <tr>
       <td><input type="checkbox" data-chk="${i}" ${x._chk ? "checked" : ""}></td>
       <td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarID)}</td><td>${esc(x.ModelCode)}</td>
-      <td>${esc(x.EngineNo)}</td><td>${esc(x.CQNo)}</td><td>${esc(x.CONo)}</td><td>${esc(x.DeclarationNo)}</td>
+      <td>${esc(x.EngineNo)}</td><td>${esc(x.CQNo)}</td><td>${esc(x.CONo)}</td><td>${esc(x.CODate)}</td><td>${esc(x.DeclarationNo)}</td><td>${esc(x.OrderNoMnfPlMMS)}</td><td>${esc(x.DRDtlStatus)}</td>
       <td><button type="button" data-del="${i}">Xóa</button></td>
-    </tr>`).join("") : '<tr><td colspan="9" class="muted">Chưa có xe nào.</td></tr>';
+    </tr>`).join("") : '<tr><td colspan="12" class="muted">Chưa có xe nào.</td></tr>';
 }
 
 async function initData() {
@@ -104,7 +107,8 @@ F("btnGenNo").addEventListener("click", async () => {
 
 F("btnLoadCars").addEventListener("click", async () => {
   await getToken();
-  const r = await fetch("/api/fin/rm-mortgages/eligible-cars", { headers: H() });
+  const bk = F("rmBank").value || "";
+  const r = await fetch("/api/fin/rm-mortgages/eligible-cars?mortageBankCode=" + encodeURIComponent(bk), { headers: H() });
   const d = await r.json();
   if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
   const existing = new Set(LINES.map(x => x.VIN));
@@ -123,7 +127,8 @@ F("btnAddLine").addEventListener("click", () => {
   LINES.push({
     _chk: true, VIN: vin, CarID: F("cCarId").value.trim() || vin,
     ModelCode: F("cModel").value.trim(), EngineNo: F("cEngine").value.trim(),
-    CQNo: F("cCq").value.trim(), CONo: F("cCo").value.trim(), DeclarationNo: F("cDec").value.trim()
+    CQNo: F("cCq").value.trim(), CONo: F("cCo").value.trim(), CODate: F("cCoDate").value,
+    DeclarationNo: F("cDec").value.trim(), OrderNoMnfPlMMS: F("cOrder").value.trim(), DRDtlStatus: F("cDrSt").value.trim()
   });
   renderLines();
 });

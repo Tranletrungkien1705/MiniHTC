@@ -23,7 +23,12 @@
     <div><label>Mã đại lý</label><input id="fDealer" placeholder="VN049"></div>
     <div><label>VIN</label><input id="fVin" placeholder="RLUB..."></div>
     <div><label>Loại ĐNHS</label><select id="fType"><option value="">Tất cả</option><option value="DEALER">DEALER</option><option value="BANKBL">BANKBL</option><option value="BANKLC">BANKLC</option></select></div>
+    <div><label>Tỉnh/TP</label><select id="fProv"><option value="">Tất cả</option><option value="4">Hà Nội (4)</option><option value="8">TP HCM (8)</option><option value="OTHER">Khác</option></select></div>
     <div><label>TT Chi tiết</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P - Đang xử lý</option><option value="A">A - Phê duyệt</option></select></div>
+    <div><label>Tạo từ</label><input id="fCreatedFrom" type="date"></div>
+    <div><label>Tạo đến</label><input id="fCreatedTo" type="date"></div>
+    <div><label>Duyệt từ</label><input id="fApprovedFrom" type="date"></div>
+    <div><label>Duyệt đến</label><input id="fApprovedTo" type="date"></div>
     <button id="btnSearch" type="button" class="primary">Tìm kiếm</button>
     <span id="msg" class="msg"></span>
   </div>
@@ -100,7 +105,12 @@ async function load() {
   if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
   if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
   if (F("fType").value) qs.set("typeRDReqIv", F("fType").value);
+  if (F("fProv").value) qs.set("provinceCode", F("fProv").value);
   if (F("fStatus").value) qs.set("status", F("fStatus").value);
+  if (F("fCreatedFrom").value) qs.set("createdDateFrom", F("fCreatedFrom").value);
+  if (F("fCreatedTo").value) qs.set("createdDateTo", F("fCreatedTo").value);
+  if (F("fApprovedFrom").value) qs.set("approvedDateFrom", F("fApprovedFrom").value);
+  if (F("fApprovedTo").value) qs.set("approvedDateTo", F("fApprovedTo").value);
   const r = await fetch("/api/fin/rd-invoices?" + qs.toString(), { headers: H() });
   const d = await r.json();
   if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
@@ -116,6 +126,7 @@ async function load() {
       <td>
         <button type="button" data-view="${esc(m.ReqIVNo)}">Chi tiết</button>
         ${m.ReqIVStatus === "P" ? `<button type="button" data-app="${esc(m.ReqIVNo)}">Duyệt phiếu</button>` : ""}
+        ${m.ReqIVStatus === "A" ? `<button type="button" data-print="${esc(m.ReqIVNo)}">In</button>` : ""}
         ${m.ReqIVStatus === "P" ? `<button type="button" data-del="${esc(m.ReqIVNo)}">Xóa</button>` : ""}
       </td>
     </tr>`).join("") : '<tr><td colspan="6" class="muted">Không có đề nghị nào.</td></tr>';
@@ -134,6 +145,16 @@ F("masters").addEventListener("click", async e => {
     say("Đã duyệt toàn phiếu " + no);
     load();
     loadDetail(no);
+  }
+  if (e.target.dataset.print) {
+    const no = e.target.dataset.print;
+    const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(no) + "/print", {
+      method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({})
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã in đề nghị " + no + " (lần " + d.printCount + ").");
+    load();
   }
   if (e.target.dataset.del) {
     const no = e.target.dataset.del;

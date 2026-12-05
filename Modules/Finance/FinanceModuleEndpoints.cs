@@ -414,10 +414,9 @@ public static class FinanceModuleEndpoints
 
         g.MapPost("/htc-invoices", async (AppDbContext db, ClaimsPrincipal user, FinHtcInvoiceCreateDto dto) =>
         {
-            var htcErr = FinanceModuleWave5Endpoints.CheckHTCDirect(user);
-            if (htcErr is not null) return htcErr;
-
             await EnsureSchemaAsync(db);
+            var htcErr = await CheckHTCDirectAsync(db, user);
+            if (htcErr is not null) return htcErr;
             var flagisHtc = string.IsNullOrWhiteSpace(dto.FlagisHTC) ? "1" : dto.FlagisHTC.Trim();
             if (flagisHtc != "1" && flagisHtc != "2")
                 return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_InvalidFlagisHTC", "FlagisHTC phải là '1' (HTC) hoặc '2' (HTCLD).");
@@ -740,10 +739,9 @@ public static class FinanceModuleEndpoints
 
         g.MapPost("/tcg-invoices", async (AppDbContext db, ClaimsPrincipal user, FinTcgInvoiceCreateDto dto) =>
         {
-            var htcErr = FinanceModuleWave5Endpoints.CheckHTCDirect(user);
-            if (htcErr is not null) return htcErr;
-
             await EnsureSchemaAsync(db);
+            var htcErr = await CheckHTCDirectAsync(db, user);
+            if (htcErr is not null) return htcErr;
             var flagisHtc = string.IsNullOrWhiteSpace(dto.FlagisHTC) ? "1" : dto.FlagisHTC.Trim();
             if (flagisHtc != "1" && flagisHtc != "2")
                 return Err(400, "ErrHTC.VAT_TCGInvoice_ImportX_Input_FlagisHTCInvalid", "FlagisHTC phải là '1' (HTC) hoặc '2' (HTCLD).");
@@ -2023,6 +2021,9 @@ public static class FinanceModuleEndpoints
 
         // Wave 6 — 14 màn Bảo lãnh / Hóa đơn / Danh mục NH-ĐL / Điều khoản TT / Chữ ký số / BankClient (cô lập hoàn toàn, 0 dòng sửa trong Program.cs)
         app.MapFinanceWave6Endpoints();
+
+        // Wave 7 FINAL — 16 màn BankClient / Báo cáo Tài chính / Chiết khấu TT / Giải chấp / Chi phí TC (100% MOD_FINANCE DONE, 0 dòng sửa trong Program.cs)
+        app.MapFinanceWave7Endpoints();
     }
 
     // =========================================================================
@@ -2785,22 +2786,32 @@ public static class FinanceModuleEndpoints
             var sub = (user.FindFirstValue("sub") ?? user.Identity?.Name ?? "").Trim();
             if (!string.IsNullOrEmpty(sub))
             {
-                try
+                var isPg = conn.GetType().Name.Contains("Npgsql", StringComparison.OrdinalIgnoreCase);
+                var sql = isPg
+                    ? "SELECT \"DealerCode\", \"BankCode\" FROM \"SysUsers\" WHERE UPPER(\"UserCode\") = @u AND \"FlagActive\" = '1' LIMIT 1"
+                    : "SELECT DealerCode, BankCode FROM SysUsers WHERE UPPER(UserCode) = @u AND FlagActive = '1' LIMIT 1";
+                var u = await QuerySingleAsync(conn, sql, ("@u", sub.ToUpperInvariant()));
+                if (u is not null)
                 {
-                    var u = await QuerySingleAsync(conn,
-                        "SELECT DealerCode, BankCode FROM SysUsers WHERE UPPER(UserCode) = @u AND FlagActive = '1' LIMIT 1",
-                        ("@u", sub.ToUpperInvariant()));
-                    if (u is not null)
-                    {
-                        if (dc is null && !string.IsNullOrWhiteSpace(S(u, "DealerCode"))) dc = S(u, "DealerCode").Trim();
-                        if (bc is null && !string.IsNullOrWhiteSpace(S(u, "BankCode"))) bc = S(u, "BankCode").Trim();
-                    }
+                    if (dc is null && !string.IsNullOrWhiteSpace(S(u, "DealerCode"))) dc = S(u, "DealerCode").Trim();
+                    if (bc is null && !string.IsNullOrWhiteSpace(S(u, "BankCode"))) bc = S(u, "BankCode").Trim();
                 }
-                catch { /* Bảng SysUsers chưa tồn tại ở ngữ cảnh cô lập */ }
             }
         }
         return (dc, bc);
     }
+
+    internal static async Task<string?> ResolveDealerScopeAsync(AppDbContext db, ClaimsPrincipal user, string? requestedDealerCode)
+        => await ResolveDealerScopeAsync(await OpenConnAsync(db), user, requestedDealerCode);
+
+    internal static async Task<string?> ResolveBankScopeAsync(AppDbContext db, ClaimsPrincipal user, string? requestedBankCode)
+        => await ResolveBankScopeAsync(await OpenConnAsync(db), user, requestedBankCode);
+
+    internal static async Task<IResult?> CheckHTCDirectAsync(AppDbContext db, ClaimsPrincipal user)
+        => await CheckHTCDirectAsync(await OpenConnAsync(db), user);
+
+    internal static async Task<IResult?> CheckDealerAccessAsync(AppDbContext db, ClaimsPrincipal user, string recordDealerCode)
+        => await CheckDealerAccessAsync(await OpenConnAsync(db), user, recordDealerCode);
 
     internal static bool IsHtcDirectUser(ClaimsPrincipal user, string? resolvedDealer, string? resolvedBank)
     {

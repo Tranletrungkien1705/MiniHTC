@@ -37,13 +37,15 @@
   <div class="row" style="margin-bottom:8px">
     <div><label>Lọc Đại lý</label><input id="fDealer" placeholder="VN049"></div>
     <div><label>Lọc Ngân hàng</label><input id="fBank" placeholder="TCB"></div>
+    <div><label>NH BL</label><select id="fGrt"><option value="">Tất cả</option><option value="1">1</option><option value="0">0</option></select></div>
+    <div><label>NH TT</label><select id="fPmt"><option value="">Tất cả</option><option value="1">1</option><option value="0">0</option></select></div>
     <div><label>Trạng thái</label><select id="fAct"><option value="">Tất cả</option><option value="1">1 - Hoạt động</option><option value="0">0 - Ngừng</option></select></div>
     <button id="btnSearch" type="button">Tìm kiếm</button>
   </div>
   <div class="wrap">
     <table>
-      <thead><tr><th>Đại lý</th><th>Ngân hàng</th><th>Số HĐTD</th><th>Ngày HĐTD</th><th>Hạn mức</th><th>Chi nhánh</th><th>BL</th><th>TT</th><th>HĐ</th><th>Thao tác</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th>Đại lý</th><th>Ngân hàng</th><th>Số HĐTD</th><th>Ngày HĐTD</th><th>Hạn mức</th><th>Mã CN</th><th>Tên CN</th><th>Ghi chú</th><th>BL</th><th>TT</th><th>HĐ</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -74,10 +76,12 @@ function render() {
     <tr>
       <td><b>${esc(o.DealerCode)}</b><div class="muted">${esc(o.DealerName)}</div></td>
       <td><b>${esc(o.BankCode)}</b><div class="muted">${esc(o.BankName)}</div></td>
-      <td><input data-ccn="${i}" value="${esc(o.CreditContractNo)}" style="width:120px"></td>
+      <td><input data-ccn="${i}" value="${esc(o.CreditContractNo)}" style="width:110px"></td>
       <td><input type="date" data-ccd="${i}" value="${esc(String(o.CreditContractDate || "").slice(0, 10))}"></td>
-      <td><input type="number" data-amt="${i}" value="${esc(o.CreditAmount)}" style="width:130px"></td>
-      <td>${esc(o.BankBranchName || o.BankBranchCode)}</td>
+      <td><input type="number" data-amt="${i}" value="${esc(o.CreditAmount)}" style="width:120px"></td>
+      <td><input data-bbc="${i}" value="${esc(o.BankBranchCode)}" style="width:85px"></td>
+      <td><input data-bbn="${i}" value="${esc(o.BankBranchName)}" style="width:120px"></td>
+      <td><input data-rm="${i}" value="${esc(o.Remark)}" style="width:120px"></td>
       <td><select data-grt="${i}"><option value="1" ${o.FlagBankGrt === "1" ? "selected" : ""}>1</option><option value="0" ${o.FlagBankGrt === "0" ? "selected" : ""}>0</option></select></td>
       <td><select data-pmt="${i}"><option value="1" ${o.FlagBankPmt === "1" ? "selected" : ""}>1</option><option value="0" ${o.FlagBankPmt === "0" ? "selected" : ""}>0</option></select></td>
       <td><select data-act="${i}"><option value="1" ${o.FlagActive === "1" ? "selected" : ""}>1</option><option value="0" ${o.FlagActive === "0" ? "selected" : ""}>0</option></select></td>
@@ -85,7 +89,7 @@ function render() {
         <button type="button" data-save="${i}">Lưu</button>
         <button type="button" data-del="${i}">Xóa</button>
       </td>
-    </tr>`).join("") : '<tr><td colspan="10" class="muted">Không có dữ liệu.</td></tr>';
+    </tr>`).join("") : '<tr><td colspan="12" class="muted">Không có dữ liệu.</td></tr>';
 }
 
 async function load() {
@@ -93,6 +97,8 @@ async function load() {
   const qs = new URLSearchParams();
   if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
   if (F("fBank").value.trim()) qs.set("bankCode", F("fBank").value.trim());
+  if (F("fGrt").value) qs.set("flagBankGrt", F("fGrt").value);
+  if (F("fPmt").value) qs.set("flagBankPmt", F("fPmt").value);
   if (F("fAct").value) qs.set("flagActive", F("fAct").value);
   const r = await fetch("/api/fin/mst-bank-dealer?" + qs.toString(), { headers: H() });
   const d = await r.json();
@@ -123,6 +129,9 @@ F("rows").addEventListener("change", e => {
   if (e.target.dataset.ccn !== undefined) DATA[parseInt(e.target.dataset.ccn, 10)].CreditContractNo = e.target.value;
   if (e.target.dataset.ccd !== undefined) DATA[parseInt(e.target.dataset.ccd, 10)].CreditContractDate = e.target.value;
   if (e.target.dataset.amt !== undefined) DATA[parseInt(e.target.dataset.amt, 10)].CreditAmount = Number(e.target.value || 0);
+  if (e.target.dataset.bbc !== undefined) DATA[parseInt(e.target.dataset.bbc, 10)].BankBranchCode = e.target.value;
+  if (e.target.dataset.bbn !== undefined) DATA[parseInt(e.target.dataset.bbn, 10)].BankBranchName = e.target.value;
+  if (e.target.dataset.rm !== undefined) DATA[parseInt(e.target.dataset.rm, 10)].Remark = e.target.value;
   if (e.target.dataset.grt !== undefined) DATA[parseInt(e.target.dataset.grt, 10)].FlagBankGrt = e.target.value;
   if (e.target.dataset.pmt !== undefined) DATA[parseInt(e.target.dataset.pmt, 10)].FlagBankPmt = e.target.value;
   if (e.target.dataset.act !== undefined) DATA[parseInt(e.target.dataset.act, 10)].FlagActive = e.target.value;
@@ -136,7 +145,8 @@ F("rows").addEventListener("click", async e => {
       method: "PUT", headers: H({"Content-Type": "application/json"}),
       body: JSON.stringify({
         CreditContractNo: o.CreditContractNo, CreditContractDate: o.CreditContractDate,
-        CreditAmount: Number(o.CreditAmount || 0), FlagBankGrt: o.FlagBankGrt,
+        CreditAmount: Number(o.CreditAmount || 0), BankBranchCode: o.BankBranchCode,
+        BankBranchName: o.BankBranchName, Remark: o.Remark, FlagBankGrt: o.FlagBankGrt,
         FlagBankPmt: o.FlagBankPmt, FlagActive: o.FlagActive
       })
     });

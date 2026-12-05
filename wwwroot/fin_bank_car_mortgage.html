@@ -26,7 +26,9 @@
     <div><label>VIN</label><input id="fVin" placeholder="RLUB"></div>
     <div><label>Ngày giao TS từ</label><input id="fFrom" type="date"></div>
     <div><label>Đến</label><input id="fTo" type="date"></div>
+    <label style="display:flex;align-items:center;gap:6px"><input id="checkWH" type="checkbox"> Data WH</label>
     <button id="btnSearch" type="button" class="primary">Tìm kiếm</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
     <span id="msg" class="msg"></span>
   </div>
 </div>
@@ -34,14 +36,15 @@
 <div class="card">
   <div class="wrap">
     <table>
-      <thead><tr><th>VIN</th><th>Mã xe</th><th>Số ĐH</th><th>Đại lý</th><th>Spec</th><th>NH Thế chấp</th><th>Ngày thế chấp</th><th>Số CO</th><th>Số CQ</th><th>Số TKHQ</th><th>BBBG</th><th>Kho hiện tại</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th>VIN</th><th>Mã xe</th><th>Số ĐH</th><th>Đại lý</th><th>Spec</th><th>NH Thế chấp</th><th>Tên NH</th><th>Ngày TC</th><th>Ngày GC</th><th>Số CO</th><th>Ngày CO</th><th>Số CQ</th><th>Hạn CQ</th><th>Số TKHQ</th><th>Ngày TKHQ</th><th>Kho đầu</th><th>Kho hiện tại</th><th>Ngày nhập kho</th><th>BBBG</th><th>Ngày BBBG</th><th>Bắt đầu VC</th><th>Kết thúc VC</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="22" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
 
 <script>
 let TOKEN = localStorage.getItem("minihtc_token") || null;
+let DATA = [];
 const F = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 
@@ -70,21 +73,32 @@ async function load() {
   if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
   if (F("fFrom").value) qs.set("dateFrom", F("fFrom").value);
   if (F("fTo").value) qs.set("dateTo", F("fTo").value);
+  if (F("checkWH").checked) qs.set("checkWH", "true");
   const r = await fetch("/api/fin/bank/car-mortgage?" + qs.toString(), { headers: H() });
   const d = await r.json();
   if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
   const items = d.items || [];
+  DATA = items;
   F("rows").innerHTML = items.length ? items.map(o => `
     <tr>
       <td><b>${esc(o.VIN)}</b></td><td>${esc(o.CarId)}</td><td>${esc(o.SOCode)}</td><td>${esc(o.DealerCode)}</td>
-      <td>${esc(o.CVSpecCode)}</td><td>${esc(o.CVMortageBankCode)}</td><td>${esc(o.CVMortageStartDate)}</td>
-      <td>${esc(o.CONo)}</td><td>${esc(o.CQNo)}</td><td>${esc(o.CDDeclarationNo)}</td>
-      <td>${esc(o.TransportMinutesNo)}</td><td>${esc(o.StorageCodeCurrent)}</td>
-    </tr>`).join("") : '<tr><td colspan="12" class="muted">Không tìm thấy xe thế chấp nào.</td></tr>';
+      <td>${esc(o.CVSpecCode)}</td><td>${esc(o.CVMortageBankCode)}</td><td>${esc(o.MBBankName)}</td><td>${esc(o.CVMortageStartDate)}</td><td>${esc(o.RedeemDate)}</td>
+      <td>${esc(o.CONo)}</td><td>${esc(o.CODate)}</td><td>${esc(o.CQNo)}</td><td>${esc(o.CQEndDate)}</td><td>${esc(o.CDDeclarationNo)}</td><td>${esc(o.CDCreatedDate)}</td>
+      <td>${esc(o.StorageCodeInit)}</td><td>${esc(o.StorageCodeCurrent)}</td><td>${esc(o.StoreDate)}</td><td>${esc(o.TransportMinutesNo)}</td><td>${esc(o.TransportMinutesDate)}</td>
+      <td>${esc(o.DlvStartDate)}</td><td>${esc(o.DlvEndDate)}</td>
+    </tr>`).join("") : '<tr><td colspan="22" class="muted">Không tìm thấy xe thế chấp nào.</td></tr>';
   say("Tìm thấy " + items.length + " xe thế chấp.");
 }
 
 F("btnSearch").addEventListener("click", load);
+F("btnCsv").addEventListener("click", () => {
+  const cols = ["VIN","CarId","SOCode","DealerCode","CVSpecCode","CVMortageBankCode","MBBankName","CVMortageStartDate","RedeemDate","CONo","CODate","CQNo","CQEndDate","CDDeclarationNo","CDCreatedDate","StorageCodeInit","StorageCodeCurrent","StoreDate","TransportMinutesNo","TransportMinutesDate","DlvStartDate","DlvEndDate"];
+  const lines = [cols.join(",")].concat(DATA.map(o => cols.map(k => '"' + String(o[k] == null ? "" : o[k]).replace(/"/g,'""') + '"').join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8;" }));
+  a.download = "bank_car_mortgage.csv";
+  a.click();
+});
 load();
 </script>
 </body></html>

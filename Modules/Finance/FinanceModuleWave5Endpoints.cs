@@ -52,61 +52,7 @@ public static class FinanceModuleWave5Endpoints
     // =========================================================================
     // Helpers: Phân quyền Đại lý / HTC Direct & Redact
     // =========================================================================
-    internal static string? GetClaimDealerCode(ClaimsPrincipal user)
-    {
-        var raw = user.FindFirstValue("dealer_code") ?? user.FindFirstValue("DealerCode");
-        return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
-    }
-
-    internal static bool IsHtcDirectUser(ClaimsPrincipal user)
-    {
-        var flagDirect = user.FindFirstValue("flag_direct") ?? user.FindFirstValue("FlagDirect");
-        if (string.Equals(flagDirect?.Trim(), "0", StringComparison.Ordinal)) return false;
-
-        var claimDealer = GetClaimDealerCode(user);
-        if (!string.IsNullOrWhiteSpace(claimDealer) && !string.Equals(claimDealer, "HTC", StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        var roles = user.FindAll("role").Concat(user.FindAll(ClaimTypes.Role))
-            .Select(c => c.Value.Trim().ToLowerInvariant()).ToList();
-        if (roles.Contains("dealer") && !roles.Contains("admin") && !roles.Contains("htc"))
-            return false;
-
-        return true;
-    }
-
-    internal static string? ResolveDealerScope(ClaimsPrincipal user, string? requestedDealerCode)
-    {
-        if (!IsHtcDirectUser(user))
-        {
-            var claimDealer = GetClaimDealerCode(user);
-            return !string.IsNullOrWhiteSpace(claimDealer) ? claimDealer : "__NO_DEALER_CLAIM__";
-        }
-        return string.IsNullOrWhiteSpace(requestedDealerCode) ? null : requestedDealerCode.Trim();
-    }
-
-    internal static IResult? CheckHTCDirect(ClaimsPrincipal user)
-    {
-        if (!IsHtcDirectUser(user))
-        {
-            return Err(403, "ErrHTC.CommonAppData_MstDealerInvalidFlagDirect",
-                "Chỉ tài khoản trực thuộc HTC (FlagDirect = '1') mới được phép thực hiện thao tác này.");
-        }
-        return null;
-    }
-
-    internal static IResult? CheckDealerAccess(ClaimsPrincipal user, string recordDealerCode)
-    {
-        if (IsHtcDirectUser(user)) return null;
-        var claimDealer = GetClaimDealerCode(user);
-        if (string.IsNullOrWhiteSpace(claimDealer) ||
-            !string.Equals(claimDealer, (recordDealerCode ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            return Err(403, "ErrHTC.CommonAppData_MstDealerCannotAccess",
-                $"Tài khoản đại lý không có quyền truy cập dữ liệu của đại lý '{recordDealerCode}'.");
-        }
-        return null;
-    }
+    // Dùng chung CheckHTCDirectAsync / CheckDealerAccessAsync / ResolveDealerScopeAsync từ FinanceModuleEndpoints
 
     public static void MapFinanceWave5Endpoints(this WebApplication app)
     {
@@ -226,7 +172,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPost("/pm-interest-rate/batch-update", async (AppDbContext db, ClaimsPrincipal user, FinUpdatePmInterestBatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -301,7 +247,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapGet("/rm-mortgages/eligible-cars", async (AppDbContext db, ClaimsPrincipal user, string? mortageBankCode, string? vin, string? modelCode) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -328,7 +274,7 @@ public static class FinanceModuleWave5Endpoints
             string? reqRMNo, string? mortageBankCode, string? rmStatus, string? rmDtlStatus,
             string? vin, string? carId, string? createFrom, string? createTo, string? approveDateFrom, string? approveDateTo) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -358,7 +304,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapGet("/rm-mortgages/{reqRMNo}", async (string reqRMNo, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -379,7 +325,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPost("/rm-mortgages", async (AppDbContext db, ClaimsPrincipal user, FinRmReqMortgageCreateDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -491,7 +437,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPut("/rm-mortgages/{reqRMNo}", async (string reqRMNo, AppDbContext db, ClaimsPrincipal user, FinRmReqMortgagePatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -527,7 +473,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPost("/rm-mortgages/{reqRMNo}/approve-details", async (string reqRMNo, AppDbContext db, ClaimsPrincipal user, FinRmVinBatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -597,7 +543,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPost("/rm-mortgages/{reqRMNo}/redeem-details", async (string reqRMNo, AppDbContext db, ClaimsPrincipal user, FinRmRedeemBatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -663,7 +609,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapDelete("/rm-mortgages/{reqRMNo}/details/{vin}", async (string reqRMNo, string vin, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -684,7 +630,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapDelete("/rm-mortgages/{reqRMNo}", async (string reqRMNo, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -723,7 +669,7 @@ public static class FinanceModuleWave5Endpoints
             AppDbContext db, ClaimsPrincipal user,
             string? bankBillMnNo, string? bankCode, string? vin, string? dateFrom, string? dateTo) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -749,7 +695,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapGet("/bank-bill-minutes/{no}", async (string no, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -780,7 +726,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPost("/bank-bill-minutes", async (AppDbContext db, ClaimsPrincipal user, FinBankBillMinutesCreateDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -930,7 +876,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPost("/bank-bill-minutes/batch-update", async (AppDbContext db, ClaimsPrincipal user, FinBankBillMinutesBatchUpdateDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -991,7 +937,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPut("/bank-bill-minutes/{no}", async (string no, AppDbContext db, ClaimsPrincipal user, FinBankBillMinutesItemDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1029,7 +975,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapDelete("/bank-bill-minutes/{no}", async (string no, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1344,7 +1290,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapGet("/payment-avn/eligible-cars", async (AppDbContext db, ClaimsPrincipal user, string? vin, string? modelCode) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1407,7 +1353,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPost("/rd-invoices/{reqIVNo}/approve-details", async (string reqIVNo, AppDbContext db, ClaimsPrincipal user, FinRdVinBatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1494,7 +1440,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapGet("/htc-invoices/eligible-vins", async (AppDbContext db, ClaimsPrincipal user, string? vin, string? dealerCode, string? modelCode) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1533,7 +1479,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapGet("/tcg-invoices/eligible-vins", async (AppDbContext db, ClaimsPrincipal user, string? vin, string? dealerCode, string? modelCode) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1584,7 +1530,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPost("/mst-bank", async (AppDbContext db, ClaimsPrincipal user, FinMstBankBatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1721,7 +1667,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPut("/mst-bank/{bankCode}", async (string bankCode, AppDbContext db, ClaimsPrincipal user, FinMstBankItemDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1781,7 +1727,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapDelete("/mst-bank/{bankCode}", async (string bankCode, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1834,7 +1780,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPost("/mst-bank-accounts", async (AppDbContext db, ClaimsPrincipal user, FinMstBankAccountBatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1947,7 +1893,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapPut("/mst-bank-accounts/{accountNo}", async (string accountNo, string? bankCode, AppDbContext db, ClaimsPrincipal user, FinMstBankAccountItemDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -2008,7 +1954,7 @@ public static class FinanceModuleWave5Endpoints
 
         g.MapDelete("/mst-bank-accounts/{accountNo}", async (string accountNo, string? bankCode, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);

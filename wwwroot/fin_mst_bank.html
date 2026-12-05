@@ -23,6 +23,13 @@
     <div><label>Mã NH cha</label><input id="bParent" value="ALL"></div>
     <div><label>Tên ngân hàng *</label><input id="bName" placeholder="Ngân hàng TMCP Á Châu"></div>
     <div><label>Địa chỉ</label><input id="bAddr" placeholder="442 Nguyễn Thị Minh Khai"></div>
+    <div><label>Điện thoại</label><input id="bPhone" placeholder="02439998888"></div>
+    <div><label>Fax</label><input id="bFax" placeholder="02439998889"></div>
+    <div><label>BankBUCode</label><input id="bBu" placeholder="BU-ACB"></div>
+    <div><label>BankBUPattern</label><input id="bBup" placeholder="ACB%"></div>
+    <div><label>Mã Tỉnh/TP</label><input id="bProv" placeholder="4"></div>
+    <div><label>BenBankCode</label><input id="bBen" placeholder="ACB-HO"></div>
+    <div><label>Số lần GH BL</label><input id="bExt" type="number" min="0" value="0" style="width:80px"></div>
     <div><label>Email PIC</label><input id="bMail" placeholder="acb.corp@acb.com.vn"></div>
     <div><label>NH Thanh toán</label><select id="bPay"><option value="1">1</option><option value="0">0</option></select></div>
     <div><label>NH Thế chấp</label><select id="bMort"><option value="1">1</option><option value="0">0</option></select></div>
@@ -41,8 +48,8 @@
   </div>
   <div class="wrap">
     <table>
-      <thead><tr><th>Mã NH</th><th>NH Cha</th><th>Tên NH</th><th>Email PIC</th><th>TT</th><th>TC</th><th>GS</th><th>HĐ</th><th>Thao tác</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="9" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th>Mã NH</th><th>NH Cha</th><th>Tên NH</th><th>Địa chỉ</th><th>SĐT</th><th>Fax</th><th>BUCode</th><th>BUPattern</th><th>Tỉnh</th><th>BenBank</th><th>Số GH BL</th><th>Email PIC</th><th>TT</th><th>TC</th><th>GS</th><th>HĐ</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="17" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -71,8 +78,17 @@ function say(t) { F("msg").textContent = t; }
 function render() {
   F("rows").innerHTML = DATA.length ? DATA.map((o, i) => `
     <tr>
-      <td><b>${esc(o.BankCode)}</b></td><td>${esc(o.BankCodeParent)}</td><td>${esc(o.BankName)}</td>
-      <td><input data-mail="${i}" value="${esc(o.PICEmail)}" style="width:170px"></td>
+      <td><b>${esc(o.BankCode)}</b></td><td>${esc(o.BankCodeParent)}</td>
+      <td><input data-name="${i}" value="${esc(o.BankName)}" style="width:140px"></td>
+      <td><input data-addr="${i}" value="${esc(o.Address)}" style="width:140px"></td>
+      <td><input data-ph="${i}" value="${esc(o.PhoneNo)}" style="width:95px"></td>
+      <td><input data-fax="${i}" value="${esc(o.FaxNo)}" style="width:95px"></td>
+      <td><input data-bu="${i}" value="${esc(o.BankBUCode)}" style="width:80px"></td>
+      <td><input data-bup="${i}" value="${esc(o.BankBUPattern)}" style="width:80px"></td>
+      <td><input data-prov="${i}" value="${esc(o.ProvinceCode)}" style="width:55px"></td>
+      <td><input data-ben="${i}" value="${esc(o.BenBankCode)}" style="width:80px"></td>
+      <td><input type="number" min="0" data-ext="${i}" value="${esc(o.NumberOfGuaranteeExt)}" style="width:65px"></td>
+      <td><input data-mail="${i}" value="${esc(o.PICEmail)}" style="width:140px"></td>
       <td><select data-fp="${i}"><option value="1" ${o.FlagPaymentBank === "1" ? "selected" : ""}>1</option><option value="0" ${o.FlagPaymentBank === "0" ? "selected" : ""}>0</option></select></td>
       <td><select data-fm="${i}"><option value="1" ${o.FlagMortageBank === "1" ? "selected" : ""}>1</option><option value="0" ${o.FlagMortageBank === "0" ? "selected" : ""}>0</option></select></td>
       <td><select data-fmo="${i}"><option value="1" ${o.FlagMonitorBank === "1" ? "selected" : ""}>1</option><option value="0" ${o.FlagMonitorBank === "0" ? "selected" : ""}>0</option></select></td>
@@ -81,7 +97,7 @@ function render() {
         <button type="button" data-save="${i}">Lưu</button>
         <button type="button" data-del="${esc(o.BankCode)}">Xóa</button>
       </td>
-    </tr>`).join("") : '<tr><td colspan="9" class="muted">Không có ngân hàng nào.</td></tr>';
+    </tr>`).join("") : '<tr><td colspan="17" class="muted">Không có ngân hàng nào.</td></tr>';
 }
 
 async function load() {
@@ -104,7 +120,11 @@ F("btnAdd").addEventListener("click", async () => {
     method: "POST", headers: H({"Content-Type": "application/json"}),
     body: JSON.stringify({
       BankCode: F("bCode").value.trim(), BankCodeParent: F("bParent").value.trim() || "ALL",
-      BankName: F("bName").value.trim(), Address: F("bAddr").value.trim(), PICEmail: F("bMail").value.trim(),
+      BankName: F("bName").value.trim(), Address: F("bAddr").value.trim(),
+      PhoneNo: F("bPhone").value.trim(), FaxNo: F("bFax").value.trim(),
+      BankBUCode: F("bBu").value.trim(), BankBUPattern: F("bBup").value.trim(),
+      ProvinceCode: F("bProv").value.trim(), BenBankCode: F("bBen").value.trim(),
+      NumberOfGuaranteeExt: parseInt(F("bExt").value || "0", 10), PICEmail: F("bMail").value.trim(),
       FlagPaymentBank: F("bPay").value, FlagMortageBank: F("bMort").value, FlagMonitorBank: F("bMon").value, FlagActive: "1"
     })
   });
@@ -115,6 +135,15 @@ F("btnAdd").addEventListener("click", async () => {
 });
 
 F("rows").addEventListener("change", e => {
+  if (e.target.dataset.name !== undefined) DATA[parseInt(e.target.dataset.name, 10)].BankName = e.target.value;
+  if (e.target.dataset.addr !== undefined) DATA[parseInt(e.target.dataset.addr, 10)].Address = e.target.value;
+  if (e.target.dataset.ph !== undefined) DATA[parseInt(e.target.dataset.ph, 10)].PhoneNo = e.target.value;
+  if (e.target.dataset.fax !== undefined) DATA[parseInt(e.target.dataset.fax, 10)].FaxNo = e.target.value;
+  if (e.target.dataset.bu !== undefined) DATA[parseInt(e.target.dataset.bu, 10)].BankBUCode = e.target.value;
+  if (e.target.dataset.bup !== undefined) DATA[parseInt(e.target.dataset.bup, 10)].BankBUPattern = e.target.value;
+  if (e.target.dataset.prov !== undefined) DATA[parseInt(e.target.dataset.prov, 10)].ProvinceCode = e.target.value;
+  if (e.target.dataset.ben !== undefined) DATA[parseInt(e.target.dataset.ben, 10)].BenBankCode = e.target.value;
+  if (e.target.dataset.ext !== undefined) DATA[parseInt(e.target.dataset.ext, 10)].NumberOfGuaranteeExt = parseInt(e.target.value || "0", 10);
   if (e.target.dataset.mail !== undefined) DATA[parseInt(e.target.dataset.mail, 10)].PICEmail = e.target.value;
   if (e.target.dataset.fp !== undefined) DATA[parseInt(e.target.dataset.fp, 10)].FlagPaymentBank = e.target.value;
   if (e.target.dataset.fm !== undefined) DATA[parseInt(e.target.dataset.fm, 10)].FlagMortageBank = e.target.value;
@@ -128,7 +157,13 @@ F("rows").addEventListener("click", async e => {
     const o = DATA[parseInt(e.target.dataset.save, 10)];
     const r = await fetch("/api/fin/mst-bank/" + encodeURIComponent(o.BankCode), {
       method: "PUT", headers: H({"Content-Type": "application/json"}),
-      body: JSON.stringify({ PICEmail: o.PICEmail, FlagPaymentBank: o.FlagPaymentBank, FlagMortageBank: o.FlagMortageBank, FlagMonitorBank: o.FlagMonitorBank, FlagActive: o.FlagActive })
+      body: JSON.stringify({
+        BankName: o.BankName, Address: o.Address, PhoneNo: o.PhoneNo, FaxNo: o.FaxNo,
+        BankBUCode: o.BankBUCode, BankBUPattern: o.BankBUPattern, ProvinceCode: o.ProvinceCode,
+        BenBankCode: o.BenBankCode, NumberOfGuaranteeExt: Number(o.NumberOfGuaranteeExt || 0),
+        PICEmail: o.PICEmail, FlagPaymentBank: o.FlagPaymentBank, FlagMortageBank: o.FlagMortageBank,
+        FlagMonitorBank: o.FlagMonitorBank, FlagActive: o.FlagActive
+      })
     });
     const d = await r.json();
     if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }

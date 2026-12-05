@@ -19,6 +19,7 @@
 
 <div class="card">
   <div class="row">
+    <div><label>Đại lý</label><input id="fDealer" placeholder="VN049"></div>
     <div><label>Số BL Ngân hàng</label><input id="fBankGrtNo" placeholder="BL-TCB"></div>
     <div><label>Mã NH</label><input id="fBank" placeholder="TCB"></div>
     <div><label>Loại BL/LC</label><select id="fType"><option value="">Tất cả</option><option value="BL">BL</option><option value="LCTC">LCTC - LC trả chậm</option><option value="LCUP">LCUP - LC Upas</option></select></div>
@@ -34,8 +35,8 @@
 <div class="card">
   <div class="wrap">
     <table>
-      <thead><tr><th>Số BL hệ thống</th><th>Số BL Ngân hàng</th><th>Đại lý</th><th>NH</th><th>Loại</th><th>Ngày mở</th><th>Ngày hết hạn</th><th>Tổng GT BL</th><th>Đã TT (lq BL)</th><th>Trạng thái</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải...</td></tr></tbody>
+      <thead><tr><th><input id="chkAll" type="checkbox"></th><th>STT</th><th>Số BL hệ thống</th><th>Số BL Ngân hàng</th><th>Đại lý</th><th>NH</th><th>Loại</th><th>Ngày mở</th><th>Ngày hết hạn</th><th>Tổng GT BL</th><th>Đã TT (lq BL)</th><th>Trạng thái</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -64,6 +65,7 @@ function say(t) { F("msg").textContent = t; }
 async function load() {
   await ensureToken();
   const qs = new URLSearchParams();
+  if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
   if (F("fBankGrtNo").value.trim()) qs.set("bankGuaranteeNo", F("fBankGrtNo").value.trim());
   if (F("fBank").value.trim()) qs.set("bankCode", F("fBank").value.trim());
   if (F("fType").value) qs.set("guaranteeType", F("fType").value);
@@ -75,15 +77,20 @@ async function load() {
   const d = await r.json();
   if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
   const items = d.items || [];
-  F("rows").innerHTML = items.length ? items.map(o => `
+  F("rows").innerHTML = items.length ? items.map((o, idx) => `
     <tr>
+      <td><input type="checkbox" class="rowChk" data-no="${esc(o.GuaranteeNo)}"></td>
+      <td>${idx + 1}</td>
       <td><b>${esc(o.GuaranteeNo)}</b></td><td>${esc(o.BankGuaranteeNo)}</td><td>${esc(o.DealerCode)}</td>
       <td>${esc(o.BankCode)}</td><td>${esc(o.GuaranteeType)}</td><td>${esc(o.DateOpen)}</td><td>${esc(o.DateExpired)}</td>
       <td>${esc(fmt(o.Amount))}</td><td>${esc(fmt(o.AmountPmt))}</td><td>${esc(o.GuaranteeStatus)}</td>
-    </tr>`).join("") : '<tr><td colspan="10" class="muted">Không tìm thấy bảo lãnh phù hợp.</td></tr>';
+    </tr>`).join("") : '<tr><td colspan="12" class="muted">Không tìm thấy bảo lãnh phù hợp.</td></tr>';
   say("Tìm thấy " + items.length + " bảo lãnh.");
 }
 
+F("chkAll").addEventListener("change", e => {
+  document.querySelectorAll("#rows .rowChk").forEach(c => { c.checked = e.target.checked; });
+});
 F("btnSearch").addEventListener("click", load);
 load();
 </script>

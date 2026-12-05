@@ -24,8 +24,14 @@
     <div><label>Đại lý</label><input id="fDealer" placeholder="VN049"></div>
     <div><label>Số ĐH</label><input id="fSo" placeholder="SO-"></div>
     <div><label>Số BL NH</label><input id="fBgn" placeholder="BL-TCB"></div>
+    <div><label>Mã NH</label><input id="fBank" placeholder="TCB"></div>
+    <div><label>Mã xe</label><input id="fCarId" placeholder="CAR-"></div>
     <div><label>VIN</label><input id="fVin" placeholder="RLUB"></div>
+    <div><label>Trạng thái DO</label><select id="fStatus"><option value="">Tất cả</option><option value="A">A - Phê duyệt</option><option value="P">P - Chờ</option></select></div>
+    <div><label>Tạo từ</label><input id="fFrom" type="date"></div>
+    <div><label>Đến</label><input id="fTo" type="date"></div>
     <button id="btnSearch" type="button" class="primary">Tìm kiếm</button>
+    <button id="btnCsv" type="button">Xuất CSV</button>
     <span id="msg" class="msg"></span>
   </div>
 </div>
@@ -44,8 +50,8 @@
   <h2 style="font-size:15px;margin:0 0 6px">Chi tiết Xe trong DO <span id="curDo" class="muted"></span></h2>
   <div class="wrap">
     <table>
-      <thead><tr><th>Mã xe</th><th>VIN</th><th>Spec</th><th>Số BL NH</th><th>GT BL</th><th>% BL</th><th>Ngày xuất kho</th><th>Ngày nhận xe</th><th>TT nhận</th></tr></thead>
-      <tbody id="dtlRows"><tr><td colspan="9" class="muted">Chọn một lệnh xuất xe để xem chi tiết.</td></tr></tbody>
+      <thead><tr><th>Mã xe</th><th>VIN</th><th>Kho</th><th>Model</th><th>Màu</th><th>Số máy</th><th>Số ĐH</th><th>Spec</th><th>Số BL NH</th><th>GT BL</th><th>% BL</th><th>Ngày XK</th><th>Ngày nhận</th><th>TT nhận</th><th>Ghi chú XN</th></tr></thead>
+      <tbody id="dtlRows"><tr><td colspan="15" class="muted">Chọn một lệnh xuất xe để xem chi tiết.</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -80,7 +86,12 @@ async function load() {
   if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
   if (F("fSo").value.trim()) qs.set("soCode", F("fSo").value.trim());
   if (F("fBgn").value.trim()) qs.set("bankGuaranteeNo", F("fBgn").value.trim());
+  if (F("fBank").value.trim()) qs.set("bankCode", F("fBank").value.trim());
+  if (F("fCarId").value.trim()) qs.set("carId", F("fCarId").value.trim());
   if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
+  if (F("fStatus").value) qs.set("deliveryOrderStatus", F("fStatus").value);
+  if (F("fFrom").value) qs.set("createdFrom", F("fFrom").value);
+  if (F("fTo").value) qs.set("createdTo", F("fTo").value);
   const r = await fetch("/api/fin/bank/delivery-orders?" + qs.toString(), { headers: H() });
   const d = await r.json();
   if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
@@ -95,6 +106,20 @@ async function load() {
 }
 
 F("btnSearch").addEventListener("click", load);
+F("btnCsv").addEventListener("click", () => {
+  const cols = ["DeliveryOrderNo","DealerCode","DeliveryAddress","TransportCompanyName","DeliveryOrderStatus","CreatedDate","CarId","DeliveryVIN","StorageCode","CVModelCode","CVColorCode","CVEngineNo","CCSOCode","PMGBankGuaranteeNo","PMGDGuaranteeValue","ConfirmStatus","ConfirmRemark"];
+  const flat = [];
+  for (const o of DATA) {
+    const dtls = o.Details || [];
+    if (!dtls.length) flat.push(o);
+    else for (const d of dtls) flat.push(Object.assign({}, o, d));
+  }
+  const lines = [cols.join(",")].concat(flat.map(x => cols.map(k => '"' + String(x[k] == null ? "" : x[k]).replace(/"/g,'""') + '"').join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8;" }));
+  a.download = "bank_delivery_orders.csv";
+  a.click();
+});
 F("rows").addEventListener("click", e => {
   if (e.target.dataset.idx === undefined) return;
   const o = DATA[parseInt(e.target.dataset.idx, 10)];
@@ -102,10 +127,10 @@ F("rows").addEventListener("click", e => {
   const dtl = o.Details || [];
   F("dtlRows").innerHTML = dtl.length ? dtl.map(x => `
     <tr>
-      <td>${esc(x.CarId)}</td><td>${esc(x.DeliveryVIN)}</td><td>${esc(x.CVSpecCode)}</td>
+      <td>${esc(x.CarId)}</td><td>${esc(x.DeliveryVIN)}</td><td>${esc(x.StorageCode)}</td><td>${esc(x.CVModelCode)}</td><td>${esc(x.CVColorCode)}</td><td>${esc(x.CVEngineNo)}</td><td>${esc(x.CCSOCode)}</td><td>${esc(x.CVSpecCode)}</td>
       <td>${esc(x.PMGBankGuaranteeNo)}</td><td>${esc(fmt(x.PMGDGuaranteeValue))}</td><td>${esc(x.GrtPercent)}%</td>
-      <td>${esc(x.DeliveryOutDate)}</td><td>${esc(x.DeliveryEndDate)}</td><td>${esc(x.ConfirmStatus)}</td>
-    </tr>`).join("") : '<tr><td colspan="9" class="muted">Không có chi tiết.</td></tr>';
+      <td>${esc(x.DeliveryOutDate)}</td><td>${esc(x.DeliveryEndDate)}</td><td>${esc(x.ConfirmStatus)}</td><td>${esc(x.ConfirmRemark)}</td>
+    </tr>`).join("") : '<tr><td colspan="15" class="muted">Không có chi tiết.</td></tr>';
 });
 
 load();

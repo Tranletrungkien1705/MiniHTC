@@ -25,7 +25,8 @@
     <div><label>Ký hiệu mẫu HĐ *</label><select id="iIdCode"></select></div>
     <div><label>Số hóa đơn *</label><input id="iNo" placeholder="0000123"></div>
     <div><label>Ngày hóa đơn *</label><input id="iDate" type="date"></div>
-    <div><label>Loại nguồn HĐ</label><select id="iSrc"><option value="INVOICEROOT">INVOICEROOT - Hóa đơn gốc</option><option value="ADJ">ADJ - Hóa đơn điều chỉnh</option></select></div>
+    <div><label>Loại nguồn HĐ</label><select id="iSrc"><option value="INVOICEROOT">INVOICEROOT - Hóa đơn gốc</option><option value="ADJ">ADJ - Hóa đơn điều chỉnh</option><option value="INVOICEREPLACE">INVOICEREPLACE - Hóa đơn thay thế</option></select></div>
+    <div><label>FlagInvoice</label><select id="iFlagInv"><option value="1">1 - Thường</option><option value="0">0 - Đặc biệt</option></select></div>
   </div>
   <div class="row" style="margin-top:8px">
     <div><label>Mã đại lý *</label><input id="iDealer" value="VN049"></div>
@@ -155,6 +156,7 @@ F("btnSave").addEventListener("click", async () => {
     BuyerBankAccount: F("iBankAcc").value.trim(),
     PaymentMethod: F("iPay").value,
     FlagisHTC: F("iFlag").value,
+    FlagInvoice: F("iFlagInv").value,
     VAT: Number(F("iVat").value || 10),
     SourceInvoiceCode: F("iSrc").value,
     RefNo: F("iRef").value.trim(),

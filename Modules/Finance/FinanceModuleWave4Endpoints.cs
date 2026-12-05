@@ -44,64 +44,7 @@ public static class FinanceModuleWave4Endpoints
     private static bool TryParseDate(string? raw, out DateTime dt)
         => DateTime.TryParse((raw ?? "").Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out dt);
 
-    // =========================================================================
-    // Helpers: Phân quyền Đại lý / HTC Direct & Redact dữ liệu nhạy cảm
-    // =========================================================================
-    private static string? GetClaimDealerCode(ClaimsPrincipal user)
-    {
-        var raw = user.FindFirstValue("dealer_code") ?? user.FindFirstValue("DealerCode");
-        return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
-    }
-
-    private static bool IsHtcDirectUser(ClaimsPrincipal user)
-    {
-        var flagDirect = user.FindFirstValue("flag_direct") ?? user.FindFirstValue("FlagDirect");
-        if (string.Equals(flagDirect?.Trim(), "0", StringComparison.Ordinal)) return false;
-
-        var claimDealer = GetClaimDealerCode(user);
-        if (!string.IsNullOrWhiteSpace(claimDealer) && !string.Equals(claimDealer, "HTC", StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        var roles = user.FindAll("role").Concat(user.FindAll(ClaimTypes.Role))
-            .Select(c => c.Value.Trim().ToLowerInvariant()).ToList();
-        if (roles.Contains("dealer") && !roles.Contains("admin") && !roles.Contains("htc"))
-            return false;
-
-        return true;
-    }
-
-    private static string? ResolveDealerScope(ClaimsPrincipal user, string? requestedDealerCode)
-    {
-        if (!IsHtcDirectUser(user))
-        {
-            var claimDealer = GetClaimDealerCode(user);
-            return !string.IsNullOrWhiteSpace(claimDealer) ? claimDealer : "__NO_DEALER_CLAIM__";
-        }
-        return string.IsNullOrWhiteSpace(requestedDealerCode) ? null : requestedDealerCode.Trim();
-    }
-
-    private static IResult? CheckHTCDirect(ClaimsPrincipal user)
-    {
-        if (!IsHtcDirectUser(user))
-        {
-            return Err(403, "ErrHTC.CommonAppData_MstDealerInvalidFlagDirect",
-                "Chỉ tài khoản trực thuộc HTC (FlagDirect = '1') mới được phép thực hiện thao tác này.");
-        }
-        return null;
-    }
-
-    private static IResult? CheckDealerAccess(ClaimsPrincipal user, string recordDealerCode)
-    {
-        if (IsHtcDirectUser(user)) return null;
-        var claimDealer = GetClaimDealerCode(user);
-        if (string.IsNullOrWhiteSpace(claimDealer) ||
-            !string.Equals(claimDealer, (recordDealerCode ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            return Err(403, "ErrHTC.CommonAppData_MstDealerCannotAccess",
-                $"Tài khoản đại lý không có quyền truy cập dữ liệu của đại lý '{recordDealerCode}'.");
-        }
-        return null;
-    }
+    // Dùng chung CheckHTCDirectAsync / CheckDealerAccessAsync / ResolveDealerScopeAsync từ FinanceModuleEndpoints (hỗ trợ JWT + SysUsers)
 
     private static void RedactSensitive(Dictionary<string, object?> row)
     {
@@ -136,7 +79,7 @@ public static class FinanceModuleWave4Endpoints
                         LEFT JOIN Fin_Pmt_Guarantee g ON g.GuaranteeNo = d.GuaranteeNo
                         WHERE 1=1";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND g.DealerCode = @dl"; prms.Add(("@dl", effDealer)); }
             if (!string.IsNullOrWhiteSpace(guaranteeNo)) { sql += " AND d.GuaranteeNo LIKE @grtNo ESCAPE '\\'"; prms.Add(("@grtNo", LikePattern(guaranteeNo))); }
             if (!string.IsNullOrWhiteSpace(carId)) { sql += " AND d.CarID LIKE @car ESCAPE '\\'"; prms.Add(("@car", LikePattern(carId))); }
@@ -149,7 +92,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/grt-expired-date/batch-update", async (AppDbContext db, ClaimsPrincipal user, FinEditGrtExpiredDateBatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -241,7 +184,7 @@ public static class FinanceModuleWave4Endpoints
                                (SELECT COUNT(*) FROM Fin_Pmt_GuaranteeDetail d WHERE d.GuaranteeNo = g.GuaranteeNo) AS CarCount
                         FROM Fin_Pmt_Guarantee g WHERE 1=1";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND g.DealerCode = @dl"; prms.Add(("@dl", effDealer)); }
             if (!string.IsNullOrWhiteSpace(guaranteeNo)) { sql += " AND g.GuaranteeNo LIKE @g ESCAPE '\\'"; prms.Add(("@g", LikePattern(guaranteeNo))); }
             if (!string.IsNullOrWhiteSpace(bankGuaranteeNo)) { sql += " AND g.BankGuaranteeNo LIKE @bg ESCAPE '\\'"; prms.Add(("@bg", LikePattern(bankGuaranteeNo))); }
@@ -254,7 +197,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/grt-tclc/batch-update", async (AppDbContext db, ClaimsPrincipal user, FinEditGrtTclcBatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -336,7 +279,7 @@ public static class FinanceModuleWave4Endpoints
                         LEFT JOIN Fin_Pmt_Guarantee g ON g.GuaranteeNo = d.GuaranteeNo
                         WHERE 1=1";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND g.DealerCode = @dl"; prms.Add(("@dl", effDealer)); }
             if (!string.IsNullOrWhiteSpace(guaranteeNo)) { sql += " AND d.GuaranteeNo LIKE @g ESCAPE '\\'"; prms.Add(("@g", LikePattern(guaranteeNo))); }
             if (!string.IsNullOrWhiteSpace(carId)) { sql += " AND d.CarID LIKE @c ESCAPE '\\'"; prms.Add(("@c", LikePattern(carId))); }
@@ -350,7 +293,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/grt-value/batch-update", async (AppDbContext db, ClaimsPrincipal user, FinEditGrtValueBatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -443,7 +386,7 @@ public static class FinanceModuleWave4Endpoints
                                TotalAmount, LogLUDateTime, LogLUBy
                         FROM Fin_Pmt_Guarantee WHERE 1=1";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND DealerCode = @dl"; prms.Add(("@dl", effDealer)); }
             if (!string.IsNullOrWhiteSpace(bankGuaranteeNo)) { sql += " AND BankGuaranteeNo LIKE @bg ESCAPE '\\'"; prms.Add(("@bg", LikePattern(bankGuaranteeNo))); }
             if (!string.IsNullOrWhiteSpace(guaranteeNo)) { sql += " AND GuaranteeNo LIKE @g ESCAPE '\\'"; prms.Add(("@g", LikePattern(guaranteeNo))); }
@@ -474,7 +417,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/grt-date-recieve-root/batch-update", async (AppDbContext db, ClaimsPrincipal user, FinEditDateRecieveGrtRootBatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -552,7 +495,7 @@ public static class FinanceModuleWave4Endpoints
                         LEFT JOIN Fin_Pmt_PaymentDetail d ON d.PaymentNo = p.PaymentNo
                         WHERE 1=1";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND p.DealerCode = @dl"; prms.Add(("@dl", effDealer)); }
             if (!string.IsNullOrWhiteSpace(paymentNo)) { sql += " AND p.PaymentNo LIKE @pno ESCAPE '\\'"; prms.Add(("@pno", LikePattern(paymentNo))); }
             if (!string.IsNullOrWhiteSpace(paymentType)) { sql += " AND p.PaymentType = @pt"; prms.Add(("@pt", paymentType.Trim())); }
@@ -583,7 +526,7 @@ public static class FinanceModuleWave4Endpoints
             if (header is null)
                 return Err(404, "ErrHTC.CommonAppData_PaymentPaymentNotFound", $"Không tìm thấy phiếu thanh toán '{key}'.");
 
-            var scopeErr = CheckDealerAccess(user, S(header, "DealerCode"));
+            var scopeErr = await FinanceModuleEndpoints.CheckDealerAccessAsync(db, user, S(header, "DealerCode"));
             if (scopeErr is not null) return scopeErr;
             RedactSensitive(header);
 
@@ -606,7 +549,7 @@ public static class FinanceModuleWave4Endpoints
 
             if (existing is not null)
             {
-                var scopeErr = CheckDealerAccess(user, S(existing, "DealerCode"));
+                var scopeErr = await FinanceModuleEndpoints.CheckDealerAccessAsync(db, user, S(existing, "DealerCode"));
                 if (scopeErr is not null) return scopeErr;
                 if (S(existing, "PaymentStatus") != "P")
                     return Err(400, "ErrHTC.Pmt_Payment_Save_InvalidPaymentStatus",
@@ -631,10 +574,10 @@ public static class FinanceModuleWave4Endpoints
 
             if (!string.IsNullOrWhiteSpace(dto.DealerCode))
             {
-                var dlrAccessErr = CheckDealerAccess(user, dto.DealerCode);
+                var dlrAccessErr = await FinanceModuleEndpoints.CheckDealerAccessAsync(db, user, dto.DealerCode);
                 if (dlrAccessErr is not null) return dlrAccessErr;
             }
-            var dealerCode = ResolveDealerScope(user, dto.DealerCode) ?? "";
+            var dealerCode = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dto.DealerCode) ?? "";
             if (string.IsNullOrWhiteSpace(dealerCode))
                 return Err(400, "ErrHTC.CommonAppData_MstDealerCannotAccess", "Mã đại lý (DealerCode) không được trống.");
 
@@ -770,7 +713,7 @@ public static class FinanceModuleWave4Endpoints
             if (cur is null)
                 return Err(404, "ErrHTC.CommonAppData_PaymentPaymentNotFound", $"Không tìm thấy phiếu thanh toán '{key}'.");
 
-            var scopeErr = CheckDealerAccess(user, S(cur, "DealerCode"));
+            var scopeErr = await FinanceModuleEndpoints.CheckDealerAccessAsync(db, user, S(cur, "DealerCode"));
             if (scopeErr is not null) return scopeErr;
             if (S(cur, "PaymentStatus") != "P")
                 return Err(400, "ErrHTC.Pmt_Payment_Save_InvalidPaymentStatus", "Chỉ cho phép sửa phiếu thanh toán ở trạng thái 'P'.");
@@ -815,7 +758,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/payments/{paymentNo}/approve", async (string paymentNo, AppDbContext db, ClaimsPrincipal user, FinPaymentActionDto? dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -847,7 +790,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/payments/{paymentNo}/reject", async (string paymentNo, AppDbContext db, ClaimsPrincipal user, FinPaymentActionDto? dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -879,7 +822,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/payments/{paymentNo}/cancel", async (string paymentNo, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -910,7 +853,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/payments/{paymentNo}/confirm", async (string paymentNo, AppDbContext db, ClaimsPrincipal user, FinPaymentConfirmDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -948,7 +891,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/payments/{paymentNo}/undo-confirm", async (string paymentNo, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -986,7 +929,7 @@ public static class FinanceModuleWave4Endpoints
             if (cur is null)
                 return Err(404, "ErrHTC.CommonAppData_PaymentPaymentNotFound", $"Không tìm thấy phiếu thanh toán '{key}'.");
 
-            var scopeErr = CheckDealerAccess(user, S(cur, "DealerCode"));
+            var scopeErr = await FinanceModuleEndpoints.CheckDealerAccessAsync(db, user, S(cur, "DealerCode"));
             if (scopeErr is not null) return scopeErr;
             if (S(cur, "PaymentStatus") != "P")
                 return Err(400, "ErrHTC.Pmt_Payment_Save_InvalidPaymentStatus", "Chỉ được xóa phiếu thanh toán ở trạng thái 'P'.");
@@ -1017,7 +960,7 @@ public static class FinanceModuleWave4Endpoints
                                TotalAmount, PaymentStatus, CreatedDate, ConfirmDate, ConfirmBy, LogLUDateTime
                         FROM Fin_Pmt_Payment WHERE 1=1";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND DealerCode = @dl"; prms.Add(("@dl", effDealer)); }
             if (!string.IsNullOrWhiteSpace(paymentNo)) { sql += " AND PaymentNo LIKE @p ESCAPE '\\'"; prms.Add(("@p", LikePattern(paymentNo))); }
             if (!string.IsNullOrWhiteSpace(paymentStatus)) { sql += " AND PaymentStatus = @st"; prms.Add(("@st", paymentStatus.Trim())); }
@@ -1028,7 +971,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/pm-pay-end-date/batch-confirm", async (AppDbContext db, ClaimsPrincipal user, FinPmPayEndDateBatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1091,7 +1034,7 @@ public static class FinanceModuleWave4Endpoints
                                PaymentEndDate, PaymentStatus, ConfirmDate, ConfirmBy, LogLUDateTime, LogLUBy
                         FROM Fin_Pmt_Payment WHERE PaymentStatus = 'F'";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND DealerCode = @dl"; prms.Add(("@dl", effDealer)); }
             if (!string.IsNullOrWhiteSpace(paymentNo)) { sql += " AND PaymentNo LIKE @p ESCAPE '\\'"; prms.Add(("@p", LikePattern(paymentNo))); }
             if (!string.IsNullOrWhiteSpace(accountingRecordNo)) { sql += " AND AccountingRecordNo LIKE @ac ESCAPE '\\'"; prms.Add(("@ac", LikePattern(accountingRecordNo))); }
@@ -1102,7 +1045,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/pm-chung-tu-kt/batch-update", async (AppDbContext db, ClaimsPrincipal user, FinUpdateCtktBatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1177,7 +1120,7 @@ public static class FinanceModuleWave4Endpoints
                         LEFT JOIN Fin_Pmt_GrtClaimDetail d ON d.GrtClaimNo = c.GrtClaimNo
                         WHERE 1=1";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND c.DealerCode = @dl"; prms.Add(("@dl", effDealer)); }
             if (!string.IsNullOrWhiteSpace(grtClaimNo)) { sql += " AND c.GrtClaimNo LIKE @gc ESCAPE '\\'"; prms.Add(("@gc", LikePattern(grtClaimNo))); }
             if (!string.IsNullOrWhiteSpace(signStatus)) { sql += " AND c.SignStatus = @ss"; prms.Add(("@ss", signStatus.Trim())); }
@@ -1202,7 +1145,7 @@ public static class FinanceModuleWave4Endpoints
             if (header is null)
                 return Err(404, "ErrHTC.CommonAppData_GrtClaimNoNotFound", $"Không tìm thấy công văn đòi nợ bảo lãnh '{key}'.");
 
-            var scopeErr = CheckDealerAccess(user, S(header, "DealerCode"));
+            var scopeErr = await FinanceModuleEndpoints.CheckDealerAccessAsync(db, user, S(header, "DealerCode"));
             if (scopeErr is not null) return scopeErr;
 
             var details = await QueryRowsAsync(conn,
@@ -1213,7 +1156,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/grt-claims", async (AppDbContext db, ClaimsPrincipal user, FinGrtClaimCreateDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1325,7 +1268,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPut("/grt-claims/{no}", async (string no, AppDbContext db, ClaimsPrincipal user, FinGrtClaimPatchDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1368,7 +1311,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/grt-claims/{no}/approve", async (string no, AppDbContext db, ClaimsPrincipal user, FinGrtClaimApproveDto? dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1408,7 +1351,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/grt-claims/{no}/sign-send", async (string no, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1439,7 +1382,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/grt-claims/{no}/reject", async (string no, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1470,7 +1413,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/grt-claims/{no}/cancel", async (string no, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1513,7 +1456,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapDelete("/grt-claims/{no}", async (string no, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1557,7 +1500,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/invoice-id/htc", async (AppDbContext db, ClaimsPrincipal user, FinMstInvoiceIdHtcDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1601,7 +1544,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPut("/invoice-id/htc/{code}", async (string code, AppDbContext db, ClaimsPrincipal user, FinMstInvoiceIdHtcUpdateDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1651,7 +1594,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapDelete("/invoice-id/htc/{code}", async (string code, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1695,7 +1638,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPost("/invoice-setup", async (AppDbContext db, ClaimsPrincipal user, FinInvoiceSetupCreateDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1750,7 +1693,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapPut("/invoice-setup/{modelCode}", async (string modelCode, AppDbContext db, ClaimsPrincipal user, FinInvoiceSetupItemDto dto) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);
@@ -1788,7 +1731,7 @@ public static class FinanceModuleWave4Endpoints
 
         g.MapDelete("/invoice-setup/{modelCode}", async (string modelCode, AppDbContext db, ClaimsPrincipal user) =>
         {
-            var htcErr = CheckHTCDirect(user);
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
 
             await EnsureSchemaAsync(db);

@@ -24,6 +24,7 @@
     <div><label>VIN</label><input id="fVin" placeholder="RLUB..."></div>
     <div><label>Từ ngày</label><input id="fFrom" type="date"></div>
     <div><label>Đến ngày</label><input id="fTo" type="date"></div>
+    <label style="display:flex;align-items:center;gap:6px"><input id="checkWH" type="checkbox"> Data WH</label>
     <button id="btnSearch" type="button">Tìm kiếm</button>
     <button id="btnBatchSave" type="button" class="primary">Lưu cập nhật đã chọn</button>
     <span id="msg" class="msg"></span>
@@ -40,8 +41,8 @@
   <h3 style="margin:0 0 8px;font-size:14px">Chi tiết xe thuộc BBBG: <span id="curNo">(chưa chọn)</span></h3>
   <div class="wrap">
     <table>
-      <thead><tr><th>VIN</th><th>Mô tả xe</th><th>Số máy</th><th>CQNo</th><th>CONo</th><th>Số BL NH</th><th>NH BL</th><th>Số HĐ ĐL</th><th>Giá trị BL</th></tr></thead>
-      <tbody id="details"><tr><td colspan="9" class="muted">Chọn 1 BBBG phía trên để xem chi tiết.</td></tr></tbody>
+      <thead><tr><th>VIN</th><th>Mô tả xe</th><th>Số máy</th><th>CQNo</th><th>CONo</th><th>Số BL NH</th><th>NH BL</th><th>HĐĐT HTC</th><th>HĐĐT TCG</th><th>Số ngày trả chậm</th><th>Số HĐ ĐL</th><th>Giá trị BL</th></tr></thead>
+      <tbody id="details"><tr><td colspan="12" class="muted">Chọn 1 BBBG phía trên để xem chi tiết.</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -99,9 +100,10 @@ async function loadDetail(no) {
     <tr>
       <td><b>${esc(x.VIN)}</b></td><td>${esc(x.SpecDescription)}</td><td>${esc(x.EngineNo)}</td>
       <td>${esc(x.CQNo)}</td><td>${esc(x.CONo)}</td><td>${esc(x.BankGuaranteeNo)}</td>
-      <td>${esc(x.GuaranteeBankCode)}</td><td>${esc(x.DlrCtrNo)}</td>
+      <td>${esc(x.GuaranteeBankCode)}</td><td>${esc(x.vh_OS_HDDT_InvoiceCode)}</td><td>${esc(x.vt_OS_HDDT_InvoiceCode)}</td>
+      <td>${esc(x.NumberOfDaysDeferredPayment)}</td><td>${esc(x.DlrCtrNo)}</td>
       <td>${Number(x.ClaimAmount || 0).toLocaleString("vi-VN")}</td>
-    </tr>`).join("") : '<tr><td colspan="9" class="muted">Không có chi tiết.</td></tr>';
+    </tr>`).join("") : '<tr><td colspan="12" class="muted">Không có chi tiết.</td></tr>';
 }
 
 async function load() {
@@ -116,6 +118,7 @@ async function load() {
   if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
   if (F("fFrom").value) qs.set("dateFrom", F("fFrom").value);
   if (F("fTo").value) qs.set("dateTo", F("fTo").value);
+  if (F("checkWH").checked) qs.set("checkWH", "true");
   const r = await fetch("/api/fin/bank-bill-minutes?" + qs.toString(), { headers: H() });
   const d = await r.json();
   if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }

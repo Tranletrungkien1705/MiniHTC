@@ -109,7 +109,7 @@ F("btnLoadCars").addEventListener("click", async () => {
         InStorageDate: c.InStorageDate || "", AVNDate: c.AVNDate || "",
         AVNCode: c.AVNCode || ("AVN-" + c.VIN.slice(-6)),
         SerialNo: c.SerialNo || ("SN-" + c.VIN.slice(-6)),
-        UnitPriceAVN: Number(c.UnitPriceAVN || 8500000)
+        UnitPriceAVN: c.UnitPriceAVN != null ? Number(c.UnitPriceAVN) : 0
       });
     }
   }

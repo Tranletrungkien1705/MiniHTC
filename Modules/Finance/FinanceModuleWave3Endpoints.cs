@@ -22,21 +22,7 @@ public static class FinanceModuleWave3Endpoints
     private static readonly HashSet<string> ValidTypeRDReqIv = new(StringComparer.OrdinalIgnoreCase) { "DEALER", "BANKBL", "BANKLC" };
     private static string LikePattern(string input) => FinanceModuleEndpoints.LikePattern(input);
 
-    private static string? ResolveDealerScope(ClaimsPrincipal user, string? requestedDealerCode)
-    {
-        var flagDirect = user.FindFirstValue("flag_direct") ?? user.FindFirstValue("FlagDirect");
-        var claimDealer = user.FindFirstValue("dealer_code") ?? user.FindFirstValue("DealerCode");
-        var roles = user.FindAll("role").Concat(user.FindAll(ClaimTypes.Role))
-            .Select(c => c.Value.Trim().ToLowerInvariant()).ToList();
-        var isDealer = string.Equals(flagDirect?.Trim(), "0", StringComparison.Ordinal)
-            || (!string.IsNullOrWhiteSpace(claimDealer) && !string.Equals(claimDealer.Trim(), "HTC", StringComparison.OrdinalIgnoreCase))
-            || (roles.Contains("dealer") && !roles.Contains("admin") && !roles.Contains("htc"));
-        if (isDealer)
-        {
-            return !string.IsNullOrWhiteSpace(claimDealer) ? claimDealer.Trim() : "__NO_DEALER_CLAIM__";
-        }
-        return string.IsNullOrWhiteSpace(requestedDealerCode) ? null : requestedDealerCode.Trim();
-    }
+    // Dùng chung ResolveDealerScopeAsync từ FinanceModuleEndpoints (hỗ trợ JWT + fallback SysUsers)
 
     public static void MapFinanceWave3Endpoints(this WebApplication app)
     {
@@ -221,7 +207,7 @@ public static class FinanceModuleWave3Endpoints
                 sql += " AND PaymentStatus = @st";
                 prms.Add(("@st", paymentStatus.Trim()));
             }
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer))
             {
                 sql += " AND DealerCode = @dc";
@@ -437,7 +423,7 @@ public static class FinanceModuleWave3Endpoints
                         FROM Fin_VAT_HTCInvoice m
                         WHERE m.FlagInvoice = '0'";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(htcInvoiceCode)) { sql += " AND m.HTCInvoiceCode LIKE @c ESCAPE '\\'"; prms.Add(("@c", LikePattern(htcInvoiceCode))); }
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND m.DealerCode = @dc"; prms.Add(("@dc", effDealer)); }
             if (!string.IsNullOrWhiteSpace(status)) { sql += " AND m.VatHTCStatus = @st"; prms.Add(("@st", status.Trim())); }
@@ -933,7 +919,7 @@ public static class FinanceModuleWave3Endpoints
                         INNER JOIN Fin_Pmt_Guarantee g ON g.GuaranteeNo = d.GuaranteeNo
                         WHERE d.GrtDetailStatus NOT IN ('R', 'C')";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND g.DealerCode = @dc"; prms.Add(("@dc", effDealer)); }
             if (!string.IsNullOrWhiteSpace(bankCode)) { sql += " AND g.BankCode = @bk"; prms.Add(("@bk", bankCode.Trim())); }
             sql += " ORDER BY d.GuaranteeNo DESC, d.CarID ASC LIMIT 500";
@@ -958,7 +944,7 @@ public static class FinanceModuleWave3Endpoints
                         LEFT JOIN Fin_Pmt_GrtClaimExtDtl d ON d.GrtClaimExtNo = m.GrtClaimExtNo
                         WHERE 1=1";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(grtClaimExtNo)) { sql += " AND m.GrtClaimExtNo LIKE @no ESCAPE '\\'"; prms.Add(("@no", LikePattern(grtClaimExtNo))); }
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND m.DealerCode = @dc"; prms.Add(("@dc", effDealer)); }
             if (!string.IsNullOrWhiteSpace(bankCode)) { sql += " AND m.BankCode = @bk"; prms.Add(("@bk", bankCode.Trim())); }
@@ -1717,7 +1703,8 @@ public static class FinanceModuleWave3Endpoints
         // =========================================================================
         g.MapGet("/rd-invoices", async (
             AppDbContext db, string? reqIVNo, string? bankCodeMonitor, string? provinceCode,
-            string? dealerCode, string? typeRDReqIv, string? status, string? vin) =>
+            string? dealerCode, string? typeRDReqIv, string? status, string? vin,
+            string? createdDateFrom, string? createdDateTo, string? approvedDateFrom, string? approvedDateTo) =>
         {
             await EnsureSchemaAsync(db);
             var conn = await OpenConnAsync(db);
@@ -1749,6 +1736,10 @@ public static class FinanceModuleWave3Endpoints
             if (!string.IsNullOrWhiteSpace(typeRDReqIv)) { sql += " AND UPPER(d.TypeRDReqIv) = @tp"; prms.Add(("@tp", typeRDReqIv.Trim().ToUpperInvariant())); }
             if (!string.IsNullOrWhiteSpace(status)) { sql += " AND d.RDReqIvDtlStatus = @st"; prms.Add(("@st", status.Trim())); }
             if (!string.IsNullOrWhiteSpace(vin)) { sql += " AND UPPER(d.VIN) LIKE @vin ESCAPE '\\'"; prms.Add(("@vin", LikePattern(vin.ToUpperInvariant()))); }
+            if (!string.IsNullOrWhiteSpace(createdDateFrom)) { sql += " AND m.CreatedDate >= @cdf"; prms.Add(("@cdf", createdDateFrom.Trim())); }
+            if (!string.IsNullOrWhiteSpace(createdDateTo)) { sql += " AND m.CreatedDate <= @cdt"; prms.Add(("@cdt", createdDateTo.Trim() + " 23:59:59")); }
+            if (!string.IsNullOrWhiteSpace(approvedDateFrom)) { sql += " AND m.ApprovedDate >= @adf"; prms.Add(("@adf", approvedDateFrom.Trim())); }
+            if (!string.IsNullOrWhiteSpace(approvedDateTo)) { sql += " AND m.ApprovedDate <= @adt"; prms.Add(("@adt", approvedDateTo.Trim() + " 23:59:59")); }
             sql += " ORDER BY m.CreatedDate DESC, d.ReqIVNo DESC, d.Id ASC LIMIT 500";
             var items = await QueryRowsAsync(conn, sql, prms);
             return Results.Ok(new { count = items.Count, items });
@@ -2006,7 +1997,7 @@ public static class FinanceModuleWave3Endpoints
                                FlagEarlyCancel, FlagPmtDelayDone, PaymentEndDateTo, Remark, LogLUDateTime, LogLUBy
                         FROM Fin_Rpt_PenaltyPmtDelay WHERE 1=1";
             var prms = new List<(string, object?)>();
-            var effDealer = ResolveDealerScope(user, dealerCode);
+            var effDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(db, user, dealerCode);
             if (!string.IsNullOrWhiteSpace(effDealer)) { sql += " AND DealerCode = @dc"; prms.Add(("@dc", effDealer)); }
             if (!string.IsNullOrWhiteSpace(soCode)) { sql += " AND SOCode LIKE @so ESCAPE '\\'"; prms.Add(("@so", LikePattern(soCode))); }
             if (!string.IsNullOrWhiteSpace(flagPmtDelayDone)) { sql += " AND FlagPmtDelayDone = @fd"; prms.Add(("@fd", flagPmtDelayDone.Trim())); }

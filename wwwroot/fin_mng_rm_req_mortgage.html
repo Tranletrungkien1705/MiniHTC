@@ -23,8 +23,10 @@
     <div><label>NH bàn giao</label><input id="fBank" placeholder="TCB"></div>
     <div><label>VIN</label><input id="fVin" placeholder="RLUB..."></div>
     <div><label>TT Master</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P - Mới tạo</option><option value="A">A - Đang thế chấp</option><option value="F">F - Đã giải chấp</option></select></div>
-    <div><label>Từ ngày</label><input id="fFrom" type="date"></div>
-    <div><label>Đến ngày</label><input id="fTo" type="date"></div>
+    <div><label>Tạo từ</label><input id="fFrom" type="date"></div>
+    <div><label>Tạo đến</label><input id="fTo" type="date"></div>
+    <div><label>Duyệt từ</label><input id="fAppFrom" type="date"></div>
+    <div><label>Duyệt đến</label><input id="fAppTo" type="date"></div>
     <button id="btnSearch" type="button" class="primary">Tìm kiếm</button>
     <span id="msg" class="msg"></span>
   </div>
@@ -47,8 +49,8 @@
   </div>
   <div class="wrap">
     <table>
-      <thead><tr><th>Chọn</th><th>VIN</th><th>CarID</th><th>Model</th><th>Số máy</th><th>CQNo</th><th>CONo</th><th>TT CT</th><th>Số ĐN GC</th><th>Xóa</th></tr></thead>
-      <tbody id="details"><tr><td colspan="10" class="muted">Chọn 1 đề nghị phía trên để xem chi tiết.</td></tr></tbody>
+      <thead><tr><th>Chọn</th><th>VIN</th><th>CarID</th><th>Đại lý</th><th>NH TC</th><th>Model</th><th>Số máy</th><th>CQNo</th><th>CONo</th><th>MMSDocReqIdx</th><th>Ngày HT</th><th>Ghi chú</th><th>TT CT</th><th>Số ĐN GC</th><th>Xóa</th></tr></thead>
+      <tbody id="details"><tr><td colspan="15" class="muted">Chọn 1 đề nghị phía trên để xem chi tiết.</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -87,11 +89,11 @@ async function loadDetail(no) {
   F("details").innerHTML = DETAILS.length ? DETAILS.map((x, i) => `
     <tr>
       <td><input type="checkbox" data-dchk="${i}"></td>
-      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarID)}</td><td>${esc(x.ModelCode)}</td>
-      <td>${esc(x.EngineNo)}</td><td>${esc(x.CQNo)}</td><td>${esc(x.CONo)}</td>
+      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarID)}</td><td>${esc(x.DealerCode)}</td><td>${esc(x.MortageBankCode)}</td><td>${esc(x.ModelCode)}</td>
+      <td>${esc(x.EngineNo)}</td><td>${esc(x.CQNo)}</td><td>${esc(x.CONo)}</td><td>${esc(x.MMSDocReqIdx)}</td><td>${esc(x.FinishDate)}</td><td>${esc(x.Remark)}</td>
       <td>${esc(x.RMDtlStatus)}</td><td>${esc(x.ReqDMNo)}</td>
       <td>${x.RMDtlStatus === "P" ? `<button type="button" data-ddel="${esc(x.VIN)}">Xóa</button>` : ""}</td>
-    </tr>`).join("") : '<tr><td colspan="10" class="muted">Không có chi tiết xe.</td></tr>';
+    </tr>`).join("") : '<tr><td colspan="15" class="muted">Không có chi tiết xe.</td></tr>';
 }
 
 async function load() {
@@ -103,6 +105,8 @@ async function load() {
   if (F("fStatus").value) qs.set("rmStatus", F("fStatus").value);
   if (F("fFrom").value) qs.set("createFrom", F("fFrom").value);
   if (F("fTo").value) qs.set("createTo", F("fTo").value);
+  if (F("fAppFrom").value) qs.set("approveDateFrom", F("fAppFrom").value);
+  if (F("fAppTo").value) qs.set("approveDateTo", F("fAppTo").value);
   const r = await fetch("/api/fin/rm-mortgages?" + qs.toString(), { headers: H() });
   const d = await r.json();
   if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }

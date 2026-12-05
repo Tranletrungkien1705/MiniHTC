@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Tính Chi Phí Tài Chính &amp; Chiết Khấu Thanh Toán (FnExp)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1360px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Tính Chi Phí Tài Chính &amp; Chiết Khấu Thanh Toán <span class="muted">(port 1:1 FrmDMS40_2019_NewDMS40_FnExp_Calc_FnExp_PmDc.cs — DMS40_FnExp_Calc_FnExp_PmDc)</span></h1>
+<p class="muted">Chọn hợp đồng đại lý đủ điều kiện, nhập tỷ lệ <code>FnExpPercent</code> / <code>PmtDsTCGPercent</code>, tính tự động chi phí từng xe và lập bảng tính (<code>CA-</code>).</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số Bảng tính</label><input id="cNo" placeholder="Tự sinh"></div>
+    <div><label>Đại lý</label><input id="cDealer" value="VN049"></div>
+    <div><label>Tên Đại lý</label><input id="cDealerName" placeholder="Tên đại lý"></div>
+    <div><label>Hợp đồng ĐL</label><select id="cCtr"></select></div>
+    <div><label>% Chi phí TC</label><input id="cFnPct" type="number" step="0.01" value="8.5" style="width:90px"></div>
+    <div><label>% CK TT TCG</label><input id="cDsPct" type="number" step="0.01" value="2.0" style="width:90px"></div>
+    <div><label>Ngày hạn mức</label><input id="cTermDate" type="date"></div>
+    <div><label>Ghi chú</label><input id="cRemark" placeholder="Ghi chú bảng tính"></div>
+    <button id="btnGen" type="button">Lấy số CA</button>
+    <button id="btnLoadCtr" type="button">Tải HĐ đủ ĐK</button>
+    <button id="btnAddRow" type="button">+ Thêm dòng xe</button>
+    <button id="btnSubmit" type="button" class="primary">Lưu Bảng tính</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="font-size:15px;margin:0 0 6px">Chi tiết xe tính Chi phí tài chính / Chiết khấu TT</h2>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>CarID</th><th>VIN</th><th>Spec</th><th>SOCode</th><th>Đơn giá</th><th>Đặt cọc</th><th>GT BL</th><th>Ngày TT</th><th>Số ngày</th><th>CP Tài chính</th><th>CK TT TCG</th><th>Ghi chú</th><th>Xóa</th></tr></thead>
+      <tbody id="dtlRows"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let contracts = [], rows = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const t = (await r.text()).trim();
+      try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; }
+      if (TOKEN) { localStorage.setItem("minihtc_token", TOKEN); return TOKEN; }
+    }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+function recalcRow(row) {
+  const fnPct = Number(F("cFnPct").value || 0) / 100;
+  const dsPct = Number(F("cDsPct").value || 0) / 100;
+  const days = Number(row.DaysCount || 0);
+  row.FnExpAmt = Math.round(Number(row.GrtAmt || 0) * fnPct * days / 365);
+  row.PmtDsTCGAmt = Math.round(Number(row.UnitPriceActual || 0) * dsPct);
+}
+
+function renderRows() {
+  F("dtlRows").innerHTML = rows.length ? rows.map((x, idx) => `
+    <tr>
+      <td><input data-i="${idx}" data-k="CarId" value="${esc(x.CarId)}" style="width:95px"></td>
+      <td><input data-i="${idx}" data-k="VIN" value="${esc(x.VIN)}" style="width:140px"></td>
+      <td><input data-i="${idx}" data-k="SpecCode" value="${esc(x.SpecCode)}" style="width:85px"></td>
+      <td><input data-i="${idx}" data-k="SOCode" value="${esc(x.SOCode)}" style="width:95px"></td>
+      <td><input data-i="${idx}" data-k="UnitPriceActual" type="number" value="${esc(x.UnitPriceActual)}" style="width:105px"></td>
+      <td><input data-i="${idx}" data-k="DepositAmt" type="number" value="${esc(x.DepositAmt)}" style="width:95px"></td>
+      <td><input data-i="${idx}" data-k="GrtAmt" type="number" value="${esc(x.GrtAmt)}" style="width:105px"></td>
+      <td><input data-i="${idx}" data-k="PaymentDate" type="date" value="${esc((x.PaymentDate || "").slice(0,10))}"></td>
+      <td><input data-i="${idx}" data-k="DaysCount" type="number" value="${esc(x.DaysCount)}" style="width:65px"></td>
+      <td><input data-i="${idx}" data-k="FnExpAmt" type="number" value="${esc(x.FnExpAmt)}" style="width:95px"></td>
+      <td><input data-i="${idx}" data-k="PmtDsTCGAmt" type="number" value="${esc(x.PmtDsTCGAmt)}" style="width:95px"></td>
+      <td><input data-i="${idx}" data-k="Remark" value="${esc(x.Remark)}" style="width:100px"></td>
+      <td><button type="button" data-del="${idx}">Xóa</button></td>
+    </tr>`).join("") : '<tr><td colspan="13" class="muted">Nhấn "+ Thêm dòng xe" để nhập chi tiết.</td></tr>';
+}
+
+function addSampleRow(seedCtr) {
+  const unit = Number((seedCtr && seedCtr.UnitPriceActual) || 650000000);
+  const dep = Math.round(unit * (Number((seedCtr && seedCtr.DepositPercent) || 20) / 100));
+  const grt = Math.round(unit * (Number((seedCtr && seedCtr.GuaranteePercent) || 80) / 100));
+  const days = Number((seedCtr && seedCtr.GuaranteeDays) || 30);
+  const r = {
+    CarId: "CAR-W7-" + (rows.length + 1), VIN: "RLUBW7000000000" + (10 + rows.length),
+    SpecCode: "ACCENT-AT", SOCode: "SO-W7-001", UnitPriceActual: unit,
+    DepositAmt: dep, GrtAmt: grt, PaymentDate: F("cTermDate").value || "2026-12-06",
+    DaysCount: days, FnExpAmt: 0, PmtDsTCGAmt: 0, Remark: ""
+  };
+  recalcRow(r);
+  rows.push(r);
+  renderRows();
+}
+
+async function genNo() {
+  await getToken();
+  const r = await fetch("/api/fin/fnexp-calc/next-no", { headers: H() });
+  const d = await r.json();
+  if (r.ok && d.caNo) F("cNo").value = d.caNo;
+}
+
+async function loadContracts() {
+  await getToken();
+  const qs = new URLSearchParams();
+  if (F("cDealer").value.trim()) qs.set("dealerCode", F("cDealer").value.trim());
+  const r = await fetch("/api/fin/fnexp-calc/eligible-contracts?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  contracts = d.items || [];
+  F("cCtr").innerHTML = contracts.length ? contracts.map(c => `<option value="${esc(c.DlrCtrNo)}">${esc(c.DlrCtrNo)} (${esc(c.DealerCode)})</option>`).join("")
+    : '<option value="">-- Không có HĐ --</option>';
+  say(`Tìm thấy ${d.count} hợp đồng`);
+  if (!rows.length) addSampleRow(contracts[0]);
+}
+
+F("dtlRows").addEventListener("input", e => {
+  const el = e.target;
+  if (el.dataset.i == null) return;
+  const idx = Number(el.dataset.i), k = el.dataset.k;
+  rows[idx][k] = el.type === "number" ? Number(el.value || 0) : el.value;
+  if (k === "UnitPriceActual" || k === "GrtAmt" || k === "DaysCount") {
+    recalcRow(rows[idx]);
+    const fnEl = document.querySelector(`#dtlRows input[data-i="${idx}"][data-k="FnExpAmt"]`);
+    const dsEl = document.querySelector(`#dtlRows input[data-i="${idx}"][data-k="PmtDsTCGAmt"]`);
+    if (fnEl) fnEl.value = rows[idx].FnExpAmt;
+    if (dsEl) dsEl.value = rows[idx].PmtDsTCGAmt;
+  }
+});
+F("dtlRows").addEventListener("click", e => {
+  const b = e.target.closest("button[data-del]");
+  if (!b) return;
+  rows.splice(Number(b.dataset.del), 1);
+  renderRows();
+});
+F("btnGen").addEventListener("click", genNo);
+F("btnLoadCtr").addEventListener("click", loadContracts);
+F("btnAddRow").addEventListener("click", () => addSampleRow(contracts.find(c => c.DlrCtrNo === F("cCtr").value) || contracts[0]));
+F("btnSubmit").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/fin/fnexp-calc", {
+    method: "POST", headers: H({"Content-Type":"application/json"}),
+    body: JSON.stringify({
+      CaNo: F("cNo").value.trim(), DlrCtrNo: F("cCtr").value, DealerCode: F("cDealer").value.trim(),
+      DealerName: F("cDealerName").value.trim(), FnExpPercent: Number(F("cFnPct").value || 0),
+      PmtDsTCGPercent: Number(F("cDsPct").value || 0), TermDate: F("cTermDate").value || null,
+      Remark: F("cRemark").value.trim(), Details: rows
+    })
+  });
+  const d = await r.json();
+  say(r.ok ? "Đã tạo bảng tính " + ((d.master && d.master.CaNo) || F("cNo").value) : (d.errorCode || r.status) + ": " + d.error);
+  if (r.ok) await genNo();
+});
+
+F("cTermDate").value = new Date().toISOString().slice(0, 10);
+genNo().then(loadContracts);
+</script>
+</body></html>

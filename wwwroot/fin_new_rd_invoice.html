@@ -37,12 +37,23 @@
     <div><label>NH giám sát</label><input id="cBankMon" value="VCB"></div>
     <div><label>Tỉnh/TP</label><select id="cProv"><option value="4|Hà Nội">Hà Nội</option><option value="8|TP HCM">TP HCM</option><option value="1|Khác">Tỉnh khác</option></select></div>
     <div><label>Số bản in</label><input id="cCopy" type="number" value="1" min="1" style="width:70px"></div>
+    <div><label>Số CO</label><input id="cCo" placeholder="CO-001"></div>
+    <div><label>Số TKHQ</label><input id="cDec" placeholder="TKHQ-001"></div>
+    <div><label>Số máy</label><input id="cEng" placeholder="ENG-001"></div>
+    <div><label>Số CQ</label><input id="cCq" placeholder="CQ-001"></div>
+    <div><label>HĐ HTC</label><input id="cHtcInv" placeholder="0000123"></div>
+    <div><label>HĐ TCG</label><input id="cTcgInv" placeholder="0000456"></div>
+    <div><label>HĐ nhà máy</label><input id="cFacInv" placeholder="FAC-001"></div>
+    <div><label>Mô tả xe</label><input id="cSpec" placeholder="Accent 1.5 AT"></div>
+    <div><label>Hạn BL</label><input id="cPgExp" type="date"></div>
+    <div><label>Số HĐ ĐL</label><input id="cCtr" placeholder="CTR-001"></div>
+    <div><label>Số BBBG</label><input id="cTm" placeholder="BBBG-001"></div>
     <button id="btnAdd" type="button">Thêm VIN</button>
   </div>
   <div class="wrap">
     <table>
-      <thead><tr><th>VIN</th><th>Đại lý</th><th>Loại ĐNHS</th><th>Số BL</th><th>NH BL / GS</th><th>Tỉnh/TP</th><th>Số bản</th><th>Xóa</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="8" class="muted">Chưa có VIN nào.</td></tr></tbody>
+      <thead><tr><th>VIN</th><th>Đại lý</th><th>Loại ĐNHS</th><th>Số BL</th><th>NH BL / GS</th><th>Tỉnh/TP</th><th>Số bản</th><th>CONo</th><th>TKHQ</th><th>Số máy</th><th>CQNo</th><th>HĐ HTC</th><th>HĐ TCG</th><th>HĐ NM</th><th>Mô tả</th><th>Hạn BL</th><th>Số HĐ</th><th>BBBG</th><th>Xóa</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="19" class="muted">Chưa có VIN nào.</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -74,8 +85,11 @@ function render() {
       <td><b>${esc(x.VIN)}</b></td><td>${esc(x.DealerCode)}</td><td>${esc(x.TypeRDReqIv)}</td>
       <td>${esc(x.GuaranteeNo)}</td><td>${esc(x.MortageBankCode)} / ${esc(x.BankCodeMonitor)}</td>
       <td>${esc(x.ProvinceName)}</td><td>${esc(x.NumberCopy)}</td>
+      <td>${esc(x.CONo)}</td><td>${esc(x.DeclarationNo)}</td><td>${esc(x.EngineNo)}</td><td>${esc(x.CQNo)}</td>
+      <td>${esc(x.HTCInvoiceNo)}</td><td>${esc(x.TCGInvoiceNo)}</td><td>${esc(x.InvoiceNoFactory)}</td><td>${esc(x.SpecDescription)}</td>
+      <td>${esc(x.PGDateExpired)}</td><td>${esc(x.DlrCtrNo)}</td><td>${esc(x.TransportMinutesNo)}</td>
       <td><button type="button" data-del="${i}">Xóa</button></td>
-    </tr>`).join("") : '<tr><td colspan="8" class="muted">Chưa có VIN nào.</td></tr>';
+    </tr>`).join("") : '<tr><td colspan="19" class="muted">Chưa có VIN nào.</td></tr>';
 }
 
 async function initData() {
@@ -118,7 +132,12 @@ F("btnAdd").addEventListener("click", () => {
     VIN: vin, CarId: vin, DealerCode: F("cDealer").value.trim(),
     TypeRDReqIv: F("cType").value, GuaranteeNo: F("cGrt").value.trim(),
     MortageBankCode: "", BankCodeMonitor: F("cBankMon").value.trim(),
-    ProvinceCode: pc, ProvinceName: pn, NumberCopy: Math.max(1, parseInt(F("cCopy").value || "1", 10))
+    ProvinceCode: pc, ProvinceName: pn, NumberCopy: Math.max(1, parseInt(F("cCopy").value || "1", 10)),
+    CONo: F("cCo").value.trim(), DeclarationNo: F("cDec").value.trim(),
+    EngineNo: F("cEng").value.trim(), CQNo: F("cCq").value.trim(),
+    HTCInvoiceNo: F("cHtcInv").value.trim(), TCGInvoiceNo: F("cTcgInv").value.trim(),
+    InvoiceNoFactory: F("cFacInv").value.trim(), SpecDescription: F("cSpec").value.trim(),
+    PGDateExpired: F("cPgExp").value, DlrCtrNo: F("cCtr").value.trim(), TransportMinutesNo: F("cTm").value.trim()
   });
   render();
 });
