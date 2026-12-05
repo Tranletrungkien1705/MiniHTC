@@ -1530,10 +1530,11 @@ public static class ReportModuleEndpoints
             });
         }).RequireAuthorization();
 
-        // Đăng ký toàn bộ cụm Wave 2, Wave 3 & Wave 4 — không đụng Program.cs
+        // Đăng ký toàn bộ cụm Wave 2, Wave 3, Wave 4 & Wave 5 — không đụng Program.cs
         app.MapModuleReportsWave2();
         app.MapModuleReportsWave3();
         app.MapModuleReportsWave4();
+        app.MapReportWave5Endpoints();
     }
 
     /// <summary>

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Báo cáo thống kê dịch vụ theo lệnh</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1540px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  .checks{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+  .checks label{display:inline-flex;align-items:center;gap:5px;opacity:1;font-size:12px;margin:0;cursor:pointer}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  tfoot td{font-weight:700;background:var(--bg-soft)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Báo cáo thống kê dịch vụ theo lệnh <span class="muted">(port 1:1 FrmReportROTotalService.cs — Ser_RO / Ser_ROServiceItems / Ser_Mst_Service)</span></h1>
+<p class="muted">Nguồn LIVE: ServiceReportService.Ser_RO_Statistic_Service → TERP.BizCarSv/BizCarSv.Service.Report.cs:491 &amp; BizCarSv.WH.cs.</p>
+
+<div class="card">
+  <h3 style="margin-top:0">Điều kiện lọc</h3>
+  <div class="row">
+    <div><label>Từ ngày (deditTuNgay)</label><input id="fromDate" type="date"></div>
+    <div><label>Đến ngày (deditDenNgay)</label><input id="toDate" type="date"></div>
+    <div><label>Đại lý</label><input id="dealerCode" type="text" placeholder="VD: VS058 (trống = tất cả)" style="width:165px"></div>
+    <div style="padding-bottom:6px">
+      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;opacity:1;font-size:13px">
+        <input id="checkWH" type="checkbox"> Dữ liệu lịch sử (WH)
+      </label>
+    </div>
+    <button class="primary" id="btnSearch">Tìm kiếm</button>
+    <button class="ok" id="btnExport">Xuất excel (CSV)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="checks">
+    <label><input type="checkbox" class="stChk" value="CRE|PRT|HRO"> Chờ sửa</label>
+    <label><input type="checkbox" class="stChk" value="INGA"> Đang sửa</label>
+    <label><input type="checkbox" class="stChk" value="RPRD"> Sửa xong</label>
+    <label><input type="checkbox" class="stChk" value="CEND"> Kiểm tra cuối cùng</label>
+    <label><input type="checkbox" class="stChk" value="PAID"> Thanh toán xong</label>
+    <label><input type="checkbox" class="stChk" value="FNS"> Đã giao xe</label>
+    <label><input type="checkbox" class="stChk" value="W4P|HPA|NORE"> Hủy, Hẹn lại</label>
+    <label><input type="checkbox" class="stChk" value="REJ"> Lệnh hủy</label>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Chi tiết công việc dịch vụ theo lệnh sửa chữa (11 cột)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">STT</th><th>Số RO</th><th>Biển số</th><th>Ngày vào xưởng</th><th>Mã công việc</th>
+          <th>Tên công việc</th><th class="num">Hệ số</th><th class="num">Đơn giá</th><th class="num">VAT (%)</th>
+          <th class="num">Thành tiền</th><th>Trạng thái</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="11" class="muted">Nhấn "Tìm kiếm" để tra cứu.</td></tr></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let ITEMS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+function initDates() {
+  const now = new Date();
+  F("fromDate").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-01`;
+  F("toDate").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+}
+
+async function searchData() {
+  await getToken();
+  const qs = new URLSearchParams();
+  if (F("fromDate").value) qs.set("fromDate", F("fromDate").value);
+  if (F("toDate").value) qs.set("toDate", F("toDate").value);
+  if (F("dealerCode").value.trim()) qs.set("dealerCode", F("dealerCode").value.trim());
+  const st = Array.from(document.querySelectorAll(".stChk:checked")).map(c => c.value).join("|");
+  if (st) qs.set("statusList", st);
+  if (F("checkWH").checked) qs.set("checkWH", "true");
+
+  const r = await fetch("/api/mod/reports/ro-total-service?" + qs.toString(), {headers: H()});
+  const d = await r.json();
+  if (!r.ok) { setMsg(`Lỗi ${r.status} (${d.error || ""}): ${d.message || ""}`, true); return; }
+  ITEMS = d.items || [];
+  render(d.totalAmount || 0);
+  setMsg(`Tìm thấy ${ITEMS.length} dòng dịch vụ (${d.sourceMethod || ""}).`, false);
+}
+
+function render(totalAmt) {
+  if (!ITEMS.length) {
+    F("tbody").innerHTML = '<tr><td colspan="11" class="muted">Không có dữ liệu phù hợp.</td></tr>';
+    F("tfoot").innerHTML = "";
+    return;
+  }
+  F("tbody").innerHTML = ITEMS.map(x => `<tr>
+    <td class="num">${esc(x.index)}</td>
+    <td><b>${esc(x.roNo)}</b></td>
+    <td>${esc(x.plateNo)}</td>
+    <td>${esc(x.checkInDate)}</td>
+    <td>${esc(x.serCode)}</td>
+    <td>${esc(x.serName)}</td>
+    <td class="num">${esc(fmtNum(x.factor))}</td>
+    <td class="num">${esc(fmtNum(x.price))}</td>
+    <td class="num">${esc(fmtNum(x.vat))}</td>
+    <td class="num"><b>${esc(fmtNum(x.amount))}</b></td>
+    <td>${esc(x.statusName)}</td>
+  </tr>`).join("");
+  F("tfoot").innerHTML = `<tr>
+    <td colspan="9">Tổng cộng</td>
+    <td class="num">${esc(fmtNum(totalAmt))}</td>
+    <td></td>
+  </tr>`;
+}
+
+function exportCsv() {
+  if (!ITEMS.length) { setMsg("Không có dữ liệu để xuất!", true); return; }
+  const cols = ["index","roNo","plateNo","checkInDate","serCode","serName","factor","price","vat","amount","statusName"];
+  const headers = ["STT","Số RO","Biển số","Ngày vào xưởng","Mã công việc","Tên công việc","Hệ số","Đơn giá","VAT","Thành tiền","Trạng thái"];
+  const lines = [headers.join(",")].concat(ITEMS.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g,'""')}"`).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type: "text/csv;charset=utf-8;"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "ROTotalService.csv";
+  a.click();
+}
+
+F("checkWH").addEventListener("change", () => {
+  if (F("checkWH").checked && !window.confirm("Lấy dữ liệu lịch sử (WH) có thể mất nhiều thời gian. Tiếp tục?")) F("checkWH").checked = false;
+});
+F("btnSearch").addEventListener("click", searchData);
+F("btnExport").addEventListener("click", exportCsv);
+initDates();
+</script>
+</body>
+</html>
