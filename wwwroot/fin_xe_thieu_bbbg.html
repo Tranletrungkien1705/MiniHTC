@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Báo Cáo Xe Thiếu Biên Bản Bàn Giao</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1320px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Báo Cáo Xe Thiếu Biên Bản Bàn Giao <span class="muted">(port 1:1 FrmXeThieuBBBG.cs — Rpt_BaoCaoXeThieuBBBG)</span></h1>
+<p class="muted">Thống kê xe đã xuất kho vận chuyển nhưng chưa có BBBG trạng thái <code>A</code> theo các khung ngày chậm (1-2, 3-6, 7-10, 11-15, &gt;15 ngày).</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Ngày báo cáo *</label><input id="fDate" type="date"></div>
+    <div><label>Loại trừ đại lý</label><input id="fReject" value="VS056"></div>
+    <button id="btnQuery" type="button" class="primary">Lấy dữ liệu</button>
+    <button id="btnCsv" type="button">Xuất CSV chi tiết</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="font-size:15px;margin:0 0 6px">Tổng hợp theo Đại lý</h2>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Mã ĐL</th><th>Tên ĐL</th><th>Vùng</th><th>Phụ trách HTC</th><th>Tổng VIN</th><th>Trong ĐM</th><th>1-2 ngày</th><th>3-6 ngày</th><th>7-10 ngày</th><th>11-15 ngày</th><th>&gt;15 ngày</th><th>Tổng chậm</th><th>Tổng ngày chậm</th></tr></thead>
+      <tbody id="sumRows"><tr><td colspan="13" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="font-size:15px;margin:0 0 6px">Chi tiết Xe thiếu BBBG</h2>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Số BB giao</th><th>Số DO</th><th>Đại lý</th><th>VIN</th><th>Mã xe</th><th>Ngày BĐ VC</th><th>Ngày nhận</th><th>Ngày XN BBBG DK</th><th>Số ngày chậm</th><th>Trong ĐM</th></tr></thead>
+      <tbody id="dtlRows"><tr><td colspan="10" class="muted">Chưa có dữ liệu.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const t = (await r.text()).trim();
+      try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; }
+      if (TOKEN) { localStorage.setItem("minihtc_token", TOKEN); return TOKEN; }
+    }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+async function load() {
+  await getToken();
+  const qs = new URLSearchParams({ dateReportTo: F("fDate").value, dealerCodeReject: F("fReject").value.trim() || "VS056" });
+  const r = await fetch("/api/fin/reports/xe-thieu-bbbg?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  const sum = d.summary || [];
+  F("sumRows").innerHTML = sum.length ? sum.map(x => `
+    <tr>
+      <td><b>${esc(x.DealerCode)}</b></td><td>${esc(x.DealerName)}</td><td>${esc(x.AREANAMEDEALER)}</td><td>${esc(x.HTCSTAFFINCHARGE)}</td>
+      <td>${esc(x.TONGSOVIN)}</td><td>${esc(x.SOVINCHAMTRONGDINHMUC)}</td>
+      <td>${esc(x.DAYS_RANGEBBBG_1_2)}</td><td>${esc(x.DAYS_RANGEBBBG_3_6)}</td><td>${esc(x.DAYS_RANGEBBBG_7_10)}</td>
+      <td>${esc(x.DAYS_RANGEBBBG_11_15)}</td><td>${esc(x.DAYS_RANGEBBBG_15)}</td>
+      <td>${esc(x.TONGCHAMBBBG)}</td><td>${esc(x.TONGSONGAYCHAMTHEODAILY)}</td>
+    </tr>`).join("") : '<tr><td colspan="13" class="muted">Không có xe thiếu BBBG.</td></tr>';
+  const dtl = d.details || [];
+  F("dtlRows").innerHTML = dtl.length ? dtl.map(x => `
+    <tr>
+      <td>${esc(x.DlvMnNo)}</td><td>${esc(x.RefOrdNo)}</td><td>${esc(x.DealerCode)}</td><td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarID)}</td>
+      <td>${esc(x.DlvStartDate)}</td><td>${esc(x.DlvEndDate)}</td><td>${esc(x.XNBBBGDK)}</td><td>${esc(x.SoNgayChamBBBG)}</td><td>${esc(x.TTChamBBBG)}</td>
+    </tr>`).join("") : '<tr><td colspan="10" class="muted">Không có chi tiết.</td></tr>';
+  say("Tìm thấy " + dtl.length + " xe thiếu BBBG thuộc " + sum.length + " đại lý.");
+}
+
+F("fDate").value = new Date().toISOString().slice(0, 10);
+F("btnQuery").addEventListener("click", load);
+F("btnCsv").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/fin/reports/xe-thieu-bbbg/export?dateReportTo=" + encodeURIComponent(F("fDate").value), { headers: H() });
+  if (!r.ok) { say("Xuất CSV thất bại"); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "xe_thieu_bbbg_chi_tiet.csv";
+  a.click();
+});
+
+load();
+</script>
+</body></html>

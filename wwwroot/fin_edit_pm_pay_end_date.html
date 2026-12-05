@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Cập Nhật Ngày Tiền Về Thanh Toán</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .pill{font-size:11px;padding:1px 7px;border-radius:14px;border:1px solid var(--line)} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Cập Nhật Ngày Tiền Về Thanh Toán <span class="muted">(port 1:1 FrmEditPMPayEndDate.cs — Pmt_Payment)</span></h1>
+<p class="muted">Xác nhận hoàn tất (<code>A &rarr; F</code>) bằng cách nhập Số chứng từ kế toán (&ge; 5 ký tự) và Ngày tiền về (<code>PaymentEndDate</code>).</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số PM</label><input id="fNo" placeholder="PM-SEED..."></div>
+    <div><label>Đại lý</label><input id="fDealer" placeholder="VN049"></div>
+    <div><label>Trạng thái</label><select id="fStatus"><option value="A">A - Chờ xác nhận tiền về</option><option value="">Tất cả</option><option value="F">F - Hoàn tất</option><option value="P">P - Chờ duyệt</option></select></div>
+    <button id="btnSearch" class="primary">Tìm kiếm</button>
+    <button id="btnApply" class="primary">Xác nhận ngày tiền về đã chọn</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="wrap">
+    <table>
+      <thead><tr><th><input type="checkbox" id="chkAll"></th><th>Số PM</th><th>Đại lý</th><th>Loại TT</th><th>Tổng tiền</th><th>Số chứng từ KT *</th><th>Ngày tiền về *</th><th>Trạng thái</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="8" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let DATA = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const t = (await r.text()).trim();
+      try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; }
+      if (TOKEN) { localStorage.setItem("minihtc_token", TOKEN); return TOKEN; }
+    }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+function render() {
+  F("rows").innerHTML = DATA.length ? DATA.map((o, i) => `
+    <tr>
+      <td><input type="checkbox" data-sel="${i}" ${o._sel ? "checked" : ""}></td>
+      <td><b>${esc(o.PaymentNo)}</b></td>
+      <td>${esc(o.DealerCode)}</td>
+      <td>${esc(o.PaymentType)}</td>
+      <td>${Number(o.TotalAmount || 0).toLocaleString("vi-VN")}</td>
+      <td><input data-acc="${i}" value="${esc(o.AccountingRecordNo)}" placeholder="KT-2026-001"></td>
+      <td><input type="date" data-end="${i}" value="${esc((o.PaymentEndDate || todayIso()).slice(0, 10))}"></td>
+      <td><span class="pill">${esc(o.PaymentStatus)}</span></td>
+    </tr>`).join("") : '<tr><td colspan="8" class="muted">Không có phiếu thanh toán khớp bộ lọc.</td></tr>';
+}
+
+async function load() {
+  await getToken();
+  const qs = new URLSearchParams();
+  if (F("fNo").value.trim()) qs.set("paymentNo", F("fNo").value.trim());
+  if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
+  if (F("fStatus").value) qs.set("paymentStatus", F("fStatus").value);
+  const r = await fetch("/api/fin/pm-pay-end-date?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  DATA = (d.items || []).map(x => Object.assign({}, x, { _sel: false, PaymentEndDate: x.PaymentEndDate || todayIso() }));
+  render();
+  say("Tìm thấy " + DATA.length + " thanh toán.");
+}
+
+async function applyBatch() {
+  await getToken();
+  const items = DATA.filter(x => x._sel).map(x => ({
+    PaymentNo: x.PaymentNo, AccountingRecordNo: x.AccountingRecordNo, PaymentEndDate: x.PaymentEndDate
+  }));
+  if (!items.length) { say("Chưa chọn dòng nào."); return; }
+  const r = await fetch("/api/fin/pm-pay-end-date/batch-confirm", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Items: items })
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã xác nhận ngày tiền về (A → F) cho " + d.updatedCount + " thanh toán.");
+  load();
+}
+
+F("btnSearch").addEventListener("click", load);
+F("btnApply").addEventListener("click", applyBatch);
+F("chkAll").addEventListener("change", e => { DATA.forEach(x => x._sel = e.target.checked); render(); });
+F("rows").addEventListener("change", e => {
+  if (e.target.dataset.sel !== undefined) DATA[parseInt(e.target.dataset.sel, 10)]._sel = e.target.checked;
+  if (e.target.dataset.acc !== undefined) { const i = parseInt(e.target.dataset.acc, 10); DATA[i].AccountingRecordNo = e.target.value; DATA[i]._sel = true; }
+  if (e.target.dataset.end !== undefined) { const i = parseInt(e.target.dataset.end, 10); DATA[i].PaymentEndDate = e.target.value; DATA[i]._sel = true; }
+});
+
+load();
+</script>
+</body></html>

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Quản lý hóa đơn HTC xuất cho đại lý</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.danger{color:var(--err);border-color:var(--err)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums} .wrap{overflow-x:auto} .pill{font-size:11px;padding:1px 7px;border-radius:14px;border:1px solid var(--line)} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Quản lý hóa đơn HTC xuất cho đại lý <span class="muted">(port 1:1 FrmMngHTCInvoice.cs — VAT_HTCInvoice / VAT_HTCInvoiceDetail / VAT_HTCInvoiceDeviceDetail)</span></h1>
+<p class="muted">Tra cứu đa điều kiện, xem chi tiết xe &amp; thiết bị, phát hành HĐĐT (<code>P→F</code>), thu hồi HĐĐT (<code>F→C</code>), cập nhật lý do BBTH/BBDC và xóa hóa đơn / xóa dòng xe ở trạng thái <code>P</code>.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Mã tham chiếu</label><input id="fCode"></div>
+    <div><label>Số HĐ</label><input id="fNo"></div>
+    <div><label>VIN</label><input id="fVin"></div>
+    <div><label>Đại lý</label><input id="fDealer"></div>
+    <div><label>Ký hiệu HĐ</label><input id="fIdCode"></div>
+    <div><label>Số tra cứu</label><input id="fSoTraCuu"></div>
+    <div><label>Hình thức</label><select id="fForm"><option value="">Tất cả</option><option value="HDDT">HDDT</option><option value="HDG">HDG</option></select></div>
+    <div><label>Pháp nhân</label><select id="fFlag"><option value="">Tất cả</option><option value="1">1 - HTC</option><option value="2">2 - HTCLD</option></select></div>
+    <div><label>Trạng thái</label><select id="fSt"><option value="">Tất cả</option><option value="P">P - Mới tạo</option><option value="F">F - Đã phát hành</option><option value="C">C - Đã hủy</option></select></div>
+    <div><label>Ngày HĐ từ</label><input id="fFrom" type="date"></div>
+    <div><label>Đến</label><input id="fTo" type="date"></div>
+    <div><label>Ngày tạo từ</label><input id="fCrFrom" type="date"></div>
+    <div><label>Đến</label><input id="fCrTo" type="date"></div>
+    <div><label>Mã model</label><input id="fModel"></div>
+    <div><label>Loại HĐ</label><input id="fSrcCode" placeholder="INVOICEROOT"></div>
+    <div><label>Loại ĐC</label><input id="fAdjType"></div>
+    <div><label>Số HĐ gốc</label><input id="fRootNo"></div>
+    <div><label>STC gốc</label><input id="fRootStc"></div>
+    <button id="btnSearch" class="primary">Tìm kiếm</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div id="sumBar" class="muted" style="margin-bottom:6px"></div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Mã tham chiếu</th><th>Số HĐ</th><th>Ngày HĐ</th><th>Ký hiệu</th><th>Đại lý</th><th>Pháp nhân</th><th>Số tra cứu</th><th class="num">SL xe</th><th class="num">Tiền hàng</th><th class="num">Thuế GTGT</th><th class="num">Tổng TT</th><th>TT</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="13" class="muted">Nhấn Tìm kiếm.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" id="dtlCard" style="display:none">
+  <h3 style="margin:0 0 8px;font-size:14px">Chi tiết hóa đơn HTC: <span id="dTitle"></span></h3>
+  <div class="row" style="margin-bottom:8px">
+    <div><label>Lý do điều chỉnh / thu hồi</label><input id="uReason" style="width:240px" placeholder="Sai thông tin khách hàng"></div>
+    <div><label>Trước điều chỉnh</label><input id="uBef"></div>
+    <div><label>Sau điều chỉnh</label><input id="uAft"></div>
+    <button id="btnSaveReason">Lưu lý do &amp; Sinh số BB</button>
+    <button id="btnPublish" class="primary">Phát hành HĐĐT (P→F)</button>
+    <button id="btnRevoke" class="danger">Thu hồi HĐĐT (F→C)</button>
+    <button id="btnDelInv" class="danger">Xóa HĐ (P)</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>VIN</th><th>Số máy</th><th>Nhãn hiệu</th><th>Năm SX</th><th class="num">Đơn giá</th><th class="num">Thuế suất</th><th class="num">Tiền thuế</th><th class="num">Giá HĐ</th><th>TT</th><th>Xóa xe</th></tr></thead>
+      <tbody id="dRows"></tbody>
+    </table>
+  </div>
+  <h4 style="margin:12px 0 4px;font-size:13px">Chi tiết thiết bị (VAT_HTCInvoiceDeviceDetail)</h4>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>VIN</th><th>Mã TB</th><th>Tên thiết bị</th><th class="num">Giá trước VAT</th><th class="num">VAT</th><th class="num">Giá sau VAT</th></tr></thead>
+      <tbody id="devRows"><tr><td colspan="7" class="muted">Không có thiết bị kèm theo.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let CUR_INV = null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const M = n => Math.round(+n || 0).toLocaleString("vi-VN");
+async function ensureToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { const t = (await r.text()).trim(); try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; } if (TOKEN) return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"},
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+async function load() {
+  await ensureToken();
+  const qs = new URLSearchParams();
+  if (F("fCode").value.trim()) qs.set("htcInvoiceCode", F("fCode").value.trim());
+  if (F("fNo").value.trim()) qs.set("htcInvoiceNo", F("fNo").value.trim());
+  if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
+  if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
+  if (F("fIdCode").value.trim()) qs.set("invoiceIDCode", F("fIdCode").value.trim());
+  if (F("fSoTraCuu").value.trim()) qs.set("soTraCuu", F("fSoTraCuu").value.trim());
+  if (F("fForm").value) qs.set("formInvoice", F("fForm").value);
+  if (F("fFlag").value) qs.set("flagisHTC", F("fFlag").value);
+  if (F("fSt").value) qs.set("vatHtcStatus", F("fSt").value);
+  if (F("fFrom").value) qs.set("htcInvoiceDateFrom", F("fFrom").value);
+  if (F("fTo").value) qs.set("htcInvoiceDateTo", F("fTo").value);
+  if (F("fCrFrom").value) qs.set("createdDateFrom", F("fCrFrom").value);
+  if (F("fCrTo").value) qs.set("createdDateTo", F("fCrTo").value);
+  if (F("fModel").value.trim()) qs.set("modelCode", F("fModel").value.trim());
+  if (F("fSrcCode").value.trim()) qs.set("sourceInvoiceCode", F("fSrcCode").value.trim());
+  if (F("fAdjType").value.trim()) qs.set("invoiceAdjType", F("fAdjType").value.trim());
+  if (F("fRootNo").value.trim()) qs.set("rootInvoiceNo", F("fRootNo").value.trim());
+  if (F("fRootStc").value.trim()) qs.set("rootSoTraCuu", F("fRootStc").value.trim());
+  const r = await fetch("/api/fin/mng-htc-invoices?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  const items = d.items || [];
+  F("sumBar").textContent = `Tổng số HĐ: ${d.count || 0} | Tổng xe: ${d.sumMycount || 0} | Cộng tiền hàng: ${M(d.sumCongTienHang)} | Thuế GTGT: ${M(d.sumTienThueGTGT)} | Tổng TT: ${M(d.sumTongCongTT)}`;
+  F("rows").innerHTML = items.length ? items.map(o => `
+    <tr>
+      <td><b>${esc(o.HTCInvoiceCode)}</b></td><td>${esc(o.HTCInvoiceNo)}</td><td>${esc(o.HTCInvoiceDate)}</td>
+      <td>${esc(o.InvoiceIDCode)}</td><td>${esc(o.DealerCode)}</td><td>${o.FlagisHTC === "2" ? "HTCLD" : "HTC"}</td>
+      <td>${esc(o.OS_HDDT_InvoiceCode)}</td><td class="num">${esc(o.Mycount)}</td>
+      <td class="num">${M(o.CONGTIEN_HANG)}</td><td class="num">${M(o.CONGTIEN_THUEGTGT)}</td><td class="num"><b>${M(o.CONGTIEN_TT)}</b></td>
+      <td><span class="pill">${esc(o.VatHTCStatus)}</span></td>
+      <td><button data-act="open" data-code="${esc(o.HTCInvoiceCode)}">Chi tiết</button></td>
+    </tr>`).join("") : '<tr><td colspan="13" class="muted">Không có hóa đơn HTC.</td></tr>';
+}
+
+async function openDetail(code) {
+  await ensureToken();
+  const r = await fetch("/api/fin/mng-htc-invoices/" + encodeURIComponent(code), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  CUR_INV = d.header;
+  F("dtlCard").style.display = "block";
+  F("dTitle").textContent = CUR_INV.HTCInvoiceCode + " [" + CUR_INV.VatHTCStatus + "] — Số BB: " + (CUR_INV.InvoicePrintNo || "—");
+  F("uReason").value = CUR_INV.Adj_DeleteReason || "";
+  F("uBef").value = CUR_INV.BeforeAdj_DeleteRemark || "";
+  F("uAft").value = CUR_INV.AfterAdj_DeleteRemark || "";
+  F("dRows").innerHTML = (d.details || []).map((x, i) => `
+    <tr>
+      <td>${i + 1}</td><td><b>${esc(x.VIN)}</b></td><td>${esc(x.EngineNo)}</td><td>${esc(x.BrandName)}</td><td>${esc(x.ProductionYear)}</td>
+      <td class="num">${M(x.DonGia)}</td><td class="num">${esc(x.HTCVAT)}%</td><td class="num">${M(x.TIENTHUEGTGT)}</td>
+      <td class="num">${M(x.HTCUnitPrice)}</td><td><span class="pill">${esc(x.HTCStatusDetail)}</span></td>
+      <td><button class="danger" data-act="del-vin" data-vin="${esc(x.VIN)}" ${x.HTCStatusDetail === "P" ? "" : "disabled"}>Xóa xe</button></td>
+    </tr>`).join("");
+  const devs = d.deviceDetails || [];
+  F("devRows").innerHTML = devs.length ? devs.map((x, i) => `
+    <tr><td>${i + 1}</td><td>${esc(x.VIN)}</td><td>${esc(x.DeviceTypeCode)}</td><td>${esc(x.DeviceName)}</td><td class="num">${M(x.Price)}</td><td class="num">${M(x.VATTotal)}</td><td class="num">${M(x.PriceVAT)}</td></tr>`).join("") : '<tr><td colspan="7" class="muted">Không có thiết bị kèm theo.</td></tr>';
+}
+
+F("btnSearch").addEventListener("click", load);
+F("rows").addEventListener("click", e => { const b = e.target.closest("button[data-act='open']"); if (b) openDetail(b.dataset.code); });
+F("dRows").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act='del-vin']");
+  if (!b || !CUR_INV) return;
+  await ensureToken();
+  const r = await fetch("/api/fin/mng-htc-invoices/" + encodeURIComponent(CUR_INV.HTCInvoiceCode) + "/details/" + encodeURIComponent(b.dataset.vin), { method: "DELETE", headers: H() });
+  const d = await r.json();
+  say(r.ok ? ("Đã xóa VIN " + b.dataset.vin) : ((d.errorCode || r.status) + ": " + d.error));
+  await load();
+  if (r.ok && !d.headerAutoDeleted) openDetail(CUR_INV.HTCInvoiceCode); else F("dtlCard").style.display = "none";
+});
+F("btnPublish").addEventListener("click", async () => {
+  if (!CUR_INV) return;
+  await ensureToken();
+  const r = await fetch("/api/fin/mng-htc-invoices/" + encodeURIComponent(CUR_INV.HTCInvoiceCode) + "/publish-hddt", { method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({}) });
+  const d = await r.json();
+  say(r.ok ? ("Phát hành HĐĐT thành công: " + d.qInvoiceRef) : ((d.errorCode || r.status) + ": " + d.error));
+  load(); openDetail(CUR_INV.HTCInvoiceCode);
+});
+F("btnRevoke").addEventListener("click", async () => {
+  if (!CUR_INV) return;
+  await ensureToken();
+  const r = await fetch("/api/fin/mng-htc-invoices/" + encodeURIComponent(CUR_INV.HTCInvoiceCode) + "/revoke", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ DeleteReason: F("uReason").value.trim() })
+  });
+  const d = await r.json();
+  say(r.ok ? ("Thu hồi HĐĐT thành công: " + CUR_INV.HTCInvoiceCode) : ((d.errorCode || r.status) + ": " + d.error));
+  load(); openDetail(CUR_INV.HTCInvoiceCode);
+});
+F("btnSaveReason").addEventListener("click", async () => {
+  if (!CUR_INV) return;
+  await ensureToken();
+  const r = await fetch("/api/fin/mng-htc-invoices/" + encodeURIComponent(CUR_INV.HTCInvoiceCode) + "/update-adj-reason", {
+    method: "POST", headers: H({"Content-Type": "application/json"}),
+    body: JSON.stringify({ Adj_DeleteReason: F("uReason").value.trim(), BeforeAdj_DeleteRemark: F("uBef").value.trim(), AfterAdj_DeleteRemark: F("uAft").value.trim() })
+  });
+  const d = await r.json();
+  say(r.ok ? ("Đã lưu lý do & số BB: " + d.InvoicePrintNo) : ((d.errorCode || r.status) + ": " + d.error));
+  openDetail(CUR_INV.HTCInvoiceCode);
+});
+F("btnDelInv").addEventListener("click", async () => {
+  if (!CUR_INV) return;
+  await ensureToken();
+  const r = await fetch("/api/fin/mng-htc-invoices/" + encodeURIComponent(CUR_INV.HTCInvoiceCode), { method: "DELETE", headers: H() });
+  const d = await r.json();
+  say(r.ok ? ("Đã xóa hóa đơn " + CUR_INV.HTCInvoiceCode) : ((d.errorCode || r.status) + ": " + d.error));
+  if (r.ok) { F("dtlCard").style.display = "none"; CUR_INV = null; load(); }
+});
+</script>
+</body></html>

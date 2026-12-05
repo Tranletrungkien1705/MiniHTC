@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Quản Lý BBBG Theo Hối Phiếu</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Quản Lý BBBG Theo Hối Phiếu <span class="muted">(port 1:1 FrmQuanLyBBBGTheoHoiPhieu.cs — Car_BankBillMinutes, Car_BankBillMinutesDtl)</span></h1>
+<p class="muted">Tra cứu, cập nhật hàng loạt ngân hàng nhận hối phiếu &amp; ngày nhận hối phiếu, xem chi tiết VIN &amp; giá trị đòi tiền bảo lãnh.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số BBBG</label><input id="fNo" placeholder="BBBG-SEED-2026-001"></div>
+    <div><label>Mã ngân hàng</label><input id="fBank" placeholder="VTB"></div>
+    <div><label>VIN</label><input id="fVin" placeholder="RLUB..."></div>
+    <div><label>Từ ngày</label><input id="fFrom" type="date"></div>
+    <div><label>Đến ngày</label><input id="fTo" type="date"></div>
+    <label style="display:flex;align-items:center;gap:6px"><input id="checkWH" type="checkbox"> Data WH</label>
+    <button id="btnSearch" type="button">Tìm kiếm</button>
+    <button id="btnBatchSave" type="button" class="primary">Lưu cập nhật đã chọn</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Chọn</th><th>Số BBBG</th><th>Ngày tạo</th><th>Ngày HP</th><th>NH nhận HP</th><th>Tên NH</th><th>Ngày nhận HP</th><th>Thao tác</th></tr></thead>
+      <tbody id="masters"><tr><td colspan="8" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin:0 0 8px;font-size:14px">Chi tiết xe thuộc BBBG: <span id="curNo">(chưa chọn)</span></h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>VIN</th><th>Mô tả xe</th><th>Số máy</th><th>CQNo</th><th>CONo</th><th>Số BL NH</th><th>NH BL</th><th>HĐĐT HTC</th><th>HĐĐT TCG</th><th>Số ngày trả chậm</th><th>Số HĐ ĐL</th><th>Giá trị BL</th></tr></thead>
+      <tbody id="details"><tr><td colspan="12" class="muted">Chọn 1 BBBG phía trên để xem chi tiết.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let MASTERS = [];
+let BANKS = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const t = (await r.text()).trim();
+      try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; }
+      if (TOKEN) { localStorage.setItem("minihtc_token", TOKEN); return TOKEN; }
+    }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+function bankOpts(cur) {
+  return '<option value="">(Chọn)</option>' + BANKS.map(b => `<option value="${esc(b.BankCode)}" ${b.BankCode === cur ? "selected" : ""}>${esc(b.BankCode)}</option>`).join("");
+}
+
+function renderMasters() {
+  F("masters").innerHTML = MASTERS.length ? MASTERS.map((m, i) => `
+    <tr>
+      <td><input type="checkbox" data-chk="${i}" ${m._dirty ? "checked" : ""}></td>
+      <td><b>${esc(m.BankBillMnNo)}</b></td><td>${esc(m.CreatedDateTime)}</td>
+      <td><input type="date" data-bdate="${i}" value="${esc((m.BankBillDate || "").slice(0,10))}"></td>
+      <td><select data-bank="${i}">${bankOpts(m.BankCode)}</select></td>
+      <td>${esc(m.MB_BankName)}</td>
+      <td><input type="date" data-rdate="${i}" value="${esc((m.BankBillReciveDate || "").slice(0,10))}"></td>
+      <td>
+        <button type="button" data-view="${esc(m.BankBillMnNo)}">Chi tiết</button>
+        <button type="button" data-del="${esc(m.BankBillMnNo)}">Xóa</button>
+      </td>
+    </tr>`).join("") : '<tr><td colspan="8" class="muted">Không có BBBG nào.</td></tr>';
+}
+
+async function loadDetail(no) {
+  await getToken();
+  F("curNo").textContent = no;
+  const r = await fetch("/api/fin/bank-bill-minutes/" + encodeURIComponent(no), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  const dtls = d.details || [];
+  F("details").innerHTML = dtls.length ? dtls.map(x => `
+    <tr>
+      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.SpecDescription)}</td><td>${esc(x.EngineNo)}</td>
+      <td>${esc(x.CQNo)}</td><td>${esc(x.CONo)}</td><td>${esc(x.BankGuaranteeNo)}</td>
+      <td>${esc(x.GuaranteeBankCode)}</td><td>${esc(x.vh_OS_HDDT_InvoiceCode)}</td><td>${esc(x.vt_OS_HDDT_InvoiceCode)}</td>
+      <td>${esc(x.NumberOfDaysDeferredPayment)}</td><td>${esc(x.DlrCtrNo)}</td>
+      <td>${Number(x.ClaimAmount || 0).toLocaleString("vi-VN")}</td>
+    </tr>`).join("") : '<tr><td colspan="12" class="muted">Không có chi tiết.</td></tr>';
+}
+
+async function load() {
+  await getToken();
+  if (!BANKS.length) {
+    const br = await fetch("/api/fin/mst-bank?flagActive=1", { headers: H() });
+    if (br.ok) { const bd = await br.json(); BANKS = bd.items || []; }
+  }
+  const qs = new URLSearchParams();
+  if (F("fNo").value.trim()) qs.set("bankBillMnNo", F("fNo").value.trim());
+  if (F("fBank").value.trim()) qs.set("bankCode", F("fBank").value.trim());
+  if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
+  if (F("fFrom").value) qs.set("dateFrom", F("fFrom").value);
+  if (F("fTo").value) qs.set("dateTo", F("fTo").value);
+  if (F("checkWH").checked) qs.set("checkWH", "true");
+  const r = await fetch("/api/fin/bank-bill-minutes?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  MASTERS = (d.items || []).map(x => Object.assign({}, x, { _dirty: false }));
+  renderMasters();
+  if (MASTERS.length) loadDetail(MASTERS[0].BankBillMnNo);
+}
+
+F("btnSearch").addEventListener("click", load);
+F("masters").addEventListener("change", e => {
+  if (e.target.dataset.chk !== undefined) MASTERS[parseInt(e.target.dataset.chk, 10)]._dirty = e.target.checked;
+  if (e.target.dataset.bdate !== undefined) { const i = parseInt(e.target.dataset.bdate, 10); MASTERS[i].BankBillDate = e.target.value; MASTERS[i]._dirty = true; }
+  if (e.target.dataset.bank !== undefined) { const i = parseInt(e.target.dataset.bank, 10); MASTERS[i].BankCode = e.target.value; MASTERS[i]._dirty = true; }
+  if (e.target.dataset.rdate !== undefined) { const i = parseInt(e.target.dataset.rdate, 10); MASTERS[i].BankBillReciveDate = e.target.value; MASTERS[i]._dirty = true; }
+});
+F("masters").addEventListener("click", async e => {
+  if (e.target.dataset.view) { loadDetail(e.target.dataset.view); return; }
+  if (e.target.dataset.del) {
+    await getToken();
+    const no = e.target.dataset.del;
+    const r = await fetch("/api/fin/bank-bill-minutes/" + encodeURIComponent(no), { method: "DELETE", headers: H() });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã xóa BBBG " + no);
+    load();
+  }
+});
+F("btnBatchSave").addEventListener("click", async () => {
+  await getToken();
+  const items = MASTERS.filter(x => x._dirty).map(x => ({
+    BankBillMnNo: x.BankBillMnNo, BankCode: x.BankCode, BankBillDate: x.BankBillDate, BankBillReciveDate: x.BankBillReciveDate, Remark: x.Remark
+  }));
+  const r = await fetch("/api/fin/bank-bill-minutes/batch-update", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Items: items })
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã cập nhật " + d.updatedCount + " BBBG.");
+  load();
+});
+
+load();
+</script>
+</body></html>

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Tạo Thanh Toán AVN</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Tạo Thanh Toán AVN <span class="muted">(port 1:1 FrmTaoThanhToanAVN.cs — Pmt_PaymentAVN, Pmt_PaymentAVNDetail)</span></h1>
+<p class="muted">Lập bảng kê thanh toán thiết bị AVN theo tháng, chọn xe từ danh sách đủ điều kiện hoặc nhập thủ công, tự động cộng tổng tiền.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số bảng kê AVN *</label><input id="aNo" placeholder="AVN.261205.001"></div>
+    <button id="btnGenNo" type="button">Sinh số AVN</button>
+    <div><label>Tháng thanh toán (YYYY-MM) *</label><input id="aMonth" type="month"></div>
+    <div><label>File đính kèm</label><input id="aFile" placeholder="/UploadedFiles/AVN/bk_avn.pdf"></div>
+    <button id="btnLoadCars" type="button">Nạp xe đủ ĐK</button>
+    <button id="btnSave" type="button" class="primary">Lưu bảng kê AVN</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><label>VIN *</label><input id="dVin" placeholder="RLUB123456789W530"></div>
+    <div><label>Mã AVN (AVNCode) *</label><input id="dAvn" placeholder="AVN-2026-030"></div>
+    <div><label>Serial No</label><input id="dSerial" placeholder="SN-030"></div>
+    <div><label>Model</label><input id="dModel" value="ACCENT"></div>
+    <div><label>Đơn giá AVN *</label><input id="dPrice" type="number" value="0"></div>
+    <button id="btnAdd" type="button">Thêm xe</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>VIN</th><th>CarID</th><th>Model</th><th>Mã AVN</th><th>Serial</th><th>Đơn giá AVN</th><th>Xóa</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="muted">Chưa có xe nào.</td></tr></tbody>
+    </table>
+  </div>
+  <p class="muted" id="sumInfo">Tổng tiền AVN: 0 (0 xe)</p>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let LINES = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const t = (await r.text()).trim();
+      try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; }
+      if (TOKEN) { localStorage.setItem("minihtc_token", TOKEN); return TOKEN; }
+    }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+function render() {
+  F("rows").innerHTML = LINES.length ? LINES.map((x, i) => `
+    <tr>
+      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarID)}</td><td>${esc(x.ModelCode)}</td>
+      <td><input data-avn="${i}" value="${esc(x.AVNCode)}" style="width:120px"></td>
+      <td><input data-ser="${i}" value="${esc(x.SerialNo)}" style="width:100px"></td>
+      <td><input type="number" data-prc="${i}" value="${esc(x.UnitPriceAVN)}" style="width:120px"></td>
+      <td><button type="button" data-del="${i}">Xóa</button></td>
+    </tr>`).join("") : '<tr><td colspan="7" class="muted">Chưa có xe nào.</td></tr>';
+  const sum = LINES.reduce((a, b) => a + Number(b.UnitPriceAVN || 0), 0);
+  F("sumInfo").textContent = "Tổng tiền AVN: " + sum.toLocaleString("vi-VN") + " (" + LINES.length + " xe)";
+}
+
+async function initData() {
+  await getToken();
+  F("aMonth").value = new Date().toISOString().slice(0, 7);
+  const r = await fetch("/api/fin/payment-avn/next-no", { headers: H() });
+  if (r.ok) { const d = await r.json(); if (d.paymentAVNNo) F("aNo").value = d.paymentAVNNo; }
+}
+
+F("btnGenNo").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/fin/payment-avn/next-no", { headers: H() });
+  const d = await r.json();
+  if (r.ok && d.paymentAVNNo) F("aNo").value = d.paymentAVNNo;
+});
+
+F("btnLoadCars").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/fin/payment-avn/eligible-cars", { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  const seen = new Set(LINES.map(x => x.VIN));
+  for (const c of (d.items || [])) {
+    if (!seen.has(c.VIN)) {
+      LINES.push({
+        VIN: c.VIN, CarID: c.CarID, ModelCode: c.ModelCode, SpecCode: c.SpecCode,
+        SpecDescription: c.SpecDescription, EngineNo: c.EngineNo || "",
+        InStorageDate: c.InStorageDate || "", AVNDate: c.AVNDate || "",
+        AVNCode: c.AVNCode || ("AVN-" + c.VIN.slice(-6)),
+        SerialNo: c.SerialNo || ("SN-" + c.VIN.slice(-6)),
+        UnitPriceAVN: c.UnitPriceAVN != null ? Number(c.UnitPriceAVN) : 0
+      });
+    }
+  }
+  render();
+  say("Đã nạp " + (d.items || []).length + " xe đủ điều kiện.");
+});
+
+F("btnAdd").addEventListener("click", () => {
+  const vin = F("dVin").value.trim().toUpperCase();
+  const avn = F("dAvn").value.trim();
+  const prc = parseFloat(F("dPrice").value || "0");
+  if (!vin || !avn) { say("VIN và Mã AVN không được trống."); return; }
+  if (prc < 0) { say("Đơn giá AVN phải >= 0."); return; }
+  LINES.push({
+    VIN: vin, CarID: vin, ModelCode: F("dModel").value.trim(),
+    AVNCode: avn, SerialNo: F("dSerial").value.trim(), UnitPriceAVN: prc
+  });
+  render();
+});
+
+F("rows").addEventListener("input", e => {
+  if (e.target.dataset.avn !== undefined) LINES[parseInt(e.target.dataset.avn, 10)].AVNCode = e.target.value;
+  if (e.target.dataset.ser !== undefined) LINES[parseInt(e.target.dataset.ser, 10)].SerialNo = e.target.value;
+  if (e.target.dataset.prc !== undefined) {
+    LINES[parseInt(e.target.dataset.prc, 10)].UnitPriceAVN = parseFloat(e.target.value || "0");
+    const sum = LINES.reduce((a, b) => a + Number(b.UnitPriceAVN || 0), 0);
+    F("sumInfo").textContent = "Tổng tiền AVN: " + sum.toLocaleString("vi-VN") + " (" + LINES.length + " xe)";
+  }
+});
+F("rows").addEventListener("click", e => {
+  if (e.target.dataset.del !== undefined) {
+    LINES.splice(parseInt(e.target.dataset.del, 10), 1);
+    render();
+  }
+});
+
+F("btnSave").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/fin/payment-avn", {
+    method: "POST", headers: H({"Content-Type": "application/json"}),
+    body: JSON.stringify({
+      PaymentAVNNo: F("aNo").value.trim(),
+      PmtMonth: F("aMonth").value,
+      FilePath: F("aFile").value.trim(),
+      Details: LINES
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã tạo bảng kê AVN " + d.PaymentAVNNo + " (Tổng " + Number(d.AmountTotal || 0).toLocaleString("vi-VN") + ").");
+  LINES = [];
+  render();
+});
+
+initData();
+render();
+</script>
+</body></html>

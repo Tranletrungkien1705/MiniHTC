@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Quản lý Thanh toán AVN</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--err:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)} button.danger{background:var(--err);color:#fff;border-color:var(--err)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .pill{font-size:11px;padding:1px 7px;border-radius:14px;border:1px solid var(--line)} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Quản lý Thanh toán AVN <span class="muted">(port 1:1 FrmQuanLyThanhToanAVN.cs — Pmt_PaymentAVN)</span></h1>
+<p class="muted">Lập bảng kê thanh toán thiết bị AVN theo tháng, duyệt 2 cấp (<code>P → A1 → A2</code>), ký số đối soát hai bên <b>HTV</b> &amp; <b>TCMS</b> (<code>→ F</code>) hoặc hủy (<code>→ C</code>).</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số TT AVN</label><input id="fNo"></div>
+    <div><label>Tháng TT (yyyy-MM)</label><input id="fMonth" placeholder="2026-12"></div>
+    <div><label>Trạng thái TT</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P - Mới tạo</option><option value="A1">A1 - Duyệt cấp 1</option><option value="A2">A2 - Duyệt cấp 2</option><option value="F">F - Đã ký đủ</option><option value="C">C - Đã hủy</option></select></div>
+    <div><label>Ký HTV</label><select id="fHtv"><option value="">Tất cả</option><option value="P">P - Chưa ký</option><option value="A">A - Đã ký</option></select></div>
+    <div><label>Ký TCMS</label><select id="fTcms"><option value="">Tất cả</option><option value="P">P - Chưa ký</option><option value="A">A - Đã ký</option></select></div>
+    <div><label>Ngày tạo từ</label><input id="fCreatedFrom" type="date"></div>
+    <div><label>Ngày tạo đến</label><input id="fCreatedTo" type="date"></div>
+    <div><label>VIN</label><input id="fVin"></div>
+    <button id="btnSearch" class="primary">Tìm kiếm</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin:0 0 8px;font-size:14px">Tạo mới Bảng kê Thanh toán AVN</h3>
+  <div class="row">
+    <div><label>Số bảng kê AVN</label><input id="cNo" placeholder="Tự sinh nếu trống"></div>
+    <div><label>Tháng TT *</label><input id="cMonth" value="2026-12"></div>
+    <div><label>VIN *</label><input id="cVin" placeholder="RLUB1234567895001"></div>
+    <div><label>Mã AVN *</label><input id="cAvnCode" placeholder="AVN-HC-02"></div>
+    <div><label>Đơn giá AVN *</label><input id="cPrice" type="number" value="18500000"></div>
+    <button id="btnCreate" class="primary">Tạo bảng kê AVN</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Số TT AVN</th><th>Tháng TT</th><th>Ngày tạo</th><th>Tổng tiền</th><th>HTV Ký</th><th>TCMS Ký</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="8" class="muted">Nhấn Tìm kiếm.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin:0 0 6px;font-size:14px">Chi tiết xe AVN <span id="dtlTitle" class="muted"></span></h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>VIN</th><th>CarID</th><th>Model</th><th>Mã AVN</th><th>Serial</th><th>Đơn giá AVN</th><th>TT</th></tr></thead>
+      <tbody id="dtlRows"><tr><td colspan="7" class="muted">Chọn bảng kê để xem chi tiết xe.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+async function ensureToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { const t = (await r.text()).trim(); try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; } if (TOKEN) return TOKEN; }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+async function load() {
+  await ensureToken();
+  const qs = new URLSearchParams();
+  if (F("fNo").value.trim()) qs.set("paymentAVNNo", F("fNo").value.trim());
+  if (F("fMonth").value.trim()) qs.set("pmtMonth", F("fMonth").value.trim());
+  if (F("fStatus").value) qs.set("paymentAVNStatus", F("fStatus").value);
+  if (F("fHtv").value) qs.set("htvSignStatus", F("fHtv").value);
+  if (F("fTcms").value) qs.set("tcmsSignStatus", F("fTcms").value);
+  if (F("fCreatedFrom").value) qs.set("createdFrom", F("fCreatedFrom").value);
+  if (F("fCreatedTo").value) qs.set("createdTo", F("fCreatedTo").value);
+  if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
+  const r = await fetch("/api/fin/payment-avn?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  const items = d.items || [];
+  F("rows").innerHTML = items.length ? items.map(o => `
+    <tr>
+      <td><b>${esc(o.PaymentAVNNo)}</b></td><td>${esc(o.PmtMonth)}</td><td>${esc(o.CreateDateTime)}</td>
+      <td>${Number(o.AmountTotal || 0).toLocaleString("vi-VN")}</td>
+      <td><span class="pill">${esc(o.HTVSignStatus)}</span></td>
+      <td><span class="pill">${esc(o.TCMSSignStatus)}</span></td>
+      <td><span class="pill">${esc(o.PaymentAVNStatus)}</span></td>
+      <td>
+        <button data-dtl="${esc(o.PaymentAVNNo)}">Chi tiết</button>
+        ${o.PaymentAVNStatus === "P" ? `<button data-edit="${esc(o.PaymentAVNNo)}">Sửa</button>` : ""}
+        ${o.PaymentAVNStatus === "P" ? `<button data-act="approve1" data-no="${esc(o.PaymentAVNNo)}">Duyệt A1</button>` : ""}
+        ${o.PaymentAVNStatus === "A1" ? `<button data-act="approve2" data-no="${esc(o.PaymentAVNNo)}">Duyệt A2</button>` : ""}
+        ${o.PaymentAVNStatus === "A2" && o.TCMSSignStatus !== "A" ? `<button data-act="tcms-sign" data-no="${esc(o.PaymentAVNNo)}" class="primary">TCMS Ký</button>` : ""}
+        ${o.PaymentAVNStatus === "A2" && o.TCMSSignStatus === "A" && o.HTVSignStatus !== "A" ? `<button data-act="htv-sign" data-no="${esc(o.PaymentAVNNo)}" class="primary">HTV Ký</button>` : ""}
+        ${o.PaymentAVNStatus === "P" ? `<button data-act="cancel" data-no="${esc(o.PaymentAVNNo)}" class="danger">Hủy</button>` : ""}
+        ${o.PaymentAVNStatus === "P" ? `<button data-del="${esc(o.PaymentAVNNo)}" class="danger">Xóa</button>` : ""}
+      </td>
+    </tr>`).join("") : '<tr><td colspan="8" class="muted">Không có bảng kê thanh toán AVN.</td></tr>';
+  say("Tìm thấy " + items.length + " bảng kê AVN.");
+}
+
+F("btnSearch").addEventListener("click", load);
+F("btnCreate").addEventListener("click", async () => {
+  await ensureToken();
+  const body = {
+    PaymentAVNNo: F("cNo").value.trim() || null,
+    PmtMonth: F("cMonth").value.trim(),
+    Details: [{ VIN: F("cVin").value.trim(), AVNCode: F("cAvnCode").value.trim(), UnitPriceAVN: parseFloat(F("cPrice").value || "0") }]
+  };
+  const r = await fetch("/api/fin/payment-avn", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã tạo bảng kê " + d.PaymentAVNNo);
+  load();
+});
+
+F("rows").addEventListener("click", async e => {
+  await ensureToken();
+  const dtlNo = e.target.dataset.dtl;
+  const editNo = e.target.dataset.edit;
+  const delNo = e.target.dataset.del;
+  const act = e.target.dataset.act;
+  const no = e.target.dataset.no;
+  if (dtlNo) {
+    const r = await fetch("/api/fin/payment-avn/" + encodeURIComponent(dtlNo), { headers: H() });
+    const d = await r.json();
+    F("dtlTitle").textContent = "(" + dtlNo + ")";
+    const dtls = d.details || [];
+    F("dtlRows").innerHTML = dtls.length ? dtls.map(x => `
+      <tr>
+        <td><b>${esc(x.VIN)}</b></td><td>${esc(x.CarID)}</td><td>${esc(x.ModelCode)}</td>
+        <td>${esc(x.AVNCode)}</td><td>${esc(x.SerialNo)}</td>
+        <td>${Number(x.UnitPriceAVN || 0).toLocaleString("vi-VN")}</td><td><span class="pill">${esc(x.PaymentAVNDtlStatus)}</span></td>
+      </tr>`).join("") : '<tr><td colspan="7" class="muted">Không có chi tiết.</td></tr>';
+  } else if (editNo) {
+    const remark = prompt("Ghi chú bảng kê AVN mới:", "");
+    if (remark === null) return;
+    const r = await fetch("/api/fin/payment-avn/" + encodeURIComponent(editNo), {
+      method: "PUT", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Remark: remark.trim() })
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã cập nhật bảng kê " + editNo);
+    load();
+  } else if (delNo) {
+    const r = await fetch("/api/fin/payment-avn/" + encodeURIComponent(delNo), { method: "DELETE", headers: H() });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã xóa bảng kê " + delNo);
+    load();
+  } else if (act && no) {
+    const r = await fetch("/api/fin/payment-avn/" + encodeURIComponent(no) + "/" + act, {
+      method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({})
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Cập nhật " + no + " (" + act + ") -> " + d.PaymentAVNStatus);
+    load();
+  }
+});
+
+load();
+</script>
+</body></html>

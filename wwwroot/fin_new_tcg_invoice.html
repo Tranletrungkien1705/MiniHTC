@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Tạo Mới Hóa Đơn GTGT TCG</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Tạo Mới Hóa Đơn GTGT TCG <span class="muted">(port 1:1 FrmNewTCGInvoice.cs — VAT_TCGInvoice, VAT_TCGInvoiceDetail)</span></h1>
+<p class="muted">Lập mới hóa đơn GTGT TCG (gốc <code>INVOICEROOT</code> hoặc điều chỉnh/thay thế), chọn VIN đủ điều kiện theo thiết lập <code>Mst_InvoiceSetup</code>.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Mã chứng từ HĐ *</label><input id="iCode" placeholder="TCGIV.261205.001"></div>
+    <button id="btnGenCode" type="button">Sinh mã</button>
+    <div><label>Ký hiệu mẫu HĐ *</label><select id="iIdCode"></select></div>
+    <div><label>Số hóa đơn *</label><input id="iNo" placeholder="0000456"></div>
+    <div><label>Ngày hóa đơn *</label><input id="iDate" type="date"></div>
+    <div><label>Pháp nhân</label><select id="iFlag"><option value="1">1 - HTC</option><option value="2">2 - HTCLD</option></select></div>
+    <div><label>Loại nguồn HĐ</label><select id="iSrc"><option value="INVOICEROOT">INVOICEROOT - Hóa đơn gốc</option><option value="ADJ">ADJ - Điều chỉnh</option><option value="INVOICEREPLACE">INVOICEREPLACE - Hóa đơn thay thế</option></select></div>
+    <div><label>FlagInvoice</label><select id="iFlagInv"><option value="1">1 - Thường</option><option value="0">0 - Đặc biệt</option></select></div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div><label>Mã đại lý</label><input id="iDealer" value="VN049"></div>
+    <div><label>Người mua</label><input id="iBuyer" value="Công ty CP Hyundai Thành Công VN"></div>
+    <div><label>TK ngân hàng</label><input id="iBankAcc" placeholder="112000188888"></div>
+    <div><label>HTTT</label><select id="iPay"><option value="CK">CK</option><option value="TM">TM</option></select></div>
+    <div><label>VAT (%)</label><input id="iVat" type="number" value="10" style="width:70px"></div>
+    <div><label>Số HĐ gốc (nếu ĐC)</label><input id="iRootNo" placeholder=""></div>
+    <div><label>RefNo (nếu ĐC)</label><input id="iRef" placeholder=""></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><label>VIN *</label><input id="dVin" placeholder="RLUB123456789W560"></div>
+    <div><label>Số máy</label><input id="dEng" placeholder="G4FGW5060"></div>
+    <div><label>Tên xe / Hàng hóa</label><input id="dBrand" value="Xe ô tô con Hyundai Accent 5 chỗ mới 100%"></div>
+    <div><label>Loại xe</label><input id="dType" value="ACCENT"></div>
+    <div><label>Đơn giá chưa VAT *</label><input id="dPrice" type="number" value="520000000"></div>
+    <button id="btnLoadVins" type="button">Nạp VIN đủ ĐK</button>
+    <button id="btnAdd" type="button">Thêm dòng</button>
+    <button id="btnSave" type="button" class="primary">Lưu hóa đơn TCG</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>VIN</th><th>Tên xe / Hàng hóa</th><th>Loại</th><th>Đơn giá</th><th>VAT (%)</th><th>Xóa</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="muted">Chưa có dòng xe nào.</td></tr></tbody>
+    </table>
+  </div>
+  <p class="muted" id="sumInfo">Tổng tiền hàng: 0 | Thuế GTGT: 0 | Tổng TT: 0</p>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let LINES = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const t = (await r.text()).trim();
+      try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; }
+      if (TOKEN) { localStorage.setItem("minihtc_token", TOKEN); return TOKEN; }
+    }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+function render() {
+  F("rows").innerHTML = LINES.length ? LINES.map((x, i) => `
+    <tr>
+      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.BrandName)}</td><td>${esc(x.CarType)}</td>
+      <td>${Number(x.DonGia || 0).toLocaleString("vi-VN")}</td><td>${esc(x.TCGVAT)}%</td>
+      <td><button type="button" data-del="${i}">Xóa</button></td>
+    </tr>`).join("") : '<tr><td colspan="6" class="muted">Chưa có dòng xe nào.</td></tr>';
+  const sum = LINES.reduce((a, b) => a + Number(b.DonGia || 0), 0);
+  const vat = Math.round(sum * Number(F("iVat").value || 10) / 100);
+  F("sumInfo").textContent = "Tổng tiền hàng: " + sum.toLocaleString("vi-VN") + " | Thuế GTGT: " + vat.toLocaleString("vi-VN") + " | Tổng TT: " + (sum + vat).toLocaleString("vi-VN");
+}
+
+async function genMeta() {
+  await getToken();
+  const r = await fetch("/api/fin/tcg-invoices/next-code", { headers: H() });
+  if (r.ok) {
+    const d = await r.json();
+    if (d.tcgInvoiceCode) F("iCode").value = d.tcgInvoiceCode;
+    const codes = d.invoiceIDCodes && d.invoiceIDCodes.length ? d.invoiceIDCodes : ["1C26TCG"];
+    F("iIdCode").innerHTML = codes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  }
+}
+
+F("iDate").value = new Date().toISOString().slice(0, 10);
+F("btnGenCode").addEventListener("click", genMeta);
+
+F("btnLoadVins").addEventListener("click", async () => {
+  await getToken();
+  const r = await fetch("/api/fin/tcg-invoices/eligible-vins", { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  const seen = new Set(LINES.map(x => x.VIN));
+  const vat = Number(F("iVat").value || 10);
+  for (const c of (d.items || [])) {
+    if (!seen.has(c.VIN)) {
+      const dg = c.UnitPriceActual ? Math.round(Number(c.UnitPriceActual) / (1 + vat / 100)) : 480000000;
+      LINES.push({ VIN: c.VIN, BrandName: c.SpecDescription || c.ModelCode, CarType: c.ModelCode, SpecCode: c.SpecCode, DonGia: dg, TCGUnitPrice: c.UnitPriceActual || dg, TCGVAT: vat });
+    }
+  }
+  render();
+  say("Đã nạp " + (d.items || []).length + " VIN đủ điều kiện.");
+});
+
+F("btnAdd").addEventListener("click", () => {
+  const vin = F("dVin").value.trim().toUpperCase();
+  if (!vin) { say("VIN không được trống."); return; }
+  const dg = parseFloat(F("dPrice").value || "0");
+  const vat = Number(F("iVat").value || 10);
+  LINES.push({ VIN: vin, EngineNo: F("dEng").value.trim(), BrandName: F("dBrand").value.trim(), CarType: F("dType").value.trim(), DonGia: dg, TCGUnitPrice: Math.round(dg * (1 + vat / 100)), TCGVAT: vat });
+  render();
+});
+
+F("rows").addEventListener("click", e => {
+  if (e.target.dataset.del !== undefined) {
+    LINES.splice(parseInt(e.target.dataset.del, 10), 1);
+    render();
+  }
+});
+
+F("btnSave").addEventListener("click", async () => {
+  await getToken();
+  const body = {
+    TCGInvoiceCode: F("iCode").value.trim(),
+    TCGInvoiceNo: F("iNo").value.trim(),
+    TCGInvoiceDate: F("iDate").value,
+    InvoiceIDCode: F("iIdCode").value,
+    DealerCode: F("iDealer").value.trim(),
+    BuyerName: F("iBuyer").value.trim(),
+    BuyerBankAccount: F("iBankAcc").value.trim(),
+    PaymentMethod: F("iPay").value,
+    FlagisHTC: F("iFlag").value,
+    FlagInvoice: F("iFlagInv").value,
+    VAT: Number(F("iVat").value || 10),
+    SourceInvoiceCode: F("iSrc").value,
+    Root_TCGInvoiceNo: F("iRootNo").value.trim(),
+    RefNo: F("iRef").value.trim(),
+    Details: LINES
+  };
+  const r = await fetch("/api/fin/tcg-invoices", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã tạo hóa đơn TCG " + d.TCGInvoiceCode + " (trạng thái " + d.VatTCGStatus + ").");
+  LINES = [];
+  render();
+});
+
+genMeta();
+render();
+</script>
+</body></html>

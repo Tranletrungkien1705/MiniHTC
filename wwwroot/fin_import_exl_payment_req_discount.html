@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Import Excel Đề Nghị Chiết Khấu Thanh Toán</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,textarea,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  textarea{width:100%;min-height:110px;font-family:monospace;font-size:12px}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Import Excel Đề Nghị Chiết Khấu Thanh Toán <span class="muted">(port 1:1 FrmImportExl_PaymentReqDiscount.cs — PRD_PaymentReqDiscountDtl)</span></h1>
+<p class="muted">Nhập hàng loạt số tiền HTC duyệt (<code>AmountHTCAppr</code>) theo cặp <code>PRDiscountNo,VIN,AmountHTCAppr</code> hoặc chọn file CSV để xem trước và import.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>File CSV (PRDiscountNo,VIN,AmountHTCAppr)</label><input id="fFile" type="file" accept=".csv,.txt"></div>
+    <button id="btnParse" type="button">Đọc dữ liệu</button>
+    <button id="btnSample" type="button">Nạp mẫu</button>
+    <button id="btnImport" type="button" class="primary">Thực hiện Import</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div style="margin-top:10px">
+    <label>Dữ liệu CSV / TSV (mỗi dòng: Số ĐN, VIN, Số tiền HTC duyệt)</label>
+    <textarea id="txtRaw" placeholder="PRD-SEED-2026-001,RLUB0000000000001,15000000"></textarea>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="font-size:15px;margin:0 0 6px">Xem trước (<span id="cnt">0</span> dòng)</h2>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>#</th><th>PRDiscountNo</th><th>VIN</th><th>AmountHTCAppr</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="4" class="muted">Chưa có dòng dữ liệu.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmt = n => Number(n || 0).toLocaleString("vi-VN");
+let parsedItems = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const t = (await r.text()).trim();
+      try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; }
+      if (TOKEN) { localStorage.setItem("minihtc_token", TOKEN); return TOKEN; }
+    }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+function parseLines() {
+  const lines = F("txtRaw").value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  parsedItems = [];
+  for (let i = 0; i < lines.length; i++) {
+    const cols = lines[i].split(/[,\t;]+/).map(c => c.trim());
+    if (i === 0 && cols[0].toLowerCase() === "prdiscountno") continue;
+    if (cols.length < 3) continue;
+    parsedItems.push({ PRDiscountNo: cols[0], VIN: cols[1], AmountHTCAppr: Number(cols[2] || 0) });
+  }
+  F("cnt").textContent = String(parsedItems.length);
+  F("rows").innerHTML = parsedItems.length ? parsedItems.map((x, idx) => `
+    <tr><td>${idx + 1}</td><td><b>${esc(x.PRDiscountNo)}</b></td><td>${esc(x.VIN)}</td><td>${esc(fmt(x.AmountHTCAppr))}</td></tr>`).join("")
+    : '<tr><td colspan="4" class="muted">Không đọc được dòng hợp lệ.</td></tr>';
+  say(`Đã phân tích ${parsedItems.length} dòng.`);
+}
+
+F("fFile").addEventListener("change", async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  F("txtRaw").value = await f.text();
+  parseLines();
+});
+F("btnSample").addEventListener("click", () => {
+  F("txtRaw").value = "PRD-SEED-2026-001,RLUB0000000000001,12500000";
+  parseLines();
+});
+F("btnParse").addEventListener("click", parseLines);
+F("btnImport").addEventListener("click", async () => {
+  parseLines();
+  if (!parsedItems.length) { say("Chưa có dữ liệu hợp lệ để import."); return; }
+  await getToken();
+  const r = await fetch("/api/fin/prd-payment-discount/import-multi", {
+    method: "POST", headers: H({"Content-Type":"application/json"}),
+    body: JSON.stringify({ Items: parsedItems })
+  });
+  const d = await r.json();
+  say(r.ok ? `Import thành công ${d.updatedCount} dòng (${(d.prDiscountNos || []).join(", ")})` : (d.errorCode || r.status) + ": " + d.error);
+});
+</script>
+</body></html>

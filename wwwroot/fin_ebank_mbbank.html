@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — E-Banking MB Bank & Đẩy lệnh thanh toán lô</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--err:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1180px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,textarea,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  textarea{width:100%;min-height:85px} button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums} .wrap{overflow-x:auto} .pill{font-size:11px;padding:1px 7px;border-radius:14px;border:1px solid var(--line)} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Kết nối E-Banking MB Bank & Đẩy lệnh thanh toán lô <span class="muted">(port 1:1 FrmEBank_MBBank.cs — Pmt_Payment / MBBank_MakeBulkPayment_v2_1)</span></h1>
+<p class="muted">Ghi nhận phiên đăng nhập MB E-Banking (<code>corpId</code>, <code>userid</code>, <code>token/sessionId</code>) và đẩy lô thanh toán hợp lệ (yêu cầu <code>BankCodeSendParent == "MB.HO"</code>, cùng NH gửi &amp; cùng Số TK gửi, trạng thái TT <code>P</code>).</p>
+
+<div class="card">
+  <h3 style="margin:0 0 8px;font-size:14px">1. Phiên đăng nhập MB Bank E-Banking</h3>
+  <div class="row">
+    <div><label>CorpId (company) *</label><input id="corpId" placeholder="CORP-DL001"></div>
+    <div><label>UserId (userid) *</label><input id="userId" placeholder="mb_user01"></div>
+    <div><label>SessionId (token) *</label><input id="sessionId" style="width:220px" placeholder="SESSION-MB-2026"></div>
+    <div><label>Loại chuyển tiền</label><select id="transferType"><option value="INHOUSE">INHOUSE (Nội bộ MB)</option><option value="IPBS">IPBS (Liên ngân hàng)</option></select></div>
+    <div><label>EBank URL</label><input id="ebankUrl" style="width:230px" value="https://ebank.mbbank.com.vn/corp"></div>
+  </div>
+  <h3 style="margin:12px 0 4px;font-size:14px">2. Danh sách lệnh thanh toán (dán TAB: PaymentNo, DealerCode, BankCodeSend, BankCodeSendParent, BankAccountSend, BankAccountReceive, TotalAmount)</h3>
+  <textarea id="lines">PTT20260001	DL001	MB.HN	MB.HO	011010008888	022010009999	550000000
+PTT20260002	DL001	MB.HN	MB.HO	011010008888	022010009999	620000000</textarea>
+  <div class="row" style="margin-top:8px">
+    <button id="btnPush" class="primary">Đẩy lệnh thanh toán lô (MBBank_MakeBulkPayment_v2_1)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><label>DealerCode</label><input id="fDealer"></div>
+    <div><label>BulkInfo</label><input id="fBulk"></div>
+    <button id="btnSearch" class="primary">Tải lịch sử lô MB Bank</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>BulkInfo</th><th>CorpId / User</th><th>Đại lý</th><th>NH gửi / TK gửi</th><th class="num">Số lệnh</th><th class="num">Tổng tiền</th><th>TT</th><th>Ngày tạo</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="8" class="muted">Nhấn Tải lịch sử.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const M = n => Math.round(+n || 0).toLocaleString("vi-VN");
+async function ensureToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { const t = (await r.text()).trim(); try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; } if (TOKEN) return TOKEN; }
+  } catch (_) {}
+  const r2 = await fetch("https://minisso.onrender.com/oauth/token", {
+    method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"},
+    body: "grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"
+  });
+  TOKEN = (await r2.json()).access_token;
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+async function load() {
+  await ensureToken();
+  const qs = new URLSearchParams();
+  if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
+  if (F("fBulk").value.trim()) qs.set("bulkInfo", F("fBulk").value.trim());
+  const r = await fetch("/api/fin/ebank-mbbank?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  const items = d.items || [];
+  F("rows").innerHTML = items.length ? items.map(o => `
+    <tr>
+      <td><b>${esc(o.BulkInfo)}</b></td><td>${esc(o.CorpIdEbanking)} / ${esc(o.UserNameEbanking)}</td>
+      <td>${esc(o.DealerCode)}</td><td>${esc(o.BankCodeSend)} — ${esc(o.BankAccountSend)}</td>
+      <td class="num">${esc(o.PaymentCount)}</td><td class="num"><b>${M(o.TotalAmount)}</b></td>
+      <td><span class="pill">${esc(o.PmtBankingStatus)}</span></td><td>${esc(o.CreatedDate)}</td>
+    </tr>`).join("") : '<tr><td colspan="8" class="muted">Chưa có lô thanh toán MB Bank.</td></tr>';
+}
+
+F("btnPush").addEventListener("click", async () => {
+  await ensureToken();
+  const payments = F("lines").value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const c = l.split(/\t/);
+    return {
+      PaymentNo: (c[0] || "").trim(), DealerCode: (c[1] || "").trim(), BankCodeSend: (c[2] || "").trim(),
+      BankCodeSendParent: (c[3] || "").trim(), BankAccountSend: (c[4] || "").trim(),
+      BankAccountReceive: (c[5] || "").trim(), TotalAmount: parseFloat(c[6] || "0"), PaymentStatus: "P"
+    };
+  });
+  const body = {
+    CorpIdEbanking: F("corpId").value.trim(), UserNameEbanking: F("userId").value.trim(),
+    SessionId: F("sessionId").value.trim(), TransferType: F("transferType").value,
+    EBankUrl: F("ebankUrl").value.trim(), Payments: payments
+  };
+  const r = await fetch("/api/fin/ebank-mbbank/bulk-payment", { method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say(d.message + " — BulkInfo: " + d.header.BulkInfo);
+  load();
+});
+F("btnSearch").addEventListener("click", load);
+</script>
+</body></html>

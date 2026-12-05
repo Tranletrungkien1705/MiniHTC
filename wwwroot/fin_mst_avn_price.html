@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Bảng Giá AVN</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1100px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Thiết Lập Bảng Giá AVN <span class="muted">(port 1:1 FrmMst_AVNPrice.cs — Mst_UnitPriceAVN)</span></h1>
+<p class="muted">Quản lý đơn giá thiết bị màn hình AVN theo ngày hiệu lực (chặn xóa nếu đã phát sinh thanh toán AVN).</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Mã AVN *</label><input id="aCode" placeholder="AVN-STARGAZER-2026"></div>
+    <div><label>Đơn giá VAT (VNĐ) *</label><input id="aPrice" type="number" value="15000000"></div>
+    <div><label>Ngày hiệu lực</label><input id="aDate" type="date"></div>
+    <button id="btnAdd" type="button" class="primary">Lưu giá AVN</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row" style="margin-bottom:8px">
+    <div><label>Lọc mã AVN</label><input id="fCode" placeholder="AVN"></div>
+    <div><label>Trạng thái</label><select id="fAct"><option value="">Tất cả</option><option value="1">1 - Hoạt động</option><option value="0">0 - Ngừng</option></select></div>
+    <button id="btnSearch" type="button">Tìm kiếm</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Mã AVN</th><th>Đơn giá VAT</th><th>Ngày hiệu lực</th><th>Trạng thái</th><th>Cập nhật</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let DATA = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+async function ensureToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const t = (await r.text()).trim();
+      try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; }
+      if (TOKEN) { localStorage.setItem("minihtc_token", TOKEN); return TOKEN; }
+    }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+function render() {
+  F("rows").innerHTML = DATA.length ? DATA.map((o, i) => `
+    <tr>
+      <td><b>${esc(o.AVNCode)}</b></td>
+      <td><input type="number" data-pr="${i}" value="${esc(o.UnitPriceAVN)}" style="width:140px"></td>
+      <td>${esc(o.EffDateTime)}</td>
+      <td><select data-fa="${i}"><option value="1" ${o.FlagActive === "1" ? "selected" : ""}>1</option><option value="0" ${o.FlagActive === "0" ? "selected" : ""}>0</option></select></td>
+      <td>${esc(o.LogLUDateTime)}</td>
+      <td>
+        <button type="button" data-save="${i}">Lưu</button>
+        <button type="button" data-del="${i}">Xóa</button>
+      </td>
+    </tr>`).join("") : '<tr><td colspan="6" class="muted">Không có dữ liệu.</td></tr>';
+}
+
+async function load() {
+  await ensureToken();
+  const qs = new URLSearchParams();
+  if (F("fCode").value.trim()) qs.set("avnCode", F("fCode").value.trim());
+  if (F("fAct").value) qs.set("flagActive", F("fAct").value);
+  const r = await fetch("/api/fin/mst-avn-price?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  DATA = d.items || [];
+  render();
+}
+
+F("btnSearch").addEventListener("click", load);
+F("btnAdd").addEventListener("click", async () => {
+  await ensureToken();
+  const r = await fetch("/api/fin/mst-avn-price/save", {
+    method: "POST", headers: H({"Content-Type": "application/json"}),
+    body: JSON.stringify({ FlagIsDelete: "0", Items: [{ AVNCode: F("aCode").value.trim(), UnitPriceAVN: Number(F("aPrice").value || 0), EffDateTime: F("aDate").value }] })
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã lưu giá AVN " + F("aCode").value.trim().toUpperCase());
+  load();
+});
+
+F("rows").addEventListener("change", e => {
+  if (e.target.dataset.pr !== undefined) DATA[parseInt(e.target.dataset.pr, 10)].UnitPriceAVN = Number(e.target.value || 0);
+  if (e.target.dataset.fa !== undefined) DATA[parseInt(e.target.dataset.fa, 10)].FlagActive = e.target.value;
+});
+
+F("rows").addEventListener("click", async e => {
+  await ensureToken();
+  if (e.target.dataset.save !== undefined) {
+    const o = DATA[parseInt(e.target.dataset.save, 10)];
+    const r = await fetch("/api/fin/mst-avn-price/save", {
+      method: "POST", headers: H({"Content-Type": "application/json"}),
+      body: JSON.stringify({ FlagIsDelete: "0", Items: [o] })
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã cập nhật " + o.AVNCode);
+    load();
+  }
+  if (e.target.dataset.del !== undefined) {
+    const o = DATA[parseInt(e.target.dataset.del, 10)];
+    const r = await fetch("/api/fin/mst-avn-price/save", {
+      method: "POST", headers: H({"Content-Type": "application/json"}),
+      body: JSON.stringify({ FlagIsDelete: "1", Items: [o] })
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã xóa " + o.AVNCode);
+    load();
+  }
+});
+
+F("aDate").value = new Date().toISOString().slice(0, 10);
+load();
+</script>
+</body></html>

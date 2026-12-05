@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Quản Lý Đề Nghị Giao Hồ Sơ (RD)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Quản Lý Đề Nghị Giao Hồ Sơ (RD) <span class="muted">(port 1:1 FrmMngRDInvoice.cs — RD_ReqInvoice, RD_ReqInvoiceDtl)</span></h1>
+<p class="muted">Tra cứu đề nghị giao hồ sơ theo đại lý, loại ĐNHS, trạng thái chi tiết &amp; VIN; duyệt chi tiết chọn lọc hoặc toàn phiếu, sửa ghi chú hoặc xóa dòng trạng thái <code>P</code>.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số đề nghị</label><input id="fNo" placeholder="RDIV..."></div>
+    <div><label>Mã đại lý</label><input id="fDealer" placeholder="VN049"></div>
+    <div><label>VIN</label><input id="fVin" placeholder="RLUB..."></div>
+    <div><label>Loại ĐNHS</label><select id="fType"><option value="">Tất cả</option><option value="DEALER">DEALER</option><option value="BANKBL">BANKBL</option><option value="BANKLC">BANKLC</option></select></div>
+    <div><label>Tỉnh/TP</label><select id="fProv"><option value="">Tất cả</option><option value="4">Hà Nội (4)</option><option value="8">TP HCM (8)</option><option value="OTHER">Khác</option></select></div>
+    <div><label>TT Chi tiết</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P - Đang xử lý</option><option value="A">A - Phê duyệt</option></select></div>
+    <div><label>Tạo từ</label><input id="fCreatedFrom" type="date"></div>
+    <div><label>Tạo đến</label><input id="fCreatedTo" type="date"></div>
+    <div><label>Duyệt từ</label><input id="fApprovedFrom" type="date"></div>
+    <div><label>Duyệt đến</label><input id="fApprovedTo" type="date"></div>
+    <button id="btnSearch" type="button" class="primary">Tìm kiếm</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Số ĐN</th><th>Ngày tạo</th><th>Người tạo</th><th>TT Master</th><th>Số lần in</th><th>Thao tác</th></tr></thead>
+      <tbody id="masters"><tr><td colspan="6" class="muted">Đang tải...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <h3 style="margin:0;font-size:14px">Chi tiết đề nghị: <span id="curNo">(chưa chọn)</span></h3>
+    <div class="row">
+      <input id="editRemark" placeholder="Ghi chú đề nghị (sửa khi P)">
+      <button id="btnSaveRemark" type="button">Lưu ghi chú</button>
+      <button id="btnApproveDtl" type="button" class="primary">Duyệt VIN đã chọn</button>
+    </div>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Chọn</th><th>VIN</th><th>Đại lý</th><th>Loại</th><th>Số BL</th><th>NH GS</th><th>HĐ HTC</th><th>HĐ TCG</th><th>TT CT</th><th>Xóa</th></tr></thead>
+      <tbody id="details"><tr><td colspan="10" class="muted">Chọn 1 đề nghị phía trên.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let DETAILS = [];
+let CUR_NO = "";
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const t = (await r.text()).trim();
+      try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; }
+      if (TOKEN) { localStorage.setItem("minihtc_token", TOKEN); return TOKEN; }
+    }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+async function loadDetail(no) {
+  await getToken();
+  CUR_NO = no;
+  F("curNo").textContent = no;
+  const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(no), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  F("editRemark").value = d.master.Remark || "";
+  DETAILS = (d.details || []).map(x => Object.assign({}, x, { _chk: false }));
+  F("details").innerHTML = DETAILS.length ? DETAILS.map((x, i) => `
+    <tr>
+      <td><input type="checkbox" data-dchk="${i}"></td>
+      <td><b>${esc(x.VIN)}</b></td><td>${esc(x.DealerCode)}</td><td>${esc(x.TypeRDReqIv)}</td>
+      <td>${esc(x.GuaranteeNo)}</td><td>${esc(x.BankCodeMonitor)}</td>
+      <td>${esc(x.HTCInvoiceNo)}</td><td>${esc(x.TCGInvoiceNo)}</td><td>${esc(x.RDReqIvDtlStatus)}</td>
+      <td>${x.RDReqIvDtlStatus === "P" ? `<button type="button" data-ddel="${esc(x.VIN)}">Xóa</button>` : ""}</td>
+    </tr>`).join("") : '<tr><td colspan="10" class="muted">Không có chi tiết.</td></tr>';
+}
+
+async function load() {
+  await getToken();
+  const qs = new URLSearchParams();
+  if (F("fNo").value.trim()) qs.set("reqIVNo", F("fNo").value.trim());
+  if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
+  if (F("fVin").value.trim()) qs.set("vin", F("fVin").value.trim());
+  if (F("fType").value) qs.set("typeRDReqIv", F("fType").value);
+  if (F("fProv").value) qs.set("provinceCode", F("fProv").value);
+  if (F("fStatus").value) qs.set("status", F("fStatus").value);
+  if (F("fCreatedFrom").value) qs.set("createdDateFrom", F("fCreatedFrom").value);
+  if (F("fCreatedTo").value) qs.set("createdDateTo", F("fCreatedTo").value);
+  if (F("fApprovedFrom").value) qs.set("approvedDateFrom", F("fApprovedFrom").value);
+  if (F("fApprovedTo").value) qs.set("approvedDateTo", F("fApprovedTo").value);
+  const r = await fetch("/api/fin/rd-invoices?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  const seen = new Map();
+  for (const row of (d.items || [])) {
+    if (!seen.has(row.ReqIVNo)) seen.set(row.ReqIVNo, row);
+  }
+  const masters = Array.from(seen.values());
+  F("masters").innerHTML = masters.length ? masters.map(m => `
+    <tr>
+      <td><b>${esc(m.ReqIVNo)}</b></td><td>${esc(m.CreatedDate)}</td><td>${esc(m.CreatedBy)}</td>
+      <td>${esc(m.ReqIVStatus)}</td><td>${esc(m.PrintCount)}</td>
+      <td>
+        <button type="button" data-view="${esc(m.ReqIVNo)}">Chi tiết</button>
+        ${m.ReqIVStatus === "P" ? `<button type="button" data-app="${esc(m.ReqIVNo)}">Duyệt phiếu</button>` : ""}
+        ${m.ReqIVStatus === "A" ? `<button type="button" data-print="${esc(m.ReqIVNo)}">In</button>` : ""}
+        ${m.ReqIVStatus === "P" ? `<button type="button" data-del="${esc(m.ReqIVNo)}">Xóa</button>` : ""}
+      </td>
+    </tr>`).join("") : '<tr><td colspan="6" class="muted">Không có đề nghị nào.</td></tr>';
+  if (masters.length && !CUR_NO) loadDetail(masters[0].ReqIVNo);
+}
+
+F("btnSearch").addEventListener("click", load);
+F("masters").addEventListener("click", async e => {
+  await getToken();
+  if (e.target.dataset.view) { loadDetail(e.target.dataset.view); return; }
+  if (e.target.dataset.app) {
+    const no = e.target.dataset.app;
+    const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(no) + "/approve", { method: "POST", headers: H() });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã duyệt toàn phiếu " + no);
+    load();
+    loadDetail(no);
+  }
+  if (e.target.dataset.print) {
+    const no = e.target.dataset.print;
+    const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(no) + "/print", {
+      method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({})
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã in đề nghị " + no + " (lần " + d.printCount + ").");
+    load();
+  }
+  if (e.target.dataset.del) {
+    const no = e.target.dataset.del;
+    const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(no), { method: "DELETE", headers: H() });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã xóa đề nghị " + no);
+    CUR_NO = "";
+    load();
+  }
+});
+
+F("details").addEventListener("change", e => {
+  if (e.target.dataset.dchk !== undefined) DETAILS[parseInt(e.target.dataset.dchk, 10)]._chk = e.target.checked;
+});
+F("details").addEventListener("click", async e => {
+  if (!e.target.dataset.ddel) return;
+  await getToken();
+  const vin = e.target.dataset.ddel;
+  const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(CUR_NO) + "/details/" + encodeURIComponent(vin), { method: "DELETE", headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã xóa VIN " + vin);
+  loadDetail(CUR_NO);
+});
+
+F("btnSaveRemark").addEventListener("click", async () => {
+  if (!CUR_NO) return;
+  await getToken();
+  const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(CUR_NO), {
+    method: "PUT", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Remark: F("editRemark").value.trim() })
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã cập nhật ghi chú " + CUR_NO);
+});
+
+F("btnApproveDtl").addEventListener("click", async () => {
+  if (!CUR_NO) return;
+  await getToken();
+  const vins = DETAILS.filter(x => x._chk).map(x => x.VIN);
+  const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(CUR_NO) + "/approve-details", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ VINs: vins })
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã duyệt " + vins.length + " VIN trong " + CUR_NO);
+  load();
+  loadDetail(CUR_NO);
+});
+
+load();
+</script>
+</body></html>
