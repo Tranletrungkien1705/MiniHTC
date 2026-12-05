@@ -52,7 +52,23 @@
 </div>
 
 <div class="card">
-  <h3>Danh sách tỷ lệ phân bổ theo miền (Tổng ≤ 100%)</h3>
+  <h3>Nhập Excel (CSV/TSV: ModelCode, SpecCode, ColorExtCode, MBVal, MTVal, MNVal)</h3>
+  <div class="row">
+    <button id="btnTpl" type="button">Xuất file mẫu CSV</button>
+    <input id="fileImport" type="file" accept=".csv,.txt,.tsv" style="width:auto">
+    <button id="btnImportSave" class="primary" type="button">Áp dụng Import</button>
+    <span id="impMsg" class="msg"></span>
+  </div>
+  <div class="wrap" style="margin-top:8px">
+    <table>
+      <thead><tr><th>STT</th><th>ModelCode</th><th>SpecCode</th><th>ColorExtCode</th><th>MB (%)</th><th>MT (%)</th><th>MN (%)</th><th>Tổng (%)</th></tr></thead>
+      <tbody id="exRows"><tr><td colspan="8" class="muted">Chưa nạp dữ liệu import.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Danh sách tỷ lệ phân bổ theo miền (Tổng = 100%)</h3>
   <div class="wrap">
     <table>
       <thead>
@@ -74,6 +90,7 @@
 const KEY = "demo-htc";
 let TOKEN = null;
 let DB_ROWS = [];
+let EX_ROWS = [];
 let MODELS = [], SPECS = [], COLORS = [];
 let CUR_PAGE = 1, TOTAL_PAGES = 1;
 const PAGE_SIZE = 50;
@@ -266,6 +283,75 @@ F("btnApply").addEventListener("click", async () => {
   if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
   setMsg("msg", d.message || "Đã áp dụng.", false);
   await load(CUR_PAGE);
+});
+
+function renderEx() {
+  const tb = F("exRows");
+  tb.replaceChildren();
+  if (!EX_ROWS.length) {
+    tb.appendChild(el("tr", null, [el("td", { colspan: "8", className: "muted", text: "Chưa nạp dữ liệu import." })]));
+    return;
+  }
+  EX_ROWS.forEach((o, i) => {
+    const sum = (Number(o.mbVal || 0) + Number(o.mtVal || 0) + Number(o.mnVal || 0)).toFixed(2);
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(i + 1) }),
+      el("td", { text: o.modelCode }),
+      el("td", { text: o.specCode }),
+      el("td", { text: o.colorExtCode }),
+      el("td", { text: String(o.mbVal) }),
+      el("td", { text: String(o.mtVal) }),
+      el("td", { text: String(o.mnVal) }),
+      el("td", { text: sum })
+    ]));
+  });
+}
+
+F("btnTpl").addEventListener("click", () => {
+  const csv = "\uFEFFModelCode,SpecCode,ColorExtCode,MBVal,MTVal,MNVal\nACCENT,ACC15AT,WHT,40,20,40\n";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "Import_Auto_MapVIN_DistributionSumRate.csv";
+  a.click();
+});
+
+F("fileImport").addEventListener("change", async ev => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const lines = (await file.text()).replace(/^\uFEFF/, "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  EX_ROWS = [];
+  for (let i = 1; i < lines.length; i++) {
+    const c = lines[i].split(/[,\t;]/).map(v => v.replace(/^"|"$/g, "").trim());
+    if (!c[0]) continue;
+    EX_ROWS.push({
+      modelCode: c[0],
+      specCode: c[1] || "",
+      colorExtCode: c[2] || "",
+      mbVal: Number(c[3] || 0),
+      mtVal: Number(c[4] || 0),
+      mnVal: Number(c[5] || 0)
+    });
+  }
+  renderEx();
+  setMsg("impMsg", `Đã nạp ${EX_ROWS.length} dòng từ file.`, false);
+});
+
+F("btnImportSave").addEventListener("click", async () => {
+  if (!EX_ROWS.length) { setMsg("impMsg", "Chưa có dữ liệu import.", true); return; }
+  const bad = EX_ROWS.find(r => r.mbVal < 0 || r.mtVal < 0 || r.mnVal < 0 || Math.abs((r.mbVal + r.mtVal + r.mnVal) - 100) > 1e-6);
+  if (bad) { setMsg("impMsg", `Dòng ${bad.modelCode}/${bad.specCode}/${bad.colorExtCode} có tổng MB+MT+MN != 100%.`, true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/auto-mapvin-storage-available/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ flagIsDelete: "0", rows: EX_ROWS })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("impMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  EX_ROWS = [];
+  renderEx();
+  setMsg("impMsg", d.message || "Import thành công.", false);
+  await load(1);
 });
 
 (async () => { await loadLookups(); await load(1); })();

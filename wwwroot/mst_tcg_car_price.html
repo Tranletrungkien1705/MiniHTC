@@ -53,6 +53,22 @@
 </div>
 
 <div class="card">
+  <h3>Nhập Excel (CSV/TSV: SOType, SpecCode, EffectiveDate [yyyy-MM-dd >= hôm nay], Price, FlagActive, Remark)</h3>
+  <div class="row">
+    <button id="btnTpl" type="button">Xuất file mẫu CSV</button>
+    <input id="fileImport" type="file" accept=".csv,.txt,.tsv" style="width:auto">
+    <button id="btnImportSave" class="primary" type="button">Áp dụng Import</button>
+    <span id="impMsg" class="msg"></span>
+  </div>
+  <div class="wrap" style="margin-top:8px">
+    <table>
+      <thead><tr><th>STT</th><th>SOType</th><th>SpecCode</th><th>Ngày hiệu lực</th><th>Đơn giá TCG</th><th>FlagActive</th><th>Ghi chú</th></tr></thead>
+      <tbody id="exRows"><tr><td colspan="7" class="muted">Chưa nạp dữ liệu import.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
   <h3>Bảng giá xe TCG</h3>
   <div class="wrap">
     <table>
@@ -73,6 +89,7 @@
 const KEY = "demo-htc";
 let TOKEN = null;
 let DB_ROWS = [];
+let EX_ROWS = [];
 let CUR_PAGE = 1, TOTAL_PAGES = 1;
 const PAGE_SIZE = 50;
 const F = id => document.getElementById(id);
@@ -255,6 +272,89 @@ F("btnApply").addEventListener("click", async () => {
   if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
   setMsg("msg", d.message || "Đã lưu thay đổi.", false);
   await load(CUR_PAGE);
+});
+
+function localTodayIso() {
+  return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function renderEx() {
+  const tb = F("exRows");
+  tb.replaceChildren();
+  if (!EX_ROWS.length) {
+    tb.appendChild(el("tr", null, [el("td", { colspan: "7", className: "muted", text: "Chưa nạp dữ liệu import." })]));
+    return;
+  }
+  EX_ROWS.forEach((o, i) => {
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(i + 1) }),
+      el("td", { text: o.soType }),
+      el("td", { text: o.specCode }),
+      el("td", { text: o.effectiveDate }),
+      el("td", { text: String(o.price) }),
+      el("td", { text: o.flagActive }),
+      el("td", { text: o.remark || "" })
+    ]));
+  });
+}
+
+F("btnTpl").addEventListener("click", () => {
+  const today = localTodayIso();
+  const csv = `\uFEFFSOType,SpecCode,EffectiveDate,Price,FlagActive,Remark\nSO01,ACC15AT,${today},500000000,1,Bảng giá mẫu\n`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "Import_Mst_TCGCarPrice.csv";
+  a.click();
+});
+
+F("fileImport").addEventListener("change", async ev => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const lines = (await file.text()).replace(/^\uFEFF/, "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const today = localTodayIso();
+  const parsed = [];
+  for (let i = 1; i < lines.length; i++) {
+    const c = lines[i].split(/[,\t;]/).map(v => v.replace(/^"|"$/g, "").trim());
+    if (!c[0]) continue;
+    const eff = (c[2] || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(eff) || eff < today) {
+      EX_ROWS = [];
+      renderEx();
+      setMsg("impMsg", `Dòng ${i + 1}: EffectiveDate '${c[2] || ""}' phải đúng định dạng yyyy-MM-dd và >= hôm nay (${today}).`, true);
+      return;
+    }
+    parsed.push({
+      action: "UPSERT",
+      soType: c[0],
+      specCode: c[1] || "",
+      effectiveDate: eff,
+      price: Number(c[3] || 0),
+      flagActive: c[4] === "0" ? "0" : "1",
+      remark: c[5] || ""
+    });
+  }
+  EX_ROWS = parsed;
+  renderEx();
+  setMsg("impMsg", `Đã nạp ${EX_ROWS.length} dòng hợp lệ từ file.`, false);
+});
+
+F("btnImportSave").addEventListener("click", async () => {
+  if (!EX_ROWS.length) { setMsg("impMsg", "Chưa có dữ liệu import.", true); return; }
+  const today = localTodayIso();
+  const bad = EX_ROWS.find(r => !r.effectiveDate || r.effectiveDate < today);
+  if (bad) { setMsg("impMsg", `EffectiveDate '${bad.effectiveDate || ""}' phải >= hôm nay (${today}).`, true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/tcg-car-prices/save", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: EX_ROWS })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("impMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  EX_ROWS = [];
+  renderEx();
+  setMsg("impMsg", d.message || "Import thành công.", false);
+  await load(1);
 });
 
 (async () => { await loadLookups(); await load(1); })();

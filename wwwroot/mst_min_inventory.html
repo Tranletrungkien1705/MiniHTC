@@ -48,6 +48,22 @@
 </div>
 
 <div class="card">
+  <h3>Nhập Excel (CSV/TSV: ModelCode, SpecCode, QtyInv, FlagActive)</h3>
+  <div class="row">
+    <button id="btnTpl" type="button">Xuất file mẫu CSV</button>
+    <input id="fileImport" type="file" accept=".csv,.txt,.tsv" style="width:auto">
+    <button id="btnImportSave" class="primary" type="button">Áp dụng Import</button>
+    <span id="impMsg" class="msg"></span>
+  </div>
+  <div class="wrap" style="margin-top:8px">
+    <table>
+      <thead><tr><th>STT</th><th>ModelCode</th><th>SpecCode</th><th>SL Tồn tối thiểu</th><th>FlagActive</th></tr></thead>
+      <tbody id="exRows"><tr><td colspan="5" class="muted">Chưa nạp dữ liệu import.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
   <h3>Danh sách tồn kho tối thiểu</h3>
   <div class="wrap">
     <table>
@@ -65,7 +81,7 @@
 <script>
 const KEY = "demo-htc";
 let TOKEN = null;
-let DB_ROWS = [], MODELS = [], SPECS = [];
+let DB_ROWS = [], EX_ROWS = [], MODELS = [], SPECS = [];
 let CUR_PAGE = 1, TOTAL_PAGES = 1;
 const PAGE_SIZE = 50;
 const F = id => document.getElementById(id);
@@ -153,7 +169,7 @@ function renderDb() {
       const r = await fetch("/api/mst/min-inventories/" + encodeURIComponent(o.specCode), {
         method: "PUT",
         headers: hdr({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ qtyInv: Number(inpQty.value || 0), flagActive: selFlag.value, ftColsUpd: "QtyInv,FlagActive" })
+        body: JSON.stringify({ modelCode: o.modelCode || "", qtyInv: Number(inpQty.value || 0), flagActive: selFlag.value, ftColsUpd: "QtyInv,FlagActive" })
       });
       const d = await r.json();
       if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
@@ -165,7 +181,7 @@ function renderDb() {
     btnDel.addEventListener("click", async () => {
       if (!confirm("Xóa định mức " + (o.specCode || "") + "?")) return;
       await getToken();
-      const r = await fetch("/api/mst/min-inventories/" + encodeURIComponent(o.specCode), { method: "DELETE", headers: hdr() });
+      const r = await fetch("/api/mst/min-inventories/" + encodeURIComponent(o.specCode) + "?modelCode=" + encodeURIComponent(o.modelCode || ""), { method: "DELETE", headers: hdr() });
       const d = await r.json();
       if (!r.ok) { setMsg("msg", d.message || d.error || ("HTTP " + r.status), true); return; }
       setMsg("msg", d.message || "Đã xóa.", false);
@@ -220,6 +236,67 @@ F("btnCreate").addEventListener("click", async () => {
   const d = await r.json();
   if (!r.ok) { setMsg("cMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
   setMsg("cMsg", d.message || "Thêm thành công.", false);
+  await load(1);
+});
+
+function renderEx() {
+  const tb = F("exRows");
+  tb.replaceChildren();
+  if (!EX_ROWS.length) {
+    tb.appendChild(el("tr", null, [el("td", { colspan: "5", className: "muted", text: "Chưa nạp dữ liệu import." })]));
+    return;
+  }
+  EX_ROWS.forEach((o, i) => {
+    tb.appendChild(el("tr", null, [
+      el("td", { text: String(i + 1) }),
+      el("td", { text: o.modelCode }),
+      el("td", { text: o.specCode }),
+      el("td", { text: String(o.qtyInv) }),
+      el("td", { text: o.flagActive })
+    ]));
+  });
+}
+
+F("btnTpl").addEventListener("click", () => {
+  const csv = "\uFEFFModelCode,SpecCode,QtyInv,FlagActive\nACCENT,ACC15AT,5,1\n";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "Import_Mst_MinInventory.csv";
+  a.click();
+});
+
+F("fileImport").addEventListener("change", async ev => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const lines = (await file.text()).replace(/^\uFEFF/, "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  EX_ROWS = [];
+  for (let i = 1; i < lines.length; i++) {
+    const c = lines[i].split(/[,\t;]/).map(v => v.replace(/^"|"$/g, "").trim());
+    if (!c[0]) continue;
+    EX_ROWS.push({
+      modelCode: c[0],
+      specCode: c[1] || "",
+      qtyInv: Number(c[2] || 0),
+      flagActive: c[3] === "0" ? "0" : "1"
+    });
+  }
+  renderEx();
+  setMsg("impMsg", `Đã nạp ${EX_ROWS.length} dòng từ file.`, false);
+});
+
+F("btnImportSave").addEventListener("click", async () => {
+  if (!EX_ROWS.length) { setMsg("impMsg", "Chưa có dữ liệu import.", true); return; }
+  await getToken();
+  const r = await fetch("/api/mst/min-inventories/createmulti", {
+    method: "POST",
+    headers: hdr({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ rows: EX_ROWS })
+  });
+  const d = await r.json();
+  if (!r.ok) { setMsg("impMsg", d.message || d.error || ("HTTP " + r.status), true); return; }
+  EX_ROWS = [];
+  renderEx();
+  setMsg("impMsg", d.message || "Import thành công.", false);
   await load(1);
 });
 

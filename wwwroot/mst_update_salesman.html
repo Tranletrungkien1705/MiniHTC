@@ -58,7 +58,7 @@
     <div><label>Chuyên ngành</label><input id="uSpec"></div>
     <div><label>Chức vụ (PositionCode)</label><select id="uPosCode"><option value="">--</option></select></div>
     <div><label>Chức danh hiển thị</label><input id="uPos"></div>
-    <div><label>Chứng chỉ</label><input id="uCert"></div>
+    <div><label>Chứng chỉ</label><select id="uCert"><option value="">--</option></select></div>
     <div><label>Ngày bắt đầu</label><input id="uStart" type="date"></div>
     <div><label>Ngày kết thúc</label><input id="uEnd" type="date"></div>
     <div><label>Trạng thái NV *</label><select id="uStatus"><option value="1">1 - Chính thức</option><option value="2">2 - Thử việc</option><option value="3">3 - Cộng tác viên</option><option value="0">0 - Nghỉ việc</option></select></div>
@@ -97,6 +97,7 @@
 const KEY = "demo-htc";
 let TOKEN = null;
 let DB_ROWS = [];
+let CERTS = [];
 let CUR_PAGE = 1, TOTAL_PAGES = 1;
 const PAGE_SIZE = 50;
 const F = id => document.getElementById(id);
@@ -143,6 +144,23 @@ const hdr = extra => Object.assign({ "Authorization": "Bearer " + TOKEN, "X-Api-
 const setMsg = (id, text, isErr) => { const n = F(id); n.textContent = text || ""; n.className = "msg " + (isErr ? "err" : "ok"); };
 const fmtDate = v => v ? String(v).slice(0, 10) : "";
 
+function syncCertSelect(selectedVal) {
+  const smType = F("uSmType").value;
+  const list = smType ? CERTS.filter(c => !c.smType || c.smType === smType) : CERTS;
+  const seen = new Set();
+  const sel = F("uCert");
+  sel.replaceChildren(el("option", { value: "", text: "-- Chọn chứng chỉ --" }));
+  list.forEach(c => {
+    if (!c.certificateCode || seen.has(c.certificateCode)) return;
+    seen.add(c.certificateCode);
+    sel.appendChild(el("option", { value: c.certificateCode, text: `${c.certificateCode} - ${c.certificateName || ""}` }));
+  });
+  if (selectedVal && !seen.has(selectedVal)) {
+    sel.appendChild(el("option", { value: selectedVal, text: selectedVal }));
+  }
+  sel.value = selectedVal || "";
+}
+
 async function loadLookups() {
   await getToken();
   const r = await fetch("/api/mst/update-salesman/lookups", { headers: hdr() });
@@ -160,6 +178,8 @@ async function loadLookups() {
   fill("uProvince", d.provinces || [], "provinceCode", x => `${x.provinceCode} - ${x.provinceName || ""}`, "-- Chọn tỉnh --");
   fill("uQual", d.qualifications || [], "qualificationCode", x => `${x.qualificationCode} - ${x.qualificationName || ""}`, "-- Chọn trình độ --");
   fill("uPosCode", d.positions || [], "positionCode", x => `${x.positionCode} - ${x.positionDesc || ""}`, "-- Chọn chức vụ --");
+  CERTS = d.certificates || [];
+  syncCertSelect("");
 }
 
 function selectRow(o) {
@@ -178,7 +198,7 @@ function selectRow(o) {
   F("uSpec").value = o.smSpecialized || "";
   F("uPosCode").value = o.smPositionCode || "";
   F("uPos").value = o.smPosition || "";
-  F("uCert").value = o.certificateCode || "";
+  syncCertSelect(o.certificateCode || "");
   F("uStart").value = fmtDate(o.startDate);
   F("uEnd").value = fmtDate(o.endDate);
   F("uStatus").value = o.smStatus || "1";
@@ -284,6 +304,7 @@ F("btnSave").addEventListener("click", async () => {
   await load(CUR_PAGE);
 });
 
+F("uSmType").addEventListener("change", () => syncCertSelect(F("uCert").value));
 F("btnSearch").addEventListener("click", () => load(1));
 F("btnReload").addEventListener("click", () => load(CUR_PAGE));
 F("btnPrev").addEventListener("click", () => { if (CUR_PAGE > 1) load(CUR_PAGE - 1); });

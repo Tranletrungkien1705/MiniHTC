@@ -147,12 +147,14 @@ function renderDtls() {
     MODELS.forEach(m => selM.appendChild(el("option", { value: m.modelCode, text: `${m.modelCode} - ${m.modelName || ""}` })));
     selM.value = d.modelCode || "";
 
-    const inpPmt = el("input", { value: d.pmtMethodNo || "", placeholder: "PmtMethodNo" });
+    const selPmt = el("select", {}, [el("option", { value: "", text: "-- Chọn HTTT --" })]);
+    PMT_METHODS.forEach(pm => selPmt.appendChild(el("option", { value: pm.pmtMethodNo, text: `${pm.pmtMethodNo} - ${pm.pmtMethodName || ""}` })));
+    selPmt.value = d.pmtMethodNo || "";
     const inpF = el("input", { type: "number", step: "0.01", style: "width:100px", value: String(d.dutyCompletePercentFrom ?? 0) });
     const inpT = el("input", { type: "number", step: "0.01", style: "width:100px", value: String(d.dutyCompletePercentTo ?? 100) });
 
     selM.addEventListener("change", () => { DETAILS[i].modelCode = selM.value; });
-    inpPmt.addEventListener("change", () => { DETAILS[i].pmtMethodNo = inpPmt.value.trim(); });
+    selPmt.addEventListener("change", () => { DETAILS[i].pmtMethodNo = selPmt.value; });
     inpF.addEventListener("change", () => { DETAILS[i].dutyCompletePercentFrom = Number(inpF.value || 0); });
     inpT.addEventListener("change", () => { DETAILS[i].dutyCompletePercentTo = Number(inpT.value || 0); });
 
@@ -162,7 +164,7 @@ function renderDtls() {
     tb.appendChild(el("tr", null, [
       el("td", { text: String(i + 1) }),
       el("td", null, [selM]),
-      el("td", null, [inpPmt]),
+      el("td", null, [selPmt]),
       el("td", null, [inpF]),
       el("td", null, [inpT]),
       el("td", null, [btnDel])
