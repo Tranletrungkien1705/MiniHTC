@@ -1788,6 +1788,8 @@ public static class OperationsEndpoints
         app.MapOperationsWave5Endpoints();
         // Wave 6: đăng ký 12 màn hình Operations/Admin/System/Utility tách riêng (0 dòng sửa thêm trong Program.cs)
         app.MapOperationsWave6Endpoints();
+        // Wave 7: đăng ký 12 màn hình Operations/Admin/System/Common/Portal/Utility tách riêng (0 dòng sửa thêm trong Program.cs)
+        app.MapOperationsWave7Endpoints();
 
         return app;
     }

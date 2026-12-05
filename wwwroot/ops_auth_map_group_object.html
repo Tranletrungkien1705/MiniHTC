@@ -149,7 +149,7 @@ async function addObject(){
 
 async function saveMapping(){
   await getToken();
-  const body={groupCode:F("selGroup").value,objectCodes:BELONG.map(o=>o.objectCode)};
+  const body={groupCode:F("selGroup").value,objectType:F("qType").value||null,objectCodes:BELONG.map(o=>o.objectCode)};
   const r=await fetch("/api/ops/w6/auth/map-group-object/save",{method:"POST",headers:H(),body:JSON.stringify(body)});
   const d=await r.json();
   if(!r.ok){ msg("Lỗi ("+(d.error||r.status)+"): "+(d.message||"")); return; }

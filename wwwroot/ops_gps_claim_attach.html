@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Ảnh đính kèm Khiếu nại GPS (FrmPopupAttachFile)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1100px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:0 0 8px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.7;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)} button.bad{border-color:var(--bad);color:var(--bad)}
+  button.sm{padding:4px 9px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Ảnh đính kèm Khiếu nại GPS <span class="muted">(port 1:1 StoFGPS/FrmPopupAttachFile.cs — GPSF_GPSClaimAttachFile)</span></h1>
+<p class="muted">Quản lý ảnh <code>Error</code> (Ảnh ghi nhận lỗi) và <code>AfterRepair</code> (Ảnh sau sửa chữa). Theo nguồn, mỗi loại tối đa 1 ảnh khi thêm mới.</p>
+
+<div class="card">
+  <h2>Đính kèm ảnh GPS Claim</h2>
+  <div class="bar">
+    <div><label for="gClaim">Số phiếu KN GPS *</label><input id="gClaim" style="width:160px"></div>
+    <div><label for="gType">Loại ảnh *</label>
+      <select id="gType">
+        <option value="Error">Error (Ảnh ghi nhận lỗi)</option>
+        <option value="AfterRepair">AfterRepair (Ảnh sau sửa chữa)</option>
+      </select>
+    </div>
+    <div><label for="gName">Tên file ảnh *</label><input id="gName" placeholder="gps_err_01.jpg" style="width:180px"></div>
+    <div style="flex:1;min-width:180px"><label for="gPath">Đường dẫn server</label><input id="gPath" style="width:100%"></div>
+    <div><label for="gRemark">Ghi chú</label><input id="gRemark" style="width:150px"></div>
+    <button id="btnSave" class="primary" type="button">Áp dụng</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <div class="bar" style="margin-bottom:8px">
+    <div><label for="fClaim">Lọc Số phiếu KN</label><input id="fClaim" style="width:160px"></div>
+    <div><label for="fType">Lọc Loại</label>
+      <select id="fType"><option value="">Tất cả</option><option value="Error">Error</option><option value="AfterRepair">AfterRepair</option></select>
+    </div>
+    <div style="flex:1"><label for="fQ">Tìm tự do</label><input id="fQ" placeholder="Tên ảnh / ghi chú..." style="width:220px"></div>
+    <button id="btnSearch" class="ok" type="button">Tìm</button>
+    <button id="btnPrev" type="button">← Trước</button>
+    <button id="btnNext" type="button">Sau →</button>
+    <span id="pagerInfo" class="muted"></span>
+  </div>
+  <table>
+    <thead><tr><th>STT</th><th>Số phiếu KN</th><th>Idx</th><th>Loại</th><th>Tên file</th><th>Đường dẫn</th><th>Ghi chú</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="8" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let curPage=1,totalPages=1;
+
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else if(k.startsWith("data-")) n.setAttribute(k,String(v));
+    else n[k]=v;
+  }
+  for(const k of kids){
+    if(k==null) continue;
+    n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k);
+  }
+  return n;
+}
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+function buildQuery(page){
+  const p=new URLSearchParams();
+  if(F("fClaim").value.trim()) p.set("gpsClaimNo",F("fClaim").value.trim());
+  if(F("fType").value) p.set("gpsFileType",F("fType").value);
+  if(F("fQ").value.trim()) p.set("q",F("fQ").value.trim());
+  p.set("page",String(page)); p.set("pageSize","50");
+  return p.toString();
+}
+
+async function loadItems(page){
+  curPage=Math.max(1,page||1);
+  await getToken();
+  const r=await fetch("/api/ops/w7/gps-claim-attach?"+buildQuery(curPage),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  const total=d.total||0, ps=d.pageSize||50;
+  totalPages=Math.max(1,Math.ceil(total/ps));
+  F("pagerInfo").textContent="Tổng: "+total+" · Trang "+curPage+"/"+totalPages;
+  const items=d.items||[];
+  if(!items.length){
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:8,class:"muted"},"Chưa có ảnh đính kèm nào.")));
+    return;
+  }
+  const trs=items.map(x=>{
+    const bDel=el("button",{type:"button",class:"sm bad btnDel","data-id":x.id},"Xóa");
+    return el("tr",null,
+      el("td",null,x.stt),
+      el("td",null,el("code",null,esc(x.gpsClaimNo))),
+      el("td",null,x.fileIndex),
+      el("td",null,esc(x.gpsFileType||"—")),
+      el("td",null,esc(x.gpsFileName||"—")),
+      el("td",null,esc(x.gpsFilePath||"—")),
+      el("td",null,esc(x.remark||"—")),
+      el("td",null,bDel)
+    );
+  });
+  F("rows").replaceChildren(...trs);
+}
+
+async function saveItem(){
+  await getToken();
+  const r=await fetch("/api/ops/w7/gps-claim-attach/save",{
+    method:"POST",headers:H(),
+    body:JSON.stringify({
+      gpsClaimNo:F("gClaim").value.trim(),
+      gpsFileType:F("gType").value,
+      gpsFileName:F("gName").value.trim(),
+      gpsFilePath:F("gPath").value.trim()||null,
+      remark:F("gRemark").value.trim()||null,
+      enforceSinglePerType:true
+    })
+  });
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi ("+(d.error||r.status)+"): "+(d.message||"Lưu thất bại")); return; }
+  msg("Đã đính kèm ảnh #"+d.fileIndex+" cho "+d.gpsClaimNo);
+  await loadItems(curPage);
+}
+
+F("btnSave").addEventListener("click",saveItem);
+F("btnSearch").addEventListener("click",()=>loadItems(1));
+F("btnPrev").addEventListener("click",()=>{ if(curPage>1) loadItems(curPage-1); });
+F("btnNext").addEventListener("click",()=>{ if(curPage<totalPages) loadItems(curPage+1); });
+F("rows").addEventListener("click",async e=>{
+  const dl=e.target.closest(".btnDel");
+  if(!dl) return;
+  await getToken();
+  const r=await fetch("/api/ops/w7/gps-claim-attach/"+encodeURIComponent(dl.dataset.id),{method:"DELETE",headers:H()});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg("Đã xóa ảnh #"+dl.dataset.id);
+  await loadItems(curPage);
+});
+loadItems(1);
+</script>
+</body></html>

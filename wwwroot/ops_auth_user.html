@@ -29,10 +29,10 @@
     <div><label for="uCode">UserCode *</label><input id="uCode" placeholder="user_htc01" style="width:130px"></div>
     <div><label for="uName">Tên người dùng *</label><input id="uName" placeholder="Nguyễn Văn A" style="width:170px"></div>
     <div><label for="uPwd">Mật khẩu *</label><input id="uPwd" type="password" value="********" style="width:140px"></div>
-    <div><label for="uDealer">Đại lý</label><input id="uDealer" placeholder="HTC01" style="width:100px"></div>
-    <div><label for="uBank">Ngân hàng</label><input id="uBank" placeholder="VCB" style="width:90px"></div>
-    <div><label for="uTransp">ĐVVT</label><input id="uTransp" placeholder="TR01" style="width:90px"></div>
-    <div><label for="uIns">Hãng BH</label><input id="uIns" placeholder="PVI" style="width:90px"></div>
+    <div><label for="uDealer">Đại lý</label><select id="uDealer" style="width:130px"><option value="">—</option></select></div>
+    <div><label for="uBank">Ngân hàng</label><select id="uBank" style="width:110px"><option value="">—</option></select></div>
+    <div><label for="uTransp">ĐVVT</label><select id="uTransp" style="width:110px"><option value="">—</option></select></div>
+    <div><label for="uIns">Hãng BH</label><select id="uIns" style="width:110px"><option value="">—</option></select></div>
     <div><label for="uAdmin">Admin</label><select id="uAdmin"><option value="0">0</option><option value="1">1</option></select></div>
     <div><label for="uViewer">Viewer</label><select id="uViewer"><option value="0">0</option><option value="1">1</option></select></div>
     <div><label for="uActive">Active</label><select id="uActive"><option value="1">1</option><option value="0">0</option></select></div>
@@ -63,6 +63,7 @@
 <div class="card wrap">
   <h2>Quyền hiệu lực của User: <span id="selUser" class="muted">Chưa chọn</span></h2>
   <div id="effInfo" class="muted">Chọn "Xem" trên 1 dòng để xem Nhóm và Chức năng hiệu lực.</div>
+  <div id="effTables" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px"></div>
 </div>
 
 <script>
@@ -105,6 +106,22 @@ async function getToken(){
 function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
 function msg(t){ F("msg").textContent=t; }
 
+async function loadInit(){
+  await getToken();
+  const r=await fetch("/api/ops/w6/auth/users/init",{headers:H()});
+  if(!r.ok) return;
+  const d=await r.json();
+  const fill=(id,arr,codeKey,nameKey)=>{
+    const opts=[el("option",{value:""},"—")];
+    for(const x of (arr||[])) opts.push(el("option",{value:x[codeKey]},x[codeKey]+(x[nameKey]?" — "+x[nameKey]:"")));
+    F(id).replaceChildren(...opts);
+  };
+  fill("uDealer",d.dealers,"dealerCode","dealerName");
+  fill("uBank",d.banks,"bankCode","bankName");
+  fill("uTransp",d.transporters,"transporterCode","transporterName");
+  fill("uIns",d.insCompanies,"insCompanyCode","insCompanyName");
+}
+
 async function loadUsers(){
   await getToken();
   const qs=new URLSearchParams();
@@ -126,6 +143,7 @@ async function loadUsers(){
   const trs=items.map(u=>{
     const btnView=el("button",{type:"button",class:"sm btnView","data-code":u.userCode},"Xem");
     const btnEdit=el("button",{type:"button",class:"sm btnEdit","data-code":u.userCode,"data-name":u.userName||"","data-dealer":u.dealerCode||"","data-bank":u.bankCode||"","data-transp":u.transporterCode||"","data-ins":u.insCompanyCode||"","data-admin":u.flagSysAdmin||"0","data-viewer":u.flagSysViewer||"0","data-active":u.flagActive||"1"},"Sửa");
+    const btnReset=el("button",{type:"button",class:"sm btnReset","data-code":u.userCode},"Reset MK");
     const btnDel=el("button",{type:"button",class:"sm bad btnDel","data-code":u.userCode},"Xóa");
     return el("tr",null,
       el("td",null,u.stt),
@@ -138,7 +156,7 @@ async function loadUsers(){
       el("td",null,u.flagSysAdmin||"0"),
       el("td",null,u.flagSysViewer||"0"),
       el("td",null,el("span",{class:"pill st-"+(u.flagActive==="1"?"1":"0")},u.flagActive==="1"?"1":"0")),
-      el("td",null,el("div",{class:"bar"},btnView,btnEdit,btnDel))
+      el("td",null,el("div",{class:"bar"},btnView,btnEdit,btnReset,btnDel))
     );
   });
   F("rows").replaceChildren(...trs);
@@ -150,10 +168,22 @@ async function viewUser(code){
   F("selUser").textContent=code;
   const r=await fetch("/api/ops/w6/auth/users/"+encodeURIComponent(code),{headers:H()});
   const d=await r.json();
-  if(!r.ok){ F("effInfo").textContent="Lỗi: "+(d.error||r.status); return; }
-  const gTxt=(d.groups||[]).map(g=>g.groupCode).join(", ")||"(Không)";
-  const oTxt=(d.objects||[]).map(o=>o.objectCode).join(", ")||"(Không)";
-  F("effInfo").textContent="Nhóm: "+gTxt+" | Chức năng: "+oTxt;
+  if(!r.ok){ F("effInfo").textContent="Lỗi: "+(d.error||r.status); F("effTables").replaceChildren(); return; }
+  const grps=d.groups||[];
+  const objs=d.objects||[];
+  F("effInfo").textContent="Nhóm: "+grps.length+" · Chức năng: "+objs.length;
+  const gTbl=el("table",null,
+    el("thead",null,el("tr",null,el("th",null,"STT"),el("th",null,"Mã nhóm"),el("th",null,"Tên nhóm"))),
+    el("tbody",null,...(grps.length?grps.map(g=>el("tr",null,el("td",null,g.stt),el("td",null,el("code",null,esc(g.groupCode))),el("td",null,g.groupName||"—"))):[el("tr",null,el("td",{colSpan:3,class:"muted"},"Không thuộc nhóm nào."))]))
+  );
+  const oTbl=el("table",null,
+    el("thead",null,el("tr",null,el("th",null,"STT"),el("th",null,"ObjectCode"),el("th",null,"Loại"),el("th",null,"Tên"))),
+    el("tbody",null,...(objs.length?objs.map(o=>el("tr",null,el("td",null,o.stt),el("td",null,el("code",null,esc(o.objectCode))),el("td",null,o.objectType||"—"),el("td",null,o.objectName||"—"))):[el("tr",null,el("td",{colSpan:4,class:"muted"},"Chưa có chức năng nào."))]))
+  );
+  F("effTables").replaceChildren(
+    el("div",null,el("div",{class:"muted",style:"margin-bottom:4px"},"Nhóm đã tham gia"),gTbl),
+    el("div",null,el("div",{class:"muted",style:"margin-bottom:4px"},"Chức năng hiệu lực"),oTbl)
+  );
 }
 
 async function saveUser(){
@@ -174,13 +204,13 @@ async function saveUser(){
   const d=await r.json();
   if(!r.ok){ msg("Lỗi ("+(d.error||r.status)+"): "+(d.message||"")); return; }
   msg("Đã lưu user "+d.userCode+".");
-  await loadUsers();
+  await loadInit().then(()=>loadUsers());
 }
 
 F("btnSave").addEventListener("click",saveUser);
-F("btnReload").addEventListener("click",()=>{ PAGE=1; loadUsers(); });
-F("btnPrev").addEventListener("click",()=>{ if(PAGE>1){ PAGE--; loadUsers(); } });
-F("btnNext").addEventListener("click",()=>{ if(PAGE*PAGE_SIZE<TOTAL){ PAGE++; loadUsers(); } });
+F("btnReload").addEventListener("click",()=>{ PAGE=1; loadInit().then(()=>loadUsers()); });
+F("btnPrev").addEventListener("click",()=>{ if(PAGE>1){ PAGE--; loadInit().then(()=>loadUsers()); } });
+F("btnNext").addEventListener("click",()=>{ if(PAGE*PAGE_SIZE<TOTAL){ PAGE++; loadInit().then(()=>loadUsers()); } });
 F("rows").addEventListener("click",async e=>{
   const vw=e.target.closest(".btnView");
   if(vw){ await viewUser(vw.dataset.code); return; }
@@ -198,6 +228,20 @@ F("rows").addEventListener("click",async e=>{
     F("uActive").value=ed.dataset.active||"1";
     return;
   }
+  const rs=e.target.closest(".btnReset");
+  if(rs){
+    const raw=F("uPwd").value;
+    const pwd=(raw&&raw!=="********")?raw:(window.prompt("Nhập mật khẩu mới cho "+rs.dataset.code+" (>= 6 ký tự):")||"");
+    if(!pwd) return;
+    await getToken();
+    const r=await fetch("/api/ops/w6/auth/users/"+encodeURIComponent(rs.dataset.code)+"/reset-password",{
+      method:"POST",headers:H(),body:JSON.stringify({newPassword:pwd})
+    });
+    const d=await r.json();
+    if(!r.ok){ msg("Lỗi ("+(d.error||r.status)+"): "+(d.message||"")); return; }
+    msg("Đã reset mật khẩu user "+rs.dataset.code+".");
+    return;
+  }
   const dl=e.target.closest(".btnDel");
   if(dl){
     await getToken();
@@ -205,9 +249,9 @@ F("rows").addEventListener("click",async e=>{
     const d=await r.json();
     if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
     msg("Đã xóa user "+dl.dataset.code+".");
-    await loadUsers();
+    await loadInit().then(()=>loadUsers());
   }
 });
-loadUsers();
+loadInit().then(()=>loadUsers());
 </script>
 </body></html>

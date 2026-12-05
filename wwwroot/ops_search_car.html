@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tìm kiếm xe tổng hợp (FrmSearchCar)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1200px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:0 0 8px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.7;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Tìm kiếm xe dùng chung đa điều kiện <span class="muted">(port 1:1 Common/FrmSearchCar.cs — Car_Car / Car_VIN)</span></h1>
+<p class="muted">Tra cứu xe theo CarId, VIN, Model, Spec, Màu, Đại lý, Kho, Đơn hàng (SO), Hợp đồng đại lý, Packing List, trạng thái Map VIN.</p>
+
+<div class="card">
+  <h2>Điều kiện tìm kiếm</h2>
+  <div class="bar">
+    <div><label for="fCarId">CarId</label><input id="fCarId" style="width:120px"></div>
+    <div><label for="fVin">VIN</label><input id="fVin" style="width:170px"></div>
+    <div><label for="fModel">Model</label><select id="fModel"><option value="">Tất cả</option></select></div>
+    <div><label for="fSpec">Spec</label><input id="fSpec" style="width:120px"></div>
+    <div><label for="fDealer">Đại lý</label><select id="fDealer"><option value="">Tất cả</option></select></div>
+    <div><label for="fStorage">Kho</label><select id="fStorage"><option value="">Tất cả</option></select></div>
+    <div><label for="fSo">Số SO</label><input id="fSo" style="width:120px"></div>
+    <div><label for="fCtr">Số HĐ ĐL</label><input id="fCtr" style="width:120px"></div>
+    <div><label for="fMapped">Map VIN</label><select id="fMapped"><option value="">Tất cả</option><option value="1">Đã map</option><option value="0">Chưa map</option></select></div>
+    <div><label for="fQ">Tìm tự do</label><input id="fQ" placeholder="VIN / CarId / SO..." style="width:160px"></div>
+    <button id="btnQuery" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnReset" type="button">Xóa lọc</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+    <span id="pagerInfo" class="muted">Tổng: 0</span>
+    <div class="bar">
+      <button id="btnPrev" type="button">← Trước</button>
+      <button id="btnNext" type="button">Sau →</button>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>STT</th><th>CarId</th><th>VIN</th><th>MappedVIN</th><th>Model</th><th>Spec</th><th>Màu</th><th>Đại lý</th><th>Kho</th><th>SO</th><th>Đơn giá</th><th>TT</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+let curPage=1,totalPages=1;
+
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else if(k.startsWith("data-")) n.setAttribute(k,String(v));
+    else n[k]=v;
+  }
+  for(const k of kids){
+    if(k==null) continue;
+    n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k);
+  }
+  return n;
+}
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+async function loadInit(){
+  await getToken();
+  const r=await fetch("/api/ops/w7/search-car/init",{headers:H()});
+  if(!r.ok) return;
+  const d=await r.json();
+  const mOpts=[el("option",{value:""},"Tất cả")];
+  for(const m of (d.models||[])) mOpts.push(el("option",{value:m.modelCode},m.modelCode+" — "+(m.modelName||"")));
+  F("fModel").replaceChildren(...mOpts);
+
+  const dOpts=[el("option",{value:""},"Tất cả")];
+  for(const x of (d.dealers||[])) dOpts.push(el("option",{value:x.dealerCode},x.dealerCode+" — "+(x.dealerName||"")));
+  F("fDealer").replaceChildren(...dOpts);
+
+  const sOpts=[el("option",{value:""},"Tất cả")];
+  for(const s of (d.storages||[])) sOpts.push(el("option",{value:s.storageCode},s.storageCode+" — "+(s.storageName||"")));
+  F("fStorage").replaceChildren(...sOpts);
+}
+
+function buildQuery(page){
+  const p=new URLSearchParams();
+  if(F("fCarId").value.trim()) p.set("carId",F("fCarId").value.trim());
+  if(F("fVin").value.trim()) p.set("vin",F("fVin").value.trim());
+  if(F("fModel").value) p.set("modelCode",F("fModel").value);
+  if(F("fSpec").value.trim()) p.set("specCode",F("fSpec").value.trim());
+  if(F("fDealer").value) p.set("dealerCode",F("fDealer").value);
+  if(F("fStorage").value) p.set("storageCode",F("fStorage").value);
+  if(F("fSo").value.trim()) p.set("soCode",F("fSo").value.trim());
+  if(F("fCtr").value.trim()) p.set("dlrCtrNo",F("fCtr").value.trim());
+  if(F("fMapped").value) p.set("mappedVin",F("fMapped").value);
+  if(F("fQ").value.trim()) p.set("q",F("fQ").value.trim());
+  p.set("page",String(page)); p.set("pageSize","50");
+  return p.toString();
+}
+
+async function searchCars(page){
+  curPage=Math.max(1,page||1);
+  await getToken();
+  const r=await fetch("/api/ops/w7/search-car?"+buildQuery(curPage),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  const total=d.total||0, ps=d.pageSize||50;
+  totalPages=Math.max(1,Math.ceil(total/ps));
+  F("pagerInfo").textContent="Tổng: "+total+" · Trang "+curPage+"/"+totalPages;
+  const items=d.items||[];
+  if(!items.length){
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:12,class:"muted"},"Không tìm thấy xe phù hợp.")));
+    return;
+  }
+  const trs=items.map(x=>el("tr",null,
+    el("td",null,x.stt),
+    el("td",null,esc(x.carId||"—")),
+    el("td",null,el("code",null,esc(x.vin))),
+    el("td",null,esc(x.mappedVin||"—")),
+    el("td",null,esc(x.modelCode||"—")),
+    el("td",null,esc(x.actualSpec||x.specCode||"—")),
+    el("td",null,esc(x.colorCode||"—")),
+    el("td",null,esc(x.dealerCode||"—")),
+    el("td",null,esc(x.storageCode||"—")),
+    el("td",null,esc(x.soCode||"—")),
+    el("td",null,x.unitPriceActual!=null?Number(x.unitPriceActual).toLocaleString("vi-VN"):"—"),
+    el("td",null,(x.flagActive||"1")==="1"?"Active":"Cancel")
+  ));
+  F("rows").replaceChildren(...trs);
+}
+
+F("btnQuery").addEventListener("click",()=>searchCars(1));
+F("btnReset").addEventListener("click",()=>{
+  ["fCarId","fVin","fSpec","fSo","fCtr","fQ"].forEach(id=>{ F(id).value=""; });
+  ["fModel","fDealer","fStorage","fMapped"].forEach(id=>{ F(id).value=""; });
+  searchCars(1);
+});
+F("btnPrev").addEventListener("click",()=>{ if(curPage>1) searchCars(curPage-1); });
+F("btnNext").addEventListener("click",()=>{ if(curPage<totalPages) searchCars(curPage+1); });
+loadInit().then(()=>searchCars(1));
+</script>
+</body></html>

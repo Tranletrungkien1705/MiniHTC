@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Cấu hình địa chỉ WebService (FrmWsUrl)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:980px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:0 0 8px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.7;display:block;margin-bottom:2px}
+  input,button,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)} button.bad{border-color:var(--bad);color:var(--bad)}
+  button.sm{padding:4px 9px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Địa chỉ dịch vụ WebService <span class="muted">(port 1:1 FrmWsUrl.cs — SysConfig)</span></h1>
+<p class="muted">Quản lý và kiểm tra hợp lệ các endpoint WebService (<code>WsUrl</code>, <code>WsBankUrl</code>, <code>WsInsUrl</code>, <code>WsTranspUrl</code>, <code>WsCarSvUrl</code>) trong <code>Configs</code>.</p>
+
+<div class="card">
+  <h2>Kiểm tra &amp; Lưu địa chỉ dịch vụ</h2>
+  <div class="bar">
+    <div>
+      <label for="cfgKey">Khóa cấu hình</label>
+      <select id="cfgKey">
+        <option value="WsUrl">WsUrl (HTC Chính)</option>
+        <option value="WsBankUrl">WsBankUrl (Ngân hàng)</option>
+        <option value="WsInsUrl">WsInsUrl (Bảo hiểm)</option>
+        <option value="WsTranspUrl">WsTranspUrl (Vận tải)</option>
+        <option value="WsCarSvUrl">WsCarSvUrl (CarService)</option>
+      </select>
+    </div>
+    <div style="flex:1;min-width:260px"><label for="txtUrl">Địa chỉ dịch vụ (http/https) *</label><input id="txtUrl" style="width:100%" placeholder="https://ws.hyundai.vn/WSHTC.asmx"></div>
+    <div style="min-width:180px"><label for="txtDesc">Mô tả</label><input id="txtDesc" style="width:100%" placeholder="Endpoint chính"></div>
+    <button id="btnTestUrl" type="button">Kiểm tra</button>
+    <button id="btnOk" class="primary" type="button">Ok (Lưu)</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <div class="bar" style="margin-bottom:8px">
+    <div style="flex:1"><label for="q">Tìm theo khóa / URL</label><input id="q" style="width:240px" placeholder="Nhập từ khóa..."></div>
+    <button id="btnReload" class="ok" type="button">Tải lại</button>
+  </div>
+  <table>
+    <thead><tr><th>STT</th><th>Khóa</th><th>Địa chỉ dịch vụ</th><th>Mô tả</th><th>Cập nhật</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="6" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else if(k.startsWith("data-")) n.setAttribute(k,String(v));
+    else n[k]=v;
+  }
+  for(const k of kids){
+    if(k==null) continue;
+    n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k);
+  }
+  return n;
+}
+
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+async function loadUrls(){
+  await getToken();
+  const qs=F("q").value.trim()?("?q="+encodeURIComponent(F("q").value.trim())):"";
+  const r=await fetch("/api/ops/w7/ws-url"+qs,{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  const items=d.items||[];
+  if(!items.length){
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:6,class:"muted"},"Chưa có cấu hình Ws*Url nào.")));
+    return;
+  }
+  const trs=items.map(x=>{
+    const bPick=el("button",{type:"button",class:"sm btnPick","data-key":x.configKey,"data-url":x.configValue,"data-desc":x.description||""},"Chọn");
+    const bDel=el("button",{type:"button",class:"sm bad btnDel","data-key":x.configKey},"Xóa");
+    return el("tr",null,
+      el("td",null,x.stt),
+      el("td",null,el("code",null,esc(x.configKey))),
+      el("td",null,esc(x.configValue)),
+      el("td",null,esc(x.description||"—")),
+      el("td",null,x.updatedAt?String(x.updatedAt).slice(0,19).replace("T"," "):"—"),
+      el("td",null,el("div",{class:"bar"},bPick,bDel))
+    );
+  });
+  F("rows").replaceChildren(...trs);
+}
+
+async function testUrl(){
+  await getToken();
+  const r=await fetch("/api/ops/w7/ws-url/test",{method:"POST",headers:H(),body:JSON.stringify({url:F("txtUrl").value.trim()})});
+  const d=await r.json();
+  if(!r.ok){ msg(d.message||"Không thể truy cập địa chỉ dịch vụ"); return; }
+  msg((d.message||"Truy cập thành công")+" ("+d.scheme+"://"+d.host+":"+d.port+")");
+}
+
+async function saveUrl(){
+  await getToken();
+  const r=await fetch("/api/ops/w7/ws-url/save",{
+    method:"POST",headers:H(),
+    body:JSON.stringify({configKey:F("cfgKey").value,url:F("txtUrl").value.trim(),description:F("txtDesc").value.trim()||null})
+  });
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg(d.message||"Đã lưu!");
+  await loadUrls();
+}
+
+F("btnTestUrl").addEventListener("click",testUrl);
+F("btnOk").addEventListener("click",saveUrl);
+F("btnReload").addEventListener("click",loadUrls);
+F("rows").addEventListener("click",async e=>{
+  const p=e.target.closest(".btnPick");
+  if(p){ F("cfgKey").value=p.dataset.key; F("txtUrl").value=p.dataset.url; F("txtDesc").value=p.dataset.desc; return; }
+  const dl=e.target.closest(".btnDel");
+  if(dl){
+    await getToken();
+    const r=await fetch("/api/ops/w7/ws-url/"+encodeURIComponent(dl.dataset.key),{method:"DELETE",headers:H()});
+    const d=await r.json();
+    if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+    msg("Đã xóa "+dl.dataset.key);
+    await loadUrls();
+  }
+});
+loadUrls();
+</script>
+</body></html>

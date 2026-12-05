@@ -642,24 +642,24 @@ public static class OperationsWave6Endpoints
                 .Where(m => m.OrgId == t.OrgId && m.UserCode.ToLower() == u.UserCode.ToLower())
                 .Select(m => m.GroupCode)
                 .ToListAsync())
-                .Select(c => c.ToUpperInvariant())
+                .Select(c => c.ToLowerInvariant())
                 .Distinct()
                 .ToList();
             var groups = await db.SysGroups
-                .Where(g => g.OrgId == t.OrgId && groupCodes.Contains(g.GroupCode))
+                .Where(g => g.OrgId == t.OrgId && groupCodes.Contains(g.GroupCode.ToLower()))
                 .OrderBy(g => g.GroupCode)
                 .Select(g => new { g.GroupCode, g.GroupName, g.FlagActive })
                 .ToListAsync();
 
             var objCodes = (await db.MapSysGroupSysObjects
-                .Where(m => m.OrgId == t.OrgId && groupCodes.Contains(m.GroupCode))
+                .Where(m => m.OrgId == t.OrgId && groupCodes.Contains(m.GroupCode.ToLower()))
                 .Select(m => m.ObjectCode)
                 .ToListAsync())
-                .Select(c => c.ToUpperInvariant())
+                .Select(c => c.ToLowerInvariant())
                 .Distinct()
                 .ToList();
             var objects = await db.SysObjects
-                .Where(o => o.OrgId == t.OrgId && objCodes.Contains(o.ObjectCode))
+                .Where(o => o.OrgId == t.OrgId && objCodes.Contains(o.ObjectCode.ToLower()))
                 .OrderBy(o => o.ObjectCode)
                 .Select(o => new { o.ObjectCode, o.ObjectType, o.ObjectName, o.PartnerCode, o.FlagActive })
                 .ToListAsync();
@@ -1071,30 +1071,51 @@ public static class OperationsWave6Endpoints
             if (!grpExists)
                 return Results.BadRequest(new { error = "SysSaveMapSysGroupSysObject", groupCode = gc, message = "Nhóm không tồn tại!" });
 
-            var objCodes = (dto.ObjectCodes ?? new())
-                .Select(o => (o ?? "").Trim().ToUpperInvariant())
+            var rawCodes = (dto.ObjectCodes ?? new())
+                .Select(o => (o ?? "").Trim())
                 .Where(o => o.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            if (objCodes.Count > 0)
+            var allSysObjs = await db.SysObjects
+                .Where(o => o.OrgId == t.OrgId)
+                .Select(o => new { o.ObjectCode, o.ObjectType })
+                .ToListAsync();
+            var canonByCode = allSysObjs
+                .GroupBy(o => o.ObjectCode, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            var canonicalCodes = new List<string>();
+            foreach (var rc in rawCodes)
             {
-                var allObjMap = (await db.SysObjects.Where(o => o.OrgId == t.OrgId).Select(o => o.ObjectCode).ToListAsync())
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var missing = objCodes.FirstOrDefault(o => !allObjMap.Contains(o));
-                if (missing is not null)
-                    return Results.BadRequest(new { error = "SysSaveMapSysGroupSysObject", objectCode = missing, message = $"Chức năng {missing} chưa khai báo trong Sys_Object!" });
+                if (!canonByCode.TryGetValue(rc, out var sysObj))
+                    return Results.BadRequest(new { error = "SysSaveMapSysGroupSysObject", objectCode = rc, message = $"Chức năng {rc} chưa khai báo trong Sys_Object!" });
+                canonicalCodes.Add(sysObj.ObjectCode);
+            }
+
+            var filterOt = string.IsNullOrWhiteSpace(dto.ObjectType) ? null : dto.ObjectType.Trim().ToUpperInvariant();
+            if (filterOt is not null)
+            {
+                canonicalCodes = canonicalCodes
+                    .Where(c => canonByCode.TryGetValue(c, out var so) && string.Equals((so.ObjectType ?? "").Trim(), filterOt, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
             }
 
             await using var tx = await db.Database.BeginTransactionAsync();
             try
             {
-                var old = await db.MapSysGroupSysObjects
+                var existingMaps = await db.MapSysGroupSysObjects
                     .Where(m => m.OrgId == t.OrgId && m.GroupCode == gc)
                     .ToListAsync();
-                db.MapSysGroupSysObjects.RemoveRange(old);
 
-                foreach (var oc in objCodes)
+                var toRemove = filterOt is null
+                    ? existingMaps
+                    : existingMaps.Where(m =>
+                        canonByCode.TryGetValue(m.ObjectCode, out var so)
+                        && string.Equals((so.ObjectType ?? "").Trim(), filterOt, StringComparison.OrdinalIgnoreCase)).ToList();
+                db.MapSysGroupSysObjects.RemoveRange(toRemove);
+
+                foreach (var oc in canonicalCodes)
                 {
                     db.MapSysGroupSysObjects.Add(new MapSysGroupSysObject
                     {
@@ -1107,7 +1128,7 @@ public static class OperationsWave6Endpoints
 
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
-                return Results.Ok(new { groupCode = gc, removed = old.Count, added = objCodes.Count, message = "Lưu phân quyền chức năng thành công!" });
+                return Results.Ok(new { groupCode = gc, objectType = filterOt, removed = toRemove.Count, added = canonicalCodes.Count, message = "Lưu phân quyền chức năng thành công!" });
             }
             catch
             {
@@ -1163,6 +1184,22 @@ public static class OperationsWave6Endpoints
             var hash = Sha256Hex(password);
             if (string.IsNullOrWhiteSpace(u.UserPasswordHash) || !string.Equals(u.UserPasswordHash, hash, StringComparison.OrdinalIgnoreCase))
                 return Results.BadRequest(new { error = "CommonSignIn_InvalidPassword", userCode = u.UserCode });
+
+            // Guard myCommon_CheckDealer (BizHTC.Common.cs:3757-3767): nếu không phải SysAdmin, kiểm tra đại lý tồn tại & FlagActive='1'
+            if (!string.Equals(u.FlagSysAdmin, "1", StringComparison.Ordinal))
+            {
+                var dlrCode = (u.DealerCode ?? "").Trim().ToUpperInvariant();
+                if (dlrCode.Length == 0)
+                    return Results.BadRequest(new { error = "CommonAppData_MstDealerNotFound", userCode = u.UserCode, message = "Tài khoản chưa gán mã đại lý!" });
+
+                var dealer = await db.Dealers.FirstOrDefaultAsync(d => d.OrgId == t.OrgId && d.DealerCode.ToUpper() == dlrCode);
+                if (dealer is null)
+                    return Results.BadRequest(new { error = "CommonAppData_MstDealerNotFound", dealerCode = dlrCode });
+                var dealerActive = string.Equals(dealer.FlagActive, "1", StringComparison.Ordinal)
+                    || (dealer.FlagActive is null && string.Equals(dealer.Status, "1", StringComparison.Ordinal));
+                if (!dealerActive)
+                    return Results.BadRequest(new { error = "CommonAppData_MstDealerInvalidFlagActive", dealerCode = dlrCode });
+            }
 
             var lang = string.Equals(dto.LanguageCode, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "vi";
             var now = DateTime.Now;
@@ -1627,11 +1664,38 @@ public static class OperationsWave6Endpoints
                     {
                         var dealNo = (r.DealNo ?? "").Trim().ToUpperInvariant();
                         if (dealNo.Length == 0)
+                        {
+                            await tx.RollbackAsync();
+                            db.ChangeTracker.Clear();
                             return Results.BadRequest(new { error = "DealerSalesDealUpdate_InvalidDealNo", message = "DealNo không được để trống!" });
+                        }
 
                         var deal = await db.DealerDeals.FirstOrDefaultAsync(d => d.OrgId == t.OrgId && d.DealNo == dealNo);
                         if (deal is null)
+                        {
+                            await tx.RollbackAsync();
+                            db.ChangeTracker.Clear();
                             return Results.BadRequest(new { error = "DealerSalesDealUpdate_InvalidDealNo", dealNo });
+                        }
+                        if (!string.Equals(deal.FlagInitDeal ?? "0", "0", StringComparison.Ordinal))
+                        {
+                            await tx.RollbackAsync();
+                            db.ChangeTracker.Clear();
+                            return Results.BadRequest(new { error = "CmApp_DealerSales_FlagInitDealNotMatched", dealNo, flagInitDeal = deal.FlagInitDeal });
+                        }
+
+                        foreach (var custRaw in new[] { r.CustomerCodeBuyer, r.CustomerCodeHolder, r.CustomerCodeDriver })
+                        {
+                            if (string.IsNullOrWhiteSpace(custRaw)) continue;
+                            var cc = custRaw.Trim().ToUpperInvariant();
+                            var custExists = await db.DealerCustomers.AnyAsync(c => c.OrgId == t.OrgId && c.CustomerCode.ToUpper() == cc);
+                            if (!custExists)
+                            {
+                                await tx.RollbackAsync();
+                                db.ChangeTracker.Clear();
+                                return Results.BadRequest(new { error = "DealerSalesDealUpdate_CustomerNotFound", dealNo, customerCode = cc });
+                            }
+                        }
 
                         if (r.CustomerCodeBuyer is not null) deal.CustomerCodeBuyer = r.CustomerCodeBuyer.Trim().ToUpperInvariant();
                         if (r.CustomerCodeHolder is not null) deal.CustomerCodeHolder = r.CustomerCodeHolder.Trim().ToUpperInvariant();
@@ -1659,18 +1723,53 @@ public static class OperationsWave6Endpoints
                         var dealNo = (r.DealNo ?? "").Trim().ToUpperInvariant();
                         var carId = (r.CarId ?? "").Trim().ToUpperInvariant();
                         if (dealNo.Length == 0 || carId.Length == 0)
+                        {
+                            await tx.RollbackAsync();
+                            db.ChangeTracker.Clear();
                             return Results.BadRequest(new { error = "DealerSalesDealUpdatePlateNoMulti_DLSDealDetailInputTblNotFound", message = "DealNo và CarId bắt buộc khi cập nhật biển số!" });
+                        }
 
                         var deal = await db.DealerDeals.FirstOrDefaultAsync(d => d.OrgId == t.OrgId && d.DealNo == dealNo);
                         if (deal is null)
+                        {
+                            await tx.RollbackAsync();
+                            db.ChangeTracker.Clear();
                             return Results.BadRequest(new { error = "DealerSalesDealUpdate_InvalidDealNo", dealNo });
+                        }
+                        if (!string.Equals(deal.FlagInitDeal ?? "0", "0", StringComparison.Ordinal))
+                        {
+                            await tx.RollbackAsync();
+                            db.ChangeTracker.Clear();
+                            return Results.BadRequest(new { error = "CmApp_DealerSales_FlagInitDealNotMatched", dealNo, flagInitDeal = deal.FlagInitDeal });
+                        }
+
+                        var car = await db.CarVinMasters.FirstOrDefaultAsync(c =>
+                            c.OrgId == t.OrgId && ((c.CarId != null && c.CarId.ToUpper() == carId) || c.VIN.ToUpper() == carId));
+                        if (car is null)
+                        {
+                            await tx.RollbackAsync();
+                            db.ChangeTracker.Clear();
+                            return Results.BadRequest(new { error = "CommonAppData_CarCarIdNotFound", dealNo, carId });
+                        }
+                        if (!string.Equals(car.FlagActive, "1", StringComparison.Ordinal))
+                        {
+                            await tx.RollbackAsync();
+                            db.ChangeTracker.Clear();
+                            return Results.BadRequest(new { error = "CommonAppData_CarInvalidFlagActive", dealNo, carId, flagActive = car.FlagActive });
+                        }
 
                         var dtl = await db.DealerDealDetails.FirstOrDefaultAsync(dt =>
                             dt.OrgId == t.OrgId && dt.DealId == deal.Id && dt.CarId == carId);
                         if (dtl is null)
+                        {
+                            await tx.RollbackAsync();
+                            db.ChangeTracker.Clear();
                             return Results.BadRequest(new { error = "DealerSalesDealUpdatePlateNoMulti", dealNo, carId, message = $"Không tìm thấy CarId '{carId}' trong giao dịch '{dealNo}'!" });
+                        }
 
                         dtl.PlateNo = r.PlateNo?.Trim().ToUpperInvariant();
+                        dtl.LogLUDateTime = now;
+                        dtl.LogLUBy = who;
                         deal.LogLUDateTime = now;
                         deal.LogLUBy = who;
 
@@ -1921,7 +2020,7 @@ public sealed record W6SysUserResetPwdDto(string? NewPassword);
 
 public sealed record W6MapGroupUserSaveDto(string? GroupCode, List<string>? UserCodes, string? DealerCode = null);
 public sealed record W6SysObjectUpsertDto(string? ObjectCode, string? ObjectType = "SCR", string? ObjectName = null, string? ObjectCodeParent = null, string? PartnerCode = "DESKTOPAPPHTC", string? FlagActive = "1");
-public sealed record W6MapGroupObjectSaveDto(string? GroupCode, List<string>? ObjectCodes);
+public sealed record W6MapGroupObjectSaveDto(string? GroupCode, List<string>? ObjectCodes, string? ObjectType = null);
 
 public sealed record W6PortalLoginDto(string? UserCode, string? Password, string? LanguageCode = "vi", string? OtherInfo = null);
 
