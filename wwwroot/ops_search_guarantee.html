@@ -26,6 +26,8 @@
     <div><label for="fBank">Ngân hàng</label><select id="fBank"><option value="">Tất cả</option></select></div>
     <div><label for="fType">Loại BL/LC</label><select id="fType"><option value="">Tất cả</option><option value="LCTC">LCTC — LC trả chậm</option><option value="LCUP">LCUP — LC Upas</option></select></div>
     <div><label for="fOpenFrom">Mở từ</label><input id="fOpenFrom" type="date"></div>
+    <div><label for="fOpenTo">Mở đến</label><input id="fOpenTo" type="date"></div>
+    <div><label for="fExpFrom">Hết hạn từ</label><input id="fExpFrom" type="date"></div>
     <div><label for="fExpTo">Hết hạn đến</label><input id="fExpTo" type="date"></div>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
     <button id="btnSelect" class="ok" type="button">Chọn BL/LC</button>
@@ -35,8 +37,8 @@
 
 <div class="card">
   <table>
-    <thead><tr><th>Chọn</th><th>STT</th><th>Số BL nội bộ</th><th>Số BL Ngân hàng</th><th>Đại lý</th><th>Ngân hàng</th><th>Loại</th><th>Giá trị BL</th><th>Đã thanh toán</th><th>Ngày hết hạn</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
+    <thead><tr><th>Chọn</th><th>STT</th><th>Số BL nội bộ</th><th>Số BL Ngân hàng</th><th>Đại lý</th><th>Ngân hàng</th><th>Loại</th><th>Giá trị BL</th><th>Đã thanh toán</th><th>Ngày mở</th><th>Ngày hết hạn</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải…</td></tr></tbody>
   </table>
 </div>
 
@@ -76,7 +78,7 @@ function msg(t){ F("msg").textContent=t; }
 
 async function initBanks(){
   await getToken();
-  const r=await fetch("/api/ops/w9/search-guarantee/banks?includeAll=true",{headers:H()});
+  const r=await fetch("/api/ops/w9/search-guarantee/banks",{headers:H()});
   if(!r.ok) return;
   const d=await r.json();
   for(const b of (d.items||[])){
@@ -91,13 +93,15 @@ async function searchRows(){
   if(F("fBank").value) p.set("bankCode",F("fBank").value);
   if(F("fType").value) p.set("guaranteeType",F("fType").value);
   if(F("fOpenFrom").value) p.set("dateOpenFrom",F("fOpenFrom").value);
+  if(F("fOpenTo").value) p.set("dateOpenTo",F("fOpenTo").value);
+  if(F("fExpFrom").value) p.set("dateExpiredFrom",F("fExpFrom").value);
   if(F("fExpTo").value) p.set("dateExpiredTo",F("fExpTo").value);
   const r=await fetch("/api/ops/w9/search-guarantee?"+p.toString(),{headers:H()});
   const d=await r.json();
   if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
   const items=d.items||[];
   if(!items.length){
-    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:10,class:"muted"},"Không có bảo lãnh phù hợp.")));
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:11,class:"muted"},"Không có bảo lãnh phù hợp.")));
     msg("0 kết quả.");
     return;
   }
@@ -114,6 +118,7 @@ async function searchRows(){
       el("td",null,x.guaranteeType||"—"),
       el("td",null,Number(x.amount||0).toLocaleString("vi-VN")),
       el("td",null,Number(x.amountPmt||0).toLocaleString("vi-VN")),
+      el("td",null,(x.dateOpen||"").slice(0,10)||"—"),
       el("td",null,(x.dateExpired||"").slice(0,10)||"—")
     );
   }));

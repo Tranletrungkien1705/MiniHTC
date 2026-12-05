@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Popup Đơn đặt hàng phụ tùng chậm về (FrmPopUpOO)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  .chk-inline{display:flex;align-items:center;gap:6px;padding:6px 0;font-size:13px}
+  .chk-inline input{width:auto}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  tr.overdue{background:#fee2e2;color:#7f1d1d}
+  #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Popup Đơn đặt hàng phụ tùng chậm về / chưa về <span class="muted">(port 1:1 V20 FrmPopUpOO.cs — Ser_Part_Order / Ser_Part_OrderDetail)</span></h1>
+<p class="muted">Theo dõi số lượng phụ tùng chưa về (<code>PENDINGDELIVERYQTY</code>) và cảnh báo số ngày chậm giao dự kiến (<code>SONGAYCHAM &gt; 0</code>).</p>
+
+<div class="card">
+  <div class="bar">
+    <div><label for="fOrd">Số đơn đặt (OrderNo)</label><input id="fOrd" placeholder="DH-..." style="width:160px"></div>
+    <div><label for="fPart">Mã phụ tùng</label><input id="fPart" placeholder="PT..." style="width:140px"></div>
+    <div><label for="fType">Loại đơn</label><select id="fType"><option value="">Tất cả</option><option value="VOR">VOR — Đơn khẩn</option><option value="STOCK">STOCK — Định kỳ</option></select></div>
+    <label class="chk-inline"><input id="chkOverdue" type="checkbox"> Chỉ xem đơn quá hạn</label>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr><th>STT</th><th>Số đơn</th><th>Ngày tạo</th><th>Ngày về dự kiến</th><th>Loại đơn</th><th>Mã PT</th><th>Tên PT</th><th>SL đặt</th><th>Đã về</th><th>SL chưa về</th><th>Số ngày chậm</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else if(k.startsWith("data-")) n.setAttribute(k,String(v));
+    else n[k]=v;
+  }
+  for(const k of kids){ if(k==null) continue; n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k); }
+  return n;
+}
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+async function searchRows(){
+  await getToken();
+  const p=new URLSearchParams();
+  if(F("fOrd").value.trim()) p.set("orderNo",F("fOrd").value.trim());
+  if(F("fPart").value.trim()) p.set("partCode",F("fPart").value.trim());
+  if(F("fType").value) p.set("typeOrder",F("fType").value);
+  if(F("chkOverdue").checked) p.set("onlyOverdue","true");
+  const r=await fetch("/api/ops/w10/popup-part-oo?"+p.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  const items=d.items||[];
+  if(!items.length){
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:12,class:"muted"},"Không có đơn đặt phụ tùng đang chờ về.")));
+    msg("0 kết quả.");
+    return;
+  }
+  F("rows").replaceChildren(...items.map(x=>{
+    const bAck=el("button",{type:"button",class:"ok btn-ack","data-ord":x.orderNo,"data-part":x.partCode},"Xác nhận theo dõi");
+    return el("tr",{class:x.isOverdue?"overdue":""},
+      el("td",null,x.stt),
+      el("td",null,el("code",null,x.orderNo||"—")),
+      el("td",null,(x.createDate||"").slice(0,10)||"—"),
+      el("td",null,(x.sendDate||"").slice(0,10)||"—"),
+      el("td",null,x.typeOrderText||"—"),
+      el("td",null,x.partCode),
+      el("td",null,x.vieName||"—"),
+      el("td",null,x.quantity),
+      el("td",null,x.deliveryQuantity),
+      el("td",null,x.pendingDeliveryQty),
+      el("td",null,x.soNgayCham),
+      el("td",null,bAck)
+    );
+  }));
+  msg("Tổng "+d.total+" dòng chờ về ("+d.overdueCount+" dòng quá hạn).");
+}
+
+F("btnSearch").addEventListener("click",searchRows);
+F("rows").addEventListener("click",async e=>{
+  const b=e.target.closest(".btn-ack");
+  if(!b) return;
+  await getToken();
+  const r=await fetch("/api/ops/w10/popup-part-oo/acknowledge",{method:"POST",headers:H(),body:JSON.stringify({orderNo:b.dataset.ord,partCode:b.dataset.part,note:"Đã kiểm tra tiến độ giao hàng"})});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg("Đã ghi nhận theo dõi đơn "+d.orderNo+" — PT "+d.partCode);
+});
+searchRows();
+</script>
+</body></html>

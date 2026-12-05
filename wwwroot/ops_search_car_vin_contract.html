@@ -38,8 +38,8 @@
 
 <div class="card">
   <table>
-    <thead><tr><th>Chọn</th><th>STT</th><th>Số đơn hàng</th><th>Mã xe (CarId)</th><th>Model</th><th>Spec</th><th>Màu (VN)</th><th>Giá xe</th><th>Loại ĐH</th><th>Loại xe</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
+    <thead><tr><th>Chọn</th><th>STT</th><th>Số đơn hàng</th><th>Ngày duyệt</th><th>Mã xe (CarId)</th><th>Model</th><th>Spec</th><th>Màu (VN)</th><th>Màu (EN)</th><th>Giá xe</th><th>Loại ĐH</th><th>Loại xe</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải…</td></tr></tbody>
   </table>
 </div>
 
@@ -96,7 +96,7 @@ async function searchRows(){
   }
   const items=d.items||[];
   if(!items.length){
-    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:10,class:"muted"},"Không tìm thấy xe phù hợp.")));
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:12,class:"muted"},"Không tìm thấy xe phù hợp.")));
     msg("0 kết quả.");
     return;
   }
@@ -107,10 +107,12 @@ async function searchRows(){
       el("td",null,cb),
       el("td",null,x.stt),
       el("td",null,el("code",null,x.soCode)),
+      el("td",null,(x.approvedDate||"").slice(0,10)||"—"),
       el("td",null,x.carId),
       el("td",null,x.modelCode+(x.modelName?(" — "+x.modelName):"")),
       el("td",null,x.specCode||"—"),
       el("td",null,x.colorIntExtVn||x.colorCode||"—"),
+      el("td",null,x.colorCodeNameEN||"—"),
       el("td",null,Number(x.unitPriceActual||0).toLocaleString("vi-VN")),
       el("td",null,x.soType||"—"),
       el("td",null,x.assemblyStatus||"—")

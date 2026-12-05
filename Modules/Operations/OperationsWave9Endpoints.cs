@@ -123,12 +123,28 @@ public static class OperationsWave9Endpoints
         ("SCS", "Sửa chữa sơn (SCS)")
     };
 
+    private static async Task<string?> ResolveDealerScopeAsync(AppDbContext db, Guid orgId, ClaimsPrincipal principal)
+    {
+        var actor = Actor(principal);
+        if (string.IsNullOrWhiteSpace(actor)) return null;
+        var norm = actor.Trim().ToUpperInvariant();
+        var user = await db.SysUsers.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.OrgId == orgId && u.UserCode.ToUpper() == norm);
+        if (user is null || string.Equals(user.FlagSysAdmin, "1", StringComparison.OrdinalIgnoreCase))
+            return null;
+        if (string.IsNullOrWhiteSpace(user.DealerCode)) return null;
+        var dc = user.DealerCode.Trim();
+        if (string.Equals(dc, "HTC", StringComparison.OrdinalIgnoreCase) || string.Equals(dc, "HTC.PUBLIC", StringComparison.OrdinalIgnoreCase))
+            return null;
+        return dc;
+    }
+
     private static readonly (string Code, string Name)[] ServiceExpenseTypes =
     {
-        ("R", "Khách hàng sửa chữa (R)"),
-        ("I", "Bảo hiểm thanh toán (I)"),
-        ("W", "Bảo hành (W)"),
-        ("L", "Nội bộ đại lý (L)")
+        ("ROREPAIR", "Khách hàng sửa chữa (ROREPAIR)"),
+        ("ROINSURANCE", "Bảo hiểm thanh toán (ROINSURANCE)"),
+        ("ROWARRANTY", "Bảo hành (ROWARRANTY)"),
+        ("LOCAL", "Nội bộ đại lý (LOCAL)")
     };
 
     public static WebApplication MapOperationsWave9Endpoints(this WebApplication app)
@@ -181,8 +197,8 @@ public static class OperationsWave9Endpoints
             }
             if (onlyCdt)
             {
-                // Lọc xe chưa đóng thùng (TypeCB = 'CHUA_DONG_THUNG' hoặc 'CDT' hoặc chưa gắn loại thùng)
-                q = q.Where(c => c.TypeCB == null || c.TypeCB == "" || c.TypeCB == "CHUA_DONG_THUNG" || c.TypeCB == "CDT");
+                // Nguồn CVTypeCB.ChuaDongThung = "N" (Const.Main.cs:671), đồng thời giữ tương thích bản cũ ("CHUA_DONG_THUNG"/"CDT"/null)
+                q = q.Where(c => c.TypeCB == "N" || c.TypeCB == null || c.TypeCB == "" || c.TypeCB == "CHUA_DONG_THUNG" || c.TypeCB == "CDT");
             }
 
             var cars = await q.OrderBy(c => c.VIN).ToListAsync();
@@ -204,7 +220,11 @@ public static class OperationsWave9Endpoints
             var activeRearCb = await (from d in db.StoRearCBDtls.Where(x => x.OrgId == t.OrgId && x.RearCBDtlStatus != "R" && x.RearCBDtlStatus != "C")
                                       join h in db.StoRearCBs.Where(x => x.OrgId == t.OrgId) on d.StoRearCBId equals h.Id
                                       select new { d.VIN, h.StoRearCBNo, d.RearCBDtlStatus, d.CBReqNo }).ToListAsync();
-            var rearByVin = activeRearCb
+            var rearByVinCb = activeRearCb
+                .Where(x => vins.Contains(x.VIN, StringComparer.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(x.CBReqNo))
+                .GroupBy(x => $"{x.VIN}|{x.CBReqNo}", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var rearByVinFallback = activeRearCb
                 .Where(x => vins.Contains(x.VIN, StringComparer.OrdinalIgnoreCase))
                 .GroupBy(x => x.VIN, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -218,7 +238,9 @@ public static class OperationsWave9Endpoints
                 if (cbNoFilter.Length > 0 && (cb is null || !cb.CBReqNo.StartsWith(cbNoFilter, StringComparison.OrdinalIgnoreCase)))
                     return false;
 
-                rearByVin.TryGetValue(c.VIN, out var rear);
+                var rear = cb is not null && rearByVinCb.TryGetValue($"{c.VIN}|{cb.CBReqNo}", out var rPair)
+                    ? rPair
+                    : (cb is null && rearByVinFallback.TryGetValue(c.VIN, out var rOnly) ? rOnly : null);
                 if (onlyNotRearCb && rear is not null) return false;
                 return true;
             }).ToList();
@@ -240,7 +262,9 @@ public static class OperationsWave9Endpoints
                 specs.TryGetValue(c.ActualSpec ?? "", out var actualSpecDesc);
                 colors.TryGetValue($"{c.ModelCode}|{c.ColorCode}", out var co);
                 cbByVin.TryGetValue(c.VIN, out var cb);
-                rearByVin.TryGetValue(c.VIN, out var rear);
+                var rear = cb is not null && rearByVinCb.TryGetValue($"{c.VIN}|{cb.CBReqNo}", out var rPair)
+                    ? rPair
+                    : (cb is null && rearByVinFallback.TryGetValue(c.VIN, out var rOnly) ? rOnly : null);
                 var colorNameVn = co is null ? null : $"{co.ColorExtNameVN ?? co.ColorCode}/{co.ColorIntNameVN ?? ""}".TrimEnd('/');
                 return new
                 {
@@ -306,6 +330,7 @@ public static class OperationsWave9Endpoints
         app.MapGet("/api/ops/w9/search-vin-htcinvoice", async (
             AppDbContext db, ITenantContext t,
             string? vin, string? drListNo, string? drCreateDateFrom, string? drCreateDateTo,
+            string? tcgInvDateFrom, string? tcgInvDateTo, string? tlxxDateFrom, string? tlxxDateTo,
             string? docRequestType, string? dealerCode, string? flagIsHtc,
             string? flagInvoice, bool? getForAdj,
             int? page, int? pageSize) =>
@@ -340,24 +365,54 @@ public static class OperationsWave9Endpoints
             var carIds = cars.Where(c => !string.IsNullOrWhiteSpace(c.CarId)).Select(c => c.CarId!).Distinct().ToList();
             var vins = cars.Select(c => c.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-            var docJoin = await (from dc in db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarId))
-                                 join dh in db.CarDocRequests.Where(x => x.OrgId == t.OrgId) on dc.RequestId equals dh.Id
-                                 select new
-                                 {
-                                     dc.CarId,
-                                     DRListCode = dc.DRListCode ?? dh.RequestNo,
-                                     TypeCRR = dc.CarDocReqTypeCRR ?? dh.TypeCRR,
-                                     dh.CreatedAt,
-                                     dh.Status
-                                 }).ToListAsync();
-            var docByCarId = docJoin.GroupBy(x => x.CarId, StringComparer.OrdinalIgnoreCase)
+            var docJoinA = await (from dc in db.DocReqCars.Where(x => x.OrgId == t.OrgId && vins.Contains(x.Vin))
+                                  join dh in db.DocReqs.Where(x => x.OrgId == t.OrgId) on dc.DocReqId equals dh.Id
+                                  select new
+                                  {
+                                      Key = dc.Vin,
+                                      DRListCode = dc.DRListCode ?? dh.DocReqNo,
+                                      TypeCRR = dh.TypeCRR,
+                                      DRDtlStatus = dc.DRDtlStatus,
+                                      dh.CreatedAt
+                                  }).ToListAsync();
+            var docJoinB = await (from dc in db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId && (carIds.Contains(x.CarId) || vins.Contains(x.CarId)))
+                                  join dh in db.CarDocRequests.Where(x => x.OrgId == t.OrgId) on dc.RequestId equals dh.Id
+                                  select new
+                                  {
+                                      Key = dc.CarId,
+                                      DRListCode = dc.DRListCode ?? dh.RequestNo,
+                                      TypeCRR = dc.CarDocReqTypeCRR ?? dh.TypeCRR,
+                                      DRDtlStatus = dc.DRDtlStatus ?? dh.Status,
+                                      dh.CreatedAt
+                                  }).ToListAsync();
+            var docByKey = docJoinA.Concat(docJoinB)
+                .GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            var doRows = await (from d in db.DeliveryOrderCars.Where(x => x.OrgId == t.OrgId && vins.Contains(x.Vin))
+                                join h in db.DeliveryOrders.Where(x => x.OrgId == t.OrgId) on d.DoId equals h.Id
+                                select new
+                                {
+                                    d.Vin,
+                                    DeliveryOrderStatus = h.Status,
+                                    d.ConfirmStatus,
+                                    TlxxDate = h.Approved2At ?? h.CreatedAt,
+                                    FinishDTime = d.DeliveryEndDate ?? h.DeliveredAt
+                                }).ToListAsync();
+            var doByVin = doRows.GroupBy(x => x.Vin, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            var htcDetails = await (from d in db.VatHtcInvoiceDetails.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN))
+                                    join h in db.VatHtcInvoices.Where(x => x.OrgId == t.OrgId) on d.HTCInvoiceCode equals h.HTCInvoiceCode
+                                    select new { d.VIN, d.HTCInvoiceCode, d.HTCStatusDetail, h.VatHTCStatus, h.InvoiceAdjType, h.SourceInvoiceCode }).ToListAsync();
+            var htcByVin = htcDetails.GroupBy(x => x.VIN, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
             var tcgDetails = await (from d in db.VatTcgInvoiceDetails.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN))
                                     join h in db.VatTcgInvoices.Where(x => x.OrgId == t.OrgId) on d.TCGInvoiceCode equals h.TCGInvoiceCode
-                                    select new { d.VIN, d.TCGInvoiceCode, d.InvoiceNoFactory, h.VatTCGStatus, h.TCGInvoiceDate }).ToListAsync();
+                                    select new { d.VIN, d.TCGInvoiceCode, d.InvoiceNoFactory, d.TCGStatusDetail, h.VatTCGStatus, h.TCGInvoiceDate }).ToListAsync();
             var tcgByVin = tcgDetails.GroupBy(x => x.VIN, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(g => g.Key, g => g.FirstOrDefault(x => x.VatTCGStatus != "R" && x.VatTCGStatus != "C") ?? g.First(), StringComparer.OrdinalIgnoreCase);
 
             var setups = (await db.InvoiceSetups.Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").ToListAsync())
                 .GroupBy(s => s.ModelCode, StringComparer.OrdinalIgnoreCase)
@@ -367,20 +422,74 @@ public static class OperationsWave9Endpoints
             var wantTypeCrr = (docRequestType ?? "").Trim().ToUpperInvariant();
             var dtFrom = TryParseDate(drCreateDateFrom);
             var dtTo = TryParseDate(drCreateDateTo);
+            var invDtFrom = TryParseDate(tcgInvDateFrom);
+            var invDtTo = TryParseDate(tcgInvDateTo);
+            var tlxxFrom = TryParseDate(tlxxDateFrom);
+            var tlxxTo = TryParseDate(tlxxDateTo);
 
             var filtered = cars.Where(c =>
             {
-                docByCarId.TryGetValue(c.CarId ?? "", out var dr);
+                docByKey.TryGetValue(c.VIN, out var drByVin);
+                docByKey.TryGetValue(c.CarId ?? "", out var drByCar);
+                var dr = drByVin ?? drByCar;
+                doByVin.TryGetValue(c.VIN, out var doInfo);
+                tcgByVin.TryGetValue(c.VIN, out var tcg);
+                htcByVin.TryGetValue(c.VIN, out var htcList);
+
                 if (drPat.Length > 0 && (dr is null || !dr.DRListCode.Contains(drPat, StringComparison.OrdinalIgnoreCase)))
                     return false;
-                if (invFlag != "SPECIAL" && wantTypeCrr.Length > 0 && (dr is null || !string.Equals(dr.TypeCRR, wantTypeCrr, StringComparison.OrdinalIgnoreCase)))
-                    return false;
                 if (dtFrom.HasValue && dr is not null && dr.CreatedAt < dtFrom.Value) return false;
-                if (dtTo.HasValue && dr is not null && dr.CreatedAt > dtTo.Value.AddDays(1)) return false;
+                if (dtTo.HasValue && dr is not null && dr.CreatedAt >= dtTo.Value.AddDays(1)) return false;
+                if (invDtFrom.HasValue && (tcg?.TCGInvoiceDate is null || tcg.TCGInvoiceDate < invDtFrom.Value)) return false;
+                if (invDtTo.HasValue && (tcg?.TCGInvoiceDate is null || tcg.TCGInvoiceDate >= invDtTo.Value.AddDays(1))) return false;
+                if (tlxxFrom.HasValue && (doInfo is null || doInfo.TlxxDate < tlxxFrom.Value)) return false;
+                if (tlxxTo.HasValue && (doInfo is null || doInfo.TlxxDate >= tlxxTo.Value.AddDays(1))) return false;
+
+                if (tcg is not null && (string.Equals(tcg.VatTCGStatus, "R", StringComparison.OrdinalIgnoreCase) || string.Equals(tcg.VatTCGStatus, "C", StringComparison.OrdinalIgnoreCase)))
+                    return false;
+
+                if (isAdj)
+                {
+                    if (htcList is null || htcList.Count == 0) return false;
+                    var hasRootF = htcList.Any(x => string.Equals(x.HTCStatusDetail, "F", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(x.VatHTCStatus, "R", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(x.VatHTCStatus, "C", StringComparison.OrdinalIgnoreCase));
+                    if (!hasRootF) return false;
+                    if (htcList.Any(x => string.Equals(x.HTCStatusDetail, "P", StringComparison.OrdinalIgnoreCase)))
+                        return false;
+                    if (Math.Abs((c.UnitPriceActual ?? 0m) - (c.TInvoicePrice ?? 0m)) == 0m)
+                        return false;
+                    if (c.FlagInvoiceAdj is not null && !string.Equals(c.FlagInvoiceAdj, "1", StringComparison.OrdinalIgnoreCase))
+                        return false;
+                    if (dr is not null && dr.DRDtlStatus is not ("A1" or "A2" or "F"))
+                        return false;
+                    return true;
+                }
+
+                // Normal: loại VIN đã có VAT_HTCInvoiceDetail ở trạng thái A/F/P
+                if (htcList is not null && htcList.Any(x => x.HTCStatusDetail is "A" or "F" or "P"))
+                    return false;
+
+                if (invFlag != "SPECIAL")
+                {
+                    var allowedTypes = wantTypeCrr.Length > 0 ? new[] { wantTypeCrr } : new[] { "NORMAL", "DEALER" };
+                    if (dr is not null)
+                    {
+                        if (!allowedTypes.Contains(dr.TypeCRR, StringComparer.OrdinalIgnoreCase))
+                            return false;
+                        if (dr.DRDtlStatus is not ("A1" or "A2"))
+                            return false;
+                    }
+                    else if (wantTypeCrr.Length > 0)
+                    {
+                        return false;
+                    }
+                    if (doInfo is not null && (doInfo.DeliveryOrderStatus is not ("A2" or "F") || doInfo.ConfirmStatus is not ("A" or "F")))
+                        return false;
+                }
 
                 if (setups.TryGetValue(c.ModelCode ?? "", out var setup))
                 {
-                    tcgByVin.TryGetValue(c.VIN, out var tcg);
                     if (setup.FlagInvoiceHTMV == "1" && string.IsNullOrWhiteSpace(c.InvoiceNoFactory) && string.IsNullOrWhiteSpace(tcg?.InvoiceNoFactory))
                         return false;
                     if (setup.FlagInvoiceTCG == "1" && (tcg is null || !string.Equals(tcg.VatTCGStatus, "F", StringComparison.OrdinalIgnoreCase)))
@@ -405,7 +514,10 @@ public static class OperationsWave9Endpoints
                 specs.TryGetValue(c.SpecCode ?? "", out var specDesc);
                 specs.TryGetValue(c.ActualSpec ?? "", out var actualSpecDesc);
                 colors.TryGetValue($"{c.ModelCode}|{c.ColorCode}", out var co);
-                docByCarId.TryGetValue(c.CarId ?? "", out var dr);
+                docByKey.TryGetValue(c.VIN, out var drByVin);
+                docByKey.TryGetValue(c.CarId ?? "", out var drByCar);
+                var dr = drByVin ?? drByCar;
+                doByVin.TryGetValue(c.VIN, out var doInfo);
                 tcgByVin.TryGetValue(c.VIN, out var tcg);
                 var colorNameVn = co is null ? null : $"{co.ColorExtNameVN ?? co.ColorCode}/{co.ColorIntNameVN ?? ""}".TrimEnd('/');
                 return new
@@ -426,6 +538,7 @@ public static class OperationsWave9Endpoints
                     c.FlagisHTC,
                     drListCode = dr?.DRListCode,
                     typeCRR = dr?.TypeCRR,
+                    finishDTime = doInfo?.FinishDTime,
                     c.CabinCONo,
                     c.CabinInvoiceNo,
                     c.CabinInvoiceDate,
@@ -474,13 +587,18 @@ public static class OperationsWave9Endpoints
         app.MapGet("/api/ops/w9/search-vin-pl", async (
             AppDbContext db, ITenantContext t,
             string? orderNoMmsDelivery, string? ordMonthMmsDelivery,
-            string? vin, string? specCode, string? ordCategoryTypeDelivery, string? pdiStorageStatus,
+            string? vin, string? specCode, string? ordCategoryTypeDelivery, string? pdiStorageStatus, string? flagActive,
             int? page, int? pageSize) =>
         {
             var cat = string.IsNullOrWhiteSpace(ordCategoryTypeDelivery) ? "MTO" : ordCategoryTypeDelivery.Trim().ToUpperInvariant();
             var stoStatus = string.IsNullOrWhiteSpace(pdiStorageStatus) ? "P" : pdiStorageStatus.Trim().ToUpperInvariant();
 
-            var q = db.StoragePdiVins.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1");
+            var q = db.StoragePdiVins.Where(x => x.OrgId == t.OrgId);
+            if (!string.IsNullOrWhiteSpace(flagActive))
+            {
+                var fa = flagActive.Trim();
+                q = q.Where(x => x.FlagActive == fa);
+            }
             if (!string.IsNullOrWhiteSpace(orderNoMmsDelivery))
             {
                 var pat = EscapeLikePattern(orderNoMmsDelivery);
@@ -505,11 +623,11 @@ public static class OperationsWave9Endpoints
             }
             if (!string.Equals(cat, "ALL", StringComparison.OrdinalIgnoreCase))
             {
-                q = q.Where(x => x.OrdCategoryTypeMMSDelivery == null || x.OrdCategoryTypeMMSDelivery.ToUpper() == cat);
+                q = q.Where(x => x.OrdCategoryTypeMMSDelivery != null && x.OrdCategoryTypeMMSDelivery.ToUpper() == cat);
             }
             if (!string.Equals(stoStatus, "ALL", StringComparison.OrdinalIgnoreCase))
             {
-                q = q.Where(x => x.PDIStorageStatus == null || x.PDIStorageStatus.ToUpper() == stoStatus);
+                q = q.Where(x => x.PDIStorageStatus != null && x.PDIStorageStatus.ToUpper() == stoStatus);
             }
 
             var p = Math.Max(1, page ?? 1);
@@ -616,29 +734,61 @@ public static class OperationsWave9Endpoints
             var carIds = cars.Where(c => !string.IsNullOrWhiteSpace(c.CarId)).Select(c => c.CarId!).Distinct().ToList();
             var vins = cars.Select(c => c.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-            var docJoin = await (from dc in db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarId))
-                                 join dh in db.CarDocRequests.Where(x => x.OrgId == t.OrgId) on dc.RequestId equals dh.Id
-                                 select new
-                                 {
-                                     dc.CarId,
-                                     DRListCode = dc.DRListCode ?? dh.RequestNo,
-                                     TypeCRR = dc.CarDocReqTypeCRR ?? dh.TypeCRR,
-                                     dh.CreatedAt
-                                 }).ToListAsync();
-            var docByCarId = docJoin.GroupBy(x => x.CarId, StringComparer.OrdinalIgnoreCase)
+            var docJoinA = await (from dc in db.DocReqCars.Where(x => x.OrgId == t.OrgId && vins.Contains(x.Vin))
+                                  join dh in db.DocReqs.Where(x => x.OrgId == t.OrgId) on dc.DocReqId equals dh.Id
+                                  select new
+                                  {
+                                      Key = dc.Vin,
+                                      DRListCode = dc.DRListCode ?? dh.DocReqNo,
+                                      TypeCRR = dh.TypeCRR,
+                                      DRDtlStatus = dc.DRDtlStatus,
+                                      dh.CreatedAt
+                                  }).ToListAsync();
+            var docJoinB = await (from dc in db.CarDocRequestCars.Where(x => x.OrgId == t.OrgId && (carIds.Contains(x.CarId) || vins.Contains(x.CarId)))
+                                  join dh in db.CarDocRequests.Where(x => x.OrgId == t.OrgId) on dc.RequestId equals dh.Id
+                                  select new
+                                  {
+                                      Key = dc.CarId,
+                                      DRListCode = dc.DRListCode ?? dh.RequestNo,
+                                      TypeCRR = dc.CarDocReqTypeCRR ?? dh.TypeCRR,
+                                      DRDtlStatus = dc.DRDtlStatus ?? dh.Status,
+                                      dh.CreatedAt
+                                  }).ToListAsync();
+            var docByKey = docJoinA.Concat(docJoinB)
+                .GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            var doRows = await (from d in db.DeliveryOrderCars.Where(x => x.OrgId == t.OrgId && vins.Contains(x.Vin))
+                                join h in db.DeliveryOrders.Where(x => x.OrgId == t.OrgId) on d.DoId equals h.Id
+                                select new { d.Vin, DeliveryOrderStatus = h.Status, d.ConfirmStatus }).ToListAsync();
+            var doByVin = doRows.GroupBy(x => x.Vin, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
             var tcgDetails = await (from d in db.VatTcgInvoiceDetails.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN))
                                     join h in db.VatTcgInvoices.Where(x => x.OrgId == t.OrgId) on d.TCGInvoiceCode equals h.TCGInvoiceCode
-                                    select new { d.VIN, d.TCGInvoiceCode, d.TInvoicePrice, d.TCGUnitPrice, d.CustomsClearanceDate, d.InvoiceNoFactory, h.VatTCGStatus, h.TCGInvoiceDate }).ToListAsync();
+                                    select new
+                                    {
+                                        d.VIN,
+                                        d.TCGInvoiceCode,
+                                        d.TInvoicePrice,
+                                        d.TCGUnitPrice,
+                                        d.CustomsClearanceDate,
+                                        d.InvoiceNoFactory,
+                                        d.TCGStatusDetail,
+                                        h.VatTCGStatus,
+                                        h.TCGInvoiceDate,
+                                        h.SourceInvoiceCode,
+                                        h.InvoiceAdjType
+                                    }).ToListAsync();
             var tcgByVin = tcgDetails.GroupBy(x => x.VIN, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
             var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).Select(s => new { s.SpecCode, s.SpecDesc, s.AssemblyStatus }).ToListAsync())
                 .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var setups = (await db.InvoiceSetups.Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").ToListAsync())
                 .GroupBy(s => s.ModelCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
+            var excludedTcgModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "HR-CKD", "EU-CKD", "K47-CKD", "TM HEV-CKD" };
             var drPat = (drListNo ?? "").Trim();
             var wantTypeCrr = (docRequestType ?? "").Trim().ToUpperInvariant();
             var dtFrom = TryParseDate(drCreateDateFrom);
@@ -646,26 +796,66 @@ public static class OperationsWave9Endpoints
 
             var filtered = cars.Where(c =>
             {
-                docByCarId.TryGetValue(c.CarId ?? "", out var dr);
-                tcgByVin.TryGetValue(c.VIN, out var tcg);
+                docByKey.TryGetValue(c.VIN, out var drByVin);
+                docByKey.TryGetValue(c.CarId ?? "", out var drByCar);
+                var dr = drByVin ?? drByCar;
+                doByVin.TryGetValue(c.VIN, out var doInfo);
+                tcgByVin.TryGetValue(c.VIN, out var tcgList);
+                var tcg = tcgList?.FirstOrDefault(x => x.VatTCGStatus != "R" && x.VatTCGStatus != "C") ?? tcgList?.FirstOrDefault();
+
                 if (drPat.Length > 0 && (dr is null || !dr.DRListCode.Contains(drPat, StringComparison.OrdinalIgnoreCase)))
                     return false;
                 if (invFlag != "SPECIAL" && wantTypeCrr.Length > 0 && (dr is null || !string.Equals(dr.TypeCRR, wantTypeCrr, StringComparison.OrdinalIgnoreCase)))
                     return false;
                 if (dtFrom.HasValue && dr is not null && dr.CreatedAt < dtFrom.Value) return false;
-                if (dtTo.HasValue && dr is not null && dr.CreatedAt > dtTo.Value.AddDays(1)) return false;
+                if (dtTo.HasValue && dr is not null && dr.CreatedAt >= dtTo.Value.AddDays(1)) return false;
 
                 if (modeType == 1)
-                    return tcg is not null;
+                {
+                    if (tcgList is null || tcgList.Count == 0) return false;
+                    var rootOk = tcgList.FirstOrDefault(x =>
+                        string.Equals(x.TCGStatusDetail, "F", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(x.VatTCGStatus, "R", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(x.VatTCGStatus, "C", StringComparison.OrdinalIgnoreCase)
+                        && (string.Equals(x.InvoiceAdjType, "INVOICEROOT", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(x.InvoiceAdjType, "INVOICEREPLACE", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(x.SourceInvoiceCode, "INVOICEROOT", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(x.SourceInvoiceCode, "INVOICEREPLACE", StringComparison.OrdinalIgnoreCase)
+                            || string.IsNullOrWhiteSpace(x.InvoiceAdjType)));
+                    if (rootOk is null) return false;
+                    if (tcgList.Any(x => string.Equals(x.InvoiceAdjType, "INVOICEADJ", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(x.TCGStatusDetail, "P", StringComparison.OrdinalIgnoreCase)))
+                        return false;
+                    var diff = Math.Abs(rootOk.TInvoicePrice - (rootOk.TCGUnitPrice ?? c.UnitPriceActual ?? 0m));
+                    return diff != 0m;
+                }
 
-                // Mode Root (type == 0): áp dụng luật InvoiceSetup & CBU/CKD theo WinForm:494-518
+                // Mode Root (type == 0): loại VIN đã có VAT_TCGInvoiceDetail A/F/P, loại 4 model CKD loại trừ, kiểm CBU/CKD & DO/DR
+                if (tcgList is not null && tcgList.Any(x => x.TCGStatusDetail is "A" or "F" or "P"))
+                    return false;
+                if (!string.IsNullOrWhiteSpace(c.ModelCode) && excludedTcgModels.Contains(c.ModelCode))
+                    return false;
+
                 if (setups.TryGetValue(c.ModelCode ?? "", out var setup) && setup.FlagInvoiceTCG == "0")
                     return false;
+
+                if (invFlag != "SPECIAL")
+                {
+                    if (doInfo is not null && (doInfo.DeliveryOrderStatus is not ("A2" or "F") || doInfo.ConfirmStatus is not ("A" or "F")))
+                        return false;
+                    if (dr is not null && dr.DRDtlStatus is not ("A1" or "A2"))
+                        return false;
+                }
 
                 specs.TryGetValue(c.SpecCode ?? "", out var sp);
                 if (string.Equals(sp?.AssemblyStatus, "CBU", StringComparison.OrdinalIgnoreCase))
                 {
                     if (!c.CustomsClearanceDate.HasValue && (tcg is null || !tcg.CustomsClearanceDate.HasValue))
+                        return false;
+                }
+                else if (string.Equals(sp?.AssemblyStatus, "CKD", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (string.IsNullOrWhiteSpace(c.InvoiceNoFactory) && string.IsNullOrWhiteSpace(tcg?.InvoiceNoFactory))
                         return false;
                 }
                 return true;
@@ -685,8 +875,11 @@ public static class OperationsWave9Endpoints
                 specs.TryGetValue(c.SpecCode ?? "", out var sp);
                 specs.TryGetValue(c.ActualSpec ?? "", out var asp);
                 colors.TryGetValue($"{c.ModelCode}|{c.ColorCode}", out var co);
-                docByCarId.TryGetValue(c.CarId ?? "", out var dr);
-                tcgByVin.TryGetValue(c.VIN, out var tcg);
+                docByKey.TryGetValue(c.VIN, out var drByVin);
+                docByKey.TryGetValue(c.CarId ?? "", out var drByCar);
+                var dr = drByVin ?? drByCar;
+                tcgByVin.TryGetValue(c.VIN, out var tcgList);
+                var tcg = tcgList?.FirstOrDefault();
                 var tPrice = tcg?.TInvoicePrice ?? c.TInvoicePrice ?? 0m;
                 var tcgUnit = tcg?.TCGUnitPrice ?? c.UnitPriceActual ?? 0m;
                 var colorNameVn = co is null ? null : $"{co.ColorExtNameVN ?? co.ColorCode}/{co.ColorIntNameVN ?? ""}".TrimEnd('/');
@@ -759,7 +952,7 @@ public static class OperationsWave9Endpoints
             string? storageCode, string? stoRearCbNo,
             int? page, int? pageSize) =>
         {
-            var baseQuery = from d in db.StoRearCBDtls.Where(x => x.OrgId == t.OrgId && x.RearCBDtlStatus != "R" && x.RearCBDtlStatus != "C")
+            var baseQuery = from d in db.StoRearCBDtls.Where(x => x.OrgId == t.OrgId && x.RearCBDtlStatus == "A")
                             join h in db.StoRearCBs.Where(x => x.OrgId == t.OrgId) on d.StoRearCBId equals h.Id
                             join c in db.CarVinMasters.Where(x => x.OrgId == t.OrgId) on d.VIN equals c.VIN into cg
                             from car in cg.DefaultIfEmpty()
@@ -850,7 +1043,7 @@ public static class OperationsWave9Endpoints
                 return Results.BadRequest(new { error = "Car_VIN_Get_RearCBTransReqDT", message = "Chưa chọn VIN nào cho lệnh điều chuyển đóng thùng!" });
 
             var found = await db.StoRearCBDtls
-                .Where(d => d.OrgId == t.OrgId && vins.Contains(d.VIN.ToUpper()))
+                .Where(d => d.OrgId == t.OrgId && d.RearCBDtlStatus == "A" && vins.Contains(d.VIN.ToUpper()))
                 .Select(d => new { d.VIN, d.SpecCode, d.ColorCode, d.StorageCodeFrom, d.StorageCodeTo, d.CBReqNo, d.RearCBDtlStatus })
                 .ToListAsync();
             if (found.Count == 0)
@@ -882,7 +1075,7 @@ public static class OperationsWave9Endpoints
             string? storageCode, string? storageRearrangeNo,
             int? page, int? pageSize) =>
         {
-            var baseQuery = from d in db.StorageRearrangeDetails.Where(x => x.OrgId == t.OrgId && x.RearrangeDtlStatus != "R" && x.RearrangeDtlStatus != "C")
+            var baseQuery = from d in db.StorageRearrangeDetails.Where(x => x.OrgId == t.OrgId && x.RearrangeDtlStatus == "A2")
                             join h in db.StorageRearranges.Where(x => x.OrgId == t.OrgId) on d.StorageRearrangeId equals h.Id
                             join c in db.CarVinMasters.Where(x => x.OrgId == t.OrgId) on d.VIN equals c.VIN into cg
                             from car in cg.DefaultIfEmpty()
@@ -972,7 +1165,7 @@ public static class OperationsWave9Endpoints
                 return Results.BadRequest(new { error = "Car_VIN_Get_RearTransReq", message = "Chưa chọn VIN nào cho yêu cầu điều chuyển kho!" });
 
             var found = await db.StorageRearrangeDetails
-                .Where(d => d.OrgId == t.OrgId && vins.Contains(d.VIN.ToUpper()))
+                .Where(d => d.OrgId == t.OrgId && d.RearrangeDtlStatus == "A2" && vins.Contains(d.VIN.ToUpper()))
                 .Select(d => new { d.VIN, d.StorageCodeFrom, d.StorageCodeTo, d.RearrangeDtlStatus, d.ExpectedStartDate })
                 .ToListAsync();
             if (found.Count == 0)
@@ -999,7 +1192,7 @@ public static class OperationsWave9Endpoints
         // Nguồn: TERP.HTCClient/Views/Sales/DMS40/FrmSearchCarVin.cs:66-395
         // =====================================================================
         app.MapGet("/api/ops/w9/search-car-vin", async (
-            AppDbContext db, ITenantContext t,
+            AppDbContext db, ITenantContext t, ClaimsPrincipal principal,
             string? soCode, string? soType, string? assemblyStatus,
             string? fromDate, string? toDate, bool? excludeContracted,
             int? page, int? pageSize) =>
@@ -1007,42 +1200,58 @@ public static class OperationsWave9Endpoints
             var dtFrom = TryParseDate(fromDate);
             var dtTo = TryParseDate(toDate);
             var exclCtr = excludeContracted ?? true;
+            var dealerScope = await ResolveDealerScopeAsync(db, t.OrgId, principal);
 
-            var q = from l in db.SalesOrderLines.Where(x => x.OrgId == t.OrgId)
-                    join h in db.SalesOrders.Where(x => x.OrgId == t.OrgId && x.Status != "R" && x.Status != "C") on l.SalesOrderId equals h.Id
-                    select new { l, h };
+            // Truy vấn thật từ CarVinMasters (FlagActive=='1', chưa gắn DlrCtrNo)
+            var q = from c in db.CarVinMasters.Where(x => x.OrgId == t.OrgId
+                        && x.FlagActive == "1"
+                        && (x.DlrCtrNo == null || x.DlrCtrNo == ""))
+                    join h in db.SalesOrders.Where(x => x.OrgId == t.OrgId && x.Status != "R" && x.Status != "C")
+                        on c.SOCode equals h.SoCode into hg
+                    from so in hg.DefaultIfEmpty()
+                    select new { c, so };
 
+            if (!string.IsNullOrWhiteSpace(dealerScope))
+            {
+                var ds = dealerScope.ToUpperInvariant();
+                q = q.Where(x => (x.c.DealerCode != null && x.c.DealerCode.ToUpper() == ds)
+                    || (x.so != null && x.so.DealerCode.ToUpper() == ds));
+            }
             if (!string.IsNullOrWhiteSpace(soCode))
             {
                 var pat = EscapeLikePattern(soCode);
-                q = q.Where(x => EF.Functions.Like(x.h.SoCode, pat, "\\"));
+                q = q.Where(x => x.c.SOCode != null && EF.Functions.Like(x.c.SOCode, pat, "\\"));
             }
             if (!string.IsNullOrWhiteSpace(soType))
             {
                 var st = soType.Trim().ToUpperInvariant();
-                q = q.Where(x => x.h.OrderType.ToUpper() == st);
+                q = q.Where(x => x.so != null && x.so.OrderType.ToUpper() == st);
             }
             if (dtFrom.HasValue)
             {
-                q = q.Where(x => (x.h.ApprovedDate ?? x.h.CreatedAt) >= dtFrom.Value);
+                q = q.Where(x => (x.so != null ? (x.so.ApprovedDate ?? x.so.CreatedAt) : (x.c.CreatedDate ?? x.c.LogLUDateTime)) >= dtFrom.Value);
             }
             if (dtTo.HasValue)
             {
                 var end = dtTo.Value.AddDays(1);
-                q = q.Where(x => (x.h.ApprovedDate ?? x.h.CreatedAt) < end);
+                q = q.Where(x => (x.so != null ? (x.so.ApprovedDate ?? x.so.CreatedAt) : (x.c.CreatedDate ?? x.c.LogLUDateTime)) < end);
             }
 
-            var joined = await q.OrderByDescending(x => x.h.ApprovedDate ?? x.h.CreatedAt).ThenBy(x => x.h.SoCode).ToListAsync();
+            var joined = await q.OrderByDescending(x => x.so != null ? (x.so.ApprovedDate ?? x.so.CreatedAt) : (x.c.CreatedDate ?? x.c.LogLUDateTime))
+                .ThenBy(x => x.c.CarId ?? x.c.VIN).ToListAsync();
             var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).Select(s => new { s.SpecCode, s.SpecDesc, s.AssemblyStatus }).ToListAsync())
                 .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
             HashSet<string> contractedCars = new(StringComparer.OrdinalIgnoreCase);
             if (exclCtr)
             {
-                var used = await (from cd in db.DmsDealerContractDtls.Where(x => x.OrgId == t.OrgId && x.DlrCtrStatusDtl != "R" && x.DlrCtrStatusDtl != "C")
-                                  join ch in db.DmsDealerContracts.Where(x => x.OrgId == t.OrgId && x.DlrCtrStatus != "R" && x.DlrCtrStatus != "C") on cd.DlrCtrNo equals ch.DlrCtrNo
-                                  select cd.CarId).ToListAsync();
-                contractedCars = used.Where(x => !string.IsNullOrWhiteSpace(x)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var usedDms = await (from cd in db.DmsDealerContractDtls.Where(x => x.OrgId == t.OrgId && x.DlrCtrStatusDtl != "R" && x.DlrCtrStatusDtl != "C")
+                                     join ch in db.DmsDealerContracts.Where(x => x.OrgId == t.OrgId && (x.DlrCtrStatus == "NS" || x.DlrCtrStatus == "S" || x.DlrCtrStatus == "AJ")) on cd.DlrCtrNo equals ch.DlrCtrNo
+                                     select cd.CarId).ToListAsync();
+                var usedDlr = await (from cd in db.DealerContractDetails.Where(x => x.OrgId == t.OrgId && (x.ContractDetailStatus == "P" || x.ContractDetailStatus == "A"))
+                                     join ch in db.DealerContracts.Where(x => x.OrgId == t.OrgId && (x.Status == "P" || x.Status == "A")) on cd.DealerContractId equals ch.Id
+                                     select cd.CarId).ToListAsync();
+                contractedCars = usedDms.Concat(usedDlr).Where(x => !string.IsNullOrWhiteSpace(x)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             }
 
             var wantAsm = (assemblyStatus ?? "").Trim().ToUpperInvariant();
@@ -1050,11 +1259,12 @@ public static class OperationsWave9Endpoints
 
             var filtered = joined.Where(x =>
             {
-                if (exclCtr && !string.IsNullOrWhiteSpace(x.l.CarId) && contractedCars.Contains(x.l.CarId))
+                var cid = x.c.CarId ?? x.c.VIN;
+                if (exclCtr && (contractedCars.Contains(cid) || contractedCars.Contains(x.c.VIN)))
                     return false;
                 if (wantAsm.Length > 0)
                 {
-                    specs.TryGetValue(x.l.SpecCode ?? "", out var sp);
+                    specs.TryGetValue(x.c.SpecCode ?? "", out var sp);
                     if (!string.Equals(sp?.AssemblyStatus, wantAsm, StringComparison.OrdinalIgnoreCase))
                         return false;
                 }
@@ -1076,27 +1286,29 @@ public static class OperationsWave9Endpoints
 
             var items = pageRows.Select((r, idx) =>
             {
-                models.TryGetValue(r.l.ModelCode, out var modelName);
-                specs.TryGetValue(r.l.SpecCode ?? "", out var sp);
-                colors.TryGetValue($"{r.l.ModelCode}|{r.l.ColorCode}", out var co);
+                var mc = r.c.ModelCode ?? "";
+                models.TryGetValue(mc, out var modelName);
+                specs.TryGetValue(r.c.SpecCode ?? "", out var sp);
+                colors.TryGetValue($"{mc}|{r.c.ColorCode}", out var co);
                 return new
                 {
                     stt = (p - 1) * ps + idx + 1,
-                    soCode = r.h.SoCode,
-                    soRootCode = r.h.SORCode,
-                    approvedDate = r.h.ApprovedDate ?? r.h.CreatedAt,
-                    carId = r.l.CarId ?? $"CAR-{r.h.SoCode}-{r.l.Id}",
-                    modelCode = r.l.ModelCode,
+                    soCode = r.c.SOCode ?? r.so?.SoCode ?? "",
+                    soRootCode = r.so?.SORCode,
+                    approvedDate = r.so?.ApprovedDate ?? r.so?.CreatedAt ?? r.c.CreatedDate,
+                    carId = r.c.CarId ?? r.c.VIN,
+                    vin = r.c.VIN,
+                    modelCode = mc,
                     modelName,
-                    specCode = r.l.SpecCode,
+                    specCode = r.c.SpecCode,
                     specDesc = sp?.SpecDesc,
-                    colorCode = r.l.ColorCode,
+                    colorCode = r.c.ColorCode,
                     colorIntExtVn = co is null ? null : $"{co.ColorExtNameVN ?? co.ColorCode}/{co.ColorIntNameVN ?? ""}".TrimEnd('/'),
-                    colorIntExtEn = co is null ? null : $"{co.ColorExtName ?? co.ColorCode}/{co.ColorIntName ?? ""}".TrimEnd('/'),
-                    unitPriceActual = r.l.UnitPriceInit ?? r.l.UnitPrice,
-                    soType = r.h.OrderType,
+                    colorCodeNameEN = co is null ? null : $"{co.ColorExtName ?? co.ColorCode}/{co.ColorIntName ?? ""}".TrimEnd('/'),
+                    unitPriceActual = r.c.UnitPriceActual ?? r.c.UnitPriceInit ?? 0m,
+                    soType = r.so?.OrderType,
                     assemblyStatus = sp?.AssemblyStatus,
-                    dealerCode = r.h.DealerCode
+                    dealerCode = r.c.DealerCode ?? r.so?.DealerCode
                 };
             }).ToList();
 
@@ -1226,8 +1438,19 @@ public static class OperationsWave9Endpoints
             });
             if (dto.Description is not null) row.Description = dto.Description.Trim();
             row.UpdatedAt = DateTime.Now;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { code = norm, dataMode = mode, value = val, targetField, description = row.Description, updated = true });
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new { code = norm, dataMode = mode, value = val, targetField, description = row.Description, updated = true });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                throw;
+            }
         }).RequireAuthorization();
 
         app.MapDelete("/api/ops/w9/dms40-autofill/presets/{code}", async (
@@ -1238,9 +1461,20 @@ public static class OperationsWave9Endpoints
             if (row is null)
                 return Results.NotFound(new { error = "CommonSaveMasterData", code = norm });
 
-            db.Configs.Remove(row);
-            await db.SaveChangesAsync();
-            return Results.Ok(new { code = norm, deleted = true });
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                db.Configs.Remove(row);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new { code = norm, deleted = true });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                throw;
+            }
         }).RequireAuthorization();
 
         app.MapPost("/api/ops/w9/dms40-autofill/apply", async (
@@ -1353,7 +1587,7 @@ public static class OperationsWave9Endpoints
             if (mode == 2 && !ServiceRoTypes.Any(x => string.Equals(x.Code, val, StringComparison.OrdinalIgnoreCase)))
                 return Results.BadRequest(new { error = "CommonSaveMasterData_SpecialRecheck", message = "ROType chỉ nhận BDD / SCC / SCD / SCS!" });
             if (mode == 3 && !ServiceExpenseTypes.Any(x => string.Equals(x.Code, val, StringComparison.OrdinalIgnoreCase)))
-                return Results.BadRequest(new { error = "CommonSaveMasterData_SpecialRecheck", message = "ExpenseType chỉ nhận R / I / W / L!" });
+                return Results.BadRequest(new { error = "CommonSaveMasterData_SpecialRecheck", message = "ExpenseType chỉ nhận ROREPAIR / ROINSURANCE / ROWARRANTY / LOCAL!" });
 
             var key = SvcAutoFillPrefix + code;
             var normVal = mode is 2 or 3 ? val.ToUpperInvariant() : val;
@@ -1399,7 +1633,7 @@ public static class OperationsWave9Endpoints
             if (mode == 2 && !ServiceRoTypes.Any(x => string.Equals(x.Code, val, StringComparison.OrdinalIgnoreCase)))
                 return Results.BadRequest(new { error = "CommonSaveMasterData_SpecialRecheck", message = "ROType chỉ nhận BDD / SCC / SCD / SCS!" });
             if (mode == 3 && !ServiceExpenseTypes.Any(x => string.Equals(x.Code, val, StringComparison.OrdinalIgnoreCase)))
-                return Results.BadRequest(new { error = "CommonSaveMasterData_SpecialRecheck", message = "ExpenseType chỉ nhận R / I / W / L!" });
+                return Results.BadRequest(new { error = "CommonSaveMasterData_SpecialRecheck", message = "ExpenseType chỉ nhận ROREPAIR / ROINSURANCE / ROWARRANTY / LOCAL!" });
 
             var normVal = mode is 2 or 3 ? val.ToUpperInvariant() : val;
             var targetField = !string.IsNullOrWhiteSpace(dto.TargetField) ? dto.TargetField.Trim() : (cur.GetValueOrDefault("targetField") ?? "Remark");
@@ -1411,8 +1645,19 @@ public static class OperationsWave9Endpoints
             });
             if (dto.Description is not null) row.Description = dto.Description.Trim();
             row.UpdatedAt = DateTime.Now;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { code = norm, dataMode = mode, value = normVal, targetField, description = row.Description, updated = true });
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new { code = norm, dataMode = mode, value = normVal, targetField, description = row.Description, updated = true });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                throw;
+            }
         }).RequireAuthorization();
 
         app.MapDelete("/api/ops/w9/service-autofill-multi/presets/{code}", async (
@@ -1423,9 +1668,20 @@ public static class OperationsWave9Endpoints
             if (row is null)
                 return Results.NotFound(new { error = "CommonSaveMasterData", code = norm });
 
-            db.Configs.Remove(row);
-            await db.SaveChangesAsync();
-            return Results.Ok(new { code = norm, deleted = true });
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                db.Configs.Remove(row);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new { code = norm, deleted = true });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                throw;
+            }
         }).RequireAuthorization();
 
         app.MapPost("/api/ops/w9/service-autofill-multi/apply", async (
@@ -1445,10 +1701,10 @@ public static class OperationsWave9Endpoints
             if (mode == 2 && !ServiceRoTypes.Any(x => string.Equals(x.Code, val, StringComparison.OrdinalIgnoreCase)))
                 return Results.BadRequest(new { error = "CommonSaveMasterData_SpecialRecheck", message = "ROType chỉ nhận BDD / SCC / SCD / SCS!" });
             if (mode == 3 && !ServiceExpenseTypes.Any(x => string.Equals(x.Code, val, StringComparison.OrdinalIgnoreCase)))
-                return Results.BadRequest(new { error = "CommonSaveMasterData_SpecialRecheck", message = "ExpenseType chỉ nhận R / I / W / L!" });
+                return Results.BadRequest(new { error = "CommonSaveMasterData_SpecialRecheck", message = "ExpenseType chỉ nhận ROREPAIR / ROINSURANCE / ROWARRANTY / LOCAL!" });
 
-            var normVal = mode == 1 && val.Length > 0
-                ? TryParseDate(val)!.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            string? normVal = mode == 1
+                ? (val.Length > 0 ? TryParseDate(val)!.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null)
                 : (mode is 2 or 3 ? val.ToUpperInvariant() : val);
             var targetField = string.IsNullOrWhiteSpace(dto.TargetField)
                 ? (mode == 2 ? "ROType" : mode == 3 ? "ExpenseType" : "Remark")
@@ -1588,8 +1844,19 @@ public static class OperationsWave9Endpoints
             row.ConfigValue = JsonSerializer.Serialize(new { arrModelCode });
             if (dto.Description is not null) row.Description = dto.Description.Trim();
             row.UpdatedAt = DateTime.Now;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { arrModelCode, description = row.Description, updated = true });
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new { arrModelCode, description = row.Description, updated = true });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                throw;
+            }
         }).RequireAuthorization();
 
         app.MapDelete("/api/ops/w9/popup-models/selection", async (AppDbContext db, ITenantContext t) =>
@@ -1597,9 +1864,20 @@ public static class OperationsWave9Endpoints
             var row = await db.Configs.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.ConfigKey == PopupModelSelKey);
             if (row is null)
                 return Results.NotFound(new { error = "Mst_CarModelStd_Get" });
-            db.Configs.Remove(row);
-            await db.SaveChangesAsync();
-            return Results.Ok(new { deleted = true });
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                db.Configs.Remove(row);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new { deleted = true });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                throw;
+            }
         }).RequireAuthorization();
 
         // =====================================================================
@@ -1634,12 +1912,21 @@ public static class OperationsWave9Endpoints
         }).RequireAuthorization();
 
         app.MapGet("/api/ops/w9/search-guarantee", async (
-            AppDbContext db, ITenantContext t,
+            AppDbContext db, ITenantContext t, ClaimsPrincipal principal,
             string? bankGuaranteeNo, string? bankCode, string? guaranteeType,
             string? dateOpenFrom, string? dateOpenTo, string? dateExpiredFrom, string? dateExpiredTo,
             int? page, int? pageSize) =>
         {
-            var q = db.BankGuarantees.Where(g => g.OrgId == t.OrgId);
+            var dealerScope = await ResolveDealerScopeAsync(db, t.OrgId, principal);
+            var activeBankCodes = (await db.MstBanks.Where(b => b.OrgId == t.OrgId && b.FlagActive == "1")
+                .Select(b => b.BankCode).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var q = db.BankGuarantees.Where(g => g.OrgId == t.OrgId && g.Status == "A");
+            if (!string.IsNullOrWhiteSpace(dealerScope))
+            {
+                var ds = dealerScope.ToUpperInvariant();
+                q = q.Where(g => g.DealerCode.ToUpper() == ds);
+            }
             if (!string.IsNullOrWhiteSpace(bankGuaranteeNo))
             {
                 var pat = EscapeLikePattern(bankGuaranteeNo);
@@ -1655,6 +1942,11 @@ public static class OperationsWave9Endpoints
                 var gt = guaranteeType.Trim().ToUpperInvariant();
                 q = q.Where(g => g.GuaranteeType.ToUpper() == gt);
             }
+            else
+            {
+                // Mặc định chỉ lấy LC (LCTC/LCUP), loại trừ BL thông thường
+                q = q.Where(g => g.GuaranteeType.ToUpper().Contains("LC"));
+            }
             var openFrom = TryParseDate(dateOpenFrom);
             var openTo = TryParseDate(dateOpenTo);
             var expFrom = TryParseDate(dateExpiredFrom);
@@ -1664,18 +1956,20 @@ public static class OperationsWave9Endpoints
             if (expFrom.HasValue) q = q.Where(g => g.DateExpired != null && g.DateExpired >= expFrom.Value);
             if (expTo.HasValue) q = q.Where(g => g.DateExpired != null && g.DateExpired < expTo.Value.AddDays(1));
 
+            var allMatched = await q.OrderByDescending(g => g.DateOpen ?? g.CreatedAt).ThenBy(g => g.GuaranteeNo).ToListAsync();
+            if (activeBankCodes.Count > 0)
+                allMatched = allMatched.Where(g => activeBankCodes.Contains(g.BankCode)).ToList();
+
             var p = Math.Max(1, page ?? 1);
             var ps = Math.Clamp(pageSize ?? 50, 1, 500);
-            var total = await q.CountAsync();
-            var rows = await q.OrderByDescending(g => g.DateOpen ?? g.CreatedAt).ThenBy(g => g.GuaranteeNo)
-                .Skip((p - 1) * ps).Take(ps).ToListAsync();
+            var total = allMatched.Count;
+            var rows = allMatched.Skip((p - 1) * ps).Take(ps).ToList();
 
-            // Tính tổng đã thanh toán trên bộ nhớ (tránh SumAsync decimal trên SQLite)
+            // Tính tổng đã thanh toán trên bộ nhớ CHỈ từ PmtPayments có PaymentStatus == "F" (tránh SumAsync decimal trên SQLite)
             var grtNos = rows.Select(r => r.GuaranteeNo).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var pmtRows = await db.PmtPaymentDetails
-                .Where(d => d.OrgId == t.OrgId && d.GuaranteeNo != null && grtNos.Contains(d.GuaranteeNo))
-                .Select(d => new { d.GuaranteeNo, d.Amount })
-                .ToListAsync();
+            var pmtRows = await (from d in db.PmtPaymentDetails.Where(d => d.OrgId == t.OrgId && d.GuaranteeNo != null && grtNos.Contains(d.GuaranteeNo))
+                                 join pm in db.PmtPayments.Where(x => x.OrgId == t.OrgId && x.PaymentStatus == "F") on d.PaymentNo equals pm.PaymentNo
+                                 select new { d.GuaranteeNo, d.Amount }).ToListAsync();
             var paidByGrt = pmtRows
                 .GroupBy(x => x.GuaranteeNo!, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.Sum(x => x.Amount ?? 0m), StringComparer.OrdinalIgnoreCase);
@@ -1837,8 +2131,19 @@ public static class OperationsWave9Endpoints
             });
             if (dto.Description is not null) row.Description = dto.Description.Trim();
             row.UpdatedAt = DateTime.Now;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { bankCodeTemp = norm, bankNameTemp = bankName, isPrintMulti = isMulti, bankBillMnNo = billNo, description = row.Description, updated = true });
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new { bankCodeTemp = norm, bankNameTemp = bankName, isPrintMulti = isMulti, bankBillMnNo = billNo, description = row.Description, updated = true });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                throw;
+            }
         }).RequireAuthorization();
 
         app.MapDelete("/api/ops/w9/bank-bill-templates/print-config/{bankCode}", async (
@@ -1849,9 +2154,20 @@ public static class OperationsWave9Endpoints
             if (row is null)
                 return Results.NotFound(new { error = "CmApp_Mst_Bank_BankCodeNotFound", bankCode = norm });
 
-            db.Configs.Remove(row);
-            await db.SaveChangesAsync();
-            return Results.Ok(new { bankCodeTemp = norm, deleted = true });
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                db.Configs.Remove(row);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return Results.Ok(new { bankCodeTemp = norm, deleted = true });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                throw;
+            }
         }).RequireAuthorization();
 
         return app;

@@ -28,6 +28,7 @@
     <div><label for="fSpec">Đặc tả xe</label><input id="fSpec" placeholder="SPEC..." style="width:130px"></div>
     <div><label for="fCat">Loại lệnh</label><select id="fCat"><option value="MTO">MTO</option><option value="ALL">Tất cả</option></select></div>
     <div><label for="fPdiSt">Trạng thái PDI</label><select id="fPdiSt"><option value="P">P (Pending)</option><option value="ALL">Tất cả</option></select></div>
+    <div><label for="fFlagAct">FlagActive</label><select id="fFlagAct"><option value="">Tất cả</option><option value="1">1 (Hoạt động)</option><option value="0">0 (Ngưng)</option></select></div>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
     <button id="btnSelect" class="ok" type="button">Xác nhận (OK)</button>
   </div>
@@ -36,8 +37,8 @@
 
 <div class="card">
   <table>
-    <thead><tr><th>Chọn</th><th>STT</th><th>VIN</th><th>OrderNo MMS</th><th>Tháng giao</th><th>Spec</th><th>Màu</th><th>Số máy</th><th>KeyNo</th><th>Năm VIN</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
+    <thead><tr><th>Chọn</th><th>STT</th><th>VIN</th><th>OrderNo MMS</th><th>Tháng giao</th><th>Tháng ĐH thực</th><th>Spec</th><th>Mô tả Spec</th><th>Màu</th><th>Số máy</th><th>KeyNo</th><th>Năm VIN</th><th>FlagActive</th><th>Ghi chú</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="14" class="muted">Đang tải…</td></tr></tbody>
   </table>
 </div>
 
@@ -84,12 +85,13 @@ async function searchRows(){
   if(F("fSpec").value.trim()) p.set("specCode",F("fSpec").value.trim());
   p.set("ordCategoryTypeDelivery",F("fCat").value);
   p.set("pdiStorageStatus",F("fPdiSt").value);
+  if(F("fFlagAct").value) p.set("flagActive",F("fFlagAct").value);
   const r=await fetch("/api/ops/w9/search-vin-pl?"+p.toString(),{headers:H()});
   const d=await r.json();
   if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
   const items=d.items||[];
   if(!items.length){
-    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:10,class:"muted"},"Không có VIN PDI phù hợp.")));
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:14,class:"muted"},"Không có VIN PDI phù hợp.")));
     msg("0 kết quả.");
     return;
   }
@@ -102,11 +104,15 @@ async function searchRows(){
       el("td",null,el("code",null,x.vin)),
       el("td",null,x.orderNoMMSDelivery||"—"),
       el("td",null,x.ordMonthMMSDelivery||"—"),
+      el("td",null,x.orderMonthActual||"—"),
       el("td",null,x.specCode||"—"),
+      el("td",null,x.specDescription||"—"),
       el("td",null,x.colorCode||"—"),
       el("td",null,x.engineNo||"—"),
       el("td",null,x.keyNo||"—"),
-      el("td",null,x.vinYear||"—")
+      el("td",null,x.vinYear||"—"),
+      el("td",null,x.flagActive||"—"),
+      el("td",null,x.remark||"—")
     );
   }));
   msg("Tìm thấy "+d.total+" VIN PDI (hiển thị "+d.count+").");

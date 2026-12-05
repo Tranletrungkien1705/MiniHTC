@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tìm xe đa điều kiện BBBG DMS40 (FrmDMS40_2019_SearchCar_TM)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1280px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Tìm xe đa điều kiện BBBG DMS40 <span class="muted">(port 1:1 FrmDMS40_2019_SearchCar_TM.cs — Car_Car_GetForTransprt / Configs)</span></h1>
+<p class="muted">Kết hợp nhiều điều kiện tìm kiếm (Mã xe, VIN, Số HĐ, Có thể tạo BBBG, Ngày nhận xe, Số bảo lãnh) và lưu cấu hình cột hiển thị.</p>
+
+<div class="card">
+  <div class="bar">
+    <div><label for="fCond1">1. Mã xe</label><input id="fCond1" placeholder="CAR..." style="width:120px"></div>
+    <div><label for="fCond2">2. VIN</label><input id="fCond2" placeholder="RLU..." style="width:140px"></div>
+    <div><label for="fCond3">3. Số HĐ</label><input id="fCond3" placeholder="HD..." style="width:120px"></div>
+    <div><label for="fCond4">4. Có thể tạo BBBG</label><select id="fCond4"><option value="">Tất cả</option><option value="1">1 = Có thể</option><option value="0">0 = Không</option></select></div>
+    <div><label for="fCond5">5. Nhận xe từ</label><input id="fCond5" type="date"></div>
+    <div><label for="fCond6">6. Đến ngày</label><input id="fCond6" type="date"></div>
+    <div><label for="fCond7">7. Số bảo lãnh</label><input id="fCond7" placeholder="GRT..." style="width:130px"></div>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnSaveCols" type="button">Lưu cấu hình cột</button>
+    <button id="btnSelect" class="ok" type="button">OK</button>
+  </div>
+  <div id="colChecks" class="bar" style="margin-top:8px"></div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr><th>Chọn</th><th>STT</th><th>CarId</th><th>VIN</th><th>Spec</th><th>Số HĐ</th><th>Số BL</th><th>NH BL</th><th>Số BBBG</th><th>TT BBBG</th><th>Số LXX</th><th>Ngày nhận xe</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+const SELECTED=new Set();
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else if(k.startsWith("data-")) n.setAttribute(k,String(v));
+    else n[k]=v;
+  }
+  for(const k of kids){ if(k==null) continue; n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k); }
+  return n;
+}
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+async function loadColumns(){
+  await getToken();
+  const r=await fetch("/api/ops/w10/dms40-search-car-tm/columns",{headers:H()});
+  if(!r.ok) return;
+  const d=await r.json();
+  F("colChecks").replaceChildren(...(d.columns||[]).map(c=>{
+    const cb=el("input",{type:"checkbox",class:"chkCol","data-col":c.fieldName});
+    cb.checked=!!c.visible;
+    const lbl=el("label",{style:"display:flex;align-items:center;gap:4px;font-size:12px"},cb,c.columnName);
+    return lbl;
+  }));
+}
+
+async function searchRows(){
+  await getToken();
+  const conditions=[
+    {code:"1",value:F("fCond1").value.trim()},
+    {code:"2",value:F("fCond2").value.trim()},
+    {code:"3",value:F("fCond3").value.trim()},
+    {code:"4",value:F("fCond4").value},
+    {code:"5",value:F("fCond5").value},
+    {code:"6",value:F("fCond6").value},
+    {code:"7",value:F("fCond7").value.trim()}
+  ].filter(x=>x.value);
+  const r=await fetch("/api/ops/w10/dms40-search-car-tm/query",{method:"POST",headers:H(),body:JSON.stringify({conditions})});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  const items=d.items||[];
+  if(!items.length){
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:12,class:"muted"},"Không tìm thấy xe phù hợp.")));
+    msg("0 kết quả.");
+    return;
+  }
+  F("rows").replaceChildren(...items.map(x=>{
+    const cb=el("input",{type:"checkbox",class:"chkCar","data-carid":x.carId});
+    cb.checked=SELECTED.has(x.carId);
+    return el("tr",null,
+      el("td",null,cb),
+      el("td",null,x.stt),
+      el("td",null,x.carId),
+      el("td",null,el("code",null,x.vin)),
+      el("td",null,x.specCode||"—"),
+      el("td",null,x.dlrCtrNo||"—"),
+      el("td",null,x.guaranteeNo||"—"),
+      el("td",null,x.bankCode||"—"),
+      el("td",null,x.transportMinutesNo||"—"),
+      el("td",null,x.transportMinutesDtlStatus||"—"),
+      el("td",null,x.deliveryOrderNo||"—"),
+      el("td",null,(x.deliveryEndDate||"").slice(0,10)||"—")
+    );
+  }));
+  msg("Tìm thấy "+d.total+" xe (hiển thị "+d.count+").");
+}
+
+F("btnSaveCols").addEventListener("click",async()=>{
+  await getToken();
+  const visibleColumns=Array.from(document.querySelectorAll(".chkCol:checked")).map(c=>c.dataset.col);
+  const r=await fetch("/api/ops/w10/dms40-search-car-tm/columns",{method:"PUT",headers:H(),body:JSON.stringify({visibleColumns})});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg("Đã lưu cấu hình "+d.visibleColumns.length+" cột hiển thị.");
+});
+F("btnSearch").addEventListener("click",searchRows);
+F("rows").addEventListener("change",e=>{
+  const cb=e.target.closest(".chkCar");
+  if(!cb) return;
+  if(cb.checked) SELECTED.add(cb.dataset.carid); else SELECTED.delete(cb.dataset.carid);
+});
+F("btnSelect").addEventListener("click",async()=>{
+  await getToken();
+  const r=await fetch("/api/ops/w10/dms40-search-car-tm/select",{method:"POST",headers:H(),body:JSON.stringify({carIds:Array.from(SELECTED)})});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg("Đã chọn "+d.count+" xe BBBG: "+d.carIds.join(", "));
+});
+loadColumns().then(searchRows);
+</script>
+</body></html>

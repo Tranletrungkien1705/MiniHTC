@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Tìm kiếm Khách hàng đại lý (FrmSearchCustomer)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Tìm kiếm Khách hàng đại lý <span class="muted">(port 1:1 FrmSearchCustomer.cs — Dealer_Customer / Mst_Province)</span></h1>
+<p class="muted">Tra cứu khách hàng theo Mã KH, Họ tên, Số điện thoại, CMND/CCCD hoặc thêm nhanh khách hàng mới.</p>
+
+<div class="card">
+  <div class="bar">
+    <div><label for="fCode">Mã KH</label><input id="fCode" placeholder="KH..." style="width:140px"></div>
+    <div><label for="fName">Họ tên</label><input id="fName" placeholder="Nguyễn Văn..." style="width:180px"></div>
+    <div><label for="fPhone">Số ĐT</label><input id="fPhone" placeholder="09..." style="width:130px"></div>
+    <div><label for="fIdCard">CMND/CCCD</label><input id="fIdCard" placeholder="0123..." style="width:140px"></div>
+    <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
+    <button id="btnSelect" class="ok" type="button">Chọn KH</button>
+  </div>
+  <div class="bar" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">
+    <div><label for="nName">Thêm nhanh — Họ tên *</label><input id="nName" placeholder="Họ tên KH" style="width:170px"></div>
+    <div><label for="nPhone">Số ĐT *</label><input id="nPhone" placeholder="0912345678" style="width:130px"></div>
+    <div><label for="nId">CCCD</label><input id="nId" placeholder="001..." style="width:140px"></div>
+    <div><label for="nAddr">Địa chỉ</label><input id="nAddr" placeholder="Hà Nội" style="width:180px"></div>
+    <div><label for="nProv">Tỉnh</label><select id="nProv"><option value="">-- Chọn tỉnh --</option></select></div>
+    <button id="btnCreate" class="primary" type="button">Thêm KH...</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr><th>Chọn</th><th>STT</th><th>Mã KH</th><th>Tên</th><th>Tên (TA)</th><th>Điện thoại</th><th>Mã số thuế</th><th>Địa chỉ</th><th>Tỉnh</th><th>CCCD</th><th>Ngày tạo</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="11" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+let SELECTED_CODE="";
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else if(k.startsWith("data-")) n.setAttribute(k,String(v));
+    else n[k]=v;
+  }
+  for(const k of kids){ if(k==null) continue; n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k); }
+  return n;
+}
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+async function searchRows(){
+  await getToken();
+  const p=new URLSearchParams();
+  if(F("fCode").value.trim()) p.set("customerCode",F("fCode").value.trim());
+  if(F("fName").value.trim()) p.set("fullName",F("fName").value.trim());
+  if(F("fPhone").value.trim()) p.set("phoneNo",F("fPhone").value.trim());
+  if(F("fIdCard").value.trim()) p.set("idCardNo",F("fIdCard").value.trim());
+  const r=await fetch("/api/ops/w10/search-customer?"+p.toString(),{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  if(F("nProv").options.length<=1 && Array.isArray(d.provinces)){
+    for(const pr of d.provinces){
+      F("nProv").appendChild(el("option",{value:pr.provinceCode},pr.provinceCode+" — "+(pr.provinceName||"")));
+    }
+  }
+  const items=d.items||[];
+  if(!items.length){
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:11,class:"muted"},"Không tìm thấy khách hàng phù hợp.")));
+    msg("0 kết quả.");
+    return;
+  }
+  F("rows").replaceChildren(...items.map(x=>{
+    const rb=el("input",{type:"radio",name:"selCust",class:"radCust","data-code":x.customerCode});
+    rb.checked=(SELECTED_CODE===x.customerCode);
+    return el("tr",null,
+      el("td",null,rb),
+      el("td",null,x.stt),
+      el("td",null,el("code",null,x.customerCode)),
+      el("td",null,x.fullName),
+      el("td",null,x.fullNameEN||"—"),
+      el("td",null,x.phoneNo||"—"),
+      el("td",null,x.taxCode||"—"),
+      el("td",null,x.address||"—"),
+      el("td",null,x.provinceName||x.provinceCode||"—"),
+      el("td",null,x.idCardNo||"—"),
+      el("td",null,(x.createdDate||"").slice(0,10)||"—")
+    );
+  }));
+  msg("Tìm thấy "+d.total+" khách hàng (hiển thị "+d.count+").");
+}
+
+F("btnSearch").addEventListener("click",searchRows);
+F("rows").addEventListener("change",e=>{
+  const rb=e.target.closest(".radCust");
+  if(rb) SELECTED_CODE=rb.dataset.code;
+});
+F("btnSelect").addEventListener("click",async()=>{
+  await getToken();
+  const r=await fetch("/api/ops/w10/search-customer/select",{method:"POST",headers:H(),body:JSON.stringify({customerCode:SELECTED_CODE})});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg("Đã chọn khách hàng: "+d.customerCode+" — "+d.fullName+" ("+d.phoneNo+")");
+});
+F("btnCreate").addEventListener("click",async()=>{
+  await getToken();
+  const body={fullName:F("nName").value.trim(),phoneNo:F("nPhone").value.trim(),idCardNo:F("nId").value.trim()||null,address:F("nAddr").value.trim(),provinceCode:F("nProv").value||null};
+  const r=await fetch("/api/ops/w10/search-customer/quick-create",{method:"POST",headers:H(),body:JSON.stringify(body)});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  SELECTED_CODE=d.customerCode;
+  F("fCode").value=d.customerCode;
+  msg("Đã thêm KH "+d.customerCode+" — "+d.fullName);
+  searchRows();
+});
+searchRows();
+</script>
+</body></html>

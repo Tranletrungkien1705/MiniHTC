@@ -33,7 +33,7 @@
 
 <div class="card">
   <table>
-    <thead><tr><th>Chọn</th><th>STT</th><th>Mã Model</th><th>Nhãn hiển thị (Code: Name)</th><th>Phân khúc</th></tr></thead>
+    <thead><tr><th><input id="chkAll" type="checkbox" title="Chọn/bỏ tất cả"></th><th>STT</th><th>Mã Model</th><th>Nhãn hiển thị (Code: Name)</th><th>Phân khúc</th></tr></thead>
     <tbody id="rows"><tr><td colspan="5" class="muted">Đang tải…</td></tr></tbody>
   </table>
 </div>
@@ -96,9 +96,18 @@ async function loadModels(){
       el("td",null,x.segmentType||"—")
     );
   }));
+  const allCb=F("chkAll");
+  if(allCb) allCb.checked=items.length>0&&items.every(x=>SELECTED.has(x.modelCode));
   msg("Đã nạp "+d.count+" model hoạt động. Đã lưu: "+(d.arrModelCode||"(chưa có)"));
 }
 
+F("chkAll").addEventListener("change",e=>{
+  const check=e.target.checked;
+  document.querySelectorAll("#rows .chkModel").forEach(cb=>{
+    cb.checked=check;
+    if(check) SELECTED.add(cb.dataset.code); else SELECTED.delete(cb.dataset.code);
+  });
+});
 F("btnSearch").addEventListener("click",loadModels);
 F("rows").addEventListener("change",e=>{
   const cb=e.target.closest(".chkModel");

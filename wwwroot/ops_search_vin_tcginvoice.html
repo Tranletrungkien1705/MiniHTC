@@ -26,6 +26,9 @@
     <div><label for="fInvFlag">Loại HĐ</label><select id="fInvFlag"><option value="NORMAL">NORMAL</option><option value="SPECIAL">SPECIAL</option></select></div>
     <div><label for="fVin">VIN</label><input id="fVin" placeholder="RLU..." style="width:150px"></div>
     <div><label for="fDrNo">Số ĐNGT</label><input id="fDrNo" placeholder="DR..." style="width:120px"></div>
+    <div><label for="fDrType">Loại ĐNGT</label><select id="fDrType"><option value="">Tất cả</option><option value="NORMAL">NORMAL</option><option value="DEALER">DEALER</option><option value="SPECIAL">SPECIAL</option></select></div>
+    <div><label for="fDrFrom">ĐNGT từ</label><input id="fDrFrom" type="date"></div>
+    <div><label for="fDrTo">ĐNGT đến</label><input id="fDrTo" type="date"></div>
     <div><label for="fDealer">Đại lý</label><input id="fDealer" placeholder="HTC..." style="width:110px"></div>
     <div><label for="fFlagHtc">Pháp nhân</label><select id="fFlagHtc"><option value="">Tất cả</option><option value="1">HTC (1)</option><option value="2">HTCLD (2)</option></select></div>
     <button id="btnSearch" class="primary" type="button">Tìm kiếm</button>
@@ -36,8 +39,8 @@
 
 <div class="card">
   <table>
-    <thead><tr><th>Chọn</th><th>STT</th><th>VIN</th><th>Model / Spec</th><th>Loại xe</th><th>Màu (VN)</th><th>Đại lý</th><th>Mã HĐ TCG</th><th>Chênh lệch</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="9" class="muted">Đang tải…</td></tr></tbody>
+    <thead><tr><th>Chọn</th><th>STT</th><th>VIN</th><th>Số máy</th><th>SerialNo</th><th>Model / Spec</th><th>Loại xe</th><th>Màu (VN)</th><th>Kho</th><th>Đại lý</th><th>Pháp nhân</th><th>Số ĐNGT</th><th>Loại ĐNGT</th><th>Mã HĐ TCG</th><th>TInvoicePrice</th><th>TCGUnitPrice</th><th>Chênh lệch</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="17" class="muted">Đang tải…</td></tr></tbody>
   </table>
 </div>
 
@@ -82,6 +85,9 @@ async function searchRows(){
   p.set("flagInvoice",F("fInvFlag").value);
   if(F("fVin").value.trim()) p.set("vin",F("fVin").value.trim());
   if(F("fDrNo").value.trim()) p.set("drListNo",F("fDrNo").value.trim());
+  if(F("fDrType").value) p.set("docRequestType",F("fDrType").value);
+  if(F("fDrFrom").value) p.set("drCreateDateFrom",F("fDrFrom").value);
+  if(F("fDrTo").value) p.set("drCreateDateTo",F("fDrTo").value);
   if(F("fDealer").value.trim()) p.set("dealerCode",F("fDealer").value.trim());
   if(F("fFlagHtc").value) p.set("flagIsHtc",F("fFlagHtc").value);
   const r=await fetch("/api/ops/w9/search-vin-tcginvoice?"+p.toString(),{headers:H()});
@@ -89,7 +95,7 @@ async function searchRows(){
   if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
   const items=d.items||[];
   if(!items.length){
-    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:9,class:"muted"},"Không tìm thấy VIN phù hợp.")));
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:17,class:"muted"},"Không tìm thấy VIN phù hợp.")));
     msg("0 kết quả.");
     return;
   }
@@ -100,11 +106,19 @@ async function searchRows(){
       el("td",null,cb),
       el("td",null,x.stt),
       el("td",null,el("code",null,x.vin)),
+      el("td",null,x.engineNo||"—"),
+      el("td",null,x.serialNo||"—"),
       el("td",null,(x.modelCode||"—")+" / "+(x.specCode||"—")),
       el("td",null,x.assemblyStatus||"—"),
       el("td",null,x.colorNameVn||x.colorCode||"—"),
+      el("td",null,x.storageCodeCurrent||"—"),
       el("td",null,x.dealerCode||"—"),
+      el("td",null,x.flagisHTC||"—"),
+      el("td",null,x.drListCode||"—"),
+      el("td",null,x.typeCRR||"—"),
       el("td",null,x.tcgInvoiceCode||"—"),
+      el("td",null,x.tInvoicePrice!=null?Number(x.tInvoicePrice).toLocaleString("vi-VN"):"0"),
+      el("td",null,x.tcgUnitPrice!=null?Number(x.tcgUnitPrice).toLocaleString("vi-VN"):"0"),
       el("td",null,x.diffPriceSub!=null?Number(x.diffPriceSub).toLocaleString("vi-VN"):"0")
     );
   }));

@@ -18,7 +18,7 @@
 </style></head>
 <body>
 <h1>Điền giá trị đa trường HTCServiceClient <span class="muted">(port 1:1 V20 FrmAutoFillMulti.cs — Configs)</span></h1>
-<p class="muted">Hỗ trợ 4 chế độ WinForm Dịch vụ: <code>0 = Text</code>, <code>1 = Ngày tháng</code>, <code>2 = Loại công việc (BDD/SCC/SCD/SCS)</code>, <code>3 = Đối tượng thanh toán (R/I/W/L)</code>.</p>
+<p class="muted">Hỗ trợ 4 chế độ WinForm Dịch vụ: <code>0 = Text</code>, <code>1 = Ngày tháng</code>, <code>2 = Loại công việc (BDD/SCC/SCD/SCS)</code>, <code>3 = Đối tượng thanh toán (ROREPAIR/ROINSURANCE/ROWARRANTY/LOCAL)</code>.</p>
 
 <div class="card">
   <div class="bar">
@@ -27,7 +27,7 @@
       <select id="fMode"><option value="0">0 — Text</option><option value="1">1 — Ngày tháng</option><option value="2">2 — Loại công việc</option><option value="3">3 — Đối tượng thanh toán</option></select>
     </div>
     <div><label for="fField">Trường đích</label><input id="fField" value="ROType" style="width:120px"></div>
-    <div><label for="fVal">Giá trị</label><input id="fVal" placeholder="BDD / R / 2026-12-06 / ..." style="width:200px"></div>
+    <div><label for="fVal">Giá trị</label><input id="fVal" placeholder="BDD / ROREPAIR / 2026-12-06 / ..." style="width:220px"></div>
     <div><label for="fDesc">Mô tả</label><input id="fDesc" placeholder="Ghi chú" style="width:170px"></div>
     <button id="btnSave" class="primary" type="button">Lưu Preset</button>
     <button id="btnUpdate" class="ok" type="button">Cập nhật (PUT)</button>

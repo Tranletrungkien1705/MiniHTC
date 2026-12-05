@@ -36,8 +36,8 @@
 
 <div class="card">
   <table>
-    <thead><tr><th>Chọn</th><th>STT</th><th>VIN</th><th>Số lệnh ĐT</th><th>Model</th><th>Spec</th><th>Màu (VN)</th><th>Kho hiện tại</th><th>Kho đích</th><th>Trạng thái</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="10" class="muted">Đang tải…</td></tr></tbody>
+    <thead><tr><th>Chọn</th><th>STT</th><th>VIN</th><th>Số máy</th><th>Số lệnh ĐT</th><th>Model</th><th>Spec</th><th>Mô tả Spec</th><th>Màu (VN)</th><th>Kho hiện tại</th><th>Kho đích</th><th>Trạng thái</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="12" class="muted">Đang tải…</td></tr></tbody>
   </table>
 </div>
 
@@ -89,7 +89,7 @@ async function searchRows(){
   if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
   const items=d.items||[];
   if(!items.length){
-    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:10,class:"muted"},"Không có VIN lệnh đóng thùng phù hợp.")));
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:12,class:"muted"},"Không có VIN lệnh đóng thùng phù hợp.")));
     msg("0 kết quả.");
     return;
   }
@@ -100,9 +100,11 @@ async function searchRows(){
       el("td",null,cb),
       el("td",null,x.stt),
       el("td",null,el("code",null,x.vin)),
+      el("td",null,x.engineNo||"—"),
       el("td",null,x.stoRearCBNo||"—"),
       el("td",null,x.modelCode||"—"),
       el("td",null,x.specCode||"—"),
+      el("td",null,x.specDesc||"—"),
       el("td",null,x.colorNameVn||x.colorCode||"—"),
       el("td",null,x.storageCodeCurrent||"—"),
       el("td",null,x.storageCodeTo||"—"),

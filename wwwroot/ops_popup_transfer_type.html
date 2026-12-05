@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Popup chọn Loại chuyển tiền (FrmPopupLoaiTien)</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1040px;margin:24px auto;padding:0 16px;line-height:1.5}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.65;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:11.5px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)} button.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.7;font-size:11px;text-transform:uppercase}
+  #msg{font-size:13px;font-weight:500;margin-top:8px}
+</style></head>
+<body>
+<h1>Popup chọn Loại chuyển tiền Ngân hàng <span class="muted">(port 1:1 FrmPopupLoaiTien.cs — Configs / RQ_BankingTransactions)</span></h1>
+<p class="muted">Chọn kênh chuyển tiền <code>INHOUSE</code> (nội bộ cùng hệ thống) hoặc <code>IPBS</code> (liên ngân hàng) cho Đề nghị giao dịch ngân hàng.</p>
+
+<div class="card">
+  <div class="bar">
+    <div><label for="fType">Loại chuyển tiền *</label><select id="fType"><option value="">-- Chọn loại chuyển tiền --</option><option value="INHOUSE">INHOUSE — Nội bộ cùng hệ thống NH</option><option value="IPBS">IPBS — Liên ngân hàng (CITAD/Napas)</option></select></div>
+    <div><label for="fTrans">Số ĐNGD Ngân hàng</label><input id="fTrans" placeholder="RQBT..." style="width:170px"></div>
+    <div><label for="fDesc">Ghi chú</label><input id="fDesc" placeholder="Ghi chú lựa chọn" style="width:200px"></div>
+    <button id="btnConfirm" class="ok" type="button">Xác nhận (OK)</button>
+    <button id="btnUpdate" class="primary" type="button">Cập nhật (PUT)</button>
+    <button id="btnDelete" class="bad" type="button">Xóa cấu hình</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr><th>Chọn</th><th>Số ĐNGD Ngân hàng</th><th>Ngân hàng</th><th>Loại GD</th><th>Trạng thái</th><th>Tổng tiền</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="6" class="muted">Đang tải…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+let TOKEN=localStorage.getItem("minihtc_token")||null; const KEY="demo-htc"; const F=id=>document.getElementById(id);
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs) for(const[k,v] of Object.entries(attrs)){
+    if(k==="class") n.className=v;
+    else if(k.startsWith("data-")) n.setAttribute(k,String(v));
+    else n[k]=v;
+  }
+  for(const k of kids){ if(k==null) continue; n.appendChild(typeof k==="string"||typeof k==="number"?document.createTextNode(String(k)):k); }
+  return n;
+}
+async function getToken(){
+  if(TOKEN) return TOKEN;
+  try{
+    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if(r.ok){
+      const txt=(await r.text()).trim();
+      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
+      else if(txt.split(".").length===3){ TOKEN=txt; }
+      if(TOKEN) return TOKEN;
+    }
+  }catch(e){}
+  try{
+    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
+    if(r.ok) TOKEN=(await r.json()).access_token;
+  }catch(e){}
+  return TOKEN;
+}
+function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
+function msg(t){ F("msg").textContent=t; }
+
+async function loadState(){
+  await getToken();
+  const r=await fetch("/api/ops/w10/popup-transfer-type",{headers:H()});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  if(d.selectedTransferType) F("fType").value=d.selectedTransferType;
+  if(d.rqBankingTransNo) F("fTrans").value=d.rqBankingTransNo;
+  if(d.description) F("fDesc").value=d.description;
+  const items=d.recentTransactions||[];
+  if(!items.length){
+    F("rows").replaceChildren(el("tr",null,el("td",{colSpan:6,class:"muted"},"Chưa có đề nghị giao dịch ngân hàng.")));
+    msg("Sẵn sàng. Đã lưu: "+(d.selectedTransferType||"(chưa chọn)"));
+    return;
+  }
+  F("rows").replaceChildren(...items.map(x=>{
+    const b=el("button",{type:"button",class:"btn-pick","data-no":x.rQ_BankingTransNo},"Chọn");
+    return el("tr",null,
+      el("td",null,b),
+      el("td",null,el("code",null,x.rQ_BankingTransNo)),
+      el("td",null,x.bankCode||"—"),
+      el("td",null,x.bkTransType||"—"),
+      el("td",null,x.bkTransStatus||"—"),
+      el("td",null,Number(x.totalAmount||0).toLocaleString("vi-VN"))
+    );
+  }));
+  msg("Đã nạp. Loại chuyển tiền mặc định hiện tại: "+(d.selectedTransferType||"(chưa chọn)"));
+}
+
+F("rows").addEventListener("click",e=>{
+  const b=e.target.closest(".btn-pick");
+  if(b) F("fTrans").value=b.dataset.no;
+});
+F("btnConfirm").addEventListener("click",async()=>{
+  await getToken();
+  const body={transferType:F("fType").value,rqBankingTransNo:F("fTrans").value.trim()||null,description:F("fDesc").value||null};
+  const r=await fetch("/api/ops/w10/popup-transfer-type/confirm",{method:"POST",headers:H(),body:JSON.stringify(body)});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg("Đã xác nhận loại chuyển tiền: "+d.transferType);
+});
+F("btnUpdate").addEventListener("click",async()=>{
+  await getToken();
+  const body={transferType:F("fType").value||null,rqBankingTransNo:F("fTrans").value.trim()||null,description:F("fDesc").value||null};
+  const r=await fetch("/api/ops/w10/popup-transfer-type/preset",{method:"PUT",headers:H(),body:JSON.stringify(body)});
+  const d=await r.json();
+  if(!r.ok){ msg("Lỗi: "+(d.message||d.error||r.status)); return; }
+  msg("Đã cập nhật loại chuyển tiền: "+d.transferType);
+});
+F("btnDelete").addEventListener("click",async()=>{
+  await getToken();
+  const r=await fetch("/api/ops/w10/popup-transfer-type/preset",{method:"DELETE",headers:H()});
+  if(r.ok){ F("fType").value=""; msg("Đã xóa cấu hình loại chuyển tiền."); }
+});
+loadState();
+</script>
+</body></html>
