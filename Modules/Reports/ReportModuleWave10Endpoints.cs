@@ -19,18 +19,52 @@ public static class ReportModuleWave10Endpoints
         "D001", "D002", "D003", "D004", "D005", "D006", "D007", "D008", "0510000441", "0520000611"
     };
 
-    private static (bool isHtc, string? userDealer) ResolveDealerScope(ClaimsPrincipal user, string? explicitUserDealer)
+    private static async Task<(bool isHtc, string? userDealer)> ResolveDealerScopeAsync(
+        AppDbContext db, Guid orgId, ClaimsPrincipal user, string? explicitUserDealer)
     {
         var role = (user.FindFirstValue(ClaimTypes.Role) ?? user.FindFirstValue("role") ?? "").Trim().ToLowerInvariant();
-        var claimDealer = (user.FindFirstValue("dealer") ?? user.FindFirstValue("DealerCode") ?? "").Trim();
+        var claimDealer = (user.FindFirstValue("dealer")
+            ?? user.FindFirstValue("DealerCode")
+            ?? user.FindFirstValue("dealer_code")
+            ?? user.FindFirstValue("dealerCode")
+            ?? "").Trim();
         var expDealer = (explicitUserDealer ?? "").Trim();
-        if (role is "admin" or "htc" or "htc_staff" or "staff" or "manager")
+
+        static bool IsHtcCode(string code) =>
+            string.Equals(code, "HTC", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(code, "HTC.PUBLIC", StringComparison.OrdinalIgnoreCase);
+
+        var isAdminOrHtcRole = role is "admin" or "htc" or "htc_staff" or "staff" or "manager";
+
+        if (!string.IsNullOrEmpty(expDealer))
         {
-            if (string.IsNullOrEmpty(expDealer)) return (true, null);
-            return (false, expDealer);
+            if (IsHtcCode(expDealer))
+                return (isAdminOrHtcRole || IsHtcCode(claimDealer))
+                    ? (true, null)
+                    : (false, string.IsNullOrEmpty(claimDealer) ? "__NONE__" : claimDealer);
+
+            var isDirectExp = await db.Dealers.AsNoTracking()
+                .AnyAsync(d => d.OrgId == orgId && d.DealerCode == expDealer && d.FlagDirect == "1");
+            if (isDirectExp && (isAdminOrHtcRole || string.Equals(claimDealer, expDealer, StringComparison.OrdinalIgnoreCase)))
+                return (true, null);
+
+            if (isAdminOrHtcRole)
+                return (false, expDealer);
         }
+
+        if (isAdminOrHtcRole)
+            return (true, null);
+
         var eff = !string.IsNullOrEmpty(claimDealer) ? claimDealer : expDealer;
-        return string.IsNullOrEmpty(eff) ? (false, "__NONE__") : (false, eff);
+        if (string.IsNullOrEmpty(eff))
+            return (false, "__NONE__");
+
+        if (IsHtcCode(eff))
+            return (true, null);
+
+        var isDirectClaim = await db.Dealers.AsNoTracking()
+            .AnyAsync(d => d.OrgId == orgId && d.DealerCode == eff && d.FlagDirect == "1");
+        return isDirectClaim ? (true, null) : (false, eff);
     }
 
     private static IResult? GuardDealerScope(bool isHtc, string? effUserDealer, string? requestedDealer, string errNs)
@@ -127,7 +161,7 @@ public static class ReportModuleWave10Endpoints
         {
             var isWh = CheckWhFlag(checkWH);
             var errCode = isWh ? "ErrCarSv_WH.Rpt_SerCamMarketingHTC_Summary_WH" : "ErrCarSv.Rpt_SerCamMarketingHTC_Summary";
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, dealerCode, "ErrCarSv") is { } denied)
                 return (denied, null, null);
 
@@ -173,11 +207,13 @@ public static class ReportModuleWave10Endpoints
                     .Select(p => new { p.RoId, p.PartCode, p.CamMarketingNo, p.NeedQty, p.UnitPrice, p.Factor, p.Vat, p.Amount })
                     .ToListAsync();
 
-            var spMap = await db.ServiceParts.AsNoTracking()
+            var spList = await db.ServiceParts.AsNoTracking()
                 .Where(sp => sp.OrgId == t.OrgId)
-                .GroupBy(sp => sp.PartCode)
-                .Select(grp => new { PartCode = grp.Key, PartID = grp.Select(x => x.PartID).FirstOrDefault() })
-                .ToDictionaryAsync(x => x.PartCode, x => x.PartID ?? "", StringComparer.OrdinalIgnoreCase);
+                .Select(sp => new { sp.DealerCode, sp.PartCode, sp.PartID })
+                .ToListAsync();
+            var spMap = spList
+                .GroupBy(sp => ((sp.DealerCode ?? "").Trim().ToUpperInvariant(), sp.PartCode.Trim().ToUpperInvariant()))
+                .ToDictionary(grp => grp.Key, grp => grp.Select(x => x.PartID ?? "").FirstOrDefault() ?? "");
 
             var dealerMap = await db.Dealers.AsNoTracking()
                 .Where(d => d.OrgId == t.OrgId)
@@ -206,7 +242,7 @@ public static class ReportModuleWave10Endpoints
                 var roSvcs = svcByRo.TryGetValue(ro.Id, out var sl) ? sl : new();
                 var roParts = partByRo.TryGetValue(ro.Id, out var pl) ? pl : new();
 
-                decimal svcRev = 0m, partRev = 0m, oilRev = 0m, oilCamRev = 0m, giftQty = 0m;
+                decimal svcRev = 0m, partRev = 0m, partCamRev = 0m, oilRev = 0m, oilCamRev = 0m, giftQty = 0m;
                 bool roHasCam = false;
 
                 foreach (var s in roSvcs)
@@ -227,18 +263,24 @@ public static class ReportModuleWave10Endpoints
                     partRev += amtAfterTax;
 
                     var pCode = p.PartCode?.Trim() ?? "";
-                    spMap.TryGetValue(pCode, out var pId);
+                    var pId = "";
+                    if (!spMap.TryGetValue((dCode.ToUpperInvariant(), pCode.ToUpperInvariant()), out pId))
+                        spMap.TryGetValue(("", pCode.ToUpperInvariant()), out pId);
                     var isOil = OilPartCodes.Contains(pCode) || (!string.IsNullOrEmpty(pId) && OilPartCodes.Contains(pId));
                     var isGift = pCode.StartsWith("QT00", StringComparison.OrdinalIgnoreCase);
                     var isItemCam = string.Equals(p.CamMarketingNo?.Trim(), camNo, StringComparison.OrdinalIgnoreCase);
-                    if (isItemCam) roHasCam = true;
+                    if (isItemCam)
+                    {
+                        roHasCam = true;
+                        partCamRev += amtAfterTax;
+                    }
 
                     if (isOil)
                     {
                         oilRev += amtAfterTax;
                         if (isItemCam) oilCamRev += amtAfterTax;
                     }
-                    if (isGift && (isItemCam || roHasCam))
+                    if (isGift)
                         giftQty += p.NeedQty;
                 }
 
@@ -253,7 +295,7 @@ public static class ReportModuleWave10Endpoints
                 {
                     acc.QtyROIDCamHTC += 1;
                     acc.TotalRevenueCamHTC += roTotal;
-                    acc.TotalPartRevenueCamHTC += partRev;
+                    acc.TotalPartRevenueCamHTC += partCamRev;
                     acc.TotalPartDauNhotRevenueCamHTC += oilCamRev;
                 }
                 else
@@ -318,7 +360,7 @@ public static class ReportModuleWave10Endpoints
         {
             var m = string.IsNullOrWhiteSpace(mode) ? "SAVED" : mode.Trim().ToUpperInvariant();
             var errCode = m == "REAL" ? "ErrCarSv.Ser_RptKPI_GetReal" : "ErrCarSv.Ser_RptKPI_Get";
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, dealerCode, "ErrCarSv") is { } denied)
                 return (denied, null, null);
 
@@ -340,15 +382,16 @@ public static class ReportModuleWave10Endpoints
             if (m == "SAVED" && existing != null)
                 return (null, new { mode = "SAVED", isNew = false, item = existing }, existing);
 
-            // Tính thực tế (Report_KPIGet_Real) từ RepairOrders, RoServiceItems, RoPartItems, Cavities, ServiceEngineers
+            // Tính thực tế (Report_KPIGet_Real) từ RepairOrders (FNS theo ActualDeliveryDate), ServiceStockOuts (SO Type=2 Status=3), Cavities, ServiceEngineers
             var mStart = new DateTime(yr, mo, 1);
             var mEnd = mStart.AddMonths(1).AddTicks(-1);
+            var ymStr = $"{yrStr}-{moStr.PadLeft(2, '0')}";
 
             var ros = await db.RepairOrders.AsNoTracking()
                 .Where(r => r.OrgId == t.OrgId && r.DealerCode == targetDealer
-                    && (r.Status == "PAID" || r.Status == "FNS")
-                    && r.CheckInDate != null && r.CheckInDate >= mStart && r.CheckInDate <= mEnd)
-                .Select(r => new { r.Id, r.ROType })
+                    && r.Status == "FNS"
+                    && r.ActualDeliveryDate != null && r.ActualDeliveryDate >= mStart && r.ActualDeliveryDate <= mEnd)
+                .Select(r => new { r.Id, r.ROType, r.IsReRepair, r.TotalActHours })
                 .ToListAsync();
             var roIds = ros.Select(r => r.Id).ToHashSet();
 
@@ -366,32 +409,74 @@ public static class ReportModuleWave10Endpoints
                     .Select(p => new { p.RoId, p.PartCode, p.ExpenseType, p.FlagAccessory, p.NeedQty, p.UnitPrice, p.Factor, p.Vat, p.Amount })
                     .ToListAsync();
 
-            var cavities = await db.Cavities.AsNoTracking()
-                .Where(c => c.OrgId == t.OrgId && (c.DealerCode == null || c.DealerCode == targetDealer) && c.FlagActive != "0")
-                .Select(c => new { c.CavityType, c.CompartmentType })
+            var stockOuts = await db.ServiceStockOuts.AsNoTracking()
+                .Where(so => so.OrgId == t.OrgId && so.DealerCode == targetDealer
+                    && so.Status == "3" && so.StockOutType == "2"
+                    && ((so.StockOutDate != null && so.StockOutDate >= mStart && so.StockOutDate <= mEnd)
+                        || (so.StockOutDate == null && so.CreatedAt >= mStart && so.CreatedAt <= mEnd)))
+                .Select(so => so.Id)
                 .ToListAsync();
+            var soLines = stockOuts.Count == 0
+                ? new()
+                : await db.ServiceStockOutLines.AsNoTracking()
+                    .Where(l => l.OrgId == t.OrgId && stockOuts.Contains(l.ServiceStockOutId))
+                    .Select(l => new { l.PartCode, l.Quantity, l.Price, l.Vat, l.Amount })
+                    .ToListAsync();
 
-            var engineers = await db.ServiceEngineers.AsNoTracking()
-                .Where(e => e.OrgId == t.OrgId && (e.DealerCode == null || e.DealerCode == targetDealer) && e.IsActive == "1")
-                .Select(e => new { e.GroupRID, e.IsEngineer })
+            var allCavities = await db.Cavities.AsNoTracking()
+                .Where(c => c.OrgId == t.OrgId && c.DealerCode == targetDealer && c.FlagActive == "1")
+                .Select(c => new { c.CavityType, c.CompartmentType, c.StartUseDate, c.FinishUseDate })
                 .ToListAsync();
+            var cavities = allCavities.Where(c =>
+            {
+                var su = c.StartUseDate?.Trim();
+                var fu = c.FinishUseDate?.Trim();
+                if (string.IsNullOrEmpty(su) && string.IsNullOrEmpty(fu)) return true;
+                var suYm = su != null && su.Length >= 7 ? su[..7] : su;
+                var fuYm = fu != null && fu.Length >= 7 ? fu[..7] : fu;
+                return !string.IsNullOrEmpty(suYm) && string.CompareOrdinal(suYm, ymStr) <= 0
+                    && (string.IsNullOrEmpty(fuYm) || string.CompareOrdinal(fuYm, ymStr) >= 0);
+            }).ToList();
 
-            static bool IsGj(string? roType) => roType is "BDD" or "SCC" or "SCD" or "SCS" or "PDI" or "GJ" or null or "";
-            static bool IsBp(string? roType) => string.Equals(roType, "BP", StringComparison.OrdinalIgnoreCase) || string.Equals(roType, "SON", StringComparison.OrdinalIgnoreCase);
+            var allEngineers = await db.ServiceEngineers.AsNoTracking()
+                .Where(e => e.OrgId == t.OrgId && e.DealerCode == targetDealer && e.IsActive == "1")
+                .Select(e => new { e.GroupRID, e.IsEngineer, e.StartWorkDate, e.FinishWorkDate })
+                .ToListAsync();
+            var engineers = allEngineers.Where(e =>
+            {
+                if (e.StartWorkDate == null && e.FinishWorkDate == null) return true;
+                var swYm = e.StartWorkDate?.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+                var fwYm = e.FinishWorkDate?.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+                return swYm != null && string.CompareOrdinal(swYm, ymStr) <= 0
+                    && (fwYm == null || string.CompareOrdinal(fwYm, ymStr) >= 0);
+            }).ToList();
 
-            var roMap = ros.ToDictionary(r => r.Id, r => r.ROType);
-            int cntPayGj = 0, cntWarrGj = 0, cntLocGj = 0, cntOtherGj = 0;
-            int cntPayBp = 0, cntWarrBp = 0, cntInsBp = 0, cntLocBp = 0, cntOtherBp = 0;
+            static bool IsGj(string? roType) => roType is "1" or "BDD" or "SCC" or "SCD" or "SCS" or "PDI" or "GJ" or null or "";
+            static bool IsBp(string? roType) => roType is "2" || string.Equals(roType, "BP", StringComparison.OrdinalIgnoreCase) || string.Equals(roType, "SON", StringComparison.OrdinalIgnoreCase);
+
+            var roMap = ros.ToDictionary(r => r.Id);
+            int cntPayGj = 0, cntWarrGj = 0, cntLocGj = 0, cntRepairedGj = 0, cntOtherGj = 0;
+            int cntPayBp = 0, cntWarrBp = 0, cntInsBp = 0, cntLocBp = 0, cntRepairedBp = 0, cntOtherBp = 0;
             decimal amtGjPay = 0m, amtGjWarr = 0m, amtGjLoc = 0m;
             decimal amtBpPay = 0m, amtBpWarr = 0m, amtBpIns = 0m, amtBpLoc = 0m;
             decimal hourGj = 0m, hourBp = 0m;
 
-            var gjRoSeen = new HashSet<long>();
-            var bpRoSeen = new HashSet<long>();
+            foreach (var r in ros)
+            {
+                if (IsBp(r.ROType)) hourBp += r.TotalActHours ?? 0m;
+                else if (IsGj(r.ROType)) hourGj += r.TotalActHours ?? 0m;
+            }
+            var fallbackHourGj = 0m;
+            var fallbackHourBp = 0m;
+
+            var gjRoSeen = new HashSet<(long RoId, string Bucket)>();
+            var bpRoSeen = new HashSet<(long RoId, string Bucket)>();
 
             foreach (var s in svcs)
             {
-                var rt = !string.IsNullOrWhiteSpace(s.ROType) ? s.ROType : (roMap.TryGetValue(s.RoId, out var rrt) ? rrt : "");
+                roMap.TryGetValue(s.RoId, out var roInfo);
+                var rt = !string.IsNullOrWhiteSpace(s.ROType) ? s.ROType : roInfo?.ROType ?? "";
+                var isReRepair = string.Equals(roInfo?.IsReRepair, "1", StringComparison.OrdinalIgnoreCase);
                 var exp = (s.ExpenseType ?? "ROREPAIR").Trim().ToUpperInvariant();
                 var factor = s.Factor == 0m ? 1m : s.Factor;
                 var amt = s.Price * factor * (1m + s.Vat / 100m);
@@ -399,35 +484,97 @@ public static class ReportModuleWave10Endpoints
 
                 if (IsBp(rt))
                 {
-                    hourBp += s.ActManHour ?? 0m;
-                    if (exp == "ROWARRANTY") { amtBpWarr += amt; if (bpRoSeen.Add(s.RoId)) cntWarrBp++; }
-                    else if (exp == "ROINSURANCE") { amtBpIns += amt; if (bpRoSeen.Add(s.RoId)) cntInsBp++; }
-                    else if (exp == "LOCAL") { amtBpLoc += amt; if (bpRoSeen.Add(s.RoId)) cntLocBp++; }
-                    else if (exp == "ROREPAIR") { amtBpPay += amt; if (bpRoSeen.Add(s.RoId)) cntPayBp++; }
-                    else { if (bpRoSeen.Add(s.RoId)) cntOtherBp++; }
+                    fallbackHourBp += s.ActManHour ?? 0m;
+                    if (exp == "ROWARRANTY") { amtBpWarr += amt; if (bpRoSeen.Add((s.RoId, "WARR"))) cntWarrBp++; }
+                    else if (exp == "ROINSURANCE") { amtBpIns += amt; if (bpRoSeen.Add((s.RoId, "INS"))) cntInsBp++; }
+                    else if (exp == "LOCAL")
+                    {
+                        amtBpLoc += amt;
+                        if (bpRoSeen.Add((s.RoId, isReRepair ? "LOC_REP" : "LOC_OTH")))
+                        {
+                            cntLocBp++;
+                            if (isReRepair) cntRepairedBp++;
+                            else cntOtherBp++;
+                        }
+                    }
+                    else { amtBpPay += amt; if (bpRoSeen.Add((s.RoId, "PAY"))) cntPayBp++; }
                 }
                 else if (IsGj(rt))
                 {
-                    hourGj += s.ActManHour ?? 0m;
-                    if (exp == "ROWARRANTY") { amtGjWarr += amt; if (gjRoSeen.Add(s.RoId)) cntWarrGj++; }
-                    else if (exp == "LOCAL") { amtGjLoc += amt; if (gjRoSeen.Add(s.RoId)) cntLocGj++; }
-                    else if (exp == "ROREPAIR") { amtGjPay += amt; if (gjRoSeen.Add(s.RoId)) cntPayGj++; }
-                    else { if (gjRoSeen.Add(s.RoId)) cntOtherGj++; }
+                    fallbackHourGj += s.ActManHour ?? 0m;
+                    if (exp == "ROWARRANTY") { amtGjWarr += amt; if (gjRoSeen.Add((s.RoId, "WARR"))) cntWarrGj++; }
+                    else if (exp == "LOCAL")
+                    {
+                        amtGjLoc += amt;
+                        if (gjRoSeen.Add((s.RoId, isReRepair ? "LOC_REP" : "LOC_OTH")))
+                        {
+                            cntLocGj++;
+                            if (isReRepair) cntRepairedGj++;
+                            else cntOtherGj++;
+                        }
+                    }
+                    else { amtGjPay += amt; if (gjRoSeen.Add((s.RoId, "PAY"))) cntPayGj++; }
                 }
             }
+            if (hourGj == 0m) hourGj = fallbackHourGj;
+            if (hourBp == 0m) hourBp = fallbackHourBp;
 
             decimal amtPartRo = 0m, amtPartSo = 0m, amtOil = 0m;
             foreach (var p in parts)
             {
+                roMap.TryGetValue(p.RoId, out var roInfo);
+                var rt = roInfo?.ROType ?? "";
+                var isReRepair = string.Equals(roInfo?.IsReRepair, "1", StringComparison.OrdinalIgnoreCase);
+                var exp = (p.ExpenseType ?? "ROREPAIR").Trim().ToUpperInvariant();
                 var factor = p.Factor == 0m ? 1m : p.Factor;
                 var amt = p.UnitPrice * p.NeedQty * factor * (1m + p.Vat / 100m);
                 if (amt == 0m && p.Amount > 0m) amt = p.Amount;
-                if (OilPartCodes.Contains(p.PartCode ?? ""))
+
+                if (IsBp(rt))
+                {
+                    if (exp == "ROWARRANTY") { amtBpWarr += amt; if (bpRoSeen.Add((p.RoId, "WARR"))) cntWarrBp++; }
+                    else if (exp == "ROINSURANCE") { amtBpIns += amt; if (bpRoSeen.Add((p.RoId, "INS"))) cntInsBp++; }
+                    else if (exp == "LOCAL")
+                    {
+                        amtBpLoc += amt;
+                        if (bpRoSeen.Add((p.RoId, isReRepair ? "LOC_REP" : "LOC_OTH")))
+                        {
+                            cntLocBp++;
+                            if (isReRepair) cntRepairedBp++;
+                            else cntOtherBp++;
+                        }
+                    }
+                    else { amtBpPay += amt; if (bpRoSeen.Add((p.RoId, "PAY"))) cntPayBp++; }
+                }
+                else if (IsGj(rt))
+                {
+                    if (exp == "ROWARRANTY") { amtGjWarr += amt; if (gjRoSeen.Add((p.RoId, "WARR"))) cntWarrGj++; }
+                    else if (exp == "LOCAL")
+                    {
+                        amtGjLoc += amt;
+                        if (gjRoSeen.Add((p.RoId, isReRepair ? "LOC_REP" : "LOC_OTH")))
+                        {
+                            cntLocGj++;
+                            if (isReRepair) cntRepairedGj++;
+                            else cntOtherGj++;
+                        }
+                    }
+                    else { amtGjPay += amt; if (gjRoSeen.Add((p.RoId, "PAY"))) cntPayGj++; }
+                }
+
+                if (OilPartCodes.Contains((p.PartCode ?? "").Trim()))
                     amtOil += amt;
-                if (string.Equals(p.ExpenseType, "SO", StringComparison.OrdinalIgnoreCase))
-                    amtPartSo += amt;
                 else if (p.FlagAccessory != "1")
                     amtPartRo += amt;
+            }
+
+            foreach (var l in soLines)
+            {
+                var amt = l.Amount > 0m ? l.Amount : l.Quantity * l.Price * (1m + l.Vat / 100m);
+                if (OilPartCodes.Contains((l.PartCode ?? "").Trim()))
+                    amtOil += amt;
+                else
+                    amtPartSo += amt;
             }
 
             var realDto = new RptKpiLegacy
@@ -440,23 +587,23 @@ public static class ReportModuleWave10Endpoints
                 RptBy = existing?.RptBy ?? (user.FindFirstValue("name") ?? "system"),
                 Status = existing?.Status ?? "P",
                 CreatedDate = existing?.CreatedDate ?? DateTime.UtcNow,
-                AdvisoryNumber = existing?.AdvisoryNumber ?? engineers.Count(e => e.IsEngineer == "0" || string.Equals(e.IsEngineer, "CVDV", StringComparison.OrdinalIgnoreCase)),
-                EnginerNumber = existing?.EnginerNumber ?? engineers.Count(e => e.IsEngineer != "0" && !string.Equals(e.IsEngineer, "CVDV", StringComparison.OrdinalIgnoreCase) && !string.Equals(e.IsEngineer, "BP", StringComparison.OrdinalIgnoreCase) && !string.Equals(e.IsEngineer, "KTVD", StringComparison.OrdinalIgnoreCase) && !string.Equals(e.IsEngineer, "KTVS", StringComparison.OrdinalIgnoreCase)),
-                EnginerBP = existing?.EnginerBP ?? engineers.Count(e => string.Equals(e.IsEngineer, "BP", StringComparison.OrdinalIgnoreCase) || string.Equals(e.IsEngineer, "KTVD", StringComparison.OrdinalIgnoreCase) || string.Equals(e.IsEngineer, "KTVS", StringComparison.OrdinalIgnoreCase)),
-                StaffOrther = existing?.StaffOrther ?? 0,
-                CavityRONumber = existing?.CavityRONumber ?? cavities.Count(c => !string.Equals(c.CompartmentType, "BP", StringComparison.OrdinalIgnoreCase) && !string.Equals(c.CompartmentType, "PARK", StringComparison.OrdinalIgnoreCase)),
-                CavityBPNumber = existing?.CavityBPNumber ?? cavities.Count(c => string.Equals(c.CompartmentType, "BP", StringComparison.OrdinalIgnoreCase)),
-                CavityParkingNumber = existing?.CavityParkingNumber ?? cavities.Count(c => string.Equals(c.CompartmentType, "PARK", StringComparison.OrdinalIgnoreCase)),
+                AdvisoryNumber = engineers.Count(e => e.IsEngineer == "1" || string.Equals(e.IsEngineer, "CVDV", StringComparison.OrdinalIgnoreCase)),
+                EnginerNumber = engineers.Count(e => e.IsEngineer == "2"),
+                EnginerBP = engineers.Count(e => e.IsEngineer == "3" || string.Equals(e.IsEngineer, "BP", StringComparison.OrdinalIgnoreCase) || string.Equals(e.IsEngineer, "KTVD", StringComparison.OrdinalIgnoreCase) || string.Equals(e.IsEngineer, "KTVS", StringComparison.OrdinalIgnoreCase)),
+                StaffOrther = engineers.Count(e => e.IsEngineer == "4"),
+                CavityRONumber = cavities.Count(c => c.CavityType == "1" || (string.IsNullOrEmpty(c.CavityType) && !string.Equals(c.CompartmentType, "BP", StringComparison.OrdinalIgnoreCase) && !string.Equals(c.CompartmentType, "PARK", StringComparison.OrdinalIgnoreCase))),
+                CavityBPNumber = cavities.Count(c => c.CavityType == "2" || (string.IsNullOrEmpty(c.CavityType) && string.Equals(c.CompartmentType, "BP", StringComparison.OrdinalIgnoreCase))),
+                CavityParkingNumber = cavities.Count(c => c.CavityType == "3" || (string.IsNullOrEmpty(c.CavityType) && string.Equals(c.CompartmentType, "PARK", StringComparison.OrdinalIgnoreCase))),
                 CountPaymentGJ = cntPayGj,
                 CountWarrantyGJ = cntWarrGj,
                 CountLocalGJ = cntLocGj,
-                CountRepairedGJ = 0,
+                CountRepairedGJ = cntRepairedGj,
                 CountOtherGJ = cntOtherGj,
                 CountPaymentBP = cntPayBp,
                 CountWarrantyBP = cntWarrBp,
                 CountInsurancePaymentBP = cntInsBp,
                 CountLocalBP = cntLocBp,
-                CountRepairedBP = 0,
+                CountRepairedBP = cntRepairedBp,
                 CountOrtherBP = cntOtherBp,
                 AmountGJPayment = Math.Round(amtGjPay, 2),
                 AmountGJWarranty = Math.Round(amtGjWarr, 2),
@@ -488,7 +635,7 @@ public static class ReportModuleWave10Endpoints
         {
             var isUpdate = !string.IsNullOrWhiteSpace(dto.AutoID);
             var errCode = isUpdate ? "ErrCarSv.Ser_RptKPI_Update" : "ErrCarSv.Ser_RptKPI_Create";
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, dto.UserDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, dto.UserDealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, dto.DealerCode, "ErrCarSv") is { } denied)
                 return denied;
 
@@ -587,7 +734,7 @@ public static class ReportModuleWave10Endpoints
         {
             var isWh = CheckWhFlag(checkWH);
             var errCode = isWh ? "ErrCarSv_WH.Ser_InvReportInsuranceDebitRpt_WH" : "ErrCarSv.Ser_InvReportInsuranceDebitRpt";
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, dealerCode, "ErrCarSv") is { } denied)
                 return (denied, null, null);
 
@@ -623,33 +770,51 @@ public static class ReportModuleWave10Endpoints
                     .Where(p => p.OrgId == t.OrgId && cusCdIds.Contains(p.CusDebitId) && p.PayDate <= endBound)
                     .ToListAsync();
 
-            var roDealerMap = await db.RepairOrders.AsNoTracking()
+            var roRaw = await db.RepairOrders.AsNoTracking()
                 .Where(r => r.OrgId == t.OrgId && r.RONo != null)
-                .GroupBy(r => r.RONo!)
-                .Select(grp => new { RONo = grp.Key, DealerCode = grp.Select(x => x.DealerCode).FirstOrDefault() })
-                .ToDictionaryAsync(x => x.RONo, x => x.DealerCode ?? "", StringComparer.OrdinalIgnoreCase);
+                .Select(r => new { DealerCode = r.DealerCode ?? "", RONo = r.RONo! })
+                .ToListAsync();
+            var roDealerSet = roRaw
+                .Select(r => (r.DealerCode.Trim().ToUpperInvariant(), r.RONo.Trim().ToUpperInvariant()))
+                .ToHashSet();
+            var roDealerByNo = roRaw
+                .GroupBy(r => r.RONo.Trim().ToUpperInvariant())
+                .ToDictionary(grp => grp.Key, grp => grp.Select(x => x.DealerCode.Trim()).FirstOrDefault() ?? "");
 
-            var insMap = insurers.ToDictionary(i => i.InsNo, i => i, StringComparer.OrdinalIgnoreCase);
+            var insByComposite = insurers
+                .GroupBy(i => ((i.DealerCode ?? "").Trim().ToUpperInvariant(), i.InsNo.Trim().ToUpperInvariant()))
+                .ToDictionary(grp => grp.Key, grp => grp.First());
+            var insFallbackMap = insurers
+                .GroupBy(i => i.InsNo.Trim().ToUpperInvariant())
+                .ToDictionary(grp => grp.Key, grp => grp.First());
             var debitIdToIns = debits.ToDictionary(d => d.Id, d => d.InsNo ?? "");
             var cusIdToIns = cusDebits.ToDictionary(c => c.Id, c => c.InsNo ?? "");
 
-            var allKeys = new HashSet<string>(insMap.Keys, StringComparer.OrdinalIgnoreCase);
-            foreach (var d in debits) if (!string.IsNullOrWhiteSpace(d.InsNo)) allKeys.Add(d.InsNo);
-            foreach (var c in cusDebits) if (!string.IsNullOrWhiteSpace(c.InsNo)) allKeys.Add(c.InsNo!);
+            var allKeys = new HashSet<string>(insFallbackMap.Keys, StringComparer.OrdinalIgnoreCase);
+            foreach (var d in debits) if (!string.IsNullOrWhiteSpace(d.InsNo)) allKeys.Add(d.InsNo.Trim());
+            foreach (var c in cusDebits) if (!string.IsNullOrWhiteSpace(c.InsNo)) allKeys.Add(c.InsNo!.Trim());
 
             var rows = new List<TotalInsDebitRow>();
             foreach (var key in allKeys.OrderBy(k => k))
             {
                 if (!string.IsNullOrWhiteSpace(insNo) && !string.Equals(key, insNo.Trim(), StringComparison.OrdinalIgnoreCase))
                     continue;
-                insMap.TryGetValue(key, out var mIns);
+                SerInsurance? mIns = null;
+                if (!string.IsNullOrWhiteSpace(targetDealer))
+                    insByComposite.TryGetValue((targetDealer.ToUpperInvariant(), key.ToUpperInvariant()), out mIns);
+                if (mIns == null)
+                    insFallbackMap.TryGetValue(key.ToUpperInvariant(), out mIns);
 
                 decimal dBefore = 0m, dPeriod = 0m, pBefore = 0m, pPeriod = 0m;
-                foreach (var d in debits.Where(x => string.Equals(x.InsNo, key, StringComparison.OrdinalIgnoreCase)))
+                foreach (var d in debits.Where(x => string.Equals(x.InsNo?.Trim(), key, StringComparison.OrdinalIgnoreCase)))
                 {
-                    if (!string.IsNullOrWhiteSpace(targetDealer) && !string.IsNullOrWhiteSpace(d.RONo)
-                        && roDealerMap.TryGetValue(d.RONo, out var rDlr) && !string.Equals(rDlr, targetDealer, StringComparison.OrdinalIgnoreCase))
-                        continue;
+                    if (!string.IsNullOrWhiteSpace(targetDealer) && !string.IsNullOrWhiteSpace(d.RONo))
+                    {
+                        var roUpper = d.RONo.Trim().ToUpperInvariant();
+                        var dlUpper = targetDealer.Trim().ToUpperInvariant();
+                        if (roDealerByNo.ContainsKey(roUpper) && !roDealerSet.Contains((dlUpper, roUpper)))
+                            continue;
+                    }
                     if (d.DebitDate < fDt.Date) dBefore += d.DebitAmount;
                     else dPeriod += d.DebitAmount;
                 }
@@ -731,27 +896,42 @@ public static class ReportModuleWave10Endpoints
         {
             var isWh = CheckWhFlag(checkWH);
             var errCode = isWh ? "ErrCarSv.Rpt_DMSSer_Rpt_DMSClaim_WH" : "ErrCarSv.Rpt_DMSSer_Rpt_DMSClaim";
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
-            if (GuardDealerScope(isHtc, effUserDealer, dealerCode, "ErrCarSv") is { } denied)
-                return (denied, null, null);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
+
+            var reqDealers = (dealerCode ?? "")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (reqDealers.Count == 0 && !isHtc && !string.IsNullOrEmpty(effUserDealer) && effUserDealer != "__NONE__")
+                reqDealers.Add(effUserDealer);
+            if (!isHtc)
+            {
+                if (reqDealers.Count == 0 && GuardDealerScope(isHtc, effUserDealer, null, "ErrCarSv") is { } d0)
+                    return (d0, null, null);
+                foreach (var rd in reqDealers)
+                {
+                    if (GuardDealerScope(isHtc, effUserDealer, rd, "ErrCarSv") is { } denied)
+                        return (denied, null, null);
+                }
+            }
 
             if (!TryParseMonth(fromMonth, out var fMo) || !TryParseMonth(toMonth, out var tMo))
-                return (Results.BadRequest(new { error = "ErrHTC.Rpt_DMSSer_Rpt_DMSClaim_InvalidInput", message = "Từ tháng / Đến tháng phải có định dạng YYYY-MM." }), null, null);
+                return (Results.BadRequest(new { error = errCode, message = "Từ tháng / Đến tháng phải có định dạng YYYY-MM." }), null, null);
             if (fMo > tMo)
                 return (Results.BadRequest(new { error = errCode, message = "Từ tháng không được lớn hơn đến tháng." }), null, null);
-            if (tMo >= fMo.AddYears(1))
+            if (fMo.AddYears(1) < tMo)
                 return (Results.BadRequest(new { error = errCode, message = "Khoảng thời gian tra cứu tối đa 12 tháng." }), null, null);
 
-            var targetDealer = !isHtc ? effUserDealer : (string.IsNullOrWhiteSpace(dealerCode) ? null : dealerCode.Trim());
-            if (isHtc && string.IsNullOrWhiteSpace(targetDealer))
-                return (Results.BadRequest(new { error = "ErrHTC.Rpt_DMSSer_Rpt_DMSClaim_InvalidInput", message = "Vui lòng chọn Đại lý (DealerCode)." }), null, null);
+            if (isHtc && reqDealers.Count == 0)
+                return (Results.BadRequest(new { error = errCode, message = "Vui lòng chọn Đại lý (DealerCode)." }), null, null);
 
             var dtFrom = fMo;
             var dtToEnd = tMo.AddMonths(1).AddTicks(-1);
+            var dealerSet = reqDealers.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             // Số xe bán lẻ (SELLCUSTOMER) theo nguồn WSHTC.Rpt_DMSSer_Rpt_DMSClaim
             var deals = await db.DealerDeals.AsNoTracking()
-                .Where(d => d.OrgId == t.OrgId && d.DealerCode == targetDealer && d.DealerCodeBuyer == null)
+                .Where(d => d.OrgId == t.OrgId && d.DealerCode != null && dealerSet.Contains(d.DealerCode) && d.DealerCodeBuyer == null)
                 .Select(d => new { d.Id })
                 .ToListAsync();
             var dealIds = deals.Select(d => d.Id).ToHashSet();
@@ -763,11 +943,12 @@ public static class ReportModuleWave10Endpoints
                         && dd.DeliveryDate != null && dd.DeliveryDate >= dtFrom && dd.DeliveryDate <= dtToEnd)
                     .CountAsync();
 
-            var dealer = await db.Dealers.AsNoTracking()
-                .FirstOrDefaultAsync(d => d.OrgId == t.OrgId && d.DealerCode == targetDealer);
+            var dealerMap = await db.Dealers.AsNoTracking()
+                .Where(d => d.OrgId == t.OrgId && dealerSet.Contains(d.DealerCode))
+                .ToDictionaryAsync(d => d.DealerCode, d => d.DealerName, StringComparer.OrdinalIgnoreCase);
 
             var complaints = await db.ServiceComplaints.AsNoTracking()
-                .Where(c => c.OrgId == t.OrgId && c.DealerCode == targetDealer
+                .Where(c => c.OrgId == t.OrgId && c.DealerCode != null && dealerSet.Contains(c.DealerCode)
                     && ((c.CreatDate != null && c.CreatDate >= dtFrom && c.CreatDate <= dtToEnd)
                         || (c.CreatDate == null && c.CreatedAt >= dtFrom && c.CreatedAt <= dtToEnd)))
                 .OrderByDescending(c => c.CreatDate ?? c.CreatedAt)
@@ -804,19 +985,22 @@ public static class ReportModuleWave10Endpoints
                 if (claimType == "42") slKnXeMoi++;
                 else slKnChatLuong++;
 
+                var dCode = c.DealerCode ?? reqDealers.FirstOrDefault() ?? "";
+                dealerMap.TryGetValue(dCode, out var dName);
                 rows.Add(new DmsClaimRow
                 {
                     ClaimCode = c.ClaimNo,
                     ClaimType = claimType,
                     ClaimTypeName = claimTypeName,
-                    DealerCode = c.DealerCode ?? targetDealer!,
-                    DealerName = dealer?.DealerName ?? targetDealer!,
+                    DealerCode = dCode,
+                    DealerName = dName ?? dCode,
                     PlateNo = c.PlateNo,
                     FrameNo = car?.FrameNo ?? "",
                     ModelName = car?.ModelCode ?? "",
                     CustomerName = cus?.CusName ?? car?.CusName ?? "",
                     CustomerPhone = cus?.Tel ?? cus?.Mobile ?? car?.CusMobile ?? "",
                     CreateDTime = (c.CreatDate ?? c.CreatedAt).ToString("yyyy-MM-dd HH:mm"),
+                    ReceiveDate = c.ReceiveDate?.ToString("yyyy-MM-dd HH:mm") ?? "",
                     ClaimStatus = string.IsNullOrWhiteSpace(c.ProcessDetail) ? "Mới tiếp nhận" : "Đang xử lý",
                     Content = c.CusRequest ?? "",
                     Remark = c.ProcessDetail ?? ""
@@ -825,11 +1009,13 @@ public static class ReportModuleWave10Endpoints
 
             var ratePercent = qtySell > 0 ? Math.Round(slKnXeMoi * 100.0 / qtySell, 2) : 0.0;
             var rateEval = qtySell <= 0 ? "N/A" : (ratePercent <= 5.0 ? "Tốt" : (ratePercent <= 15.0 ? "Đạt" : "Chưa đạt"));
+            var dealerCodeJoined = string.Join(",", reqDealers);
+            var dealerNameJoined = string.Join(", ", reqDealers.Select(dc => dealerMap.TryGetValue(dc, out var dn) ? dn : dc));
 
             return (null, new
             {
-                dealerCode = targetDealer,
-                dealerName = dealer?.DealerName ?? targetDealer,
+                dealerCode = dealerCodeJoined,
+                dealerName = dealerNameJoined,
                 fromMonth = fMo.ToString("yyyy-MM"),
                 toMonth = tMo.ToString("yyyy-MM"),
                 source = isWh ? "WH" : "LIVE",
@@ -859,8 +1045,8 @@ public static class ReportModuleWave10Endpoints
             var (err, _, rows) = await RunDmsClaimAsync(db, t, user, dealerCode, fromMonth, toMonth, checkWH, userDealerCode);
             if (err != null) return err;
             return CsvResult("DMSClaim.csv",
-                new[] { "ClaimCode", "ClaimType", "ClaimTypeName", "DealerCode", "PlateNo", "FrameNo", "ModelName", "CustomerName", "CustomerPhone", "CreateDTime", "ClaimStatus", "Content", "Remark" },
-                rows!.Select(x => new object?[] { x.ClaimCode, x.ClaimType, x.ClaimTypeName, x.DealerCode, x.PlateNo, x.FrameNo, x.ModelName, x.CustomerName, x.CustomerPhone, x.CreateDTime, x.ClaimStatus, x.Content, x.Remark }));
+                new[] { "ClaimCode", "ClaimType", "ClaimTypeName", "DealerCode", "PlateNo", "FrameNo", "ModelName", "CustomerName", "CustomerPhone", "CreateDTime", "ReceiveDate", "ClaimStatus", "Content", "Remark" },
+                rows!.Select(x => new object?[] { x.ClaimCode, x.ClaimType, x.ClaimTypeName, x.DealerCode, x.PlateNo, x.FrameNo, x.ModelName, x.CustomerName, x.CustomerPhone, x.CreateDTime, x.ReceiveDate, x.ClaimStatus, x.Content, x.Remark }));
         });
 
         // =========================================================================
@@ -876,7 +1062,7 @@ public static class ReportModuleWave10Endpoints
         {
             var isWh = CheckWhFlag(checkWH);
             var errCode = isWh ? "Rpt_ProfileGuaranteeEffect_WH" : "Rpt_ProfileGuaranteeEffect";
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, dealerCode, "ErrHTC") is { } denied)
                 return (denied, null, null);
 
@@ -902,18 +1088,23 @@ public static class ReportModuleWave10Endpoints
                 .Where(s => s.OrgId == t.OrgId && s.ApprovedDate != null && s.ApprovedDate >= apprFrom.Date
                     && (apprTo == null || s.ApprovedDate <= apprTo.Value))
                 .ToListAsync();
-            var soMap = sos.ToDictionary(s => s.SoCode, s => s, StringComparer.OrdinalIgnoreCase);
+            var soMap = sos.Where(s => !string.IsNullOrWhiteSpace(s.SoCode))
+                .GroupBy(s => s.SoCode.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g1 => g1.Key, g1 => g1.First(), StringComparer.OrdinalIgnoreCase);
 
             var bgDtls = await db.BankGuaranteeDtls.AsNoTracking()
-                .Where(d => d.OrgId == t.OrgId && d.GuaranteeDetailStatus != "R" && d.GuaranteeDetailStatus != "C")
+                .Where(d => d.OrgId == t.OrgId && (d.GuaranteeDetailStatus == "P" || d.GuaranteeDetailStatus == "A" || d.GuaranteeDetailStatus == "F"))
                 .ToListAsync();
             var bgs = await db.BankGuarantees.AsNoTracking()
-                .Where(g1 => g1.OrgId == t.OrgId && g1.Status != "R" && g1.Status != "C")
+                .Where(g1 => g1.OrgId == t.OrgId && (g1.Status == "A" || g1.Status == "F"))
                 .ToDictionaryAsync(g1 => g1.Id);
 
-            var pmts = await db.PmtPayments.AsNoTracking()
+            var pmtsRaw = await db.PmtPayments.AsNoTracking()
                 .Where(p => p.OrgId == t.OrgId && p.PaymentStatus == "F")
-                .ToDictionaryAsync(p => p.PaymentNo, StringComparer.OrdinalIgnoreCase);
+                .ToListAsync();
+            var pmts = pmtsRaw.Where(p => !string.IsNullOrWhiteSpace(p.PaymentNo))
+                .GroupBy(p => p.PaymentNo.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g1 => g1.Key, g1 => g1.First(), StringComparer.OrdinalIgnoreCase);
             var pmtDtls = await db.PmtPaymentDetails.AsNoTracking()
                 .Where(pd => pd.OrgId == t.OrgId)
                 .ToListAsync();
@@ -957,14 +1148,22 @@ public static class ReportModuleWave10Endpoints
                 var drc = docReqCars.FirstOrDefault(rc => rc.CarId == c.CarId);
                 var docReq = (drc != null && docReqs.TryGetValue(drc.RequestId, out var drObj)) ? drObj : null;
                 var typeCrr = drc?.CarDocReqTypeCRR ?? docReq?.TypeCRR ?? "";
-                if (typeReport == "0" && !(typeCrr is "NORMAL" or "SPECIAL" or "")) continue;
-                if (typeReport == "1" && typeCrr != "DEALER") continue;
+                var isTtDealer = string.Equals(typeCrr, "SPECIAL", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(typeCrr, "DEALER", StringComparison.OrdinalIgnoreCase);
+                if (typeReport == "0" && isTtDealer) continue;
+                if (typeReport == "1" && !isTtDealer) continue;
 
-                var carPmtDtls = pmtDtls.Where(pd => pd.CarId == c.CarId && pmts.TryGetValue(pd.PaymentNo, out var pm)
-                    && (pmtEndLimit == null || (pm.PaymentEndDate != null && pm.PaymentEndDate <= pmtEndLimit.Value))).ToList();
+                var carAllPmtDtls = pmtDtls.Where(pd => pd.CarId == c.CarId && pmts.TryGetValue(pd.PaymentNo, out _)).ToList();
+                var maxPmtDate = carAllPmtDtls
+                    .Select(pd => pmts.TryGetValue(pd.PaymentNo, out var pm) ? pm.PaymentEndDate : null)
+                    .Where(dt => dt != null)
+                    .Max();
+                if (pmtEndLimit != null && (maxPmtDate == null || maxPmtDate > pmtEndLimit.Value)) continue;
+
+                var carPmtDtls = carAllPmtDtls.Where(pd => pmtEndLimit == null
+                    || (pmts.TryGetValue(pd.PaymentNo, out var pm) && pm.PaymentEndDate != null && pm.PaymentEndDate <= pmtEndLimit.Value)).ToList();
                 var grtPaidAmt = carPmtDtls.Where(pd => !string.IsNullOrWhiteSpace(pd.GuaranteeNo)).Sum(pd => pd.Amount ?? 0m);
-                var lastPmtNo = carPmtDtls.LastOrDefault()?.PaymentNo ?? "";
-                var lastPmtDate = !string.IsNullOrEmpty(lastPmtNo) && pmts.TryGetValue(lastPmtNo, out var lastPm) ? lastPm.PaymentEndDate : null;
+                var lastPmtDate = maxPmtDate;
 
                 var inv = vatHtcs.FirstOrDefault(v => string.Equals(v.RefNo, c.CarId, StringComparison.OrdinalIgnoreCase) || string.Equals(v.RefNo, c.VIN, StringComparison.OrdinalIgnoreCase));
                 var dlv = dlvSet.FirstOrDefault(d => d.VIN == c.VIN);
@@ -1062,7 +1261,7 @@ public static class ReportModuleWave10Endpoints
             string? dealerCode, string? checkWH, string? userDealerCode)
         {
             var isWh = CheckWhFlag(checkWH);
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, dealerCode, "ErrHTC") is { } denied)
                 return (denied, null, null);
 
@@ -1202,7 +1401,7 @@ public static class ReportModuleWave10Endpoints
         {
             var isWh = CheckWhFlag(checkWH);
             var errCode = "ErrHTC.Rpt_PmtGuaranteeBankMarketSum_01";
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, dealerCode, "ErrHTC") is { } denied)
                 return (denied, null, null);
 
@@ -1321,7 +1520,7 @@ public static class ReportModuleWave10Endpoints
                 ? "ErrHTC.Rpt_DLSDealLoanEUBankMarketSum_01"
                 : (isWh ? "ErrHTC.Rpt_PmtPaymentLoanBankMarketSum_01_WH" : "ErrHTC.Rpt_PmtPaymentLoanBankMarketSum_01_Main");
 
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, dealerCode, "ErrHTC") is { } denied)
                 return (denied, null, null);
 
@@ -1340,7 +1539,8 @@ public static class ReportModuleWave10Endpoints
             if (m == "EU")
             {
                 var dealsQ = db.DealerDeals.AsNoTracking()
-                    .Where(d => d.OrgId == t.OrgId && d.SalesType != "F7" && d.BankCode != null && d.BankCode != "");
+                    .Where(d => d.OrgId == t.OrgId && d.SalesType != "F7" && d.BankCode != null && d.BankCode != ""
+                        && d.DealDate >= fMo && d.DealDate <= endDt);
                 if (!string.IsNullOrWhiteSpace(targetDealer)) dealsQ = dealsQ.Where(d => d.DealerCode == targetDealer);
                 var dealList = await dealsQ.ToListAsync();
                 var dIds = dealList.Select(d => d.Id).ToHashSet();
@@ -1349,14 +1549,13 @@ public static class ReportModuleWave10Endpoints
                 var dtls = dIds.Count == 0
                     ? new()
                     : await db.DealerDealDetails.AsNoTracking()
-                        .Where(dd => dd.OrgId == t.OrgId && dIds.Contains(dd.DealId)
-                            && dd.DeliveryDate != null && dd.DeliveryDate >= fMo && dd.DeliveryDate <= endDt)
+                        .Where(dd => dd.OrgId == t.OrgId && dIds.Contains(dd.DealId))
                         .ToListAsync();
 
                 var grouped = dtls.Select(dd => new
                 {
-                    BankCodeParent = CleanBankParent(dMap[dd.DealId].BankCode, bankMap),
-                    Month = dd.DeliveryDate!.Value.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                    BankCodeParent = (dMap[dd.DealId].BankCode ?? "").Trim(),
+                    Month = dMap[dd.DealId].DealDate.ToString("yyyy-MM", CultureInfo.InvariantCulture),
                     Amount = dd.PriceAFVAT > 0m ? dd.PriceAFVAT : (dd.Price ?? 0m)
                 }).Where(x => string.IsNullOrWhiteSpace(bankCode) || string.Equals(x.BankCodeParent, bankCode.Trim(), StringComparison.OrdinalIgnoreCase))
                   .GroupBy(x => new { x.BankCodeParent, x.Month }).ToList();
@@ -1452,7 +1651,7 @@ public static class ReportModuleWave10Endpoints
         {
             var isWh = CheckWhFlag(checkWH);
             var errCode = isWh ? "ErrHTC.Rpt_PmtPaymentLoanBankMarketSum_01_WH" : "ErrHTC.Rpt_PmtPaymentLoanBankMarketSum_01_Main";
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, dealerCode, "ErrHTC") is { } denied)
                 return (denied, null, null);
 
@@ -1554,7 +1753,7 @@ public static class ReportModuleWave10Endpoints
             string? dealerCode, string? planMonth, string? planTimes, string? userDealerCode)
         {
             var errCode = "ErrHTC.Rpt_PlanRetail_Get";
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, dealerCode, "ErrHTC") is { } denied)
                 return (denied, null, null);
 
@@ -1665,14 +1864,14 @@ public static class ReportModuleWave10Endpoints
 
         g.MapPost("/plan-retail-dtl/save", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, PlanRetailDtlSaveDto dto) =>
         {
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, dto.UserDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, dto.UserDealerCode);
             var header = await db.PlanRetails.FirstOrDefaultAsync(p => p.OrgId == t.OrgId && p.Id == dto.PlanRetailId);
             if (header == null)
                 return Results.NotFound(new { error = "ErrHTC.Rpt_PlanRetail_CheckDB_PlanRetailNotFound", message = "Không tìm thấy kế hoạch bán lẻ." });
             if (GuardDealerScope(isHtc, effUserDealer, header.DealerCode, "ErrHTC") is { } denied)
                 return denied;
-            if (!string.Equals(header.PRStatus, "P", StringComparison.OrdinalIgnoreCase))
-                return Results.BadRequest(new { error = "ErrHTC.Rpt_PlanRetail_CheckDB_PRStatusInvalid", message = "Chỉ được phép cập nhật kế hoạch bán lẻ ở trạng thái Chờ duyệt (P)." });
+            if (!string.Equals(header.PRStatus, "P", StringComparison.OrdinalIgnoreCase) && !string.Equals(header.PRStatus, "C", StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { error = "ErrHTC.Rpt_PlanRetail_CheckDB_PRStatusInvalid", message = "Chỉ được phép cập nhật kế hoạch bán lẻ ở trạng thái Chờ duyệt (P) hoặc Đóng (C)." });
             if (dto.Details == null || dto.Details.Count == 0)
                 return Results.BadRequest(new { error = "ErrHTC.Rpt_PlanRetail_Update", message = "Danh sách chi tiết kế hoạch không được trống." });
 
@@ -1724,8 +1923,8 @@ public static class ReportModuleWave10Endpoints
             int? yearPlan, string? dealerCode, string? checkWH, string? userDealerCode)
         {
             var isWh = CheckWhFlag(checkWH);
-            var errCode = isWh ? "Rpt_TheoDoiKiemTraDatHang_WH" : "Rpt_TheoDoiKiemTraDatHang";
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            var errCode = isWh ? "ErrHTC.Rpt_TheoDoiKiemTraDatHang_WH" : "ErrHTC.Rpt_TheoDoiKiemTraDatHang";
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, dealerCode, "ErrHTC") is { } denied)
                 return (denied, null, null);
 
@@ -1740,16 +1939,16 @@ public static class ReportModuleWave10Endpoints
             var yrStr = yr.ToString(CultureInfo.InvariantCulture);
             var prevDec = $"{yr - 1}-12";
 
-            // Bảng tổng hợp 1: BPL_BusinessPlanDtl
+            // Bảng tổng hợp 1: BPL_BusinessPlanDtl (chỉ lấy A2 + ACTUAL)
             var bphCodes = await db.BusinessPlanHeaders.AsNoTracking()
-                .Where(h => h.OrgId == t.OrgId && h.DealerCode == targetDealer && h.YearPlan == yr)
+                .Where(h => h.OrgId == t.OrgId && h.DealerCode == targetDealer && h.YearPlan == yr
+                    && h.Status == "A2" && h.Version == "ACTUAL")
                 .Select(h => h.BusinessPlanCode)
                 .ToListAsync();
             var bplDtls = bphCodes.Count == 0
                 ? new()
                 : await db.BusinessPlanDtls.AsNoTracking()
-                    .Where(d => d.OrgId == t.OrgId && bphCodes.Contains(d.BusinessPlanCode)
-                        && (d.BusinessPlanDtlStatus == "P" || d.BusinessPlanDtlStatus == "A1" || d.BusinessPlanDtlStatus == "A2"))
+                    .Where(d => d.OrgId == t.OrgId && bphCodes.Contains(d.BusinessPlanCode))
                     .ToListAsync();
 
             // Dữ liệu đặt hàng DMS40SoRoots (SOType == "P") & Dự báo EstimateOrders (Status == "A2")
@@ -1840,14 +2039,16 @@ public static class ReportModuleWave10Endpoints
                 specMap.TryGetValue(spec, out var sDesc);
                 var ordArr = new int[12];
                 var estArr = new int[12];
-                var diffOrdVsEst = new int[12];
+                var diffOrdVsEst = new string[12];
                 var estOld = estPrevDecBySpec.GetValueOrDefault((model, spec));
                 for (int i = 0; i < 12; i++)
                 {
                     ordArr[i] = ordBySpecMonth.GetValueOrDefault((model, spec, i + 1));
                     estArr[i] = estBySpecMonth.GetValueOrDefault((model, spec, i + 1));
                     var prevEst = i == 0 ? estOld : estArr[i - 1];
-                    diffOrdVsEst[i] = ordArr[i] - prevEst;
+                    diffOrdVsEst[i] = (i == 0 || ordArr[i] == 0 || prevEst == 0)
+                        ? "0%"
+                        : $"{ordArr[i] * 100 / prevEst}%";
                 }
                 detailRows.Add(new OrderTrackingSpecRow
                 {
@@ -1885,9 +2086,26 @@ public static class ReportModuleWave10Endpoints
         {
             var (err, _, rows) = await RunOrderTrackingCheckAsync(db, t, user, yearPlan, dealerCode, checkWH, userDealerCode);
             if (err != null) return err;
+            var headers = new List<string> { "ModelCode", "SpecCode", "SpecDescription", "QtyEOrdN1_Old", "TotalOrd", "TotalEst" };
+            for (int m = 1; m <= 12; m++)
+            {
+                headers.Add($"OrdM{m}");
+                headers.Add($"EstM{m}");
+                headers.Add($"RateM{m}");
+            }
             return CsvResult($"OrderTrackingCheck_{dealerCode}_{yearPlan}.csv",
-                new[] { "ModelCode", "SpecCode", "SpecDescription", "QtyEOrdN1_Old", "TotalOrd", "TotalEst", "OrdM1", "EstM1", "DiffM1", "OrdM2", "EstM2", "DiffM2", "OrdM3", "EstM3", "DiffM3" },
-                rows!.Select(x => new object?[] { x.ModelCode, x.SpecCode, x.SpecDescription, x.QtyEOrdN1_Old, x.TotalOrd, x.TotalEst, x.OrdByMonth[0], x.EstByMonth[0], x.DiffOrdVsPrevEst[0], x.OrdByMonth[1], x.EstByMonth[1], x.DiffOrdVsPrevEst[1], x.OrdByMonth[2], x.EstByMonth[2], x.DiffOrdVsPrevEst[2] }));
+                headers.ToArray(),
+                rows!.Select(x =>
+                {
+                    var cols = new List<object?> { x.ModelCode, x.SpecCode, x.SpecDescription, x.QtyEOrdN1_Old, x.TotalOrd, x.TotalEst };
+                    for (int m = 0; m < 12; m++)
+                    {
+                        cols.Add(x.OrdByMonth[m]);
+                        cols.Add(x.EstByMonth[m]);
+                        cols.Add(x.DiffOrdVsPrevEst[m]);
+                    }
+                    return cols.ToArray();
+                }));
         });
 
         // =========================================================================
@@ -1899,8 +2117,8 @@ public static class ReportModuleWave10Endpoints
             string? modelCode, string? ordMonth, string? orderStatusQtyReturn, string? checkWH, string? userDealerCode)
         {
             var isWh = CheckWhFlag(checkWH);
-            var errCode = isWh ? "Rpt_Statistic_MnfPlOrder_WH" : "ErrHTC.Rpt_MapVIN";
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            var errCode = isWh ? "ErrHTC.Rpt_MapVIN_WH" : "ErrHTC.Rpt_MapVIN";
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
             if (GuardHtcOnly(isHtc, effUserDealer, "ErrHTC") is { } denied)
                 return (denied, null, null);
 
@@ -1969,6 +2187,16 @@ public static class ReportModuleWave10Endpoints
                 });
             }
 
+            var vinSet = vins.Select(v => v.VIN).Where(v => !string.IsNullOrWhiteSpace(v)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var carStorageMap = vinSet.Count == 0
+                ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                : (await db.CarVinMasters.AsNoTracking()
+                    .Where(c => c.OrgId == t.OrgId && vinSet.Contains(c.VIN))
+                    .Select(c => new { c.VIN, c.StorageCodeCurrent })
+                    .ToListAsync())
+                    .GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(grp => grp.Key, grp => grp.Select(x => x.StorageCodeCurrent ?? "").FirstOrDefault() ?? "", StringComparer.OrdinalIgnoreCase);
+
             var vinList = vins.Select(v => new
             {
                 v.OrderNoMMSDelivery,
@@ -1979,6 +2207,7 @@ public static class ReportModuleWave10Endpoints
                 v.ColorCode,
                 v.VINYear,
                 v.OrdMonthMMSDelivery,
+                StorageCodeCurrent = carStorageMap.TryGetValue(v.VIN, out var stc) ? stc : "",
                 FinishDTime = v.FinishDTime?.ToString("yyyy-MM-dd HH:mm") ?? ""
             }).ToList();
 
@@ -2024,7 +2253,7 @@ public static class ReportModuleWave10Endpoints
             AppDbContext db, ITenantContext t, ClaimsPrincipal user,
             string? dealerCode, string? areaCode, string? htcStaffInCharge, string? baseMonth, string? userDealerCode)
         {
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, userDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, userDealerCode);
             if (GuardDealerScope(isHtc, effUserDealer, dealerCode, "ErrHTC") is { } denied)
                 return (denied, null, null);
 
@@ -2137,13 +2366,13 @@ public static class ReportModuleWave10Endpoints
                 var qtyM2 = (int)Math.Round(htcSuggests.FirstOrDefault(x => x.DealerCode == d && x.ModelCode == m && x.SpecCode == s && x.ColorExtCode == c && x.RptMonth == m2Str)?.Qty ?? 0m, 0);
                 var qtyTotalHtc = qtyM0 + qtyM1 + qtyM2;
 
-                var qtyTkBo = (int)Math.Round(dlrSuggests.FirstOrDefault(x => x.DealerCode == d && x.ModelCode == m && x.SpecCode == s && x.ColorExtCode == c && x.RptMonth == "TKBO")?.Qty ?? 1m, 0);
+                var qtyTkBo = (int)Math.Round(dlrSuggests.FirstOrDefault(x => x.DealerCode == d && x.ModelCode == m && x.SpecCode == s && x.ColorExtCode == c && x.RptMonth == "TKBO")?.Qty ?? 0m, 0);
                 var qtySum12M = retail12MByKey.GetValueOrDefault((d, m, s, c));
                 var qtyAvgSale = (int)Math.Round(qtySum12M / 12.0, MidpointRounding.AwayFromZero);
                 var qtyHdbl = hdblByKey.GetValueOrDefault((d, m, s, c));
                 var qtyTkBoDau = stockByKey.GetValueOrDefault((d, m, s, c));
                 var qtyTkBoCuoi = qtyTkBo * qtyAvgSale;
-                var qtyGoiY = Math.Max(0, qtyTkBoCuoi + qtyTotalHtc - qtyTkBoDau);
+                var qtyGoiY = qtyTkBoCuoi + qtyTotalHtc - qtyTkBoDau;
 
                 rows.Add(new OrderSuggestionRow
                 {
@@ -2166,15 +2395,15 @@ public static class ReportModuleWave10Endpoints
                 });
             }
 
-            // Tổng hợp theo Đại lý + Model (kết hợp Rtl_Qty từ BusinessPlanDtls)
+            // Tổng hợp theo Đại lý + Model (kết hợp Rtl_Qty từ BusinessPlanDtls: Status == A2 & Version == ACTUAL)
             var bphs = await db.BusinessPlanHeaders.AsNoTracking()
-                .Where(h => h.OrgId == t.OrgId && dSet.Contains(h.DealerCode) && h.YearPlan == m0Dt.Year)
+                .Where(h => h.OrgId == t.OrgId && dSet.Contains(h.DealerCode) && h.YearPlan == m0Dt.Year
+                    && h.Status == "A2" && h.Version == "ACTUAL")
                 .ToDictionaryAsync(h => h.BusinessPlanCode, h => h.DealerCode, StringComparer.OrdinalIgnoreCase);
             var bpDtls = bphs.Count == 0
                 ? new()
                 : await db.BusinessPlanDtls.AsNoTracking()
-                    .Where(bd => bd.OrgId == t.OrgId && bphs.Keys.Contains(bd.BusinessPlanCode)
-                        && (bd.BusinessPlanDtlStatus == "P" || bd.BusinessPlanDtlStatus == "A1" || bd.BusinessPlanDtlStatus == "A2"))
+                    .Where(bd => bd.OrgId == t.OrgId && bphs.Keys.Contains(bd.BusinessPlanCode))
                     .ToListAsync();
 
             var rtlByDealerModel = new Dictionary<(string D, string M), int>();
@@ -2218,7 +2447,7 @@ public static class ReportModuleWave10Endpoints
 
         g.MapPost("/order-suggestion/htc-save", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, OrderSuggestionSaveDto dto) =>
         {
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, dto.UserDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, dto.UserDealerCode);
             if (GuardHtcOnly(isHtc, effUserDealer, "ErrHTC") is { } denied)
                 return denied;
             if (dto.Items == null || dto.Items.Count == 0)
@@ -2258,7 +2487,7 @@ public static class ReportModuleWave10Endpoints
 
         g.MapPost("/order-suggestion/dealer-save", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, OrderSuggestionSaveDto dto) =>
         {
-            var (isHtc, effUserDealer) = ResolveDealerScope(user, dto.UserDealerCode);
+            var (isHtc, effUserDealer) = await ResolveDealerScopeAsync(db, t.OrgId, user, dto.UserDealerCode);
             if (dto.Items == null || dto.Items.Count == 0)
                 return Results.BadRequest(new { error = "ErrHTC.Rpt_GoiYDatHang_Dealer_Save_Input_Rpt_GoiYDatHang_DealerTblNotFound", message = "Danh sách TKBO đại lý không được trống." });
 
@@ -2361,6 +2590,7 @@ public static class ReportModuleWave10Endpoints
         public string CustomerName { get; set; } = "";
         public string CustomerPhone { get; set; } = "";
         public string CreateDTime { get; set; } = "";
+        public string ReceiveDate { get; set; } = "";
         public string ClaimStatus { get; set; } = "";
         public string Content { get; set; } = "";
         public string Remark { get; set; } = "";
@@ -2488,7 +2718,7 @@ public static class ReportModuleWave10Endpoints
         public int QtyEOrdN1_Old { get; set; }
         public int[] OrdByMonth { get; set; } = new int[12];
         public int[] EstByMonth { get; set; } = new int[12];
-        public int[] DiffOrdVsPrevEst { get; set; } = new int[12];
+        public string[] DiffOrdVsPrevEst { get; set; } = new string[12];
         public int TotalOrd { get; set; }
         public int TotalEst { get; set; }
     }

@@ -6,7 +6,7 @@
 <title>MiniHTC — Chi tiết kế hoạch bán lẻ đại lý</title>
 <style>
   :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:20px auto;padding:0 16px;line-height:1.45}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1580px;margin:20px auto;padding:0 16px;line-height:1.45}
   h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
   .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
   .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
@@ -20,12 +20,12 @@
   th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   .wrap{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:10px}
-  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+  .msg{font-size:13px;margin-left:8px} .err{color:#dc2626} .oktxt{color:#16a34a}
 </style>
 </head>
 <body>
 <h1>Chi tiết kế hoạch bán lẻ đại lý <span class="muted">(port 1:1 FrmRpt_PlanRetailDtl.cs — PlanRetails / PlanRetailDtls / PlanRetailModels)</span></h1>
-<p class="muted">Nguồn LIVE: BizHTC.Rpt_PlanRetail_Get / Rpt_PlanRetail_Update (chỉ lưu khi PRStatus = P).</p>
+<p class="muted">Nguồn LIVE: BizHTC.Rpt_PlanRetail_Get / Rpt_PlanRetail_Update (lưu khi PRStatus = P hoặc C).</p>
 
 <div class="card">
   <div class="row">
@@ -44,20 +44,24 @@
 
 <div class="card">
   <h3 style="margin-top:0">1. Tổng hợp theo Model</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Model</th><th class="num">Khả dụng ĐL</th><th class="num">KH Ký HĐ</th>
-        <th class="num">Lần 1</th><th class="num">Lần 2</th><th class="num">Lần 3</th>
-        <th class="num">Ký mới</th><th class="num">% Ký/KH</th><th class="num">Bán lẻ</th><th class="num">% BL/KH</th>
-      </tr>
-    </thead>
-    <tbody id="tbodySub"><tr><td colspan="10" class="muted">Nhấn Tải kế hoạch.</td></tr></tbody>
-  </table>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th><th class="num">Khả dụng ĐL</th><th class="num">KH Ký HĐ</th>
+          <th class="num">Lần 1</th><th class="num">Lần 2</th><th class="num">Lần 3</th>
+          <th class="num">Ký mới</th><th class="num">% Ký/KH</th>
+          <th class="num">Bán lẻ</th><th class="num">% BL/KH</th>
+          <th class="num">BL + HĐ</th><th class="num">% (BL+HĐ)/KH</th>
+        </tr>
+      </thead>
+      <tbody id="tbodySub"><tr><td colspan="12" class="muted">Nhấn Tải kế hoạch.</td></tr></tbody>
+    </table>
+  </div>
 </div>
 
 <div class="card">
-  <h3 style="margin-top:0">2. Chi tiết theo Spec &amp; Màu (sửa trực tiếp khi PRStatus = P)</h3>
+  <h3 style="margin-top:0">2. Chi tiết theo Spec &amp; Màu (sửa trực tiếp khi PRStatus = P/C)</h3>
   <div class="wrap">
     <table>
       <thead>
@@ -65,10 +69,26 @@
           <th>Model</th><th>Spec</th><th>Màu</th><th class="num">Khả dụng</th><th class="num">KH Ký</th>
           <th class="num">Lần 1</th><th class="num">Lần 2</th><th class="num">Lần 3</th>
           <th class="num">Lần 4</th><th class="num">Lần 5</th><th class="num">Lần 6</th>
-          <th class="num">Ký mới</th><th class="num">% Ký</th><th class="num">Bán lẻ</th><th class="num">% BL</th>
+          <th class="num">KH Kỳ (Inv)</th><th class="num">Ký mới</th><th class="num">Ký/ngày</th><th class="num">% Ký</th>
+          <th class="num">Bán lẻ</th><th class="num">BL/ngày</th><th class="num">% BL</th>
+          <th class="num">BL + HĐ</th><th class="num">% (BL+HĐ)/KH</th>
         </tr>
       </thead>
       <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">3. Kế hoạch tổng hợp Model (PlanRetailModels)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th><th class="num">SL Kế hoạch</th><th class="num">Đã bán lẻ</th><th class="num">KH Ký</th><th class="num">Ký mới</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyModels"><tr><td colspan="5" class="muted">Không có dữ liệu modelPlans.</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -92,6 +112,7 @@ async function getToken() {
       const txt = (await r.text()).trim();
       if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
       else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) localStorage.setItem("minihtc_token", TOKEN);
     }
   } catch (e) {}
   return TOKEN;
@@ -116,7 +137,8 @@ async function loadPlan() {
     <td class="num">${fmtNum(s.qtyPlan1st)}</td><td class="num">${fmtNum(s.qtyPlan2nd)}</td><td class="num">${fmtNum(s.qtyPlan3rd)}</td>
     <td class="num">${fmtNum(s.qtyNewSignInMonth)}</td><td class="num">${fmtNum(s.qtyNewSignPerTarget)}%</td>
     <td class="num">${fmtNum(s.qtyRetailed)}</td><td class="num">${fmtNum(s.qtyRetailedPerPlan)}%</td>
-  </tr>`).join("");
+    <td class="num">${fmtNum(s.qtyRetailAndCtr)}</td><td class="num">${fmtNum(s.qtyRetailAndCtrPerPlan)}%</td>
+  </tr>`).join("") || '<tr><td colspan="12" class="muted">Không có dữ liệu tổng hợp.</td></tr>';
   F("tbody").innerHTML = CURRENT_ITEMS.map((x, idx) => `<tr data-id="${x.id}">
     <td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.colorCode)}</td>
     <td><input class="cell" data-f="qtyAvailDealer" data-i="${idx}" type="number" min="0" value="${Number(x.qtyAvailDealer)}"></td>
@@ -127,9 +149,18 @@ async function loadPlan() {
     <td><input class="cell" data-f="qtyPlan4th" data-i="${idx}" type="number" min="0" value="${Number(x.qtyPlan4th)}"></td>
     <td><input class="cell" data-f="qtyPlan5th" data-i="${idx}" type="number" min="0" value="${Number(x.qtyPlan5th)}"></td>
     <td><input class="cell" data-f="qtyPlan6th" data-i="${idx}" type="number" min="0" value="${Number(x.qtyPlan6th)}"></td>
-    <td class="num">${fmtNum(x.qtyNewSignInMonth)}</td><td class="num">${fmtNum(x.qtyNewSignPerTarget)}%</td>
-    <td class="num">${fmtNum(x.qtyRetailed)}</td><td class="num">${fmtNum(x.qtyRetailedPerPlan)}%</td>
+    <td class="num">${fmtNum(x.qtyPlanInvMonth)}</td>
+    <td class="num">${fmtNum(x.qtyNewSignInMonth)}</td><td class="num">${fmtNum(x.qtyNewSignInDay)}</td><td class="num">${fmtNum(x.qtyNewSignPerTarget)}%</td>
+    <td class="num">${fmtNum(x.qtyRetailed)}</td><td class="num">${fmtNum(x.qtyAvgRetailDay)}</td><td class="num">${fmtNum(x.qtyRetailedPerPlan)}%</td>
+    <td class="num">${fmtNum(x.qtyRetailAndCtr)}</td><td class="num">${fmtNum(x.qtyRetailAndCtrPerPlan)}%</td>
   </tr>`).join("");
+  const mp = data.modelPlans || [];
+  F("tbodyModels").innerHTML = mp.length
+    ? mp.map(m => `<tr>
+        <td>${esc(m.modelCode)}</td><td class="num">${fmtNum(m.qtyPlan ?? m.quantity)}</td>
+        <td class="num">${fmtNum(m.qtyRetailed)}</td><td class="num">${fmtNum(m.qtyCtrSignTarget)}</td><td class="num">${fmtNum(m.qtyNewSignInMonth)}</td>
+      </tr>`).join("")
+    : '<tr><td colspan="5" class="muted">Không có dữ liệu modelPlans.</td></tr>';
   setMsg(`Đã nạp ${CURRENT_ITEMS.length} dòng (PRStatus=${esc(data.header && data.header.prStatus)})`, false);
 }
 

@@ -20,7 +20,7 @@
   tfoot td{font-weight:700;background:var(--bg-soft);border-top:2px solid var(--line)}
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   .wrap{overflow:auto;max-height:380px;border:1px solid var(--line);border-radius:10px}
-  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+  .msg{font-size:13px;margin-left:8px} .err{color:#dc2626} .oktxt{color:#16a34a}
 </style>
 </head>
 <body>
@@ -34,6 +34,8 @@
     <div><label>Model</label><input id="modelCode" type="text" placeholder="Tất cả"></div>
     <div><label>Tạo từ ngày</label><input id="createDTimeFrom" type="date"></div>
     <div><label>Tạo đến ngày</label><input id="createDTimeTo" type="date"></div>
+    <div><label>Duyệt ĐH từ ngày</label><input id="apprDTimeFrom" type="date"></div>
+    <div><label>Duyệt ĐH đến ngày</label><input id="apprDTimeTo" type="date"></div>
     <div><label>Tình trạng trả hàng</label>
       <select id="orderStatusQtyReturn"><option value="">Tất cả</option><option value="1">Hoàn thành</option><option value="0">Chưa hoàn thành</option></select>
     </div>
@@ -68,7 +70,7 @@
   <h3 style="margin-top:0">2. Danh sách VIN đã trả PDI (StoragePdiVins)</h3>
   <div class="wrap">
     <table>
-      <thead><tr><th>Số ĐH</th><th>VIN</th><th>Số máy</th><th>Model</th><th>Spec</th><th>Màu</th><th>Tháng ĐH</th><th>Ngày hoàn thành</th></tr></thead>
+      <thead><tr><th>Số ĐH</th><th>VIN</th><th>Số máy</th><th>Model</th><th>Spec</th><th>Màu</th><th>Tháng ĐH</th><th>Kho hiện tại</th><th>Ngày hoàn thành</th></tr></thead>
       <tbody id="tbodyVins"></tbody>
     </table>
   </div>
@@ -89,6 +91,7 @@ async function getToken() {
       const txt = (await r.text()).trim();
       if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
       else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) localStorage.setItem("minihtc_token", TOKEN);
     }
   } catch (e) {}
   return TOKEN;
@@ -103,6 +106,8 @@ function buildParams() {
   if (F("modelCode").value.trim()) qs.set("modelCode", F("modelCode").value.trim());
   if (F("createDTimeFrom").value) qs.set("createDTimeFrom", F("createDTimeFrom").value);
   if (F("createDTimeTo").value) qs.set("createDTimeTo", F("createDTimeTo").value);
+  if (F("apprDTimeFrom").value) qs.set("apprDTimeFrom", F("apprDTimeFrom").value);
+  if (F("apprDTimeTo").value) qs.set("apprDTimeTo", F("apprDTimeTo").value);
   if (F("orderStatusQtyReturn").value) qs.set("orderStatusQtyReturn", F("orderStatusQtyReturn").value);
   if (F("checkWH").checked) qs.set("checkWH", "true");
   return qs;
@@ -135,7 +140,7 @@ async function search() {
   F("tbodyVins").innerHTML = vins.map(v => `<tr>
     <td>${esc(v.orderNoMMSDelivery)}</td><td>${esc(v.vin)}</td><td>${esc(v.engineNo)}</td>
     <td>${esc(v.modelCode)}</td><td>${esc(v.specCode)}</td><td>${esc(v.colorCode)}</td>
-    <td>${esc(v.ordMonthMMSDelivery)}</td><td>${esc(v.finishDTime)}</td>
+    <td>${esc(v.ordMonthMMSDelivery)}</td><td>${esc(v.storageCodeCurrent)}</td><td>${esc(v.finishDTime)}</td>
   </tr>`).join("");
   setMsg(`Đã tải ${items.length} dòng ĐH / ${vins.length} VIN (${esc(data.source)})`, false);
 }

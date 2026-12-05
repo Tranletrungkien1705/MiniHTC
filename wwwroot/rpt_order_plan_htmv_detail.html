@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniHTC — Chi tiết Dự báo đặt hàng HTMV</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1480px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  input.num-edit{width:76px;text-align:right;padding:3px 6px}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;white-space:nowrap}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{opacity:.8;font-size:11px;text-transform:uppercase;background:var(--bg-soft);position:sticky;top:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto;max-height:360px;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Chi tiết Dự báo đặt hàng HTMV <span class="muted">(port 1:1 FrmBCDuBaoDatHangHTMVDetail.cs — OrdOrderPlanHtmvs / OrdOrderPlanHtmvDetails)</span></h1>
+<p class="muted">Nguồn LIVE: zTemp.0.30.Order.Ord_OrderPlan_HTMV_Get / _Update (chỉ dành cho tài khoản HTC).</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Mã kế hoạch</label><input id="orderPlanNo" type="text" placeholder="Tự chọn mới nhất nếu trống"></div>
+    <div><label>Loại kỳ</label><input id="reportTypeName" type="text" readonly></div>
+    <div><label>Kỳ</label><input id="periodDisplay" type="text" readonly></div>
+    <button class="primary" id="btnLoad">Tải dữ liệu</button>
+    <button class="ok" id="btnSave">Lưu cập nhật</button>
+    <button class="ok" id="btnExport">Xuất CSV</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">1. Tổng hợp theo Model</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th><th>Tên Model</th><th class="num">BO Duyệt</th><th class="num">ĐH Chờ</th><th class="num">Tổng nhu cầu</th>
+          <th class="num">Tồn kho HTC</th><th class="num">BO HTMV</th><th class="num">Tổng nguồn</th><th class="num">Tồn ĐH sau N-1</th>
+          <th class="num">Tồn kho ĐL</th><th class="num">Dự báo ĐH</th><th class="num">Đơn hàng N</th><th class="num">HTMV xác nhận</th><th class="num">Tồn ĐH sau N</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyModel"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">2. Chi tiết theo Spec (có thể sửa Dự báo ĐH, Đơn hàng N, HTMV xác nhận)</h3>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th><th>Spec</th><th>Mô tả xe</th><th class="num">BO Duyệt</th><th class="num">ĐH Chờ</th><th class="num">Tổng nhu cầu</th>
+          <th class="num">Tồn kho HTC</th><th class="num">BO HTMV</th><th class="num">Tổng nguồn</th><th class="num">Tồn ĐH sau N-1</th>
+          <th class="num">Tồn kho ĐL</th><th class="num">Dự báo ĐH</th><th class="num">Đơn hàng N</th><th class="num">HTMV xác nhận</th><th class="num">Tồn ĐH sau N</th>
+        </tr>
+      </thead>
+      <tbody id="tbodySpec"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const fmtNum = n => Number(n || 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+let currentSpecs = [];
+
+async function getToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) {
+      const txt = (await r.text()).trim();
+      if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
+      else if (txt.split(".").length === 3) { TOKEN = txt; }
+    }
+  } catch (e) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
+function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
+
+async function loadData(noArg) {
+  await getToken();
+  const no = noArg !== undefined ? noArg : F("orderPlanNo").value.trim();
+  const qs = new URLSearchParams();
+  if (no) qs.set("orderPlanNo", no);
+  setMsg("Đang tải...", false);
+  const r = await fetch("/api/mod/reports/order-plan-htmv-detail?" + qs.toString(), { headers: H() });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { setMsg(d.message || d.error || ("HTTP " + r.status), true); return; }
+  if (d.header) {
+    F("orderPlanNo").value = d.header.orderPlanNo || "";
+    F("reportTypeName").value = d.header.reportTypeName || "";
+    F("periodDisplay").value = d.header.periodDisplay || "";
+  }
+  const mRows = d.modelRows || [];
+  currentSpecs = d.specRows || [];
+  F("tbodyModel").innerHTML = mRows.map(x => `<tr>
+    <td>${esc(x.modelCode)}</td><td>${esc(x.modelName)}</td>
+    <td class="num">${fmtNum(x.qtyBOApp)}</td><td class="num">${fmtNum(x.qtySalesOrderP)}</td><td class="num">${fmtNum(x.total)}</td>
+    <td class="num">${fmtNum(x.qtyStock)}</td><td class="num">${fmtNum(x.qtyBOHTMV)}</td><td class="num">${fmtNum(x.tong)}</td>
+    <td class="num">${fmtNum(x.tonDHSauN1)}</td><td class="num">${fmtNum(x.qtyStockDealer)}</td>
+    <td class="num">${fmtNum(x.qtySalesOrderPlan)}</td><td class="num">${fmtNum(x.qtySalesOrder)}</td><td class="num">${fmtNum(x.qtyHTMVApp)}</td>
+    <td class="num"><strong>${fmtNum(x.tonDHSauN)}</strong></td>
+  </tr>`).join("");
+
+  F("tbodySpec").innerHTML = currentSpecs.map((x, idx) => `<tr>
+    <td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.specDescription)}</td>
+    <td class="num">${fmtNum(x.qtyBOApp)}</td><td class="num">${fmtNum(x.qtySalesOrderP)}</td><td class="num">${fmtNum(x.total)}</td>
+    <td class="num">${fmtNum(x.qtyStock)}</td><td class="num">${fmtNum(x.qtyBOHTMV)}</td><td class="num">${fmtNum(x.tong)}</td>
+    <td class="num">${fmtNum(x.tonDHSauN1)}</td><td class="num">${fmtNum(x.qtyStockDealer)}</td>
+    <td class="num"><input class="num-edit inp-plan" data-idx="${idx}" type="number" min="0" value="${Number(x.qtySalesOrderPlan || 0)}"></td>
+    <td class="num"><input class="num-edit inp-ord" data-idx="${idx}" type="number" min="0" value="${Number(x.qtySalesOrder || 0)}"></td>
+    <td class="num"><input class="num-edit inp-app" data-idx="${idx}" type="number" min="0" value="${Number(x.qtyHTMVApp || 0)}"></td>
+    <td class="num"><strong>${fmtNum(x.tonDHSauN)}</strong></td>
+  </tr>`).join("");
+  setMsg(`Đã tải ${currentSpecs.length} dòng Spec (${esc(d.source)})`, false);
+}
+
+async function saveData() {
+  await getToken();
+  const lines = currentSpecs.map((x, idx) => {
+    const planEl = document.querySelector(`.inp-plan[data-idx="${idx}"]`);
+    const ordEl = document.querySelector(`.inp-ord[data-idx="${idx}"]`);
+    const appEl = document.querySelector(`.inp-app[data-idx="${idx}"]`);
+    return {
+      specCode: x.specCode,
+      modelCode: x.modelCode,
+      qtySalesOrderPlan: parseFloat(planEl ? planEl.value : x.qtySalesOrderPlan || 0),
+      qtySalesOrder: parseFloat(ordEl ? ordEl.value : x.qtySalesOrder || 0),
+      qtyHTMVApp: parseFloat(appEl ? appEl.value : x.qtyHTMVApp || 0)
+    };
+  });
+  const r = await fetch("/api/mod/reports/order-plan-htmv-detail/save", {
+    method: "POST",
+    headers: H({"Content-Type": "application/json"}),
+    body: JSON.stringify({ orderPlanNo: F("orderPlanNo").value.trim(), lines })
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { setMsg(d.message || d.error || ("HTTP " + r.status), true); return; }
+  setMsg(`Đã cập nhật ${d.updated} dòng Spec cho ${esc(d.orderPlanNo)}`, false);
+  await loadData(d.orderPlanNo);
+}
+
+async function exportCsv() {
+  await getToken();
+  const qs = new URLSearchParams();
+  if (F("orderPlanNo").value.trim()) qs.set("orderPlanNo", F("orderPlanNo").value.trim());
+  const r = await fetch("/api/mod/reports/order-plan-htmv-detail/export?" + qs.toString(), { headers: H() });
+  if (!r.ok) { setMsg("Lỗi CSV: HTTP " + r.status, true); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Ord_OrderPlan_HTMVDetail.csv";
+  a.click();
+}
+
+F("btnLoad").addEventListener("click", () => loadData());
+F("btnSave").addEventListener("click", saveData);
+F("btnExport").addEventListener("click", exportCsv);
+loadData(new URLSearchParams(location.search).get("no") || "");
+</script>
+</body>
+</html>

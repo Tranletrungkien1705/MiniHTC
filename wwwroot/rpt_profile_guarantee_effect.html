@@ -6,7 +6,7 @@
 <title>MiniHTC — Tình trạng hồ sơ &amp; hiệu lực bảo lãnh</title>
 <style>
   :root{color-scheme:light dark;--line:#8883;--accent:#4f46e5;--ok:#16a34a;--bad:#dc2626;--bg-soft:#8881}
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1440px;margin:20px auto;padding:0 16px;line-height:1.45}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1600px;margin:20px auto;padding:0 16px;line-height:1.45}
   h1{font-size:20px;margin:0 0 4px} .muted{opacity:.68;font-size:13px} h3{font-size:14px;margin:10px 0 6px}
   .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
@@ -20,7 +20,7 @@
   tfoot td{font-weight:700;background:var(--bg-soft);border-top:2px solid var(--line)}
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   .wrap{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:10px}
-  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+  .msg{font-size:13px;margin-left:8px} .err{color:#dc2626} .oktxt{color:#16a34a}
 </style>
 </head>
 <body>
@@ -34,10 +34,22 @@
     <div><label>Đại lý</label><input id="dealerCode" type="text" placeholder="Tất cả"></div>
     <div><label>Ngân hàng BL</label><input id="grtBankCode" type="text" placeholder="VD: TCB"></div>
     <div><label>VIN</label><input id="vin" type="text" placeholder="Tùy chọn"></div>
+    <div><label>CarId</label><input id="carId" type="text" placeholder="Tùy chọn"></div>
+    <div><label>Số PLHĐ (DlrCtrNo)</label><input id="dlrCtrNo" type="text" placeholder="Tùy chọn"></div>
+    <div><label>Số ĐH (SOCode)</label><input id="soCode" type="text" placeholder="Tùy chọn"></div>
+    <div><label>Số BL NH</label><input id="bankGuaranteeNo" type="text" placeholder="Tùy chọn"></div>
     <div><label>Loại hồ sơ</label>
       <select id="typeReport"><option value="">Tất cả</option><option value="0">Quản lý nguồn (QĐN)</option><option value="1">Trực tiếp ĐL</option></select>
     </div>
     <div><label>TT Thế chấp</label><input id="statusMortageEnd" type="text" placeholder="VD: CHUA_GIAI_CHAP"></div>
+    <div><label>TT Hồ sơ</label><input id="documentsStatus" type="text" placeholder="DocumentsStatus"></div>
+    <div><label>Giải chấp từ</label><input id="mortageEndFrom" type="date"></div>
+    <div><label>Giải chấp đến</label><input id="mortageEndTo" type="date"></div>
+    <div><label>Hiệu lực BL từ</label><input id="dateStartFrom" type="date"></div>
+    <div><label>Hiệu lực BL đến</label><input id="dateStartTo" type="date"></div>
+    <div><label>Hết hạn BL từ</label><input id="dateEndFrom" type="date"></div>
+    <div><label>Hết hạn BL đến</label><input id="dateEndTo" type="date"></div>
+    <div><label>Tiền về đến</label><input id="paymentEndDateTo" type="date"></div>
     <div style="padding-bottom:6px">
       <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;opacity:1;font-size:13px">
         <input id="checkWH" type="checkbox"> WH
@@ -54,12 +66,16 @@
     <table>
       <thead>
         <tr>
-          <th class="num">STT</th><th>CarId</th><th>VIN</th><th>Đại lý</th><th>Model</th><th>Số ĐH</th><th>Ngày duyệt ĐH</th>
-          <th>Số BL NH</th><th>NH BL</th><th class="num">Giá trị BL</th><th class="num">Đã TT BL</th><th class="num">BL còn lại</th>
-          <th>Ngày HL</th><th>Ngày hết HL</th><th>TT Thế chấp</th><th>Hóa đơn HTC</th><th>Phiếu YC Hồ sơ</th><th>Loại CRR</th>
+          <th class="num">STT</th><th>CarId</th><th>VIN</th><th>Đại lý</th><th>Model</th><th>Spec</th><th>Màu</th>
+          <th>Số ĐH</th><th>Ngày duyệt ĐH</th><th>Số PLHĐ</th><th class="num">Đơn giá</th>
+          <th>Số BL NH</th><th>Mã BL</th><th>NH BL</th>
+          <th class="num">Giá trị BL</th><th class="num">Đã TT BL</th><th class="num">BL còn lại</th>
+          <th>Ngày HL</th><th>Ngày hết HL</th><th>NH Thế chấp</th><th>Ngày giải chấp</th><th>TT Thế chấp</th>
+          <th>TT Hồ sơ</th><th>Hóa đơn HTC</th><th>Phiếu YC Hồ sơ</th><th>Loại CRR</th>
+          <th>Ngày tiền về</th><th>Ngày nhận xe</th>
         </tr>
       </thead>
-      <tbody id="tbody"><tr><td colspan="18" class="muted">Nhập Ngày duyệt ĐH từ và nhấn Tìm kiếm.</td></tr></tbody>
+      <tbody id="tbody"><tr><td colspan="28" class="muted">Nhập Ngày duyệt ĐH từ và nhấn Tìm kiếm.</td></tr></tbody>
       <tfoot id="tfoot"></tfoot>
     </table>
   </div>
@@ -83,6 +99,7 @@ async function getToken() {
       const txt = (await r.text()).trim();
       if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
       else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) localStorage.setItem("minihtc_token", TOKEN);
     }
   } catch (e) {}
   return TOKEN;
@@ -90,15 +107,18 @@ async function getToken() {
 function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
 function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
 
+const FILTER_IDS = [
+  "approvedDateFrom","approvedDateTo","dealerCode","grtBankCode","vin","carId","dlrCtrNo","soCode","bankGuaranteeNo",
+  "typeReport","statusMortageEnd","documentsStatus","mortageEndFrom","mortageEndTo",
+  "dateStartFrom","dateStartTo","dateEndFrom","dateEndTo","paymentEndDateTo"
+];
+
 function buildParams() {
   const qs = new URLSearchParams();
-  if (F("approvedDateFrom").value) qs.set("approvedDateFrom", F("approvedDateFrom").value);
-  if (F("approvedDateTo").value) qs.set("approvedDateTo", F("approvedDateTo").value);
-  if (F("dealerCode").value.trim()) qs.set("dealerCode", F("dealerCode").value.trim());
-  if (F("grtBankCode").value.trim()) qs.set("grtBankCode", F("grtBankCode").value.trim());
-  if (F("vin").value.trim()) qs.set("vin", F("vin").value.trim());
-  if (F("typeReport").value) qs.set("typeReport", F("typeReport").value);
-  if (F("statusMortageEnd").value.trim()) qs.set("statusMortageEnd", F("statusMortageEnd").value.trim());
+  for (const id of FILTER_IDS) {
+    const v = F(id).value.trim();
+    if (v) qs.set(id, v);
+  }
   if (F("checkWH").checked) qs.set("checkWH", "true");
   return qs;
 }
@@ -111,24 +131,26 @@ async function search() {
   if (!r.ok) { setMsg(data.message || data.error || ("HTTP " + r.status), true); return; }
   const items = data.items || [];
   if (items.length === 0) {
-    F("tbody").innerHTML = '<tr><td colspan="18" class="muted">Không có dữ liệu hồ sơ bảo lãnh.</td></tr>';
+    F("tbody").innerHTML = '<tr><td colspan="28" class="muted">Không có dữ liệu hồ sơ bảo lãnh.</td></tr>';
     F("tfoot").innerHTML = "";
     setMsg("0 bản ghi (" + esc(data.source) + ")", false);
     return;
   }
   F("tbody").innerHTML = items.map((x, i) => `<tr>
     <td class="num">${i + 1}</td>
-    <td>${esc(x.carId)}</td><td>${esc(x.vin)}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.modelCode)}</td>
-    <td>${esc(x.soCode)}</td><td>${esc(x.osodApprovedDate)}</td><td>${esc(x.bankGuaranteeNo)}</td><td>${esc(x.grtBankCode)}</td>
+    <td>${esc(x.carId)}</td><td>${esc(x.vin)}</td><td>${esc(x.dealerCode)}</td><td>${esc(x.modelCode)}</td><td>${esc(x.specCode)}</td><td>${esc(x.colorCode)}</td>
+    <td>${esc(x.soCode)}</td><td>${esc(x.osodApprovedDate)}</td><td>${esc(x.dlrCtrNo)}</td><td class="num">${fmtNum(x.unitPriceActual)}</td>
+    <td>${esc(x.bankGuaranteeNo)}</td><td>${esc(x.guaranteeNo)}</td><td>${esc(x.grtBankCode)}</td>
     <td class="num">${fmtNum(x.guaranteeValue)}</td><td class="num">${fmtNum(x.guarenteePmtAmount_AF)}</td><td class="num">${fmtNum(x.guaranteeValueRemain)}</td>
-    <td>${esc(x.dateStart)}</td><td>${esc(x.dateEnd)}</td><td>${esc(x.statusMortageEnd)}</td>
-    <td>${esc(x.htcInvoiceNo)}</td><td>${esc(x.docReqNo)}</td><td>${esc(x.typeCRR)}</td>
+    <td>${esc(x.dateStart)}</td><td>${esc(x.dateEnd)}</td><td>${esc(x.mortageBankCode)}</td><td>${esc(x.mortageEndDate)}</td><td>${esc(x.statusMortageEnd)}</td>
+    <td>${esc(x.documentsStatus)}</td><td>${esc(x.htcInvoiceNo)}</td><td>${esc(x.docReqNo)}</td><td>${esc(x.typeCRR)}</td>
+    <td>${esc(x.paymentEndDate)}</td><td>${esc(x.dlvEndDate)}</td>
   </tr>`).join("");
   const t = data.totals || {};
   F("tfoot").innerHTML = `<tr>
-    <td colspan="9">Tổng cộng (${items.length} xe)</td>
+    <td colspan="14">Tổng cộng (${items.length} xe)</td>
     <td class="num">${fmtNum(t.guaranteeValue)}</td><td class="num">${fmtNum(t.guarenteePmtAmount_AF)}</td><td class="num">${fmtNum(t.guaranteeValueRemain)}</td>
-    <td colspan="6"></td>
+    <td colspan="11"></td>
   </tr>`;
   setMsg(`Đã tải ${items.length} xe (${esc(data.source)})`, false);
 }

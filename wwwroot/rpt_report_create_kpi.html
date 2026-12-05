@@ -16,7 +16,7 @@
   .row input,.row select,.row button{width:auto}
   button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
   button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
-  .msg{font-size:13px;margin-left:8px} .err{color:var(--bad)} .oktxt{color:var(--ok)}
+  .msg{font-size:13px;margin-left:8px} .err{color:#dc2626} .oktxt{color:#16a34a}
 </style>
 </head>
 <body>
@@ -55,16 +55,34 @@
 </div>
 
 <div class="card">
-  <h3 style="margin-top:0">Lượt xe &amp; Doanh thu thực tế</h3>
+  <h3 style="margin-top:0">Lượt xe GJ &amp; BP chi tiết</h3>
   <div class="grid">
     <div><label>Lượt GJ Thanh toán</label><input id="countPaymentGJ" type="number" min="0" value="0"></div>
     <div><label>Lượt GJ Bảo hành</label><input id="countWarrantyGJ" type="number" min="0" value="0"></div>
-    <div><label>Lượt GJ Nội bộ</label><input id="countLocalGJ" type="number" min="0" value="0"></div>
+    <div><label>Lượt GJ Nội bộ (tổng)</label><input id="countLocalGJ" type="number" min="0" value="0"></div>
+    <div><label>Lượt GJ Sửa chữa lại (Local)</label><input id="countRepairedGJ" type="number" min="0" value="0"></div>
+    <div><label>Lượt GJ Nội bộ khác</label><input id="countOtherGJ" type="number" min="0" value="0"></div>
     <div><label>Lượt BP Thanh toán</label><input id="countPaymentBP" type="number" min="0" value="0"></div>
-    <div><label>Lượt BP Bảo hiểm</label><input id="countInsurancePaymentBP" type="number" min="0" value="0"></div>
     <div><label>Lượt BP Bảo hành</label><input id="countWarrantyBP" type="number" min="0" value="0"></div>
-    <div><label>DT Dịch vụ GJ</label><input id="amountServiceGJ" type="number" step="0.01" value="0"></div>
-    <div><label>DT Dịch vụ BP</label><input id="amountServiceBP" type="number" step="0.01" value="0"></div>
+    <div><label>Lượt BP Bảo hiểm</label><input id="countInsurancePaymentBP" type="number" min="0" value="0"></div>
+    <div><label>Lượt BP Nội bộ (tổng)</label><input id="countLocalBP" type="number" min="0" value="0"></div>
+    <div><label>Lượt BP Sửa chữa lại (Local)</label><input id="countRepairedBP" type="number" min="0" value="0"></div>
+    <div><label>Lượt BP Nội bộ khác</label><input id="countOrtherBP" type="number" min="0" value="0"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Doanh thu &amp; Giờ công thực tế</h3>
+  <div class="grid">
+    <div><label>DT GJ Thanh toán</label><input id="amountGJPayment" type="number" step="0.01" value="0"></div>
+    <div><label>DT GJ Bảo hành</label><input id="amountGJWarranty" type="number" step="0.01" value="0"></div>
+    <div><label>DT GJ Nội bộ</label><input id="amountGJLocal" type="number" step="0.01" value="0"></div>
+    <div><label>DT BP Thanh toán</label><input id="amountBPPayment" type="number" step="0.01" value="0"></div>
+    <div><label>DT BP Bảo hành</label><input id="amountBPWarranty" type="number" step="0.01" value="0"></div>
+    <div><label>DT BP Bảo hiểm</label><input id="amountBPPaymentInsurance" type="number" step="0.01" value="0"></div>
+    <div><label>DT BP Nội bộ</label><input id="amountBPLocal" type="number" step="0.01" value="0"></div>
+    <div><label>DT Dịch vụ GJ (Tổng)</label><input id="amountServiceGJ" type="number" step="0.01" value="0"></div>
+    <div><label>DT Dịch vụ BP (Tổng)</label><input id="amountServiceBP" type="number" step="0.01" value="0"></div>
     <div><label>DT Phụ tùng RO</label><input id="amountPartRO" type="number" step="0.01" value="0"></div>
     <div><label>DT Phụ tùng SO</label><input id="amountPartSO" type="number" step="0.01" value="0"></div>
     <div><label>DT Dầu nhớt</label><input id="amountOill" type="number" step="0.01" value="0"></div>
@@ -89,6 +107,7 @@ async function getToken() {
       const txt = (await r.text()).trim();
       if (txt.startsWith("{")) { const d = JSON.parse(txt); TOKEN = d.access_token || d.token; }
       else if (txt.split(".").length === 3) { TOKEN = txt; }
+      if (TOKEN) localStorage.setItem("minihtc_token", TOKEN);
     }
   } catch (e) {}
   return TOKEN;
@@ -96,9 +115,15 @@ async function getToken() {
 function H(extra) { return Object.assign({"Authorization": "Bearer " + (TOKEN || ""), "X-Api-Key": KEY}, extra || {}); }
 function setMsg(t, err) { const el = F("msg"); el.textContent = t; el.className = "msg " + (err ? "err" : "oktxt"); }
 
-const FIELDS = ["autoID","rptBy","advisoryNumber","enginerNumber","enginerBP","staffOrther","cavityRONumber","cavityBPNumber","cavityParkingNumber",
-  "countPaymentGJ","countWarrantyGJ","countLocalGJ","countPaymentBP","countInsurancePaymentBP","countWarrantyBP",
-  "amountServiceGJ","amountServiceBP","amountPartRO","amountPartSO","amountOill","hourGJ","hourBP"];
+const FIELDS = [
+  "autoID","rptBy","advisoryNumber","enginerNumber","enginerBP","staffOrther",
+  "cavityRONumber","cavityBPNumber","cavityParkingNumber",
+  "countPaymentGJ","countWarrantyGJ","countLocalGJ","countRepairedGJ","countOtherGJ",
+  "countPaymentBP","countWarrantyBP","countInsurancePaymentBP","countLocalBP","countRepairedBP","countOrtherBP",
+  "amountGJPayment","amountGJWarranty","amountGJLocal",
+  "amountBPPayment","amountBPWarranty","amountBPPaymentInsurance","amountBPLocal",
+  "amountServiceGJ","amountServiceBP","amountPartRO","amountPartSO","amountOill","hourGJ","hourBP"
+];
 
 function fillForm(item) {
   if (!item) return;
@@ -123,38 +148,45 @@ async function loadKpi() {
 
 async function saveKpi() {
   await getToken();
+  const n = id => Number(F(id).value || 0);
   const payload = {
     autoID: F("autoID").value.trim() || null,
     dealerCode: F("dealerCode").value.trim(),
     rptYear: Number(F("year").value),
     rptMonth: Number(F("month").value),
     rptBy: F("rptBy").value.trim(),
-    advisoryNumber: Number(F("advisoryNumber").value || 0),
-    enginerNumber: Number(F("enginerNumber").value || 0),
-    enginerBP: Number(F("enginerBP").value || 0),
-    staffOrther: Number(F("staffOrther").value || 0),
-    cavityRONumber: Number(F("cavityRONumber").value || 0),
-    cavityBPNumber: Number(F("cavityBPNumber").value || 0),
-    cavityParkingNumber: Number(F("cavityParkingNumber").value || 0),
-    countPaymentGJ: Number(F("countPaymentGJ").value || 0),
-    countWarrantyGJ: Number(F("countWarrantyGJ").value || 0),
-    countLocalGJ: Number(F("countLocalGJ").value || 0),
-    countRepairedGJ: 0, countOtherGJ: 0,
-    countPaymentBP: Number(F("countPaymentBP").value || 0),
-    countWarrantyBP: Number(F("countWarrantyBP").value || 0),
-    countInsurancePaymentBP: Number(F("countInsurancePaymentBP").value || 0),
-    countLocalBP: 0, countRepairedBP: 0, countOrtherBP: 0,
-    amountGJPayment: Number(F("amountServiceGJ").value || 0),
-    amountGJWarranty: 0, amountGJLocal: 0,
-    amountBPPayment: Number(F("amountServiceBP").value || 0),
-    amountBPWarranty: 0, amountBPPaymentInsurance: 0, amountBPLocal: 0,
-    amountPartRO: Number(F("amountPartRO").value || 0),
-    amountPartSO: Number(F("amountPartSO").value || 0),
-    amountOill: Number(F("amountOill").value || 0),
-    amountServiceGJ: Number(F("amountServiceGJ").value || 0),
-    amountServiceBP: Number(F("amountServiceBP").value || 0),
-    hourGJ: Number(F("hourGJ").value || 0),
-    hourBP: Number(F("hourBP").value || 0)
+    advisoryNumber: n("advisoryNumber"),
+    enginerNumber: n("enginerNumber"),
+    enginerBP: n("enginerBP"),
+    staffOrther: n("staffOrther"),
+    cavityRONumber: n("cavityRONumber"),
+    cavityBPNumber: n("cavityBPNumber"),
+    cavityParkingNumber: n("cavityParkingNumber"),
+    countPaymentGJ: n("countPaymentGJ"),
+    countWarrantyGJ: n("countWarrantyGJ"),
+    countLocalGJ: n("countLocalGJ"),
+    countRepairedGJ: n("countRepairedGJ"),
+    countOtherGJ: n("countOtherGJ"),
+    countPaymentBP: n("countPaymentBP"),
+    countWarrantyBP: n("countWarrantyBP"),
+    countInsurancePaymentBP: n("countInsurancePaymentBP"),
+    countLocalBP: n("countLocalBP"),
+    countRepairedBP: n("countRepairedBP"),
+    countOrtherBP: n("countOrtherBP"),
+    amountGJPayment: n("amountGJPayment"),
+    amountGJWarranty: n("amountGJWarranty"),
+    amountGJLocal: n("amountGJLocal"),
+    amountBPPayment: n("amountBPPayment"),
+    amountBPWarranty: n("amountBPWarranty"),
+    amountBPPaymentInsurance: n("amountBPPaymentInsurance"),
+    amountBPLocal: n("amountBPLocal"),
+    amountPartRO: n("amountPartRO"),
+    amountPartSO: n("amountPartSO"),
+    amountOill: n("amountOill"),
+    amountServiceGJ: n("amountServiceGJ"),
+    amountServiceBP: n("amountServiceBP"),
+    hourGJ: n("hourGJ"),
+    hourBP: n("hourBP")
   };
   const r = await fetch("/api/mod/reports/report-create-kpi/save", {
     method: "POST",

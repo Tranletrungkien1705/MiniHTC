@@ -1540,6 +1540,7 @@ public static class ReportModuleEndpoints
         app.MapReportWave8Endpoints();
         app.MapReportWave9Endpoints();
         app.MapReportWave10Endpoints();
+        app.MapReportWave11Endpoints();
     }
 
     /// <summary>

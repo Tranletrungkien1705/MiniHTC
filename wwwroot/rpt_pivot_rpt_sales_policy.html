@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Báo cáo hỗ trợ bán lẻ theo chính sách bán hàng</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#f4f6f9;color:#1e293b;font-size:13px}
+header{background:#0f172a;color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:15px;font-weight:600}
+.badge{background:#1e3a8a;color:#bfdbfe;padding:2px 8px;border-radius:10px;font-size:11px;font-family:Consolas,monospace}
+.wrap{padding:12px 16px;max-width:1700px;margin:0 auto}
+.card{background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+label{display:flex;flex-direction:column;font-size:11px;color:#475569;gap:3px}
+input,select{border:1px solid #cbd5e1;border-radius:4px;padding:5px 8px;font-size:12px;background:#fff}
+.chk{flex-direction:row;align-items:center;gap:5px;padding-bottom:5px;cursor:pointer}
+button{border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:4px;padding:6px 12px;font-size:12px;cursor:pointer}
+button.sec{background:#fff;color:#1e293b;border-color:#cbd5e1}
+.status{margin-top:8px;font-size:12px;color:#334155;min-height:18px}
+.err{color:#b91c1c;font-weight:600}
+.tbl-wrap{overflow:auto;max-height:70vh;border:1px solid #cbd5e1;border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:12px;background:#fff}
+th,td{border:1px solid #e2e8f0;padding:5px 8px;white-space:nowrap}
+th{background:#f8fafc;position:sticky;top:0;z-index:2;text-align:left;font-weight:600}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header>
+  <h1>Báo cáo hỗ trợ bán lẻ theo chính sách bán hàng</h1>
+  <span class="badge">port 1:1 FrmPivotRptSalesPolicy.cs — SPSupportRetail / SalesPolicyMst</span>
+  <span style="margin-left:auto;font-size:11px;color:#94a3b8" id="authState">SSO: chưa kiểm tra</span>
+</header>
+<div class="wrap">
+  <div class="card">
+    <div class="row">
+      <label>Đại lý
+        <select id="dealerCode"><option value="">-- Tất cả --</option></select>
+      </label>
+      <label>Mã chương trình (SpsrCode)
+        <select id="spsrCode"><option value="">-- Tất cả --</option></select>
+      </label>
+      <label>Tháng hỗ trợ từ (yyyy-MM)
+        <input type="month" id="dateFrom" />
+      </label>
+      <label>Tháng hỗ trợ đến (yyyy-MM)
+        <input type="month" id="dateTo" />
+      </label>
+      <label>Ngày chi từ
+        <input type="date" id="dateAmountFrom" />
+      </label>
+      <label>Ngày chi đến
+        <input type="date" id="dateAmountTo" />
+      </label>
+      <label>Số CSBH (SPNo)
+        <input type="text" id="spNo" placeholder="Tìm SPNo..." style="width:120px" />
+      </label>
+      <label class="chk">
+        <input type="checkbox" id="checkWH" /> Kho WH (checkWH)
+      </label>
+      <label>User Dealer (test scope)
+        <input type="text" id="userDealerCode" placeholder="HTC (mặc định)" style="width:130px" />
+      </label>
+      <button id="btnQuery">Tìm kiếm</button>
+      <button id="btnExport" class="sec">Xuất CSV</button>
+      <button id="btnToken" class="sec">Lấy SSO Token</button>
+    </div>
+    <div class="status" id="status">Sẵn sàng.</div>
+  </div>
+  <div class="card">
+    <div class="tbl-wrap">
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th>VIN</th><th>Mã ĐL</th><th>Tên ĐL</th><th>Vùng</th><th>Nhân viên HTC</th>
+            <th>Mã CT</th><th>Số CSBH</th><th>Loại CT</th><th>Ghi chú</th>
+            <th>Model</th><th>Tên Model</th><th>Spec</th><th>Mô tả Spec</th>
+            <th>Tiền hỗ trợ</th><th>SL/Giá trị SSR</th><th>Ngày hỗ trợ</th>
+            <th>Số GrtClaim</th><th>Số HĐ HTC</th><th>Ngày HĐ HTC</th>
+            <th>Ngày Deal</th><th>Ngày đủ HS</th><th>Ngày xuất LXX</th>
+            <th>Số ĐN thanh toán</th><th>Ngày duyệt 2</th><th>Tháng SX</th>
+            <th>Tên KH/SM</th><th>Ngày HTC chi</th>
+          </tr>
+        </thead>
+        <tbody><tr><td colspan="27" style="padding:16px;color:#64748b">Nhấn Tìm kiếm để tải dữ liệu.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script>
+const API = "/api/mod/reports/pivot-rpt-sales-policy";
+const KEY = "demo-htc";
+let TOKEN = localStorage.getItem(KEY) || "";
+const $ = id => document.getElementById(id);
+function esc(v){
+  return String(v ?? "")
+    .replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;")
+    .replace(/'/g,"&#39;");
+}
+function fmtNum(v){
+  if (v === null || v === undefined || v === "") return "0";
+  const n = Number(v);
+  return Number.isNaN(n) ? esc(v) : n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+async function getToken(force){
+  if (!force && TOKEN){
+    $("authState").textContent = "Token: sẵn sàng";
+    return TOKEN;
+  }
+  try{
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok){
+      const d = await r.json();
+      TOKEN = d.access_token || d.token || "";
+      if (TOKEN) localStorage.setItem(KEY, TOKEN);
+    }
+  }catch(_){}
+  $("authState").textContent = TOKEN ? "Token: OK (SSO 8140)" : "Token: trống";
+  return TOKEN;
+}
+async function loadLookups(){
+  await getToken(false);
+  const res = await fetch(API + "/lookups", {
+    headers: TOKEN ? { "Authorization": "Bearer " + TOKEN } : {}
+  });
+  if (!res.ok) return;
+  const d = await res.json();
+  const dlSel = $("dealerCode");
+  dlSel.innerHTML = "<option value=\"\">-- Tất cả --</option>";
+  for (const x of (d.dealers || [])){
+    dlSel.innerHTML += "<option value=\"" + esc(x.dealerCode) + "\">" + esc(x.dealerCode) + " — " + esc(x.dealerName || "") + "</option>";
+  }
+  const spSel = $("spsrCode");
+  spSel.innerHTML = "<option value=\"\">-- Tất cả --</option>";
+  for (const x of (d.policies || [])){
+    spSel.innerHTML += "<option value=\"" + esc(x.spsrCode) + "\">" + esc(x.spsrCode) + (x.spsrName ? " — " + esc(x.spsrName) : "") + "</option>";
+  }
+}
+function buildParams(){
+  const p = new URLSearchParams();
+  if ($("dealerCode").value) p.set("dealerCode", $("dealerCode").value);
+  if ($("spsrCode").value) p.set("spsrCode", $("spsrCode").value);
+  if ($("dateFrom").value) p.set("dateFrom", $("dateFrom").value);
+  if ($("dateTo").value) p.set("dateTo", $("dateTo").value);
+  if ($("dateAmountFrom").value) p.set("dateAmountFrom", $("dateAmountFrom").value);
+  if ($("dateAmountTo").value) p.set("dateAmountTo", $("dateAmountTo").value);
+  if ($("spNo").value.trim()) p.set("spNo", $("spNo").value.trim());
+  if ($("checkWH").checked) p.set("checkWH", "1");
+  if ($("userDealerCode").value.trim()) p.set("userDealerCode", $("userDealerCode").value.trim());
+  return p.toString();
+}
+function render(items){
+  const tbody = $("tbl").querySelector("tbody");
+  if (!items.length){
+    tbody.innerHTML = "<tr><td colspan=\"27\" style=\"padding:16px;color:#64748b\">Không có dữ liệu phù hợp.</td></tr>";
+    return;
+  }
+  let html = "";
+  for (const x of items){
+    html += "<tr>"
+      + "<td>" + esc(x.vin) + "</td>"
+      + "<td>" + esc(x.dealerCode) + "</td>"
+      + "<td>" + esc(x.dealerName) + "</td>"
+      + "<td>" + esc(x.areaCodeDealer) + "</td>"
+      + "<td>" + esc(x.htcStaffInCharge) + "</td>"
+      + "<td>" + esc(x.spsrCode) + "</td>"
+      + "<td>" + esc(x.spNo) + "</td>"
+      + "<td>" + esc(x.spsrType) + "</td>"
+      + "<td>" + esc(x.remark) + "</td>"
+      + "<td>" + esc(x.modelCode) + "</td>"
+      + "<td>" + esc(x.modelName) + "</td>"
+      + "<td>" + esc(x.specCode) + "</td>"
+      + "<td>" + esc(x.specDescription) + "</td>"
+      + "<td class=\"num\">" + fmtNum(x.amountSupport) + "</td>"
+      + "<td class=\"num\">" + fmtNum(x.ssrAmountSupport) + "</td>"
+      + "<td>" + esc(x.dateSupport) + "</td>"
+      + "<td>" + esc(x.grtClaimNo) + "</td>"
+      + "<td>" + esc(x.htcInvoiceNo) + "</td>"
+      + "<td>" + esc(x.htcInvoiceDate) + "</td>"
+      + "<td>" + esc(x.dealDate) + "</td>"
+      + "<td>" + esc(x.dateFullStatus) + "</td>"
+      + "<td>" + esc(x.deliveryOutDate) + "</td>"
+      + "<td>" + esc(x.prDiscountNo) + "</td>"
+      + "<td>" + esc(x.appr2Date) + "</td>"
+      + "<td>" + esc(x.productionMonth) + "</td>"
+      + "<td>" + esc(x.smName) + "</td>"
+      + "<td>" + esc(x.htcDatePayment) + "</td>"
+      + "</tr>";
+  }
+  tbody.innerHTML = html;
+}
+async function query(){
+  const st = $("status");
+  st.className = "status";
+  st.textContent = "Đang tải...";
+  await getToken(false);
+  const res = await fetch(API + "?" + buildParams(), {
+    headers: TOKEN ? { "Authorization": "Bearer " + TOKEN } : {}
+  });
+  if (!res.ok){
+    st.className = "status err";
+    st.textContent = "Lỗi " + res.status + ": " + await res.text();
+    return;
+  }
+  const data = await res.json();
+  render(data.items || []);
+  st.textContent = (data.count || 0) + " dòng — Tổng tiền hỗ trợ: " + fmtNum(data.totalAmountSupport || 0);
+}
+async function exportCsv(){
+  await getToken(false);
+  const res = await fetch(API + "/export?" + buildParams(), {
+    headers: TOKEN ? { "Authorization": "Bearer " + TOKEN } : {}
+  });
+  if (!res.ok){
+    $("status").className = "status err";
+    $("status").textContent = "Xuất CSV lỗi " + res.status + ": " + await res.text();
+    return;
+  }
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "pivot_rpt_sales_policy.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+$("btnQuery").addEventListener("click", query);
+$("btnExport").addEventListener("click", exportCsv);
+$("btnToken").addEventListener("click", () => getToken(true));
+(async () => {
+  await loadLookups();
+})();
+</script>
+</body>
+</html>
