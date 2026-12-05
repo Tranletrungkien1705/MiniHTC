@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Quản lý &amp; In Hóa đơn Chuộc xe</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .pill{font-size:11px;padding:1px 7px;border-radius:14px;border:1px solid var(--line)} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Quản lý &amp; In Hóa đơn Đề nghị Chuộc xe <span class="muted">(port 1:1 FrmPrintRDInvoice.cs — RD_ReqInvoice)</span></h1>
+<p class="muted">Tra cứu đề nghị hóa đơn chuộc xe (<code>RD_ReqInvoiceSearch_ByListDealer</code>) theo Ngân hàng giám sát, Khu vực, Đại lý, Loại ĐNHS (<code>DEALER</code> / <code>BANKBL</code> / <code>BANKLC</code>), duyệt và ghi nhận số bản in.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số ĐNHS</label><input id="fReqNo"></div>
+    <div><label>NH giám sát</label><input id="fBankMon" placeholder="TCB"></div>
+    <div><label>Khu vực</label><select id="fProv"><option value="">Tất cả</option><option value="4">Hà Nội (4)</option><option value="8">TP Hồ Chí Minh (8)</option><option value="OTHER">Khác</option></select></div>
+    <div><label>Đại lý</label><input id="fDealer"></div>
+    <div><label>Loại ĐNHS</label><select id="fType"><option value="">Tất cả</option><option value="DEALER">Đại lý (DEALER)</option><option value="BANKBL">Ngân hàng BL (BANKBL)</option><option value="BANKLC">Ngân hàng LC (BANKLC)</option></select></div>
+    <button id="btnSearch" class="primary">Tìm kiếm</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin:0 0 8px;font-size:14px">Tạo Đề nghị Hóa đơn Chuộc xe</h3>
+  <div class="row">
+    <div><label>Số ĐNHS *</label><input id="cReqNo" placeholder="RDIV-202612-002"></div>
+    <div><label>VIN *</label><input id="cVin" placeholder="RLUB1234567896001"></div>
+    <div><label>Đại lý *</label><input id="cDealer" value="VN049"></div>
+    <div><label>NH giám sát</label><input id="cBankMon" value="TCB"></div>
+    <div><label>Loại ĐNHS</label><select id="cType"><option value="BANKBL">BANKBL</option><option value="DEALER">DEALER</option><option value="BANKLC">BANKLC</option></select></div>
+    <div><label>Khu vực</label><select id="cProv"><option value="4">Hà Nội</option><option value="8">TP Hồ Chí Minh</option><option value="99">Khác</option></select></div>
+    <div><label>Số bảo lãnh</label><input id="cGrt" value="GRT-2026-002"></div>
+    <button id="btnCreate" class="primary">Tạo ĐNHS</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Số ĐNHS</th><th>VIN</th><th>Đại lý</th><th>Loại ĐNHS</th><th>NH BL</th><th>NH giám sát</th><th>Số BL</th><th>HĐ HTC</th><th>HĐ TCG</th><th>Khu vực</th><th>Số bản in</th><th>TT</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="13" class="muted">Nhấn Tìm kiếm.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+async function ensureToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { const t = (await r.text()).trim(); try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; } if (TOKEN) return TOKEN; }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+async function load() {
+  await ensureToken();
+  const qs = new URLSearchParams();
+  if (F("fReqNo").value.trim()) qs.set("reqIVNo", F("fReqNo").value.trim());
+  if (F("fBankMon").value.trim()) qs.set("bankCodeMonitor", F("fBankMon").value.trim());
+  if (F("fProv").value) qs.set("provinceCode", F("fProv").value);
+  if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
+  if (F("fType").value) qs.set("typeRDReqIv", F("fType").value);
+  const r = await fetch("/api/fin/rd-invoices?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  const items = d.items || [];
+  F("rows").innerHTML = items.length ? items.map(o => `
+    <tr>
+      <td><b>${esc(o.ReqIVNo)}</b></td><td>${esc(o.VIN)}</td><td>${esc(o.DealerCode)}</td>
+      <td><span class="pill">${esc(o.TypeRDReqIv)}</span></td><td>${esc(o.MortageBankCode)}</td>
+      <td>${esc(o.BankCodeMonitor)}</td><td>${esc(o.GuaranteeNo)}</td><td>${esc(o.HTCInvoiceNo)}</td>
+      <td>${esc(o.TCGInvoiceNo)}</td><td>${esc(o.ProvinceName)}</td>
+      <td>${o.PrintCount || 0} (x${o.NumberCopy || 1})</td>
+      <td><span class="pill">${esc(o.RDReqIvDtlStatus)}</span></td>
+      <td>
+        ${o.RDReqIvDtlStatus === "P" ? `<button data-app="${esc(o.ReqIVNo)}">Duyệt</button>` : ""}
+        <button data-print="${esc(o.ReqIVNo)}" class="primary">In HĐ</button>
+      </td>
+    </tr>`).join("") : '<tr><td colspan="13" class="muted">Không tìm thấy đề nghị hóa đơn chuộc xe.</td></tr>';
+  say("Tìm thấy " + items.length + " dòng đề nghị hóa đơn chuộc xe.");
+}
+
+F("btnSearch").addEventListener("click", load);
+F("btnCreate").addEventListener("click", async () => {
+  await ensureToken();
+  const pCode = F("cProv").value;
+  const pName = pCode === "4" ? "Hà Nội" : (pCode === "8" ? "TP Hồ Chí Minh" : "Tỉnh khác");
+  const body = {
+    ReqIVNo: F("cReqNo").value.trim(),
+    Details: [{
+      VIN: F("cVin").value.trim(), DealerCode: F("cDealer").value.trim(),
+      BankCodeMonitor: F("cBankMon").value.trim(), TypeRDReqIv: F("cType").value,
+      ProvinceCode: pCode, ProvinceName: pName, GuaranteeNo: F("cGrt").value.trim(), NumberCopy: 1
+    }]
+  };
+  const r = await fetch("/api/fin/rd-invoices", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã tạo ĐNHS: " + d.ReqIVNo);
+  load();
+});
+
+F("rows").addEventListener("click", async e => {
+  await ensureToken();
+  const appNo = e.target.dataset.app;
+  const printNo = e.target.dataset.print;
+  if (appNo) {
+    const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(appNo) + "/approve", { method: "POST", headers: H() });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã duyệt ĐNHS " + appNo);
+    load();
+  } else if (printNo) {
+    const r = await fetch("/api/fin/rd-invoices/" + encodeURIComponent(printNo) + "/print", {
+      method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ NumberCopy: 2 })
+    });
+    const d = await r.json();
+    if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+    say("Đã ghi nhận in " + printNo + " (lần thứ " + d.PrintCount + ").");
+    load();
+  }
+});
+
+load();
+</script>
+</body></html>

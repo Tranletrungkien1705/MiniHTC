@@ -14,8 +14,15 @@ namespace MiniHTC.Services;
 /// </summary>
 public static class FinanceModuleWave2Endpoints
 {
-    private static readonly SemaphoreSlim _schemaLock = new(1, 1);
-    private static volatile bool _schemaReady;
+    // Sử dụng schema hợp nhất từ FinanceModuleEndpoints.EnsureSchemaAsync (0 schema drift W1↔W2)
+    private static Task EnsureSchemaAsync(AppDbContext db) => FinanceModuleEndpoints.EnsureSchemaAsync(db);
+    private static Task<int> ExecTxAsync(DbConnection conn, DbTransaction tx, string sql, params (string Name, object? Value)[] prms)
+        => FinanceModuleEndpoints.ExecTxAsync(conn, tx, sql, prms);
+    private static Task<List<Dictionary<string, object?>>> QueryRowsTxAsync(DbConnection conn, DbTransaction tx, string sql, params (string Name, object? Value)[] prms)
+        => FinanceModuleEndpoints.QueryRowsTxAsync(conn, tx, sql, prms);
+    private static Task<Dictionary<string, object?>?> QuerySingleTxAsync(DbConnection conn, DbTransaction tx, string sql, params (string Name, object? Value)[] prms)
+        => FinanceModuleEndpoints.QuerySingleTxAsync(conn, tx, sql, prms);
+    private static string LikePattern(string input) => FinanceModuleEndpoints.LikePattern(input);
 
     // Hằng số pháp nhân gốc từ TERP.Constants/Const.Main.cs
     private const string HTC_DON_VI_BAN = "Công ty Cổ phần Hyundai Thành Công Việt Nam";
@@ -50,11 +57,11 @@ public static class FinanceModuleWave2Endpoints
                         LEFT JOIN Fin_Pmt_Guarantee g ON g.GuaranteeNo = d.GuaranteeNo
                         WHERE 1=1";
             var prms = new List<(string, object?)>();
-            if (!string.IsNullOrWhiteSpace(guaranteeNo)) { sql += " AND d.GuaranteeNo = @grtNo"; prms.Add(("@grtNo", guaranteeNo.Trim())); }
-            if (!string.IsNullOrWhiteSpace(carId)) { sql += " AND d.CarID = @carId"; prms.Add(("@carId", carId.Trim())); }
-            if (!string.IsNullOrWhiteSpace(vin)) { sql += " AND d.VIN = @vin"; prms.Add(("@vin", vin.Trim().ToUpperInvariant())); }
+            if (!string.IsNullOrWhiteSpace(guaranteeNo)) { sql += " AND d.GuaranteeNo LIKE @grtNo ESCAPE '\\'"; prms.Add(("@grtNo", LikePattern(guaranteeNo))); }
+            if (!string.IsNullOrWhiteSpace(carId)) { sql += " AND d.CarID LIKE @carId ESCAPE '\\'"; prms.Add(("@carId", LikePattern(carId))); }
+            if (!string.IsNullOrWhiteSpace(vin)) { sql += " AND d.VIN LIKE @vin ESCAPE '\\'"; prms.Add(("@vin", LikePattern(vin.ToUpperInvariant()))); }
             if (!string.IsNullOrWhiteSpace(status)) { sql += " AND d.GrtDetailStatus = @st"; prms.Add(("@st", status.Trim())); }
-            sql += " ORDER BY d.GuaranteeNo DESC, d.CarID ASC";
+            sql += " ORDER BY d.GuaranteeNo DESC, d.CarID ASC LIMIT 500";
             var items = await QueryRowsAsync(conn, sql, prms);
             return Results.Ok(new { count = items.Count, items });
         });
@@ -71,64 +78,71 @@ public static class FinanceModuleWave2Endpoints
             var now = NowStr();
             var updated = new List<Dictionary<string, object?>>();
 
-            foreach (var item in dto.Items)
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                var grtNo = (item.GuaranteeNo ?? "").Trim();
-                var carId = (item.CarID ?? "").Trim();
-                var rawDateEnd = (item.DateEnd ?? "").Trim();
-
-                if (string.IsNullOrEmpty(grtNo) || string.IsNullOrEmpty(carId))
-                    return Err(400, "ErrHTC.Pmt_GuaranteeDetail_UpdateDateEnd_Input_PmtGuaranteeDetailTblInvalid",
-                        "Số bảo lãnh (GuaranteeNo) và Mã xe (CarID) không được để trống.");
-
-                if (!TryParseDate(rawDateEnd, out var dtEnd))
-                    return Err(400, "ErrHTC.Pmt_GuaranteeDetail_UpdateDateEnd_InvalidDateEnd",
-                        $"Ngày kết thúc của xe '{carId}' không đúng định dạng (yyyy-MM-dd).");
-
-                var cur = await QuerySingleAsync(conn,
-                    "SELECT * FROM Fin_Pmt_GuaranteeDetail WHERE GuaranteeNo = @g AND CarID = @c",
-                    ("@g", grtNo), ("@c", carId));
-                if (cur is null)
-                    return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeDetailNotFound",
-                        $"Không tìm thấy chi tiết bảo lãnh '{grtNo}' - mã xe '{carId}'.");
-
-                var rawDateStart = S(cur, "DateStart").Trim();
-                if (string.IsNullOrEmpty(rawDateStart) || !TryParseDate(rawDateStart, out var dtStart))
-                    return Err(400, "ErrHTC.Pmt_GuaranteeDetail_UpdateDateEnd_CheckDBDateStart_Null",
-                        $"Ngày hiệu lực của xe '{carId}' chưa có giá trị. Không thể cập nhật ngày kết thúc.");
-
-                if (dtEnd.Date < dtStart.Date)
-                    return Err(400, "ErrHTC.Pmt_GuaranteeDetail_UpdateDateEnd_InvalidDateEnd",
-                        $"Ngày kết thúc ({dtEnd:yyyy-MM-dd}) của xe '{carId}' không được nhỏ hơn ngày hiệu lực ({dtStart:yyyy-MM-dd}).");
-
-                var fmtDateEnd = dtEnd.ToString("yyyy-MM-dd");
-                var flagExt = item.FlagGrtExt is not null ? item.FlagGrtExt.Trim() : "1";
-                await ExecAsync(conn, @"
-                    UPDATE Fin_Pmt_GuaranteeDetail SET
-                        DateEnd = @DateEnd,
-                        FlagGrtExt = @FlagGrtExt,
-                        LogLUDateTime = @Now,
-                        LogLUBy = @Actor
-                    WHERE GuaranteeNo = @GrtNo AND CarID = @CarID",
-                    ("@DateEnd", fmtDateEnd), ("@FlagGrtExt", string.IsNullOrEmpty(flagExt) ? S(cur, "FlagGrtExt") : flagExt),
-                    ("@Now", now), ("@Actor", actor), ("@GrtNo", grtNo), ("@CarID", carId));
-
-                // Đồng bộ DateEnd tối đa lên master Fin_Pmt_Guarantee nếu tất cả chi tiết đều có DateEnd
-                var maxRow = await QuerySingleAsync(conn,
-                    "SELECT MAX(DateEnd) AS MaxDateEnd, SUM(CASE WHEN DateEnd = '' THEN 1 ELSE 0 END) AS EmptyCnt FROM Fin_Pmt_GuaranteeDetail WHERE GuaranteeNo = @g",
-                    ("@g", grtNo));
-                if (maxRow is not null && I(maxRow, "EmptyCnt") == 0)
+                foreach (var item in dto.Items)
                 {
-                    await ExecAsync(conn,
-                        "UPDATE Fin_Pmt_Guarantee SET DateEnd = @de, LogLUDateTime = @now, LogLUBy = @by WHERE GuaranteeNo = @g",
-                        ("@de", S(maxRow, "MaxDateEnd")), ("@now", now), ("@by", actor), ("@g", grtNo));
-                }
+                    var grtNo = (item.GuaranteeNo ?? "").Trim();
+                    var carId = (item.CarID ?? "").Trim();
+                    var rawDateEnd = (item.DateEnd ?? "").Trim();
 
-                var after = await QuerySingleAsync(conn,
-                    "SELECT * FROM Fin_Pmt_GuaranteeDetail WHERE GuaranteeNo = @g AND CarID = @c",
-                    ("@g", grtNo), ("@c", carId));
-                if (after is not null) updated.Add(after);
+                    if (string.IsNullOrEmpty(grtNo) || string.IsNullOrEmpty(carId))
+                        return Err(400, "ErrHTC.Pmt_GuaranteeDetail_UpdateDateEnd_Input_PmtGuaranteeDetailTblInvalid",
+                            "Số bảo lãnh (GuaranteeNo) và Mã xe (CarID) không được để trống.");
+
+                    if (!TryParseDate(rawDateEnd, out var dtEnd))
+                        return Err(400, "ErrHTC.Pmt_GuaranteeDetail_UpdateDateEnd_InvalidDateEnd",
+                            $"Ngày kết thúc của xe '{carId}' không đúng định dạng (yyyy-MM-dd).");
+
+                    var grt = await QuerySingleTxAsync(conn, tx,
+                        "SELECT GuaranteeNo, GuaranteeStatus FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", grtNo));
+                    if (grt is null)
+                        return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeNotFound", $"Không tìm thấy bảo lãnh '{grtNo}'.");
+                    if (S(grt, "GuaranteeStatus") != "A")
+                        return Err(400, "ErrHTC.CommonAppData_PaymentGuaranteeStatusNotMatched",
+                            $"Bảo lãnh '{grtNo}' đang ở trạng thái '{S(grt, "GuaranteeStatus")}', chỉ cập nhật khi đã duyệt ('A').");
+
+                    var cur = await QuerySingleTxAsync(conn, tx,
+                        "SELECT * FROM Fin_Pmt_GuaranteeDetail WHERE GuaranteeNo = @g AND CarID = @c",
+                        ("@g", grtNo), ("@c", carId));
+                    if (cur is null)
+                        return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeDetailNotFound",
+                            $"Không tìm thấy chi tiết bảo lãnh '{grtNo}' - mã xe '{carId}'.");
+                    if (S(cur, "GrtDetailStatus") != "A")
+                        return Err(400, "ErrHTC.CommonAppData_PaymentGuaranteeDetailStatusNotMatched",
+                            $"Chi tiết bảo lãnh '{grtNo}' - '{carId}' đang ở trạng thái '{S(cur, "GrtDetailStatus")}', chỉ cập nhật khi đã duyệt ('A').");
+
+                    var rawDateStart = S(cur, "DateStart").Trim();
+                    if (string.IsNullOrEmpty(rawDateStart) || !TryParseDate(rawDateStart, out var dtStart))
+                        return Err(400, "ErrHTC.Pmt_GuaranteeDetail_UpdateDateEnd_CheckDBDateStart_Null",
+                            $"Ngày hiệu lực của xe '{carId}' chưa có giá trị. Không thể cập nhật ngày kết thúc.");
+
+                    // BizHTC.TCFIntergration.cs:6009 — chặn DateStart >= DateEnd
+                    if (dtEnd.Date <= dtStart.Date)
+                        return Err(400, "ErrHTC.Pmt_GuaranteeDetail_UpdateDateEnd_InvalidDateEnd",
+                            $"Ngày kết thúc ({dtEnd:yyyy-MM-dd}) của xe '{carId}' phải lớn hơn ngày hiệu lực ({dtStart:yyyy-MM-dd}).");
+
+                    var fmtDateEnd = dtEnd.ToString("yyyy-MM-dd");
+                    var flagExt = item.FlagGrtExt is not null ? item.FlagGrtExt.Trim() : S(cur, "FlagGrtExt");
+                    await ExecTxAsync(conn, tx, @"
+                        UPDATE Fin_Pmt_GuaranteeDetail SET
+                            DateEnd = @DateEnd,
+                            FlagGrtExt = @FlagGrtExt,
+                            LogLUDateTime = @Now,
+                            LogLUBy = @Actor
+                        WHERE GuaranteeNo = @GrtNo AND CarID = @CarID",
+                        ("@DateEnd", fmtDateEnd), ("@FlagGrtExt", string.IsNullOrEmpty(flagExt) ? S(cur, "FlagGrtExt") : flagExt),
+                        ("@Now", now), ("@Actor", actor), ("@GrtNo", grtNo), ("@CarID", carId));
+
+                    var after = await QuerySingleTxAsync(conn, tx,
+                        "SELECT * FROM Fin_Pmt_GuaranteeDetail WHERE GuaranteeNo = @g AND CarID = @c",
+                        ("@g", grtNo), ("@c", carId));
+                    if (after is not null) updated.Add(after);
+                }
+                await tx.CommitAsync();
             }
+            catch { await tx.RollbackAsync(); throw; }
 
             return Results.Ok(new { count = updated.Count, items = updated });
         });
@@ -180,15 +194,21 @@ public static class FinanceModuleWave2Endpoints
 
             var actor = GetUser(user);
             var now = NowStr();
-            // Quy tắc chuẩn BizHTC (Delete.BizHTC.Report.cs:81430): hạ FlagActive = '0' cho các ký hiệu cũ cùng loại
-            await ExecAsync(conn,
-                "UPDATE Fin_Mst_InvoiceID SET FlagActive = '0', LogLUDateTime = @now, LogLUBy = @by WHERE InvoiceIDType = @t",
-                ("@now", now), ("@by", actor), ("@t", invType));
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                // Quy tắc chuẩn BizHTC (Delete.BizHTC.Report.cs:81430): hạ FlagActive = '0' cho các ký hiệu cũ cùng loại
+                await ExecTxAsync(conn, tx,
+                    "UPDATE Fin_Mst_InvoiceID SET FlagActive = '0', LogLUDateTime = @now, LogLUBy = @by WHERE InvoiceIDType = @t",
+                    ("@now", now), ("@by", actor), ("@t", invType));
 
-            await ExecAsync(conn, @"
-                INSERT INTO Fin_Mst_InvoiceID (InvoiceIDCode, InvoiceIDType, CreatedDate, CreatedBy, FlagActive, LogLUDateTime, LogLUBy)
-                VALUES (@c, @t, @dt, @by, '1', @now, @by)",
-                ("@c", code), ("@t", invType), ("@dt", dtEff.ToString("yyyy-MM-dd")), ("@by", actor), ("@now", now));
+                await ExecTxAsync(conn, tx, @"
+                    INSERT INTO Fin_Mst_InvoiceID (InvoiceIDCode, InvoiceIDType, CreatedDate, CreatedBy, FlagActive, LogLUDateTime, LogLUBy)
+                    VALUES (@c, @t, @dt, @by, '1', @now, @by)",
+                    ("@c", code), ("@t", invType), ("@dt", dtEff.ToString("yyyy-MM-dd")), ("@by", actor), ("@now", now));
+                await tx.CommitAsync();
+            }
+            catch { await tx.RollbackAsync(); throw; }
 
             var saved = await QuerySingleAsync(conn,
                 "SELECT * FROM Fin_Mst_InvoiceID WHERE InvoiceIDCode = @c AND InvoiceIDType = @t",
@@ -196,14 +216,15 @@ public static class FinanceModuleWave2Endpoints
             return Results.Ok(saved);
         });
 
-        g.MapPut("/invoice-id/htcld/{code}", async (string code, AppDbContext db, ClaimsPrincipal user, FinMstInvoiceIdUpdateDto dto) =>
+        g.MapPut("/invoice-id/htcld/{code}", async (string code, string? invoiceIDType, AppDbContext db, ClaimsPrincipal user, FinMstInvoiceIdUpdateDto dto) =>
         {
             await EnsureSchemaAsync(db);
             var key = code.Trim();
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn,
-                "SELECT * FROM Fin_Mst_InvoiceID WHERE InvoiceIDCode = @c AND InvoiceIDType IN ('HTCLD','HTCVN')",
-                ("@c", key));
+            var typeFilter = !string.IsNullOrWhiteSpace(invoiceIDType) ? invoiceIDType.Trim() : null;
+            var cur = typeFilter is not null
+                ? await QuerySingleAsync(conn, "SELECT * FROM Fin_Mst_InvoiceID WHERE InvoiceIDCode = @c AND InvoiceIDType = @t", ("@c", key), ("@t", typeFilter))
+                : await QuerySingleAsync(conn, "SELECT * FROM Fin_Mst_InvoiceID WHERE InvoiceIDCode = @c AND InvoiceIDType IN ('HTCLD','HTCVN')", ("@c", key));
             if (cur is null)
                 return Err(404, "ErrHTC.CommonAppData_Mst_InvoiceIDNotFound", $"Không tìm thấy ký hiệu hóa đơn HTCLD '{key}'.");
 
@@ -222,30 +243,37 @@ public static class FinanceModuleWave2Endpoints
 
             var actor = GetUser(user);
             var now = NowStr();
-            if (newFlag == "1")
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                await ExecAsync(conn,
-                    "UPDATE Fin_Mst_InvoiceID SET FlagActive = '0', LogLUDateTime = @now, LogLUBy = @by WHERE InvoiceIDType = @t AND InvoiceIDCode <> @c",
-                    ("@now", now), ("@by", actor), ("@t", invType), ("@c", key));
+                if (newFlag == "1")
+                {
+                    await ExecTxAsync(conn, tx,
+                        "UPDATE Fin_Mst_InvoiceID SET FlagActive = '0', LogLUDateTime = @now, LogLUBy = @by WHERE InvoiceIDType = @t AND InvoiceIDCode <> @c",
+                        ("@now", now), ("@by", actor), ("@t", invType), ("@c", key));
+                }
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_Mst_InvoiceID SET CreatedDate = @dt, FlagActive = @fa, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE InvoiceIDCode = @c AND InvoiceIDType = @t",
+                    ("@dt", newDate), ("@fa", newFlag), ("@now", now), ("@by", actor), ("@c", key), ("@t", invType));
+                await tx.CommitAsync();
             }
-            await ExecAsync(conn, @"
-                UPDATE Fin_Mst_InvoiceID SET CreatedDate = @dt, FlagActive = @fa, LogLUDateTime = @now, LogLUBy = @by
-                WHERE InvoiceIDCode = @c AND InvoiceIDType = @t",
-                ("@dt", newDate), ("@fa", newFlag), ("@now", now), ("@by", actor), ("@c", key), ("@t", invType));
+            catch { await tx.RollbackAsync(); throw; }
 
             return Results.Ok(await QuerySingleAsync(conn,
                 "SELECT * FROM Fin_Mst_InvoiceID WHERE InvoiceIDCode = @c AND InvoiceIDType = @t",
                 ("@c", key), ("@t", invType)));
         });
 
-        g.MapDelete("/invoice-id/htcld/{code}", async (string code, AppDbContext db) =>
+        g.MapDelete("/invoice-id/htcld/{code}", async (string code, string? invoiceIDType, AppDbContext db) =>
         {
             await EnsureSchemaAsync(db);
             var key = code.Trim();
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn,
-                "SELECT * FROM Fin_Mst_InvoiceID WHERE InvoiceIDCode = @c AND InvoiceIDType IN ('HTCLD','HTCVN')",
-                ("@c", key));
+            var typeFilter = !string.IsNullOrWhiteSpace(invoiceIDType) ? invoiceIDType.Trim() : null;
+            var cur = typeFilter is not null
+                ? await QuerySingleAsync(conn, "SELECT * FROM Fin_Mst_InvoiceID WHERE InvoiceIDCode = @c AND InvoiceIDType = @t", ("@c", key), ("@t", typeFilter))
+                : await QuerySingleAsync(conn, "SELECT * FROM Fin_Mst_InvoiceID WHERE InvoiceIDCode = @c AND InvoiceIDType IN ('HTCLD','HTCVN')", ("@c", key));
             if (cur is null)
                 return Err(404, "ErrHTC.CommonAppData_Mst_InvoiceIDNotFound", $"Không tìm thấy ký hiệu hóa đơn HTCLD '{key}'.");
             await ExecAsync(conn,
@@ -300,14 +328,20 @@ public static class FinanceModuleWave2Endpoints
 
             var actor = GetUser(user);
             var now = NowStr();
-            await ExecAsync(conn,
-                "UPDATE Fin_Mst_InvoiceID SET FlagActive = '0', LogLUDateTime = @now, LogLUBy = @by WHERE InvoiceIDType = 'TCG'",
-                ("@now", now), ("@by", actor));
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                await ExecTxAsync(conn, tx,
+                    "UPDATE Fin_Mst_InvoiceID SET FlagActive = '0', LogLUDateTime = @now, LogLUBy = @by WHERE InvoiceIDType = 'TCG'",
+                    ("@now", now), ("@by", actor));
 
-            await ExecAsync(conn, @"
-                INSERT INTO Fin_Mst_InvoiceID (InvoiceIDCode, InvoiceIDType, CreatedDate, CreatedBy, FlagActive, LogLUDateTime, LogLUBy)
-                VALUES (@c, 'TCG', @dt, @by, '1', @now, @by)",
-                ("@c", code), ("@dt", dtEff.ToString("yyyy-MM-dd")), ("@by", actor), ("@now", now));
+                await ExecTxAsync(conn, tx, @"
+                    INSERT INTO Fin_Mst_InvoiceID (InvoiceIDCode, InvoiceIDType, CreatedDate, CreatedBy, FlagActive, LogLUDateTime, LogLUBy)
+                    VALUES (@c, 'TCG', @dt, @by, '1', @now, @by)",
+                    ("@c", code), ("@dt", dtEff.ToString("yyyy-MM-dd")), ("@by", actor), ("@now", now));
+                await tx.CommitAsync();
+            }
+            catch { await tx.RollbackAsync(); throw; }
 
             var saved = await QuerySingleAsync(conn,
                 "SELECT * FROM Fin_Mst_InvoiceID WHERE InvoiceIDCode = @c AND InvoiceIDType = 'TCG'",
@@ -340,16 +374,22 @@ public static class FinanceModuleWave2Endpoints
 
             var actor = GetUser(user);
             var now = NowStr();
-            if (newFlag == "1")
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                await ExecAsync(conn,
-                    "UPDATE Fin_Mst_InvoiceID SET FlagActive = '0', LogLUDateTime = @now, LogLUBy = @by WHERE InvoiceIDType = 'TCG' AND InvoiceIDCode <> @c",
-                    ("@now", now), ("@by", actor), ("@c", key));
+                if (newFlag == "1")
+                {
+                    await ExecTxAsync(conn, tx,
+                        "UPDATE Fin_Mst_InvoiceID SET FlagActive = '0', LogLUDateTime = @now, LogLUBy = @by WHERE InvoiceIDType = 'TCG' AND InvoiceIDCode <> @c",
+                        ("@now", now), ("@by", actor), ("@c", key));
+                }
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_Mst_InvoiceID SET CreatedDate = @dt, FlagActive = @fa, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE InvoiceIDCode = @c AND InvoiceIDType = 'TCG'",
+                    ("@dt", newDate), ("@fa", newFlag), ("@now", now), ("@by", actor), ("@c", key));
+                await tx.CommitAsync();
             }
-            await ExecAsync(conn, @"
-                UPDATE Fin_Mst_InvoiceID SET CreatedDate = @dt, FlagActive = @fa, LogLUDateTime = @now, LogLUBy = @by
-                WHERE InvoiceIDCode = @c AND InvoiceIDType = 'TCG'",
-                ("@dt", newDate), ("@fa", newFlag), ("@now", now), ("@by", actor), ("@c", key));
+            catch { await tx.RollbackAsync(); throw; }
 
             return Results.Ok(await QuerySingleAsync(conn,
                 "SELECT * FROM Fin_Mst_InvoiceID WHERE InvoiceIDCode = @c AND InvoiceIDType = 'TCG'",
@@ -405,11 +445,11 @@ public static class FinanceModuleWave2Endpoints
             var prms = new List<(string, object?)>();
 
             if (!string.IsNullOrWhiteSpace(dealerCode)) { sql += " AND m.DealerCode = @dl"; prms.Add(("@dl", dealerCode.Trim())); }
-            if (!string.IsNullOrWhiteSpace(dlrCtrNo)) { sql += " AND m.DlrCtrNo = @ctr"; prms.Add(("@ctr", dlrCtrNo.Trim())); }
+            if (!string.IsNullOrWhiteSpace(dlrCtrNo)) { sql += " AND m.DlrCtrNo LIKE @ctr ESCAPE '\\'"; prms.Add(("@ctr", LikePattern(dlrCtrNo))); }
             if (!string.IsNullOrWhiteSpace(carId))
             {
-                sql += " AND EXISTS (SELECT 1 FROM Fin_DMS40_CT_DealerContractDetail d WHERE d.DlrCtrNo = m.DlrCtrNo AND d.CarID = @carId)";
-                prms.Add(("@carId", carId.Trim()));
+                sql += " AND EXISTS (SELECT 1 FROM Fin_DMS40_CT_DealerContractDetail d WHERE d.DlrCtrNo = m.DlrCtrNo AND d.CarID LIKE @carId ESCAPE '\\')";
+                prms.Add(("@carId", LikePattern(carId)));
             }
             if (!string.IsNullOrWhiteSpace(dlrSignStatus)) { sql += " AND m.DlrSignStatus = @ds"; prms.Add(("@ds", dlrSignStatus.Trim())); }
             if (!string.IsNullOrWhiteSpace(htcSignStatus)) { sql += " AND m.HTCSignStatus = @hs"; prms.Add(("@hs", htcSignStatus.Trim())); }
@@ -430,7 +470,7 @@ public static class FinanceModuleWave2Endpoints
             if (!string.IsNullOrWhiteSpace(createDTimeFrom)) { sql += " AND m.CreateDTime >= @crdf"; prms.Add(("@crdf", createDTimeFrom.Trim() + " 00:00:00")); }
             if (!string.IsNullOrWhiteSpace(createDTimeTo)) { sql += " AND m.CreateDTime <= @crdt"; prms.Add(("@crdt", createDTimeTo.Trim() + " 23:59:59")); }
             if (checkWH == true) sql += " AND m.IsWarehouse = 1";
-            sql += " ORDER BY m.CreateDTime DESC, m.DlrCtrNo DESC";
+            sql += " ORDER BY m.CreateDTime DESC, m.DlrCtrNo DESC LIMIT 500";
 
             var items = await QueryRowsAsync(conn, sql, prms);
             foreach (var row in items)
@@ -492,76 +532,82 @@ public static class FinanceModuleWave2Endpoints
             var htcSign = string.IsNullOrWhiteSpace(dto.HTCSignStatus) ? "A2" : dto.HTCSignStatus.Trim();
             var ctrSt = string.IsNullOrWhiteSpace(dto.DlrCtrStatus) ? "S" : dto.DlrCtrStatus.Trim();
 
-            await ExecAsync(conn, @"
-                INSERT INTO Fin_DMS40_CT_DealerContract
-                (DlrCtrNo, DealerCode, CreateDTime, CreateBy, ContractDate,
-                 DlrApprDTime, DlrApprBy, HTCAppr1DTime, HTCAppr1By, HTCAppr2DTime, HTCAppr2By,
-                 RejectDTime, RejectBy, CancelDTime, CancelBy,
-                 DlrSignStatus, HTCSignStatus, DlrCtrStatus, FlagDlrCtrAdjust,
-                 BankCodeMD, DlrCtrNoParent, CancelMinutesNo, DCPType, TotalAmount,
-                 FilePath, FileName, Remark, IsWarehouse, LogLUDateTime, LogLUBy)
-                VALUES (@DlrCtrNo, @DealerCode, @Now, @Actor, @ContractDate,
-                        @DlrApprDTime, @Actor, '', '', @HTCAppr2DTime, @Actor,
-                        '', '', '', '',
-                        @DlrSignStatus, @HTCSignStatus, @DlrCtrStatus, @FlagDlrCtrAdjust,
-                        @BankCodeMD, @DlrCtrNoParent, @CancelMinutesNo, @DCPType, @TotalAmount,
-                        @FilePath, @FileName, @Remark, @IsWarehouse, @Now, @Actor)",
-                ("@DlrCtrNo", no),
-                ("@DealerCode", string.IsNullOrWhiteSpace(dto.DealerCode) ? "DL001" : dto.DealerCode.Trim()),
-                ("@Now", now), ("@Actor", actor),
-                ("@ContractDate", string.IsNullOrWhiteSpace(dto.ContractDate) ? now[..10] : dto.ContractDate.Trim()),
-                ("@DlrApprDTime", dlrSign == "A" ? now : ""),
-                ("@HTCAppr2DTime", htcSign == "A2" ? now : ""),
-                ("@DlrSignStatus", dlrSign), ("@HTCSignStatus", htcSign), ("@DlrCtrStatus", ctrSt),
-                ("@FlagDlrCtrAdjust", string.IsNullOrWhiteSpace(dto.FlagDlrCtrAdjust) ? "0" : dto.FlagDlrCtrAdjust.Trim()),
-                ("@BankCodeMD", dto.BankCodeMD?.Trim() ?? ""),
-                ("@DlrCtrNoParent", dto.DlrCtrNoParent?.Trim() ?? ""),
-                ("@CancelMinutesNo", dto.CancelMinutesNo?.Trim() ?? ""),
-                ("@DCPType", string.IsNullOrWhiteSpace(dto.DCPType) ? "BL" : dto.DCPType.Trim()),
-                ("@TotalAmount", dto.TotalAmount ?? sumAmount),
-                ("@FilePath", fp), ("@FileName", fn),
-                ("@Remark", dto.Remark?.Trim() ?? ""),
-                ("@IsWarehouse", dto.IsWarehouse == true ? 1 : 0));
-
-            foreach (var d in dto.Details)
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                var extVn = d.Color_Ext_Name_Vn?.Trim() ?? "";
-                var intVn = d.Color_Int_Name_Vn?.Trim() ?? "";
-                var extEn = d.Color_Ext_Name?.Trim() ?? "";
-                var intEn = d.Color_Int_Name?.Trim() ?? "";
-                var colorVn = !string.IsNullOrWhiteSpace(d.COLOR_INT_EXT_VN) ? d.COLOR_INT_EXT_VN.Trim() : $"{extVn}/{intVn}".Trim('/');
-                var colorEn = !string.IsNullOrWhiteSpace(d.COLOR_INT_EXT_EN) ? d.COLOR_INT_EXT_EN.Trim() : $"{extEn}/{intEn}".Trim('/');
-
-                await ExecAsync(conn, @"
-                    INSERT INTO Fin_DMS40_CT_DealerContractDetail
-                    (DlrCtrNo, OSO_SO_Code, OSO_SOTYPE, OSOD_APPROVEDDATE, CarID, ModelCode, MCM_ModelName,
-                     SpecCode, MCS_SpecDescription, ColorCode, Color_Ext_Name_Vn, Color_Int_Name_Vn,
-                     Color_Ext_Name, Color_Int_Name, COLOR_INT_EXT_VN, COLOR_INT_EXT_EN,
-                     UnitPrice, MCS_AssemblyStatus, MCI_NumberOfSeats, OriginNo, ProductionYear, DlrCtrStatusDtl, Remark)
-                    VALUES (@DlrCtrNo, @SO, @SOType, @ApprDate, @CarID, @ModelCode, @ModelName,
-                            @SpecCode, @SpecDesc, @ColorCode, @ExtVn, @IntVn,
-                            @ExtEn, @IntEn, @ColorVn, @ColorEn,
-                            @UnitPrice, @Assembly, @Seats, @OriginNo, @ProdYear, @StDtl, @Remark)",
+                await ExecTxAsync(conn, tx, @"
+                    INSERT INTO Fin_DMS40_CT_DealerContract
+                    (DlrCtrNo, DealerCode, CreateDTime, CreateBy, ContractDate,
+                     DlrApprDTime, DlrApprBy, HTCAppr1DTime, HTCAppr1By, HTCAppr2DTime, HTCAppr2By,
+                     RejectDTime, RejectBy, CancelDTime, CancelBy,
+                     DlrSignStatus, HTCSignStatus, DlrCtrStatus, FlagDlrCtrAdjust,
+                     BankCodeMD, DlrCtrNoParent, CancelMinutesNo, DCPType, TotalAmount,
+                     FilePath, FileName, Remark, IsWarehouse, LogLUDateTime, LogLUBy)
+                    VALUES (@DlrCtrNo, @DealerCode, @Now, @Actor, @ContractDate,
+                            @DlrApprDTime, @Actor, '', '', @HTCAppr2DTime, @Actor,
+                            '', '', '', '',
+                            @DlrSignStatus, @HTCSignStatus, @DlrCtrStatus, @FlagDlrCtrAdjust,
+                            @BankCodeMD, @DlrCtrNoParent, @CancelMinutesNo, @DCPType, @TotalAmount,
+                            @FilePath, @FileName, @Remark, @IsWarehouse, @Now, @Actor)",
                     ("@DlrCtrNo", no),
-                    ("@SO", d.OSO_SO_Code?.Trim() ?? ""),
-                    ("@SOType", d.OSO_SOTYPE?.Trim() ?? "NORMAL"),
-                    ("@ApprDate", d.OSOD_APPROVEDDATE?.Trim() ?? now[..10]),
-                    ("@CarID", d.CarID!.Trim()),
-                    ("@ModelCode", d.ModelCode?.Trim() ?? ""),
-                    ("@ModelName", d.MCM_ModelName?.Trim() ?? ""),
-                    ("@SpecCode", d.SpecCode?.Trim() ?? ""),
-                    ("@SpecDesc", d.MCS_SpecDescription?.Trim() ?? ""),
-                    ("@ColorCode", d.ColorCode?.Trim() ?? ""),
-                    ("@ExtVn", extVn), ("@IntVn", intVn), ("@ExtEn", extEn), ("@IntEn", intEn),
-                    ("@ColorVn", colorVn), ("@ColorEn", colorEn),
-                    ("@UnitPrice", d.UnitPrice ?? 0m),
-                    ("@Assembly", d.MCS_AssemblyStatus?.Trim() ?? "CKD"),
-                    ("@Seats", d.MCI_NumberOfSeats?.Trim() ?? "5"),
-                    ("@OriginNo", d.OriginNo?.Trim() ?? ""),
-                    ("@ProdYear", d.ProductionYear?.Trim() ?? DateTime.Now.Year.ToString()),
-                    ("@StDtl", string.IsNullOrWhiteSpace(d.DlrCtrStatusDtl) ? ctrSt : d.DlrCtrStatusDtl.Trim()),
-                    ("@Remark", d.Remark?.Trim() ?? ""));
+                    ("@DealerCode", string.IsNullOrWhiteSpace(dto.DealerCode) ? "DL001" : dto.DealerCode.Trim()),
+                    ("@Now", now), ("@Actor", actor),
+                    ("@ContractDate", string.IsNullOrWhiteSpace(dto.ContractDate) ? now[..10] : dto.ContractDate.Trim()),
+                    ("@DlrApprDTime", dlrSign == "A" ? now : ""),
+                    ("@HTCAppr2DTime", htcSign == "A2" ? now : ""),
+                    ("@DlrSignStatus", dlrSign), ("@HTCSignStatus", htcSign), ("@DlrCtrStatus", ctrSt),
+                    ("@FlagDlrCtrAdjust", string.IsNullOrWhiteSpace(dto.FlagDlrCtrAdjust) ? "0" : dto.FlagDlrCtrAdjust.Trim()),
+                    ("@BankCodeMD", dto.BankCodeMD?.Trim() ?? ""),
+                    ("@DlrCtrNoParent", dto.DlrCtrNoParent?.Trim() ?? ""),
+                    ("@CancelMinutesNo", dto.CancelMinutesNo?.Trim() ?? ""),
+                    ("@DCPType", string.IsNullOrWhiteSpace(dto.DCPType) ? "BL" : dto.DCPType.Trim()),
+                    ("@TotalAmount", dto.TotalAmount ?? sumAmount),
+                    ("@FilePath", fp), ("@FileName", fn),
+                    ("@Remark", dto.Remark?.Trim() ?? ""),
+                    ("@IsWarehouse", dto.IsWarehouse == true ? 1 : 0));
+
+                foreach (var d in dto.Details)
+                {
+                    var extVn = d.Color_Ext_Name_Vn?.Trim() ?? "";
+                    var intVn = d.Color_Int_Name_Vn?.Trim() ?? "";
+                    var extEn = d.Color_Ext_Name?.Trim() ?? "";
+                    var intEn = d.Color_Int_Name?.Trim() ?? "";
+                    var colorVn = !string.IsNullOrWhiteSpace(d.COLOR_INT_EXT_VN) ? d.COLOR_INT_EXT_VN.Trim() : $"{extVn}/{intVn}".Trim('/');
+                    var colorEn = !string.IsNullOrWhiteSpace(d.COLOR_INT_EXT_EN) ? d.COLOR_INT_EXT_EN.Trim() : $"{extEn}/{intEn}".Trim('/');
+
+                    await ExecTxAsync(conn, tx, @"
+                        INSERT INTO Fin_DMS40_CT_DealerContractDetail
+                        (DlrCtrNo, OSO_SO_Code, OSO_SOTYPE, OSOD_APPROVEDDATE, CarID, ModelCode, MCM_ModelName,
+                         SpecCode, MCS_SpecDescription, ColorCode, Color_Ext_Name_Vn, Color_Int_Name_Vn,
+                         Color_Ext_Name, Color_Int_Name, COLOR_INT_EXT_VN, COLOR_INT_EXT_EN,
+                         UnitPrice, MCS_AssemblyStatus, MCI_NumberOfSeats, OriginNo, ProductionYear, DlrCtrStatusDtl, Remark)
+                        VALUES (@DlrCtrNo, @SO, @SOType, @ApprDate, @CarID, @ModelCode, @ModelName,
+                                @SpecCode, @SpecDesc, @ColorCode, @ExtVn, @IntVn,
+                                @ExtEn, @IntEn, @ColorVn, @ColorEn,
+                                @UnitPrice, @Assembly, @Seats, @OriginNo, @ProdYear, @StDtl, @Remark)",
+                        ("@DlrCtrNo", no),
+                        ("@SO", d.OSO_SO_Code?.Trim() ?? ""),
+                        ("@SOType", d.OSO_SOTYPE?.Trim() ?? "NORMAL"),
+                        ("@ApprDate", d.OSOD_APPROVEDDATE?.Trim() ?? now[..10]),
+                        ("@CarID", d.CarID!.Trim()),
+                        ("@ModelCode", d.ModelCode?.Trim() ?? ""),
+                        ("@ModelName", d.MCM_ModelName?.Trim() ?? ""),
+                        ("@SpecCode", d.SpecCode?.Trim() ?? ""),
+                        ("@SpecDesc", d.MCS_SpecDescription?.Trim() ?? ""),
+                        ("@ColorCode", d.ColorCode?.Trim() ?? ""),
+                        ("@ExtVn", extVn), ("@IntVn", intVn), ("@ExtEn", extEn), ("@IntEn", intEn),
+                        ("@ColorVn", colorVn), ("@ColorEn", colorEn),
+                        ("@UnitPrice", d.UnitPrice ?? 0m),
+                        ("@Assembly", d.MCS_AssemblyStatus?.Trim() ?? "CKD"),
+                        ("@Seats", d.MCI_NumberOfSeats?.Trim() ?? "5"),
+                        ("@OriginNo", d.OriginNo?.Trim() ?? ""),
+                        ("@ProdYear", d.ProductionYear?.Trim() ?? DateTime.Now.Year.ToString()),
+                        ("@StDtl", string.IsNullOrWhiteSpace(d.DlrCtrStatusDtl) ? ctrSt : d.DlrCtrStatusDtl.Trim()),
+                        ("@Remark", d.Remark?.Trim() ?? ""));
+                }
+                await tx.CommitAsync();
             }
+            catch { await tx.RollbackAsync(); throw; }
 
             var header = await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_CT_DealerContract WHERE DlrCtrNo = @no", ("@no", no));
             var details = await QueryRowsAsync(conn, "SELECT * FROM Fin_DMS40_CT_DealerContractDetail WHERE DlrCtrNo = @no ORDER BY Id ASC",
@@ -629,11 +675,14 @@ public static class FinanceModuleWave2Endpoints
         });
 
         g.MapGet("/cancel-bank-md/dealer", async (
-            AppDbContext db, string? cancelBankMDNo, string? dlrCtrNo, string? dealerCode,
+            AppDbContext db, ClaimsPrincipal user, string? cancelBankMDNo, string? dlrCtrNo, string? dealerCode,
             string? bankCodeMD, string? status, string? createDTimeFrom, string? createDTimeTo) =>
         {
             await EnsureSchemaAsync(db);
-            return await QueryCancelBankMdAsync(db, cancelBankMDNo, dlrCtrNo, dealerCode, bankCodeMD, status, createDTimeFrom, createDTimeTo, excludeBankCancel: false);
+            // Ép DealerCode theo claim user nếu người dùng thuộc đại lý (tránh truy cập chéo đại lý)
+            var claimDealer = user.FindFirstValue("dealer_code") ?? user.FindFirstValue("DealerCode");
+            var effDealer = !string.IsNullOrWhiteSpace(claimDealer) ? claimDealer.Trim() : dealerCode;
+            return await QueryCancelBankMdAsync(db, cancelBankMDNo, dlrCtrNo, effDealer, bankCodeMD, status, createDTimeFrom, createDTimeTo, excludeBankCancel: false);
         });
 
         g.MapGet("/cancel-bank-md/htc", async (
@@ -690,35 +739,41 @@ public static class FinanceModuleWave2Endpoints
             var now = NowStr();
             var results = new List<Dictionary<string, object?>>();
 
-            foreach (var it in dto.Items)
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                var key = (it.CancelBankMDNo ?? "").Trim();
-                if (string.IsNullOrEmpty(key))
-                    return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_Approve_InvalidValue", "Mã phiếu CancelBankMDNo không được trống.");
+                foreach (var it in dto.Items)
+                {
+                    var key = (it.CancelBankMDNo ?? "").Trim();
+                    if (string.IsNullOrEmpty(key))
+                        return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_Approve_InvalidValue", "Mã phiếu CancelBankMDNo không được trống.");
 
-                var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
-                if (cur is null)
-                    return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_DlrCtr_CancelBankMDNotFound",
-                        $"Không tìm thấy mã hủy NHBL '{key}'.");
+                    var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
+                    if (cur is null)
+                        return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_DlrCtr_CancelBankMDNotFound",
+                            $"Không tìm thấy mã hủy NHBL '{key}'.");
 
-                var st = S(cur, "CancelBankMDStatus");
-                if (st != "P")
-                    return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_StatusNotMatched",
-                        $"Không thể duyệt đề nghị hủy trạng thái '{st}'. Mã hủy NHBL: '{key}' (chỉ duyệt trạng thái 'P').");
+                    var st = S(cur, "CancelBankMDStatus");
+                    if (st != "P")
+                        return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_StatusNotMatched",
+                            $"Không thể duyệt đề nghị hủy trạng thái '{st}'. Mã hủy NHBL: '{key}' (chỉ duyệt trạng thái 'P').");
 
-                await ExecAsync(conn, @"
-                    UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
-                        CancelBankMDStatus = 'A',
-                        ApproveDateTime = @Now, ApproveBy = @Actor,
-                        RemarkBank = @RemarkBank,
-                        LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
-                    WHERE CancelBankMDNo = @no",
-                    ("@no", key), ("@Now", now), ("@Actor", actor),
-                    ("@RemarkBank", it.RemarkBank is not null ? it.RemarkBank.Trim() : S(cur, "RemarkBank")));
+                    await ExecTxAsync(conn, tx, @"
+                        UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
+                            CancelBankMDStatus = 'A',
+                            ApproveDateTime = @Now, ApproveBy = @Actor,
+                            RemarkBank = @RemarkBank,
+                            LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
+                        WHERE CancelBankMDNo = @no",
+                        ("@no", key), ("@Now", now), ("@Actor", actor),
+                        ("@RemarkBank", it.RemarkBank is not null ? it.RemarkBank.Trim() : S(cur, "RemarkBank")));
 
-                var row = await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
-                if (row is not null) results.Add(row);
+                    var row = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
+                    if (row is not null) results.Add(row);
+                }
+                await tx.CommitAsync();
             }
+            catch { await tx.RollbackAsync(); throw; }
             return Results.Ok(new { count = results.Count, items = results });
         });
 
@@ -734,35 +789,41 @@ public static class FinanceModuleWave2Endpoints
             var now = NowStr();
             var results = new List<Dictionary<string, object?>>();
 
-            foreach (var it in dto.Items)
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                var key = (it.CancelBankMDNo ?? "").Trim();
-                if (string.IsNullOrEmpty(key))
-                    return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_Cancel", "Mã phiếu CancelBankMDNo không được trống.");
+                foreach (var it in dto.Items)
+                {
+                    var key = (it.CancelBankMDNo ?? "").Trim();
+                    if (string.IsNullOrEmpty(key))
+                        return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_Cancel", "Mã phiếu CancelBankMDNo không được trống.");
 
-                var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
-                if (cur is null)
-                    return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_DlrCtr_CancelBankMDNotFound",
-                        $"Không tìm thấy mã hủy NHBL '{key}'.");
+                    var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
+                    if (cur is null)
+                        return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_DlrCtr_CancelBankMDNotFound",
+                            $"Không tìm thấy mã hủy NHBL '{key}'.");
 
-                var st = S(cur, "CancelBankMDStatus");
-                if (st != "P")
-                    return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_StatusNotMatched",
-                        $"Không thể hủy đề nghị hủy trạng thái '{st}'. Mã hủy NHBL: '{key}' (chỉ hủy trạng thái 'P').");
+                    var st = S(cur, "CancelBankMDStatus");
+                    if (st != "P")
+                        return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_StatusNotMatched",
+                            $"Không thể hủy đề nghị hủy trạng thái '{st}'. Mã hủy NHBL: '{key}' (chỉ hủy trạng thái 'P').");
 
-                await ExecAsync(conn, @"
-                    UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
-                        CancelBankMDStatus = 'C',
-                        CancelDTime = @Now, CancelBy = @Actor,
-                        RemarkBank = @RemarkBank,
-                        LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
-                    WHERE CancelBankMDNo = @no",
-                    ("@no", key), ("@Now", now), ("@Actor", actor),
-                    ("@RemarkBank", it.RemarkBank is not null ? it.RemarkBank.Trim() : S(cur, "RemarkBank")));
+                    await ExecTxAsync(conn, tx, @"
+                        UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
+                            CancelBankMDStatus = 'C',
+                            CancelDTime = @Now, CancelBy = @Actor,
+                            RemarkBank = @RemarkBank,
+                            LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
+                        WHERE CancelBankMDNo = @no",
+                        ("@no", key), ("@Now", now), ("@Actor", actor),
+                        ("@RemarkBank", it.RemarkBank is not null ? it.RemarkBank.Trim() : S(cur, "RemarkBank")));
 
-                var row = await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
-                if (row is not null) results.Add(row);
+                    var row = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
+                    if (row is not null) results.Add(row);
+                }
+                await tx.CommitAsync();
             }
+            catch { await tx.RollbackAsync(); throw; }
             return Results.Ok(new { count = results.Count, items = results });
         });
 
@@ -778,41 +839,48 @@ public static class FinanceModuleWave2Endpoints
             var now = NowStr();
             var results = new List<Dictionary<string, object?>>();
 
-            foreach (var it in dto.Items)
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                var key = (it.CancelBankMDNo ?? "").Trim();
-                var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
-                if (cur is null)
-                    return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_DlrCtr_CancelBankMDNotFound",
-                        $"Không tìm thấy mã hủy NHBL '{key}'.");
-
-                var st = S(cur, "CancelBankMDStatus");
-                if (st != "A")
-                    return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_StatusNotMatched",
-                        $"Trạng thái của mã hủy NHBL '{key}' không hợp lệ ('{st}'); HTC chỉ duyệt phiếu đã được Ngân hàng duyệt ('A').");
-
-                await ExecAsync(conn, @"
-                    UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
-                        CancelBankMDStatus = 'F',
-                        FinishDTime = @Now, FinishBy = @Actor,
-                        RemarkDlr = @RemarkDlr,
-                        LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
-                    WHERE CancelBankMDNo = @no",
-                    ("@no", key), ("@Now", now), ("@Actor", actor),
-                    ("@RemarkDlr", it.RemarkDlr is not null ? it.RemarkDlr.Trim() : S(cur, "RemarkDlr")));
-
-                // Gỡ gán BankCodeMD khỏi hợp đồng DMS40 liên quan (nghiệp vụ chuẩn hủy NH phát hành BL)
-                var dlrCtrNo = S(cur, "DlrCtrNo");
-                if (!string.IsNullOrEmpty(dlrCtrNo))
+                foreach (var it in dto.Items)
                 {
-                    await ExecAsync(conn,
-                        "UPDATE Fin_DMS40_CT_DealerContract SET BankCodeMD = '', LogLUDateTime = @now, LogLUBy = @by WHERE DlrCtrNo = @ctr",
-                        ("@now", now), ("@by", actor), ("@ctr", dlrCtrNo));
-                }
+                    var key = (it.CancelBankMDNo ?? "").Trim();
+                    var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
+                    if (cur is null)
+                        return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_DlrCtr_CancelBankMDNotFound",
+                            $"Không tìm thấy mã hủy NHBL '{key}'.");
 
-                var row = await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
-                if (row is not null) results.Add(row);
+                    var st = S(cur, "CancelBankMDStatus");
+                    if (st != "A")
+                        return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_StatusNotMatched",
+                            $"Trạng thái của mã hủy NHBL '{key}' không hợp lệ ('{st}'); HTC chỉ duyệt phiếu đã được Ngân hàng duyệt ('A').");
+
+                    await ExecTxAsync(conn, tx, @"
+                        UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
+                            CancelBankMDStatus = 'F',
+                            FinishDTime = @Now, FinishBy = @Actor,
+                            RemarkDlr = @RemarkDlr,
+                            LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
+                        WHERE CancelBankMDNo = @no",
+                        ("@no", key), ("@Now", now), ("@Actor", actor),
+                        ("@RemarkDlr", it.RemarkDlr is not null ? it.RemarkDlr.Trim() : S(cur, "RemarkDlr")));
+
+                    // Gỡ gán BankCodeMD khỏi cả DlrCtrNo và DlrCtrNoParent (0.34.Contract.cs:10806-10847)
+                    var dlrCtrNo = S(cur, "DlrCtrNo");
+                    if (!string.IsNullOrEmpty(dlrCtrNo))
+                    {
+                        await ExecTxAsync(conn, tx, @"
+                            UPDATE Fin_DMS40_CT_DealerContract SET BankCodeMD = '', LogLUDateTime = @now, LogLUBy = @by
+                            WHERE DlrCtrNo = @ctr OR DlrCtrNo = (SELECT DlrCtrNoParent FROM Fin_DMS40_CT_DealerContract WHERE DlrCtrNo = @ctr)",
+                            ("@now", now), ("@by", actor), ("@ctr", dlrCtrNo));
+                    }
+
+                    var row = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
+                    if (row is not null) results.Add(row);
+                }
+                await tx.CommitAsync();
             }
+            catch { await tx.RollbackAsync(); throw; }
             return Results.Ok(new { count = results.Count, mailSent = true, items = results });
         });
 
@@ -825,29 +893,40 @@ public static class FinanceModuleWave2Endpoints
                 return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_Reject", "Mã phiếu CancelBankMDNo không được trống.");
 
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
-            if (cur is null)
-                return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_DlrCtr_CancelBankMDNotFound",
-                    $"Không tìm thấy mã hủy NHBL '{key}'.");
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
+                if (cur is null)
+                    return Err(404, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_DlrCtr_CancelBankMDNotFound",
+                        $"Không tìm thấy mã hủy NHBL '{key}'.");
 
-            var st = S(cur, "CancelBankMDStatus");
-            if (st != "A")
-                return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_StatusNotMatched",
-                    $"Trạng thái không hợp lệ ('{st}'); HTC chỉ từ chối phiếu ở trạng thái 'A'.");
+                var st = S(cur, "CancelBankMDStatus");
+                if (st != "A")
+                    return Err(400, "ErrHTC.DMS40_DlrCtr_CancelBankMD_CheckDB_StatusNotMatched",
+                        $"Trạng thái không hợp lệ ('{st}'); HTC chỉ từ chối phiếu ở trạng thái 'A'.");
 
-            var actor = GetUser(user);
-            var now = NowStr();
-            await ExecAsync(conn, @"
-                UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
-                    CancelBankMDStatus = 'R',
-                    RejectDTime = @Now, RejectBy = @Actor,
-                    RemarkDlr = @RemarkDlr,
-                    LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
-                WHERE CancelBankMDNo = @no",
-                ("@no", key), ("@Now", now), ("@Actor", actor),
-                ("@RemarkDlr", dto.RemarkDlr is not null ? dto.RemarkDlr.Trim() : S(cur, "RemarkDlr")));
+                var actor = GetUser(user);
+                var now = NowStr();
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
+                        CancelBankMDStatus = 'R',
+                        RejectDTime = @Now, RejectBy = @Actor,
+                        RemarkDlr = @RemarkDlr,
+                        LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
+                    WHERE CancelBankMDNo = @no",
+                    ("@no", key), ("@Now", now), ("@Actor", actor),
+                    ("@RemarkDlr", dto.RemarkDlr is not null ? dto.RemarkDlr.Trim() : S(cur, "RemarkDlr")));
 
-            return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key)));
+                var saved = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key));
+                await tx.CommitAsync();
+                return Results.Ok(saved);
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // =========================================================================
@@ -867,12 +946,12 @@ public static class FinanceModuleWave2Endpoints
             var sql = "SELECT * FROM Fin_Pmt_Guarantee g WHERE 1=1";
             var prms = new List<(string, object?)>();
 
-            if (!string.IsNullOrWhiteSpace(guaranteeNo)) { sql += " AND g.GuaranteeNo = @grtNo"; prms.Add(("@grtNo", guaranteeNo.Trim())); }
-            if (!string.IsNullOrWhiteSpace(bankCode)) { sql += " AND g.BankCode = @bk"; prms.Add(("@bk", bankCode.Trim())); }
-            if (!string.IsNullOrWhiteSpace(bankGuaranteeNo)) { sql += " AND g.BankGuaranteeNo = @bgNo"; prms.Add(("@bgNo", bankGuaranteeNo.Trim())); }
-            if (!string.IsNullOrWhiteSpace(dealerCode)) { sql += " AND g.DealerCode = @dl"; prms.Add(("@dl", dealerCode.Trim())); }
+            if (!string.IsNullOrWhiteSpace(guaranteeNo)) { sql += " AND g.GuaranteeNo LIKE @grtNo ESCAPE '\\'"; prms.Add(("@grtNo", LikePattern(guaranteeNo))); }
+            if (!string.IsNullOrWhiteSpace(bankCode)) { sql += " AND g.BankCode LIKE @bk ESCAPE '\\'"; prms.Add(("@bk", LikePattern(bankCode))); }
+            if (!string.IsNullOrWhiteSpace(bankGuaranteeNo)) { sql += " AND g.BankGuaranteeNo LIKE @bgNo ESCAPE '\\'"; prms.Add(("@bgNo", LikePattern(bankGuaranteeNo))); }
+            if (!string.IsNullOrWhiteSpace(dealerCode)) { sql += " AND g.DealerCode LIKE @dl ESCAPE '\\'"; prms.Add(("@dl", LikePattern(dealerCode))); }
             if (!string.IsNullOrWhiteSpace(status)) { sql += " AND g.GuaranteeStatus = @st"; prms.Add(("@st", status.Trim())); }
-            if (!string.IsNullOrWhiteSpace(actRecordNo)) { sql += " AND g.ActRecordNo = @act"; prms.Add(("@act", actRecordNo.Trim())); }
+            if (!string.IsNullOrWhiteSpace(actRecordNo)) { sql += " AND g.ActRecordNo LIKE @act ESCAPE '\\'"; prms.Add(("@act", LikePattern(actRecordNo))); }
             if (!string.IsNullOrWhiteSpace(guaranteeType)) { sql += " AND g.GuaranteeType = @gt"; prms.Add(("@gt", guaranteeType.Trim())); }
             if (!string.IsNullOrWhiteSpace(flagisHTC))
             {
@@ -891,21 +970,21 @@ public static class FinanceModuleWave2Endpoints
 
             if (!string.IsNullOrWhiteSpace(soCode))
             {
-                sql += " AND EXISTS (SELECT 1 FROM Fin_Pmt_GuaranteeDetail d WHERE d.GuaranteeNo = g.GuaranteeNo AND d.SO_Code = @so)";
-                prms.Add(("@so", soCode.Trim()));
+                sql += " AND EXISTS (SELECT 1 FROM Fin_Pmt_GuaranteeDetail d WHERE d.GuaranteeNo = g.GuaranteeNo AND d.SO_Code LIKE @so ESCAPE '\\')";
+                prms.Add(("@so", LikePattern(soCode)));
             }
             if (!string.IsNullOrWhiteSpace(carId))
             {
-                sql += " AND EXISTS (SELECT 1 FROM Fin_Pmt_GuaranteeDetail d WHERE d.GuaranteeNo = g.GuaranteeNo AND d.CarID = @cid)";
-                prms.Add(("@cid", carId.Trim()));
+                sql += " AND EXISTS (SELECT 1 FROM Fin_Pmt_GuaranteeDetail d WHERE d.GuaranteeNo = g.GuaranteeNo AND d.CarID LIKE @cid ESCAPE '\\')";
+                prms.Add(("@cid", LikePattern(carId)));
             }
             if (!string.IsNullOrWhiteSpace(vin))
             {
-                sql += " AND EXISTS (SELECT 1 FROM Fin_Pmt_GuaranteeDetail d WHERE d.GuaranteeNo = g.GuaranteeNo AND d.VIN = @vin)";
-                prms.Add(("@vin", vin.Trim().ToUpperInvariant()));
+                sql += " AND EXISTS (SELECT 1 FROM Fin_Pmt_GuaranteeDetail d WHERE d.GuaranteeNo = g.GuaranteeNo AND d.VIN LIKE @vin ESCAPE '\\')";
+                prms.Add(("@vin", LikePattern(vin.ToUpperInvariant())));
             }
 
-            sql += " ORDER BY g.CreatedDate DESC, g.GuaranteeNo DESC";
+            sql += " ORDER BY g.CreatedDate DESC, g.GuaranteeNo DESC LIMIT 500";
             var items = await QueryRowsAsync(conn, sql, prms);
             return Results.Ok(new { count = items.Count, items });
         });
@@ -1004,104 +1083,113 @@ public static class FinanceModuleWave2Endpoints
             var dateOpen = string.IsNullOrWhiteSpace(dto.DateOpen) ? now[..10] : dto.DateOpen.Trim();
             var dateExpired = dto.DateExpired?.Trim() ?? "";
 
-            await ExecAsync(conn, @"
-                INSERT INTO Fin_Pmt_Guarantee
-                (GuaranteeNo, CreatedDate, CreatedBy, DealerCode, BankCode, BankName, BankGuaranteeNo,
-                 DateOpen, DateExpired, DateEnd, DateEnd_Discount, Term, TermActual, GuaranteeStatus,
-                 DiscountPmtValue, DiscountPmtDate, TotalAmount, ApprovedDate, ApprovedBy, Remark,
-                 BankCodeMonitor, GuaranteeType, RemarkReject, DateRecieveGrtRoot, Fee, TypeFee,
-                 NumberOfDaysDeferredPayment, FlagisHTC, ActRecordNo, FlagUpdateGrtFile, LogLUDateTime, LogLUBy)
-                VALUES (@GrtNo, @Now, @Actor, @DealerCode, @BankCode, @BankName, @BankGrtNo,
-                        @DateOpen, @DateExpired, @DateEnd, '', @Term, @TermActual, 'P',
-                        0, '', @TotalAmount, '', '', @Remark,
-                        @BankCodeMonitor, @GrtType, '', '', @Fee, @TypeFee,
-                        @DeferredDays, @FlagisHTC, @ActRecordNo, '', @Now, @Actor)",
-                ("@GrtNo", grtNo), ("@Now", now), ("@Actor", actor),
-                ("@DealerCode", dealer),
-                ("@BankCode", dto.BankCode?.Trim() ?? ""),
-                ("@BankName", dto.BankName?.Trim() ?? ""),
-                ("@BankGrtNo", dto.BankGuaranteeNo?.Trim() ?? ""),
-                ("@DateOpen", dateOpen), ("@DateExpired", dateExpired),
-                ("@DateEnd", dto.DateEnd?.Trim() ?? ""),
-                ("@Term", dto.Term ?? 30), ("@TermActual", dto.TermActual ?? dto.Term ?? 30),
-                ("@TotalAmount", sumGrt),
-                ("@Remark", dto.Remark?.Trim() ?? ""),
-                ("@BankCodeMonitor", dto.BankCodeMonitor?.Trim() ?? ""),
-                ("@GrtType", grtType),
-                ("@Fee", dto.Fee ?? 0m),
-                ("@TypeFee", string.IsNullOrWhiteSpace(dto.TypeFee) ? "PERCENT" : dto.TypeFee.Trim().ToUpperInvariant()),
-                ("@DeferredDays", dto.NumberOfDaysDeferredPayment ?? 0),
-                ("@FlagisHTC", flagisHtc),
-                ("@ActRecordNo", dto.ActRecordNo?.Trim() ?? ""));
-
-            foreach (var d in dto.Details)
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                var grtVal = d.GrtValue ?? 0m;
-                var unitPrice = d.UnitPriceActual ?? grtVal;
-                var discVal = d.DiscountValue ?? 0m;
-                var grtPct = unitPrice > 0m ? Math.Round((grtVal * 100m) / unitPrice, 8) : 0m;
-                var discPct = unitPrice > 0m ? Math.Round((discVal * 100m) / unitPrice, 8) : 0m;
+                await ExecTxAsync(conn, tx, @"
+                    INSERT INTO Fin_Pmt_Guarantee
+                    (GuaranteeNo, CreatedDate, CreatedBy, DealerCode, BankCode, BankName, BankGuaranteeNo,
+                     DateOpen, DateExpired, DateEnd, DateEnd_Discount, Term, TermActual, GuaranteeStatus,
+                     DiscountPmtValue, DiscountPmtDate, TotalAmount, ApprovedDate, ApprovedBy, Remark,
+                     BankCodeMonitor, GuaranteeType, RemarkReject, DateRecieveGrtRoot, Fee, TypeFee,
+                     NumberOfDaysDeferredPayment, FlagisHTC, ActRecordNo, FlagUpdateGrtFile, LogLUDateTime, LogLUBy)
+                    VALUES (@GrtNo, @Now, @Actor, @DealerCode, @BankCode, @BankName, @BankGrtNo,
+                            @DateOpen, @DateExpired, @DateEnd, '', @Term, @TermActual, 'P',
+                            0, '', @TotalAmount, '', '', @Remark,
+                            @BankCodeMonitor, @GrtType, '', '', @Fee, @TypeFee,
+                            @DeferredDays, @FlagisHTC, @ActRecordNo, '', @Now, @Actor)",
+                    ("@GrtNo", grtNo), ("@Now", now), ("@Actor", actor),
+                    ("@DealerCode", dealer),
+                    ("@BankCode", dto.BankCode?.Trim() ?? ""),
+                    ("@BankName", dto.BankName?.Trim() ?? ""),
+                    ("@BankGrtNo", dto.BankGuaranteeNo?.Trim() ?? ""),
+                    ("@DateOpen", dateOpen), ("@DateExpired", dateExpired),
+                    ("@DateEnd", dto.DateEnd?.Trim() ?? ""),
+                    ("@Term", dto.Term ?? 30), ("@TermActual", dto.TermActual ?? dto.Term ?? 30),
+                    ("@TotalAmount", sumGrt),
+                    ("@Remark", dto.Remark?.Trim() ?? ""),
+                    ("@BankCodeMonitor", dto.BankCodeMonitor?.Trim() ?? ""),
+                    ("@GrtType", grtType),
+                    ("@Fee", dto.Fee ?? 0m),
+                    ("@TypeFee", string.IsNullOrWhiteSpace(dto.TypeFee) ? "PERCENT" : dto.TypeFee.Trim().ToUpperInvariant()),
+                    ("@DeferredDays", dto.NumberOfDaysDeferredPayment ?? 0),
+                    ("@FlagisHTC", flagisHtc),
+                    ("@ActRecordNo", dto.ActRecordNo?.Trim() ?? ""));
 
-                await ExecAsync(conn, @"
-                    INSERT INTO Fin_Pmt_GuaranteeDetail
-                    (GuaranteeNo, CarID, VIN, ModelCode, ColorCode, SpecCode, SpecDescription, SO_Code,
-                     DateStart, DateEnd, DateWarning, DateExpired,
-                     GrtValue, GrtValueOrg, UnitPriceActual, GrtPercent, DiscountValue, DiscountPercent,
-                     GrtDetailStatus, FlagGrtExt, DlrCtrNo, FlagDealerContractDMS40, DealerContractNoUser,
-                     TransportMinutesNo, TransportMinutesDate, VHHTCInvoiceDate, FlagDtlDiscount,
-                     NumberOfDaysDeferredPayment, RemarkCancel, CancelDTime, FlagisHTC,
-                     PMPDAmount_Sum, PMPDAmount_SumForGuarantee, PMPDDiscount_Sum, PMPDGuaranteeRemain, PMGDFlagWarning,
-                     LogLUDateTime, LogLUBy)
-                    VALUES (@GrtNo, @CarID, @VIN, @ModelCode, @ColorCode, @SpecCode, @SpecDesc, @SO,
-                            @DateStart, @DateEnd, @DateWarning, @DateExpired,
-                            @GrtValue, @GrtValue, @UnitPrice, @GrtPercent, @DiscVal, @DiscPct,
-                            'P', '0', @DlrCtrNo, @FlagDms40, @CtrUser,
-                            @TmNo, @TmDate, @VhDate, @FlagDisc,
-                            @DefDays, '', '', @FlagisHTC,
-                            0, 0, @DiscVal, @GrtValue, '0',
-                            @Now, @Actor)",
-                    ("@GrtNo", grtNo),
-                    ("@CarID", d.CarID!.Trim()),
-                    ("@VIN", (d.VIN ?? "").Trim().ToUpperInvariant()),
-                    ("@ModelCode", d.ModelCode?.Trim() ?? ""),
-                    ("@ColorCode", d.ColorCode?.Trim() ?? ""),
-                    ("@SpecCode", d.SpecCode?.Trim() ?? ""),
-                    ("@SpecDesc", d.SpecDescription?.Trim() ?? ""),
-                    ("@SO", d.SO_Code?.Trim() ?? ""),
-                    ("@DateStart", d.DateStart?.Trim() ?? ""),
-                    ("@DateEnd", d.DateEnd?.Trim() ?? ""),
-                    ("@DateWarning", d.DateWarning?.Trim() ?? ""),
-                    ("@DateExpired", string.IsNullOrWhiteSpace(d.DateExpired) ? dateExpired : d.DateExpired.Trim()),
-                    ("@GrtValue", grtVal), ("@UnitPrice", unitPrice), ("@GrtPercent", grtPct),
-                    ("@DiscVal", discVal), ("@DiscPct", discPct),
-                    ("@DlrCtrNo", d.DlrCtrNo?.Trim() ?? ""),
-                    ("@FlagDms40", d.FlagDealerContractDMS40?.Trim() ?? "0"),
-                    ("@CtrUser", d.DealerContractNoUser?.Trim() ?? ""),
-                    ("@TmNo", d.TransportMinutesNo?.Trim() ?? ""),
-                    ("@TmDate", d.TransportMinutesDate?.Trim() ?? ""),
-                    ("@VhDate", d.VHHTCInvoiceDate?.Trim() ?? ""),
-                    ("@FlagDisc", d.FlagDtlDiscount?.Trim() ?? "0"),
-                    ("@DefDays", d.NumberOfDaysDeferredPayment ?? dto.NumberOfDaysDeferredPayment ?? 0),
-                    ("@FlagisHTC", flagisHtc), ("@Now", now), ("@Actor", actor));
-            }
-
-            if (dto.AttachFiles is not null)
-            {
-                foreach (var f in dto.AttachFiles)
+                foreach (var d in dto.Details)
                 {
-                    if (string.IsNullOrWhiteSpace(f.GrtFileName)) continue;
-                    await ExecAsync(conn, @"
-                        INSERT INTO Fin_Pmt_GuaranteeAttachFile (GuaranteeNo, GrtFileName, GrtFilePath, FileSizeBytes, LogLUDateTime, LogLUBy)
-                        VALUES (@g, @fn, @fp, @sz, @now, @by)",
-                        ("@g", grtNo), ("@fn", f.GrtFileName.Trim()), ("@fp", f.GrtFilePath?.Trim() ?? ""),
-                        ("@sz", f.FileSizeBytes ?? 0), ("@now", now), ("@by", actor));
-                }
-            }
+                    var grtVal = d.GrtValue ?? 0m;
+                    var unitPrice = d.UnitPriceActual ?? grtVal;
+                    var discVal = d.DiscountValue ?? 0m;
+                    var grtPct = unitPrice > 0m ? Math.Round((grtVal * 100m) / unitPrice, 8) : 0m;
+                    var discPct = unitPrice > 0m ? Math.Round((discVal * 100m) / unitPrice, 8) : 0m;
 
-            var header = await QuerySingleAsync(conn, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", grtNo));
-            var details = await QueryRowsAsync(conn, "SELECT * FROM Fin_Pmt_GuaranteeDetail WHERE GuaranteeNo = @g ORDER BY Id ASC",
-                new List<(string, object?)> { ("@g", grtNo) });
-            return Results.Ok(new { header, details });
+                    await ExecTxAsync(conn, tx, @"
+                        INSERT INTO Fin_Pmt_GuaranteeDetail
+                        (GuaranteeNo, CarID, VIN, ModelCode, ColorCode, SpecCode, SpecDescription, SO_Code,
+                         DateStart, DateEnd, DateWarning, DateExpired,
+                         GrtValue, GrtValueOrg, UnitPriceActual, GrtPercent, DiscountValue, DiscountPercent,
+                         GrtDetailStatus, FlagGrtExt, DlrCtrNo, FlagDealerContractDMS40, DealerContractNoUser,
+                         TransportMinutesNo, TransportMinutesDate, VHHTCInvoiceDate, FlagDtlDiscount,
+                         NumberOfDaysDeferredPayment, RemarkCancel, CancelDTime, FlagisHTC,
+                         PMPDAmount_Sum, PMPDAmount_SumForGuarantee, PMPDDiscount_Sum, PMPDGuaranteeRemain, PMGDFlagWarning,
+                         LogLUDateTime, LogLUBy)
+                        VALUES (@GrtNo, @CarID, @VIN, @ModelCode, @ColorCode, @SpecCode, @SpecDesc, @SO,
+                                @DateStart, @DateEnd, @DateWarning, @DateExpired,
+                                @GrtValue, @GrtValue, @UnitPrice, @GrtPercent, @DiscVal, @DiscPct,
+                                'P', '0', @DlrCtrNo, @FlagDms40, @CtrUser,
+                                @TmNo, @TmDate, @VhDate, @FlagDisc,
+                                @DefDays, '', '', @FlagisHTC,
+                                0, 0, @DiscVal, @GrtValue, '0',
+                                @Now, @Actor)",
+                        ("@GrtNo", grtNo),
+                        ("@CarID", d.CarID!.Trim()),
+                        ("@VIN", (d.VIN ?? "").Trim().ToUpperInvariant()),
+                        ("@ModelCode", d.ModelCode?.Trim() ?? ""),
+                        ("@ColorCode", d.ColorCode?.Trim() ?? ""),
+                        ("@SpecCode", d.SpecCode?.Trim() ?? ""),
+                        ("@SpecDesc", d.SpecDescription?.Trim() ?? ""),
+                        ("@SO", d.SO_Code?.Trim() ?? ""),
+                        ("@DateStart", d.DateStart?.Trim() ?? ""),
+                        ("@DateEnd", d.DateEnd?.Trim() ?? ""),
+                        ("@DateWarning", d.DateWarning?.Trim() ?? ""),
+                        ("@DateExpired", string.IsNullOrWhiteSpace(d.DateExpired) ? dateExpired : d.DateExpired.Trim()),
+                        ("@GrtValue", grtVal), ("@UnitPrice", unitPrice), ("@GrtPercent", grtPct),
+                        ("@DiscVal", discVal), ("@DiscPct", discPct),
+                        ("@DlrCtrNo", d.DlrCtrNo?.Trim() ?? ""),
+                        ("@FlagDms40", d.FlagDealerContractDMS40?.Trim() ?? "0"),
+                        ("@CtrUser", d.DealerContractNoUser?.Trim() ?? ""),
+                        ("@TmNo", d.TransportMinutesNo?.Trim() ?? ""),
+                        ("@TmDate", d.TransportMinutesDate?.Trim() ?? ""),
+                        ("@VhDate", d.VHHTCInvoiceDate?.Trim() ?? ""),
+                        ("@FlagDisc", d.FlagDtlDiscount?.Trim() ?? "0"),
+                        ("@DefDays", d.NumberOfDaysDeferredPayment ?? dto.NumberOfDaysDeferredPayment ?? 0),
+                        ("@FlagisHTC", flagisHtc), ("@Now", now), ("@Actor", actor));
+                }
+
+                if (dto.AttachFiles is not null)
+                {
+                    foreach (var f in dto.AttachFiles)
+                    {
+                        if (string.IsNullOrWhiteSpace(f.GrtFileName)) continue;
+                        await ExecTxAsync(conn, tx, @"
+                            INSERT INTO Fin_Pmt_GuaranteeAttachFile (GuaranteeNo, GrtFileName, GrtFilePath, FileSizeBytes, LogLUDateTime, LogLUBy)
+                            VALUES (@g, @fn, @fp, @sz, @now, @by)",
+                            ("@g", grtNo), ("@fn", f.GrtFileName.Trim()), ("@fp", f.GrtFilePath?.Trim() ?? ""),
+                            ("@sz", f.FileSizeBytes ?? 0), ("@now", now), ("@by", actor));
+                    }
+                }
+
+                var header = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", grtNo));
+                var details = await QueryRowsTxAsync(conn, tx, "SELECT * FROM Fin_Pmt_GuaranteeDetail WHERE GuaranteeNo = @g ORDER BY Id ASC", ("@g", grtNo));
+                await tx.CommitAsync();
+                return Results.Ok(new { header, details });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // UpdateGrt (FrmMngGrt.cs:2152) — Partial PUT anti-wipe
@@ -1113,11 +1201,21 @@ public static class FinanceModuleWave2Endpoints
             var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", key));
             if (cur is null)
                 return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeNotFound", $"Không tìm thấy bảo lãnh '{key}'.");
+            if (S(cur, "GuaranteeStatus") != "A")
+                return Err(400, "ErrHTC.CommonAppData_PaymentGuaranteeStatusNotMatched",
+                    $"Bảo lãnh '{key}' đang ở trạng thái '{S(cur, "GuaranteeStatus")}', chỉ cập nhật khi ở trạng thái 'A'.");
 
             if (dto.DiscountPmtValue.HasValue && dto.DiscountPmtValue.Value < 0m)
                 return Err(400, "ErrHTC.PaymentGuaranteeUpdate_InvalidDiscountPmtValue", "Giá trị chiết khấu thực trả ĐL không được âm.");
             if (dto.DiscountPmtDate is not null && !string.IsNullOrWhiteSpace(dto.DiscountPmtDate) && !TryParseDate(dto.DiscountPmtDate.Trim(), out _))
                 return Err(400, "ErrHTC.PaymentGuaranteeUpdate_InvalidDiscountPmtDate", "Ngày trả chiết khấu không đúng định dạng (yyyy-MM-dd).");
+
+            var effDiscVal = dto.DiscountPmtValue ?? D(cur, "DiscountPmtValue");
+            var effDiscDate = dto.DiscountPmtDate is not null ? dto.DiscountPmtDate.Trim() : S(cur, "DiscountPmtDate");
+            if (effDiscVal > 0m && string.IsNullOrWhiteSpace(effDiscDate))
+                return Err(400, "ErrHTC.PaymentGuaranteeUpdate_InvalidDiscountPmtDate", "Khi có Giá trị chiết khấu thực trả ĐL phải nhập Ngày trả chiết khấu.");
+            if (!string.IsNullOrWhiteSpace(effDiscDate) && effDiscVal <= 0m)
+                return Err(400, "ErrHTC.PaymentGuaranteeUpdate_InvalidDiscountPmtValue", "Khi có Ngày trả chiết khấu phải nhập Giá trị chiết khấu thực trả ĐL > 0.");
 
             var actor = GetUser(user);
             var now = NowStr();
@@ -1136,8 +1234,8 @@ public static class FinanceModuleWave2Endpoints
                 ("@GrtNo", key),
                 ("@BankGrtNo", dto.BankGuaranteeNo is not null ? dto.BankGuaranteeNo.Trim() : S(cur, "BankGuaranteeNo")),
                 ("@DateExpired", dto.DateExpired is not null ? dto.DateExpired.Trim() : S(cur, "DateExpired")),
-                ("@DiscDate", dto.DiscountPmtDate is not null ? dto.DiscountPmtDate.Trim() : S(cur, "DiscountPmtDate")),
-                ("@DiscVal", dto.DiscountPmtValue ?? D(cur, "DiscountPmtValue")),
+                ("@DiscDate", effDiscDate),
+                ("@DiscVal", effDiscVal),
                 ("@RecRoot", dto.DateRecieveGrtRoot is not null ? dto.DateRecieveGrtRoot.Trim() : S(cur, "DateRecieveGrtRoot")),
                 ("@Fee", dto.Fee ?? D(cur, "Fee")),
                 ("@Remark", dto.Remark is not null ? dto.Remark.Trim() : S(cur, "Remark")),
@@ -1159,6 +1257,9 @@ public static class FinanceModuleWave2Endpoints
             var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", key));
             if (cur is null)
                 return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeNotFound", $"Không tìm thấy bảo lãnh '{key}'.");
+            if (S(cur, "GuaranteeStatus") != "A")
+                return Err(400, "ErrHTC.CommonAppData_PaymentGuaranteeStatusNotMatched",
+                    $"Bảo lãnh '{key}' đang ở trạng thái '{S(cur, "GuaranteeStatus")}', chỉ cập nhật NH giám sát ở trạng thái 'A'.");
 
             var actor = GetUser(user);
             var now = NowStr();
@@ -1174,22 +1275,33 @@ public static class FinanceModuleWave2Endpoints
             await EnsureSchemaAsync(db);
             var key = grtNo.Trim();
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", key));
-            if (cur is null)
-                return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeNotFound", $"Không tìm thấy bảo lãnh '{key}'.");
-            if (S(cur, "GuaranteeStatus") != "P")
-                return Err(400, "ErrHTC.CommonAppData_PaymentGuaranteeStatusNotMatched",
-                    $"Bảo lãnh '{key}' đang ở trạng thái '{S(cur, "GuaranteeStatus")}', chỉ phê duyệt trạng thái 'P'.");
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", key));
+                if (cur is null)
+                    return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeNotFound", $"Không tìm thấy bảo lãnh '{key}'.");
+                if (S(cur, "GuaranteeStatus") != "P")
+                    return Err(400, "ErrHTC.CommonAppData_PaymentGuaranteeStatusNotMatched",
+                        $"Bảo lãnh '{key}' đang ở trạng thái '{S(cur, "GuaranteeStatus")}', chỉ phê duyệt trạng thái 'P'.");
 
-            var actor = GetUser(user);
-            var now = NowStr();
-            await ExecAsync(conn, @"
-                UPDATE Fin_Pmt_Guarantee SET GuaranteeStatus = 'A', ApprovedDate = @now, ApprovedBy = @by, LogLUDateTime = @now, LogLUBy = @by
-                WHERE GuaranteeNo = @g", ("@now", now), ("@by", actor), ("@g", key));
-            await ExecAsync(conn, @"
-                UPDATE Fin_Pmt_GuaranteeDetail SET GrtDetailStatus = 'A', LogLUDateTime = @now, LogLUBy = @by
-                WHERE GuaranteeNo = @g", ("@now", now), ("@by", actor), ("@g", key));
-            return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", key)));
+                var actor = GetUser(user);
+                var now = NowStr();
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_Pmt_Guarantee SET GuaranteeStatus = 'A', ApprovedDate = @now, ApprovedBy = @by, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE GuaranteeNo = @g", ("@now", now), ("@by", actor), ("@g", key));
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_Pmt_GuaranteeDetail SET GrtDetailStatus = 'A', LogLUDateTime = @now, LogLUBy = @by
+                    WHERE GuaranteeNo = @g", ("@now", now), ("@by", actor), ("@g", key));
+                var saved = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", key));
+                await tx.CommitAsync();
+                return Results.Ok(saved);
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // GuaranteeReject (P -> R)
@@ -1198,24 +1310,35 @@ public static class FinanceModuleWave2Endpoints
             await EnsureSchemaAsync(db);
             var key = grtNo.Trim();
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", key));
-            if (cur is null)
-                return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeNotFound", $"Không tìm thấy bảo lãnh '{key}'.");
-            if (S(cur, "GuaranteeStatus") != "P")
-                return Err(400, "ErrHTC.CommonAppData_PaymentGuaranteeStatusNotMatched",
-                    $"Bảo lãnh '{key}' đang ở trạng thái '{S(cur, "GuaranteeStatus")}', chỉ từ chối trạng thái 'P'.");
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", key));
+                if (cur is null)
+                    return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeNotFound", $"Không tìm thấy bảo lãnh '{key}'.");
+                if (S(cur, "GuaranteeStatus") != "P")
+                    return Err(400, "ErrHTC.CommonAppData_PaymentGuaranteeStatusNotMatched",
+                        $"Bảo lãnh '{key}' đang ở trạng thái '{S(cur, "GuaranteeStatus")}', chỉ từ chối trạng thái 'P'.");
 
-            var actor = GetUser(user);
-            var now = NowStr();
-            await ExecAsync(conn, @"
-                UPDATE Fin_Pmt_Guarantee SET GuaranteeStatus = 'R', RemarkReject = @rm, LogLUDateTime = @now, LogLUBy = @by
-                WHERE GuaranteeNo = @g",
-                ("@rm", dto?.RemarkReject?.Trim() ?? S(cur, "RemarkReject")), ("@now", now), ("@by", actor), ("@g", key));
-            await ExecAsync(conn, @"
-                UPDATE Fin_Pmt_GuaranteeDetail SET GrtDetailStatus = 'R', RemarkCancel = @rm, CancelDTime = @now, LogLUDateTime = @now, LogLUBy = @by
-                WHERE GuaranteeNo = @g",
-                ("@rm", dto?.RemarkReject?.Trim() ?? ""), ("@now", now), ("@by", actor), ("@g", key));
-            return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", key)));
+                var actor = GetUser(user);
+                var now = NowStr();
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_Pmt_Guarantee SET GuaranteeStatus = 'R', RemarkReject = @rm, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE GuaranteeNo = @g",
+                    ("@rm", dto?.RemarkReject?.Trim() ?? S(cur, "RemarkReject")), ("@now", now), ("@by", actor), ("@g", key));
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_Pmt_GuaranteeDetail SET GrtDetailStatus = 'R', RemarkCancel = @rm, CancelDTime = @now, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE GuaranteeNo = @g",
+                    ("@rm", dto?.RemarkReject?.Trim() ?? ""), ("@now", now), ("@by", actor), ("@g", key));
+                var saved = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", key));
+                await tx.CommitAsync();
+                return Results.Ok(saved);
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // Nhập chiết khấu hàng loạt (btnNhapCK_Click — FrmMngGrt.cs:1391-1494)
@@ -1230,28 +1353,41 @@ public static class FinanceModuleWave2Endpoints
             var now = NowStr();
             var updated = new List<Dictionary<string, object?>>();
 
-            foreach (var r in dto.Rows)
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                var grtNo = (r.GuaranteeNo ?? "").Trim();
-                if (string.IsNullOrEmpty(grtNo))
-                    return Err(400, "ErrHTC.PaymentGuaranteeUpdateMulti", "Số bảo lãnh trong file không được trống.");
-                if (!r.DiscountPmtValue.HasValue || r.DiscountPmtValue.Value < 0m)
-                    return Err(400, "ErrHTC.PaymentGuaranteeUpdateMulti_InvalidDiscountPmtValue", $"Giá trị CK không đúng định dạng ({grtNo}).");
-                if (string.IsNullOrWhiteSpace(r.DiscountPmtDate) || !TryParseDate(r.DiscountPmtDate.Trim(), out var dtDisc))
-                    return Err(400, "ErrHTC.PaymentGuaranteeUpdateMulti_InvalidDiscountPmtDate", $"Ngày trả CK cho ĐL không đúng định dạng ({grtNo}).");
+                foreach (var r in dto.Rows)
+                {
+                    var grtNo = (r.GuaranteeNo ?? "").Trim();
+                    if (string.IsNullOrEmpty(grtNo))
+                        return Err(400, "ErrHTC.PaymentGuaranteeUpdateMulti", "Số bảo lãnh trong file không được trống.");
+                    if (!r.DiscountPmtValue.HasValue || r.DiscountPmtValue.Value < 0m)
+                        return Err(400, "ErrHTC.PaymentGuaranteeUpdateMulti_InvalidDiscountPmtValue", $"Giá trị CK không đúng định dạng ({grtNo}).");
+                    if (string.IsNullOrWhiteSpace(r.DiscountPmtDate) || !TryParseDate(r.DiscountPmtDate.Trim(), out var dtDisc))
+                        return Err(400, "ErrHTC.PaymentGuaranteeUpdateMulti_InvalidDiscountPmtDate", $"Ngày trả CK cho ĐL không đúng định dạng ({grtNo}).");
 
-                var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", grtNo));
-                if (cur is null)
-                    return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeNotFound", $"Không tìm thấy bảo lãnh '{grtNo}'.");
+                    var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", grtNo));
+                    if (cur is null)
+                        return Err(404, "ErrHTC.CommonAppData_PaymentGuaranteeNotFound", $"Không tìm thấy bảo lãnh '{grtNo}'.");
+                    if (S(cur, "GuaranteeStatus") != "A")
+                        return Err(400, "ErrHTC.CommonAppData_PaymentGuaranteeStatusNotMatched",
+                            $"Bảo lãnh '{grtNo}' đang ở trạng thái '{S(cur, "GuaranteeStatus")}', chỉ nhập chiết khấu cho bảo lãnh trạng thái 'A'.");
 
-                await ExecAsync(conn, @"
-                    UPDATE Fin_Pmt_Guarantee SET DiscountPmtValue = @val, DiscountPmtDate = @dt, LogLUDateTime = @now, LogLUBy = @by
-                    WHERE GuaranteeNo = @g",
-                    ("@val", r.DiscountPmtValue.Value), ("@dt", dtDisc.ToString("yyyy-MM-dd")), ("@now", now), ("@by", actor), ("@g", grtNo));
-                var after = await QuerySingleAsync(conn, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", grtNo));
-                if (after is not null) updated.Add(after);
+                    await ExecTxAsync(conn, tx, @"
+                        UPDATE Fin_Pmt_Guarantee SET DiscountPmtValue = @val, DiscountPmtDate = @dt, LogLUDateTime = @now, LogLUBy = @by
+                        WHERE GuaranteeNo = @g",
+                        ("@val", r.DiscountPmtValue.Value), ("@dt", dtDisc.ToString("yyyy-MM-dd")), ("@now", now), ("@by", actor), ("@g", grtNo));
+                    var after = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_Pmt_Guarantee WHERE GuaranteeNo = @g", ("@g", grtNo));
+                    if (after is not null) updated.Add(after);
+                }
+                await tx.CommitAsync();
+                return Results.Ok(new { count = updated.Count, items = updated });
             }
-            return Results.Ok(new { count = updated.Count, items = updated });
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // =========================================================================
@@ -1276,15 +1412,15 @@ public static class FinanceModuleWave2Endpoints
                         FROM Fin_VAT_HTCInvoice h WHERE 1=1";
             var prms = new List<(string, object?)>();
 
-            if (!string.IsNullOrWhiteSpace(htcInvoiceCode)) { sql += " AND h.HTCInvoiceCode = @code"; prms.Add(("@code", htcInvoiceCode.Trim())); }
-            if (!string.IsNullOrWhiteSpace(htcInvoiceNo)) { sql += " AND h.HTCInvoiceNo = @no"; prms.Add(("@no", htcInvoiceNo.Trim())); }
-            if (!string.IsNullOrWhiteSpace(dealerCode)) { sql += " AND h.DealerCode = @dl"; prms.Add(("@dl", dealerCode.Trim())); }
-            if (!string.IsNullOrWhiteSpace(soTraCuu)) { sql += " AND h.OS_HDDT_InvoiceCode = @stc"; prms.Add(("@stc", soTraCuu.Trim())); }
+            if (!string.IsNullOrWhiteSpace(htcInvoiceCode)) { sql += " AND h.HTCInvoiceCode LIKE @code ESCAPE '\\'"; prms.Add(("@code", LikePattern(htcInvoiceCode))); }
+            if (!string.IsNullOrWhiteSpace(htcInvoiceNo)) { sql += " AND h.HTCInvoiceNo LIKE @no ESCAPE '\\'"; prms.Add(("@no", LikePattern(htcInvoiceNo))); }
+            if (!string.IsNullOrWhiteSpace(dealerCode)) { sql += " AND h.DealerCode LIKE @dl ESCAPE '\\'"; prms.Add(("@dl", LikePattern(dealerCode))); }
+            if (!string.IsNullOrWhiteSpace(soTraCuu)) { sql += " AND h.OS_HDDT_InvoiceCode LIKE @stc ESCAPE '\\'"; prms.Add(("@stc", LikePattern(soTraCuu))); }
             if (!string.IsNullOrWhiteSpace(sourceInvoiceCode)) { sql += " AND h.SourceInvoiceCode = @src"; prms.Add(("@src", sourceInvoiceCode.Trim())); }
-            if (!string.IsNullOrWhiteSpace(invoiceIDCode)) { sql += " AND h.InvoiceIDCode = @idcode"; prms.Add(("@idcode", invoiceIDCode.Trim())); }
+            if (!string.IsNullOrWhiteSpace(invoiceIDCode)) { sql += " AND h.InvoiceIDCode LIKE @idcode ESCAPE '\\'"; prms.Add(("@idcode", LikePattern(invoiceIDCode))); }
             if (!string.IsNullOrWhiteSpace(invoiceAdjType)) { sql += " AND h.InvoiceAdjType = @adj"; prms.Add(("@adj", invoiceAdjType.Trim())); }
-            if (!string.IsNullOrWhiteSpace(rootInvoiceNo)) { sql += " AND h.Root_HTCInvoiceNo = @rno"; prms.Add(("@rno", rootInvoiceNo.Trim())); }
-            if (!string.IsNullOrWhiteSpace(rootSoTraCuu)) { sql += " AND h.Root_OS_HDDT_InvoiceCode = @rstc"; prms.Add(("@rstc", rootSoTraCuu.Trim())); }
+            if (!string.IsNullOrWhiteSpace(rootInvoiceNo)) { sql += " AND h.Root_HTCInvoiceNo LIKE @rno ESCAPE '\\'"; prms.Add(("@rno", LikePattern(rootInvoiceNo))); }
+            if (!string.IsNullOrWhiteSpace(rootSoTraCuu)) { sql += " AND h.Root_OS_HDDT_InvoiceCode LIKE @rstc ESCAPE '\\'"; prms.Add(("@rstc", LikePattern(rootSoTraCuu))); }
             if (!string.IsNullOrWhiteSpace(flagisHTC)) { sql += " AND h.FlagisHTC = @fh"; prms.Add(("@fh", flagisHTC.Trim())); }
             if (!string.IsNullOrWhiteSpace(createdDateFrom)) { sql += " AND h.CreatedDate >= @cdf"; prms.Add(("@cdf", createdDateFrom.Trim())); }
             if (!string.IsNullOrWhiteSpace(createdDateTo)) { sql += " AND h.CreatedDate <= @cdt"; prms.Add(("@cdt", createdDateTo.Trim() + " 23:59:59")); }
@@ -1314,16 +1450,16 @@ public static class FinanceModuleWave2Endpoints
             }
             if (!string.IsNullOrWhiteSpace(vin))
             {
-                sql += " AND EXISTS (SELECT 1 FROM Fin_VAT_HTCInvoiceDetail d WHERE d.HTCInvoiceCode = h.HTCInvoiceCode AND d.VIN = @vin)";
-                prms.Add(("@vin", vin.Trim().ToUpperInvariant()));
+                sql += " AND EXISTS (SELECT 1 FROM Fin_VAT_HTCInvoiceDetail d WHERE d.HTCInvoiceCode = h.HTCInvoiceCode AND d.VIN LIKE @vin ESCAPE '\\')";
+                prms.Add(("@vin", LikePattern(vin.ToUpperInvariant())));
             }
             if (!string.IsNullOrWhiteSpace(modelCode))
             {
-                sql += " AND EXISTS (SELECT 1 FROM Fin_VAT_HTCInvoiceDetail d WHERE d.HTCInvoiceCode = h.HTCInvoiceCode AND d.ModelCode = @mc)";
-                prms.Add(("@mc", modelCode.Trim()));
+                sql += " AND EXISTS (SELECT 1 FROM Fin_VAT_HTCInvoiceDetail d WHERE d.HTCInvoiceCode = h.HTCInvoiceCode AND d.ModelCode LIKE @mc ESCAPE '\\')";
+                prms.Add(("@mc", LikePattern(modelCode)));
             }
 
-            sql += " ORDER BY h.CreatedDate DESC, h.HTCInvoiceCode DESC";
+            sql += " ORDER BY h.CreatedDate DESC, h.HTCInvoiceCode DESC LIMIT 500";
             var items = await QueryRowsAsync(conn, sql, prms);
             return Results.Ok(new
             {
@@ -1399,20 +1535,30 @@ public static class FinanceModuleWave2Endpoints
             await EnsureSchemaAsync(db);
             var key = code.Trim();
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
-            if (cur is null)
-                return Err(404, "ErrHTC.CommonAppData_VAT_HTCInvoiceNotFound", $"Không tìm thấy hóa đơn HTC '{key}'.");
-            if (S(cur, "VatHTCStatus") != "P")
-                return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidVatHTCStatus",
-                    $"Chỉ được xóa hóa đơn HTC ở trạng thái Pending ('P'); hiện tại: '{S(cur, "VatHTCStatus")}'.");
-            if (S(cur, "SourceInvoiceCode") == "INVOICEREPLACE")
-                return Err(400, "ErrHTC.VAT_HTCInvoiceDelete_NotDelInvoiceReplace",
-                    $"Không được xóa hóa đơn thay thế '{key}'.");
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
+                if (cur is null)
+                    return Err(404, "ErrHTC.CommonAppData_VAT_HTCInvoiceNotFound", $"Không tìm thấy hóa đơn HTC '{key}'.");
+                if (S(cur, "VatHTCStatus") != "P")
+                    return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidVatHTCStatus",
+                        $"Chỉ được xóa hóa đơn HTC ở trạng thái Pending ('P'); hiện tại: '{S(cur, "VatHTCStatus")}'.");
+                if (S(cur, "SourceInvoiceCode") == "INVOICEREPLACE")
+                    return Err(400, "ErrHTC.VAT_HTCInvoiceDelete_NotDelInvoiceReplace",
+                        $"Không được xóa hóa đơn thay thế '{key}'.");
 
-            await ExecAsync(conn, "DELETE FROM Fin_VAT_HTCInvoiceDeviceDetail WHERE HTCInvoiceCode = @c", ("@c", key));
-            await ExecAsync(conn, "DELETE FROM Fin_VAT_HTCInvoiceDetail WHERE HTCInvoiceCode = @c", ("@c", key));
-            await ExecAsync(conn, "DELETE FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
-            return Results.Ok(new { deleted = true, htcInvoiceCode = key });
+                await ExecTxAsync(conn, tx, "DELETE FROM Fin_VAT_HTCInvoiceDeviceDetail WHERE HTCInvoiceCode = @c", ("@c", key));
+                await ExecTxAsync(conn, tx, "DELETE FROM Fin_VAT_HTCInvoiceDetail WHERE HTCInvoiceCode = @c", ("@c", key));
+                await ExecTxAsync(conn, tx, "DELETE FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
+                await tx.CommitAsync();
+                return Results.Ok(new { deleted = true, htcInvoiceCode = key });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // VAT_HTCInvoiceDetailDelete (FrmMngHTCInvoice.cs:1168-1224) — xóa xe Pending, tự xóa master nếu hết xe
@@ -1422,36 +1568,46 @@ public static class FinanceModuleWave2Endpoints
             var key = code.Trim();
             var vinKey = vin.Trim().ToUpperInvariant();
             var conn = await OpenConnAsync(db);
-            var dtl = await QuerySingleAsync(conn,
-                "SELECT * FROM Fin_VAT_HTCInvoiceDetail WHERE HTCInvoiceCode = @c AND VIN = @v",
-                ("@c", key), ("@v", vinKey));
-            if (dtl is null)
-                return Err(404, "ErrHTC.CommonAppData_VAT_HTCInvoiceDtlNotFound", $"Không tìm thấy xe '{vinKey}' trong hóa đơn '{key}'.");
-            if (S(dtl, "HTCStatusDetail") != "P")
-                return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidHTCStatusDetail",
-                    $"Chỉ xóa chi tiết xe ở trạng thái 'P'; hiện tại: '{S(dtl, "HTCStatusDetail")}'.");
-
-            await ExecAsync(conn, "DELETE FROM Fin_VAT_HTCInvoiceDetail WHERE HTCInvoiceCode = @c AND VIN = @v", ("@c", key), ("@v", vinKey));
-            var rem = await QueryRowsAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoiceDetail WHERE HTCInvoiceCode = @c",
-                new List<(string, object?)> { ("@c", key) });
-            if (rem.Count == 0)
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                await ExecAsync(conn, "DELETE FROM Fin_VAT_HTCInvoiceDeviceDetail WHERE HTCInvoiceCode = @c", ("@c", key));
-                await ExecAsync(conn, "DELETE FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
-                return Results.Ok(new { deleted = true, headerAutoDeleted = true, htcInvoiceCode = key, vin = vinKey });
+                var dtl = await QuerySingleTxAsync(conn, tx,
+                    "SELECT * FROM Fin_VAT_HTCInvoiceDetail WHERE HTCInvoiceCode = @c AND VIN = @v",
+                    ("@c", key), ("@v", vinKey));
+                if (dtl is null)
+                    return Err(404, "ErrHTC.CommonAppData_VAT_HTCInvoiceDtlNotFound", $"Không tìm thấy xe '{vinKey}' trong hóa đơn '{key}'.");
+                if (S(dtl, "HTCStatusDetail") != "P")
+                    return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidHTCStatusDetail",
+                        $"Chỉ xóa chi tiết xe ở trạng thái 'P'; hiện tại: '{S(dtl, "HTCStatusDetail")}'.");
+
+                await ExecTxAsync(conn, tx, "DELETE FROM Fin_VAT_HTCInvoiceDetail WHERE HTCInvoiceCode = @c AND VIN = @v", ("@c", key), ("@v", vinKey));
+                var rem = await QueryRowsTxAsync(conn, tx, "SELECT * FROM Fin_VAT_HTCInvoiceDetail WHERE HTCInvoiceCode = @c", ("@c", key));
+                if (rem.Count == 0)
+                {
+                    await ExecTxAsync(conn, tx, "DELETE FROM Fin_VAT_HTCInvoiceDeviceDetail WHERE HTCInvoiceCode = @c", ("@c", key));
+                    await ExecTxAsync(conn, tx, "DELETE FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
+                    await tx.CommitAsync();
+                    return Results.Ok(new { deleted = true, headerAutoDeleted = true, htcInvoiceCode = key, vin = vinKey });
+                }
+
+                // Tính lại tổng tiền trên master
+                var header = await QuerySingleTxAsync(conn, tx, "SELECT VAT FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
+                var vatRate = header is not null ? D(header, "VAT") : 10m;
+                var hang = rem.Sum(x => D(x, "DonGia"));
+                var thue = Math.Round(hang * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_VAT_HTCInvoice SET CONGTIEN_HANG = @h, CONGTIEN_THUEGTGT = @t, CONGTIEN_TT = @tt, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE HTCInvoiceCode = @c",
+                    ("@h", hang), ("@t", thue), ("@tt", hang + thue), ("@now", NowStr()), ("@by", GetUser(user)), ("@c", key));
+
+                await tx.CommitAsync();
+                return Results.Ok(new { deleted = true, headerAutoDeleted = false, remainingDetails = rem.Count, htcInvoiceCode = key, vin = vinKey });
             }
-
-            // Tính lại tổng tiền trên master
-            var header = await QuerySingleAsync(conn, "SELECT VAT FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
-            var vatRate = header is not null ? D(header, "VAT") : 10m;
-            var hang = rem.Sum(x => D(x, "DonGia"));
-            var thue = Math.Round(hang * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
-            await ExecAsync(conn, @"
-                UPDATE Fin_VAT_HTCInvoice SET CONGTIEN_HANG = @h, CONGTIEN_THUEGTGT = @t, CONGTIEN_TT = @tt, LogLUDateTime = @now, LogLUBy = @by
-                WHERE HTCInvoiceCode = @c",
-                ("@h", hang), ("@t", thue), ("@tt", hang + thue), ("@now", NowStr()), ("@by", GetUser(user)), ("@c", key));
-
-            return Results.Ok(new { deleted = true, headerAutoDeleted = false, remainingDetails = rem.Count, htcInvoiceCode = key, vin = vinKey });
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // Phát hành HĐĐT QInvoice (btnPhatHanh_Click — FrmMngHTCInvoice.cs:1574-1728)
@@ -1460,44 +1616,85 @@ public static class FinanceModuleWave2Endpoints
             await EnsureSchemaAsync(db);
             var key = code.Trim();
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
-            if (cur is null)
-                return Err(404, "ErrHTC.CommonAppData_VAT_HTCInvoiceNotFound", $"Không tìm thấy hóa đơn HTC '{key}'.");
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
+                if (cur is null)
+                    return Err(404, "ErrHTC.CommonAppData_VAT_HTCInvoiceNotFound", $"Không tìm thấy hóa đơn HTC '{key}'.");
 
-            var st = S(cur, "VatHTCStatus");
-            if (st != "P")
-                return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidVatHTCStatus",
-                    $"Trạng thái mã tham chiếu '{key}' không hợp lệ ('{st}'); chỉ phát hành hóa đơn trạng thái 'P'.");
+                var st = S(cur, "VatHTCStatus");
+                if (st != "P")
+                    return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidVatHTCStatus",
+                        $"Trạng thái mã tham chiếu '{key}' không hợp lệ ('{st}'); chỉ phát hành hóa đơn trạng thái 'P'.");
 
-            var flagisHtc = S(cur, "FlagisHTC");
-            if (flagisHtc != "1" && flagisHtc != "2")
-                return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_InvalidFlagisHTC", "Pháp nhân của hóa đơn không hợp lệ (chỉ '1' hoặc '2').");
+                var flagisHtc = S(cur, "FlagisHTC");
+                if (flagisHtc != "1" && flagisHtc != "2")
+                    return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_InvalidFlagisHTC", "Pháp nhân của hóa đơn không hợp lệ (chỉ '1' hoặc '2').");
 
-            var invDate = dto?.InvoiceDate is not null && !string.IsNullOrWhiteSpace(dto.InvoiceDate)
-                ? dto.InvoiceDate.Trim() : S(cur, "HTCInvoiceDate");
-            if (string.IsNullOrWhiteSpace(invDate))
-                return Err(400, "ErrHTC.VAT_HTCInvoice_Build_CalcForHDDTMultiX_Input_HTCInvoiceTblInvalid",
-                    $"Mã tham chiếu '{key}' chưa có ngày hóa đơn.");
+                var invDate = dto?.InvoiceDate is not null && !string.IsNullOrWhiteSpace(dto.InvoiceDate)
+                    ? dto.InvoiceDate.Trim() : S(cur, "HTCInvoiceDate");
+                if (string.IsNullOrWhiteSpace(invDate))
+                    return Err(400, "ErrHTC.VAT_HTCInvoice_Build_CalcForHDDTMultiX_Input_HTCInvoiceTblInvalid",
+                        $"Mã tham chiếu '{key}' chưa có ngày hóa đơn.");
 
-            var actor = GetUser(user);
-            var now = NowStr();
-            var invNo = !string.IsNullOrWhiteSpace(S(cur, "HTCInvoiceNo"))
-                ? S(cur, "HTCInvoiceNo")
-                : (dto?.InvoiceNo?.Trim() is { Length: >= 7 } reqNo ? reqNo : DateTime.Now.ToString("HHmmssff")[..7]);
-            var osCode = !string.IsNullOrWhiteSpace(dto?.OS_HDDT_InvoiceCode)
-                ? dto!.OS_HDDT_InvoiceCode!.Trim()
-                : $"QINVHTC{DateTime.Now:yyMMddHHmmss}";
+                var invNo = dto?.InvoiceNo is not null && !string.IsNullOrWhiteSpace(dto.InvoiceNo)
+                    ? dto.InvoiceNo.Trim()
+                    : (!string.IsNullOrWhiteSpace(S(cur, "HTCInvoiceNo"))
+                        ? S(cur, "HTCInvoiceNo")
+                        : DateTime.Now.ToString("HHmmssff")[..7]);
+                if (invNo.Length != 7)
+                    return Err(400, "ErrHTC.VAT_HTCInvoiceUpdate_HTCInvoiceNoInvalidLength",
+                        $"Số hóa đơn HTC '{invNo}' phải đúng 7 ký tự chữ số.");
+                if (!long.TryParse(invNo, NumberStyles.Integer, CultureInfo.InvariantCulture, out var curInvNum))
+                    return Err(400, "ErrHTC.VAT_HTCInvoiceUpdate_HTCInvoiceNoInvalidFormat2",
+                        $"Số hóa đơn HTC '{invNo}' không đúng định dạng số.");
+                if (!TryParseDate(invDate, out var curInvDt))
+                    return Err(400, "ErrHTC.VAT_HTCInvoice_Build_CalcForHDDTMultiX_Input_HTCInvoiceTblInvalid",
+                        $"Ngày hóa đơn HTC '{invDate}' không đúng định dạng (yyyy-MM-dd).");
 
-            await ExecAsync(conn, @"
-                UPDATE Fin_VAT_HTCInvoice SET
-                    HTCInvoiceNo = @invNo, HTCInvoiceDate = @invDate, OS_HDDT_InvoiceCode = @osCode,
-                    VatHTCStatus = 'F', ApprovedDate = @now, ApprovedBy = @by, LogLUDateTime = @now, LogLUBy = @by
-                WHERE HTCInvoiceCode = @c",
-                ("@invNo", invNo), ("@invDate", invDate), ("@osCode", osCode), ("@now", now), ("@by", actor), ("@c", key));
-            await ExecAsync(conn, "UPDATE Fin_VAT_HTCInvoiceDetail SET HTCStatusDetail = 'F' WHERE HTCInvoiceCode = @c", ("@c", key));
+                var invIdCode = S(cur, "InvoiceIDCode");
+                if (!string.IsNullOrWhiteSpace(invIdCode))
+                {
+                    var peers = await QueryRowsTxAsync(conn, tx, @"
+                        SELECT HTCInvoiceNo, HTCInvoiceDate FROM Fin_VAT_HTCInvoice
+                        WHERE InvoiceIDCode = @idCode AND InvoiceIDType = 'HTC' AND VatHTCStatus NOT IN ('R','C') AND HTCInvoiceCode <> @c",
+                        ("@idCode", invIdCode), ("@c", key));
+                    var (canDuoiOk, canDuoiMsg, canTrenOk, canTrenMsg) = FinanceModuleEndpoints.CheckInvoiceDateBounds(
+                        peers, "HTCInvoiceNo", "HTCInvoiceDate", curInvNum, curInvDt);
+                    if (!canDuoiOk)
+                        return Err(400, "ErrHTC.VAT_HTCInvoiceUpdate_HTCInvoiceDate_CanDuoi", canDuoiMsg);
+                    if (!canTrenOk)
+                        return Err(400, "ErrHTC.VAT_HTCInvoiceUpdate_HTCInvoiceDate_CanTren", canTrenMsg);
+                }
 
-            var saved = await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
-            return Results.Ok(new { published = true, qInvoiceRef = osCode, header = saved });
+                var actor = GetUser(user);
+                var now = NowStr();
+                var osCode = !string.IsNullOrWhiteSpace(dto?.OS_HDDT_InvoiceCode)
+                    ? dto!.OS_HDDT_InvoiceCode!.Trim()
+                    : $"QINVHTC{DateTime.Now:yyMMddHHmmss}";
+
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_VAT_HTCInvoice SET
+                        HTCInvoiceNo = @invNo, HTCInvoiceDate = @invDate, OS_HDDT_InvoiceCode = @osCode,
+                        VatHTCStatus = 'F', ApprovedDate = @now, ApprovedBy = @by, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE HTCInvoiceCode = @c",
+                    ("@invNo", invNo), ("@invDate", invDate), ("@osCode", osCode), ("@now", now), ("@by", actor), ("@c", key));
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_VAT_HTCInvoiceDetail
+                    SET HTCStatusDetail = 'F', ApprovedDate = @now, ApprovedBy = @by, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE HTCInvoiceCode = @c",
+                    ("@now", now), ("@by", actor), ("@c", key));
+
+                var saved = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
+                await tx.CommitAsync();
+                return Results.Ok(new { published = true, qInvoiceRef = osCode, header = saved });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // Thu hồi HĐĐT (btnThuHoi_Click / VAT_HTCInvoice_Invoice_Invoice_Deleted — FrmMngHTCInvoice.cs:2298-2338)
@@ -1511,28 +1708,40 @@ public static class FinanceModuleWave2Endpoints
                     "Lý do thu hồi hóa đơn (DeleteReason) không được để trống.");
 
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
-            if (cur is null)
-                return Err(404, "ErrHTC.VAT_HTCInvoice_Invoice_Invoice_Deleted_Input_strHTCInvoiceCodeNotFound",
-                    $"Không tìm thấy hóa đơn HTC '{key}'.");
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
+                if (cur is null)
+                    return Err(404, "ErrHTC.VAT_HTCInvoice_Invoice_Invoice_Deleted_Input_strHTCInvoiceCodeNotFound",
+                        $"Không tìm thấy hóa đơn HTC '{key}'.");
 
-            if (S(cur, "VatHTCStatus") != "F")
-                return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidVatHTCStatus",
-                    $"Trạng thái mã tham chiếu '{key}' không hợp lệ ('{S(cur, "VatHTCStatus")}'); chỉ thu hồi hóa đơn trạng thái 'F'.");
+                if (S(cur, "VatHTCStatus") != "F")
+                    return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidVatHTCStatus",
+                        $"Trạng thái mã tham chiếu '{key}' không hợp lệ ('{S(cur, "VatHTCStatus")}'); chỉ thu hồi hóa đơn trạng thái 'F'.");
 
-            var fh = S(cur, "FlagisHTC");
-            if (fh != "1" && fh != "2")
-                return Err(400, "ErrHTC.VAT_HTCInvoice_Invoice_Invoice_Deleted_Input_strFlagisHTCInvalid", "Pháp nhân không hợp lệ.");
+                var fh = S(cur, "FlagisHTC");
+                if (fh != "1" && fh != "2")
+                    return Err(400, "ErrHTC.VAT_HTCInvoice_Invoice_Invoice_Deleted_Input_strFlagisHTCInvalid", "Pháp nhân không hợp lệ.");
 
-            var actor = GetUser(user);
-            var now = NowStr();
-            await ExecAsync(conn, @"
-                UPDATE Fin_VAT_HTCInvoice SET
-                    VatHTCStatus = 'C', Adj_DeleteReason = @rs, LogLUDateTime = @now, LogLUBy = @by
-                WHERE HTCInvoiceCode = @c",
-                ("@rs", reason), ("@now", now), ("@by", actor), ("@c", key));
-            await ExecAsync(conn, "UPDATE Fin_VAT_HTCInvoiceDetail SET HTCStatusDetail = 'C' WHERE HTCInvoiceCode = @c", ("@c", key));
-            return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key)));
+                var actor = GetUser(user);
+                var now = NowStr();
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_VAT_HTCInvoice SET
+                        VatHTCStatus = 'C', Adj_DeleteReason = @rs, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE HTCInvoiceCode = @c",
+                    ("@rs", reason), ("@now", now), ("@by", actor), ("@c", key));
+                await ExecTxAsync(conn, tx, "UPDATE Fin_VAT_HTCInvoiceDetail SET HTCStatusDetail = 'C', LogLUDateTime = @now, LogLUBy = @by WHERE HTCInvoiceCode = @c",
+                    ("@now", now), ("@by", actor), ("@c", key));
+                var saved = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
+                await tx.CommitAsync();
+                return Results.Ok(saved);
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // Cập nhật lý do điều chỉnh / thu hồi & sinh số biên bản BBTH/BBDC (VAT_HTCInvoice_UpdateAdj_DeleteReason — FrmMngHTCInvoice.cs:1964,2159)
@@ -1595,14 +1804,14 @@ public static class FinanceModuleWave2Endpoints
                         FROM Fin_VAT_TCGInvoice t WHERE 1=1";
             var prms = new List<(string, object?)>();
 
-            if (!string.IsNullOrWhiteSpace(tcgInvoiceCode)) { sql += " AND t.TCGInvoiceCode = @code"; prms.Add(("@code", tcgInvoiceCode.Trim())); }
-            if (!string.IsNullOrWhiteSpace(tcgInvoiceNo)) { sql += " AND t.TCGInvoiceNo = @no"; prms.Add(("@no", tcgInvoiceNo.Trim())); }
-            if (!string.IsNullOrWhiteSpace(soTraCuu)) { sql += " AND t.OS_HDDT_InvoiceCode = @stc"; prms.Add(("@stc", soTraCuu.Trim())); }
+            if (!string.IsNullOrWhiteSpace(tcgInvoiceCode)) { sql += " AND t.TCGInvoiceCode LIKE @code ESCAPE '\\'"; prms.Add(("@code", LikePattern(tcgInvoiceCode))); }
+            if (!string.IsNullOrWhiteSpace(tcgInvoiceNo)) { sql += " AND t.TCGInvoiceNo LIKE @no ESCAPE '\\'"; prms.Add(("@no", LikePattern(tcgInvoiceNo))); }
+            if (!string.IsNullOrWhiteSpace(soTraCuu)) { sql += " AND t.OS_HDDT_InvoiceCode LIKE @stc ESCAPE '\\'"; prms.Add(("@stc", LikePattern(soTraCuu))); }
             if (!string.IsNullOrWhiteSpace(sourceInvoiceCode)) { sql += " AND t.SourceInvoiceCode = @src"; prms.Add(("@src", sourceInvoiceCode.Trim())); }
-            if (!string.IsNullOrWhiteSpace(invoiceIDCode)) { sql += " AND t.InvoiceIDCode = @idcode"; prms.Add(("@idcode", invoiceIDCode.Trim())); }
+            if (!string.IsNullOrWhiteSpace(invoiceIDCode)) { sql += " AND t.InvoiceIDCode LIKE @idcode ESCAPE '\\'"; prms.Add(("@idcode", LikePattern(invoiceIDCode))); }
             if (!string.IsNullOrWhiteSpace(invoiceAdjType)) { sql += " AND t.InvoiceAdjType = @adj"; prms.Add(("@adj", invoiceAdjType.Trim())); }
-            if (!string.IsNullOrWhiteSpace(rootInvoiceNo)) { sql += " AND t.Root_TCGInvoiceNo = @rno"; prms.Add(("@rno", rootInvoiceNo.Trim())); }
-            if (!string.IsNullOrWhiteSpace(rootSoTraCuu)) { sql += " AND t.Root_OS_HDDT_InvoiceCode = @rstc"; prms.Add(("@rstc", rootSoTraCuu.Trim())); }
+            if (!string.IsNullOrWhiteSpace(rootInvoiceNo)) { sql += " AND t.Root_TCGInvoiceNo LIKE @rno ESCAPE '\\'"; prms.Add(("@rno", LikePattern(rootInvoiceNo))); }
+            if (!string.IsNullOrWhiteSpace(rootSoTraCuu)) { sql += " AND t.Root_OS_HDDT_InvoiceCode LIKE @rstc ESCAPE '\\'"; prms.Add(("@rstc", LikePattern(rootSoTraCuu))); }
             if (!string.IsNullOrWhiteSpace(flagisHTC)) { sql += " AND t.FlagisHTC = @fh"; prms.Add(("@fh", flagisHTC.Trim())); }
             if (!string.IsNullOrWhiteSpace(vatTcgStatus)) { sql += " AND t.VatTCGStatus = @st"; prms.Add(("@st", vatTcgStatus.Trim())); }
             if (!string.IsNullOrWhiteSpace(createdDateFrom)) { sql += " AND t.CreatedDate >= @cdf"; prms.Add(("@cdf", createdDateFrom.Trim())); }
@@ -1617,11 +1826,11 @@ public static class FinanceModuleWave2Endpoints
             }
             if (!string.IsNullOrWhiteSpace(vin))
             {
-                sql += " AND EXISTS (SELECT 1 FROM Fin_VAT_TCGInvoiceDetail d WHERE d.TCGInvoiceCode = t.TCGInvoiceCode AND d.VIN = @vin)";
-                prms.Add(("@vin", vin.Trim().ToUpperInvariant()));
+                sql += " AND EXISTS (SELECT 1 FROM Fin_VAT_TCGInvoiceDetail d WHERE d.TCGInvoiceCode = t.TCGInvoiceCode AND d.VIN LIKE @vin ESCAPE '\\')";
+                prms.Add(("@vin", LikePattern(vin.ToUpperInvariant())));
             }
 
-            sql += " ORDER BY t.CreatedDate DESC, t.TCGInvoiceCode DESC";
+            sql += " ORDER BY t.CreatedDate DESC, t.TCGInvoiceCode DESC LIMIT 500";
             var items = await QueryRowsAsync(conn, sql, prms);
             return Results.Ok(new
             {
@@ -1661,19 +1870,29 @@ public static class FinanceModuleWave2Endpoints
             await EnsureSchemaAsync(db);
             var key = code.Trim();
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
-            if (cur is null)
-                return Err(404, "ErrHTC.CommonAppData_VAT_TCGInvoiceNotFound", $"Không tìm thấy hóa đơn TCG '{key}'.");
-            if (S(cur, "VatTCGStatus") != "P")
-                return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidVatTCGStatus",
-                    $"Chỉ được xóa hóa đơn TCG ở trạng thái Pending ('P'); hiện tại: '{S(cur, "VatTCGStatus")}'.");
-            if (S(cur, "SourceInvoiceCode") == "INVOICEREPLACE")
-                return Err(400, "ErrHTC.VAT_TCGInvoiceDelete_NotDelInvoiceReplace",
-                    $"Không được xóa hóa đơn TCG thay thế '{key}'.");
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
+                if (cur is null)
+                    return Err(404, "ErrHTC.CommonAppData_VAT_TCGInvoiceNotFound", $"Không tìm thấy hóa đơn TCG '{key}'.");
+                if (S(cur, "VatTCGStatus") != "P")
+                    return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidVatTCGStatus",
+                        $"Chỉ được xóa hóa đơn TCG ở trạng thái Pending ('P'); hiện tại: '{S(cur, "VatTCGStatus")}'.");
+                if (S(cur, "SourceInvoiceCode") == "INVOICEREPLACE")
+                    return Err(400, "ErrHTC.VAT_TCGInvoiceDelete_NotDelInvoiceReplace",
+                        $"Không được xóa hóa đơn TCG thay thế '{key}'.");
 
-            await ExecAsync(conn, "DELETE FROM Fin_VAT_TCGInvoiceDetail WHERE TCGInvoiceCode = @c", ("@c", key));
-            await ExecAsync(conn, "DELETE FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
-            return Results.Ok(new { deleted = true, tcgInvoiceCode = key });
+                await ExecTxAsync(conn, tx, "DELETE FROM Fin_VAT_TCGInvoiceDetail WHERE TCGInvoiceCode = @c", ("@c", key));
+                await ExecTxAsync(conn, tx, "DELETE FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
+                await tx.CommitAsync();
+                return Results.Ok(new { deleted = true, tcgInvoiceCode = key });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // VAT_TCGInvoiceDetailDelete (BizHTC.InvoiceHTC_TCG.cs:4489-4621) — xóa xe Pending, tự xóa master nếu hết xe
@@ -1683,34 +1902,44 @@ public static class FinanceModuleWave2Endpoints
             var key = code.Trim();
             var vinKey = vin.Trim().ToUpperInvariant();
             var conn = await OpenConnAsync(db);
-            var dtl = await QuerySingleAsync(conn,
-                "SELECT * FROM Fin_VAT_TCGInvoiceDetail WHERE TCGInvoiceCode = @c AND VIN = @v",
-                ("@c", key), ("@v", vinKey));
-            if (dtl is null)
-                return Err(404, "ErrHTC.CommonAppData_VAT_TCGInvoiceDtlNotFound", $"Không tìm thấy xe '{vinKey}' trong hóa đơn TCG '{key}'.");
-            if (S(dtl, "TCGStatusDetail") != "P")
-                return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidTCGStatusDetail",
-                    $"Chỉ xóa chi tiết xe TCG ở trạng thái 'P'; hiện tại: '{S(dtl, "TCGStatusDetail")}'.");
-
-            await ExecAsync(conn, "DELETE FROM Fin_VAT_TCGInvoiceDetail WHERE TCGInvoiceCode = @c AND VIN = @v", ("@c", key), ("@v", vinKey));
-            var rem = await QueryRowsAsync(conn, "SELECT * FROM Fin_VAT_TCGInvoiceDetail WHERE TCGInvoiceCode = @c",
-                new List<(string, object?)> { ("@c", key) });
-            if (rem.Count == 0)
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                await ExecAsync(conn, "DELETE FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
-                return Results.Ok(new { deleted = true, headerAutoDeleted = true, tcgInvoiceCode = key, vin = vinKey });
+                var dtl = await QuerySingleTxAsync(conn, tx,
+                    "SELECT * FROM Fin_VAT_TCGInvoiceDetail WHERE TCGInvoiceCode = @c AND VIN = @v",
+                    ("@c", key), ("@v", vinKey));
+                if (dtl is null)
+                    return Err(404, "ErrHTC.CommonAppData_VAT_TCGInvoiceDtlNotFound", $"Không tìm thấy xe '{vinKey}' trong hóa đơn TCG '{key}'.");
+                if (S(dtl, "TCGStatusDetail") != "P")
+                    return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidTCGStatusDetail",
+                        $"Chỉ xóa chi tiết xe TCG ở trạng thái 'P'; hiện tại: '{S(dtl, "TCGStatusDetail")}'.");
+
+                await ExecTxAsync(conn, tx, "DELETE FROM Fin_VAT_TCGInvoiceDetail WHERE TCGInvoiceCode = @c AND VIN = @v", ("@c", key), ("@v", vinKey));
+                var rem = await QueryRowsTxAsync(conn, tx, "SELECT * FROM Fin_VAT_TCGInvoiceDetail WHERE TCGInvoiceCode = @c", ("@c", key));
+                if (rem.Count == 0)
+                {
+                    await ExecTxAsync(conn, tx, "DELETE FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
+                    await tx.CommitAsync();
+                    return Results.Ok(new { deleted = true, headerAutoDeleted = true, tcgInvoiceCode = key, vin = vinKey });
+                }
+
+                var header = await QuerySingleTxAsync(conn, tx, "SELECT VAT FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
+                var vatRate = header is not null ? D(header, "VAT") : 10m;
+                var hang = rem.Sum(x => D(x, "DonGia"));
+                var thue = Math.Round(hang * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_VAT_TCGInvoice SET CONGTIEN_HANG = @h, CONGTIEN_THUEGTGT = @t, CONGTIEN_TT = @tt, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE TCGInvoiceCode = @c",
+                    ("@h", hang), ("@t", thue), ("@tt", hang + thue), ("@now", NowStr()), ("@by", GetUser(user)), ("@c", key));
+
+                await tx.CommitAsync();
+                return Results.Ok(new { deleted = true, headerAutoDeleted = false, remainingDetails = rem.Count, tcgInvoiceCode = key, vin = vinKey });
             }
-
-            var header = await QuerySingleAsync(conn, "SELECT VAT FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
-            var vatRate = header is not null ? D(header, "VAT") : 10m;
-            var hang = rem.Sum(x => D(x, "DonGia"));
-            var thue = Math.Round(hang * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
-            await ExecAsync(conn, @"
-                UPDATE Fin_VAT_TCGInvoice SET CONGTIEN_HANG = @h, CONGTIEN_THUEGTGT = @t, CONGTIEN_TT = @tt, LogLUDateTime = @now, LogLUBy = @by
-                WHERE TCGInvoiceCode = @c",
-                ("@h", hang), ("@t", thue), ("@tt", hang + thue), ("@now", NowStr()), ("@by", GetUser(user)), ("@c", key));
-
-            return Results.Ok(new { deleted = true, headerAutoDeleted = false, remainingDetails = rem.Count, tcgInvoiceCode = key, vin = vinKey });
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // Phát hành HĐĐT TCG QInvoice (btnPhatHanh_Click — FrmMngTCGInvoice.cs:1338-1431)
@@ -1719,40 +1948,81 @@ public static class FinanceModuleWave2Endpoints
             await EnsureSchemaAsync(db);
             var key = code.Trim();
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
-            if (cur is null)
-                return Err(404, "ErrHTC.CommonAppData_VAT_TCGInvoiceNotFound", $"Không tìm thấy hóa đơn TCG '{key}'.");
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
+                if (cur is null)
+                    return Err(404, "ErrHTC.CommonAppData_VAT_TCGInvoiceNotFound", $"Không tìm thấy hóa đơn TCG '{key}'.");
 
-            var st = S(cur, "VatTCGStatus");
-            if (st != "P")
-                return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidVatTCGStatus",
-                    $"Trạng thái mã tham chiếu TCG '{key}' không hợp lệ ('{st}'); chỉ phát hành hóa đơn trạng thái 'P'.");
+                var st = S(cur, "VatTCGStatus");
+                if (st != "P")
+                    return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidVatTCGStatus",
+                        $"Trạng thái mã tham chiếu TCG '{key}' không hợp lệ ('{st}'); chỉ phát hành hóa đơn trạng thái 'P'.");
 
-            var invDate = dto?.InvoiceDate is not null && !string.IsNullOrWhiteSpace(dto.InvoiceDate)
-                ? dto.InvoiceDate.Trim() : S(cur, "TCGInvoiceDate");
-            if (string.IsNullOrWhiteSpace(invDate))
-                return Err(400, "ErrHTC.VAT_TCGInvoice_Build_CalcForHDDTMultiX_Input_TCGInvoiceTblInvalid",
-                    $"Mã tham chiếu TCG '{key}' chưa có ngày hóa đơn.");
+                var invDate = dto?.InvoiceDate is not null && !string.IsNullOrWhiteSpace(dto.InvoiceDate)
+                    ? dto.InvoiceDate.Trim() : S(cur, "TCGInvoiceDate");
+                if (string.IsNullOrWhiteSpace(invDate))
+                    return Err(400, "ErrHTC.VAT_TCGInvoice_Build_CalcForHDDTMultiX_Input_TCGInvoiceTblInvalid",
+                        $"Mã tham chiếu TCG '{key}' chưa có ngày hóa đơn.");
 
-            var actor = GetUser(user);
-            var now = NowStr();
-            var invNo = !string.IsNullOrWhiteSpace(S(cur, "TCGInvoiceNo"))
-                ? S(cur, "TCGInvoiceNo")
-                : (dto?.InvoiceNo?.Trim() is { Length: >= 7 } reqNo ? reqNo : DateTime.Now.ToString("HHmmssff")[..7]);
-            var osCode = !string.IsNullOrWhiteSpace(dto?.OS_HDDT_InvoiceCode)
-                ? dto!.OS_HDDT_InvoiceCode!.Trim()
-                : $"QINVTCG{DateTime.Now:yyMMddHHmmss}";
+                var invNo = dto?.InvoiceNo is not null && !string.IsNullOrWhiteSpace(dto.InvoiceNo)
+                    ? dto.InvoiceNo.Trim()
+                    : (!string.IsNullOrWhiteSpace(S(cur, "TCGInvoiceNo"))
+                        ? S(cur, "TCGInvoiceNo")
+                        : DateTime.Now.ToString("HHmmssff")[..7]);
+                if (invNo.Length != 7)
+                    return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceNoInvalidLength",
+                        $"Số hóa đơn TCG '{invNo}' phải đúng 7 ký tự chữ số.");
+                if (!long.TryParse(invNo, NumberStyles.Integer, CultureInfo.InvariantCulture, out var curInvNum))
+                    return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceNoInvalidFormat2",
+                        $"Số hóa đơn TCG '{invNo}' không đúng định dạng số.");
+                if (!TryParseDate(invDate, out var curInvDt))
+                    return Err(400, "ErrHTC.VAT_TCGInvoice_Build_CalcForHDDTMultiX_Input_TCGInvoiceTblInvalid",
+                        $"Ngày hóa đơn TCG '{invDate}' không đúng định dạng (yyyy-MM-dd).");
 
-            await ExecAsync(conn, @"
-                UPDATE Fin_VAT_TCGInvoice SET
-                    TCGInvoiceNo = @invNo, TCGInvoiceDate = @invDate, OS_HDDT_InvoiceCode = @osCode,
-                    VatTCGStatus = 'F', ApprovedDate = @now, ApprovedBy = @by, LogLUDateTime = @now, LogLUBy = @by
-                WHERE TCGInvoiceCode = @c",
-                ("@invNo", invNo), ("@invDate", invDate), ("@osCode", osCode), ("@now", now), ("@by", actor), ("@c", key));
-            await ExecAsync(conn, "UPDATE Fin_VAT_TCGInvoiceDetail SET TCGStatusDetail = 'F' WHERE TCGInvoiceCode = @c", ("@c", key));
+                var invIdCode = S(cur, "InvoiceIDCode");
+                if (!string.IsNullOrWhiteSpace(invIdCode))
+                {
+                    var peers = await QueryRowsTxAsync(conn, tx, @"
+                        SELECT TCGInvoiceNo, TCGInvoiceDate FROM Fin_VAT_TCGInvoice
+                        WHERE InvoiceIDCode = @idCode AND InvoiceIDType = 'TCG' AND VatTCGStatus NOT IN ('R','C') AND TCGInvoiceCode <> @c",
+                        ("@idCode", invIdCode), ("@c", key));
+                    var (canDuoiOk, canDuoiMsg, canTrenOk, canTrenMsg) = FinanceModuleEndpoints.CheckInvoiceDateBounds(
+                        peers, "TCGInvoiceNo", "TCGInvoiceDate", curInvNum, curInvDt);
+                    if (!canDuoiOk)
+                        return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceDate_CanDuoi", canDuoiMsg);
+                    if (!canTrenOk)
+                        return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceDate_CanTren", canTrenMsg);
+                }
 
-            var saved = await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
-            return Results.Ok(new { published = true, qInvoiceRef = osCode, header = saved });
+                var actor = GetUser(user);
+                var now = NowStr();
+                var osCode = !string.IsNullOrWhiteSpace(dto?.OS_HDDT_InvoiceCode)
+                    ? dto!.OS_HDDT_InvoiceCode!.Trim()
+                    : $"QINVTCG{DateTime.Now:yyMMddHHmmss}";
+
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_VAT_TCGInvoice SET
+                        TCGInvoiceNo = @invNo, TCGInvoiceDate = @invDate, OS_HDDT_InvoiceCode = @osCode,
+                        VatTCGStatus = 'F', ApprovedDate = @now, ApprovedBy = @by, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE TCGInvoiceCode = @c",
+                    ("@invNo", invNo), ("@invDate", invDate), ("@osCode", osCode), ("@now", now), ("@by", actor), ("@c", key));
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_VAT_TCGInvoiceDetail
+                    SET TCGStatusDetail = 'F', ApprovedDate = @now, ApprovedBy = @by, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE TCGInvoiceCode = @c",
+                    ("@now", now), ("@by", actor), ("@c", key));
+
+                var saved = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
+                await tx.CommitAsync();
+                return Results.Ok(new { published = true, qInvoiceRef = osCode, header = saved });
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // Thu hồi HĐĐT TCG (btnThuHoi_Click / VAT_TCGInvoice_Invoice_Invoice_Deleted — FrmMngTCGInvoice.cs:1920-1954)
@@ -1766,24 +2036,46 @@ public static class FinanceModuleWave2Endpoints
                     "Lý do thu hồi hóa đơn TCG (DeleteReason) không được để trống.");
 
             var conn = await OpenConnAsync(db);
-            var cur = await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
-            if (cur is null)
-                return Err(404, "ErrHTC.VAT_TCGInvoice_Invoice_Invoice_Deleted_Input_strTCGInvoiceCodeNotFound",
-                    $"Không tìm thấy hóa đơn TCG '{key}'.");
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                var cur = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
+                if (cur is null)
+                    return Err(404, "ErrHTC.VAT_TCGInvoice_Invoice_Invoice_Deleted_Input_strTCGInvoiceCodeNotFound",
+                        $"Không tìm thấy hóa đơn TCG '{key}'.");
 
-            if (S(cur, "VatTCGStatus") != "F")
-                return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidVatTCGStatus",
-                    $"Trạng thái mã tham chiếu TCG '{key}' không hợp lệ ('{S(cur, "VatTCGStatus")}'); chỉ thu hồi hóa đơn trạng thái 'F'.");
+                if (S(cur, "VatTCGStatus") != "F")
+                    return Err(400, "ErrHTC.CommonAppData_MstInvoiceIDInvalidVatTCGStatus",
+                        $"Trạng thái mã tham chiếu TCG '{key}' không hợp lệ ('{S(cur, "VatTCGStatus")}'); chỉ thu hồi hóa đơn trạng thái 'F'.");
 
-            var actor = GetUser(user);
-            var now = NowStr();
-            await ExecAsync(conn, @"
-                UPDATE Fin_VAT_TCGInvoice SET
-                    VatTCGStatus = 'C', Adj_DeleteReason = @rs, LogLUDateTime = @now, LogLUBy = @by
-                WHERE TCGInvoiceCode = @c",
-                ("@rs", reason), ("@now", now), ("@by", actor), ("@c", key));
-            await ExecAsync(conn, "UPDATE Fin_VAT_TCGInvoiceDetail SET TCGStatusDetail = 'C' WHERE TCGInvoiceCode = @c", ("@c", key));
-            return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key)));
+                // Kiểm tra xe trong HĐ TCG đã phát hành HĐ HTC (trạng thái P/A/F) chưa trước khi thu hồi
+                var linkedHtc = await QuerySingleTxAsync(conn, tx, @"
+                    SELECT h.HTCInvoiceCode, h.VIN FROM Fin_VAT_HTCInvoiceDetail h
+                    INNER JOIN Fin_VAT_TCGInvoiceDetail t ON t.VIN = h.VIN
+                    WHERE t.TCGInvoiceCode = @c AND h.HTCStatusDetail IN ('P','A','F')
+                    LIMIT 1", ("@c", key));
+                if (linkedHtc is not null)
+                    return Err(400, "ErrHTC.VAT_TCGInvoiceApprove_ExistHTCInvoice",
+                        $"Xe '{S(linkedHtc, "VIN")}' đã tồn tại hóa đơn HTC '{S(linkedHtc, "HTCInvoiceCode")}', không thể thu hồi hóa đơn TCG.");
+
+                var actor = GetUser(user);
+                var now = NowStr();
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_VAT_TCGInvoice SET
+                        VatTCGStatus = 'C', Adj_DeleteReason = @rs, LogLUDateTime = @now, LogLUBy = @by
+                    WHERE TCGInvoiceCode = @c",
+                    ("@rs", reason), ("@now", now), ("@by", actor), ("@c", key));
+                await ExecTxAsync(conn, tx, "UPDATE Fin_VAT_TCGInvoiceDetail SET TCGStatusDetail = 'C', LogLUDateTime = @now, LogLUBy = @by WHERE TCGInvoiceCode = @c",
+                    ("@now", now), ("@by", actor), ("@c", key));
+                var saved = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key));
+                await tx.CommitAsync();
+                return Results.Ok(saved);
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
         });
 
         // Cập nhật lý do điều chỉnh / thu hồi & sinh số biên bản TCG (VAT_TCGInvoice_UpdateAdj_DeleteReason — FrmMngTCGInvoice.cs:1615,1781)
@@ -1833,10 +2125,10 @@ public static class FinanceModuleWave2Endpoints
         var conn = await OpenConnAsync(db);
         var sql = "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE 1=1";
         var prms = new List<(string, object?)>();
-        if (!string.IsNullOrWhiteSpace(cancelBankMDNo)) { sql += " AND CancelBankMDNo = @no"; prms.Add(("@no", cancelBankMDNo.Trim())); }
-        if (!string.IsNullOrWhiteSpace(dlrCtrNo)) { sql += " AND DlrCtrNo = @ctr"; prms.Add(("@ctr", dlrCtrNo.Trim())); }
-        if (!string.IsNullOrWhiteSpace(dealerCode)) { sql += " AND DealerCode = @dl"; prms.Add(("@dl", dealerCode.Trim())); }
-        if (!string.IsNullOrWhiteSpace(bankCodeMD)) { sql += " AND BankCodeMD = @bk"; prms.Add(("@bk", bankCodeMD.Trim())); }
+        if (!string.IsNullOrWhiteSpace(cancelBankMDNo)) { sql += " AND CancelBankMDNo LIKE @no ESCAPE '\\'"; prms.Add(("@no", LikePattern(cancelBankMDNo))); }
+        if (!string.IsNullOrWhiteSpace(dlrCtrNo)) { sql += " AND DlrCtrNo LIKE @ctr ESCAPE '\\'"; prms.Add(("@ctr", LikePattern(dlrCtrNo))); }
+        if (!string.IsNullOrWhiteSpace(dealerCode)) { sql += " AND DealerCode LIKE @dl ESCAPE '\\'"; prms.Add(("@dl", LikePattern(dealerCode))); }
+        if (!string.IsNullOrWhiteSpace(bankCodeMD)) { sql += " AND BankCodeMD LIKE @bk ESCAPE '\\'"; prms.Add(("@bk", LikePattern(bankCodeMD))); }
         if (!string.IsNullOrWhiteSpace(status))
         {
             sql += " AND CancelBankMDStatus = @st";
@@ -1848,394 +2140,9 @@ public static class FinanceModuleWave2Endpoints
         }
         if (!string.IsNullOrWhiteSpace(createDTimeFrom)) { sql += " AND CreateDTime >= @df"; prms.Add(("@df", createDTimeFrom.Trim() + " 00:00:00")); }
         if (!string.IsNullOrWhiteSpace(createDTimeTo)) { sql += " AND CreateDTime <= @dt"; prms.Add(("@dt", createDTimeTo.Trim() + " 23:59:59")); }
-        sql += " ORDER BY CreateDTime DESC, CancelBankMDNo DESC";
+        sql += " ORDER BY CreateDTime DESC, CancelBankMDNo DESC LIMIT 500";
         var items = await QueryRowsAsync(conn, sql, prms);
         return Results.Ok(new { count = items.Count, items });
-    }
-
-    // =========================================================================
-    // Schema SQLite + Postgres idempotent cho toàn bộ bảng Wave 2 + bảng dùng chung Wave 1
-    // =========================================================================
-    private static async Task EnsureSchemaAsync(AppDbContext db)
-    {
-        if (_schemaReady) return;
-        await _schemaLock.WaitAsync();
-        try
-        {
-            if (_schemaReady) return;
-            var isPg = db.Database.IsNpgsql();
-            var idCol = isPg ? "BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY" : "INTEGER PRIMARY KEY AUTOINCREMENT";
-            var numCol = isPg ? "NUMERIC(18,2)" : "REAL";
-            var pctCol = isPg ? "NUMERIC(18,8)" : "REAL";
-            var conn = await OpenConnAsync(db);
-
-            var ddls = new[]
-            {
-                // Bảng mới Wave 2: Mst_InvoiceID
-                @"CREATE TABLE IF NOT EXISTS Fin_Mst_InvoiceID (
-                    InvoiceIDCode TEXT NOT NULL,
-                    InvoiceIDType TEXT NOT NULL,
-                    CreatedDate TEXT NOT NULL DEFAULT '',
-                    CreatedBy TEXT NOT NULL DEFAULT '',
-                    FlagActive TEXT NOT NULL DEFAULT '1',
-                    LogLUDateTime TEXT NOT NULL DEFAULT '',
-                    LogLUBy TEXT NOT NULL DEFAULT '',
-                    PRIMARY KEY (InvoiceIDCode, InvoiceIDType)
-                )",
-                // Bảng mới Wave 2: DMS40_CT_DealerContract + Detail
-                $@"CREATE TABLE IF NOT EXISTS Fin_DMS40_CT_DealerContract (
-                    DlrCtrNo TEXT PRIMARY KEY,
-                    DealerCode TEXT NOT NULL DEFAULT '',
-                    CreateDTime TEXT NOT NULL DEFAULT '',
-                    CreateBy TEXT NOT NULL DEFAULT '',
-                    ContractDate TEXT NOT NULL DEFAULT '',
-                    DlrApprDTime TEXT NOT NULL DEFAULT '',
-                    DlrApprBy TEXT NOT NULL DEFAULT '',
-                    HTCAppr1DTime TEXT NOT NULL DEFAULT '',
-                    HTCAppr1By TEXT NOT NULL DEFAULT '',
-                    HTCAppr2DTime TEXT NOT NULL DEFAULT '',
-                    HTCAppr2By TEXT NOT NULL DEFAULT '',
-                    RejectDTime TEXT NOT NULL DEFAULT '',
-                    RejectBy TEXT NOT NULL DEFAULT '',
-                    CancelDTime TEXT NOT NULL DEFAULT '',
-                    CancelBy TEXT NOT NULL DEFAULT '',
-                    DlrSignStatus TEXT NOT NULL DEFAULT 'A',
-                    HTCSignStatus TEXT NOT NULL DEFAULT 'A2',
-                    DlrCtrStatus TEXT NOT NULL DEFAULT 'S',
-                    FlagDlrCtrAdjust TEXT NOT NULL DEFAULT '0',
-                    BankCodeMD TEXT NOT NULL DEFAULT '',
-                    DlrCtrNoParent TEXT NOT NULL DEFAULT '',
-                    CancelMinutesNo TEXT NOT NULL DEFAULT '',
-                    DCPType TEXT NOT NULL DEFAULT 'BL',
-                    TotalAmount {numCol} NOT NULL DEFAULT 0,
-                    FilePath TEXT NOT NULL DEFAULT '',
-                    FileName TEXT NOT NULL DEFAULT '',
-                    Remark TEXT NOT NULL DEFAULT '',
-                    IsWarehouse INT NOT NULL DEFAULT 0,
-                    LogLUDateTime TEXT NOT NULL DEFAULT '',
-                    LogLUBy TEXT NOT NULL DEFAULT ''
-                )",
-                $@"CREATE TABLE IF NOT EXISTS Fin_DMS40_CT_DealerContractDetail (
-                    Id {idCol},
-                    DlrCtrNo TEXT NOT NULL DEFAULT '',
-                    OSO_SO_Code TEXT NOT NULL DEFAULT '',
-                    OSO_SOTYPE TEXT NOT NULL DEFAULT '',
-                    OSOD_APPROVEDDATE TEXT NOT NULL DEFAULT '',
-                    CarID TEXT NOT NULL DEFAULT '',
-                    ModelCode TEXT NOT NULL DEFAULT '',
-                    MCM_ModelName TEXT NOT NULL DEFAULT '',
-                    SpecCode TEXT NOT NULL DEFAULT '',
-                    MCS_SpecDescription TEXT NOT NULL DEFAULT '',
-                    ColorCode TEXT NOT NULL DEFAULT '',
-                    Color_Ext_Name_Vn TEXT NOT NULL DEFAULT '',
-                    Color_Int_Name_Vn TEXT NOT NULL DEFAULT '',
-                    Color_Ext_Name TEXT NOT NULL DEFAULT '',
-                    Color_Int_Name TEXT NOT NULL DEFAULT '',
-                    COLOR_INT_EXT_VN TEXT NOT NULL DEFAULT '',
-                    COLOR_INT_EXT_EN TEXT NOT NULL DEFAULT '',
-                    UnitPrice {numCol} NOT NULL DEFAULT 0,
-                    MCS_AssemblyStatus TEXT NOT NULL DEFAULT 'CKD',
-                    MCI_NumberOfSeats TEXT NOT NULL DEFAULT '5',
-                    OriginNo TEXT NOT NULL DEFAULT '',
-                    ProductionYear TEXT NOT NULL DEFAULT '',
-                    DlrCtrStatusDtl TEXT NOT NULL DEFAULT 'S',
-                    Remark TEXT NOT NULL DEFAULT ''
-                )",
-                // Bảng mới Wave 2: Pmt_Guarantee + Detail + AttachFile
-                $@"CREATE TABLE IF NOT EXISTS Fin_Pmt_Guarantee (
-                    GuaranteeNo TEXT PRIMARY KEY,
-                    CreatedDate TEXT NOT NULL DEFAULT '',
-                    CreatedBy TEXT NOT NULL DEFAULT '',
-                    DealerCode TEXT NOT NULL DEFAULT '',
-                    BankCode TEXT NOT NULL DEFAULT '',
-                    BankName TEXT NOT NULL DEFAULT '',
-                    BankGuaranteeNo TEXT NOT NULL DEFAULT '',
-                    DateOpen TEXT NOT NULL DEFAULT '',
-                    DateExpired TEXT NOT NULL DEFAULT '',
-                    DateEnd TEXT NOT NULL DEFAULT '',
-                    DateEnd_Discount TEXT NOT NULL DEFAULT '',
-                    Term INT NOT NULL DEFAULT 30,
-                    TermActual INT NOT NULL DEFAULT 30,
-                    GuaranteeStatus TEXT NOT NULL DEFAULT 'P',
-                    DiscountPmtValue {numCol} NOT NULL DEFAULT 0,
-                    DiscountPmtDate TEXT NOT NULL DEFAULT '',
-                    TotalAmount {numCol} NOT NULL DEFAULT 0,
-                    ApprovedDate TEXT NOT NULL DEFAULT '',
-                    ApprovedBy TEXT NOT NULL DEFAULT '',
-                    Remark TEXT NOT NULL DEFAULT '',
-                    BankCodeMonitor TEXT NOT NULL DEFAULT '',
-                    GuaranteeType TEXT NOT NULL DEFAULT 'BL',
-                    RemarkReject TEXT NOT NULL DEFAULT '',
-                    DateRecieveGrtRoot TEXT NOT NULL DEFAULT '',
-                    Fee {numCol} NOT NULL DEFAULT 0,
-                    TypeFee TEXT NOT NULL DEFAULT 'PERCENT',
-                    NumberOfDaysDeferredPayment INT NOT NULL DEFAULT 0,
-                    FlagisHTC TEXT NOT NULL DEFAULT '1',
-                    ActRecordNo TEXT NOT NULL DEFAULT '',
-                    FlagUpdateGrtFile TEXT NOT NULL DEFAULT '',
-                    LogLUDateTime TEXT NOT NULL DEFAULT '',
-                    LogLUBy TEXT NOT NULL DEFAULT ''
-                )",
-                $@"CREATE TABLE IF NOT EXISTS Fin_Pmt_GuaranteeDetail (
-                    Id {idCol},
-                    GuaranteeNo TEXT NOT NULL DEFAULT '',
-                    CarID TEXT NOT NULL DEFAULT '',
-                    VIN TEXT NOT NULL DEFAULT '',
-                    ModelCode TEXT NOT NULL DEFAULT '',
-                    ColorCode TEXT NOT NULL DEFAULT '',
-                    SpecCode TEXT NOT NULL DEFAULT '',
-                    SpecDescription TEXT NOT NULL DEFAULT '',
-                    SO_Code TEXT NOT NULL DEFAULT '',
-                    DateStart TEXT NOT NULL DEFAULT '',
-                    DateEnd TEXT NOT NULL DEFAULT '',
-                    DateWarning TEXT NOT NULL DEFAULT '',
-                    DateExpired TEXT NOT NULL DEFAULT '',
-                    GrtValue {numCol} NOT NULL DEFAULT 0,
-                    GrtValueOrg {numCol} NOT NULL DEFAULT 0,
-                    UnitPriceActual {numCol} NOT NULL DEFAULT 0,
-                    GrtPercent {pctCol} NOT NULL DEFAULT 0,
-                    DiscountValue {numCol} NOT NULL DEFAULT 0,
-                    DiscountPercent {pctCol} NOT NULL DEFAULT 0,
-                    GrtDetailStatus TEXT NOT NULL DEFAULT 'P',
-                    FlagGrtExt TEXT NOT NULL DEFAULT '0',
-                    DlrCtrNo TEXT NOT NULL DEFAULT '',
-                    FlagDealerContractDMS40 TEXT NOT NULL DEFAULT '0',
-                    DealerContractNoUser TEXT NOT NULL DEFAULT '',
-                    TransportMinutesNo TEXT NOT NULL DEFAULT '',
-                    TransportMinutesDate TEXT NOT NULL DEFAULT '',
-                    VHHTCInvoiceDate TEXT NOT NULL DEFAULT '',
-                    FlagDtlDiscount TEXT NOT NULL DEFAULT '0',
-                    NumberOfDaysDeferredPayment INT NOT NULL DEFAULT 0,
-                    RemarkCancel TEXT NOT NULL DEFAULT '',
-                    CancelDTime TEXT NOT NULL DEFAULT '',
-                    FlagisHTC TEXT NOT NULL DEFAULT '1',
-                    PMPDAmount_Sum {numCol} NOT NULL DEFAULT 0,
-                    PMPDAmount_SumForGuarantee {numCol} NOT NULL DEFAULT 0,
-                    PMPDDiscount_Sum {numCol} NOT NULL DEFAULT 0,
-                    PMPDGuaranteeRemain {numCol} NOT NULL DEFAULT 0,
-                    PMGDFlagWarning TEXT NOT NULL DEFAULT '0',
-                    LogLUDateTime TEXT NOT NULL DEFAULT '',
-                    LogLUBy TEXT NOT NULL DEFAULT ''
-                )",
-                $@"CREATE TABLE IF NOT EXISTS Fin_Pmt_GuaranteeAttachFile (
-                    Id {idCol},
-                    GuaranteeNo TEXT NOT NULL DEFAULT '',
-                    GrtFileName TEXT NOT NULL DEFAULT '',
-                    GrtFilePath TEXT NOT NULL DEFAULT '',
-                    FileSizeBytes BIGINT NOT NULL DEFAULT 0,
-                    LogLUDateTime TEXT NOT NULL DEFAULT '',
-                    LogLUBy TEXT NOT NULL DEFAULT ''
-                )",
-                // Bảng mới Wave 2: VAT_HTCInvoiceDeviceDetail
-                $@"CREATE TABLE IF NOT EXISTS Fin_VAT_HTCInvoiceDeviceDetail (
-                    Id {idCol},
-                    HTCInvoiceCode TEXT NOT NULL DEFAULT '',
-                    VIN TEXT NOT NULL DEFAULT '',
-                    SpecCode TEXT NOT NULL DEFAULT '',
-                    SpecDescription TEXT NOT NULL DEFAULT '',
-                    ActualSpec TEXT NOT NULL DEFAULT '',
-                    ActualSpecDescription TEXT NOT NULL DEFAULT '',
-                    DeviceTypeCode TEXT NOT NULL DEFAULT '',
-                    DeviceName TEXT NOT NULL DEFAULT '',
-                    VAT {numCol} NOT NULL DEFAULT 10,
-                    Price {numCol} NOT NULL DEFAULT 0,
-                    VATTotal {numCol} NOT NULL DEFAULT 0,
-                    PriceVAT {numCol} NOT NULL DEFAULT 0
-                )",
-                // Bảng dùng chung Wave 1 (đảm bảo tự túc nếu gọi Wave 2 trước Wave 1)
-                @"CREATE TABLE IF NOT EXISTS Fin_DMS40_DlrCtr_CancelBankMD (
-                    CancelBankMDNo TEXT PRIMARY KEY,
-                    DlrCtrNo TEXT NOT NULL DEFAULT '',
-                    DealerCode TEXT NOT NULL DEFAULT '',
-                    BankCodeMD TEXT NOT NULL DEFAULT '',
-                    BankNameMD TEXT NOT NULL DEFAULT '',
-                    CreateDTime TEXT NOT NULL DEFAULT '',
-                    CreateBy TEXT NOT NULL DEFAULT '',
-                    LUDTime TEXT NOT NULL DEFAULT '',
-                    LUBy TEXT NOT NULL DEFAULT '',
-                    ApproveDateTime TEXT NOT NULL DEFAULT '',
-                    ApproveBy TEXT NOT NULL DEFAULT '',
-                    CancelDTime TEXT NOT NULL DEFAULT '',
-                    CancelBy TEXT NOT NULL DEFAULT '',
-                    RejectDTime TEXT NOT NULL DEFAULT '',
-                    RejectBy TEXT NOT NULL DEFAULT '',
-                    CancelBankMDStatus TEXT NOT NULL DEFAULT 'P',
-                    RemarkDlr TEXT NOT NULL DEFAULT '',
-                    RemarkBank TEXT NOT NULL DEFAULT '',
-                    LogLUDateTime TEXT NOT NULL DEFAULT '',
-                    LogLUBy TEXT NOT NULL DEFAULT ''
-                )",
-                $@"CREATE TABLE IF NOT EXISTS Fin_VAT_HTCInvoice (
-                    HTCInvoiceCode TEXT PRIMARY KEY,
-                    HTCInvoiceNo TEXT NOT NULL DEFAULT '',
-                    HTCInvoiceDate TEXT NOT NULL DEFAULT '',
-                    InvoiceIDCode TEXT NOT NULL DEFAULT '',
-                    InvoiceIDType TEXT NOT NULL DEFAULT 'HTC',
-                    DealerCode TEXT NOT NULL DEFAULT '',
-                    CompanyName TEXT NOT NULL DEFAULT '',
-                    CompanyAddress TEXT NOT NULL DEFAULT '',
-                    TaxCode TEXT NOT NULL DEFAULT '',
-                    BuyerName TEXT NOT NULL DEFAULT '',
-                    BuyerBankAccount TEXT NOT NULL DEFAULT '',
-                    PaymentMethod TEXT NOT NULL DEFAULT 'CK',
-                    FlagisHTC TEXT NOT NULL DEFAULT '1',
-                    SellerName TEXT NOT NULL DEFAULT '',
-                    SellerAddress TEXT NOT NULL DEFAULT '',
-                    SellerTaxCode TEXT NOT NULL DEFAULT '',
-                    VatHTCStatus TEXT NOT NULL DEFAULT 'P',
-                    VAT {numCol} NOT NULL DEFAULT 10,
-                    CONGTIEN_HANG {numCol} NOT NULL DEFAULT 0,
-                    CONGTIEN_THUEGTGT {numCol} NOT NULL DEFAULT 0,
-                    CONGTIEN_TT {numCol} NOT NULL DEFAULT 0,
-                    SourceInvoiceCode TEXT NOT NULL DEFAULT 'INVOICEROOT',
-                    SourceInvoiceName TEXT NOT NULL DEFAULT '',
-                    InvoiceAdjType TEXT NOT NULL DEFAULT '',
-                    RefNo TEXT NOT NULL DEFAULT '',
-                    OS_HDDT_InvoiceCode TEXT NOT NULL DEFAULT '',
-                    InvoicePrintNo TEXT NOT NULL DEFAULT '',
-                    Adj_DeleteReason TEXT NOT NULL DEFAULT '',
-                    BeforeAdj_DeleteRemark TEXT NOT NULL DEFAULT '',
-                    AfterAdj_DeleteRemark TEXT NOT NULL DEFAULT '',
-                    FlagInvoice TEXT NOT NULL DEFAULT '1',
-                    CreatedDate TEXT NOT NULL DEFAULT '',
-                    CreatedBy TEXT NOT NULL DEFAULT '',
-                    ApprovedDate TEXT NOT NULL DEFAULT '',
-                    ApprovedBy TEXT NOT NULL DEFAULT '',
-                    LogLUDateTime TEXT NOT NULL DEFAULT '',
-                    LogLUBy TEXT NOT NULL DEFAULT ''
-                )",
-                $@"CREATE TABLE IF NOT EXISTS Fin_VAT_HTCInvoiceDetail (
-                    Id {idCol},
-                    HTCInvoiceCode TEXT NOT NULL DEFAULT '',
-                    VIN TEXT NOT NULL DEFAULT '',
-                    EngineNo TEXT NOT NULL DEFAULT '',
-                    BrandName TEXT NOT NULL DEFAULT '',
-                    CarType TEXT NOT NULL DEFAULT '',
-                    ProductionYear TEXT NOT NULL DEFAULT '',
-                    ProductionMonth TEXT NOT NULL DEFAULT '',
-                    CustomsClearanceDate TEXT NOT NULL DEFAULT '',
-                    InvoiceNoFactory TEXT NOT NULL DEFAULT '',
-                    SpecCode TEXT NOT NULL DEFAULT '',
-                    Unit TEXT NOT NULL DEFAULT 'Chiếc',
-                    Qty INT NOT NULL DEFAULT 1,
-                    DonGia {numCol} NOT NULL DEFAULT 0,
-                    HTCUnitPrice {numCol} NOT NULL DEFAULT 0,
-                    HTCVAT {numCol} NOT NULL DEFAULT 10,
-                    ThanhTien {numCol} NOT NULL DEFAULT 0,
-                    HTCStatusDetail TEXT NOT NULL DEFAULT 'P',
-                    IsDeviceRow INT NOT NULL DEFAULT 0
-                )",
-                $@"CREATE TABLE IF NOT EXISTS Fin_VAT_TCGInvoice (
-                    TCGInvoiceCode TEXT PRIMARY KEY,
-                    TCGInvoiceNo TEXT NOT NULL DEFAULT '',
-                    TCGInvoiceDate TEXT NOT NULL DEFAULT '',
-                    InvoiceIDCode TEXT NOT NULL DEFAULT '',
-                    InvoiceIDType TEXT NOT NULL DEFAULT 'TCG',
-                    FlagisHTC TEXT NOT NULL DEFAULT '1',
-                    SellerName TEXT NOT NULL DEFAULT '',
-                    SellerAddress TEXT NOT NULL DEFAULT '',
-                    SellerTaxCode TEXT NOT NULL DEFAULT '',
-                    BuyerName TEXT NOT NULL DEFAULT '',
-                    BuyerCompany TEXT NOT NULL DEFAULT '',
-                    BuyerAddress TEXT NOT NULL DEFAULT '',
-                    BuyerBankAccount TEXT NOT NULL DEFAULT '',
-                    BuyerTaxCode TEXT NOT NULL DEFAULT '',
-                    PaymentMethod TEXT NOT NULL DEFAULT 'CK',
-                    VatTCGStatus TEXT NOT NULL DEFAULT 'P',
-                    VAT {numCol} NOT NULL DEFAULT 10,
-                    CONGTIEN_HANG {numCol} NOT NULL DEFAULT 0,
-                    CONGTIEN_THUEGTGT {numCol} NOT NULL DEFAULT 0,
-                    CONGTIEN_TT {numCol} NOT NULL DEFAULT 0,
-                    SourceInvoiceCode TEXT NOT NULL DEFAULT 'INVOICEROOT',
-                    SourceInvoiceName TEXT NOT NULL DEFAULT '',
-                    InvoiceAdjType TEXT NOT NULL DEFAULT '',
-                    RefNo TEXT NOT NULL DEFAULT '',
-                    OS_HDDT_InvoiceCode TEXT NOT NULL DEFAULT '',
-                    Root_TCGInvoiceNo TEXT NOT NULL DEFAULT '',
-                    Root_OS_HDDT_InvoiceCode TEXT NOT NULL DEFAULT '',
-                    Root_TCGInvoiceDate TEXT NOT NULL DEFAULT '',
-                    InvoicePrintNo TEXT NOT NULL DEFAULT '',
-                    Adj_DeleteReason TEXT NOT NULL DEFAULT '',
-                    BeforeAdj_DeleteRemark TEXT NOT NULL DEFAULT '',
-                    AfterAdj_DeleteRemark TEXT NOT NULL DEFAULT '',
-                    FlagInvoice TEXT NOT NULL DEFAULT '1',
-                    DealerCode TEXT NOT NULL DEFAULT '',
-                    CreatedDate TEXT NOT NULL DEFAULT '',
-                    CreatedBy TEXT NOT NULL DEFAULT '',
-                    ApprovedDate TEXT NOT NULL DEFAULT '',
-                    ApprovedBy TEXT NOT NULL DEFAULT '',
-                    LogLUDateTime TEXT NOT NULL DEFAULT '',
-                    LogLUBy TEXT NOT NULL DEFAULT ''
-                )",
-                $@"CREATE TABLE IF NOT EXISTS Fin_VAT_TCGInvoiceDetail (
-                    Id {idCol},
-                    TCGInvoiceCode TEXT NOT NULL DEFAULT '',
-                    VIN TEXT NOT NULL DEFAULT '',
-                    EngineNo TEXT NOT NULL DEFAULT '',
-                    BrandName TEXT NOT NULL DEFAULT '',
-                    CarType TEXT NOT NULL DEFAULT '',
-                    ProductionYear TEXT NOT NULL DEFAULT '',
-                    ProductionMonth TEXT NOT NULL DEFAULT '',
-                    CustomsClearanceDate TEXT NOT NULL DEFAULT '',
-                    InvoiceNoFactory TEXT NOT NULL DEFAULT '',
-                    SpecCode TEXT NOT NULL DEFAULT '',
-                    Unit TEXT NOT NULL DEFAULT 'Chiếc',
-                    Qty INT NOT NULL DEFAULT 1,
-                    DonGia {numCol} NOT NULL DEFAULT 0,
-                    TCGUnitPrice {numCol} NOT NULL DEFAULT 0,
-                    TCGVAT {numCol} NOT NULL DEFAULT 10,
-                    ThanhTien {numCol} NOT NULL DEFAULT 0,
-                    TCGStatusDetail TEXT NOT NULL DEFAULT 'P'
-                )"
-            };
-
-            foreach (var ddl in ddls)
-                await ExecAsync(conn, ddl);
-
-            // Idempotent ALTER cột bổ sung cho màn quản lý HĐ HTC & TCG
-            await EnsureColumnAsync(conn, isPg, "Fin_DMS40_DlrCtr_CancelBankMD", "FinishDTime", "TEXT NOT NULL DEFAULT ''");
-            await EnsureColumnAsync(conn, isPg, "Fin_DMS40_DlrCtr_CancelBankMD", "FinishBy", "TEXT NOT NULL DEFAULT ''");
-
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "BankCode", "TEXT NOT NULL DEFAULT ''");
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "BankName", "TEXT NOT NULL DEFAULT ''");
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "Root_HTCInvoiceNo", "TEXT NOT NULL DEFAULT ''");
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "Root_OS_HDDT_InvoiceCode", "TEXT NOT NULL DEFAULT ''");
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "Root_HTCInvoiceDate", "TEXT NOT NULL DEFAULT ''");
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "Root_InvoiceIDCode", "TEXT NOT NULL DEFAULT ''");
-
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "ModelCode", "TEXT NOT NULL DEFAULT ''");
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "ActualSpec", "TEXT NOT NULL DEFAULT ''");
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "InvoiceFactorySearch", "TEXT NOT NULL DEFAULT ''");
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "UnitPriceNew", $"{numCol} NOT NULL DEFAULT 0");
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "ChenhLech", $"{numCol} NOT NULL DEFAULT 0");
-
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoice", "Root_InvoiceIDCode", "TEXT NOT NULL DEFAULT ''");
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "ActualSpec", "TEXT NOT NULL DEFAULT ''");
-            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "InvoiceFactorySearch", "TEXT NOT NULL DEFAULT ''");
-
-            _schemaReady = true;
-        }
-        finally
-        {
-            _schemaLock.Release();
-        }
-    }
-
-    private static async Task EnsureColumnAsync(DbConnection conn, bool isPg, string table, string column, string colDef)
-    {
-        if (isPg)
-        {
-            var exists = await QuerySingleAsync(conn,
-                "SELECT 1 AS X FROM information_schema.columns WHERE LOWER(table_name) = LOWER(@t) AND LOWER(column_name) = LOWER(@c)",
-                ("@t", table), ("@c", column));
-            if (exists is null)
-                await ExecAsync(conn, $"ALTER TABLE {table} ADD COLUMN {column} {colDef}");
-            return;
-        }
-
-        var cols = await QueryRowsAsync(conn, $"PRAGMA table_info({table})", new List<(string, object?)>());
-        if (!cols.Any(r => string.Equals(S(r, "name"), column, StringComparison.OrdinalIgnoreCase)))
-            await ExecAsync(conn, $"ALTER TABLE {table} ADD COLUMN {column} {colDef}");
     }
 
     private static async Task<DbConnection> OpenConnAsync(AppDbContext db)

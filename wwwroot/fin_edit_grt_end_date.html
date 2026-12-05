@@ -52,7 +52,7 @@
 let TOKEN = localStorage.getItem("minihtc_token") || null;
 let DATA = [];
 const F = id => document.getElementById(id);
-const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 async function ensureToken() {
   if (TOKEN) return TOKEN;
   try {
@@ -136,7 +136,7 @@ F("btnImportExcel").addEventListener("click", () => {
 
 F("btnSave").addEventListener("click", async () => {
   await ensureToken();
-  const edited = DATA.filter(x => x._dirty).map(x => ({ GuaranteeNo: x.GuaranteeNo, CarID: x.CarID, DateEnd: x.DateEnd, FlagGrtExt: "1" }));
+  const edited = DATA.filter(x => x._dirty).map(x => ({ GuaranteeNo: x.GuaranteeNo, CarID: x.CarID, DateEnd: x.DateEnd, FlagGrtExt: null }));
   if (!edited.length) { say("Không có dữ liệu được thay đổi."); return; }
   const r = await fetch("/api/fin/grt-end-date/batch-update", {
     method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Items: edited })

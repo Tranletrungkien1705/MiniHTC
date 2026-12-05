@@ -54,7 +54,7 @@
 <script>
 let TOKEN = localStorage.getItem("minihtc_token") || null;
 const F = id => document.getElementById(id);
-const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 async function ensureToken() {
   if (TOKEN) return TOKEN;
   try {

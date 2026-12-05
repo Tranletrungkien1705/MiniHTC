@@ -53,7 +53,7 @@ RLUG8W1DBHW900002	DL001	0001001	2026-04-15	HDDT-HTC-001	INVOICEROOT	AA/22E		5200
 <script>
 let TOKEN = localStorage.getItem("minihtc_token") || null;
 const F = id => document.getElementById(id);
-const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 async function ensureToken() {
   if (TOKEN) return TOKEN;
   try {

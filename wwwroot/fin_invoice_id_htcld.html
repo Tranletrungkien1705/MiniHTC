@@ -32,6 +32,7 @@
 <div class="card">
   <div class="row">
     <div><label>Lọc mã ký hiệu</label><input id="fCode"></div>
+    <div><label>Loại ký hiệu</label><select id="fType"><option value="">Tất cả</option><option value="HTCLD">HTCLD</option><option value="HTCVN">HTCVN</option></select></div>
     <div><label>Trạng thái hoạt động</label><select id="fActive"><option value="">Tất cả</option><option value="1">1 - Đang dùng</option><option value="0">0 - Hết hiệu lực</option></select></div>
     <button id="btnSearch" class="primary">Tìm kiếm</button>
   </div>
@@ -46,7 +47,7 @@
 <script>
 let TOKEN = localStorage.getItem("minihtc_token") || null;
 const F = id => document.getElementById(id);
-const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 F("iDate").value = new Date().toISOString().slice(0, 10);
 
 async function ensureToken() {
@@ -69,6 +70,7 @@ async function load() {
   await ensureToken();
   const qs = new URLSearchParams();
   if (F("fCode").value.trim()) qs.set("invoiceIDCode", F("fCode").value.trim());
+  if (F("fType").value) qs.set("invoiceIDType", F("fType").value);
   if (F("fActive").value) qs.set("flagActive", F("fActive").value);
   const r = await fetch("/api/fin/invoice-id/htcld?" + qs.toString(), { headers: H() });
   const d = await r.json();
@@ -82,8 +84,8 @@ async function load() {
       <td>${esc(o.CreatedBy)}</td>
       <td><span class="pill">${o.FlagActive === "1" ? "1 - Đang dùng" : "0 - Ngưng"}</span></td>
       <td>
-        <button data-act="toggle" data-code="${esc(o.InvoiceIDCode)}" data-fa="${o.FlagActive === "1" ? "0" : "1"}">${o.FlagActive === "1" ? "Ngưng dùng" : "Kích hoạt"}</button>
-        <button class="danger" data-act="del" data-code="${esc(o.InvoiceIDCode)}">Xóa</button>
+        <button data-act="toggle" data-code="${esc(o.InvoiceIDCode)}" data-tp="${esc(o.InvoiceIDType)}" data-fa="${o.FlagActive === "1" ? "0" : "1"}">${o.FlagActive === "1" ? "Ngưng dùng" : "Kích hoạt"}</button>
+        <button class="danger" data-act="del" data-code="${esc(o.InvoiceIDCode)}" data-tp="${esc(o.InvoiceIDType)}">Xóa</button>
       </td>
     </tr>`).join("") : '<tr><td colspan="7" class="muted">Chưa có ký hiệu hóa đơn HTCLD.</td></tr>';
 }
@@ -105,15 +107,17 @@ F("rows").addEventListener("click", async e => {
   if (!btn) return;
   await ensureToken();
   const code = btn.dataset.code;
+  const invTp = btn.dataset.tp || "";
+  const tpQs = invTp ? ("?invoiceIDType=" + encodeURIComponent(invTp)) : "";
   if (btn.dataset.act === "toggle") {
-    const r = await fetch("/api/fin/invoice-id/htcld/" + encodeURIComponent(code), {
+    const r = await fetch("/api/fin/invoice-id/htcld/" + encodeURIComponent(code) + tpQs, {
       method: "PUT", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ FlagActive: btn.dataset.fa })
     });
     const d = await r.json();
     say(r.ok ? ("Đã cập nhật trạng thái " + code) : ((d.errorCode || r.status) + ": " + d.error));
     load();
   } else if (btn.dataset.act === "del") {
-    const r = await fetch("/api/fin/invoice-id/htcld/" + encodeURIComponent(code), { method: "DELETE", headers: H() });
+    const r = await fetch("/api/fin/invoice-id/htcld/" + encodeURIComponent(code) + tpQs, { method: "DELETE", headers: H() });
     const d = await r.json();
     say(r.ok ? ("Đã xóa ký hiệu " + code) : ((d.errorCode || r.status) + ": " + d.error));
     load();

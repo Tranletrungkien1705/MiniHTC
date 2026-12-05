@@ -30,6 +30,10 @@
     <div><label>Pháp nhân</label><select id="fFlag"><option value="">Tất cả</option><option value="1">HTC (1)</option><option value="2">HTV/HTCLD (2)</option></select></div>
     <div><label>Trạng thái</label><select id="fSt"><option value="">Tất cả</option><option value="P">P - Pending</option><option value="A">A - Approved</option><option value="R">R - Rejected</option></select></div>
     <div><label>Tất toán</label><select id="fTatToan"><option value="0">Tất cả</option><option value="1">Tất toán</option><option value="2">Chưa tất toán</option></select></div>
+    <div><label>Ngày tạo từ</label><input id="fCrFrom" type="date"></div>
+    <div><label>Đến</label><input id="fCrTo" type="date"></div>
+    <div><label>Ngày mở từ</label><input id="fOpenFrom" type="date"></div>
+    <div><label>Đến</label><input id="fOpenTo" type="date"></div>
     <button id="btnSearch" class="primary">Tìm kiếm</button>
     <span id="msg" class="msg"></span>
   </div>
@@ -64,6 +68,14 @@
   </div>
 </div>
 
+<div class="card">
+  <h3 style="margin:0 0 8px;font-size:14px">Nhập chiết khấu hàng loạt (<code>GuaranteeNo | DiscountPmtValue | DiscountPmtDate</code>)</h3>
+  <div class="row">
+    <div><label>Dữ liệu Excel TAB (mỗi dòng 1 BL)</label><input id="impDiscText" placeholder="GRT001	1500000	2026-12-05" style="min-width:340px"></div>
+    <button id="btnImportDisc">Nhập chiết khấu</button>
+  </div>
+</div>
+
 <div class="card" id="dtlCard" style="display:none">
   <h3 style="margin:0 0 8px;font-size:14px">Chi tiết Bảo lãnh: <span id="dTitle"></span></h3>
   <div class="row" style="margin-bottom:8px">
@@ -83,13 +95,15 @@
       <tbody id="dRows"></tbody>
     </table>
   </div>
+  <h4 style="margin:10px 0 4px;font-size:13px">Tệp đính kèm bảo lãnh (Pmt_GuaranteeAttachFile)</h4>
+  <ul id="dFiles" class="muted" style="margin:0;padding-left:18px"></ul>
 </div>
 
 <script>
 let TOKEN = localStorage.getItem("minihtc_token") || null;
 let CUR_GRT = null;
 const F = id => document.getElementById(id);
-const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const M = n => Math.round(+n || 0).toLocaleString("vi-VN");
 F("cStart").value = new Date().toISOString().slice(0, 10);
 F("cExp").value = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
@@ -124,6 +138,10 @@ async function load() {
   if (F("fFlag").value) qs.set("flagisHTC", F("fFlag").value);
   if (F("fSt").value) qs.set("status", F("fSt").value);
   if (F("fTatToan").value !== "0") qs.set("tatToan", F("fTatToan").value);
+  if (F("fCrFrom").value) qs.set("dateFrom", F("fCrFrom").value);
+  if (F("fCrTo").value) qs.set("dateTo", F("fCrTo").value);
+  if (F("fOpenFrom").value) qs.set("dateOpenFrom", F("fOpenFrom").value);
+  if (F("fOpenTo").value) qs.set("dateOpenTo", F("fOpenTo").value);
   const r = await fetch("/api/fin/guarantees?" + qs.toString(), { headers: H() });
   const d = await r.json();
   const items = d.items || [];
@@ -163,6 +181,8 @@ async function openDetail(no) {
       <td class="num">${M(x.GrtValue)}</td><td class="num">${(+x.GrtPercent || 0).toFixed(2)}%</td>
       <td class="num">${M(x.PMPDGuaranteeRemain)}</td><td><span class="pill">${esc(x.GrtDetailStatus)}</span></td>
     </tr>`).join("");
+  const afs = d.attachFiles || [];
+  F("dFiles").innerHTML = afs.length ? afs.map(f => `<li>${esc(f.GrtFileName)} (${esc(f.GrtFilePath)})</li>`).join("") : "<li>Không có tệp đính kèm.</li>";
 }
 
 F("btnCreate").addEventListener("click", async () => {
@@ -198,16 +218,34 @@ F("rows").addEventListener("click", async e => {
 F("btnUpdateMst").addEventListener("click", async () => {
   if (!CUR_GRT) return;
   await ensureToken();
+  const discValRaw = F("uDiscVal").value.trim();
+  const feeRaw = F("uFee").value.trim();
   const r = await fetch("/api/fin/guarantees/" + encodeURIComponent(CUR_GRT.GuaranteeNo), {
     method: "PUT", headers: H({"Content-Type": "application/json"}),
     body: JSON.stringify({
       BankGuaranteeNo: F("uBankGrtNo").value.trim(), DateExpired: F("uExp").value,
-      DiscountPmtDate: F("uDiscDate").value, DiscountPmtValue: parseFloat(F("uDiscVal").value || "0"),
-      DateRecieveGrtRoot: F("uRecRoot").value, Fee: parseFloat(F("uFee").value || "0")
+      DiscountPmtDate: F("uDiscDate").value || null,
+      DiscountPmtValue: discValRaw === "" ? null : parseFloat(discValRaw),
+      DateRecieveGrtRoot: F("uRecRoot").value,
+      Fee: feeRaw === "" ? null : parseFloat(feeRaw)
     })
   });
   const d = await r.json();
   say(r.ok ? "Đã lưu thông tin Master bảo lãnh!" : ((d.errorCode || r.status) + ": " + d.error));
+  load();
+});
+F("btnImportDisc").addEventListener("click", async () => {
+  await ensureToken();
+  const lines = F("impDiscText").value.split(/[\r\n;]+/).map(x => x.trim()).filter(Boolean);
+  const rows = lines.map(l => {
+    const p = l.split(/\t|\|/);
+    return { GuaranteeNo: (p[0] || "").trim(), DiscountPmtValue: p[1] ? parseFloat(p[1]) : null, DiscountPmtDate: (p[2] || "").trim() };
+  });
+  const r = await fetch("/api/fin/guarantees/import-discount", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Rows: rows })
+  });
+  const d = await r.json();
+  say(r.ok ? ("Đã nhập chiết khấu " + d.count + " bảo lãnh!") : ((d.errorCode || r.status) + ": " + d.error));
   load();
 });
 F("btnUpdateMon").addEventListener("click", async () => {

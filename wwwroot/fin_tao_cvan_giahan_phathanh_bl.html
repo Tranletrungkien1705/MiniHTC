@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Tạo Công văn Gia hạn / Phát hành Bảo lãnh</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1220px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .pill{font-size:11px;padding:1px 7px;border-radius:14px;border:1px solid var(--line)} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Tạo Công văn Gia hạn / Phát hành Bảo lãnh <span class="muted">(port 1:1 FrmTaoCVanGiaHan_PhatHanhBL.cs — Pmt_GrtClaimExt)</span></h1>
+<p class="muted">Lập công văn đề nghị gia hạn hoặc phát hành bảo lãnh theo pháp nhân (<code>1</code> HTC / <code>2</code> HTCLD) hoặc gen tự động nhóm theo <code>DealerCode × BankCode</code> (<code>Pmt_GrtClaimExt_GenAuto</code>).</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>Số công văn *</label><input id="cNo" placeholder="GCE-202612-001"></div>
+    <div><label>Pháp nhân *</label><select id="cFlag"><option value="1">1 - Công ty Cổ phần Hyundai Thành Công Việt Nam</option><option value="2">2 - Công ty CP Liên Doanh Ô Tô HTCVN</option></select></div>
+    <div><label>Loại công văn</label><select id="cType"><option value="GIAHAN">Gia hạn bảo lãnh</option><option value="PHATHANH">Phát hành bảo lãnh</option></select></div>
+    <div><label>Đại lý *</label><input id="cDealer" value="VN049"></div>
+    <div><label>Ngân hàng</label><input id="cBank" value="VCB"></div>
+    <div><label>Số lần gia hạn</label><input id="cNumExt" type="number" value="1" style="width:80px"></div>
+    <div><label>Ghi chú</label><input id="cRemark" placeholder="Công văn đề nghị gia hạn BL"></div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div><label>VIN xe *</label><input id="dVin" placeholder="RLUB1234567893001"></div>
+    <div><label>Mã xe (CarID)</label><input id="dCarId" placeholder="CAR-GCE-01"></div>
+    <div><label>Số BL gốc</label><input id="dGrtNo" placeholder="GRT-2026-001"></div>
+    <div><label>Giá trị BL</label><input id="dGrtVal" type="number" value="500000000"></div>
+    <div><label>Ngày hết hạn BL</label><input id="dDateEnd" type="date"></div>
+    <button id="btnAddCar">Thêm xe</button>
+    <button id="btnSave" class="primary">Lưu công văn</button>
+    <button id="btnGenAuto">Gen tự động (GenAuto)</button>
+    <span id="msg" class="msg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin:0 0 6px;font-size:14px">Xe đang chọn trong Công văn</h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>CarID</th><th>VIN</th><th>Đại lý</th><th>Ngân hàng</th><th>Số bảo lãnh</th><th>Ngày kết thúc</th><th>Giá trị BL</th><th>Xóa</th></tr></thead>
+      <tbody id="draftRows"><tr><td colspan="9" class="muted">Chưa có xe được thêm.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <h3 style="margin:0;font-size:14px">Xe bảo lãnh đủ điều kiện từ Hệ thống</h3>
+    <button id="btnLoadEligible">Tải xe bảo lãnh</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Số BL</th><th>Đại lý</th><th>Ngân hàng</th><th>CarID</th><th>VIN</th><th>Ngày hiệu lực</th><th>Ngày kết thúc</th><th>Giá trị BL</th><th>Thêm</th></tr></thead>
+      <tbody id="eligRows"><tr><td colspan="9" class="muted">Nhấn Tải xe bảo lãnh để chọn nhanh.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let DRAFT = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+F("dDateEnd").value = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+
+async function ensureToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { const t = (await r.text()).trim(); try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; } if (TOKEN) return TOKEN; }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+function renderDraft() {
+  F("draftRows").innerHTML = DRAFT.length ? DRAFT.map((d, i) => `
+    <tr>
+      <td>${i + 1}</td><td>${esc(d.CarID)}</td><td><b>${esc(d.VIN)}</b></td><td>${esc(d.DealerCode)}</td>
+      <td>${esc(d.BankCode)}</td><td>${esc(d.GuaranteeNo)}</td><td>${esc(d.GrtDateEnd)}</td>
+      <td>${Number(d.GrtValue || 0).toLocaleString("vi-VN")}</td>
+      <td><button data-rm="${i}">Bớt xe</button></td>
+    </tr>`).join("") : '<tr><td colspan="9" class="muted">Chưa có xe được thêm.</td></tr>';
+}
+
+F("btnAddCar").addEventListener("click", () => {
+  const vin = F("dVin").value.trim().toUpperCase();
+  if (!vin) { say("Nhập VIN trước khi thêm."); return; }
+  DRAFT.push({
+    CarID: F("dCarId").value.trim() || vin,
+    VIN: vin,
+    DealerCode: F("cDealer").value.trim(),
+    BankCode: F("cBank").value.trim(),
+    GuaranteeNo: F("dGrtNo").value.trim(),
+    GrtDateEnd: F("dDateEnd").value,
+    GrtValue: parseFloat(F("dGrtVal").value || "0")
+  });
+  F("dVin").value = "";
+  renderDraft();
+});
+
+F("draftRows").addEventListener("click", e => {
+  if (e.target.dataset.rm !== undefined) { DRAFT.splice(parseInt(e.target.dataset.rm, 10), 1); renderDraft(); }
+});
+
+F("btnSave").addEventListener("click", async () => {
+  await ensureToken();
+  const body = {
+    GrtClaimExtNo: F("cNo").value.trim(),
+    DealerCode: F("cDealer").value.trim(),
+    BankCode: F("cBank").value.trim(),
+    GrtClaimExtType: F("cType").value,
+    NumberOfGuaranteeExt: parseInt(F("cNumExt").value || "1", 10),
+    FlagisHTC: F("cFlag").value,
+    Remark: F("cRemark").value.trim(),
+    Details: DRAFT
+  };
+  const r = await fetch("/api/fin/cvan-giahan-bl", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Tạo công văn thành công: " + d.GrtClaimExtNo);
+  DRAFT = [];
+  renderDraft();
+});
+
+F("btnGenAuto").addEventListener("click", async () => {
+  await ensureToken();
+  const body = {
+    GrtClaimExtType: F("cType").value,
+    NumberOfGuaranteeExt: parseInt(F("cNumExt").value || "1", 10),
+    FlagisHTC: F("cFlag").value,
+    Remark: F("cRemark").value.trim(),
+    Cars: DRAFT
+  };
+  const r = await fetch("/api/fin/cvan-giahan-bl/gen-auto", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Gen tự động thành công " + d.generatedCount + " công văn: " + (d.grtClaimExtNos || []).join(", "));
+  DRAFT = [];
+  renderDraft();
+});
+
+F("btnLoadEligible").addEventListener("click", async () => {
+  await ensureToken();
+  const r = await fetch("/api/fin/cvan-giahan-bl/eligible-cars", { headers: H() });
+  const d = await r.json();
+  const items = d.items || [];
+  F("eligRows").innerHTML = items.length ? items.map((x, idx) => `
+    <tr>
+      <td>${esc(x.GuaranteeNo)}</td><td>${esc(x.DealerCode)}</td><td>${esc(x.BankCode)}</td>
+      <td>${esc(x.CarID)}</td><td><b>${esc(x.VIN)}</b></td><td>${esc(x.GrtDateStart)}</td>
+      <td>${esc(x.GrtDateEnd)}</td><td>${Number(x.GrtValue || 0).toLocaleString("vi-VN")}</td>
+      <td><button data-add='${idx}'>Chọn</button></td>
+    </tr>`).join("") : '<tr><td colspan="9" class="muted">Không có xe bảo lãnh.</td></tr>';
+  window._ELIG = items;
+});
+
+F("eligRows").addEventListener("click", e => {
+  if (e.target.dataset.add !== undefined && window._ELIG) {
+    const x = window._ELIG[parseInt(e.target.dataset.add, 10)];
+    DRAFT.push({
+      CarID: x.CarID, VIN: x.VIN, DealerCode: x.DealerCode, BankCode: x.BankCode,
+      GuaranteeNo: x.GuaranteeNo, GrtDateStart: x.GrtDateStart, GrtDateEnd: x.GrtDateEnd,
+      GrtDateExpired: x.GrtDateExpired, GrtValue: x.GrtValue, GrtValueOrg: x.GrtValueOrg
+    });
+    renderDraft();
+  }
+});
+</script>
+</body></html>

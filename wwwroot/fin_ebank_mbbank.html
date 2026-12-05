@@ -52,7 +52,7 @@ PTT20260002	DL001	MB.HN	MB.HO	011010008888	022010009999	620000000</textarea>
 <script>
 let TOKEN = localStorage.getItem("minihtc_token") || null;
 const F = id => document.getElementById(id);
-const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const M = n => Math.round(+n || 0).toLocaleString("vi-VN");
 async function ensureToken() {
   if (TOKEN) return TOKEN;

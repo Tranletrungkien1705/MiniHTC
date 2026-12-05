@@ -373,12 +373,12 @@ public static class FinanceModuleEndpoints
             var conn = await OpenConnAsync(db);
             var sql = "SELECT * FROM Fin_VAT_HTCInvoice WHERE 1=1";
             var prms = new List<(string, object?)>();
-            if (!string.IsNullOrWhiteSpace(htcInvoiceCode)) { sql += " AND HTCInvoiceCode = @code"; prms.Add(("@code", htcInvoiceCode.Trim())); }
-            if (!string.IsNullOrWhiteSpace(htcInvoiceNo)) { sql += " AND HTCInvoiceNo = @no"; prms.Add(("@no", htcInvoiceNo.Trim())); }
+            if (!string.IsNullOrWhiteSpace(htcInvoiceCode)) { sql += " AND HTCInvoiceCode LIKE @code ESCAPE '\\'"; prms.Add(("@code", LikePattern(htcInvoiceCode))); }
+            if (!string.IsNullOrWhiteSpace(htcInvoiceNo)) { sql += " AND HTCInvoiceNo LIKE @no ESCAPE '\\'"; prms.Add(("@no", LikePattern(htcInvoiceNo))); }
             if (!string.IsNullOrWhiteSpace(dealerCode)) { sql += " AND DealerCode = @dl"; prms.Add(("@dl", dealerCode.Trim())); }
             if (!string.IsNullOrWhiteSpace(vatHtcStatus)) { sql += " AND VatHTCStatus = @st"; prms.Add(("@st", vatHtcStatus.Trim())); }
             if (!string.IsNullOrWhiteSpace(flagisHTC)) { sql += " AND FlagisHTC = @fh"; prms.Add(("@fh", flagisHTC.Trim())); }
-            sql += " ORDER BY CreatedDate DESC, HTCInvoiceCode DESC";
+            sql += " ORDER BY CreatedDate DESC, HTCInvoiceCode DESC LIMIT 500";
             var items = await QueryRowsAsync(conn, sql, prms);
             return Results.Ok(new { count = items.Count, items });
         });
@@ -443,7 +443,10 @@ public static class FinanceModuleEndpoints
             var actor = GetUser(user);
             var now = NowStr();
 
-            await ExecAsync(conn, @"
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                await ExecTxAsync(conn, tx, @"
                 INSERT INTO Fin_VAT_HTCInvoice
                 (HTCInvoiceCode, HTCInvoiceNo, HTCInvoiceDate, InvoiceIDCode, InvoiceIDType,
                  DealerCode, CompanyName, CompanyAddress, TaxCode, BuyerName, BuyerBankAccount, PaymentMethod,
@@ -459,51 +462,54 @@ public static class FinanceModuleEndpoints
                         @SourceInvoiceCode, @SourceInvoiceName, @InvoiceAdjType, @RefNo, @OS_HDDT_InvoiceCode,
                         @InvoicePrintNo, '', '', '', @FlagInvoice,
                         @CreatedDate, @CreatedBy, '', '', @LogLUDateTime, @LogLUBy)",
-                ("@HTCInvoiceCode", code),
-                ("@HTCInvoiceNo", dto.HTCInvoiceNo?.Trim() ?? ""),
-                ("@HTCInvoiceDate", dto.HTCInvoiceDate?.Trim() ?? now[..10]),
-                ("@InvoiceIDCode", dto.InvoiceIDCode?.Trim() ?? "AA/22E"),
-                ("@DealerCode", dto.DealerCode.Trim()),
-                ("@CompanyName", dto.CompanyName?.Trim() ?? ""),
-                ("@CompanyAddress", dto.CompanyAddress?.Trim() ?? ""),
-                ("@TaxCode", dto.TaxCode?.Trim() ?? ""),
-                ("@BuyerName", dto.BuyerName?.Trim() ?? ""),
-                ("@BuyerBankAccount", dto.BuyerBankAccount?.Trim() ?? ""),
-                ("@PaymentMethod", string.IsNullOrWhiteSpace(dto.PaymentMethod) ? HINH_THUC_TT_CK : dto.PaymentMethod.Trim()),
-                ("@FlagisHTC", flagisHtc), ("@SellerName", sellerName), ("@SellerAddress", HTC_DIA_CHI), ("@SellerTaxCode", sellerMst),
-                ("@VAT", vatRate), ("@CONGTIEN_HANG", congTienHang), ("@CONGTIEN_THUEGTGT", congTienThue), ("@CONGTIEN_TT", congTienTT),
-                ("@SourceInvoiceCode", string.IsNullOrWhiteSpace(dto.SourceInvoiceCode) ? INVOICE_ROOT : dto.SourceInvoiceCode.Trim().ToUpperInvariant()),
-                ("@SourceInvoiceName", string.IsNullOrWhiteSpace(dto.SourceInvoiceName) ? "Hóa đơn gốc" : dto.SourceInvoiceName.Trim()),
-                ("@InvoiceAdjType", dto.InvoiceAdjType?.Trim() ?? ""),
-                ("@RefNo", dto.RefNo?.Trim() ?? ""),
-                ("@OS_HDDT_InvoiceCode", dto.OS_HDDT_InvoiceCode?.Trim() ?? ""),
-                ("@InvoicePrintNo", dto.InvoicePrintNo?.Trim() ?? ""),
-                ("@FlagInvoice", string.IsNullOrWhiteSpace(dto.FlagInvoice) ? "1" : dto.FlagInvoice.Trim()),
-                ("@CreatedDate", now), ("@CreatedBy", actor), ("@LogLUDateTime", now), ("@LogLUBy", actor));
-
-            foreach (var d in dto.Details)
-            {
-                var price = d.DonGia ?? d.HTCUnitPrice ?? 0m;
-                await ExecAsync(conn, @"
-                    INSERT INTO Fin_VAT_HTCInvoiceDetail
-                    (HTCInvoiceCode, VIN, EngineNo, BrandName, CarType, ProductionYear, ProductionMonth,
-                     CustomsClearanceDate, InvoiceNoFactory, SpecCode, Unit, Qty, DonGia, HTCUnitPrice, HTCVAT, ThanhTien, HTCStatusDetail, IsDeviceRow)
-                    VALUES (@HTCInvoiceCode, @VIN, @EngineNo, @BrandName, @CarType, @ProductionYear, @ProductionMonth,
-                            @CustomsClearanceDate, @InvoiceNoFactory, @SpecCode, 'Chiếc', 1, @DonGia, @HTCUnitPrice, @HTCVAT, @ThanhTien, 'P', @IsDeviceRow)",
                     ("@HTCInvoiceCode", code),
-                    ("@VIN", (d.VIN ?? "").Trim().ToUpperInvariant()),
-                    ("@EngineNo", d.EngineNo?.Trim() ?? ""),
-                    ("@BrandName", d.BrandName?.Trim() ?? ""),
-                    ("@CarType", d.CarType?.Trim() ?? ""),
-                    ("@ProductionYear", d.ProductionYear?.Trim() ?? DateTime.Now.Year.ToString()),
-                    ("@ProductionMonth", d.ProductionMonth?.Trim() ?? ""),
-                    ("@CustomsClearanceDate", d.CustomsClearanceDate?.Trim() ?? ""),
-                    ("@InvoiceNoFactory", d.InvoiceNoFactory?.Trim() ?? ""),
-                    ("@SpecCode", d.SpecCode?.Trim() ?? ""),
-                    ("@DonGia", price), ("@HTCUnitPrice", d.HTCUnitPrice ?? price),
-                    ("@HTCVAT", d.HTCVAT ?? vatRate), ("@ThanhTien", price),
-                    ("@IsDeviceRow", d.IsDeviceRow ?? 0));
+                    ("@HTCInvoiceNo", dto.HTCInvoiceNo?.Trim() ?? ""),
+                    ("@HTCInvoiceDate", dto.HTCInvoiceDate?.Trim() ?? now[..10]),
+                    ("@InvoiceIDCode", dto.InvoiceIDCode?.Trim() ?? "AA/22E"),
+                    ("@DealerCode", dto.DealerCode.Trim()),
+                    ("@CompanyName", dto.CompanyName?.Trim() ?? ""),
+                    ("@CompanyAddress", dto.CompanyAddress?.Trim() ?? ""),
+                    ("@TaxCode", dto.TaxCode?.Trim() ?? ""),
+                    ("@BuyerName", dto.BuyerName?.Trim() ?? ""),
+                    ("@BuyerBankAccount", dto.BuyerBankAccount?.Trim() ?? ""),
+                    ("@PaymentMethod", string.IsNullOrWhiteSpace(dto.PaymentMethod) ? HINH_THUC_TT_CK : dto.PaymentMethod.Trim()),
+                    ("@FlagisHTC", flagisHtc), ("@SellerName", sellerName), ("@SellerAddress", HTC_DIA_CHI), ("@SellerTaxCode", sellerMst),
+                    ("@VAT", vatRate), ("@CONGTIEN_HANG", congTienHang), ("@CONGTIEN_THUEGTGT", congTienThue), ("@CONGTIEN_TT", congTienTT),
+                    ("@SourceInvoiceCode", string.IsNullOrWhiteSpace(dto.SourceInvoiceCode) ? INVOICE_ROOT : dto.SourceInvoiceCode.Trim().ToUpperInvariant()),
+                    ("@SourceInvoiceName", string.IsNullOrWhiteSpace(dto.SourceInvoiceName) ? "Hóa đơn gốc" : dto.SourceInvoiceName.Trim()),
+                    ("@InvoiceAdjType", dto.InvoiceAdjType?.Trim() ?? ""),
+                    ("@RefNo", dto.RefNo?.Trim() ?? ""),
+                    ("@OS_HDDT_InvoiceCode", dto.OS_HDDT_InvoiceCode?.Trim() ?? ""),
+                    ("@InvoicePrintNo", dto.InvoicePrintNo?.Trim() ?? ""),
+                    ("@FlagInvoice", string.IsNullOrWhiteSpace(dto.FlagInvoice) ? "1" : dto.FlagInvoice.Trim()),
+                    ("@CreatedDate", now), ("@CreatedBy", actor), ("@LogLUDateTime", now), ("@LogLUBy", actor));
+
+                foreach (var d in dto.Details)
+                {
+                    var price = d.DonGia ?? d.HTCUnitPrice ?? 0m;
+                    await ExecTxAsync(conn, tx, @"
+                        INSERT INTO Fin_VAT_HTCInvoiceDetail
+                        (HTCInvoiceCode, VIN, EngineNo, BrandName, CarType, ProductionYear, ProductionMonth,
+                         CustomsClearanceDate, InvoiceNoFactory, SpecCode, Unit, Qty, DonGia, HTCUnitPrice, HTCVAT, ThanhTien, HTCStatusDetail, IsDeviceRow)
+                        VALUES (@HTCInvoiceCode, @VIN, @EngineNo, @BrandName, @CarType, @ProductionYear, @ProductionMonth,
+                                @CustomsClearanceDate, @InvoiceNoFactory, @SpecCode, 'Chiếc', 1, @DonGia, @HTCUnitPrice, @HTCVAT, @ThanhTien, 'P', @IsDeviceRow)",
+                        ("@HTCInvoiceCode", code),
+                        ("@VIN", (d.VIN ?? "").Trim().ToUpperInvariant()),
+                        ("@EngineNo", d.EngineNo?.Trim() ?? ""),
+                        ("@BrandName", d.BrandName?.Trim() ?? ""),
+                        ("@CarType", d.CarType?.Trim() ?? ""),
+                        ("@ProductionYear", d.ProductionYear?.Trim() ?? DateTime.Now.Year.ToString()),
+                        ("@ProductionMonth", d.ProductionMonth?.Trim() ?? ""),
+                        ("@CustomsClearanceDate", d.CustomsClearanceDate?.Trim() ?? ""),
+                        ("@InvoiceNoFactory", d.InvoiceNoFactory?.Trim() ?? ""),
+                        ("@SpecCode", d.SpecCode?.Trim() ?? ""),
+                        ("@DonGia", price), ("@HTCUnitPrice", d.HTCUnitPrice ?? price),
+                        ("@HTCVAT", d.HTCVAT ?? vatRate), ("@ThanhTien", price),
+                        ("@IsDeviceRow", d.IsDeviceRow ?? 0));
+                }
+                await tx.CommitAsync();
             }
+            catch { await tx.RollbackAsync(); throw; }
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", code)));
         });
 
@@ -607,13 +613,19 @@ public static class FinanceModuleEndpoints
             var newSt = approve ? "F" : "C";
             var actor = GetUser(user);
             var now = NowStr();
-            await ExecAsync(conn, @"
-                UPDATE Fin_VAT_HTCInvoice SET VatHTCStatus = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
-                WHERE HTCInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
-            await ExecAsync(conn, @"
-                UPDATE Fin_VAT_HTCInvoiceDetail SET
-                    HTCStatusDetail = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
-                WHERE HTCInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_VAT_HTCInvoice SET VatHTCStatus = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
+                    WHERE HTCInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_VAT_HTCInvoiceDetail SET
+                        HTCStatusDetail = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
+                    WHERE HTCInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
+                await tx.CommitAsync();
+            }
+            catch { await tx.RollbackAsync(); throw; }
 
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key)));
         });
@@ -631,11 +643,11 @@ public static class FinanceModuleEndpoints
             var conn = await OpenConnAsync(db);
             var sql = "SELECT * FROM Fin_VAT_TCGInvoice WHERE 1=1";
             var prms = new List<(string, object?)>();
-            if (!string.IsNullOrWhiteSpace(tcgInvoiceCode)) { sql += " AND TCGInvoiceCode = @code"; prms.Add(("@code", tcgInvoiceCode.Trim())); }
-            if (!string.IsNullOrWhiteSpace(tcgInvoiceNo)) { sql += " AND TCGInvoiceNo = @no"; prms.Add(("@no", tcgInvoiceNo.Trim())); }
+            if (!string.IsNullOrWhiteSpace(tcgInvoiceCode)) { sql += " AND TCGInvoiceCode LIKE @code ESCAPE '\\'"; prms.Add(("@code", LikePattern(tcgInvoiceCode))); }
+            if (!string.IsNullOrWhiteSpace(tcgInvoiceNo)) { sql += " AND TCGInvoiceNo LIKE @no ESCAPE '\\'"; prms.Add(("@no", LikePattern(tcgInvoiceNo))); }
             if (!string.IsNullOrWhiteSpace(vatTcgStatus)) { sql += " AND VatTCGStatus = @st"; prms.Add(("@st", vatTcgStatus.Trim())); }
             if (!string.IsNullOrWhiteSpace(flagisHTC)) { sql += " AND FlagisHTC = @fh"; prms.Add(("@fh", flagisHTC.Trim())); }
-            sql += " ORDER BY CreatedDate DESC, TCGInvoiceCode DESC";
+            sql += " ORDER BY CreatedDate DESC, TCGInvoiceCode DESC LIMIT 500";
             var items = await QueryRowsAsync(conn, sql, prms);
             return Results.Ok(new { count = items.Count, items });
         });
@@ -698,7 +710,10 @@ public static class FinanceModuleEndpoints
             var actor = GetUser(user);
             var now = NowStr();
 
-            await ExecAsync(conn, @"
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                await ExecTxAsync(conn, tx, @"
                 INSERT INTO Fin_VAT_TCGInvoice
                 (TCGInvoiceCode, TCGInvoiceNo, TCGInvoiceDate, InvoiceIDCode, InvoiceIDType,
                  FlagisHTC, SellerName, SellerAddress, SellerTaxCode,
@@ -716,53 +731,56 @@ public static class FinanceModuleEndpoints
                         @Root_TCGInvoiceNo, @Root_OS_HDDT_InvoiceCode, @Root_TCGInvoiceDate,
                         @InvoicePrintNo, '', '', '', @FlagInvoice, @DealerCode,
                         @CreatedDate, @CreatedBy, '', '', @LogLUDateTime, @LogLUBy)",
-                ("@TCGInvoiceCode", code),
-                ("@TCGInvoiceNo", dto.TCGInvoiceNo?.Trim() ?? ""),
-                ("@TCGInvoiceDate", dto.TCGInvoiceDate?.Trim() ?? now[..10]),
-                ("@InvoiceIDCode", dto.InvoiceIDCode?.Trim() ?? "TG/22E"),
-                ("@FlagisHTC", flagisHtc),
-                ("@SellerName", TCG_DON_VI_BAN), ("@SellerAddress", HTC_DIA_CHI), ("@SellerTaxCode", TCG_MST),
-                ("@BuyerName", dto.BuyerName?.Trim() ?? ""),
-                ("@BuyerCompany", buyerCompany), ("@BuyerAddress", HTC_DIA_CHI),
-                ("@BuyerBankAccount", dto.BuyerBankAccount?.Trim() ?? ""),
-                ("@BuyerTaxCode", buyerMst),
-                ("@PaymentMethod", string.IsNullOrWhiteSpace(dto.PaymentMethod) ? HINH_THUC_TT_CK : dto.PaymentMethod.Trim()),
-                ("@VAT", vatRate), ("@CONGTIEN_HANG", congTienHang), ("@CONGTIEN_THUEGTGT", congTienThue), ("@CONGTIEN_TT", congTienTT),
-                ("@SourceInvoiceCode", string.IsNullOrWhiteSpace(dto.SourceInvoiceCode) ? INVOICE_ROOT : dto.SourceInvoiceCode.Trim().ToUpperInvariant()),
-                ("@SourceInvoiceName", string.IsNullOrWhiteSpace(dto.SourceInvoiceName) ? "Hóa đơn gốc" : dto.SourceInvoiceName.Trim()),
-                ("@InvoiceAdjType", dto.InvoiceAdjType?.Trim() ?? ""),
-                ("@RefNo", dto.RefNo?.Trim() ?? ""),
-                ("@OS_HDDT_InvoiceCode", dto.OS_HDDT_InvoiceCode?.Trim() ?? ""),
-                ("@Root_TCGInvoiceNo", dto.Root_TCGInvoiceNo?.Trim() ?? ""),
-                ("@Root_OS_HDDT_InvoiceCode", dto.Root_OS_HDDT_InvoiceCode?.Trim() ?? ""),
-                ("@Root_TCGInvoiceDate", dto.Root_TCGInvoiceDate?.Trim() ?? ""),
-                ("@InvoicePrintNo", dto.InvoicePrintNo?.Trim() ?? ""),
-                ("@FlagInvoice", string.IsNullOrWhiteSpace(dto.FlagInvoice) ? "1" : dto.FlagInvoice.Trim()),
-                ("@DealerCode", dto.DealerCode?.Trim() ?? ""),
-                ("@CreatedDate", now), ("@CreatedBy", actor), ("@LogLUDateTime", now), ("@LogLUBy", actor));
-
-            foreach (var d in dto.Details)
-            {
-                var price = d.DonGia ?? d.TCGUnitPrice ?? 0m;
-                await ExecAsync(conn, @"
-                    INSERT INTO Fin_VAT_TCGInvoiceDetail
-                    (TCGInvoiceCode, VIN, EngineNo, BrandName, CarType, ProductionYear, ProductionMonth,
-                     CustomsClearanceDate, InvoiceNoFactory, SpecCode, Unit, Qty, DonGia, TCGUnitPrice, TCGVAT, ThanhTien, TCGStatusDetail)
-                    VALUES (@TCGInvoiceCode, @VIN, @EngineNo, @BrandName, @CarType, @ProductionYear, @ProductionMonth,
-                            @CustomsClearanceDate, @InvoiceNoFactory, @SpecCode, 'Chiếc', 1, @DonGia, @TCGUnitPrice, @TCGVAT, @ThanhTien, 'P')",
                     ("@TCGInvoiceCode", code),
-                    ("@VIN", (d.VIN ?? "").Trim().ToUpperInvariant()),
-                    ("@EngineNo", d.EngineNo?.Trim() ?? ""),
-                    ("@BrandName", d.BrandName?.Trim() ?? ""),
-                    ("@CarType", d.CarType?.Trim() ?? ""),
-                    ("@ProductionYear", d.ProductionYear?.Trim() ?? DateTime.Now.Year.ToString()),
-                    ("@ProductionMonth", d.ProductionMonth?.Trim() ?? ""),
-                    ("@CustomsClearanceDate", d.CustomsClearanceDate?.Trim() ?? ""),
-                    ("@InvoiceNoFactory", d.InvoiceNoFactory?.Trim() ?? ""),
-                    ("@SpecCode", d.SpecCode?.Trim() ?? ""),
-                    ("@DonGia", price), ("@TCGUnitPrice", d.TCGUnitPrice ?? price),
-                    ("@TCGVAT", d.TCGVAT ?? vatRate), ("@ThanhTien", price));
+                    ("@TCGInvoiceNo", dto.TCGInvoiceNo?.Trim() ?? ""),
+                    ("@TCGInvoiceDate", dto.TCGInvoiceDate?.Trim() ?? now[..10]),
+                    ("@InvoiceIDCode", dto.InvoiceIDCode?.Trim() ?? "TG/22E"),
+                    ("@FlagisHTC", flagisHtc),
+                    ("@SellerName", TCG_DON_VI_BAN), ("@SellerAddress", HTC_DIA_CHI), ("@SellerTaxCode", TCG_MST),
+                    ("@BuyerName", dto.BuyerName?.Trim() ?? ""),
+                    ("@BuyerCompany", buyerCompany), ("@BuyerAddress", HTC_DIA_CHI),
+                    ("@BuyerBankAccount", dto.BuyerBankAccount?.Trim() ?? ""),
+                    ("@BuyerTaxCode", buyerMst),
+                    ("@PaymentMethod", string.IsNullOrWhiteSpace(dto.PaymentMethod) ? HINH_THUC_TT_CK : dto.PaymentMethod.Trim()),
+                    ("@VAT", vatRate), ("@CONGTIEN_HANG", congTienHang), ("@CONGTIEN_THUEGTGT", congTienThue), ("@CONGTIEN_TT", congTienTT),
+                    ("@SourceInvoiceCode", string.IsNullOrWhiteSpace(dto.SourceInvoiceCode) ? INVOICE_ROOT : dto.SourceInvoiceCode.Trim().ToUpperInvariant()),
+                    ("@SourceInvoiceName", string.IsNullOrWhiteSpace(dto.SourceInvoiceName) ? "Hóa đơn gốc" : dto.SourceInvoiceName.Trim()),
+                    ("@InvoiceAdjType", dto.InvoiceAdjType?.Trim() ?? ""),
+                    ("@RefNo", dto.RefNo?.Trim() ?? ""),
+                    ("@OS_HDDT_InvoiceCode", dto.OS_HDDT_InvoiceCode?.Trim() ?? ""),
+                    ("@Root_TCGInvoiceNo", dto.Root_TCGInvoiceNo?.Trim() ?? ""),
+                    ("@Root_OS_HDDT_InvoiceCode", dto.Root_OS_HDDT_InvoiceCode?.Trim() ?? ""),
+                    ("@Root_TCGInvoiceDate", dto.Root_TCGInvoiceDate?.Trim() ?? ""),
+                    ("@InvoicePrintNo", dto.InvoicePrintNo?.Trim() ?? ""),
+                    ("@FlagInvoice", string.IsNullOrWhiteSpace(dto.FlagInvoice) ? "1" : dto.FlagInvoice.Trim()),
+                    ("@DealerCode", dto.DealerCode?.Trim() ?? ""),
+                    ("@CreatedDate", now), ("@CreatedBy", actor), ("@LogLUDateTime", now), ("@LogLUBy", actor));
+
+                foreach (var d in dto.Details)
+                {
+                    var price = d.DonGia ?? d.TCGUnitPrice ?? 0m;
+                    await ExecTxAsync(conn, tx, @"
+                        INSERT INTO Fin_VAT_TCGInvoiceDetail
+                        (TCGInvoiceCode, VIN, EngineNo, BrandName, CarType, ProductionYear, ProductionMonth,
+                         CustomsClearanceDate, InvoiceNoFactory, SpecCode, Unit, Qty, DonGia, TCGUnitPrice, TCGVAT, ThanhTien, TCGStatusDetail)
+                        VALUES (@TCGInvoiceCode, @VIN, @EngineNo, @BrandName, @CarType, @ProductionYear, @ProductionMonth,
+                                @CustomsClearanceDate, @InvoiceNoFactory, @SpecCode, 'Chiếc', 1, @DonGia, @TCGUnitPrice, @TCGVAT, @ThanhTien, 'P')",
+                        ("@TCGInvoiceCode", code),
+                        ("@VIN", (d.VIN ?? "").Trim().ToUpperInvariant()),
+                        ("@EngineNo", d.EngineNo?.Trim() ?? ""),
+                        ("@BrandName", d.BrandName?.Trim() ?? ""),
+                        ("@CarType", d.CarType?.Trim() ?? ""),
+                        ("@ProductionYear", d.ProductionYear?.Trim() ?? DateTime.Now.Year.ToString()),
+                        ("@ProductionMonth", d.ProductionMonth?.Trim() ?? ""),
+                        ("@CustomsClearanceDate", d.CustomsClearanceDate?.Trim() ?? ""),
+                        ("@InvoiceNoFactory", d.InvoiceNoFactory?.Trim() ?? ""),
+                        ("@SpecCode", d.SpecCode?.Trim() ?? ""),
+                        ("@DonGia", price), ("@TCGUnitPrice", d.TCGUnitPrice ?? price),
+                        ("@TCGVAT", d.TCGVAT ?? vatRate), ("@ThanhTien", price));
+                }
+                await tx.CommitAsync();
             }
+            catch { await tx.RollbackAsync(); throw; }
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", code)));
         });
 
@@ -877,13 +895,19 @@ public static class FinanceModuleEndpoints
             var newSt = approve ? "F" : "C";
             var actor = GetUser(user);
             var now = NowStr();
-            await ExecAsync(conn, @"
-                UPDATE Fin_VAT_TCGInvoice SET VatTCGStatus = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
-                WHERE TCGInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
-            await ExecAsync(conn, @"
-                UPDATE Fin_VAT_TCGInvoiceDetail SET
-                    TCGStatusDetail = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
-                WHERE TCGInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_VAT_TCGInvoice SET VatTCGStatus = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
+                    WHERE TCGInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_VAT_TCGInvoiceDetail SET
+                        TCGStatusDetail = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
+                    WHERE TCGInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
+                await tx.CommitAsync();
+            }
+            catch { await tx.RollbackAsync(); throw; }
 
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key)));
         });
@@ -900,12 +924,12 @@ public static class FinanceModuleEndpoints
             var conn = await OpenConnAsync(db);
             var sql = "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE 1=1";
             var prms = new List<(string, object?)>();
-            if (!string.IsNullOrWhiteSpace(cancelBankMDNo)) { sql += " AND CancelBankMDNo = @no"; prms.Add(("@no", cancelBankMDNo.Trim())); }
-            if (!string.IsNullOrWhiteSpace(dlrCtrNo)) { sql += " AND DlrCtrNo = @ctr"; prms.Add(("@ctr", dlrCtrNo.Trim())); }
+            if (!string.IsNullOrWhiteSpace(cancelBankMDNo)) { sql += " AND CancelBankMDNo LIKE @no ESCAPE '\\'"; prms.Add(("@no", LikePattern(cancelBankMDNo))); }
+            if (!string.IsNullOrWhiteSpace(dlrCtrNo)) { sql += " AND DlrCtrNo LIKE @ctr ESCAPE '\\'"; prms.Add(("@ctr", LikePattern(dlrCtrNo))); }
             if (!string.IsNullOrWhiteSpace(dealerCode)) { sql += " AND DealerCode = @dl"; prms.Add(("@dl", dealerCode.Trim())); }
             if (!string.IsNullOrWhiteSpace(bankCodeMD)) { sql += " AND BankCodeMD = @bk"; prms.Add(("@bk", bankCodeMD.Trim())); }
             if (!string.IsNullOrWhiteSpace(status)) { sql += " AND CancelBankMDStatus = @st"; prms.Add(("@st", status.Trim())); }
-            sql += " ORDER BY CreateDTime DESC, CancelBankMDNo DESC";
+            sql += " ORDER BY CreateDTime DESC, CancelBankMDNo DESC LIMIT 500";
             var items = await QueryRowsAsync(conn, sql, prms);
             return Results.Ok(new { count = items.Count, items });
         });
@@ -1047,13 +1071,28 @@ public static class FinanceModuleEndpoints
 
             var actor = GetUser(user);
             var now = NowStr();
-            await ExecAsync(conn, @"
-                UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
-                    CancelBankMDStatus = 'F', FinishDTime = @Now, FinishBy = @Actor,
-                    RemarkDlr = @RemarkDlr, LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
-                WHERE CancelBankMDNo = @no",
-                ("@no", key), ("@Now", now), ("@Actor", actor),
-                ("@RemarkDlr", dto?.RemarkDlr is not null ? dto.RemarkDlr.Trim() : S(cur, "RemarkDlr")));
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                await ExecTxAsync(conn, tx, @"
+                    UPDATE Fin_DMS40_DlrCtr_CancelBankMD SET
+                        CancelBankMDStatus = 'F', FinishDTime = @Now, FinishBy = @Actor,
+                        RemarkDlr = @RemarkDlr, LUDTime = @Now, LUBy = @Actor, LogLUDateTime = @Now, LogLUBy = @Actor
+                    WHERE CancelBankMDNo = @no",
+                    ("@no", key), ("@Now", now), ("@Actor", actor),
+                    ("@RemarkDlr", dto?.RemarkDlr is not null ? dto.RemarkDlr.Trim() : S(cur, "RemarkDlr")));
+                // 0.34.Contract.cs:10806-10847: xóa BankCodeMD trên cả DlrCtrNo và DlrCtrNoParent
+                var dlrCtrNo = S(cur, "DlrCtrNo");
+                if (!string.IsNullOrEmpty(dlrCtrNo))
+                {
+                    await ExecTxAsync(conn, tx, @"
+                        UPDATE Fin_DMS40_CT_DealerContract SET BankCodeMD = '', LogLUDateTime = @Now, LogLUBy = @Actor
+                        WHERE DlrCtrNo = @ctr OR DlrCtrNo = (SELECT DlrCtrNoParent FROM Fin_DMS40_CT_DealerContract WHERE DlrCtrNo = @ctr)",
+                        ("@Now", now), ("@Actor", actor), ("@ctr", dlrCtrNo));
+                }
+                await tx.CommitAsync();
+            }
+            catch { await tx.RollbackAsync(); throw; }
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_DMS40_DlrCtr_CancelBankMD WHERE CancelBankMDNo = @no", ("@no", key)));
         });
 
@@ -1161,7 +1200,10 @@ public static class FinanceModuleEndpoints
             var bankAcctSend = sendAccounts.First();
             var totalAmt = dto.Payments.Sum(x => x.TotalAmount ?? 0m);
 
-            await ExecAsync(conn, @"
+            await using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                await ExecTxAsync(conn, tx, @"
                 INSERT INTO Fin_EBank_MBBankBulk
                 (BulkInfo, CorpIdEbanking, UserNameEbanking, SessionId, TransferType,
                  DealerCode, BankCodeSend, BankAccountSend, PaymentCount, TotalAmount,
@@ -1169,33 +1211,36 @@ public static class FinanceModuleEndpoints
                 VALUES (@BulkInfo, @CorpId, @User, @SessionId, @TransferType,
                         @DealerCode, @BankCodeSend, @BankAccountSend, @Count, @TotalAmount,
                         '1', @EBankUrl, @Now, @Actor, @Now, @Actor)",
-                ("@BulkInfo", bulkInfo),
-                ("@CorpId", dto.CorpIdEbanking.Trim()),
-                ("@User", dto.UserNameEbanking.Trim()),
-                ("@SessionId", dto.SessionId.Trim()),
-                ("@TransferType", string.IsNullOrWhiteSpace(dto.TransferType) ? "INHOUSE" : dto.TransferType.Trim()),
-                ("@DealerCode", dealerCode), ("@BankCodeSend", bankCodeSend), ("@BankAccountSend", bankAcctSend),
-                ("@Count", dto.Payments.Count), ("@TotalAmount", totalAmt),
-                ("@EBankUrl", dto.EBankUrl?.Trim() ?? "https://ebank.mbbank.com.vn/corp"),
-                ("@Now", now), ("@Actor", actor));
+                    ("@BulkInfo", bulkInfo),
+                    ("@CorpId", dto.CorpIdEbanking.Trim()),
+                    ("@User", dto.UserNameEbanking.Trim()),
+                    ("@SessionId", dto.SessionId.Trim()),
+                    ("@TransferType", string.IsNullOrWhiteSpace(dto.TransferType) ? "INHOUSE" : dto.TransferType.Trim()),
+                    ("@DealerCode", dealerCode), ("@BankCodeSend", bankCodeSend), ("@BankAccountSend", bankAcctSend),
+                    ("@Count", dto.Payments.Count), ("@TotalAmount", totalAmt),
+                    ("@EBankUrl", dto.EBankUrl?.Trim() ?? "https://ebank.mbbank.com.vn/corp"),
+                    ("@Now", now), ("@Actor", actor));
 
-            for (var i = 0; i < dto.Payments.Count; i++)
-            {
-                var p = dto.Payments[i];
-                var lineId = $"{bulkInfo}{i}";
-                await ExecAsync(conn, @"
-                    INSERT INTO Fin_EBank_MBBankBulkItem
-                    (BulkInfo, LineId, PaymentNo, DealerCode, BankCodeSend, BankCodeSendParent,
-                     BankAccountSend, BankCodeReceive, BankAccountReceive, TotalAmount, PaymentStatus, PmtBakingStatus)
-                    VALUES (@BulkInfo, @LineId, @PaymentNo, @DealerCode, @BankCodeSend, @BankCodeSendParent,
-                            @BankAccountSend, @BankCodeReceive, @BankAccountReceive, @TotalAmount, 'P', '1')",
-                    ("@BulkInfo", bulkInfo), ("@LineId", lineId), ("@PaymentNo", p.PaymentNo!.Trim()),
-                    ("@DealerCode", dealerCode), ("@BankCodeSend", bankCodeSend), ("@BankCodeSendParent", "MB.HO"),
-                    ("@BankAccountSend", bankAcctSend),
-                    ("@BankCodeReceive", p.BankCodeReceive?.Trim() ?? ""),
-                    ("@BankAccountReceive", p.BankAccountReceive?.Trim() ?? ""),
-                    ("@TotalAmount", p.TotalAmount ?? 0m));
+                for (var i = 0; i < dto.Payments.Count; i++)
+                {
+                    var p = dto.Payments[i];
+                    var lineId = $"{bulkInfo}{i}";
+                    await ExecTxAsync(conn, tx, @"
+                        INSERT INTO Fin_EBank_MBBankBulkItem
+                        (BulkInfo, LineId, PaymentNo, DealerCode, BankCodeSend, BankCodeSendParent,
+                         BankAccountSend, BankCodeReceive, BankAccountReceive, TotalAmount, PaymentStatus, PmtBakingStatus)
+                        VALUES (@BulkInfo, @LineId, @PaymentNo, @DealerCode, @BankCodeSend, @BankCodeSendParent,
+                                @BankAccountSend, @BankCodeReceive, @BankAccountReceive, @TotalAmount, 'P', '1')",
+                        ("@BulkInfo", bulkInfo), ("@LineId", lineId), ("@PaymentNo", p.PaymentNo!.Trim()),
+                        ("@DealerCode", dealerCode), ("@BankCodeSend", bankCodeSend), ("@BankCodeSendParent", "MB.HO"),
+                        ("@BankAccountSend", bankAcctSend),
+                        ("@BankCodeReceive", p.BankCodeReceive?.Trim() ?? ""),
+                        ("@BankAccountReceive", p.BankAccountReceive?.Trim() ?? ""),
+                        ("@TotalAmount", p.TotalAmount ?? 0m));
+                }
+                await tx.CommitAsync();
             }
+            catch { await tx.RollbackAsync(); throw; }
 
             var header = await QuerySingleAsync(conn, "SELECT * FROM Fin_EBank_MBBankBulk WHERE BulkInfo = @bi", ("@bi", bulkInfo));
             var lines = await QueryRowsAsync(conn, "SELECT * FROM Fin_EBank_MBBankBulkItem WHERE BulkInfo = @bi ORDER BY Id ASC", new() { ("@bi", bulkInfo) });
@@ -1223,8 +1268,9 @@ public static class FinanceModuleEndpoints
             if (!string.IsNullOrWhiteSpace(dealerCode)) { sql += " AND DealerCode = @dl"; prms.Add(("@dl", dealerCode.Trim())); }
             if (!string.IsNullOrWhiteSpace(tokenStatus)) { sql += " AND TokenStatus = @st"; prms.Add(("@st", tokenStatus.Trim())); }
             if (!string.IsNullOrWhiteSpace(clientId)) { sql += " AND ClientId = @cid"; prms.Add(("@cid", clientId.Trim())); }
-            sql += " ORDER BY CreatedDate DESC, TokenId DESC";
+            sql += " ORDER BY CreatedDate DESC, TokenId DESC LIMIT 500";
             var items = await QueryRowsAsync(conn, sql, prms);
+            foreach (var it in items) RedactVietinRow(it);
             return Results.Ok(new { count = items.Count, items });
         });
 
@@ -1261,7 +1307,9 @@ public static class FinanceModuleEndpoints
                 ("@UserCode", actor), ("@RefBankCode", dto.RefBankCode?.Trim() ?? ""),
                 ("@Remark", dto.Remark?.Trim() ?? ""), ("@Now", now), ("@ExpiresAt", expAt));
 
-            return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_EBank_VietinToken WHERE TokenId = @id", ("@id", tokenId)));
+            var savedTok = await QuerySingleAsync(conn, "SELECT * FROM Fin_EBank_VietinToken WHERE TokenId = @id", ("@id", tokenId));
+            if (savedTok is not null) RedactVietinRow(savedTok);
+            return Results.Ok(savedTok);
         });
 
         g.MapPatch("/ebank-vietin/{tokenId}", async (string tokenId, AppDbContext db, ClaimsPrincipal user, FinVietinPatchDto dto) =>
@@ -1285,7 +1333,9 @@ public static class FinanceModuleEndpoints
                 ("@RefBankCode", dto.RefBankCode is not null ? dto.RefBankCode.Trim() : S(cur, "RefBankCode")),
                 ("@Remark", dto.Remark is not null ? dto.Remark.Trim() : S(cur, "Remark")),
                 ("@Now", now), ("@Actor", actor));
-            return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_EBank_VietinToken WHERE TokenId = @id", ("@id", key)));
+            var patchedTok = await QuerySingleAsync(conn, "SELECT * FROM Fin_EBank_VietinToken WHERE TokenId = @id", ("@id", key));
+            if (patchedTok is not null) RedactVietinRow(patchedTok);
+            return Results.Ok(patchedTok);
         });
 
         // =========================================================================
@@ -1377,63 +1427,69 @@ public static class FinanceModuleEndpoints
             var createdCodes = new List<string>();
 
             var seq = 0;
-            foreach (var grp in groups)
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                seq++;
-                var code = $"HTCIMP{DateTime.Now:yyMMddHHmmssfff}{seq:D2}";
-                var first = grp.First();
-                var vatRate = first.VAT ?? 10m;
-                var congHang = grp.Sum(x => x.DonGia ?? 0m);
-                var congThue = Math.Round(congHang * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
-                var congTT = congHang + congThue;
-
-                await ExecAsync(conn, @"
-                    INSERT INTO Fin_VAT_HTCInvoice
-                    (HTCInvoiceCode, HTCInvoiceNo, HTCInvoiceDate, InvoiceIDCode, InvoiceIDType,
-                     DealerCode, CompanyName, CompanyAddress, TaxCode, BuyerName, BuyerBankAccount, PaymentMethod,
-                     FlagisHTC, SellerName, SellerAddress, SellerTaxCode, VatHTCStatus,
-                     VAT, CONGTIEN_HANG, CONGTIEN_THUEGTGT, CONGTIEN_TT,
-                     SourceInvoiceCode, SourceInvoiceName, InvoiceAdjType, RefNo, OS_HDDT_InvoiceCode,
-                     InvoicePrintNo, Adj_DeleteReason, BeforeAdj_DeleteRemark, AfterAdj_DeleteRemark, FlagInvoice,
-                     CreatedDate, CreatedBy, ApprovedDate, ApprovedBy, LogLUDateTime, LogLUBy)
-                    VALUES (@Code, @No, @Dt, @IdCode, 'HTC',
-                            @Dl, '', '', '', '', '', 'CK',
-                            @FlagisHTC, @SellerName, @SellerAddress, @SellerMst, 'F',
-                            @VAT, @Hang, @Thue, @TT,
-                            @Src, @SrcName, '', @RefNo, @OsCode,
-                            '', '', '', '', @FlagInv,
-                            @Now, @Actor, @Now, @Actor, @Now, @Actor)",
-                    ("@Code", code), ("@No", grp.Key.No), ("@Dt", grp.Key.Dt), ("@IdCode", grp.Key.IdCode),
-                    ("@Dl", grp.Key.Dl), ("@FlagisHTC", flagisHtc), ("@SellerName", sellerName),
-                    ("@SellerAddress", HTC_DIA_CHI), ("@SellerMst", sellerMst),
-                    ("@VAT", vatRate), ("@Hang", congHang), ("@Thue", congThue), ("@TT", congTT),
-                    ("@Src", grp.Key.Src), ("@SrcName", grp.Key.Src == INVOICE_ROOT ? "Hóa đơn gốc" : "Hóa đơn điều chỉnh/thay thế"),
-                    ("@RefNo", first.RefNo?.Trim().ToUpperInvariant() ?? ""),
-                    ("@OsCode", first.OS_HDDT_InvoiceCode?.Trim().ToUpperInvariant() ?? ""),
-                    ("@FlagInv", flagInvoice), ("@Now", now), ("@Actor", actor));
-
-                foreach (var r in grp)
+                foreach (var grp in groups)
                 {
-                    var price = r.DonGia ?? 0m;
-                    await ExecAsync(conn, @"
-                        INSERT INTO Fin_VAT_HTCInvoiceDetail
-                        (HTCInvoiceCode, VIN, EngineNo, BrandName, CarType, ProductionYear, ProductionMonth,
-                         CustomsClearanceDate, InvoiceNoFactory, SpecCode, Unit, Qty, DonGia, HTCUnitPrice, HTCVAT, ThanhTien, HTCStatusDetail, IsDeviceRow)
-                        VALUES (@Code, @VIN, '', @BrandName, '', @ProdYear, '', '', '', @SpecCode, 'Chiếc', 1, @Price, @Price, @VAT, @Price, 'F', 0)",
-                        ("@Code", code), ("@VIN", r.VIN!.Trim().ToUpperInvariant()),
-                        ("@BrandName", r.ActualSpec?.Trim() ?? "Xe ô tô Hyundai"),
-                        ("@ProdYear", DateTime.Now.Year.ToString()),
-                        ("@SpecCode", r.ActualSpec?.Trim() ?? ""),
-                        ("@Price", price), ("@VAT", r.VAT ?? vatRate));
-                }
-                createdCodes.Add(code);
-            }
+                    seq++;
+                    var code = $"HTCIMP{DateTime.Now:yyMMddHHmmssfff}{seq:D2}";
+                    var first = grp.First();
+                    var vatRate = first.VAT ?? 10m;
+                    var congHang = grp.Sum(x => x.DonGia ?? 0m);
+                    var congThue = Math.Round(congHang * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
+                    var congTT = congHang + congThue;
 
-            await ExecAsync(conn, @"
-                INSERT INTO Fin_VAT_ImportLog (InvoiceKind, FlagisHTC, FlagInvoice, RowCount, InvoiceCount, CreatedCodes, CreatedDate, CreatedBy)
-                VALUES ('HTC', @fh, @fi, @rc, @ic, @codes, @now, @by)",
-                ("@fh", flagisHtc), ("@fi", flagInvoice), ("@rc", dto.Rows.Count),
-                ("@ic", createdCodes.Count), ("@codes", string.Join(",", createdCodes)), ("@now", now), ("@by", actor));
+                    await ExecTxAsync(conn, tx, @"
+                        INSERT INTO Fin_VAT_HTCInvoice
+                        (HTCInvoiceCode, HTCInvoiceNo, HTCInvoiceDate, InvoiceIDCode, InvoiceIDType,
+                         DealerCode, CompanyName, CompanyAddress, TaxCode, BuyerName, BuyerBankAccount, PaymentMethod,
+                         FlagisHTC, SellerName, SellerAddress, SellerTaxCode, VatHTCStatus,
+                         VAT, CONGTIEN_HANG, CONGTIEN_THUEGTGT, CONGTIEN_TT,
+                         SourceInvoiceCode, SourceInvoiceName, InvoiceAdjType, RefNo, OS_HDDT_InvoiceCode,
+                         InvoicePrintNo, Adj_DeleteReason, BeforeAdj_DeleteRemark, AfterAdj_DeleteRemark, FlagInvoice,
+                         CreatedDate, CreatedBy, ApprovedDate, ApprovedBy, LogLUDateTime, LogLUBy)
+                        VALUES (@Code, @No, @Dt, @IdCode, 'HTC',
+                                @Dl, '', '', '', '', '', 'CK',
+                                @FlagisHTC, @SellerName, @SellerAddress, @SellerMst, 'F',
+                                @VAT, @Hang, @Thue, @TT,
+                                @Src, @SrcName, '', @RefNo, @OsCode,
+                                '', '', '', '', @FlagInv,
+                                @Now, @Actor, @Now, @Actor, @Now, @Actor)",
+                        ("@Code", code), ("@No", grp.Key.No), ("@Dt", grp.Key.Dt), ("@IdCode", grp.Key.IdCode),
+                        ("@Dl", grp.Key.Dl), ("@FlagisHTC", flagisHtc), ("@SellerName", sellerName),
+                        ("@SellerAddress", HTC_DIA_CHI), ("@SellerMst", sellerMst),
+                        ("@VAT", vatRate), ("@Hang", congHang), ("@Thue", congThue), ("@TT", congTT),
+                        ("@Src", grp.Key.Src), ("@SrcName", grp.Key.Src == INVOICE_ROOT ? "Hóa đơn gốc" : "Hóa đơn điều chỉnh/thay thế"),
+                        ("@RefNo", first.RefNo?.Trim().ToUpperInvariant() ?? ""),
+                        ("@OsCode", first.OS_HDDT_InvoiceCode?.Trim().ToUpperInvariant() ?? ""),
+                        ("@FlagInv", flagInvoice), ("@Now", now), ("@Actor", actor));
+
+                    foreach (var r in grp)
+                    {
+                        var price = r.DonGia ?? 0m;
+                        await ExecTxAsync(conn, tx, @"
+                            INSERT INTO Fin_VAT_HTCInvoiceDetail
+                            (HTCInvoiceCode, VIN, EngineNo, BrandName, CarType, ProductionYear, ProductionMonth,
+                             CustomsClearanceDate, InvoiceNoFactory, SpecCode, Unit, Qty, DonGia, HTCUnitPrice, HTCVAT, ThanhTien, HTCStatusDetail, IsDeviceRow)
+                            VALUES (@Code, @VIN, '', @BrandName, '', @ProdYear, '', '', '', @SpecCode, 'Chiếc', 1, @Price, @Price, @VAT, @Price, 'F', 0)",
+                            ("@Code", code), ("@VIN", r.VIN!.Trim().ToUpperInvariant()),
+                            ("@BrandName", r.ActualSpec?.Trim() ?? "Xe ô tô Hyundai"),
+                            ("@ProdYear", DateTime.Now.Year.ToString()),
+                            ("@SpecCode", r.ActualSpec?.Trim() ?? ""),
+                            ("@Price", price), ("@VAT", r.VAT ?? vatRate));
+                    }
+                    createdCodes.Add(code);
+                }
+
+                await ExecTxAsync(conn, tx, @"
+                    INSERT INTO Fin_VAT_ImportLog (InvoiceKind, FlagisHTC, FlagInvoice, RowCount, InvoiceCount, CreatedCodes, CreatedDate, CreatedBy)
+                    VALUES ('HTC', @fh, @fi, @rc, @ic, @codes, @now, @by)",
+                    ("@fh", flagisHtc), ("@fi", flagInvoice), ("@rc", dto.Rows.Count),
+                    ("@ic", createdCodes.Count), ("@codes", string.Join(",", createdCodes)), ("@now", now), ("@by", actor));
+                await tx.CommitAsync();
+            }
+            catch { await tx.RollbackAsync(); throw; }
 
             return Results.Ok(new
             {
@@ -1532,68 +1588,74 @@ public static class FinanceModuleEndpoints
             var createdCodes = new List<string>();
 
             var seq = 0;
-            foreach (var grp in groups)
+            await using var tx = await conn.BeginTransactionAsync();
+            try
             {
-                seq++;
-                var code = $"TCGIMP{DateTime.Now:yyMMddHHmmssfff}{seq:D2}";
-                var first = grp.First();
-                var vatRate = first.VAT ?? 10m;
-                var congHang = grp.Sum(x => x.DonGia ?? 0m);
-                var congThue = Math.Round(congHang * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
-                var congTT = congHang + congThue;
-                // FrmImportNewTCGInvoice.cs:349 — hóa đơn đặc biệt ('0') không gán DealerCode
-                var dealerCode = flagInvoice == "0" ? "" : (first.DealerCode?.Trim() ?? "");
-
-                await ExecAsync(conn, @"
-                    INSERT INTO Fin_VAT_TCGInvoice
-                    (TCGInvoiceCode, TCGInvoiceNo, TCGInvoiceDate, InvoiceIDCode, InvoiceIDType,
-                     FlagisHTC, SellerName, SellerAddress, SellerTaxCode,
-                     BuyerName, BuyerCompany, BuyerAddress, BuyerBankAccount, BuyerTaxCode, PaymentMethod,
-                     VatTCGStatus, VAT, CONGTIEN_HANG, CONGTIEN_THUEGTGT, CONGTIEN_TT,
-                     SourceInvoiceCode, SourceInvoiceName, InvoiceAdjType, RefNo, OS_HDDT_InvoiceCode,
-                     Root_TCGInvoiceNo, Root_OS_HDDT_InvoiceCode, Root_TCGInvoiceDate,
-                     InvoicePrintNo, Adj_DeleteReason, BeforeAdj_DeleteRemark, AfterAdj_DeleteRemark, FlagInvoice, DealerCode,
-                     CreatedDate, CreatedBy, ApprovedDate, ApprovedBy, LogLUDateTime, LogLUBy)
-                    VALUES (@Code, @No, @Dt, @IdCode, 'TCG',
-                            @FlagisHTC, @SellerName, @SellerAddress, @SellerMst,
-                            '', @BuyerCompany, @SellerAddress, '', @BuyerMst, 'CK',
-                            'F', @VAT, @Hang, @Thue, @TT,
-                            @Src, @SrcName, '', @RefNo, @OsCode,
-                            '', '', '',
-                            '', '', '', '', @FlagInv, @Dl,
-                            @Now, @Actor, @Now, @Actor, @Now, @Actor)",
-                    ("@Code", code), ("@No", grp.Key.No), ("@Dt", grp.Key.Dt), ("@IdCode", grp.Key.IdCode),
-                    ("@FlagisHTC", flagisHtc), ("@SellerName", TCG_DON_VI_BAN),
-                    ("@SellerAddress", HTC_DIA_CHI), ("@SellerMst", TCG_MST),
-                    ("@BuyerCompany", buyerCompany), ("@BuyerMst", buyerMst),
-                    ("@VAT", vatRate), ("@Hang", congHang), ("@Thue", congThue), ("@TT", congTT),
-                    ("@Src", grp.Key.Src), ("@SrcName", grp.Key.Src == INVOICE_ROOT ? "Hóa đơn gốc" : "Hóa đơn điều chỉnh/thay thế"),
-                    ("@RefNo", first.RefNo?.Trim().ToUpperInvariant() ?? ""),
-                    ("@OsCode", first.OS_HDDT_InvoiceCode?.Trim().ToUpperInvariant() ?? ""),
-                    ("@FlagInv", flagInvoice), ("@Dl", dealerCode), ("@Now", now), ("@Actor", actor));
-
-                foreach (var r in grp)
+                foreach (var grp in groups)
                 {
-                    var price = r.DonGia ?? 0m;
-                    await ExecAsync(conn, @"
-                        INSERT INTO Fin_VAT_TCGInvoiceDetail
-                        (TCGInvoiceCode, VIN, EngineNo, BrandName, CarType, ProductionYear, ProductionMonth,
-                         CustomsClearanceDate, InvoiceNoFactory, SpecCode, Unit, Qty, DonGia, TCGUnitPrice, TCGVAT, ThanhTien, TCGStatusDetail)
-                        VALUES (@Code, @VIN, '', @BrandName, '', @ProdYear, '', '', '', @SpecCode, 'Chiếc', 1, @Price, @Price, @VAT, @Price, 'F')",
-                        ("@Code", code), ("@VIN", r.VIN!.Trim().ToUpperInvariant()),
-                        ("@BrandName", r.ActualSpec?.Trim() ?? "Xe ô tô Hyundai"),
-                        ("@ProdYear", DateTime.Now.Year.ToString()),
-                        ("@SpecCode", r.ActualSpec?.Trim() ?? ""),
-                        ("@Price", price), ("@VAT", r.VAT ?? vatRate));
-                }
-                createdCodes.Add(code);
-            }
+                    seq++;
+                    var code = $"TCGIMP{DateTime.Now:yyMMddHHmmssfff}{seq:D2}";
+                    var first = grp.First();
+                    var vatRate = first.VAT ?? 10m;
+                    var congHang = grp.Sum(x => x.DonGia ?? 0m);
+                    var congThue = Math.Round(congHang * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
+                    var congTT = congHang + congThue;
+                    // FrmImportNewTCGInvoice.cs:349 — hóa đơn đặc biệt ('0') không gán DealerCode
+                    var dealerCode = flagInvoice == "0" ? "" : (first.DealerCode?.Trim() ?? "");
 
-            await ExecAsync(conn, @"
-                INSERT INTO Fin_VAT_ImportLog (InvoiceKind, FlagisHTC, FlagInvoice, RowCount, InvoiceCount, CreatedCodes, CreatedDate, CreatedBy)
-                VALUES ('TCG', @fh, @fi, @rc, @ic, @codes, @now, @by)",
-                ("@fh", flagisHtc), ("@fi", flagInvoice), ("@rc", dto.Rows.Count),
-                ("@ic", createdCodes.Count), ("@codes", string.Join(",", createdCodes)), ("@now", now), ("@by", actor));
+                    await ExecTxAsync(conn, tx, @"
+                        INSERT INTO Fin_VAT_TCGInvoice
+                        (TCGInvoiceCode, TCGInvoiceNo, TCGInvoiceDate, InvoiceIDCode, InvoiceIDType,
+                         FlagisHTC, SellerName, SellerAddress, SellerTaxCode,
+                         BuyerName, BuyerCompany, BuyerAddress, BuyerBankAccount, BuyerTaxCode, PaymentMethod,
+                         VatTCGStatus, VAT, CONGTIEN_HANG, CONGTIEN_THUEGTGT, CONGTIEN_TT,
+                         SourceInvoiceCode, SourceInvoiceName, InvoiceAdjType, RefNo, OS_HDDT_InvoiceCode,
+                         Root_TCGInvoiceNo, Root_OS_HDDT_InvoiceCode, Root_TCGInvoiceDate,
+                         InvoicePrintNo, Adj_DeleteReason, BeforeAdj_DeleteRemark, AfterAdj_DeleteRemark, FlagInvoice, DealerCode,
+                         CreatedDate, CreatedBy, ApprovedDate, ApprovedBy, LogLUDateTime, LogLUBy)
+                        VALUES (@Code, @No, @Dt, @IdCode, 'TCG',
+                                @FlagisHTC, @SellerName, @SellerAddress, @SellerMst,
+                                '', @BuyerCompany, @SellerAddress, '', @BuyerMst, 'CK',
+                                'F', @VAT, @Hang, @Thue, @TT,
+                                @Src, @SrcName, '', @RefNo, @OsCode,
+                                '', '', '',
+                                '', '', '', '', @FlagInv, @Dl,
+                                @Now, @Actor, @Now, @Actor, @Now, @Actor)",
+                        ("@Code", code), ("@No", grp.Key.No), ("@Dt", grp.Key.Dt), ("@IdCode", grp.Key.IdCode),
+                        ("@FlagisHTC", flagisHtc), ("@SellerName", TCG_DON_VI_BAN),
+                        ("@SellerAddress", HTC_DIA_CHI), ("@SellerMst", TCG_MST),
+                        ("@BuyerCompany", buyerCompany), ("@BuyerMst", buyerMst),
+                        ("@VAT", vatRate), ("@Hang", congHang), ("@Thue", congThue), ("@TT", congTT),
+                        ("@Src", grp.Key.Src), ("@SrcName", grp.Key.Src == INVOICE_ROOT ? "Hóa đơn gốc" : "Hóa đơn điều chỉnh/thay thế"),
+                        ("@RefNo", first.RefNo?.Trim().ToUpperInvariant() ?? ""),
+                        ("@OsCode", first.OS_HDDT_InvoiceCode?.Trim().ToUpperInvariant() ?? ""),
+                        ("@FlagInv", flagInvoice), ("@Dl", dealerCode), ("@Now", now), ("@Actor", actor));
+
+                    foreach (var r in grp)
+                    {
+                        var price = r.DonGia ?? 0m;
+                        await ExecTxAsync(conn, tx, @"
+                            INSERT INTO Fin_VAT_TCGInvoiceDetail
+                            (TCGInvoiceCode, VIN, EngineNo, BrandName, CarType, ProductionYear, ProductionMonth,
+                             CustomsClearanceDate, InvoiceNoFactory, SpecCode, Unit, Qty, DonGia, TCGUnitPrice, TCGVAT, ThanhTien, TCGStatusDetail)
+                            VALUES (@Code, @VIN, '', @BrandName, '', @ProdYear, '', '', '', @SpecCode, 'Chiếc', 1, @Price, @Price, @VAT, @Price, 'F')",
+                            ("@Code", code), ("@VIN", r.VIN!.Trim().ToUpperInvariant()),
+                            ("@BrandName", r.ActualSpec?.Trim() ?? "Xe ô tô Hyundai"),
+                            ("@ProdYear", DateTime.Now.Year.ToString()),
+                            ("@SpecCode", r.ActualSpec?.Trim() ?? ""),
+                            ("@Price", price), ("@VAT", r.VAT ?? vatRate));
+                    }
+                    createdCodes.Add(code);
+                }
+
+                await ExecTxAsync(conn, tx, @"
+                    INSERT INTO Fin_VAT_ImportLog (InvoiceKind, FlagisHTC, FlagInvoice, RowCount, InvoiceCount, CreatedCodes, CreatedDate, CreatedBy)
+                    VALUES ('TCG', @fh, @fi, @rc, @ic, @codes, @now, @by)",
+                    ("@fh", flagisHtc), ("@fi", flagInvoice), ("@rc", dto.Rows.Count),
+                    ("@ic", createdCodes.Count), ("@codes", string.Join(",", createdCodes)), ("@now", now), ("@by", actor));
+                await tx.CommitAsync();
+            }
+            catch { await tx.RollbackAsync(); throw; }
 
             return Results.Ok(new
             {
@@ -1618,15 +1680,15 @@ public static class FinanceModuleEndpoints
             var conn = await OpenConnAsync(db);
             var sql = "SELECT * FROM Fin_RQ_BankingTransactions WHERE 1=1";
             var prms = new List<(string, object?)>();
-            if (!string.IsNullOrWhiteSpace(rqBankingTransNo)) { sql += " AND RQ_BankingTransNo = @no"; prms.Add(("@no", rqBankingTransNo.Trim())); }
+            if (!string.IsNullOrWhiteSpace(rqBankingTransNo)) { sql += " AND RQ_BankingTransNo LIKE @no ESCAPE '\\'"; prms.Add(("@no", LikePattern(rqBankingTransNo))); }
             if (!string.IsNullOrWhiteSpace(dealerCode)) { sql += " AND DealerCode = @dl"; prms.Add(("@dl", dealerCode.Trim())); }
             if (!string.IsNullOrWhiteSpace(bankCode)) { sql += " AND BankCode = @bk"; prms.Add(("@bk", bankCode.Trim())); }
-            if (!string.IsNullOrWhiteSpace(refBankCode)) { sql += " AND RefBankCode = @ref"; prms.Add(("@ref", refBankCode.Trim())); }
+            if (!string.IsNullOrWhiteSpace(refBankCode)) { sql += " AND RefBankCode LIKE @ref ESCAPE '\\'"; prms.Add(("@ref", LikePattern(refBankCode))); }
             if (!string.IsNullOrWhiteSpace(bkTransStatus)) { sql += " AND BkTransStatus = @st"; prms.Add(("@st", bkTransStatus.Trim())); }
             if (!string.IsNullOrWhiteSpace(bkTransBankStatus)) { sql += " AND BkTransBankStatus = @bst"; prms.Add(("@bst", bkTransBankStatus.Trim())); }
             if (!string.IsNullOrWhiteSpace(createdDateFrom)) { sql += " AND CreatedDate >= @df"; prms.Add(("@df", createdDateFrom.Trim())); }
             if (!string.IsNullOrWhiteSpace(createdDateTo)) { sql += " AND CreatedDate <= @dt"; prms.Add(("@dt", createdDateTo.Trim() + " 23:59:59")); }
-            sql += " ORDER BY CreatedDate DESC, RQ_BankingTransNo DESC";
+            sql += " ORDER BY CreatedDate DESC, RQ_BankingTransNo DESC LIMIT 500";
 
             var items = await QueryRowsAsync(conn, sql, prms);
             var files = new List<Dictionary<string, object?>>();
@@ -1664,8 +1726,14 @@ public static class FinanceModuleEndpoints
                 if (S(curDel, "BkTransStatus") != "P" || S(curDel, "BkTransBankStatus") != "P")
                     return Err(400, "ErrHTC.RQ_BankingTransactions_Save_InvalidBkTransStatus", "Không thể xóa nếu hai trạng thái khác 'P' - 'P'!");
 
-                await ExecAsync(conn, "DELETE FROM Fin_RQ_BankingTransAttachFile WHERE RQ_BankingTransNo = @no", ("@no", no));
-                await ExecAsync(conn, "DELETE FROM Fin_RQ_BankingTransactions WHERE RQ_BankingTransNo = @no", ("@no", no));
+                await using var txDel = await conn.BeginTransactionAsync();
+                try
+                {
+                    await ExecTxAsync(conn, txDel, "DELETE FROM Fin_RQ_BankingTransAttachFile WHERE RQ_BankingTransNo = @no", ("@no", no));
+                    await ExecTxAsync(conn, txDel, "DELETE FROM Fin_RQ_BankingTransactions WHERE RQ_BankingTransNo = @no", ("@no", no));
+                    await txDel.CommitAsync();
+                }
+                catch { await txDel.RollbackAsync(); throw; }
                 return Results.Ok(new { deleted = true, rqBankingTransNo = no });
             }
 
@@ -1684,60 +1752,66 @@ public static class FinanceModuleEndpoints
 
             var actor = GetUser(user);
             var now = NowStr();
-            if (existing is null)
+            await using var txSave = await conn.BeginTransactionAsync();
+            try
             {
-                await ExecAsync(conn, @"
-                    INSERT INTO Fin_RQ_BankingTransactions
-                    (RQ_BankingTransNo, BankCode, MB_BankName, DealerCode, MD_DealerName, BizResNumber,
-                     CreatedDate, CreatedBy, Remark, RefBankCode, BankRemark,
-                     BkTransStatus, BkTransBankStatus, TrangThaiBS, CancelDate, CancelBy, PushBankDate, PushBankBy,
-                     LogLUDateTime, LogLUBy)
-                    VALUES (@No, @BankCode, @BankName, @DealerCode, @DealerName, @BizResNumber,
-                            @Now, @Actor, @Remark, '', '',
-                            'P', 'P', '', '', '', '', '', @Now, @Actor)",
-                    ("@No", no), ("@BankCode", bank), ("@BankName", dto.MB_BankName?.Trim() ?? bank),
-                    ("@DealerCode", dealer), ("@DealerName", dto.MD_DealerName?.Trim() ?? dealer),
-                    ("@BizResNumber", dto.BizResNumber?.Trim() ?? ""), ("@Remark", dto.Remark?.Trim() ?? ""),
-                    ("@Now", now), ("@Actor", actor));
-            }
-            else
-            {
-                var st = S(existing, "BkTransStatus");
-                if (st != "P" && st != "A")
-                    return Err(400, "ErrHTC.RQ_BankingTransactions_Save_InvalidBkTransStatus",
-                        $"Không thể cập nhật đề nghị ở trạng thái '{st}'.");
-                // Anti-wipe partial update
-                await ExecAsync(conn, @"
-                    UPDATE Fin_RQ_BankingTransactions SET
-                        BankCode = @BankCode, MB_BankName = @BankName, DealerCode = @DealerCode,
-                        MD_DealerName = @DealerName, BizResNumber = @BizResNumber, Remark = @Remark,
-                        LogLUDateTime = @Now, LogLUBy = @Actor
-                    WHERE RQ_BankingTransNo = @No",
-                    ("@No", no),
-                    ("@BankCode", dto.BankCode is not null ? bank : S(existing, "BankCode")),
-                    ("@BankName", dto.MB_BankName is not null ? dto.MB_BankName.Trim() : S(existing, "MB_BankName")),
-                    ("@DealerCode", dto.DealerCode is not null ? dealer : S(existing, "DealerCode")),
-                    ("@DealerName", dto.MD_DealerName is not null ? dto.MD_DealerName.Trim() : S(existing, "MD_DealerName")),
-                    ("@BizResNumber", dto.BizResNumber is not null ? dto.BizResNumber.Trim() : S(existing, "BizResNumber")),
-                    ("@Remark", dto.Remark is not null ? dto.Remark.Trim() : S(existing, "Remark")),
-                    ("@Now", now), ("@Actor", actor));
-            }
-
-            if (dto.AttachFiles is not null)
-            {
-                await ExecAsync(conn, "DELETE FROM Fin_RQ_BankingTransAttachFile WHERE RQ_BankingTransNo = @no", ("@no", no));
-                foreach (var f in dto.AttachFiles)
+                if (existing is null)
                 {
-                    if (string.IsNullOrWhiteSpace(f.BkTransFileName)) continue;
-                    await ExecAsync(conn, @"
-                        INSERT INTO Fin_RQ_BankingTransAttachFile
-                        (RQ_BankingTransNo, BkTransFileType, BkTransFileName, BkTransFilePath, FileSizeKB, LogLUDateTime, LogLUBy)
-                        VALUES (@no, @ft, @fn, @fp, @kb, @now, @by)",
-                        ("@no", no), ("@ft", f.BkTransFileType?.Trim() ?? "PLHD"),
-                        ("@fn", f.BkTransFileName.Trim()), ("@fp", f.BkTransFilePath?.Trim() ?? ""),
-                        ("@kb", f.FileSizeKB ?? 0m), ("@now", now), ("@by", actor));
+                    await ExecTxAsync(conn, txSave, @"
+                        INSERT INTO Fin_RQ_BankingTransactions
+                        (RQ_BankingTransNo, BankCode, MB_BankName, DealerCode, MD_DealerName, BizResNumber,
+                         CreatedDate, CreatedBy, Remark, RefBankCode, BankRemark,
+                         BkTransStatus, BkTransBankStatus, TrangThaiBS, CancelDate, CancelBy, PushBankDate, PushBankBy,
+                         LogLUDateTime, LogLUBy)
+                        VALUES (@No, @BankCode, @BankName, @DealerCode, @DealerName, @BizResNumber,
+                                @Now, @Actor, @Remark, '', '',
+                                'P', 'P', '', '', '', '', '', @Now, @Actor)",
+                        ("@No", no), ("@BankCode", bank), ("@BankName", dto.MB_BankName?.Trim() ?? bank),
+                        ("@DealerCode", dealer), ("@DealerName", dto.MD_DealerName?.Trim() ?? dealer),
+                        ("@BizResNumber", dto.BizResNumber?.Trim() ?? ""), ("@Remark", dto.Remark?.Trim() ?? ""),
+                        ("@Now", now), ("@Actor", actor));
                 }
+                else
+                {
+                    var st = S(existing, "BkTransStatus");
+                    if (st != "P" && st != "A")
+                        return Err(400, "ErrHTC.RQ_BankingTransactions_Save_InvalidBkTransStatus",
+                            $"Không thể cập nhật đề nghị ở trạng thái '{st}'.");
+                    // Anti-wipe partial update
+                    await ExecTxAsync(conn, txSave, @"
+                        UPDATE Fin_RQ_BankingTransactions SET
+                            BankCode = @BankCode, MB_BankName = @BankName, DealerCode = @DealerCode,
+                            MD_DealerName = @DealerName, BizResNumber = @BizResNumber, Remark = @Remark,
+                            LogLUDateTime = @Now, LogLUBy = @Actor
+                        WHERE RQ_BankingTransNo = @No",
+                        ("@No", no),
+                        ("@BankCode", dto.BankCode is not null ? bank : S(existing, "BankCode")),
+                        ("@BankName", dto.MB_BankName is not null ? dto.MB_BankName.Trim() : S(existing, "MB_BankName")),
+                        ("@DealerCode", dto.DealerCode is not null ? dealer : S(existing, "DealerCode")),
+                        ("@DealerName", dto.MD_DealerName is not null ? dto.MD_DealerName.Trim() : S(existing, "MD_DealerName")),
+                        ("@BizResNumber", dto.BizResNumber is not null ? dto.BizResNumber.Trim() : S(existing, "BizResNumber")),
+                        ("@Remark", dto.Remark is not null ? dto.Remark.Trim() : S(existing, "Remark")),
+                        ("@Now", now), ("@Actor", actor));
+                }
+
+                if (dto.AttachFiles is not null)
+                {
+                    await ExecTxAsync(conn, txSave, "DELETE FROM Fin_RQ_BankingTransAttachFile WHERE RQ_BankingTransNo = @no", ("@no", no));
+                    foreach (var f in dto.AttachFiles)
+                    {
+                        if (string.IsNullOrWhiteSpace(f.BkTransFileName)) continue;
+                        await ExecTxAsync(conn, txSave, @"
+                            INSERT INTO Fin_RQ_BankingTransAttachFile
+                            (RQ_BankingTransNo, BkTransFileType, BkTransFileName, BkTransFilePath, FileSizeKB, LogLUDateTime, LogLUBy)
+                            VALUES (@no, @ft, @fn, @fp, @kb, @now, @by)",
+                            ("@no", no), ("@ft", f.BkTransFileType?.Trim() ?? "PLHD"),
+                            ("@fn", f.BkTransFileName.Trim()), ("@fp", f.BkTransFilePath?.Trim() ?? ""),
+                            ("@kb", f.FileSizeKB ?? 0m), ("@now", now), ("@by", actor));
+                    }
+                }
+                await txSave.CommitAsync();
             }
+            catch { await txSave.RollbackAsync(); throw; }
 
             var header = await QuerySingleAsync(conn, "SELECT * FROM Fin_RQ_BankingTransactions WHERE RQ_BankingTransNo = @no", ("@no", no));
             var files = await QueryRowsAsync(conn, "SELECT * FROM Fin_RQ_BankingTransAttachFile WHERE RQ_BankingTransNo = @no ORDER BY Id ASC", new() { ("@no", no) });
@@ -1845,12 +1919,15 @@ public static class FinanceModuleEndpoints
 
         // Wave 2 — 10 màn Tài chính / Bảo lãnh / Ngân hàng / Hóa đơn VAT (cô lập hoàn toàn, 0 dòng sửa trong Program.cs)
         FinanceModuleWave2Endpoints.Map(app, g);
+
+        // Wave 3 — 10 màn Ngân hàng / Hóa đơn / Thanh toán / Bảo lãnh / Kế toán (cô lập hoàn toàn, 0 dòng sửa trong Program.cs)
+        app.MapFinanceWave3Endpoints();
     }
 
     // =========================================================================
     // Helpers: Schema SQLite + Postgres idempotent & ADO.NET safe query helpers
     // =========================================================================
-    private static async Task EnsureSchemaAsync(AppDbContext db)
+    internal static async Task EnsureSchemaAsync(AppDbContext db)
     {
         if (_schemaReady) return;
         await _schemaLock.WaitAsync();
@@ -1860,6 +1937,7 @@ public static class FinanceModuleEndpoints
             var isPg = db.Database.IsNpgsql();
             var idCol = isPg ? "BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY" : "INTEGER PRIMARY KEY AUTOINCREMENT";
             var numCol = isPg ? "NUMERIC(18,2)" : "REAL";
+            var pctCol = isPg ? "NUMERIC(18,8)" : "REAL";
             var coordCol = isPg ? "DOUBLE PRECISION" : "REAL";
             var conn = await OpenConnAsync(db);
 
@@ -2150,6 +2228,196 @@ public static class FinanceModuleEndpoints
                     FileSizeKB {numCol} NOT NULL DEFAULT 0,
                     LogLUDateTime TEXT NOT NULL DEFAULT '',
                     LogLUBy TEXT NOT NULL DEFAULT ''
+                )",
+                @"CREATE TABLE IF NOT EXISTS Fin_Mst_InvoiceID (
+                    InvoiceIDCode TEXT NOT NULL,
+                    InvoiceIDType TEXT NOT NULL,
+                    CreatedDate TEXT NOT NULL DEFAULT '',
+                    CreatedBy TEXT NOT NULL DEFAULT '',
+                    FlagActive TEXT NOT NULL DEFAULT '1',
+                    LogLUDateTime TEXT NOT NULL DEFAULT '',
+                    LogLUBy TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (InvoiceIDCode, InvoiceIDType)
+                )",
+                $@"CREATE TABLE IF NOT EXISTS Fin_DMS40_CT_DealerContract (
+                    DlrCtrNo TEXT PRIMARY KEY,
+                    DealerCode TEXT NOT NULL DEFAULT '',
+                    CreateDTime TEXT NOT NULL DEFAULT '',
+                    CreateBy TEXT NOT NULL DEFAULT '',
+                    ContractDate TEXT NOT NULL DEFAULT '',
+                    DlrApprDTime TEXT NOT NULL DEFAULT '',
+                    DlrApprBy TEXT NOT NULL DEFAULT '',
+                    HTCAppr1DTime TEXT NOT NULL DEFAULT '',
+                    HTCAppr1By TEXT NOT NULL DEFAULT '',
+                    HTCAppr2DTime TEXT NOT NULL DEFAULT '',
+                    HTCAppr2By TEXT NOT NULL DEFAULT '',
+                    RejectDTime TEXT NOT NULL DEFAULT '',
+                    RejectBy TEXT NOT NULL DEFAULT '',
+                    CancelDTime TEXT NOT NULL DEFAULT '',
+                    CancelBy TEXT NOT NULL DEFAULT '',
+                    DlrSignStatus TEXT NOT NULL DEFAULT 'A',
+                    HTCSignStatus TEXT NOT NULL DEFAULT 'A2',
+                    DlrCtrStatus TEXT NOT NULL DEFAULT 'S',
+                    FlagDlrCtrAdjust TEXT NOT NULL DEFAULT '0',
+                    BankCodeMD TEXT NOT NULL DEFAULT '',
+                    DlrCtrNoParent TEXT NOT NULL DEFAULT '',
+                    CancelMinutesNo TEXT NOT NULL DEFAULT '',
+                    DCPType TEXT NOT NULL DEFAULT 'BL',
+                    TotalAmount {numCol} NOT NULL DEFAULT 0,
+                    FilePath TEXT NOT NULL DEFAULT '',
+                    FileName TEXT NOT NULL DEFAULT '',
+                    Remark TEXT NOT NULL DEFAULT '',
+                    IsWarehouse INT NOT NULL DEFAULT 0,
+                    LUDTime TEXT NOT NULL DEFAULT '',
+                    LUBy TEXT NOT NULL DEFAULT '',
+                    DepositPercent {pctCol} NOT NULL DEFAULT 0,
+                    GuaranteePercent {pctCol} NOT NULL DEFAULT 0,
+                    GuaranteeDays INT NOT NULL DEFAULT 0,
+                    pmt_PMTermNo TEXT NOT NULL DEFAULT '',
+                    UnitPriceActual {numCol} NOT NULL DEFAULT 0,
+                    LogLUDateTime TEXT NOT NULL DEFAULT '',
+                    LogLUBy TEXT NOT NULL DEFAULT ''
+                )",
+                $@"CREATE TABLE IF NOT EXISTS Fin_DMS40_CT_DealerContractDetail (
+                    Id {idCol},
+                    DlrCtrNo TEXT NOT NULL DEFAULT '',
+                    OSO_SO_Code TEXT NOT NULL DEFAULT '',
+                    OSO_SOTYPE TEXT NOT NULL DEFAULT '',
+                    OSOD_APPROVEDDATE TEXT NOT NULL DEFAULT '',
+                    CarID TEXT NOT NULL DEFAULT '',
+                    ModelCode TEXT NOT NULL DEFAULT '',
+                    MCM_ModelName TEXT NOT NULL DEFAULT '',
+                    SpecCode TEXT NOT NULL DEFAULT '',
+                    MCS_SpecDescription TEXT NOT NULL DEFAULT '',
+                    ColorCode TEXT NOT NULL DEFAULT '',
+                    Color_Ext_Name_Vn TEXT NOT NULL DEFAULT '',
+                    Color_Int_Name_Vn TEXT NOT NULL DEFAULT '',
+                    Color_Ext_Name TEXT NOT NULL DEFAULT '',
+                    Color_Int_Name TEXT NOT NULL DEFAULT '',
+                    COLOR_INT_EXT_VN TEXT NOT NULL DEFAULT '',
+                    COLOR_INT_EXT_EN TEXT NOT NULL DEFAULT '',
+                    UnitPrice {numCol} NOT NULL DEFAULT 0,
+                    MCS_AssemblyStatus TEXT NOT NULL DEFAULT 'CKD',
+                    MCI_NumberOfSeats TEXT NOT NULL DEFAULT '5',
+                    OriginNo TEXT NOT NULL DEFAULT '',
+                    ProductionYear TEXT NOT NULL DEFAULT '',
+                    DlrCtrStatusDtl TEXT NOT NULL DEFAULT 'S',
+                    Remark TEXT NOT NULL DEFAULT ''
+                )",
+                $@"CREATE TABLE IF NOT EXISTS Fin_DMS40_CT_DealerContractAttachFile (
+                    Id {idCol},
+                    DlrCtrNo TEXT NOT NULL DEFAULT '',
+                    FileIndex INT NOT NULL DEFAULT 0,
+                    FileName TEXT NOT NULL DEFAULT '',
+                    FilePath TEXT NOT NULL DEFAULT '',
+                    FileSizeBytes BIGINT NOT NULL DEFAULT 0,
+                    LogLUDateTime TEXT NOT NULL DEFAULT '',
+                    LogLUBy TEXT NOT NULL DEFAULT ''
+                )",
+                $@"CREATE TABLE IF NOT EXISTS Fin_Pmt_Guarantee (
+                    GuaranteeNo TEXT PRIMARY KEY,
+                    CreatedDate TEXT NOT NULL DEFAULT '',
+                    CreatedBy TEXT NOT NULL DEFAULT '',
+                    DealerCode TEXT NOT NULL DEFAULT '',
+                    BankCode TEXT NOT NULL DEFAULT '',
+                    BankName TEXT NOT NULL DEFAULT '',
+                    BankGuaranteeNo TEXT NOT NULL DEFAULT '',
+                    DateOpen TEXT NOT NULL DEFAULT '',
+                    DateExpired TEXT NOT NULL DEFAULT '',
+                    DateEnd TEXT NOT NULL DEFAULT '',
+                    DateEnd_Discount TEXT NOT NULL DEFAULT '',
+                    Term INT NOT NULL DEFAULT 30,
+                    TermActual INT NOT NULL DEFAULT 30,
+                    TermWarning INT NOT NULL DEFAULT 0,
+                    NumberOfGuaranteeExt INT NOT NULL DEFAULT 0,
+                    PMGBankCode TEXT NOT NULL DEFAULT '',
+                    GuaranteeStatus TEXT NOT NULL DEFAULT 'P',
+                    DiscountPmtValue {numCol} NOT NULL DEFAULT 0,
+                    DiscountPmtDate TEXT NOT NULL DEFAULT '',
+                    TotalAmount {numCol} NOT NULL DEFAULT 0,
+                    ApprovedDate TEXT NOT NULL DEFAULT '',
+                    ApprovedBy TEXT NOT NULL DEFAULT '',
+                    Remark TEXT NOT NULL DEFAULT '',
+                    BankCodeMonitor TEXT NOT NULL DEFAULT '',
+                    GuaranteeType TEXT NOT NULL DEFAULT 'BL',
+                    RemarkReject TEXT NOT NULL DEFAULT '',
+                    DateRecieveGrtRoot TEXT NOT NULL DEFAULT '',
+                    Fee {numCol} NOT NULL DEFAULT 0,
+                    TypeFee TEXT NOT NULL DEFAULT 'PERCENT',
+                    NumberOfDaysDeferredPayment INT NOT NULL DEFAULT 0,
+                    FlagisHTC TEXT NOT NULL DEFAULT '1',
+                    ActRecordNo TEXT NOT NULL DEFAULT '',
+                    FlagUpdateGrtFile TEXT NOT NULL DEFAULT '',
+                    LogLUDateTime TEXT NOT NULL DEFAULT '',
+                    LogLUBy TEXT NOT NULL DEFAULT ''
+                )",
+                $@"CREATE TABLE IF NOT EXISTS Fin_Pmt_GuaranteeDetail (
+                    Id {idCol},
+                    GuaranteeNo TEXT NOT NULL DEFAULT '',
+                    CarID TEXT NOT NULL DEFAULT '',
+                    VIN TEXT NOT NULL DEFAULT '',
+                    ModelCode TEXT NOT NULL DEFAULT '',
+                    ColorCode TEXT NOT NULL DEFAULT '',
+                    SpecCode TEXT NOT NULL DEFAULT '',
+                    SpecDescription TEXT NOT NULL DEFAULT '',
+                    SO_Code TEXT NOT NULL DEFAULT '',
+                    DateStart TEXT NOT NULL DEFAULT '',
+                    DateEnd TEXT NOT NULL DEFAULT '',
+                    DateWarning TEXT NOT NULL DEFAULT '',
+                    DateExpired TEXT NOT NULL DEFAULT '',
+                    GrtValue {numCol} NOT NULL DEFAULT 0,
+                    GrtValueOrg {numCol} NOT NULL DEFAULT 0,
+                    UnitPriceActual {numCol} NOT NULL DEFAULT 0,
+                    GrtPercent {pctCol} NOT NULL DEFAULT 0,
+                    DiscountValue {numCol} NOT NULL DEFAULT 0,
+                    DiscountPercent {pctCol} NOT NULL DEFAULT 0,
+                    GrtDetailStatus TEXT NOT NULL DEFAULT 'P',
+                    FlagGrtExt TEXT NOT NULL DEFAULT '0',
+                    DlrCtrNo TEXT NOT NULL DEFAULT '',
+                    FlagDealerContractDMS40 TEXT NOT NULL DEFAULT '0',
+                    DealerContractNoUser TEXT NOT NULL DEFAULT '',
+                    TransportMinutesNo TEXT NOT NULL DEFAULT '',
+                    TransportMinutesDate TEXT NOT NULL DEFAULT '',
+                    VHHTCInvoiceDate TEXT NOT NULL DEFAULT '',
+                    FlagDtlDiscount TEXT NOT NULL DEFAULT '0',
+                    NumberOfDaysDeferredPayment INT NOT NULL DEFAULT 0,
+                    RemarkCancel TEXT NOT NULL DEFAULT '',
+                    CancelDTime TEXT NOT NULL DEFAULT '',
+                    FlagisHTC TEXT NOT NULL DEFAULT '1',
+                    PMPDAmount_Sum {numCol} NOT NULL DEFAULT 0,
+                    PMPDAmount_SumForGuarantee {numCol} NOT NULL DEFAULT 0,
+                    PMPDDiscount_Sum {numCol} NOT NULL DEFAULT 0,
+                    PMPDGuaranteeRemain {numCol} NOT NULL DEFAULT 0,
+                    PMGDFlagWarning TEXT NOT NULL DEFAULT '0',
+                    LogLUDateTime TEXT NOT NULL DEFAULT '',
+                    LogLUBy TEXT NOT NULL DEFAULT ''
+                )",
+                $@"CREATE TABLE IF NOT EXISTS Fin_Pmt_GuaranteeAttachFile (
+                    Id {idCol},
+                    GuaranteeNo TEXT NOT NULL DEFAULT '',
+                    GrtFileName TEXT NOT NULL DEFAULT '',
+                    GrtFilePath TEXT NOT NULL DEFAULT '',
+                    FileSizeBytes BIGINT NOT NULL DEFAULT 0,
+                    LogLUDateTime TEXT NOT NULL DEFAULT '',
+                    LogLUBy TEXT NOT NULL DEFAULT ''
+                )",
+                $@"CREATE TABLE IF NOT EXISTS Fin_VAT_HTCInvoiceDeviceDetail (
+                    Id {idCol},
+                    HTCInvoiceCode TEXT NOT NULL DEFAULT '',
+                    VIN TEXT NOT NULL DEFAULT '',
+                    SpecCode TEXT NOT NULL DEFAULT '',
+                    SpecDescription TEXT NOT NULL DEFAULT '',
+                    ActualSpec TEXT NOT NULL DEFAULT '',
+                    ActualSpecDescription TEXT NOT NULL DEFAULT '',
+                    DeviceTypeCode TEXT NOT NULL DEFAULT '',
+                    DeviceCode TEXT NOT NULL DEFAULT '',
+                    DeviceName TEXT NOT NULL DEFAULT '',
+                    DeviceTypeName TEXT NOT NULL DEFAULT '',
+                    EffectiveDate TEXT NOT NULL DEFAULT '',
+                    VAT {numCol} NOT NULL DEFAULT 10,
+                    Price {numCol} NOT NULL DEFAULT 0,
+                    VATTotal {numCol} NOT NULL DEFAULT 0,
+                    PriceVAT {numCol} NOT NULL DEFAULT 0
                 )"
             };
 
@@ -2158,12 +2426,18 @@ public static class FinanceModuleEndpoints
 
             // Idempotent ALTER bổ sung đủ cột canonical 2010.HTC cho cả SQLite + Postgres (AUDIT FIX QUEUE W1)
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "BankCode", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "BankName", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "Root_HTCInvoiceNo", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "Root_OS_HDDT_InvoiceCode", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "Root_HTCInvoiceDate", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "Root_InvoiceIDCode", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoice", "FlagChange", "TEXT NOT NULL DEFAULT ''");
 
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "ModelCode", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "ActualSpec", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "InvoiceFactorySearch", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "UnitPriceNew", $"{numCol} NOT NULL DEFAULT 0");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "ChenhLech", $"{numCol} NOT NULL DEFAULT 0");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "ApprovedDate", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "ApprovedBy", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDetail", "LogLUDateTime", "TEXT NOT NULL DEFAULT ''");
@@ -2176,11 +2450,29 @@ public static class FinanceModuleEndpoints
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoice", "Root_InvoiceIDCode", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoice", "FlagChange", "TEXT NOT NULL DEFAULT ''");
 
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "ActualSpec", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "InvoiceFactorySearch", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "ApprovedDate", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "ApprovedBy", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "LogLUDateTime", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "LogLUBy", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_VAT_TCGInvoiceDetail", "TIENTHUEGTGT", $"{numCol} NOT NULL DEFAULT 0");
+
+            await EnsureColumnAsync(conn, isPg, "Fin_DMS40_CT_DealerContract", "LUDTime", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_DMS40_CT_DealerContract", "LUBy", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_DMS40_CT_DealerContract", "DepositPercent", $"{pctCol} NOT NULL DEFAULT 0");
+            await EnsureColumnAsync(conn, isPg, "Fin_DMS40_CT_DealerContract", "GuaranteePercent", $"{pctCol} NOT NULL DEFAULT 0");
+            await EnsureColumnAsync(conn, isPg, "Fin_DMS40_CT_DealerContract", "GuaranteeDays", "INT NOT NULL DEFAULT 0");
+            await EnsureColumnAsync(conn, isPg, "Fin_DMS40_CT_DealerContract", "pmt_PMTermNo", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_DMS40_CT_DealerContract", "UnitPriceActual", $"{numCol} NOT NULL DEFAULT 0");
+
+            await EnsureColumnAsync(conn, isPg, "Fin_Pmt_Guarantee", "TermWarning", "INT NOT NULL DEFAULT 0");
+            await EnsureColumnAsync(conn, isPg, "Fin_Pmt_Guarantee", "NumberOfGuaranteeExt", "INT NOT NULL DEFAULT 0");
+            await EnsureColumnAsync(conn, isPg, "Fin_Pmt_Guarantee", "PMGBankCode", "TEXT NOT NULL DEFAULT ''");
+
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDeviceDetail", "DeviceCode", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDeviceDetail", "DeviceTypeName", "TEXT NOT NULL DEFAULT ''");
+            await EnsureColumnAsync(conn, isPg, "Fin_VAT_HTCInvoiceDeviceDetail", "EffectiveDate", "TEXT NOT NULL DEFAULT ''");
 
             await EnsureColumnAsync(conn, isPg, "Fin_DMS40_DlrCtr_CancelBankMD", "FinishDTime", "TEXT NOT NULL DEFAULT ''");
             await EnsureColumnAsync(conn, isPg, "Fin_DMS40_DlrCtr_CancelBankMD", "FinishBy", "TEXT NOT NULL DEFAULT ''");
@@ -2221,7 +2513,7 @@ public static class FinanceModuleEndpoints
             await ExecAsync(conn, $"ALTER TABLE {table} ADD COLUMN {column} {colDef}");
     }
 
-    private static (bool CanDuoiOk, string CanDuoiMsg, bool CanTrenOk, string CanTrenMsg) CheckInvoiceDateBounds(
+    internal static (bool CanDuoiOk, string CanDuoiMsg, bool CanTrenOk, string CanTrenMsg) CheckInvoiceDateBounds(
         List<Dictionary<string, object?>> peers, string noCol, string dateCol, long curInvNum, DateTime curInvDt)
     {
         long? maxLowerNo = null;
@@ -2255,14 +2547,14 @@ public static class FinanceModuleEndpoints
         return (true, "", true, "");
     }
 
-    private static async Task<DbConnection> OpenConnAsync(AppDbContext db)
+    internal static async Task<DbConnection> OpenConnAsync(AppDbContext db)
     {
         var conn = db.Database.GetDbConnection();
         if (conn.State != ConnectionState.Open) await conn.OpenAsync();
         return conn;
     }
 
-    private static async Task<int> ExecAsync(DbConnection conn, string sql, params (string Name, object? Value)[] prms)
+    internal static async Task<int> ExecAsync(DbConnection conn, string sql, params (string Name, object? Value)[] prms)
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = sql;
@@ -2274,6 +2566,32 @@ public static class FinanceModuleEndpoints
             cmd.Parameters.Add(p);
         }
         return await cmd.ExecuteNonQueryAsync();
+    }
+
+    internal static async Task<int> ExecTxAsync(DbConnection conn, DbTransaction tx, string sql, params (string Name, object? Value)[] prms)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = sql;
+        foreach (var (name, val) in prms)
+        {
+            var p = cmd.CreateParameter();
+            p.ParameterName = name;
+            p.Value = val ?? DBNull.Value;
+            cmd.Parameters.Add(p);
+        }
+        return await cmd.ExecuteNonQueryAsync();
+    }
+
+    internal static string LikePattern(string input)
+        => "%" + input.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+
+    private static void RedactVietinRow(Dictionary<string, object?> row)
+    {
+        if (row.ContainsKey("AccessToken") && !string.IsNullOrEmpty(S(row, "AccessToken")))
+            row["AccessToken"] = "***REDACTED***";
+        if (row.ContainsKey("AuthCode") && !string.IsNullOrEmpty(S(row, "AuthCode")))
+            row["AuthCode"] = "***REDACTED***";
     }
 
     private static async Task<List<Dictionary<string, object?>>> QueryRowsAsync(DbConnection conn, string sql, List<(string Name, object? Value)> prms)
@@ -2302,6 +2620,36 @@ public static class FinanceModuleEndpoints
     private static async Task<Dictionary<string, object?>?> QuerySingleAsync(DbConnection conn, string sql, params (string Name, object? Value)[] prms)
     {
         var list = await QueryRowsAsync(conn, sql, prms.ToList());
+        return list.Count > 0 ? list[0] : null;
+    }
+
+    internal static async Task<List<Dictionary<string, object?>>> QueryRowsTxAsync(DbConnection conn, DbTransaction tx, string sql, params (string Name, object? Value)[] prms)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = sql;
+        foreach (var (name, val) in prms)
+        {
+            var p = cmd.CreateParameter();
+            p.ParameterName = name;
+            p.Value = val ?? DBNull.Value;
+            cmd.Parameters.Add(p);
+        }
+        var list = new List<Dictionary<string, object?>>();
+        await using var rd = await cmd.ExecuteReaderAsync();
+        while (await rd.ReadAsync())
+        {
+            var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < rd.FieldCount; i++)
+                row[rd.GetName(i)] = rd.IsDBNull(i) ? null : rd.GetValue(i);
+            list.Add(row);
+        }
+        return list;
+    }
+
+    internal static async Task<Dictionary<string, object?>?> QuerySingleTxAsync(DbConnection conn, DbTransaction tx, string sql, params (string Name, object? Value)[] prms)
+    {
+        var list = await QueryRowsTxAsync(conn, tx, sql, prms);
         return list.Count > 0 ? list[0] : null;
     }
 

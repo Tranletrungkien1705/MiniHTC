@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniHTC — Tạo Hóa đơn GTGT đặc biệt HTC</title>
+<style>
+  :root{color-scheme:light dark;--line:#8883;--accent:#2563eb;--ok:#16a34a;--err:#dc2626}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1240px;margin:20px auto;padding:0 16px;line-height:1.45}
+  h1{font-size:20px;margin:0 0 4px} .muted{opacity:.7;font-size:13px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;opacity:.75;display:block;margin-bottom:2px}
+  input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit}
+  button{cursor:pointer} button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{font-size:11px;text-transform:uppercase;opacity:.75}
+  .wrap{overflow-x:auto} .pill{font-size:11px;padding:1px 7px;border-radius:14px;border:1px solid var(--line)} .msg{font-size:13px}
+</style></head>
+<body>
+<h1>Tạo Hóa đơn GTGT đặc biệt HTC <span class="muted">(port 1:1 FrmNewHTCSpecialInvoice.cs — VAT_HTCInvoice)</span></h1>
+<p class="muted">Lập hóa đơn GTGT đặc biệt HTC (<code>FlagInvoice='0'</code>, <code>InvoiceIDType='OTHER'</code>), tự động tính tiền thuế GTGT &amp; đơn giá theo công thức gốc và duyệt/từ chối.</p>
+
+<div class="card">
+  <h3 style="margin:0 0 8px;font-size:14px">Khai báo Hóa đơn GTGT đặc biệt</h3>
+  <div class="row">
+    <div><label>Mã HĐ HTC</label><input id="cCode" placeholder="Tự sinh nếu trống"></div>
+    <div><label>Mã đại lý *</label><input id="cDealer" value="VN049"></div>
+    <div><label>Ngân hàng</label><input id="cBank" value="VCB"></div>
+    <div><label>Ký hiệu HĐ (InvoiceIDCode)</label><input id="cIdCode" value="1C26TYY-OTHER"></div>
+    <div><label>Pháp nhân</label><select id="cFlagHtc"><option value="1">1 - HTC</option><option value="2">2 - HTCLD</option></select></div>
+    <div><label>Thuế suất (%)</label><input id="cVat" type="number" value="10" style="width:80px"></div>
+    <div><label>Tên đơn vị mua</label><input id="cCompany" placeholder="Đại lý Hyundai Đông Đô"></div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div><label>VIN *</label><input id="dVin" placeholder="RLUB1234567899001"></div>
+    <div><label>Số máy</label><input id="dEng" placeholder="G4FM99001"></div>
+    <div><label>Đặc tả xe</label><input id="dSpec" placeholder="ACCENT-1.5AT"></div>
+    <div><label>Giá xe HĐ (TT) *</label><input id="dPrice" type="number" value="550000000"></div>
+    <button id="btnAddCar">Thêm xe vào lưới</button>
+    <button id="btnCreate" class="primary">Lưu hóa đơn đặc biệt</button>
+    <span id="msg" class="msg"></span>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>STT</th><th>VIN</th><th>Số máy</th><th>Đặc tả</th><th>VAT (%)</th><th>Giá HĐ (TT)</th><th>Tiền thuế GTGT</th><th>Đơn giá chưa VAT</th><th>Xóa</th></tr></thead>
+      <tbody id="draftRows"><tr><td colspan="9" class="muted">Chưa có xe trên lưới.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><label>Mã HĐ</label><input id="fCode"></div>
+    <div><label>Đại lý</label><input id="fDealer"></div>
+    <div><label>Trạng thái</label><select id="fStatus"><option value="">Tất cả</option><option value="P">P</option><option value="A">A</option><option value="R">R</option><option value="C">C</option></select></div>
+    <button id="btnSearch" class="primary">Tìm kiếm</button>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>Mã HĐ</th><th>Số HĐ</th><th>Ngày HĐ</th><th>Đại lý</th><th>Ngân hàng</th><th>Pháp nhân</th><th>Tổng tiền hàng</th><th>Thuế GTGT</th><th>Tổng TT</th><th>TT</th><th>Thao tác</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="11" class="muted">Nhấn Tìm kiếm.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem("minihtc_token") || null;
+let DRAFT = [];
+let LIST = [];
+const F = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+async function ensureToken() {
+  if (TOKEN) return TOKEN;
+  try {
+    const r = await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
+    if (r.ok) { const t = (await r.text()).trim(); try { const d = JSON.parse(t); TOKEN = d.access_token || d.token || t; } catch (_) { TOKEN = t; } if (TOKEN) return TOKEN; }
+  } catch (_) {}
+  return TOKEN;
+}
+function H(extra) { return Object.assign({"Authorization": "Bearer " + TOKEN}, extra || {}); }
+function say(t) { F("msg").textContent = t; }
+
+function renderDraft() {
+  F("draftRows").innerHTML = DRAFT.length ? DRAFT.map((d, i) => {
+    const thue = Math.round(d.HTCUnitPrice / 100 * d.HTCVAT);
+    const dg = d.HTCUnitPrice - thue;
+    return `<tr>
+      <td>${i + 1}</td><td><b>${esc(d.VIN)}</b></td><td>${esc(d.EngineNo)}</td><td>${esc(d.SpecCode)}</td>
+      <td>${d.HTCVAT}%</td><td>${d.HTCUnitPrice.toLocaleString("vi-VN")}</td>
+      <td>${thue.toLocaleString("vi-VN")}</td><td>${dg.toLocaleString("vi-VN")}</td>
+      <td><button data-rm="${i}">Bớt xe</button></td>
+    </tr>`;
+  }).join("") : '<tr><td colspan="9" class="muted">Chưa có xe trên lưới.</td></tr>';
+}
+
+function renderList() {
+  F("rows").innerHTML = LIST.length ? LIST.map(o => `
+    <tr>
+      <td><b>${esc(o.HTCInvoiceCode)}</b></td>
+      <td>${esc(o.HTCInvoiceNo)}</td>
+      <td>${esc(o.HTCInvoiceDate)}</td>
+      <td>${esc(o.DealerCode)}</td>
+      <td>${esc(o.BankCode)}</td>
+      <td>${esc(o.FlagisHTC)}</td>
+      <td>${Number(o.CONGTIEN_HANG || 0).toLocaleString("vi-VN")}</td>
+      <td>${Number(o.CONGTIEN_THUEGTGT || 0).toLocaleString("vi-VN")}</td>
+      <td>${Number(o.CONGTIEN_TT || 0).toLocaleString("vi-VN")}</td>
+      <td><span class="pill">${esc(o.VatHTCStatus)}</span></td>
+      <td>
+        ${o.VatHTCStatus === "P" ? `<button data-app="${esc(o.HTCInvoiceCode)}">Xác nhận</button> <button data-rej="${esc(o.HTCInvoiceCode)}">Từ chối</button>` : ""}
+      </td>
+    </tr>`).join("") : '<tr><td colspan="11" class="muted">Không có hóa đơn đặc biệt HTC.</td></tr>';
+}
+
+async function load() {
+  await ensureToken();
+  const qs = new URLSearchParams();
+  if (F("fCode").value.trim()) qs.set("htcInvoiceCode", F("fCode").value.trim());
+  if (F("fDealer").value.trim()) qs.set("dealerCode", F("fDealer").value.trim());
+  if (F("fStatus").value) qs.set("status", F("fStatus").value);
+  const r = await fetch("/api/fin/htc-special-invoices?" + qs.toString(), { headers: H() });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  LIST = d.items || [];
+  renderList();
+}
+
+F("btnAddCar").addEventListener("click", () => {
+  const vin = F("dVin").value.trim().toUpperCase();
+  if (!vin) { say("Nhập số VIN trước khi thêm xe."); return; }
+  DRAFT.push({
+    VIN: vin, EngineNo: F("dEng").value.trim(), SpecCode: F("dSpec").value.trim(),
+    HTCUnitPrice: parseFloat(F("dPrice").value || "0"), HTCVAT: parseFloat(F("cVat").value || "10")
+  });
+  F("dVin").value = "";
+  renderDraft();
+});
+F("draftRows").addEventListener("click", e => {
+  if (e.target.dataset.rm !== undefined) { DRAFT.splice(parseInt(e.target.dataset.rm, 10), 1); renderDraft(); }
+});
+F("btnCreate").addEventListener("click", async () => {
+  await ensureToken();
+  const body = {
+    HTCInvoiceCode: F("cCode").value.trim() || null,
+    DealerCode: F("cDealer").value.trim(),
+    BankCode: F("cBank").value.trim(),
+    InvoiceIDCode: F("cIdCode").value.trim(),
+    InvoiceIDType: "OTHER",
+    FlagisHTC: F("cFlagHtc").value,
+    VAT: parseFloat(F("cVat").value || "10"),
+    CompanyName: F("cCompany").value.trim() || null,
+    Details: DRAFT
+  };
+  const r = await fetch("/api/fin/htc-special-invoices", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Tạo hóa đơn đặc biệt thành công: " + d.HTCInvoiceCode);
+  DRAFT = [];
+  renderDraft();
+  load();
+});
+F("btnSearch").addEventListener("click", load);
+F("rows").addEventListener("click", async e => {
+  const appCode = e.target.dataset.app;
+  const rejCode = e.target.dataset.rej;
+  if (!appCode && !rejCode) return;
+  await ensureToken();
+  const code = appCode || rejCode;
+  const r = await fetch("/api/fin/htc-special-invoices/" + encodeURIComponent(code) + "/approve", {
+    method: "POST", headers: H({"Content-Type": "application/json"}), body: JSON.stringify({ Reject: Boolean(rejCode) })
+  });
+  const d = await r.json();
+  if (!r.ok) { say((d.errorCode || r.status) + ": " + d.error); return; }
+  say("Đã cập nhật hóa đơn " + code + " -> " + d.VatHTCStatus);
+  load();
+});
+
+load();
+</script>
+</body></html>
