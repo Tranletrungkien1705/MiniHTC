@@ -2,7 +2,11 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ensureToken } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
+import ParityClosurePage from './ParityClosurePage'
 
+/**
+ * Trình hiển thị màn hình đối chiếu 1:1 bên trong Workspace React (hỗ trợ cả iframe HTML và trang Parity Closure).
+ */
 export default function ScreenViewerPage() {
   const { fileName } = useParams()
   const nav = useNavigate()
@@ -14,6 +18,10 @@ export default function ScreenViewerPage() {
   useEffect(() => {
     ensureToken(false).then(t => setToken(t || ''))
   }, [decoded])
+
+  if (decoded.startsWith('closure_')) {
+    return <ParityClosurePage initialScreen={decoded} />
+  }
 
   const srcUrl = decoded ? `/${decoded}${token ? `?token=${encodeURIComponent(token)}` : ''}` : ''
 

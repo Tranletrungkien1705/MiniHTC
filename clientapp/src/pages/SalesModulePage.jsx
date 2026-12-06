@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { api, fmtDate, fmtMoney, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { Flash, Modal, PageHeader, PickerField, PopupPickerModal, ScreenListPanel, StatusBadge, TabBar } from '../components/UiKit'
+import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 
 const SALES_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'sales')
 
@@ -320,7 +321,21 @@ export default function SalesModulePage() {
           </div>
 
           {soDetail && (
-            <Modal title={`Chi tiết dòng SO: ${soDetail.soCode}`} onClose={() => setSoDetail(null)}>
+            <Modal
+              title={`Chi tiết dòng SO: ${soDetail.soCode}`}
+              size="wide"
+              onClose={() => setSoDetail(null)}
+              footer={
+                <>
+                  <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In đơn hàng</button>
+                  <button type="button" className="btn sm" onClick={() => setSoDetail(null)}>Đóng</button>
+                </>
+              }
+            >
+              <WorkflowStepper
+                steps={['Tạo đơn (P)', 'Duyệt C1 (A1)', 'Duyệt C2 (A2)']}
+                currentIdx={soDetail.status === 'A2' ? 2 : soDetail.status === 'A1' ? 1 : 0}
+              />
               <div className="table-wrap">
                 <table>
                   <thead><tr><th>Model</th><th>Spec</th><th>Màu</th><th>SL YC</th><th>Đơn giá</th><th>Ghi chú</th></tr></thead>
@@ -399,7 +414,18 @@ export default function SalesModulePage() {
           </div>
 
           {dcDetail && (
-            <Modal title="Danh sách xe trong Hợp đồng" onClose={() => setDcDetail(null)}>
+            <Modal
+              title="Danh sách xe trong Hợp đồng"
+              size="wide"
+              onClose={() => setDcDetail(null)}
+              footer={
+                <>
+                  <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Hợp đồng</button>
+                  <button type="button" className="btn sm" onClick={() => setDcDetail(null)}>Đóng</button>
+                </>
+              }
+            >
+              <WorkflowStepper steps={['Khởi tạo (P)', 'Đã duyệt (A)']} currentIdx={dcDetail.status === 'A' ? 1 : 0} />
               <div className="table-wrap">
                 <table>
                   <thead><tr><th>CarId</th><th>Model</th><th>Spec</th><th>Màu</th><th>Đơn giá</th></tr></thead>
@@ -476,7 +502,21 @@ export default function SalesModulePage() {
           </div>
 
           {doDetail && (
-            <Modal title={`Chi tiết DO: ${doDetail.do?.doNo || ''}`} size="wide" onClose={() => setDoDetail(null)}>
+            <Modal
+              title={`Chi tiết DO: ${doDetail.do?.doNo || ''}`}
+              size="wide"
+              onClose={() => setDoDetail(null)}
+              footer={
+                <>
+                  <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Lệnh xuất xe</button>
+                  <button type="button" className="btn sm" onClick={() => setDoDetail(null)}>Đóng</button>
+                </>
+              }
+            >
+              <WorkflowStepper
+                steps={['Chờ duyệt (P)', 'Duyệt C1 (A1)', 'Duyệt C2 (A2)']}
+                currentIdx={doDetail.do?.status === 'A2' ? 2 : doDetail.do?.status === 'A1' ? 1 : 0}
+              />
               <div className="table-wrap">
                 <table>
                   <thead><tr><th>VIN</th><th>Model</th><th>Kho</th><th>Tỉ lệ TT</th><th>Tỉ lệ BL</th></tr></thead>

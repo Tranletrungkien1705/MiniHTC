@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { addDaysIso, api, fmtDate, fmtMoney, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar } from '../components/UiKit'
+import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar } from '../components/UiKit'
+import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 
 const FIN_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'finance')
 
@@ -11,6 +12,7 @@ export default function FinanceModulePage() {
 
   // 1. BankPM
   const [pms, setPms] = useState([])
+  const [pmDetail, setPmDetail] = useState(null)
   const [pmFilter, setPmFilter] = useState({ dealer: '', pmNo: '', status: '' })
   const [pmForm, setPmForm] = useState({
     dealerCode: '', bankPaymentNo: '', bankCodeSend: '', bankCodeReceive: '', funds: 'VONDAILY',
@@ -19,6 +21,7 @@ export default function FinanceModulePage() {
 
   // 2. BankGrt
   const [grts, setGrts] = useState([])
+  const [grtDetail, setGrtDetail] = useState(null)
   const [grtFilter, setGrtFilter] = useState({ dealer: '', bank: '', grtNo: '', status: '' })
   const [grtForm, setGrtForm] = useState({
     dealerCode: '', bankCode: '', bankGuaranteeNo: '', guaranteeType: 'BL', term: 45,
@@ -171,6 +174,7 @@ export default function FinanceModulePage() {
                       <td><StatusBadge value={p.paymentStatus} /></td>
                       <td>{fmtDate(p.createdDate)}</td>
                       <td className="row">
+                        <button type="button" className="btn xs ghost" onClick={async () => { try { const d = await api.bankPmCars(p.paymentNo); setPmDetail({ header: p, cars: d.cars || d.items || [] }) } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Chi tiết</button>
                         {p.paymentStatus === 'P' && <button type="button" className="btn xs success" onClick={async () => { try { await api.bankPmAction(p.paymentNo, 'approve', {}); loadPms() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Duyệt</button>}
                         {p.paymentStatus === 'A' && <button type="button" className="btn xs" onClick={async () => { try { await api.bankPmAction(p.paymentNo, 'confirm', {}); loadPms() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Xác nhận</button>}
                       </td>
@@ -180,6 +184,40 @@ export default function FinanceModulePage() {
               </table>
             </div>
           </div>
+
+          {pmDetail && (
+            <Modal
+              title={`Chi tiết Phiếu thanh toán: ${pmDetail.header?.paymentNo}`}
+              size="wide"
+              onClose={() => setPmDetail(null)}
+              footer={
+                <>
+                  <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Phiếu TT</button>
+                  <button type="button" className="btn sm" onClick={() => setPmDetail(null)}>Đóng</button>
+                </>
+              }
+            >
+              <WorkflowStepper
+                steps={['Khởi tạo (P)', 'Đã duyệt (A)', 'Đã xác nhận / Đẩy NH']}
+                currentIdx={pmDetail.header?.pmtBakingStatus === '1' ? 2 : pmDetail.header?.paymentStatus === 'A' ? 1 : 0}
+              />
+              <div className="dl">
+                <div className="dl-item"><span className="k">Đại lý</span><span className="v">{pmDetail.header?.dealerCode}</span></div>
+                <div className="dl-item"><span className="k">NH Nhận</span><span className="v">{pmDetail.header?.bankCodeReceive || '—'}</span></div>
+                <div className="dl-item"><span className="k">Tổng tiền</span><span className="v">{fmtMoney(pmDetail.header?.totalAmount)}</span></div>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>CarId / VIN</th><th>Số HĐ ĐL</th><th>Số BL</th><th>Số tiền</th></tr></thead>
+                  <tbody>
+                    {(pmDetail.cars || []).map((c, i) => (
+                      <tr key={i}><td className="mono">{c.carId || c.vin}</td><td>{c.dlrCtrNo || '—'}</td><td>{c.guaranteeNo || '—'}</td><td className="right">{fmtMoney(c.amount || c.amountCurrent)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Modal>
+          )}
         </>
       )}
 
@@ -246,6 +284,7 @@ export default function FinanceModulePage() {
                       <td className="right">{fmtMoney(g.totalAmount)}</td>
                       <td><StatusBadge value={g.status} /></td>
                       <td className="row">
+                        <button type="button" className="btn xs ghost" onClick={async () => { try { const d = await api.bankGrtCars(g.guaranteeNo); setGrtDetail({ header: g, cars: d.cars || d.items || [] }) } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Chi tiết</button>
                         {g.status === 'P' && <button type="button" className="btn xs success" onClick={async () => { try { await api.bankGrtAction(g.guaranteeNo, 'approve', { termActualQ: g.term || 45 }); setMsg({ ok: true, text: `Đã duyệt ${g.guaranteeNo}` }); loadGrts() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Duyệt</button>}
                         {g.status === 'P' && <button type="button" className="btn xs danger" onClick={async () => { try { await api.bankGrtAction(g.guaranteeNo, 'reject'); loadGrts() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Từ chối</button>}
                       </td>
@@ -255,6 +294,41 @@ export default function FinanceModulePage() {
               </table>
             </div>
           </div>
+
+          {grtDetail && (
+            <Modal
+              title={`Chi tiết Thư bảo lãnh: ${grtDetail.header?.guaranteeNo}`}
+              size="wide"
+              onClose={() => setGrtDetail(null)}
+              footer={
+                <>
+                  <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Thư Bảo lãnh</button>
+                  <button type="button" className="btn sm" onClick={() => setGrtDetail(null)}>Đóng</button>
+                </>
+              }
+            >
+              <WorkflowStepper
+                steps={['Khởi tạo (P)', 'Đã duyệt (A)', 'Tất toán']}
+                currentIdx={grtDetail.header?.flagSettled === '1' ? 2 : grtDetail.header?.status === 'A' ? 1 : 0}
+              />
+              <div className="dl">
+                <div className="dl-item"><span className="k">Số BL NH</span><span className="v">{grtDetail.header?.bankGuaranteeNo || '—'}</span></div>
+                <div className="dl-item"><span className="k">Đại lý</span><span className="v">{grtDetail.header?.dealerCode}</span></div>
+                <div className="dl-item"><span className="k">Ngân hàng</span><span className="v">{grtDetail.header?.bankCode}</span></div>
+                <div className="dl-item"><span className="k">Tổng tiền</span><span className="v">{fmtMoney(grtDetail.header?.totalAmount)}</span></div>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>VIN</th><th>Giá trị BL</th><th>% BL</th><th>Trạng thái</th></tr></thead>
+                  <tbody>
+                    {(grtDetail.cars || []).map((c, i) => (
+                      <tr key={i}><td className="mono">{c.vin || c.vIN}</td><td className="right">{fmtMoney(c.grtValue)}</td><td>{c.grtPercent}%</td><td><StatusBadge value={c.guaranteeDetailStatus || 'P'} /></td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Modal>
+          )}
         </>
       )}
 

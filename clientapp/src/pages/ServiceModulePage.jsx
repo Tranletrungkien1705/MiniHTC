@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { api, fmtDate, fmtMoney } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar } from '../components/UiKit'
+import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 
 const SER_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'service')
 const RO_FLOW = ['HRO', 'INGA', 'RPRD', 'CEND', 'PAID', 'FNS']
@@ -180,7 +181,21 @@ export default function ServiceModulePage() {
           </div>
 
           {roDetail && (
-            <Modal title={`Chi tiết RO: ${roDetail.ro?.roNo || roDetail.ro?.rONo || ''}`} size="wide" onClose={() => setRoDetail(null)}>
+            <Modal
+              title={`Chi tiết Lệnh sửa chữa: ${roDetail.ro?.roNo || roDetail.ro?.rONo || ''}`}
+              size="wide"
+              onClose={() => setRoDetail(null)}
+              footer={
+                <>
+                  <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Lệnh RO</button>
+                  <button type="button" className="btn sm" onClick={() => setRoDetail(null)}>Đóng</button>
+                </>
+              }
+            >
+              <WorkflowStepper
+                steps={['Tiếp nhận (HRO)', 'Vào xưởng (INGA)', 'Sửa xong (RPRD)', 'Kiểm tra (CEND)', 'Thanh toán (PAID)', 'Hoàn tất (FNS)']}
+                currentIdx={Math.max(0, RO_FLOW.indexOf(roDetail.ro?.status))}
+              />
               <h4 style={{ margin: '0 0 6px' }}>Công việc</h4>
               <div className="table-wrap" style={{ marginBottom: 12 }}>
                 <table>

@@ -5284,5 +5284,6 @@ public static class Seeder
         foreach (var dr in legacyDrs)
             dr.Status = dr.Status switch { "Draft" or "Sent" => "P", "Approved" => "A", "Rejected" => "R", _ => dr.Status };
         await db.SaveChangesAsync();
+        await EnterpriseSeeder.SeedRichDataAsync(db);
     }
 }

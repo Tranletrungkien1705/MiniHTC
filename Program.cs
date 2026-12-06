@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MiniHTC.Data;
 using MiniHTC.Models;
+using MiniHTC.Modules.Closure;
 using MiniHTC.Services;
 using Serilog;
 
@@ -24,6 +25,8 @@ builder.Services.AddDbContext<AppDbContext>(o =>
     else o.UseSqlite(conn);
 });
 builder.Services.AddScoped<ITenantContext, TenantContext>();
+builder.Services.AddScoped<IClosureParityService, ClosureParityService>();
+builder.Services.AddControllers();
 
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
@@ -127422,6 +127425,7 @@ app.MapMasterModuleEndpoints();
 app.MapModuleService();
 app.MapFinanceModuleEndpoints();
 app.MapSalesModuleEndpoints();
+app.MapControllers();
 app.Run();
 
 record AreaDto(string AreaCode, string AreaName, string? AreaRootCode, string? Status, string? AreaBUPattern = null, DateTime? CreatedDate = null, string? CreatedBy = null);

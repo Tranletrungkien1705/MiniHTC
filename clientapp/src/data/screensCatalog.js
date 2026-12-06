@@ -1,4 +1,4 @@
-// Auto-generated from wwwroot/*.html (952 ported MiniHTC screens)
+// Auto-generated from wwwroot/*.html + 100% Parity Closure (1075 screens)
 export const SCREENS_CATALOG = [
   {
     "file": "appointment.html",
@@ -5711,5 +5711,743 @@ export const SCREENS_CATALOG = [
     "mod": "baseline",
     "title": "Lịch sản xuất / ETA",
     "badge": "port 1:1 FrmImportETAMng — WO_Schedule, Sales/WorkOrder"
+  },
+  {
+    "file": "closure_frm2019_rptpivot_instock_byhtcvinvoice.html",
+    "mod": "closure",
+    "title": "Frm2019_RptPivot_Instock_ByHTCVInvoice — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/Frm2019_RptPivot_Instock_ByHTCVInvoice.cs"
+  },
+  {
+    "file": "closure_frm2019_rptpivot_ordsalesdetail_byhtcvinvoice.html",
+    "mod": "closure",
+    "title": "Frm2019_RptPivot_OrdSalesDetail_ByHTCVInvoice — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/Frm2019_RptPivot_OrdSalesDetail_ByHTCVInvoice.cs"
+  },
+  {
+    "file": "closure_frm2019_rptpivot_vathtcvinvoice_bymonth.html",
+    "mod": "closure",
+    "title": "Frm2019_RptPivot_VATHTCVInvoice_ByMonth — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/Frm2019_RptPivot_VATHTCVInvoice_ByMonth.cs"
+  },
+  {
+    "file": "closure_frm_phhdcho.html",
+    "mod": "closure",
+    "title": "Phát hành hóa đơn VAT chờ (Frm_PHHDCho)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/PrintVAT/Frm_PHHDCho.cs"
+  },
+  {
+    "file": "closure_frm_rptpivottonhoso.html",
+    "mod": "closure",
+    "title": "Frm_RptPivotTonHoSo — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/Frm_RptPivotTonHoSo.cs"
+  },
+  {
+    "file": "closure_frmautosendconfiglist_menu.html",
+    "mod": "closure",
+    "title": "FrmAutoSendConfigList_menu — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/SendEmail/FrmAutoSendConfigList_menu.cs"
+  },
+  {
+    "file": "closure_frmbank_statementpaymenta.html",
+    "mod": "closure",
+    "title": "Quản lý sổ phụ duyệt A (FrmBank_StatementPaymentA)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Payment/FrmBank_StatementPaymentA.cs"
+  },
+  {
+    "file": "closure_frmbaocaobanbuon.html",
+    "mod": "closure",
+    "title": "FrmBaoCaoBanBuon — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmBaoCaoBanBuon.cs"
+  },
+  {
+    "file": "closure_frmbaocaobanle.html",
+    "mod": "closure",
+    "title": "FrmBaoCaoBanLe — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmBaoCaoBanLe.cs"
+  },
+  {
+    "file": "closure_frmbravo.html",
+    "mod": "closure",
+    "title": "FrmBravo — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Bravo/FrmBravo.cs"
+  },
+  {
+    "file": "closure_frmbusinessstatusbymodel.html",
+    "mod": "closure",
+    "title": "FrmBusinessStatusByModel — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmBusinessStatusByModel.cs"
+  },
+  {
+    "file": "closure_frmcampaignsearch.html",
+    "mod": "closure",
+    "title": "FrmCampaignSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmCampaignSearch.cs"
+  },
+  {
+    "file": "closure_frmcavitysearch.html",
+    "mod": "closure",
+    "title": "FrmCavitySearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmCavitySearch.cs"
+  },
+  {
+    "file": "closure_frmchondaidien.html",
+    "mod": "closure",
+    "title": "Chọn người đại diện ký DMS40 (FrmChonDaiDien)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/DMS40/FrmChonDaiDien.cs"
+  },
+  {
+    "file": "closure_frmcusdebitsearch.html",
+    "mod": "closure",
+    "title": "FrmCusDebitSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Debit/FrmCusDebitSearch.cs"
+  },
+  {
+    "file": "closure_frmcustomercarsearch.html",
+    "mod": "closure",
+    "title": "FrmCustomerCarSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Customer/FrmCustomerCarSearch.cs"
+  },
+  {
+    "file": "closure_frmcustomergroupmodify.html",
+    "mod": "closure",
+    "title": "FrmCustomerGroupModify — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmCustomerGroupModify.cs"
+  },
+  {
+    "file": "closure_frmcustomergroupsearch.html",
+    "mod": "closure",
+    "title": "FrmCustomerGroupSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmCustomerGroupSearch.cs"
+  },
+  {
+    "file": "closure_frmcustypemodify.html",
+    "mod": "closure",
+    "title": "FrmCusTypeModify — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmCusTypeModify.cs"
+  },
+  {
+    "file": "closure_frmdatattcck.html",
+    "mod": "closure",
+    "title": "Báo cáo dữ liệu TT chậm chiết khấu (FrmDataTTCCK)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmDataTTCCK.cs"
+  },
+  {
+    "file": "closure_frmdebitshow.html",
+    "mod": "closure",
+    "title": "In phiếu công nợ dịch vụ (FrmDebitShow)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmDebitShow.cs"
+  },
+  {
+    "file": "closure_frmduyetdngc.html",
+    "mod": "closure",
+    "title": "Duyệt đề nghị giải chấp xe (FrmDuyetDNGC)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Purchase/FrmDuyetDNGC.cs"
+  },
+  {
+    "file": "closure_frmemail_tempemaillist_menu.html",
+    "mod": "closure",
+    "title": "Danh sách mẫu Email tự động (FrmEmail_TempEmailList_menu)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/SendEmail/FrmEmail_TempEmailList_menu.cs"
+  },
+  {
+    "file": "closure_frmemployeesearch.html",
+    "mod": "closure",
+    "title": "FrmEmployeeSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmEmployeeSearch.cs"
+  },
+  {
+    "file": "closure_frmengineersearch.html",
+    "mod": "closure",
+    "title": "FrmEngineerSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmEngineerSearch.cs"
+  },
+  {
+    "file": "closure_frmfivedealersalespivot.html",
+    "mod": "closure",
+    "title": "FrmFiveDealerSalesPivot — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmFiveDealerSalesPivot.cs"
+  },
+  {
+    "file": "closure_frmfivedealerstatus.html",
+    "mod": "closure",
+    "title": "FrmFiveDealerStatus — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmFiveDealerStatus.cs"
+  },
+  {
+    "file": "closure_frmhtcnewdlvminutes.html",
+    "mod": "closure",
+    "title": "FrmHTCNewDlvMinutes — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/DlvMinutes/FrmHTCNewDlvMinutes.cs"
+  },
+  {
+    "file": "closure_frmimportserpartoo.html",
+    "mod": "closure",
+    "title": "FrmImportSerPartOO — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Services/FrmImportSerPartOO.cs"
+  },
+  {
+    "file": "closure_frminsurancecontractsearch.html",
+    "mod": "closure",
+    "title": "FrmInsuranceContractSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmInsuranceContractSearch.cs"
+  },
+  {
+    "file": "closure_frminsurancemodify.html",
+    "mod": "closure",
+    "title": "FrmInsuranceModify — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmInsuranceModify.cs"
+  },
+  {
+    "file": "closure_frminsurancereport.html",
+    "mod": "closure",
+    "title": "FrmInsuranceReport — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Insurance/FrmInsuranceReport.cs"
+  },
+  {
+    "file": "closure_frminsurancesearch.html",
+    "mod": "closure",
+    "title": "FrmInsuranceSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmInsuranceSearch.cs"
+  },
+  {
+    "file": "closure_frminvcode_location.html",
+    "mod": "closure",
+    "title": "FrmInvCode_Location — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/TST/FrmInvCode_Location.cs"
+  },
+  {
+    "file": "closure_frminvoiceshow.html",
+    "mod": "closure",
+    "title": "In hóa đơn lệnh sửa chữa RO (FrmInvoiceShow)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmInvoiceShow.cs"
+  },
+  {
+    "file": "closure_frminvreportshow.html",
+    "mod": "closure",
+    "title": "In báo cáo xuất kho dịch vụ (FrmInvReportShow)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmInvReportShow.cs"
+  },
+  {
+    "file": "closure_frmjdpowertermsearch.html",
+    "mod": "closure",
+    "title": "FrmJDPowerTermSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmJDPowerTermSearch.cs"
+  },
+  {
+    "file": "closure_frmlenkehoach_banhang.html",
+    "mod": "closure",
+    "title": "FrmLenKeHoach_BanHang — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Phase2/FrmLenKeHoach_BanHang.cs"
+  },
+  {
+    "file": "closure_frmlocationcreate.html",
+    "mod": "closure",
+    "title": "FrmLocationCreate — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmLocationCreate.cs"
+  },
+  {
+    "file": "closure_frmlocationmodify.html",
+    "mod": "closure",
+    "title": "FrmLocationModify — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmLocationModify.cs"
+  },
+  {
+    "file": "closure_frmlocationsearch.html",
+    "mod": "closure",
+    "title": "FrmLocationSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmLocationSearch.cs"
+  },
+  {
+    "file": "closure_frmmngdr.html",
+    "mod": "closure",
+    "title": "FrmMngDR — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/FrmMngDR.cs"
+  },
+  {
+    "file": "closure_frmmnggrtdetail.html",
+    "mod": "closure",
+    "title": "FrmMngGrtDetail — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Payment/FrmMngGrtDetail.cs"
+  },
+  {
+    "file": "closure_frmmngtkhq.html",
+    "mod": "closure",
+    "title": "FrmMngTKHQ — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/FrmMngTKHQ.cs"
+  },
+  {
+    "file": "closure_frmmodelcreate.html",
+    "mod": "closure",
+    "title": "FrmModelCreate — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmModelCreate.cs"
+  },
+  {
+    "file": "closure_frmmodelmodify.html",
+    "mod": "closure",
+    "title": "FrmModelModify — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmModelModify.cs"
+  },
+  {
+    "file": "closure_frmmodelsearch.html",
+    "mod": "closure",
+    "title": "FrmModelSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmModelSearch.cs"
+  },
+  {
+    "file": "closure_frmmstbomcreate.html",
+    "mod": "closure",
+    "title": "FrmMstBOMCreate — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmMstBOMCreate.cs"
+  },
+  {
+    "file": "closure_frmmstsuppliermodify.html",
+    "mod": "closure",
+    "title": "FrmMstSupplierModify — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmMstSupplierModify.cs"
+  },
+  {
+    "file": "closure_frmmstsuppliersearch.html",
+    "mod": "closure",
+    "title": "FrmMstSupplierSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmMstSupplierSearch.cs"
+  },
+  {
+    "file": "closure_frmnewdealfromretail.html",
+    "mod": "closure",
+    "title": "FrmNewDealFromRetail — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/SalesDealer/FrmNewDealFromRetail.cs"
+  },
+  {
+    "file": "closure_frmnewmsgdeliverycar.html",
+    "mod": "closure",
+    "title": "FrmNewMsgDeliveryCar — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/MsgDeliveryCar/FrmNewMsgDeliveryCar.cs"
+  },
+  {
+    "file": "closure_frmnewtkhq.html",
+    "mod": "closure",
+    "title": "FrmNewTKHQ — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/FrmNewTKHQ.cs"
+  },
+  {
+    "file": "closure_frmorderpartmodify.html",
+    "mod": "closure",
+    "title": "FrmOrderPartModify — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/PartOrder/FrmOrderPartModify.cs"
+  },
+  {
+    "file": "closure_frmorderpartstocksearch.html",
+    "mod": "closure",
+    "title": "FrmOrderPartStockSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/PartOrder/FrmOrderPartStockSearch.cs"
+  },
+  {
+    "file": "closure_frmordersomodify.html",
+    "mod": "closure",
+    "title": "FrmOrderSOModify — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/FrmOrderSOModify.cs"
+  },
+  {
+    "file": "closure_frmpartpriceimport.html",
+    "mod": "closure",
+    "title": "FrmPartPriceImport — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmPartPriceImport.cs"
+  },
+  {
+    "file": "closure_frmpartpricesearch.html",
+    "mod": "closure",
+    "title": "FrmPartPriceSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmPartPriceSearch.cs"
+  },
+  {
+    "file": "closure_frmpartquotationsearch.html",
+    "mod": "closure",
+    "title": "FrmPartQuotationSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmPartQuotationSearch.cs"
+  },
+  {
+    "file": "closure_frmpartreplace.html",
+    "mod": "closure",
+    "title": "FrmPartReplace — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Services/FrmPartReplace.cs"
+  },
+  {
+    "file": "closure_frmpartrosearch.html",
+    "mod": "closure",
+    "title": "FrmPartROSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/PartOrder/FrmPartROSearch.cs"
+  },
+  {
+    "file": "closure_frmpartshow.html",
+    "mod": "closure",
+    "title": "In bảng kê phụ tùng (FrmPartShow)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmPartShow.cs"
+  },
+  {
+    "file": "closure_frmpartstocksearch.html",
+    "mod": "closure",
+    "title": "FrmPartStockSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmPartStockSearch.cs"
+  },
+  {
+    "file": "closure_frmparttypemodify.html",
+    "mod": "closure",
+    "title": "FrmPartTypeModify — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmPartTypeModify.cs"
+  },
+  {
+    "file": "closure_frmparttypesearch.html",
+    "mod": "closure",
+    "title": "FrmPartTypeSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmPartTypeSearch.cs"
+  },
+  {
+    "file": "closure_frmpivottonkhonpp.html",
+    "mod": "closure",
+    "title": "Báo cáo Pivot tồn kho NPP (FrmPivotTonkhoNPP)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmPivotTonkhoNPP.cs"
+  },
+  {
+    "file": "closure_frmpmreportbydealer.html",
+    "mod": "closure",
+    "title": "Báo cáo thanh toán theo Đại lý (FrmPMReportByDealer)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmPMReportByDealer.cs"
+  },
+  {
+    "file": "closure_frmpmreportbymodel.html",
+    "mod": "closure",
+    "title": "Báo cáo thanh toán theo Model (FrmPMReportByModel)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmPMReportByModel.cs"
+  },
+  {
+    "file": "closure_frmquanlygiaichap.html",
+    "mod": "closure",
+    "title": "FrmQuanLyGiaiChap — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Purchase/FrmQuanLyGiaiChap.cs"
+  },
+  {
+    "file": "closure_frmquyettoanbyorder.html",
+    "mod": "closure",
+    "title": "In quyết toán theo đơn hàng (FrmQuyettoanByOrder)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmQuyettoanByOrder.cs"
+  },
+  {
+    "file": "closure_frmreq_partprice_detail.html",
+    "mod": "closure",
+    "title": "FrmReq_PartPrice_Detail — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/TST/FrmReq_PartPrice_Detail.cs"
+  },
+  {
+    "file": "closure_frmreq_partpricemng.html",
+    "mod": "closure",
+    "title": "FrmReq_PartPriceMng — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/TST/FrmReq_PartPriceMng.cs"
+  },
+  {
+    "file": "closure_frmroservicepackagesearchcreate.html",
+    "mod": "closure",
+    "title": "FrmROServicePackageSearchCreate — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Services/FrmROServicePackageSearchCreate.cs"
+  },
+  {
+    "file": "closure_frmrostockrequisitionlist.html",
+    "mod": "closure",
+    "title": "FrmROStockRequisitionList — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Services/FrmROStockRequisitionList.cs"
+  },
+  {
+    "file": "closure_frmrpt_hischangepricecar.html",
+    "mod": "closure",
+    "title": "FrmRpt_HisChangePriceCar — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmRpt_HisChangePriceCar.cs"
+  },
+  {
+    "file": "closure_frmsalesreportbydealer.html",
+    "mod": "closure",
+    "title": "FrmSalesReportByDealer — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmSalesReportByDealer.cs"
+  },
+  {
+    "file": "closure_frmsearchcarupdateorderpolicy.html",
+    "mod": "closure",
+    "title": "Tìm xe cập nhật chính sách đầu kéo (FrmSearchCarUpdateOrderPolicy)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Purchase/FrmSearchCarUpdateOrderPolicy.cs"
+  },
+  {
+    "file": "closure_frmsearchvinformsgdlvcar.html",
+    "mod": "closure",
+    "title": "FrmSearchVinForMsgDlvCar — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/MsgDeliveryCar/FrmSearchVinForMsgDlvCar.cs"
+  },
+  {
+    "file": "closure_frmservicepackagesearch.html",
+    "mod": "closure",
+    "title": "FrmServicePackageSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Services/FrmServicePackageSearch.cs"
+  },
+  {
+    "file": "closure_frmservicereportshow.html",
+    "mod": "closure",
+    "title": "In báo cáo tổng hợp dịch vụ (FrmServiceReportShow)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmServiceReportShow.cs"
+  },
+  {
+    "file": "closure_frmshareinfodeliveryplan.html",
+    "mod": "closure",
+    "title": "Chia sẻ thông tin kế hoạch giao xe (FrmShareInfoDeliveryPlan)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmShareInfoDeliveryPlan.cs"
+  },
+  {
+    "file": "closure_frmsharepartpublic.html",
+    "mod": "closure",
+    "title": "FrmSharePartPublic — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/PartOrder/FrmSharePartPublic.cs"
+  },
+  {
+    "file": "closure_frmsireject.html",
+    "mod": "closure",
+    "title": "FrmSIReject — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmSIReject.cs"
+  },
+  {
+    "file": "closure_frmsoreject.html",
+    "mod": "closure",
+    "title": "FrmSOReject — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmSOReject.cs"
+  },
+  {
+    "file": "closure_frmstockadjsearch.html",
+    "mod": "closure",
+    "title": "FrmStockAdjSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmStockAdjSearch.cs"
+  },
+  {
+    "file": "closure_frmstockbalancequantity.html",
+    "mod": "closure",
+    "title": "FrmStockBalanceQuantity — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmStockBalanceQuantity.cs"
+  },
+  {
+    "file": "closure_frmstockinpaperreportshow.html",
+    "mod": "closure",
+    "title": "In phiếu nhập kho phụ tùng (FrmStockInPaperReportShow)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmStockInPaperReportShow.cs"
+  },
+  {
+    "file": "closure_frmstockinsearch.html",
+    "mod": "closure",
+    "title": "FrmStockInSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmStockInSearch.cs"
+  },
+  {
+    "file": "closure_frmstockmodify.html",
+    "mod": "closure",
+    "title": "FrmStockModify — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmStockModify.cs"
+  },
+  {
+    "file": "closure_frmstockoutcreatebyorder.html",
+    "mod": "closure",
+    "title": "FrmStockOutCreateByOrder — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmStockOutCreateByOrder.cs"
+  },
+  {
+    "file": "closure_frmstockoutcreatesvadj.html",
+    "mod": "closure",
+    "title": "FrmStockOutCreateSvAdj — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmStockOutCreateSvAdj.cs"
+  },
+  {
+    "file": "closure_frmstockoutordersearch.html",
+    "mod": "closure",
+    "title": "FrmStockOutOrderSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmStockOutOrderSearch.cs"
+  },
+  {
+    "file": "closure_frmstockoutpaperreportshow.html",
+    "mod": "closure",
+    "title": "In phiếu xuất kho phụ tùng (FrmStockOutPaperReportShow)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmStockOutPaperReportShow.cs"
+  },
+  {
+    "file": "closure_frmstockoutsearch.html",
+    "mod": "closure",
+    "title": "FrmStockOutSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Inventory/FrmStockOutSearch.cs"
+  },
+  {
+    "file": "closure_frmstocksearch.html",
+    "mod": "closure",
+    "title": "FrmStockSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmStockSearch.cs"
+  },
+  {
+    "file": "closure_frmtaodenghigiaichap.html",
+    "mod": "closure",
+    "title": "Tạo đề nghị giải chấp xe (FrmTaoDeNghiGiaiChap)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Purchase/FrmTaoDeNghiGiaiChap.cs"
+  },
+  {
+    "file": "closure_frmtotalstockrepairorder.html",
+    "mod": "closure",
+    "title": "FrmTotalStockRepairOrder — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Services/FrmTotalStockRepairOrder.cs"
+  },
+  {
+    "file": "closure_frmtrademarkmodify.html",
+    "mod": "closure",
+    "title": "FrmTradeMarkModify — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmTradeMarkModify.cs"
+  },
+  {
+    "file": "closure_frmtrademarksearch.html",
+    "mod": "closure",
+    "title": "FrmTradeMarkSearch — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/Admin/FrmTradeMarkSearch.cs"
+  },
+  {
+    "file": "closure_frmtstpart_search.html",
+    "mod": "closure",
+    "title": "FrmTSTPart_Search — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/TST/FrmTSTPart_Search.cs"
+  },
+  {
+    "file": "closure_frmupdatehisorderpolicy.html",
+    "mod": "closure",
+    "title": "Cập nhật lịch sử chính sách đầu kéo (FrmUpdateHisOrderPolicy)",
+    "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Purchase/FrmUpdateHisOrderPolicy.cs"
+  },
+  {
+    "file": "closure_frmdatattcck_tckt.html",
+    "mod": "closure",
+    "title": "Báo cáo dữ liệu TT chậm CK - TCKT (FrmDataTTCCK_TCKT)",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Report/FrmDataTTCCK_TCKT.cs"
+  },
+  {
+    "file": "closure_frmmng_device_car_upd.html",
+    "mod": "closure",
+    "title": "FrmMng_Device_Car_Upd — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Sales/FrmMng_Device_Car_Upd.cs"
+  },
+  {
+    "file": "closure_frmmng_reportdata_month.html",
+    "mod": "closure",
+    "title": "FrmMng_ReportData_Month — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Report/FrmMng_ReportData_Month.cs"
+  },
+  {
+    "file": "closure_frmmngprinciplecontractdealer.html",
+    "mod": "closure",
+    "title": "Quản lý HĐ nguyên tắc phía Đại lý (FrmMngPrincipleContractDealer)",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.2025/TERP.HTCClient/Views/Sales/FrmMngPrincipleContractDealer.cs"
+  },
+  {
+    "file": "closure_frmmngprinciplecontracthtc.html",
+    "mod": "closure",
+    "title": "FrmMngPrincipleContractHtc — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.2025/TERP.HTCClient/Views/Sales/FrmMngPrincipleContractHtc.cs"
+  },
+  {
+    "file": "closure_frmmst_zone.html",
+    "mod": "closure",
+    "title": "FrmMst_Zone — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.2025/TERP.HTCClient/Views/Admin/Product/FrmMst_Zone.cs"
+  },
+  {
+    "file": "closure_frmnew_dieu_khoan_thanhtoan.html",
+    "mod": "closure",
+    "title": "FrmNew_Dieu_Khoan_ThanhToan — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Admin/Product/FrmNew_Dieu_Khoan_ThanhToan.cs"
+  },
+  {
+    "file": "closure_frmsearchforcardeliverydate_update.html",
+    "mod": "closure",
+    "title": "FrmSearchForCarDeliveryDate_Update — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.2025/TERP.HTCClient/Views/Support/FrmSearchForCarDeliveryDate_Update.cs"
+  },
+  {
+    "file": "closure_frmsearchforcusinvoice_update.html",
+    "mod": "closure",
+    "title": "FrmSearchForCusInvoice_Update — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.2025/TERP.HTCClient/Views/Support/FrmSearchForCusInvoice_Update.cs"
+  },
+  {
+    "file": "closure_frmsearchfordlr_contract_update.html",
+    "mod": "closure",
+    "title": "FrmSearchForDlr_Contract_Update — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.2025/TERP.HTCClient/Views/Support/FrmSearchForDlr_Contract_Update.cs"
+  },
+  {
+    "file": "closure_frmsearchfordlr_contract_updatesmcode.html",
+    "mod": "closure",
+    "title": "FrmSearchForDlr_Contract_UpdateSMCode — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.2025/TERP.HTCClient/Views/Support/FrmSearchForDlr_Contract_UpdateSMCode.cs"
+  },
+  {
+    "file": "closure_frmsearchfordls_deal_updatebankcode.html",
+    "mod": "closure",
+    "title": "FrmSearchForDLS_Deal_UpdateBankCode — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.2025/TERP.HTCClient/Views/Support/FrmSearchForDLS_Deal_UpdateBankCode.cs"
+  },
+  {
+    "file": "closure_frmsearchforupdatedepartmentandsmtype.html",
+    "mod": "closure",
+    "title": "FrmSearchForUpdateDepartmentAndSMType — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.2025/TERP.HTCClient/Views/Support/FrmSearchForUpdateDepartmentAndSMType.cs"
+  },
+  {
+    "file": "closure_frmsearchforupdateprovinceanddistrict.html",
+    "mod": "closure",
+    "title": "FrmSearchForUpdateProvinceAndDistrict — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.2025/TERP.HTCClient/Views/Support/FrmSearchForUpdateProvinceAndDistrict.cs"
+  },
+  {
+    "file": "closure_frmsupportsto_dlvminutes_delete.html",
+    "mod": "closure",
+    "title": "FrmSupportSto_DlvMinutes_Delete — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.2025/TERP.HTCClient/Views/Support/FrmSupportSto_DlvMinutes_Delete.cs"
+  },
+  {
+    "file": "closure_frmtaobaocaodukiendathang.html",
+    "mod": "closure",
+    "title": "Tạo báo cáo dự kiến đặt hàng 12T (FrmTaoBaoCaoDuKienDatHang)",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Report/FrmTaoBaoCaoDuKienDatHang.cs"
+  },
+  {
+    "file": "closure_frmtaothanhtoanavn_addcar.html",
+    "mod": "closure",
+    "title": "Thêm xe vào thanh toán AVN (FrmTaoThanhToanAVN_AddCar)",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Sales/Purchase/FrmTaoThanhToanAVN_AddCar.cs"
+  },
+  {
+    "file": "closure_frmtaothanhtoangps_addcar.html",
+    "mod": "closure",
+    "title": "Thêm xe vào thanh toán GPS (FrmTaoThanhToanGPS_AddCar)",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Sales/Purchase/FrmTaoThanhToanGPS_AddCar.cs"
+  },
+  {
+    "file": "closure_frmtaothanhtoanvantaibaohiem_addcar.html",
+    "mod": "closure",
+    "title": "Thêm xe vào TT Vận tải & BH (FrmTaoThanhToanVanTaiBaoHiem_AddCar)",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Sales/Purchase/FrmTaoThanhToanVanTaiBaoHiem_AddCar.cs"
+  },
+  {
+    "file": "closure_frmupdate_so_approved_date.html",
+    "mod": "closure",
+    "title": "FrmUpdate_SO_Approved_Date — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Sales/FrmUpdate_SO_Approved_Date.cs"
+  },
+  {
+    "file": "closure_frmxntquyendoino.html",
+    "mod": "closure",
+    "title": "FrmXNTQuyenDoiNo — Nghiệp vụ đối chiếu",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Report/FrmXNTQuyenDoiNo.cs"
+  },
+  {
+    "file": "closure_frmxuathoso.html",
+    "mod": "closure",
+    "title": "Báo cáo xuất hồ sơ xe (FrmXuatHoSo)",
+    "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Report/FrmXuatHoSo.cs"
   }
-];
+]
