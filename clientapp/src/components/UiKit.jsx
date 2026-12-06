@@ -241,7 +241,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   availVin: {
-    title: 'Chọn Số khung VIN khả dụng (Car_VIN)',
+    title: 'Chọn Số khung VIN khả dụng trong kho',
     fetch: lookups.availVins,
     keyField: 'vin',
     labelField: 'modelCode',
@@ -252,6 +252,35 @@ export const PICKER_CONFIGS = {
       { k: 'colorCode', l: 'Màu' },
       { k: 'storageCodeCurrent', l: 'Kho hiện tại' },
       { k: 'engineNo', l: 'Số máy' },
+    ]
+  },
+  allVin: {
+    title: 'Chọn Số khung VIN (Toàn hệ thống)',
+    fetch: lookups.allVins,
+    keyField: 'vin',
+    labelField: 'modelCode',
+    cols: [
+      { k: 'vin', l: 'VIN' },
+      { k: 'modelCode', l: 'Model' },
+      { k: 'specCode', l: 'Spec' },
+      { k: 'colorCode', l: 'Màu' },
+      { k: 'dealerCode', l: 'Đại lý' },
+      { k: 'storageCodeCurrent', l: 'Kho' },
+      { k: 'engineNo', l: 'Số máy' },
+    ]
+  },
+  customerVin: {
+    title: 'Chọn Xe khách hàng / Dịch vụ',
+    fetch: lookups.serviceCars,
+    keyField: 'vin',
+    labelField: 'plateNo',
+    cols: [
+      { k: 'vin', l: 'VIN (Số khung)' },
+      { k: 'plateNo', l: 'Biển số' },
+      { k: 'cusName', l: 'Khách hàng' },
+      { k: 'modelCode', l: 'Model' },
+      { k: 'dealerCode', l: 'Đại lý' },
+      { k: 'source', l: 'Nguồn' },
     ]
   },
   guarantee: {
@@ -423,6 +452,16 @@ export function PickerField({ label, type, value, onChange, onPickRow, placehold
   )
 }
 
+export function cleanScreenText(text) {
+  return String(text || '')
+    .replace(/\s*\(port\s*1:1[^)]*\)/gi, '')
+    .replace(/\bport\s*1:1\b[^—\-\n]*/gi, '')
+    .replace(/\s*\(Frm[A-Za-z0-9_]+\)/g, '')
+    .replace(/\b[a-z]+_[a-z0-9_-]+\.html\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
 export function ScreenListPanel({ screens, title, defaultPageSize = 48 }) {
   const nav = useNavigate()
   const [q, setQ] = useState('')
@@ -444,13 +483,13 @@ export function ScreenListPanel({ screens, title, defaultPageSize = 48 }) {
     <div className="card">
       <div className="card-header">
         <div>
-          <h3 className="card-title">{title || 'Danh sách màn hình chuẩn 1:1'} ({filtered.length})</h3>
-          <div className="muted" style={{ fontSize: 12 }}>Bấm vào màn hình để mở trực tiếp bên trong khung React Workspace (giữ nguyên sidebar & token).</div>
+          <h3 className="card-title">{title || 'Danh sách màn hình nghiệp vụ'} ({filtered.length})</h3>
+          <div className="muted" style={{ fontSize: 12 }}>Bấm vào màn hình để mở trực tiếp bên trong không gian làm việc.</div>
         </div>
         <div className="row">
           <input
             style={{ width: 280 }}
-            placeholder="Lọc theo tên màn hình, Frm*, file..."
+            placeholder="Lọc theo tên màn hình, nghiệp vụ..."
             value={q}
             onChange={e => { setQ(e.target.value); setPage(1) }}
           />
@@ -461,12 +500,10 @@ export function ScreenListPanel({ screens, title, defaultPageSize = 48 }) {
       <div className="screen-grid">
         {slice.map(s => (
           <div key={s.file} className="screen-card">
-            <div className="stitle">{s.title}</div>
-            <div className="sfile">{s.file}</div>
-            <div className="sbadge">{s.badge}</div>
-            <div className="row" style={{ marginTop: 4 }}>
+            <div className="stitle">{cleanScreenText(s.title) || s.title}</div>
+            <div className="row" style={{ marginTop: 6 }}>
               <button type="button" className="btn xs" onClick={() => nav(`/screen/${encodeURIComponent(s.file)}`)}>
-                Mở Workspace
+                Mở chức năng
               </button>
               <a className="btn xs ghost" href={`/${s.file}`} target="_blank" rel="noreferrer">
                 Tab mới
@@ -517,8 +554,8 @@ export function AuthModal({ onClose, onSuccess }) {
       </div>
       <div className="form-grid">
         <div>
-          <label>X-Api-Key (Tenant Org)</label>
-          <input value={apiKey} onChange={e => setKey(e.target.value)} placeholder="demo-htc" style={{ width: '100%' }} />
+          <label>X-Api-Key (Mã đơn vị)</label>
+          <input value={apiKey} onChange={e => setKey(e.target.value)} placeholder="Nhập mã đơn vị" style={{ width: '100%' }} />
         </div>
       </div>
       <div style={{ marginBottom: 12 }}>

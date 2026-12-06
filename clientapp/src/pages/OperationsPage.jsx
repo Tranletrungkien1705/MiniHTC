@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { PageHeader, ScreenListPanel, TabBar, useQueryTab } from '../components/UiKit'
 
@@ -11,21 +11,21 @@ export default function OperationsPage() {
   return (
     <div>
       <PageHeader
-        title="Vận hành, Phân quyền & Màn hình Baseline (Operations)"
-        subtitle={`74 màn Operations (ops_*.html) + 367 màn Baseline nền tảng = ${OPS_SCREENS.length + BASELINE_SCREENS.length} màn hình`}
+        title="Vận hành, Phân quyền & Màn hình Nền tảng"
+        subtitle={`Tổng hợp ${OPS_SCREENS.length + BASELINE_SCREENS.length} chức năng vận hành hệ thống và màn hình nền tảng`}
       />
 
       <TabBar
         active={tab}
         onChange={setTab}
         tabs={[
-          { key: 'ops', label: '74 màn Operations (ops_*.html)', count: OPS_SCREENS.length },
-          { key: 'baseline', label: '367 màn Baseline nền tảng', count: BASELINE_SCREENS.length },
+          { key: 'ops', label: 'Vận hành & Phân quyền', count: OPS_SCREENS.length },
+          { key: 'baseline', label: 'Màn hình Nền tảng', count: BASELINE_SCREENS.length },
         ]}
       />
 
-      {tab === 'ops' && <ScreenListPanel screens={OPS_SCREENS} title="74 màn hình Vận hành & Tiện ích (ops_*.html)" />}
-      {tab === 'baseline' && <ScreenListPanel screens={BASELINE_SCREENS} title="367 màn hình Baseline (*.html)" />}
+      {tab === 'ops' && <ScreenListPanel screens={OPS_SCREENS} title="Danh mục chức năng Vận hành & Tiện ích" />}
+      {tab === 'baseline' && <ScreenListPanel screens={BASELINE_SCREENS} title="Danh mục chức năng Nền tảng" />}
     </div>
   )
 }

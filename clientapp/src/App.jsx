@@ -1,5 +1,5 @@
 /**
- * App.jsx — Khung ứng dụng 2 tầng eCore+ Enterprise Layout cho MiniHTC.
+ * App.jsx — Khung ứng dụng 2 tầng cho MiniHTC Enterprise ERP.
  * - Tầng 1: Topbar thương hiệu Hyundai Deep Navy (#002c5f) gồm 6 phân hệ chính, Ctrl+K và liên kết Portal.
  * - Tầng 2: Sidebar trái nền sáng (#ffffff) thu gọn được, chỉ hiển thị nhóm & màn hình của phân hệ đang chọn.
  */
@@ -8,7 +8,7 @@ import { Link, Outlet, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { ensureToken, getAuthUser } from './api'
 import { SCREENS_CATALOG } from './data/screensCatalog'
 import { TOP_MODULES, resolveActiveTopModule } from './data/navigationConfig'
-import { AuthModal } from './components/UiKit'
+import { AuthModal, cleanScreenText } from './components/UiKit'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import DashboardPage from './pages/DashboardPage'
 import SalesModulePage from './pages/SalesModulePage'
@@ -117,7 +117,7 @@ function Shell() {
     () => resolveActiveTopModule(loc.pathname, activeScreenMeta?.mod),
     [loc.pathname, activeScreenMeta?.mod]
   )
-  const pageTitle = activeScreenMeta?.title || ROUTE_TITLES[loc.pathname] || 'MiniHTC Enterprise ERP'
+  const pageTitle = cleanScreenText(activeScreenMeta?.title) || ROUTE_TITLES[loc.pathname] || 'MiniHTC Enterprise ERP'
 
   const moduleScreens = useMemo(() => {
     const allowed = new Set(activeModule.catalogMods || [])
@@ -155,10 +155,10 @@ function Shell() {
       sub: path,
     }))
     const screenItems = SCREENS_CATALOG.map(s => ({
-      label: s.title,
+      label: cleanScreenText(s.title) || s.title,
       group: MOD_GROUP_LABELS[s.mod] || s.mod,
       path: `/screen/${encodeURIComponent(s.file)}`,
-      sub: s.file,
+      sub: MOD_GROUP_LABELS[s.mod] || s.mod,
     }))
     return [...modItems, ...screenItems]
   }, [])
@@ -173,22 +173,22 @@ function Shell() {
   }
 
   return (
-    <div className="ecore-shell">
-      <header className="ecore-topbar">
-        <Link to="/" className="ecore-brand" onClick={() => setNavQuery('')}>
-          <div className="ecore-brand-mark">HTC</div>
+    <div className="htc-shell">
+      <header className="htc-topbar">
+        <Link to="/" className="htc-brand" onClick={() => setNavQuery('')}>
+          <div className="htc-brand-mark">HTC</div>
           <div>
-            <div className="ecore-brand-name">MiniHTC</div>
-            <div className="ecore-brand-sub">Enterprise ERP</div>
+            <div className="htc-brand-name">MiniHTC</div>
+            <div className="htc-brand-sub">Enterprise ERP</div>
           </div>
         </Link>
 
-        <nav className="ecore-top-tabs" aria-label="Phân hệ chính">
+        <nav className="htc-top-tabs" aria-label="Phân hệ chính">
           {TOP_MODULES.map(mod => (
             <button
               key={mod.id}
               type="button"
-              className={`ecore-top-tab ${activeModule.id === mod.id ? 'active' : ''}`}
+              className={`htc-top-tab ${activeModule.id === mod.id ? 'active' : ''}`}
               onClick={() => handleSelectTopModule(mod)}
             >
               <Icon name={mod.icon} size={15} />
@@ -197,34 +197,34 @@ function Shell() {
           ))}
         </nav>
 
-        <div className="ecore-top-right">
+        <div className="htc-top-right">
           <button
             type="button"
-            className="ecore-top-btn"
+            className="htc-top-btn"
             onClick={() => setCmdOpen(true)}
-            title="Tìm nhanh toàn bộ 1.075 màn hình (Ctrl+K)"
+            title="Tìm nhanh toàn bộ màn hình (Ctrl+K)"
           >
             <Icon name="search" size={14} />
             <span>Tìm nhanh</span>
-            <span className="ecore-kbd">Ctrl+K</span>
+            <span className="htc-kbd">Ctrl+K</span>
           </button>
 
           <button
             type="button"
-            className="ecore-top-btn"
+            className="htc-top-btn"
             onClick={() => setShowAuth(true)}
             title="Phiên xác thực JWT"
           >
-            <span className={`ecore-user-dot ${user ? 'on' : 'off'}`} />
+            <span className={`htc-user-dot ${user ? 'on' : 'off'}`} />
             <span>{user ? user.name : 'Đăng nhập'}</span>
           </button>
 
           <a
-            className="ecore-top-btn"
+            className="htc-top-btn"
             href="https://minisso.onrender.com/portal"
             target="_blank"
             rel="noreferrer"
-            title="Mở Cổng dịch vụ MiniSSO Portal"
+            title="Mở Cổng dịch vụ Khách hàng"
           >
             <span>Portal</span>
             <Icon name="external" size={13} />
@@ -232,15 +232,15 @@ function Shell() {
         </div>
       </header>
 
-      <div className="ecore-body">
-        <aside className={`ecore-sidebar ${collapsed ? 'collapsed' : ''}`}>
-          <div className="ecore-sidebar-head">
-            <span className="ecore-sidebar-title" title={activeModule.sidebarTitle}>
+      <div className="htc-body">
+        <aside className={`htc-sidebar ${collapsed ? 'collapsed' : ''}`}>
+          <div className="htc-sidebar-head">
+            <span className="htc-sidebar-title" title={activeModule.sidebarTitle}>
               {activeModule.sidebarTitle}
             </span>
             <button
               type="button"
-              className="ecore-collapse-btn"
+              className="htc-collapse-btn"
               onClick={() => setCollapsed(c => !c)}
               title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
               aria-label="Thu gọn thanh điều hướng"
@@ -249,8 +249,8 @@ function Shell() {
             </button>
           </div>
 
-          <div className="ecore-sidebar-search">
-            <div className="ecore-search-wrap">
+          <div className="htc-sidebar-search">
+            <div className="htc-search-wrap">
               <input
                 value={navQuery}
                 onChange={e => setNavQuery(e.target.value)}
@@ -260,7 +260,7 @@ function Shell() {
               {navQuery && (
                 <button
                   type="button"
-                  className="ecore-search-clear"
+                  className="htc-search-clear"
                   onClick={() => setNavQuery('')}
                   title="Xóa lọc"
                 >
@@ -268,7 +268,7 @@ function Shell() {
                 </button>
               )}
             </div>
-            <div className="ecore-search-meta">
+            <div className="htc-search-meta">
               <span>{moduleScreens.length} màn phân hệ</span>
               <button
                 type="button"
@@ -280,14 +280,14 @@ function Shell() {
             </div>
           </div>
 
-          <nav className="ecore-subnav" aria-label="Điều hướng phân hệ">
+          <nav className="htc-subnav" aria-label="Điều hướng phân hệ">
             {filteredMenuGroups.map(group => {
               const isOpen = navQuery.trim() ? true : (openGroups[group.id] !== false)
               return (
-                <div key={group.id} className="ecore-acc-group">
+                <div key={group.id} className="htc-acc-group">
                   <button
                     type="button"
-                    className="ecore-acc-head"
+                    className="htc-acc-head"
                     onClick={() => toggleGroup(group.id)}
                     aria-expanded={isOpen}
                   >
@@ -295,7 +295,7 @@ function Shell() {
                     <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={13} />
                   </button>
                   {(isOpen || collapsed) && (
-                    <div className="ecore-acc-body">
+                    <div className="htc-acc-body">
                       {group.items.map(it => {
                         const active = isLinkActive(it.to, loc.pathname, loc.search)
                         return (
@@ -303,11 +303,11 @@ function Shell() {
                             key={it.to}
                             to={it.to}
                             title={it.label}
-                            className={`ecore-sublink ${active ? 'active' : ''}`}
+                            className={`htc-sublink ${active ? 'active' : ''}`}
                           >
                             <Icon name={it.icon} size={15} />
-                            <span className="ecore-sublink-text">{it.label}</span>
-                            {it.badge !== undefined && <span className="ecore-subbadge">{it.badge}</span>}
+                            <span className="htc-sublink-text">{it.label}</span>
+                            {it.badge !== undefined && <span className="htc-subbadge">{it.badge}</span>}
                           </Link>
                         )
                       })}
@@ -318,11 +318,11 @@ function Shell() {
             })}
 
             {!collapsed && navQuery.trim() && (
-              <div className="ecore-acc-group" style={{ marginTop: 8 }}>
-                <div className="ecore-acc-head" style={{ cursor: 'default' }}>
-                  <span>Màn hình 1:1 khớp ({matchedModuleScreens.length}{matchedModuleScreens.length === 30 ? '+' : ''})</span>
+              <div className="htc-acc-group" style={{ marginTop: 8 }}>
+                <div className="htc-acc-head" style={{ cursor: 'default' }}>
+                  <span>Màn hình khớp ({matchedModuleScreens.length}{matchedModuleScreens.length === 30 ? '+' : ''})</span>
                 </div>
-                <div className="ecore-acc-body">
+                <div className="htc-acc-body">
                   {matchedModuleScreens.map(s => {
                     const target = `/screen/${encodeURIComponent(s.file)}`
                     const active = loc.pathname === target
@@ -330,10 +330,10 @@ function Shell() {
                       <Link
                         key={s.file}
                         to={target}
-                        className={`ecore-screen-hit ${active ? 'active' : ''}`}
+                        className={`htc-screen-hit ${active ? 'active' : ''}`}
                       >
-                        <span>{s.title}</span>
-                        <small>{s.file}</small>
+                        <span>{cleanScreenText(s.title) || s.title}</span>
+                        <small>{MOD_GROUP_LABELS[s.mod] || s.mod}</small>
                       </Link>
                     )
                   })}
@@ -347,8 +347,8 @@ function Shell() {
             )}
           </nav>
 
-          <div className="ecore-sidebar-foot">
-            <span>{SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn 1:1</span>
+          <div className="htc-sidebar-foot">
+            <span>{SCREENS_CATALOG.length.toLocaleString('vi-VN')} chức năng</span>
             <button
               type="button"
               className="btn xs ghost"
@@ -359,8 +359,8 @@ function Shell() {
           </div>
         </aside>
 
-        <div className="ecore-main">
-          <div className="ecore-subbar">
+        <div className="htc-main">
+          <div className="htc-subbar">
             <div className="breadcrumb">
               <span>MiniHTC</span>
               <span>/</span>

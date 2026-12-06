@@ -1,12 +1,12 @@
 /**
- * ParityClosurePage.jsx — Không gian nghiệp vụ hợp nhất 100% đối chiếu 1:1 từ 2021.1.TCMotor & 2010.HTC.
- * Phủ đủ toàn bộ biểu mẫu Tài chính bổ sung, Chính sách đặt hàng, Dự kiến đặt hàng 12T,
- * Báo cáo quản trị bổ sung, Mẫu in dịch vụ/phụ tùng, và Danh mục đối chiếu 219 màn hình.
+ * ParityClosurePage.jsx — Không gian nghiệp vụ mở rộng (TCMotor & HTC).
+ * Phủ đầy đủ biểu mẫu Tài chính bổ sung, Chính sách đặt hàng, Dự kiến đặt hàng 12T,
+ * Báo cáo quản trị bổ sung, Mẫu in dịch vụ/phụ tùng, và Danh mục màn hình nghiệp vụ.
  */
 import React, { useEffect, useState } from 'react'
 import { api, fmtDate, fmtMoney, fmtNum, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
+import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
 import { Icon } from '../components/EnterprisePrimitives'
 
 const CLOSURE_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'closure')
@@ -50,6 +50,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
   const cleanCode = initialScreen.replace(/\.html$/i, '').toLowerCase()
   const [tab, setTab] = useQueryTab(TAB_MAP_BY_CODE[cleanCode] || 'finance', ['finance', 'sales', 'reports', 'serviceprint', 'email', 'catalog'])
   const [msg, setMsg] = useState(null)
+  const [closureDetail, setClosureDetail] = useState(null)
 
   useEffect(() => {
     if (cleanCode && TAB_MAP_BY_CODE[cleanCode]) {
@@ -240,8 +241,8 @@ export default function ParityClosurePage({ initialScreen = '' }) {
   return (
     <div>
       <PageHeader
-        title="Nghiệp vụ Đối chiếu & Hoàn thiện 100% (TCMotor & HTC)"
-        subtitle="Không gian làm việc chuyên trách cho các biểu mẫu, báo cáo quản trị, chứng từ in và danh mục mở rộng 1:1"
+        title="Nghiệp vụ Mở rộng & Đối chiếu (TCMotor & HTC)"
+        subtitle="Không gian làm việc cho các biểu mẫu tài chính nâng cao, chính sách đặt hàng, báo cáo quản trị và chứng từ in"
         actions={<button type="button" className="btn sm ghost no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In chứng từ</button>}
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
@@ -263,7 +264,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
         <>
           <div className="split-2">
             <form className="card" onSubmit={saveStmt}>
-              <div className="card-header"><h3 className="card-title">Sổ phụ duyệt A (FrmBank_StatementPaymentA)</h3></div>
+              <div className="card-header"><h3 className="card-title">Sổ phụ duyệt A</h3></div>
               <div className="form-grid">
                 <PickerField label="Đại lý" type="dealer" value={stmtForm.dealerCode} onChange={v => setStmtForm({ ...stmtForm, dealerCode: v })} required />
                 <PickerField label="Ngân hàng" type="bank" value={stmtForm.bankCode} onChange={v => setStmtForm({ ...stmtForm, bankCode: v })} required />
@@ -277,7 +278,9 @@ export default function ParityClosurePage({ initialScreen = '' }) {
                   <thead><tr><th>Số sổ phụ</th><th>Đại lý</th><th>NH</th><th>Số tiền</th><th>TT</th></tr></thead>
                   <tbody>
                     {stmtList.map(s => (
-                      <tr key={s.id}><td className="mono"><b>{s.statementNo}</b></td><td>{s.dealerCode}</td><td>{s.bankCode}</td><td className="right">{fmtMoney(s.amount)}</td><td><StatusBadge value={s.status} /></td></tr>
+                      <tr key={s.id} className="clickable" onClick={() => setClosureDetail({ title: `Sổ phụ: ${s.statementNo}`, pairs: [['Số sổ phụ', s.statementNo], ['Đại lý', s.dealerCode], ['Ngân hàng', s.bankCode], ['Số tài khoản', s.accountNo], ['Số tiền', fmtMoney(s.amount)], ['Nội dung', s.remittanceDetail], ['Trạng thái', s.status]] })}>
+                        <td className="mono"><b>{s.statementNo}</b></td><td>{s.dealerCode}</td><td>{s.bankCode}</td><td className="right">{fmtMoney(s.amount)}</td><td><StatusBadge value={s.status} /></td>
+                      </tr>
                     ))}
                     {stmtList.length === 0 && <tr><td colSpan={5} className="muted center">Chưa có bản ghi sổ phụ.</td></tr>}
                   </tbody>
@@ -287,7 +290,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
 
             <div className="card">
               <div className="card-header">
-                <h3 className="card-title">Phát hành Hóa đơn VAT chờ (Frm_PHHDCho)</h3>
+                <h3 className="card-title">Phát hành Hóa đơn VAT chờ</h3>
                 <button type="button" className="btn sm success" onClick={releaseVat}>Phát hành đã chọn</button>
               </div>
               <div className="table-wrap">
@@ -316,7 +319,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
               <div className="form-grid">
                 <PickerField label="Đại lý" type="dealer" value={mortForm.dealerCode} onChange={v => setMortForm({ ...mortForm, dealerCode: v })} required />
                 <PickerField label="Ngân hàng" type="bank" value={mortForm.bankCode} onChange={v => setMortForm({ ...mortForm, bankCode: v })} required />
-                <PickerField label="Số khung VIN" type="availVin" value={mortForm.vin} onChange={v => setMortForm({ ...mortForm, vin: v })} required />
+                <PickerField label="Số khung VIN" type="allVin" value={mortForm.vin} onChange={v => setMortForm({ ...mortForm, vin: v })} required />
                 <div><label>Ghi chú</label><input value={mortForm.remark} onChange={e => setMortForm({ ...mortForm, remark: e.target.value })} /></div>
               </div>
               <button type="submit" className="btn sm">Tạo Đề nghị giải chấp</button>
@@ -325,9 +328,9 @@ export default function ParityClosurePage({ initialScreen = '' }) {
                   <thead><tr><th>Số ĐNGC</th><th>Đại lý</th><th>NH</th><th>Số xe</th><th>TT</th><th>Thao tác</th></tr></thead>
                   <tbody>
                     {mortRels.map(r => (
-                      <tr key={r.proposalNo}>
+                      <tr key={r.proposalNo} className="clickable" onClick={() => setClosureDetail({ title: `Đề nghị giải chấp: ${r.proposalNo}`, pairs: [['Số ĐNGC', r.proposalNo], ['Đại lý', r.dealerCode], ['Ngân hàng', r.bankCode], ['Số xe', r.vinCount], ['Trạng thái', r.status]] })}>
                         <td className="mono"><b>{r.proposalNo}</b></td><td>{r.dealerCode}</td><td>{r.bankCode}</td><td>{r.vinCount}</td><td><StatusBadge value={r.status} /></td>
-                        <td className="row">
+                        <td className="row" onClick={e => e.stopPropagation()}>
                           {r.status === 'P' && (
                             <>
                               <button type="button" className="btn xs success" onClick={async () => { await api.closureMortgageReleaseDecide(r.proposalNo, { approve: true }); loadFinance() }}>Duyệt</button>
@@ -355,7 +358,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
                   </select>
                 </div>
                 <div><label>Số phiếu (tùy chọn)</label><input value={addCarForm.paymentNo} onChange={e => setAddCarForm({ ...addCarForm, paymentNo: e.target.value })} placeholder="Tự sinh theo ngày" /></div>
-                <PickerField label="Số khung VIN *" type="availVin" value={addCarForm.vin} onChange={v => setAddCarForm({ ...addCarForm, vin: v })} required />
+                <PickerField label="Số khung VIN *" type="allVin" value={addCarForm.vin} onChange={v => setAddCarForm({ ...addCarForm, vin: v })} required />
                 <div><label>Số tiền (VNĐ)</label><input type="number" value={addCarForm.amount} onChange={e => setAddCarForm({ ...addCarForm, amount: e.target.value })} /></div>
               </div>
               <button type="submit" className="btn sm">Thêm xe vào chứng từ</button>
@@ -370,7 +373,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
             <form className="card" onSubmit={applyOrderPolicy}>
               <div className="card-header"><h3 className="card-title">Cập nhật Chính sách đặt hàng xe đầu kéo</h3></div>
               <div className="form-grid">
-                <PickerField label="Số khung VIN *" type="availVin" value={policyForm.vin} onChange={v => setPolicyForm({ ...policyForm, vin: v })} required />
+                <PickerField label="Số khung VIN *" type="allVin" value={policyForm.vin} onChange={v => setPolicyForm({ ...policyForm, vin: v })} required />
                 <div><label>Mã chính sách *</label><input value={policyForm.policyCode} onChange={e => setPolicyForm({ ...policyForm, policyCode: e.target.value })} required /></div>
                 <div><label>Tên chính sách</label><input value={policyForm.policyName} onChange={e => setPolicyForm({ ...policyForm, policyName: e.target.value })} /></div>
                 <div><label>Ghi chú</label><input value={policyForm.remark} onChange={e => setPolicyForm({ ...policyForm, remark: e.target.value })} /></div>
@@ -390,16 +393,16 @@ export default function ParityClosurePage({ initialScreen = '' }) {
             </form>
 
             <div className="card">
-              <div className="card-header"><h3 className="card-title">HĐ Nguyên tắc Đại lý (FrmMngPrincipleContractDealer)</h3></div>
+              <div className="card-header"><h3 className="card-title">HĐ Nguyên tắc Đại lý</h3></div>
               <div className="table-wrap" style={{ marginBottom: 14 }}>
                 <table>
                   <thead><tr><th>Số HĐNT</th><th>Đại lý</th><th>Người ĐD</th><th>Ký ĐL</th><th>Thao tác</th></tr></thead>
                   <tbody>
                     {pcList.map(c => (
-                      <tr key={c.principleContractNo}>
+                      <tr key={c.principleContractNo} className="clickable" onClick={() => setClosureDetail({ title: `Hợp đồng nguyên tắc: ${c.principleContractNo}`, pairs: [['Số HĐNT', c.principleContractNo], ['Đại lý', c.dealerCode], ['Người đại diện', c.representative], ['Trạng thái ký', c.dealerSignStatus]] })}>
                         <td className="mono"><b>{c.principleContractNo}</b></td><td>{c.dealerCode}</td><td>{c.representative}</td>
                         <td><StatusBadge value={c.dealerSignStatus} /></td>
-                        <td>
+                        <td onClick={e => e.stopPropagation()}>
                           {c.dealerSignStatus !== 'A2' && (
                             <button type="button" className="btn xs success" onClick={async () => { await api.closurePrincipleDealerSign(c.principleContractNo, { partnerUserCode: 'dealer_admin' }); loadSales() }}>Ký xác nhận</button>
                           )}
@@ -409,7 +412,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
                   </tbody>
                 </table>
               </div>
-              <div className="section-h"><span>Người đại diện ký DMS40 (FrmChonDaiDien)</span></div>
+              <div className="section-h"><span>Người đại diện ký hợp đồng</span></div>
               <div className="table-wrap" style={{ maxHeight: 190, overflowY: 'auto' }}>
                 <table>
                   <thead><tr><th>Mã ĐL</th><th>Đại lý</th><th>Người đại diện</th><th>Chức vụ</th></tr></thead>
@@ -424,7 +427,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
           </div>
 
           <form className="card" onSubmit={saveForecast}>
-            <div className="card-header"><h3 className="card-title">Dự kiến đặt hàng 12 tháng (FrmTaoBaoCaoDuKienDatHang)</h3></div>
+            <div className="card-header"><h3 className="card-title">Dự kiến đặt hàng 12 tháng</h3></div>
             <div className="form-grid">
               <PickerField label="Đại lý" type="dealer" value={fcForm.dealerCode} onChange={v => setFcForm({ ...fcForm, dealerCode: v })} required />
               <PickerField label="Model xe" type="model" value={fcForm.modelCode} onChange={v => setFcForm({ ...fcForm, modelCode: v })} required />
@@ -450,13 +453,13 @@ export default function ParityClosurePage({ initialScreen = '' }) {
         <div className="card">
           <div className="toolbar">
             <select style={{ maxWidth: 360 }} value={rptType} onChange={e => { setRptType(e.target.value); loadReport(e.target.value) }}>
-              <option value="ttcck">Báo cáo Data TT chậm chiết khấu (FrmDataTTCCK)</option>
-              <option value="ttcck_tckt">Báo cáo Data TT chậm CK — TCKT (FrmDataTTCCK_TCKT)</option>
-              <option value="pivot_npp">Pivot lịch sử tồn kho NPP (FrmPivotTonkhoNPP)</option>
-              <option value="pm_dealer">Báo cáo thanh toán theo Đại lý (FrmPMReportByDealer)</option>
-              <option value="pm_model">Báo cáo thanh toán theo Model (FrmPMReportByModel)</option>
-              <option value="share_dlv">Chia sẻ kế hoạch giao xe (FrmShareInfoDeliveryPlan)</option>
-              <option value="xuathoso">Báo cáo xuất hồ sơ xe (FrmXuatHoSo)</option>
+              <option value="ttcck">Báo cáo Data TT chậm chiết khấu</option>
+              <option value="ttcck_tckt">Báo cáo Data TT chậm CK — Tài chính Kế toán</option>
+              <option value="pivot_npp">Pivot lịch sử tồn kho Nhà phân phối</option>
+              <option value="pm_dealer">Báo cáo thanh toán theo Đại lý</option>
+              <option value="pm_model">Báo cáo thanh toán theo Model</option>
+              <option value="share_dlv">Chia sẻ kế hoạch giao xe</option>
+              <option value="xuathoso">Báo cáo xuất hồ sơ xe</option>
             </select>
             <button type="button" className="btn sm" onClick={() => loadReport(rptType)}>Chạy báo cáo</button>
             {rptData.summary && <span className="pill ok">{rptData.summary}</span>}
@@ -485,14 +488,14 @@ export default function ParityClosurePage({ initialScreen = '' }) {
         <div className="card">
           <div className="toolbar">
             <select style={{ maxWidth: 360 }} value={printKind} onChange={e => { setPrintKind(e.target.value); loadServicePrint(e.target.value) }}>
-              <option value="RO_INVOICE">Hóa đơn thanh toán RO (FrmInvoiceShow)</option>
-              <option value="DEBIT_SHOW">Phiếu công nợ dịch vụ (FrmDebitShow)</option>
-              <option value="QUYET_TOAN">Quyết toán theo đơn hàng (FrmQuyettoanByOrder)</option>
-              <option value="SERVICE_RPT">Tổng hợp báo cáo dịch vụ (FrmServiceReportShow)</option>
-              <option value="INV_RPT">Báo cáo xuất kho dịch vụ (FrmInvReportShow)</option>
-              <option value="PART_SHOW">Bảng kê phụ tùng (FrmPartShow)</option>
-              <option value="STOCK_IN_PAPER">Phiếu nhập kho giấy (FrmStockInPaperReportShow)</option>
-              <option value="STOCK_OUT_PAPER">Phiếu xuất kho giấy (FrmStockOutPaperReportShow)</option>
+              <option value="RO_INVOICE">Hóa đơn thanh toán RO</option>
+              <option value="DEBIT_SHOW">Phiếu công nợ dịch vụ</option>
+              <option value="QUYET_TOAN">Quyết toán theo đơn hàng</option>
+              <option value="SERVICE_RPT">Tổng hợp báo cáo dịch vụ</option>
+              <option value="INV_RPT">Báo cáo xuất kho dịch vụ</option>
+              <option value="PART_SHOW">Bảng kê phụ tùng</option>
+              <option value="STOCK_IN_PAPER">Phiếu nhập kho giấy</option>
+              <option value="STOCK_OUT_PAPER">Phiếu xuất kho giấy</option>
             </select>
             <input style={{ maxWidth: 220 }} placeholder="Số RO / Biển số..." value={printRef} onChange={e => setPrintRef(e.target.value)} />
             <button type="button" className="btn sm" onClick={() => loadServicePrint(printKind)}>Tải mẫu in</button>
@@ -518,7 +521,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
       {tab === 'email' && (
         <div className="split-2">
           <form className="card" onSubmit={saveEmail}>
-            <div className="card-header"><h3 className="card-title">Quản lý Mẫu Email (FrmEmail_TempEmailList_menu)</h3></div>
+            <div className="card-header"><h3 className="card-title">Quản lý Mẫu Email Tự động</h3></div>
             <div className="form-grid">
               <div><label>Mã mẫu</label><input value={emlForm.templateCode} onChange={e => setEmlForm({ ...emlForm, templateCode: e.target.value })} placeholder="Tự sinh nếu để trống" /></div>
               <div><label>Tên mẫu *</label><input value={emlForm.templateName} onChange={e => setEmlForm({ ...emlForm, templateName: e.target.value })} required /></div>
@@ -544,7 +547,21 @@ export default function ParityClosurePage({ initialScreen = '' }) {
       )}
 
       {tab === 'catalog' && (
-        <ScreenListPanel screens={CLOSURE_SCREENS} title="Danh mục Màn hình Đối chiếu Bổ sung (2021.1.TCMotor & 2010.HTC)" />
+        <ScreenListPanel screens={CLOSURE_SCREENS} title="Danh mục Màn hình Nghiệp vụ Mở rộng" />
+      )}
+
+      {closureDetail && (
+        <Modal
+          title={closureDetail.title}
+          onClose={() => setClosureDetail(null)}
+          footer={<button type="button" className="btn sm" onClick={() => setClosureDetail(null)}>Đóng</button>}
+        >
+          <div className="dl">
+            {(closureDetail.pairs || []).map(([k, v], i) => (
+              <div key={i} className="dl-item"><span className="k">{k}</span><span className="v">{v ?? '—'}</span></div>
+            ))}
+          </div>
+        </Modal>
       )}
     </div>
   )

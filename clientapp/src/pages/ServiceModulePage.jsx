@@ -6,6 +6,14 @@ import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 
 const SER_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'service')
 const RO_FLOW = ['HRO', 'INGA', 'RPRD', 'CEND', 'PAID', 'FNS']
+const RO_STEP_NAMES = {
+  HRO: 'Đã có RO (HRO)',
+  INGA: 'Vào xưởng (INGA)',
+  RPRD: 'Sửa xong (RPRD)',
+  CEND: 'Kiểm tra cuối (CEND)',
+  PAID: 'Thanh toán (PAID)',
+  FNS: 'Hoàn tất (FNS)',
+}
 
 export default function ServiceModulePage() {
   const [tab, setTab] = useQueryTab('ro', ['ro', 'parts', 'screens'])
@@ -26,12 +34,19 @@ export default function ServiceModulePage() {
   const [stockIns, setStockIns] = useState([])
   const [orderParts, setOrderParts] = useState([])
   const [ptQ, setPtQ] = useState('')
+  const [partDocDetail, setPartDocDetail] = useState(null)
 
-  const loadRos = async () => { try { setRos((await api.repairOrders(roFilter)).items) } catch (e) { setMsg({ ok: false, text: e.message }) } }
+  const loadRos = async () => { try { const r = await api.repairOrders(roFilter); setRos(r.items); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] } }
   const loadParts = async () => {
     try {
       const [si, op] = await Promise.all([api.serStockIns({ stockInNo: ptQ }), api.serOrderParts({})])
       setStockIns(si.items); setOrderParts(op.items)
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+
+  const openRoDetail = async (roNo) => {
+    try {
+      setRoDetail(await api.repairOrderGet(roNo))
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
@@ -53,20 +68,39 @@ export default function ServiceModulePage() {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
-  const advRo = async (no, nextStatus) => {
+  const advRo = async (no, nextStatus, refreshDetail = false) => {
     try {
       const extra = nextStatus === 'PAID' ? { isCusPaymentAll: '1' } : {}
       await api.repairOrderAdvance(no, nextStatus, extra)
       setMsg({ ok: true, text: `Đã chuyển ${no} → ${nextStatus}` })
-      loadRos()
+      await loadRos()
+      if (refreshDetail) await openRoDetail(no)
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  }
+
+  const createRoFromQuote = async (no, refreshDetail = false) => {
+    try {
+      await api.repairOrderCreateRo(no)
+      setMsg({ ok: true, text: `Đã lập RO chính thức cho ${no}` })
+      await loadRos()
+      if (refreshDetail) await openRoDetail(no)
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  }
+
+  const branchRoStatus = async (no, toStatus, refreshDetail = false) => {
+    try {
+      await api.repairOrderSetStatus(no, toStatus)
+      setMsg({ ok: true, text: `Đã cập nhật trạng thái ${no} → ${toStatus}` })
+      await loadRos()
+      if (refreshDetail) await openRoDetail(no)
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
   return (
     <div>
       <PageHeader
-        title="Dịch vụ Xưởng & Phụ tùng (Service)"
-        subtitle="Lệnh sửa chữa đa dòng Công việc + Phụ tùng (Ser_RO), Kho phụ tùng & 55 màn ser_*.html / warranty_*.html"
+        title="Dịch vụ Xưởng & Phụ tùng"
+        subtitle="Tiếp nhận xe, quản lý Lệnh sửa chữa (RO), Công việc, Phụ tùng và Kho phụ tùng xưởng"
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
@@ -76,18 +110,31 @@ export default function ServiceModulePage() {
         tabs={[
           { key: 'ro', label: 'Lệnh sửa chữa (RO)', count: ros.length },
           { key: 'parts', label: 'Kho phụ tùng & Đặt hàng PT', count: stockIns.length },
-          { key: 'screens', label: '55 màn Dịch vụ Xưởng', count: SER_SCREENS.length },
+          { key: 'screens', label: 'Danh mục màn Dịch vụ', count: SER_SCREENS.length },
         ]}
       />
 
       {tab === 'ro' && (
         <>
           <form className="card" onSubmit={createRo}>
-            <div className="section-h"><span>Tiếp nhận & Tạo Lệnh sửa chữa mới (Ser_RO)</span></div>
+            <div className="section-h"><span>Tiếp nhận & Tạo Lệnh sửa chữa mới</span></div>
             <div className="form-grid">
               <PickerField label="Đại lý" type="dealer" value={roForm.dealerCode} onChange={v => setRoForm({ ...roForm, dealerCode: v })} required />
               <div><label>Biển số xe *</label><input value={roForm.licensePlate} onChange={e => setRoForm({ ...roForm, licensePlate: e.target.value })} placeholder="30A-12345" required /></div>
-              <PickerField label="Số khung VIN" type="availVin" value={roForm.vin} onChange={v => setRoForm({ ...roForm, vin: v })} />
+              <PickerField
+                label="Số khung VIN"
+                type="customerVin"
+                value={roForm.vin}
+                onChange={v => setRoForm({ ...roForm, vin: v })}
+                onPickRow={r => setRoForm(p => ({
+                  ...p,
+                  vin: r.vin || p.vin,
+                  licensePlate: r.plateNo || p.licensePlate,
+                  cusName: r.cusName || p.cusName,
+                  dealerCode: r.dealerCode || p.dealerCode,
+                  km: r.currentKm !== '' && r.currentKm !== undefined ? String(r.currentKm) : p.km,
+                }))}
+              />
               <div><label>Tên khách hàng</label><input value={roForm.cusName} onChange={e => setRoForm({ ...roForm, cusName: e.target.value })} placeholder="Nguyễn Văn A" /></div>
               <div><label>Số Km</label><input value={roForm.km} onChange={e => setRoForm({ ...roForm, km: e.target.value })} /></div>
               <div><label>Cố vấn DV *</label><input value={roForm.assistant} onChange={e => setRoForm({ ...roForm, assistant: e.target.value })} required /></div>
@@ -160,16 +207,16 @@ export default function ServiceModulePage() {
                     const idx = RO_FLOW.indexOf(r.status)
                     const next = idx >= 0 && idx < RO_FLOW.length - 1 ? RO_FLOW[idx + 1] : null
                     return (
-                      <tr key={roNo}>
+                      <tr key={roNo} className="clickable" onClick={() => openRoDetail(roNo)}>
                         <td className="mono"><b>{roNo}</b></td>
                         <td>{r.licensePlate}</td>
                         <td>{r.cusName || '—'}</td>
                         <td>{r.services} CV / {r.parts} PT</td>
                         <td className="right">{fmtMoney(r.total)}</td>
                         <td><StatusBadge value={r.status} /></td>
-                        <td className="row">
-                          <button type="button" className="btn xs ghost" onClick={async () => { try { setRoDetail(await api.repairOrderGet(roNo)) } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Chi tiết</button>
-                          {(r.status === 'CRE' || r.status === 'PRT') && <button type="button" className="btn xs success" onClick={async () => { try { await api.repairOrderCreateRo(roNo); loadRos() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Tạo RO</button>}
+                        <td className="row" onClick={e => e.stopPropagation()}>
+                          <button type="button" className="btn xs ghost" onClick={() => openRoDetail(roNo)}>Chi tiết</button>
+                          {(r.status === 'CRE' || r.status === 'PRT') && <button type="button" className="btn xs success" onClick={() => createRoFromQuote(roNo)}>Tạo RO</button>}
                           {next && <button type="button" className="btn xs" onClick={() => advRo(roNo, next)}>→ {next}</button>}
                         </td>
                       </tr>
@@ -180,38 +227,79 @@ export default function ServiceModulePage() {
             </div>
           </div>
 
-          {roDetail && (
-            <Modal
-              title={`Chi tiết Lệnh sửa chữa: ${roDetail.ro?.roNo || roDetail.ro?.rONo || ''}`}
-              size="wide"
-              onClose={() => setRoDetail(null)}
-              footer={
-                <>
-                  <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Lệnh RO</button>
-                  <button type="button" className="btn sm" onClick={() => setRoDetail(null)}>Đóng</button>
-                </>
-              }
-            >
-              <WorkflowStepper
-                steps={['Tiếp nhận (HRO)', 'Vào xưởng (INGA)', 'Sửa xong (RPRD)', 'Kiểm tra (CEND)', 'Thanh toán (PAID)', 'Hoàn tất (FNS)']}
-                currentIdx={Math.max(0, RO_FLOW.indexOf(roDetail.ro?.status))}
-              />
-              <h4 style={{ margin: '0 0 6px' }}>Công việc</h4>
-              <div className="table-wrap" style={{ marginBottom: 12 }}>
-                <table>
-                  <thead><tr><th>Mã CV</th><th>Tên CV</th><th>Loại</th><th>Tiền công</th></tr></thead>
-                  <tbody>{(roDetail.services || []).map((s, i) => <tr key={i}><td className="mono">{s.serCode}</td><td>{s.serName}</td><td>{s.rOType}</td><td className="right">{fmtMoney(s.amount)}</td></tr>)}</tbody>
-                </table>
-              </div>
-              <h4 style={{ margin: '0 0 6px' }}>Phụ tùng</h4>
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Mã PT</th><th>Tên PT</th><th>SL</th><th>Đơn giá</th></tr></thead>
-                  <tbody>{(roDetail.parts || []).map((p, i) => <tr key={i}><td className="mono">{p.partCode}</td><td>{p.partName}</td><td>{p.needQty}</td><td className="right">{fmtMoney(p.unitPrice)}</td></tr>)}</tbody>
-                </table>
-              </div>
-            </Modal>
-          )}
+          {roDetail && (() => {
+            const curNo = roDetail.ro?.roNo || roDetail.ro?.rONo || roDetail.roNo || roDetail.rONo || ''
+            const curStatus = roDetail.ro?.status ?? roDetail.status ?? ''
+            const curIdx = RO_FLOW.indexOf(curStatus)
+            const nextStatus = curIdx >= 0 && curIdx < RO_FLOW.length - 1 ? RO_FLOW[curIdx + 1] : null
+            const hdr = roDetail.ro || roDetail
+            return (
+              <Modal
+                title={`Chi tiết Lệnh sửa chữa: ${curNo}`}
+                size="wide"
+                onClose={() => setRoDetail(null)}
+                footer={
+                  <>
+                    <div className="row" style={{ marginRight: 'auto', flexWrap: 'wrap' }}>
+                      {(curStatus === 'CRE' || curStatus === 'PRT') && (
+                        <button type="button" className="btn sm success" onClick={() => createRoFromQuote(curNo, true)}>
+                          Tạo RO chính thức
+                        </button>
+                      )}
+                      {nextStatus && (
+                        <button type="button" className="btn sm success" onClick={() => advRo(curNo, nextStatus, true)}>
+                          Chuyển → {RO_STEP_NAMES[nextStatus] || nextStatus}
+                        </button>
+                      )}
+                      {curStatus && curStatus !== 'REJ' && curStatus !== 'FNS' && (
+                        <>
+                          {curStatus !== 'W4P' && (
+                            <button type="button" className="btn sm warning" onClick={() => branchRoStatus(curNo, 'W4P', true)}>Chờ phụ tùng</button>
+                          )}
+                          {curStatus === 'W4P' && (
+                            <button type="button" className="btn sm" onClick={() => branchRoStatus(curNo, 'HPA', true)}>Đã có phụ tùng</button>
+                          )}
+                          <button type="button" className="btn sm danger" onClick={() => branchRoStatus(curNo, 'REJ', true)}>Hủy lệnh</button>
+                        </>
+                      )}
+                    </div>
+                    <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Lệnh RO</button>
+                    <button type="button" className="btn sm" onClick={() => setRoDetail(null)}>Đóng</button>
+                  </>
+                }
+              >
+                <WorkflowStepper
+                  steps={['Tiếp nhận (HRO)', 'Vào xưởng (INGA)', 'Sửa xong (RPRD)', 'Kiểm tra (CEND)', 'Thanh toán (PAID)', 'Hoàn tất (FNS)']}
+                  currentIdx={Math.max(0, RO_FLOW.indexOf(curStatus))}
+                />
+                <div className="dl">
+                  <div className="dl-item"><span className="k">Số RO</span><span className="v mono">{curNo}</span></div>
+                  <div className="dl-item"><span className="k">Biển số</span><span className="v">{hdr.licensePlate || '—'}</span></div>
+                  <div className="dl-item"><span className="k">Số khung VIN</span><span className="v mono">{hdr.vin || '—'}</span></div>
+                  <div className="dl-item"><span className="k">Khách hàng</span><span className="v">{hdr.cusName || '—'}</span></div>
+                  <div className="dl-item"><span className="k">Đại lý</span><span className="v">{hdr.dealerCode || '—'}</span></div>
+                  <div className="dl-item"><span className="k">Số Km</span><span className="v">{hdr.km || '—'}</span></div>
+                  <div className="dl-item"><span className="k">Cố vấn DV</span><span className="v">{hdr.assistant || '—'}</span></div>
+                  <div className="dl-item"><span className="k">Tổng tiền</span><span className="v">{fmtMoney(roDetail.total ?? hdr.total)}</span></div>
+                  <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={curStatus} /></span></div>
+                </div>
+                <h4 style={{ margin: '0 0 6px' }}>Công việc</h4>
+                <div className="table-wrap" style={{ marginBottom: 12 }}>
+                  <table>
+                    <thead><tr><th>Mã CV</th><th>Tên CV</th><th>Loại</th><th>Tiền công</th></tr></thead>
+                    <tbody>{(roDetail.services || []).map((s, i) => <tr key={i}><td className="mono">{s.serCode}</td><td>{s.serName}</td><td>{s.rOType}</td><td className="right">{fmtMoney(s.amount)}</td></tr>)}</tbody>
+                  </table>
+                </div>
+                <h4 style={{ margin: '0 0 6px' }}>Phụ tùng</h4>
+                <div className="table-wrap">
+                  <table>
+                    <thead><tr><th>Mã PT</th><th>Tên PT</th><th>SL</th><th>Đơn giá</th></tr></thead>
+                    <tbody>{(roDetail.parts || []).map((p, i) => <tr key={i}><td className="mono">{p.partCode}</td><td>{p.partName}</td><td>{p.needQty}</td><td className="right">{fmtMoney(p.unitPrice)}</td></tr>)}</tbody>
+                  </table>
+                </div>
+              </Modal>
+            )
+          })()}
         </>
       )}
 
@@ -230,7 +318,7 @@ export default function ServiceModulePage() {
                 <thead><tr><th>Số phiếu nhập</th><th>Đại lý</th><th>NCC</th><th>Ngày</th><th>Tổng tiền</th></tr></thead>
                 <tbody>
                   {stockIns.slice(0, 60).map((x, i) => (
-                    <tr key={x.stockInNo || i}>
+                    <tr key={x.stockInNo || i} className="clickable" onClick={() => setPartDocDetail({ kind: 'stockin', data: x })}>
                       <td className="mono"><b>{x.stockInNo || '—'}</b></td>
                       <td>{x.dealerCode || '—'}</td>
                       <td>{x.supplierCode || '—'}</td>
@@ -251,7 +339,7 @@ export default function ServiceModulePage() {
                 <thead><tr><th>Số đơn PT</th><th>Đại lý</th><th>Ngày đặt</th><th>Trạng thái</th></tr></thead>
                 <tbody>
                   {orderParts.slice(0, 60).map((x, i) => (
-                    <tr key={x.orderPartNo || i}>
+                    <tr key={x.orderPartNo || i} className="clickable" onClick={() => setPartDocDetail({ kind: 'orderpart', data: x })}>
                       <td className="mono"><b>{x.orderPartNo || '—'}</b></td>
                       <td>{x.dealerCode || '—'}</td>
                       <td>{fmtDate(x.createdDate)}</td>
@@ -263,10 +351,36 @@ export default function ServiceModulePage() {
               </table>
             </div>
           </div>
+          {partDocDetail && (
+            <Modal
+              title={partDocDetail.kind === 'stockin' ? `Chi tiết Phiếu nhập kho PT: ${partDocDetail.data.stockInNo || ''}` : `Chi tiết Đơn đặt phụ tùng: ${partDocDetail.data.orderPartNo || ''}`}
+              onClose={() => setPartDocDetail(null)}
+              footer={<button type="button" className="btn sm" onClick={() => setPartDocDetail(null)}>Đóng</button>}
+            >
+              <div className="dl">
+                {partDocDetail.kind === 'stockin' ? (
+                  <>
+                    <div className="dl-item"><span className="k">Số phiếu nhập</span><span className="v mono">{partDocDetail.data.stockInNo || '—'}</span></div>
+                    <div className="dl-item"><span className="k">Đại lý</span><span className="v">{partDocDetail.data.dealerCode || '—'}</span></div>
+                    <div className="dl-item"><span className="k">Nhà cung cấp</span><span className="v">{partDocDetail.data.supplierCode || '—'}</span></div>
+                    <div className="dl-item"><span className="k">Ngày nhập</span><span className="v">{fmtDate(partDocDetail.data.stockInDate || partDocDetail.data.createdDate)}</span></div>
+                    <div className="dl-item"><span className="k">Tổng tiền</span><span className="v">{fmtMoney(partDocDetail.data.totalAmount || partDocDetail.data.amount)}</span></div>
+                  </>
+                ) : (
+                  <>
+                    <div className="dl-item"><span className="k">Số đơn đặt PT</span><span className="v mono">{partDocDetail.data.orderPartNo || '—'}</span></div>
+                    <div className="dl-item"><span className="k">Đại lý</span><span className="v">{partDocDetail.data.dealerCode || '—'}</span></div>
+                    <div className="dl-item"><span className="k">Ngày đặt</span><span className="v">{fmtDate(partDocDetail.data.createdDate)}</span></div>
+                    <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={partDocDetail.data.status || partDocDetail.data.orderPartStatus} /></span></div>
+                  </>
+                )}
+              </div>
+            </Modal>
+          )}
         </div>
       )}
 
-      {tab === 'screens' && <ScreenListPanel screens={SER_SCREENS} title="55 màn hình Dịch vụ Xưởng (ser_*.html + warranty_*.html)" />}
+      {tab === 'screens' && <ScreenListPanel screens={SER_SCREENS} title="Danh mục màn hình Dịch vụ Xưởng" />}
     </div>
   )
 }

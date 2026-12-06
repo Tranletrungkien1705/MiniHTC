@@ -31,6 +31,7 @@ export default function FinanceModulePage() {
 
   // 3. BankMortage
   const [morts, setMorts] = useState([])
+  const [mortDetail, setMortDetail] = useState(null)
   const [mortFilter, setMortFilter] = useState({ dealer: '', bank: '', vin: '' })
   const [mortForm, setMortForm] = useState({
     vin: '', carId: '', soCode: '', dealerCode: '', modelCode: '',
@@ -39,16 +40,96 @@ export default function FinanceModulePage() {
 
   // 4. VAT Invoices
   const [vats, setVats] = useState([])
+  const [vatDetail, setVatDetail] = useState(null)
+  const [vatAssignNo, setVatAssignNo] = useState({ htcInvoiceNo: '', htcInvoiceDate: todayIso() })
+  const [vatReason, setVatReason] = useState('')
   const [vatFilter, setVatFilter] = useState({ dealer: '', status: '' })
   const [vatForm, setVatForm] = useState({
     dealerCode: '', invoiceIDCode: '1C24THT', vat: 10, bankCode: '', sourceInvoiceCode: 'INVOICEROOT',
     cars: [{ vin: '', modelCode: '', engineNo: '', brandName: 'HYUNDAI', invoiceNoFactory: '', htcUnitPrice: 650000000 }]
   })
 
-  const loadPms = async () => { try { setPms((await api.bankPms(pmFilter)).items) } catch (e) { setMsg({ ok: false, text: e.message }) } }
-  const loadGrts = async () => { try { setGrts((await api.bankGrts(grtFilter)).items) } catch (e) { setMsg({ ok: false, text: e.message }) } }
-  const loadMorts = async () => { try { setMorts((await api.bankMortages(mortFilter)).items) } catch (e) { setMsg({ ok: false, text: e.message }) } }
-  const loadVats = async () => { try { setVats((await api.vatInvoices(vatFilter)).items) } catch (e) { setMsg({ ok: false, text: e.message }) } }
+  const loadPms = async () => { try { const r = await api.bankPms(pmFilter); setPms(r.items); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] } }
+  const loadGrts = async () => { try { const r = await api.bankGrts(grtFilter); setGrts(r.items); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] } }
+  const loadMorts = async () => { try { const r = await api.bankMortages(mortFilter); setMorts(r.items); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] } }
+  const loadVats = async () => { try { const r = await api.vatInvoices(vatFilter); setVats(r.items); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] } }
+
+  const openPmDetail = async (p) => {
+    try {
+      const d = await api.bankPmCars(p.paymentNo)
+      setPmDetail({ header: p, cars: d.cars || d.items || [] })
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+
+  const doPmAct = async (paymentNo, act, refreshDetail = false) => {
+    try {
+      await api.bankPmAction(paymentNo, act, {})
+      setMsg({ ok: true, text: `Đã cập nhật phiếu thanh toán ${paymentNo}` })
+      const items = await loadPms()
+      if (refreshDetail) {
+        const fresh = items.find(x => x.paymentNo === paymentNo)
+        if (fresh) await openPmDetail(fresh)
+      }
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+
+  const openGrtDetail = async (g) => {
+    try {
+      const d = await api.bankGrtCars(g.guaranteeNo)
+      setGrtDetail({ header: g, cars: d.cars || d.items || [] })
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+
+  const doGrtAct = async (g, act, refreshDetail = false) => {
+    try {
+      const params = act === 'approve' ? { termActualQ: g.term || 45 } : {}
+      await api.bankGrtAction(g.guaranteeNo, act, params)
+      setMsg({ ok: true, text: `Đã cập nhật bảo lãnh ${g.guaranteeNo}` })
+      const items = await loadGrts()
+      if (refreshDetail) {
+        const fresh = items.find(x => x.guaranteeNo === g.guaranteeNo)
+        if (fresh) await openGrtDetail(fresh)
+      }
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+
+  const toggleMort = async (vin, refreshDetail = false) => {
+    try {
+      await api.bankMortageToggle(vin)
+      setMsg({ ok: true, text: `Đã đổi trạng thái thế chấp xe ${vin}` })
+      const items = await loadMorts()
+      if (refreshDetail) {
+        const fresh = items.find(x => x.vin === vin)
+        if (fresh) setMortDetail(fresh)
+      }
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+
+  const openVatDetail = async (v) => {
+    try {
+      const d = await api.vatInvoiceCars(v.htcInvoiceCode)
+      setVatReason('')
+      setVatAssignNo({ htcInvoiceNo: v.htcInvoiceNo || d.htcInvoiceNo || '', htcInvoiceDate: todayIso() })
+      setVatDetail({ header: { ...v, ...d }, cars: d.cars || [] })
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+
+  const doVatAct = async (code, act, body = null, refreshDetail = false) => {
+    try {
+      if (act === 'reject' || act === 'unapprove') {
+        const reasonText = encodeURIComponent(vatReason.trim() || 'Cập nhật trạng thái hóa đơn')
+        await api.vatInvoiceAction(code, `${act}?reason=${reasonText}`, undefined)
+      } else {
+        await api.vatInvoiceAction(code, act, body)
+      }
+      setMsg({ ok: true, text: `Đã cập nhật Hóa đơn VAT ${code}` })
+      const items = await loadVats()
+      if (refreshDetail) {
+        const fresh = items.find(x => x.htcInvoiceCode === code)
+        if (fresh) await openVatDetail(fresh)
+      }
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
 
   useEffect(() => {
     if (tab === 'pm') loadPms()
@@ -104,8 +185,8 @@ export default function FinanceModulePage() {
   return (
     <div>
       <PageHeader
-        title="Tài chính & Bảo lãnh Ngân hàng (Finance)"
-        subtitle="Phiếu thanh toán (BankPM), Bảo lãnh NH (BankGrt), Thế chấp/Giải chấp, Hóa đơn VAT HTC & 86 màn fin_*.html"
+        title="Tài chính & Bảo lãnh Ngân hàng"
+        subtitle="Phiếu thanh toán, Bảo lãnh ngân hàng, Thế chấp / Giải chấp và Hóa đơn VAT"
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
@@ -117,7 +198,7 @@ export default function FinanceModulePage() {
           { key: 'grt', label: 'Bảo lãnh NH (BankGrt)', count: grts.length },
           { key: 'mort', label: 'Thế chấp & Giải chấp', count: morts.length },
           { key: 'vat', label: 'Hóa đơn VAT HTC', count: vats.length },
-          { key: 'screens', label: '86 màn Tài chính', count: FIN_SCREENS.length },
+          { key: 'screens', label: 'Danh mục màn Tài chính', count: FIN_SCREENS.length },
         ]}
       />
 
@@ -166,17 +247,17 @@ export default function FinanceModulePage() {
                 <thead><tr><th>Số PM</th><th>Đại lý</th><th>NH nhận</th><th>Tổng tiền</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {pms.map(p => (
-                    <tr key={p.paymentNo}>
+                    <tr key={p.paymentNo} className="clickable" onClick={() => openPmDetail(p)}>
                       <td className="mono"><b>{p.paymentNo}</b></td>
                       <td>{p.dealerCode}</td>
                       <td>{p.bankCodeReceive || '—'}</td>
                       <td className="right">{fmtMoney(p.totalAmount)}</td>
                       <td><StatusBadge value={p.paymentStatus} /></td>
                       <td>{fmtDate(p.createdDate)}</td>
-                      <td className="row">
-                        <button type="button" className="btn xs ghost" onClick={async () => { try { const d = await api.bankPmCars(p.paymentNo); setPmDetail({ header: p, cars: d.cars || d.items || [] }) } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Chi tiết</button>
-                        {p.paymentStatus === 'P' && <button type="button" className="btn xs success" onClick={async () => { try { await api.bankPmAction(p.paymentNo, 'approve', {}); loadPms() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Duyệt</button>}
-                        {p.paymentStatus === 'A' && <button type="button" className="btn xs" onClick={async () => { try { await api.bankPmAction(p.paymentNo, 'confirm', {}); loadPms() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Xác nhận</button>}
+                      <td className="row" onClick={e => e.stopPropagation()}>
+                        <button type="button" className="btn xs ghost" onClick={() => openPmDetail(p)}>Chi tiết</button>
+                        {p.paymentStatus === 'P' && <button type="button" className="btn xs success" onClick={() => doPmAct(p.paymentNo, 'approve')}>Duyệt</button>}
+                        {p.paymentStatus === 'A' && p.pmtBakingStatus !== '1' && <button type="button" className="btn xs" onClick={() => doPmAct(p.paymentNo, 'confirm')}>Xác nhận</button>}
                       </td>
                     </tr>
                   ))}
@@ -192,6 +273,17 @@ export default function FinanceModulePage() {
               onClose={() => setPmDetail(null)}
               footer={
                 <>
+                  {pmDetail.header?.paymentStatus === 'P' && (
+                    <div className="row" style={{ marginRight: 'auto' }}>
+                      <button type="button" className="btn sm success" onClick={() => doPmAct(pmDetail.header.paymentNo, 'approve', true)}>Duyệt phiếu TT</button>
+                      <button type="button" className="btn sm danger" onClick={() => doPmAct(pmDetail.header.paymentNo, 'reject', true)}>Từ chối</button>
+                    </div>
+                  )}
+                  {pmDetail.header?.paymentStatus === 'A' && pmDetail.header?.pmtBakingStatus !== '1' && (
+                    <div className="row" style={{ marginRight: 'auto' }}>
+                      <button type="button" className="btn sm success" onClick={() => doPmAct(pmDetail.header.paymentNo, 'confirm', true)}>Xác nhận đẩy Ngân hàng</button>
+                    </div>
+                  )}
                   <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Phiếu TT</button>
                   <button type="button" className="btn sm" onClick={() => setPmDetail(null)}>Đóng</button>
                 </>
@@ -202,9 +294,11 @@ export default function FinanceModulePage() {
                 currentIdx={pmDetail.header?.pmtBakingStatus === '1' ? 2 : pmDetail.header?.paymentStatus === 'A' ? 1 : 0}
               />
               <div className="dl">
+                <div className="dl-item"><span className="k">Số phiếu TT</span><span className="v mono">{pmDetail.header?.paymentNo}</span></div>
                 <div className="dl-item"><span className="k">Đại lý</span><span className="v">{pmDetail.header?.dealerCode}</span></div>
                 <div className="dl-item"><span className="k">NH Nhận</span><span className="v">{pmDetail.header?.bankCodeReceive || '—'}</span></div>
                 <div className="dl-item"><span className="k">Tổng tiền</span><span className="v">{fmtMoney(pmDetail.header?.totalAmount)}</span></div>
+                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={pmDetail.header?.paymentStatus} /></span></div>
               </div>
               <div className="table-wrap">
                 <table>
@@ -251,7 +345,7 @@ export default function FinanceModulePage() {
                 <tbody>
                   {grtForm.cars.map((c, idx) => (
                     <tr key={idx}>
-                      <td><PickerField type="availVin" value={c.vin} onChange={v => { const cs = [...grtForm.cars]; cs[idx].vin = v; setGrtForm({ ...grtForm, cars: cs }) }} /></td>
+                      <td><PickerField type="allVin" value={c.vin} onChange={v => { const cs = [...grtForm.cars]; cs[idx].vin = v; setGrtForm({ ...grtForm, cars: cs }) }} onPickRow={r => { const cs = [...grtForm.cars]; cs[idx].vin = r.vin || ''; setGrtForm(p => ({ ...p, dealerCode: p.dealerCode || r.dealerCode || '', cars: cs })) }} /></td>
                       <td><input type="number" value={c.grtValue} onChange={e => { const cs = [...grtForm.cars]; cs[idx].grtValue = e.target.value; setGrtForm({ ...grtForm, cars: cs }) }} /></td>
                       <td><input type="number" value={c.grtPercent} onChange={e => { const cs = [...grtForm.cars]; cs[idx].grtPercent = e.target.value; setGrtForm({ ...grtForm, cars: cs }) }} style={{ width: 70 }} /></td>
                       <td><input type="number" value={c.discountValue} onChange={e => { const cs = [...grtForm.cars]; cs[idx].discountValue = e.target.value; setGrtForm({ ...grtForm, cars: cs }) }} /></td>
@@ -275,7 +369,7 @@ export default function FinanceModulePage() {
                 <thead><tr><th>Số BL</th><th>Số BL NH</th><th>Đại lý</th><th>Ngân hàng</th><th>Loại</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {grts.map(g => (
-                    <tr key={g.guaranteeNo}>
+                    <tr key={g.guaranteeNo} className="clickable" onClick={() => openGrtDetail(g)}>
                       <td className="mono"><b>{g.guaranteeNo}</b></td>
                       <td>{g.bankGuaranteeNo || '—'}</td>
                       <td>{g.dealerCode}</td>
@@ -283,10 +377,10 @@ export default function FinanceModulePage() {
                       <td>{g.guaranteeType}</td>
                       <td className="right">{fmtMoney(g.totalAmount)}</td>
                       <td><StatusBadge value={g.status} /></td>
-                      <td className="row">
-                        <button type="button" className="btn xs ghost" onClick={async () => { try { const d = await api.bankGrtCars(g.guaranteeNo); setGrtDetail({ header: g, cars: d.cars || d.items || [] }) } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Chi tiết</button>
-                        {g.status === 'P' && <button type="button" className="btn xs success" onClick={async () => { try { await api.bankGrtAction(g.guaranteeNo, 'approve', { termActualQ: g.term || 45 }); setMsg({ ok: true, text: `Đã duyệt ${g.guaranteeNo}` }); loadGrts() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Duyệt</button>}
-                        {g.status === 'P' && <button type="button" className="btn xs danger" onClick={async () => { try { await api.bankGrtAction(g.guaranteeNo, 'reject'); loadGrts() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Từ chối</button>}
+                      <td className="row" onClick={e => e.stopPropagation()}>
+                        <button type="button" className="btn xs ghost" onClick={() => openGrtDetail(g)}>Chi tiết</button>
+                        {g.status === 'P' && <button type="button" className="btn xs success" onClick={() => doGrtAct(g, 'approve')}>Duyệt</button>}
+                        {g.status === 'P' && <button type="button" className="btn xs danger" onClick={() => doGrtAct(g, 'reject')}>Từ chối</button>}
                       </td>
                     </tr>
                   ))}
@@ -302,6 +396,17 @@ export default function FinanceModulePage() {
               onClose={() => setGrtDetail(null)}
               footer={
                 <>
+                  {grtDetail.header?.status === 'P' && (
+                    <div className="row" style={{ marginRight: 'auto' }}>
+                      <button type="button" className="btn sm success" onClick={() => doGrtAct(grtDetail.header, 'approve', true)}>Duyệt Bảo lãnh</button>
+                      <button type="button" className="btn sm danger" onClick={() => doGrtAct(grtDetail.header, 'reject', true)}>Từ chối</button>
+                    </div>
+                  )}
+                  {grtDetail.header?.status === 'A' && grtDetail.header?.flagSettled !== '1' && (
+                    <div className="row" style={{ marginRight: 'auto' }}>
+                      <button type="button" className="btn sm success" onClick={() => doGrtAct(grtDetail.header, 'settle', true)}>Tất toán Bảo lãnh</button>
+                    </div>
+                  )}
                   <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Thư Bảo lãnh</button>
                   <button type="button" className="btn sm" onClick={() => setGrtDetail(null)}>Đóng</button>
                 </>
@@ -312,10 +417,13 @@ export default function FinanceModulePage() {
                 currentIdx={grtDetail.header?.flagSettled === '1' ? 2 : grtDetail.header?.status === 'A' ? 1 : 0}
               />
               <div className="dl">
+                <div className="dl-item"><span className="k">Số BL</span><span className="v mono">{grtDetail.header?.guaranteeNo}</span></div>
                 <div className="dl-item"><span className="k">Số BL NH</span><span className="v">{grtDetail.header?.bankGuaranteeNo || '—'}</span></div>
                 <div className="dl-item"><span className="k">Đại lý</span><span className="v">{grtDetail.header?.dealerCode}</span></div>
                 <div className="dl-item"><span className="k">Ngân hàng</span><span className="v">{grtDetail.header?.bankCode}</span></div>
+                <div className="dl-item"><span className="k">Kỳ hạn</span><span className="v">{grtDetail.header?.term ? `${grtDetail.header.term} ngày` : '—'}</span></div>
                 <div className="dl-item"><span className="k">Tổng tiền</span><span className="v">{fmtMoney(grtDetail.header?.totalAmount)}</span></div>
+                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={grtDetail.header?.status} /></span></div>
               </div>
               <div className="table-wrap">
                 <table>
@@ -337,7 +445,7 @@ export default function FinanceModulePage() {
           <form className="card" onSubmit={saveMort}>
             <div className="section-h"><span>Đăng ký Xe thế chấp tại Ngân hàng</span></div>
             <div className="form-grid">
-              <PickerField label="Số khung VIN" type="availVin" value={mortForm.vin} onChange={v => setMortForm({ ...mortForm, vin: v })} onPickRow={r => setMortForm(p => ({ ...p, vin: r.vin || '', modelCode: r.modelCode || p.modelCode }))} required />
+              <PickerField label="Số khung VIN" type="allVin" value={mortForm.vin} onChange={v => setMortForm({ ...mortForm, vin: v })} onPickRow={r => setMortForm(p => ({ ...p, vin: r.vin || '', modelCode: r.modelCode || p.modelCode, dealerCode: r.dealerCode || p.dealerCode }))} required />
               <PickerField label="Đại lý" type="dealer" value={mortForm.dealerCode} onChange={v => setMortForm({ ...mortForm, dealerCode: v })} required />
               <PickerField label="Model" type="model" value={mortForm.modelCode} onChange={v => setMortForm({ ...mortForm, modelCode: v })} />
               <PickerField label="Ngân hàng thế chấp" type="bank" value={mortForm.mortageBankCode} onChange={v => setMortForm({ ...mortForm, mortageBankCode: v, bankCode: v })} required />
@@ -358,19 +466,54 @@ export default function FinanceModulePage() {
                 <thead><tr><th>VIN</th><th>Đại lý</th><th>Model</th><th>NH thế chấp</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {morts.map(m => (
-                    <tr key={m.vin}>
+                    <tr key={m.vin} className="clickable" onClick={() => setMortDetail(m)}>
                       <td className="mono"><b>{m.vin}</b></td>
                       <td>{m.dealerCode}</td>
                       <td>{m.modelCode || '—'}</td>
                       <td>{m.mortageBankCode || m.bankCode || '—'}</td>
                       <td><span className={`badge ${m.flagActive === '1' ? 'warning' : 'success'}`}>{m.flagActive === '1' ? 'Còn thế chấp' : 'Đã giải chấp'}</span></td>
-                      <td><button type="button" className="btn xs ghost" onClick={async () => { try { await api.bankMortageToggle(m.vin); setMsg({ ok: true, text: `Đã đổi trạng thái ${m.vin}` }); loadMorts() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Giải chấp / Đổi TT</button></td>
+                      <td className="row" onClick={e => e.stopPropagation()}>
+                        <button type="button" className="btn xs ghost" onClick={() => setMortDetail(m)}>Chi tiết</button>
+                        <button type="button" className="btn xs success" onClick={() => toggleMort(m.vin)}>{m.flagActive === '1' ? 'Giải chấp' : 'Thế chấp lại'}</button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </div>
+
+          {mortDetail && (
+            <Modal
+              title={`Hồ sơ Thế chấp xe: ${mortDetail.vin}`}
+              size="wide"
+              onClose={() => setMortDetail(null)}
+              footer={
+                <>
+                  <button type="button" className={`btn sm ${mortDetail.flagActive === '1' ? 'success' : 'warning'}`} style={{ marginRight: 'auto' }} onClick={() => toggleMort(mortDetail.vin, true)}>
+                    {mortDetail.flagActive === '1' ? 'Xác nhận Giải chấp xe' : 'Đánh dấu Thế chấp lại'}
+                  </button>
+                  <button type="button" className="btn sm" onClick={() => setMortDetail(null)}>Đóng</button>
+                </>
+              }
+            >
+              <WorkflowStepper
+                steps={['Đang thế chấp NH', 'Đã giải chấp']}
+                currentIdx={mortDetail.flagActive === '1' ? 0 : 1}
+              />
+              <div className="dl">
+                <div className="dl-item"><span className="k">Số khung VIN</span><span className="v mono">{mortDetail.vin}</span></div>
+                <div className="dl-item"><span className="k">Mã xe (CarId)</span><span className="v mono">{mortDetail.carId || '—'}</span></div>
+                <div className="dl-item"><span className="k">Số đơn SO</span><span className="v mono">{mortDetail.soCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Đại lý</span><span className="v">{mortDetail.dealerCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Model xe</span><span className="v">{mortDetail.modelCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">NH thế chấp</span><span className="v">{mortDetail.mortageBankCode || mortDetail.bankCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Loại bảo lãnh</span><span className="v">{mortDetail.guaranteeType || '—'}</span></div>
+                <div className="dl-item"><span className="k">Phạm vi giao</span><span className="v">{mortDetail.deliveryRangeType || '—'}</span></div>
+                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><span className={`badge ${mortDetail.flagActive === '1' ? 'warning' : 'success'}`}>{mortDetail.flagActive === '1' ? 'Còn thế chấp' : 'Đã giải chấp'}</span></span></div>
+              </div>
+            </Modal>
+          )}
         </>
       )}
 
@@ -393,7 +536,7 @@ export default function FinanceModulePage() {
                 <tbody>
                   {vatForm.cars.map((c, idx) => (
                     <tr key={idx}>
-                      <td><PickerField type="availVin" value={c.vin} onChange={v => { const cs = [...vatForm.cars]; cs[idx].vin = v; setVatForm({ ...vatForm, cars: cs }) }} onPickRow={r => { const cs = [...vatForm.cars]; cs[idx].vin = r.vin || ''; cs[idx].modelCode = r.modelCode || ''; cs[idx].engineNo = r.engineNo || ''; setVatForm({ ...vatForm, cars: cs }) }} /></td>
+                      <td><PickerField type="allVin" value={c.vin} onChange={v => { const cs = [...vatForm.cars]; cs[idx].vin = v; setVatForm({ ...vatForm, cars: cs }) }} onPickRow={r => { const cs = [...vatForm.cars]; cs[idx].vin = r.vin || ''; cs[idx].modelCode = r.modelCode || ''; cs[idx].engineNo = r.engineNo || ''; setVatForm(p => ({ ...p, dealerCode: p.dealerCode || r.dealerCode || '', cars: cs })) }} /></td>
                       <td><input value={c.modelCode} onChange={e => { const cs = [...vatForm.cars]; cs[idx].modelCode = e.target.value; setVatForm({ ...vatForm, cars: cs }) }} style={{ width: 90 }} /></td>
                       <td><input value={c.engineNo} onChange={e => { const cs = [...vatForm.cars]; cs[idx].engineNo = e.target.value; setVatForm({ ...vatForm, cars: cs }) }} style={{ width: 110 }} /></td>
                       <td><input type="number" value={c.htcUnitPrice} onChange={e => { const cs = [...vatForm.cars]; cs[idx].htcUnitPrice = e.target.value; setVatForm({ ...vatForm, cars: cs }) }} style={{ width: 120 }} /></td>
@@ -416,14 +559,15 @@ export default function FinanceModulePage() {
                 <thead><tr><th>Mã HĐ VAT</th><th>Đại lý</th><th>Ký hiệu</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {vats.map(v => (
-                    <tr key={v.htcInvoiceCode}>
+                    <tr key={v.htcInvoiceCode} className="clickable" onClick={() => openVatDetail(v)}>
                       <td className="mono"><b>{v.htcInvoiceCode}</b></td>
                       <td>{v.dealerCode}</td>
                       <td>{v.invoiceIDCode}</td>
                       <td className="right">{fmtMoney(v.totalAmount)}</td>
                       <td><StatusBadge value={v.status} /></td>
-                      <td className="row">
-                        {v.status === 'P' && <button type="button" className="btn xs success" onClick={async () => { try { await api.vatInvoiceAction(v.htcInvoiceCode, 'approve'); loadVats() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Duyệt</button>}
+                      <td className="row" onClick={e => e.stopPropagation()}>
+                        <button type="button" className="btn xs ghost" onClick={() => openVatDetail(v)}>Chi tiết</button>
+                        {v.status === 'P' && <button type="button" className="btn xs success" onClick={() => doVatAct(v.htcInvoiceCode, 'approve')}>Duyệt</button>}
                       </td>
                     </tr>
                   ))}
@@ -431,10 +575,107 @@ export default function FinanceModulePage() {
               </table>
             </div>
           </div>
+
+          {vatDetail && (
+            <Modal
+              title={`Chi tiết Hóa đơn VAT: ${vatDetail.header?.htcInvoiceCode}`}
+              size="wide"
+              onClose={() => setVatDetail(null)}
+              footer={
+                <>
+                  {(vatDetail.header?.status === 'P' || vatDetail.header?.vatHTCStatus === 'P') && (
+                    <div className="row" style={{ marginRight: 'auto', flexWrap: 'wrap' }}>
+                      <button type="button" className="btn sm success" onClick={() => doVatAct(vatDetail.header.htcInvoiceCode, 'approve', null, true)}>Duyệt & Phát hành</button>
+                      <input
+                        style={{ width: 170 }}
+                        placeholder="Lý do từ chối..."
+                        value={vatReason}
+                        onChange={e => setVatReason(e.target.value)}
+                      />
+                      <button type="button" className="btn sm danger" onClick={() => doVatAct(vatDetail.header.htcInvoiceCode, 'reject', null, true)}>Từ chối</button>
+                    </div>
+                  )}
+                  {(vatDetail.header?.status === 'F' || vatDetail.header?.vatHTCStatus === 'F') && (
+                    <div className="row" style={{ marginRight: 'auto', flexWrap: 'wrap' }}>
+                      <input
+                        style={{ width: 170 }}
+                        placeholder="Lý do hủy duyệt..."
+                        value={vatReason}
+                        onChange={e => setVatReason(e.target.value)}
+                      />
+                      <button type="button" className="btn sm danger" onClick={() => doVatAct(vatDetail.header.htcInvoiceCode, 'unapprove', null, true)}>Hủy duyệt</button>
+                    </div>
+                  )}
+                  <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Hóa đơn</button>
+                  <button type="button" className="btn sm" onClick={() => setVatDetail(null)}>Đóng</button>
+                </>
+              }
+            >
+              <WorkflowStepper
+                steps={['Chờ duyệt (P)', 'Đã duyệt / Phát hành (F)']}
+                currentIdx={(vatDetail.header?.status === 'F' || vatDetail.header?.vatHTCStatus === 'F') ? 1 : 0}
+              />
+              <div className="dl">
+                <div className="dl-item"><span className="k">Mã HĐ VAT</span><span className="v mono">{vatDetail.header?.htcInvoiceCode}</span></div>
+                <div className="dl-item"><span className="k">Số hóa đơn</span><span className="v mono">{vatDetail.header?.htcInvoiceNo || 'Chưa gán số'}</span></div>
+                <div className="dl-item"><span className="k">Ký hiệu HĐ</span><span className="v">{vatDetail.header?.invoiceIDCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Đại lý</span><span className="v">{vatDetail.header?.dealerCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Tổng tiền</span><span className="v">{fmtMoney(vatDetail.header?.totalAmount)}</span></div>
+                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={vatDetail.header?.status || vatDetail.header?.vatHTCStatus} /></span></div>
+              </div>
+              {(vatDetail.header?.status === 'P' || vatDetail.header?.vatHTCStatus === 'P') && (
+                <div className="card" style={{ background: '#f8fafc', padding: 12, marginBottom: 12 }}>
+                  <div className="row" style={{ flexWrap: 'wrap' }}>
+                    <input
+                      style={{ width: 160 }}
+                      placeholder="Số HĐ (>=7 số)"
+                      value={vatAssignNo.htcInvoiceNo}
+                      onChange={e => setVatAssignNo({ ...vatAssignNo, htcInvoiceNo: e.target.value })}
+                    />
+                    <input
+                      type="date"
+                      style={{ width: 155 }}
+                      value={vatAssignNo.htcInvoiceDate}
+                      onChange={e => setVatAssignNo({ ...vatAssignNo, htcInvoiceDate: e.target.value })}
+                    />
+                    <button
+                      type="button"
+                      className="btn sm ghost"
+                      onClick={() => doVatAct(vatDetail.header.htcInvoiceCode, 'invoiceno', {
+                        htcInvoiceNo: vatAssignNo.htcInvoiceNo,
+                        htcInvoiceDate: vatAssignNo.htcInvoiceDate,
+                        invoiceIDCode: vatDetail.header?.invoiceIDCode || '1C24THT'
+                      }, true)}
+                    >
+                      Gán số hóa đơn
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>VIN</th><th>Model</th><th>Spec</th><th>Số máy</th><th>Đơn giá HTC</th><th>Trạng thái</th></tr></thead>
+                  <tbody>
+                    {(vatDetail.cars || []).map((c, i) => (
+                      <tr key={i}>
+                        <td className="mono">{c.vin || c.vIN}</td>
+                        <td>{c.modelCode || '—'}</td>
+                        <td>{c.specCode || '—'}</td>
+                        <td className="mono">{c.engineNo || '—'}</td>
+                        <td className="right">{fmtMoney(c.htcUnitPrice)}</td>
+                        <td><StatusBadge value={c.htcStatusDetail || 'P'} /></td>
+                      </tr>
+                    ))}
+                    {(vatDetail.cars || []).length === 0 && <tr><td colSpan={6} className="muted center">Không có xe chi tiết.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </Modal>
+          )}
         </>
       )}
 
-      {tab === 'screens' && <ScreenListPanel screens={FIN_SCREENS} title="86 màn hình Tài chính & Bảo lãnh (fin_*.html)" />}
+      {tab === 'screens' && <ScreenListPanel screens={FIN_SCREENS} title="Danh mục màn hình Tài chính & Bảo lãnh" />}
     </div>
   )
 }

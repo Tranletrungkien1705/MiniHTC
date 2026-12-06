@@ -1,11 +1,10 @@
 /* ============================================================================
-   MiniHTC — eCore+ 2-Level Enterprise Layout (Hyundai Deep Navy #002c5f)
-   - Solid 56px Brand Top Navbar (.ecore-topbar) with 6 top-level module tabs
-   - Clean Light White Collapsible Left Sub-Sidebar (.ecore-sidebar, #ffffff)
+   MiniHTC — Enterprise 2-Level Layout (Hyundai Deep Navy #002c5f)
+   - Solid 56px Brand Top Navbar (.htc-topbar) with 6 top-level module tabs
+   - Clean Light White Collapsible Left Sub-Sidebar (.htc-sidebar, #ffffff)
    - Accordion sub-groups + instant filter showing ONLY active module items
    - Spacious Crisp Workspace (#f6f8fb) + Drop-in compatibility for all modules
    ============================================================================ */
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
   --brand: #002c5f;
@@ -49,166 +48,166 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
-  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif;
   font-size: 13.5px; line-height: 1.5; color: var(--text); background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
 .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 12px; }
 .tnum { font-variant-numeric: tabular-nums; }
 
-/* ── 2-Level eCore+ App Shell ────────────────────────────────────────────── */
-.ecore-shell { display: flex; flex-direction: column; min-height: 100vh; width: 100%; background: var(--bg); }
+/* ── 2-Level Enterprise App Shell ────────────────────────────────────────── */
+.htc-shell { display: flex; flex-direction: column; min-height: 100vh; width: 100%; background: var(--bg); }
 
-.ecore-topbar {
+.htc-topbar {
   height: 56px; background: var(--brand); color: #fff;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 0 18px; position: sticky; top: 0; z-index: 40;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
 }
-.ecore-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; flex-shrink: 0; }
-.ecore-brand-mark {
+.htc-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; flex-shrink: 0; }
+.htc-brand-mark {
   width: 34px; height: 34px; border-radius: 9px; background: rgba(255,255,255,0.16);
   border: 1px solid rgba(255,255,255,0.28); display: grid; place-items: center;
   font-weight: 800; font-size: 13.5px; letter-spacing: 0.03em; color: #fff;
 }
-.ecore-brand-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
-.ecore-brand-sub { font-size: 10.5px; color: rgba(255,255,255,0.78); font-weight: 500; white-space: nowrap; }
+.htc-brand-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
+.htc-brand-sub { font-size: 10.5px; color: rgba(255,255,255,0.78); font-weight: 500; white-space: nowrap; }
 
-.ecore-top-tabs {
+.htc-top-tabs {
   display: flex; align-items: stretch; gap: 2px; height: 100%;
   overflow-x: auto; scrollbar-width: none; flex: 1; padding: 0 6px; min-width: 0;
 }
-.ecore-top-tabs::-webkit-scrollbar { display: none; }
-.ecore-top-tab {
+.htc-top-tabs::-webkit-scrollbar { display: none; }
+.htc-top-tab {
   border: none; background: transparent; color: rgba(255,255,255,0.84);
   padding: 0 12px; font-family: inherit; font-size: 13px; font-weight: 600;
   cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
   position: relative; transition: color .14s, background .14s; flex-shrink: 0;
 }
-.ecore-top-tab:hover { color: #fff; background: rgba(255,255,255,0.1); }
-.ecore-top-tab.active { color: #fff; font-weight: 700; background: rgba(255,255,255,0.08); }
-.ecore-top-tab.active::after {
+.htc-top-tab:hover { color: #fff; background: rgba(255,255,255,0.1); }
+.htc-top-tab.active { color: #fff; font-weight: 700; background: rgba(255,255,255,0.08); }
+.htc-top-tab.active::after {
   content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px;
   background: #ffffff; border-radius: 3px 3px 0 0;
 }
 
-.ecore-top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.ecore-top-btn {
+.htc-top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.htc-top-btn {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
   border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.12);
   color: #fff; font-family: inherit; font-size: 12.2px; font-weight: 600; cursor: pointer;
   text-decoration: none; transition: background .14s; white-space: nowrap;
 }
-.ecore-top-btn:hover { background: rgba(255,255,255,0.22); }
-.ecore-kbd {
+.htc-top-btn:hover { background: rgba(255,255,255,0.22); }
+.htc-kbd {
   font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 1px 5px;
   border-radius: 4px; background: rgba(0,0,0,0.25); color: #fff;
 }
-.ecore-user-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
-.ecore-user-dot.on { background: #34d399; }
-.ecore-user-dot.off { background: #fbbf24; }
+.htc-user-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.htc-user-dot.on { background: #34d399; }
+.htc-user-dot.off { background: #fbbf24; }
 
-.ecore-body { display: flex; flex: 1; min-height: calc(100vh - 56px); min-width: 0; }
+.htc-body { display: flex; flex: 1; min-height: calc(100vh - 56px); min-width: 0; }
 
 /* ── Clean Light White Collapsible Left Sub-Sidebar ──────────────────────── */
-.ecore-sidebar {
+.htc-sidebar {
   width: 248px; min-width: 248px; background: #ffffff; border-right: 1px solid var(--border);
   display: flex; flex-direction: column; position: sticky; top: 56px; height: calc(100vh - 56px);
   transition: width .18s ease, min-width .18s ease; z-index: 20;
 }
-.ecore-sidebar.collapsed { width: 58px; min-width: 58px; }
-.ecore-sidebar-head {
+.htc-sidebar.collapsed { width: 58px; min-width: 58px; }
+.htc-sidebar-head {
   padding: 12px 12px 11px 14px; border-bottom: 1px solid #f1f5f9;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
-.ecore-sidebar-title {
+.htc-sidebar-title {
   font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
   color: var(--brand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.ecore-collapse-btn {
+.htc-collapse-btn {
   border: 1px solid var(--border); background: #fff; color: var(--brand); width: 28px; height: 28px;
   border-radius: 7px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; padding: 0;
 }
-.ecore-collapse-btn:hover { background: var(--brand-soft); border-color: var(--brand-border); }
+.htc-collapse-btn:hover { background: var(--brand-soft); border-color: var(--brand-border); }
 
-.ecore-sidebar-search { padding: 10px 12px 6px; border-bottom: 1px solid #f8fafc; }
-.ecore-search-wrap { position: relative; }
-.ecore-sidebar-search input {
+.htc-sidebar-search { padding: 10px 12px 6px; border-bottom: 1px solid #f8fafc; }
+.htc-search-wrap { position: relative; }
+.htc-sidebar-search input {
   width: 100%; padding: 6.5px 26px 6.5px 28px; border: 1px solid var(--border); border-radius: 8px;
   font-size: 12.2px; background: var(--surface-subtle); color: var(--text);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: 9px center;
 }
-.ecore-sidebar-search input:focus { outline: none; border-color: var(--brand); background-color: #fff; box-shadow: 0 0 0 3px rgba(0, 44, 95, 0.1); }
-.ecore-search-clear {
+.htc-sidebar-search input:focus { outline: none; border-color: var(--brand); background-color: #fff; box-shadow: 0 0 0 3px rgba(0, 44, 95, 0.1); }
+.htc-search-clear {
   position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
   border: none; background: transparent; color: var(--text-muted); cursor: pointer;
   font-size: 14px; line-height: 1; padding: 2px 4px;
 }
-.ecore-search-meta {
+.htc-search-meta {
   display: flex; align-items: center; justify-content: space-between;
   font-size: 11px; color: var(--text-muted); margin-top: 5px;
 }
 
-.ecore-subnav { flex: 1; overflow-y: auto; padding: 8px 10px 18px; }
-.ecore-subnav::-webkit-scrollbar { width: 5px; }
-.ecore-subnav::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 99px; }
+.htc-subnav { flex: 1; overflow-y: auto; padding: 8px 10px 18px; }
+.htc-subnav::-webkit-scrollbar { width: 5px; }
+.htc-subnav::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 99px; }
 
-.ecore-acc-group { margin-bottom: 8px; }
-.ecore-acc-head {
+.htc-acc-group { margin-bottom: 8px; }
+.htc-acc-head {
   width: 100%; background: transparent; border: none; padding: 7px 8px 5px;
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   font-family: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase;
   letter-spacing: 0.045em; color: var(--text-muted); cursor: pointer; border-radius: 6px;
 }
-.ecore-acc-head:hover { background: #f8fafc; color: var(--brand); }
-.ecore-acc-body { padding-top: 2px; }
+.htc-acc-head:hover { background: #f8fafc; color: var(--brand); }
+.htc-acc-body { padding-top: 2px; }
 
-.ecore-sublink {
+.htc-sublink {
   display: flex; align-items: center; gap: 9px; padding: 8px 10px; margin: 2px 0;
   border-radius: 8px; color: #334155; text-decoration: none; font-size: 12.8px; font-weight: 500;
   transition: background .12s, color .12s;
 }
-.ecore-sublink svg { flex-shrink: 0; color: #64748b; }
-.ecore-sublink:hover { background: #f1f5f9; color: var(--brand); }
-.ecore-sublink:hover svg { color: var(--brand); }
-.ecore-sublink.active {
+.htc-sublink svg { flex-shrink: 0; color: #64748b; }
+.htc-sublink:hover { background: #f1f5f9; color: var(--brand); }
+.htc-sublink:hover svg { color: var(--brand); }
+.htc-sublink.active {
   background: var(--brand-soft); color: var(--brand); font-weight: 700;
   box-shadow: inset 3px 0 0 var(--brand);
 }
-.ecore-sublink.active svg { color: var(--brand); }
-.ecore-sublink-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ecore-subbadge {
+.htc-sublink.active svg { color: var(--brand); }
+.htc-sublink-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.htc-subbadge {
   margin-left: auto; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px;
   background: #f1f5f9; color: var(--text-secondary); flex-shrink: 0;
 }
-.ecore-sublink.active .ecore-subbadge { background: var(--brand-border); color: var(--brand); }
+.htc-sublink.active .htc-subbadge { background: var(--brand-border); color: var(--brand); }
 
-.ecore-screen-hit {
+.htc-screen-hit {
   display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; margin: 2px 0;
   border-radius: 8px; color: #334155; text-decoration: none; font-size: 12.3px;
   border-left: 2px solid transparent; transition: background .12s, color .12s;
 }
-.ecore-screen-hit:hover { background: #f1f5f9; color: var(--brand); border-left-color: var(--brand); }
-.ecore-screen-hit.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; border-left-color: var(--brand); }
-.ecore-screen-hit small { font-size: 10.5px; color: var(--text-muted); font-family: 'JetBrains Mono', Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.htc-screen-hit:hover { background: #f1f5f9; color: var(--brand); border-left-color: var(--brand); }
+.htc-screen-hit.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; border-left-color: var(--brand); }
+.htc-screen-hit small { font-size: 10.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.ecore-sidebar.collapsed .ecore-sublink-text,
-.ecore-sidebar.collapsed .ecore-subbadge,
-.ecore-sidebar.collapsed .ecore-sidebar-title,
-.ecore-sidebar.collapsed .ecore-sidebar-search,
-.ecore-sidebar.collapsed .ecore-acc-head,
-.ecore-sidebar.collapsed .ecore-sidebar-foot { display: none; }
-.ecore-sidebar.collapsed .ecore-sublink { justify-content: center; padding: 10px; }
+.htc-sidebar.collapsed .htc-sublink-text,
+.htc-sidebar.collapsed .htc-subbadge,
+.htc-sidebar.collapsed .htc-sidebar-title,
+.htc-sidebar.collapsed .htc-sidebar-search,
+.htc-sidebar.collapsed .htc-acc-head,
+.htc-sidebar.collapsed .htc-sidebar-foot { display: none; }
+.htc-sidebar.collapsed .htc-sublink { justify-content: center; padding: 10px; }
 
-.ecore-sidebar-foot {
+.htc-sidebar-foot {
   padding: 10px 12px; border-top: 1px solid #f1f5f9; font-size: 11.5px; color: var(--text-muted);
   display: flex; align-items: center; justify-content: space-between; gap: 6px; background: #fafbfd;
 }
 
 /* ── Main Workspace ──────────────────────────────────────────────────────── */
-.ecore-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.ecore-subbar {
+.htc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.htc-subbar {
   background: #fff; border-bottom: 1px solid var(--border); padding: 9px 24px;
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
@@ -356,7 +355,7 @@ tbody tr.selected-row { background: var(--brand-soft); }
 .screen-card .sbadge { font-size: 11.3px; color: var(--text-muted); line-height: 1.4; }
 
 @media print {
-  .ecore-topbar, .ecore-sidebar, .ecore-subbar, .no-print { display: none !important; }
+  .htc-topbar, .htc-sidebar, .htc-subbar, .no-print { display: none !important; }
   .content-body, .content { padding: 0 !important; max-width: none !important; }
   .card { border: none !important; box-shadow: none !important; }
 }

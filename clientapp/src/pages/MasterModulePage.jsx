@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
+import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
 
 const MST_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'master')
 
 export default function MasterModulePage() {
   const [tab, setTab] = useQueryTab('dealers', ['dealers', 'areas', 'storages', 'banks', 'vehicles', 'generic', 'screens'])
   const [msg, setMsg] = useState(null)
+  const [masterDetail, setMasterDetail] = useState(null)
 
   // 1. Dealers
   const [dealers, setDealers] = useState([])
@@ -98,8 +99,7 @@ export default function MasterModulePage() {
   }
 
   const delDealer = async (code) => {
-    if (!window.confirm(`Xóa đại lý ${code}?`)) return
-    try { await api.dealerDelete(code); setMsg({ ok: true, text: `Đã xóa ${code}` }); loadDealers() }
+    try { await api.dealerDelete(code); setMsg({ ok: true, text: `Đã xóa đại lý ${code}` }); setMasterDetail(null); loadDealers() }
     catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
@@ -157,8 +157,8 @@ export default function MasterModulePage() {
   return (
     <div>
       <PageHeader
-        title="Danh mục Master (Master Data)"
-        subtitle="Quản trị Đại lý, Khu vực, Kho, Ngân hàng, Model/Spec/Màu, 40+ danh mục chuẩn & 61 màn mst_*.html"
+        title="Danh mục Dữ liệu lõi (Master Data)"
+        subtitle="Quản trị Đại lý, Khu vực, Kho xe, Ngân hàng, Model / Spec / Màu và các danh mục dùng chung"
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
@@ -166,13 +166,13 @@ export default function MasterModulePage() {
         active={tab}
         onChange={setTab}
         tabs={[
-          { key: 'dealers', label: 'Đại lý (Mst_Dealer)', count: dealers.length },
-          { key: 'areas', label: 'Khu vực (Mst_Area)', count: areas.length },
-          { key: 'storages', label: 'Kho xe (Mst_Storage)', count: storages.length },
-          { key: 'banks', label: 'Ngân hàng (Mst_Bank)', count: banks.length },
+          { key: 'dealers', label: 'Đại lý', count: dealers.length },
+          { key: 'areas', label: 'Khu vực', count: areas.length },
+          { key: 'storages', label: 'Kho xe', count: storages.length },
+          { key: 'banks', label: 'Ngân hàng', count: banks.length },
           { key: 'vehicles', label: 'Model · Spec · Màu' },
           { key: 'generic', label: 'Danh mục chung (40+)' },
-          { key: 'screens', label: '61 màn Master', count: MST_SCREENS.length },
+          { key: 'screens', label: 'Danh mục màn Master', count: MST_SCREENS.length },
         ]}
       />
 
@@ -205,7 +205,7 @@ export default function MasterModulePage() {
                 <thead><tr><th>Mã ĐL</th><th>Tên đại lý</th><th>Tỉnh</th><th>BU</th><th>SĐT</th><th>Email</th><th>TT</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {dealers.map(d => (
-                    <tr key={d.dealerCode}>
+                    <tr key={d.dealerCode} className="clickable" onClick={() => setMasterDetail({ kind: 'dealer', title: `Chi tiết Đại lý: ${d.dealerCode}`, data: d })}>
                       <td className="mono"><b>{d.dealerCode}</b></td>
                       <td>{d.dealerName}</td>
                       <td>{d.provinceCode}</td>
@@ -213,14 +213,14 @@ export default function MasterModulePage() {
                       <td>{d.phone || d.dealerPhoneNo || '—'}</td>
                       <td>{d.email || '—'}</td>
                       <td><StatusBadge value={d.status || d.flagActive} /></td>
-                      <td className="row">
+                      <td className="row" onClick={e => e.stopPropagation()}>
                         <button type="button" className="btn xs ghost" onClick={() => setDlForm({
                           dealerCode: d.dealerCode, dealerName: d.dealerName || '', provinceCode: d.provinceCode || 'HN',
                           buCode: d.buCode || 'HTC', buPattern: d.buPattern || 'HTC', dealerType: d.dealerType || '3S',
                           address: d.address || '', phone: d.phone || '', email: d.email || '', taxCode: d.taxCode || '',
                           status: d.status || '1', flagActive: d.flagActive || '1'
                         })}>Sửa</button>
-                        <button type="button" className="btn xs danger" onClick={() => delDealer(d.dealerCode)}>Xóa</button>
+                        <button type="button" className="btn xs danger" onClick={() => setMasterDetail({ kind: 'dealer', title: `Chi tiết Đại lý: ${d.dealerCode}`, data: d })}>Chi tiết</button>
                       </td>
                     </tr>
                   ))}
@@ -253,13 +253,13 @@ export default function MasterModulePage() {
                 <thead><tr><th>Mã KV</th><th>Tên khu vực</th><th>KV cha</th><th>Cấp</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {areas.map(a => (
-                    <tr key={a.areaCode}>
+                    <tr key={a.areaCode} className="clickable" onClick={() => setMasterDetail({ kind: 'area', title: `Chi tiết Khu vực: ${a.areaCode}`, data: a })}>
                       <td className="mono"><b>{a.areaCode}</b></td>
                       <td>{a.areaName}</td>
                       <td>{a.areaRootCode || '—'}</td>
                       <td>{a.level}</td>
                       <td><StatusBadge value={a.status} /></td>
-                      <td className="row">
+                      <td className="row" onClick={e => e.stopPropagation()}>
                         <button type="button" className="btn xs ghost" onClick={() => setArForm({ areaCode: a.areaCode, areaName: a.areaName, areaRootCode: a.areaRootCode || '', status: a.status || '1' })}>Sửa</button>
                         <button type="button" className="btn xs danger" onClick={async () => { try { await api.areaDelete(a.areaCode); loadAreas() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Xóa</button>
                       </td>
@@ -291,7 +291,7 @@ export default function MasterModulePage() {
                 <thead><tr><th>Mã kho</th><th>Tên kho</th><th>Loại</th><th>Tỉnh</th><th>Địa chỉ</th><th>TT</th></tr></thead>
                 <tbody>
                   {storages.map(s => (
-                    <tr key={s.storageCode}>
+                    <tr key={s.storageCode} className="clickable" onClick={() => setMasterDetail({ kind: 'storage', title: `Chi tiết Kho xe: ${s.storageCode}`, data: s })}>
                       <td className="mono"><b>{s.storageCode}</b></td>
                       <td>{s.storageName}</td>
                       <td>{s.storageType}</td>
@@ -326,7 +326,7 @@ export default function MasterModulePage() {
                 <thead><tr><th>Mã NH</th><th>Tên ngân hàng</th><th>NH cha</th><th>BU</th><th>Thanh toán</th><th>Thế chấp</th><th>Giám sát</th><th>TT</th></tr></thead>
                 <tbody>
                   {banks.map(b => (
-                    <tr key={b.bankCode}>
+                    <tr key={b.bankCode} className="clickable" onClick={() => setMasterDetail({ kind: 'bank', title: `Chi tiết Ngân hàng: ${b.bankCode}`, data: b })}>
                       <td className="mono"><b>{b.bankCode}</b></td>
                       <td>{b.bankName}</td>
                       <td>{b.bankCodeParent || '—'}</td>
@@ -358,7 +358,7 @@ export default function MasterModulePage() {
                 <thead><tr><th>Mã</th><th>Tên Model</th><th>TT</th></tr></thead>
                 <tbody>
                   {models.map(m => (
-                    <tr key={m.modelCode}>
+                    <tr key={m.modelCode} className="clickable" onClick={() => setMasterDetail({ kind: 'model', title: `Chi tiết Model: ${m.modelCode}`, data: m })}>
                       <td className="mono"><b>{m.modelCode}</b></td>
                       <td>{m.modelName}</td>
                       <td><StatusBadge value={m.flagActive} /></td>
@@ -376,7 +376,7 @@ export default function MasterModulePage() {
                 <thead><tr><th>SpecCode</th><th>Model</th><th>Mô tả</th><th>Lắp ráp</th></tr></thead>
                 <tbody>
                   {specs.slice(0, 60).map(s => (
-                    <tr key={s.specCode}>
+                    <tr key={s.specCode} className="clickable" onClick={() => setMasterDetail({ kind: 'spec', title: `Chi tiết Spec: ${s.specCode}`, data: s })}>
                       <td className="mono"><b>{s.specCode}</b></td>
                       <td>{s.modelCode}</td>
                       <td>{s.specDesc || '—'}</td>
@@ -391,7 +391,7 @@ export default function MasterModulePage() {
                 <thead><tr><th>Mã màu</th><th>Model</th><th>Tên màu (VN)</th><th>Tên màu (EN)</th></tr></thead>
                 <tbody>
                   {colors.slice(0, 60).map((c, idx) => (
-                    <tr key={`${c.modelCode}_${c.colorCode}_${idx}`}>
+                    <tr key={`${c.modelCode}_${c.colorCode}_${idx}`} className="clickable" onClick={() => setMasterDetail({ kind: 'color', title: `Chi tiết Màu: ${c.colorCode}`, data: c })}>
                       <td className="mono"><b>{c.colorCode}</b></td>
                       <td>{c.modelCode || '—'}</td>
                       <td>{c.colorNameVn || c.colorExtNameVN || '—'}</td>
@@ -424,12 +424,12 @@ export default function MasterModulePage() {
               <thead><tr><th>Mã</th><th>Tên</th><th>Mã cha</th><th>TT</th><th>Thao tác</th></tr></thead>
               <tbody>
                 {catRows.map(r => (
-                  <tr key={r.code}>
+                  <tr key={r.code} className="clickable" onClick={() => setMasterDetail({ kind: 'cat', title: `Chi tiết Danh mục: ${r.code}`, data: r })}>
                     <td className="mono"><b>{r.code}</b></td>
                     <td>{r.name}</td>
                     <td>{r.parentCode || '—'}</td>
                     <td><StatusBadge value={r.status} /></td>
-                    <td><button type="button" className="btn xs danger" onClick={async () => { try { await api.masterDelete(selCat, r.code); loadCatRows() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Xóa</button></td>
+                    <td onClick={e => e.stopPropagation()}><button type="button" className="btn xs danger" onClick={async () => { try { await api.masterDelete(selCat, r.code); loadCatRows() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Xóa</button></td>
                   </tr>
                 ))}
                 {catRows.length === 0 && <tr><td colSpan={5} className="muted center">Chưa có dữ liệu trong danh mục này.</td></tr>}
@@ -439,7 +439,115 @@ export default function MasterModulePage() {
         </div>
       )}
 
-      {tab === 'screens' && <ScreenListPanel screens={MST_SCREENS} title="61 màn hình Danh mục Master (mst_*.html)" />}
+      {tab === 'screens' && <ScreenListPanel screens={MST_SCREENS} title="Danh mục màn hình Master Data" />}
+
+      {masterDetail && (
+        <Modal
+          title={masterDetail.title}
+          onClose={() => setMasterDetail(null)}
+          footer={
+            <>
+              {masterDetail.kind === 'dealer' && (
+                <div className="row" style={{ marginRight: 'auto' }}>
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={() => {
+                      const d = masterDetail.data
+                      setDlForm({
+                        dealerCode: d.dealerCode, dealerName: d.dealerName || '', provinceCode: d.provinceCode || 'HN',
+                        buCode: d.buCode || 'HTC', buPattern: d.buPattern || 'HTC', dealerType: d.dealerType || '3S',
+                        address: d.address || '', phone: d.phone || '', email: d.email || '', taxCode: d.taxCode || '',
+                        status: d.status || '1', flagActive: d.flagActive || '1'
+                      })
+                      setMasterDetail(null)
+                    }}
+                  >
+                    Nạp lên form để sửa
+                  </button>
+                  <button type="button" className="btn sm danger" onClick={() => delDealer(masterDetail.data.dealerCode)}>Xóa đại lý</button>
+                </div>
+              )}
+              <button type="button" className="btn sm" onClick={() => setMasterDetail(null)}>Đóng</button>
+            </>
+          }
+        >
+          <div className="dl">
+            {masterDetail.kind === 'dealer' && (
+              <>
+                <div className="dl-item"><span className="k">Mã đại lý</span><span className="v mono">{masterDetail.data.dealerCode}</span></div>
+                <div className="dl-item"><span className="k">Tên đại lý</span><span className="v">{masterDetail.data.dealerName}</span></div>
+                <div className="dl-item"><span className="k">Tỉnh / Thành</span><span className="v">{masterDetail.data.provinceCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Đơn vị (BU)</span><span className="v">{masterDetail.data.buCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Điện thoại</span><span className="v">{masterDetail.data.phone || masterDetail.data.dealerPhoneNo || '—'}</span></div>
+                <div className="dl-item"><span className="k">Email</span><span className="v">{masterDetail.data.email || '—'}</span></div>
+                <div className="dl-item"><span className="k">Mã số thuế</span><span className="v">{masterDetail.data.taxCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Địa chỉ</span><span className="v">{masterDetail.data.address || '—'}</span></div>
+                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={masterDetail.data.status || masterDetail.data.flagActive} /></span></div>
+              </>
+            )}
+            {masterDetail.kind === 'area' && (
+              <>
+                <div className="dl-item"><span className="k">Mã khu vực</span><span className="v mono">{masterDetail.data.areaCode}</span></div>
+                <div className="dl-item"><span className="k">Tên khu vực</span><span className="v">{masterDetail.data.areaName}</span></div>
+                <div className="dl-item"><span className="k">Khu vực cha</span><span className="v">{masterDetail.data.areaRootCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Cấp</span><span className="v">{masterDetail.data.level ?? '—'}</span></div>
+                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={masterDetail.data.status} /></span></div>
+              </>
+            )}
+            {masterDetail.kind === 'storage' && (
+              <>
+                <div className="dl-item"><span className="k">Mã kho</span><span className="v mono">{masterDetail.data.storageCode}</span></div>
+                <div className="dl-item"><span className="k">Tên kho</span><span className="v">{masterDetail.data.storageName}</span></div>
+                <div className="dl-item"><span className="k">Loại kho</span><span className="v">{masterDetail.data.storageType || '—'}</span></div>
+                <div className="dl-item"><span className="k">Tỉnh</span><span className="v">{masterDetail.data.provinceCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Địa chỉ</span><span className="v">{masterDetail.data.storageAddress || '—'}</span></div>
+                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={masterDetail.data.flagActive} /></span></div>
+              </>
+            )}
+            {masterDetail.kind === 'bank' && (
+              <>
+                <div className="dl-item"><span className="k">Mã ngân hàng</span><span className="v mono">{masterDetail.data.bankCode}</span></div>
+                <div className="dl-item"><span className="k">Tên ngân hàng</span><span className="v">{masterDetail.data.bankName}</span></div>
+                <div className="dl-item"><span className="k">Ngân hàng cha</span><span className="v">{masterDetail.data.bankCodeParent || '—'}</span></div>
+                <div className="dl-item"><span className="k">BU</span><span className="v">{masterDetail.data.bankBUCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={masterDetail.data.flagActive} /></span></div>
+              </>
+            )}
+            {masterDetail.kind === 'model' && (
+              <>
+                <div className="dl-item"><span className="k">Mã Model</span><span className="v mono">{masterDetail.data.modelCode}</span></div>
+                <div className="dl-item"><span className="k">Tên Model</span><span className="v">{masterDetail.data.modelName}</span></div>
+                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={masterDetail.data.flagActive} /></span></div>
+              </>
+            )}
+            {masterDetail.kind === 'spec' && (
+              <>
+                <div className="dl-item"><span className="k">Mã Spec</span><span className="v mono">{masterDetail.data.specCode}</span></div>
+                <div className="dl-item"><span className="k">Model</span><span className="v">{masterDetail.data.modelCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Mô tả</span><span className="v">{masterDetail.data.specDesc || '—'}</span></div>
+                <div className="dl-item"><span className="k">Lắp ráp</span><span className="v">{masterDetail.data.assemblyStatus || '—'}</span></div>
+              </>
+            )}
+            {masterDetail.kind === 'color' && (
+              <>
+                <div className="dl-item"><span className="k">Mã màu</span><span className="v mono">{masterDetail.data.colorCode}</span></div>
+                <div className="dl-item"><span className="k">Model</span><span className="v">{masterDetail.data.modelCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Tên màu (VN)</span><span className="v">{masterDetail.data.colorNameVn || masterDetail.data.colorExtNameVN || '—'}</span></div>
+                <div className="dl-item"><span className="k">Tên màu (EN)</span><span className="v">{masterDetail.data.colorNameEn || masterDetail.data.colorExtNameEN || '—'}</span></div>
+              </>
+            )}
+            {masterDetail.kind === 'cat' && (
+              <>
+                <div className="dl-item"><span className="k">Mã mục</span><span className="v mono">{masterDetail.data.code}</span></div>
+                <div className="dl-item"><span className="k">Tên hiển thị</span><span className="v">{masterDetail.data.name}</span></div>
+                <div className="dl-item"><span className="k">Mã cha</span><span className="v">{masterDetail.data.parentCode || '—'}</span></div>
+                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={masterDetail.data.status} /></span></div>
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

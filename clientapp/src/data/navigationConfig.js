@@ -1,5 +1,5 @@
 /**
- * navigationConfig.js — Cấu trúc điều hướng 2 tầng chuẩn eCore+ cho MiniHTC.
+ * navigationConfig.js — Cấu trúc điều hướng 2 tầng cho MiniHTC Enterprise ERP.
  * Tầng 1: 6 phân hệ chính trên thanh Topbar (#002c5f).
  * Tầng 2: Sidebar trái nền sáng (#ffffff) chỉ hiển thị các nhóm & màn hình thuộc phân hệ đang chọn.
  */
@@ -41,7 +41,7 @@ export const TOP_MODULES = [
       },
       {
         id: 'ov-base',
-        title: 'Màn hình Nền tảng (1:1)',
+        title: 'Màn hình Nền tảng',
         defaultOpen: false,
         items: [
           { to: '/screen/approvedo.html', label: 'Xác nhận lệnh xuất xe', icon: 'file' },
@@ -83,7 +83,7 @@ export const TOP_MODULES = [
       },
       {
         id: 'sl-screens',
-        title: 'Màn hình Bán hàng 1:1',
+        title: 'Màn hình Bán hàng mở rộng',
         defaultOpen: false,
         items: [
           { to: '/screen/salesorder.html', label: 'Đặt hàng đại lý (SOR)', icon: 'file' },
@@ -130,7 +130,7 @@ export const TOP_MODULES = [
       },
       {
         id: 'sv-screens',
-        title: 'Màn hình Hậu mãi 1:1',
+        title: 'Màn hình Hậu mãi mở rộng',
         defaultOpen: false,
         items: [
           { to: '/screen/appointment.html', label: 'Lịch hẹn dịch vụ', icon: 'file' },
@@ -173,7 +173,7 @@ export const TOP_MODULES = [
       },
       {
         id: 'wh-screens',
-        title: 'Màn hình Kho & Vận tải 1:1',
+        title: 'Màn hình Kho & Vận tải mở rộng',
         defaultOpen: false,
         items: [
           { to: '/screen/automapvin-storagerate.html', label: 'Tỷ lệ phân bổ MapVIN', icon: 'file' },
@@ -215,7 +215,7 @@ export const TOP_MODULES = [
       },
       {
         id: 'fn-screens',
-        title: 'Màn hình Ngân hàng 1:1',
+        title: 'Màn hình Ngân hàng mở rộng',
         defaultOpen: false,
         items: [
           { to: '/screen/bankingtrans.html', label: 'Đề nghị GD ngân hàng', icon: 'file' },
@@ -236,7 +236,7 @@ export const TOP_MODULES = [
     groups: [
       {
         id: 'ad-reports',
-        title: 'Trung tâm Báo cáo (107 file)',
+        title: 'Trung tâm Báo cáo',
         defaultOpen: true,
         items: [
           { to: '/mod/reports?tab=all', label: 'Tất cả Báo cáo Quản trị', icon: 'chart', badge: modCount('reports') },
@@ -265,7 +265,7 @@ export const TOP_MODULES = [
         title: 'Vận hành & Đối chiếu 100%',
         defaultOpen: false,
         items: [
-          { to: '/mod/operations?tab=ops', label: 'Màn Operations (ops_*)', icon: 'settings', badge: modCount('operations') },
+          { to: '/mod/operations?tab=ops', label: 'Màn hình Vận hành', icon: 'settings', badge: modCount('operations') },
           { to: '/mod/operations?tab=baseline', label: 'Màn Baseline nền tảng', icon: 'layers', badge: modCount('baseline') },
           { to: '/mod/closure?tab=reports', label: 'BC TTCCK · NPP · Hồ sơ', icon: 'check' },
           { to: '/mod/closure?tab=email', label: 'Mẫu Email Tự động', icon: 'file' },

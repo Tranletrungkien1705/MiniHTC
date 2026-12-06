@@ -81,7 +81,7 @@ export async function ensureToken(forceRefresh = false) {
     // 1. Gọi endpoint same-origin /api/auth/sso-token (tránh lỗi CORS khi lấy token từ SSO stub 8140)
     try {
       const ctrl = new AbortController()
-      const timer = setTimeout(() => ctrl.abort(), 3000)
+      const timer = setTimeout(() => ctrl.abort(), 8000)
       const r = await fetch('/api/auth/sso-token', { signal: ctrl.signal })
       clearTimeout(timer)
       if (r.ok) {
@@ -100,7 +100,7 @@ export async function ensureToken(forceRefresh = false) {
     if (isLocal) {
       try {
         const ctrl = new AbortController()
-        const timer = setTimeout(() => ctrl.abort(), 1500)
+        const timer = setTimeout(() => ctrl.abort(), 3000)
         const r = await fetch('http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin', { signal: ctrl.signal })
         clearTimeout(timer)
         if (r.ok) {
@@ -122,26 +122,28 @@ export async function ensureToken(forceRefresh = false) {
       } catch {}
     }
 
-    // 3. Fallback SSO public nếu có
-    try {
-      const ctrl = new AbortController()
-      const timer = setTimeout(() => ctrl.abort(), 2000)
-      const r = await fetch('https://minisso.onrender.com/oauth/token', {
-        method: 'POST',
-        signal: ctrl.signal,
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles'
-      })
-      clearTimeout(timer)
-      if (r.ok) {
-        const j = await r.json()
-        if (j?.access_token) {
-          localStorage.setItem(TOKEN_KEY, j.access_token)
-          window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
-          return j.access_token
+    // 3. Fallback SSO public (chỉ dùng khi deploy online)
+    if (!isLocal) {
+      try {
+        const ctrl = new AbortController()
+        const timer = setTimeout(() => ctrl.abort(), 2000)
+        const r = await fetch('https://minisso.onrender.com/oauth/token', {
+          method: 'POST',
+          signal: ctrl.signal,
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles'
+        })
+        clearTimeout(timer)
+        if (r.ok) {
+          const j = await r.json()
+          if (j?.access_token) {
+            localStorage.setItem(TOKEN_KEY, j.access_token)
+            window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
+            return j.access_token
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    }
 
     window.dispatchEvent(new CustomEvent('minihtc:auth-required'))
     return ''
@@ -270,6 +272,64 @@ export const lookups = {
   storages: (q = '') => apiFetch('/api/storages' + qs({ q })).then(extractList),
   cars: (q = '') => apiFetch('/api/wh/vin-map/cars' + qs({ q })).then(extractList),
   availVins: (q = '') => apiFetch('/api/wh/vin-map/avail-vins' + qs({ q })).then(extractList),
+  allVins: async (q = '') => {
+    const res = await apiFetch('/api/vins/search' + qs({ vin: q, recordCount: 200 })).then(extractList)
+    const mapped = (res.items || []).map(x => ({
+      vin: x.cvVIN || x.vin || '',
+      modelCode: x.cvModelCode || x.modelCode || '',
+      specCode: x.cvSpecCode || x.specCode || '',
+      colorCode: x.cvColorCode || x.colorCode || '',
+      dealerCode: x.ccDealerCode || x.dealerCode || '',
+      storageCodeCurrent: x.cvStorageCodeCurrent || x.storageCodeCurrent || '',
+      engineNo: x.cvEngineNo || x.engineNo || '',
+      flagMapVIN: x.ccFlagMapVIN || '',
+    })).filter(x => x.vin)
+    return { ...res, items: filterLocal(mapped, q, ['vin', 'modelCode', 'specCode', 'dealerCode', 'engineNo']) }
+  },
+  serviceCars: async (q = '') => {
+    const [sc, av] = await Promise.all([
+      apiFetch('/api/servicecars' + qs({ q })).then(extractList).catch(() => ({ items: [] })),
+      apiFetch('/api/vins/search' + qs({ vin: q, recordCount: 150 })).then(extractList).catch(() => ({ items: [] })),
+    ])
+    const seen = new Set()
+    const merged = []
+    for (const x of (sc.items || [])) {
+      const vin = x.frameNo || x.vin || ''
+      if (!vin || seen.has(vin)) continue
+      seen.add(vin)
+      merged.push({
+        vin,
+        plateNo: x.plateNo || '',
+        cusName: x.cusName || '',
+        cusMobile: x.cusMobile || '',
+        modelCode: x.modelCode || '',
+        colorCode: x.colorCode || '',
+        dealerCode: x.dealerCode || '',
+        engineNo: x.engineNo || '',
+        currentKm: x.currentKm ?? '',
+        source: 'Xe khách hàng',
+      })
+    }
+    for (const x of (av.items || [])) {
+      const vin = x.cvVIN || x.vin || ''
+      if (!vin || seen.has(vin)) continue
+      seen.add(vin)
+      merged.push({
+        vin,
+        plateNo: '',
+        cusName: '',
+        cusMobile: '',
+        modelCode: x.cvModelCode || x.modelCode || '',
+        colorCode: x.cvColorCode || x.colorCode || '',
+        dealerCode: x.ccDealerCode || x.dealerCode || '',
+        engineNo: x.cvEngineNo || x.engineNo || '',
+        currentKm: '',
+        source: 'Toàn hệ thống',
+      })
+    }
+    const filtered = filterLocal(merged, q, ['vin', 'plateNo', 'cusName', 'modelCode', 'dealerCode', 'engineNo'])
+    return { items: filtered, total: filtered.length, count: filtered.length }
+  },
   guarantees: (q = '') => apiFetch('/api/bankgrts' + qs({ grtNo: q })).then(extractList),
   contracts: (q = '') => apiFetch('/api/dealercontracts' + qs({ dealer: q })).then(extractList),
   salesOrders: (q = '') => apiFetch('/api/salesorders' + qs({ dealer: q })).then(extractList),
@@ -320,8 +380,8 @@ export const api = {
   deliveryOrderGet: (no) => apiFetch(`/api/ops/approve-do/${encodeURIComponent(no)}`),
   deliveryOrderCreate: (b) => apiFetch('/api/deliveryorders', { method: 'POST', body: b }),
   deliveryOrderProcess: (no, b) => apiFetch(`/api/ops/approve-do/${encodeURIComponent(no)}/process`, { method: 'POST', body: b }),
-  deliveryOrderApprove1: (no) => apiFetch(`/api/deliveryorders/${encodeURIComponent(no)}/approve1`, { method: 'POST' }),
-  deliveryOrderApprove2: (no) => apiFetch(`/api/deliveryorders/${encodeURIComponent(no)}/approve2`, { method: 'POST' }),
+  deliveryOrderApprove1: (no, b = { Approve: true }) => apiFetch(`/api/deliveryorders/${encodeURIComponent(no)}/approve1`, { method: 'POST', body: b }),
+  deliveryOrderApprove2: (no, b = { Approve: true }) => apiFetch(`/api/deliveryorders/${encodeURIComponent(no)}/approve2`, { method: 'POST', body: b }),
 
   dealsManageSearch: (f) => apiFetch('/api/sales/dealer-deals-manage/search' + qs(f)).then(extractList),
   dealsManageGet: (no) => apiFetch(`/api/sales/dealer-deals-manage/${encodeURIComponent(no)}`),
@@ -368,6 +428,8 @@ export const api = {
     return apiFetch(`/api/repairorders/${encodeURIComponent(no)}/advance`, { method: 'POST', body: { toStatus, statusDate: sd, ...extra } })
   },
   repairOrderCreateRo: (no) => apiFetch(`/api/repairorders/${encodeURIComponent(no)}/create-ro`, { method: 'POST' }),
+  repairOrderSetStatus: (no, toStatus) => apiFetch(`/api/repairorders/${encodeURIComponent(no)}/setstatus`, { method: 'POST', body: { toStatus } }),
+  repairOrderDelete: (no) => apiFetch(`/api/repairorders/${encodeURIComponent(no)}`, { method: 'DELETE' }),
   serStockIns: (f) => apiFetch('/api/mod-service/inventory-acc/stock-in' + qs(f)).then(extractList),
   serOrderParts: (f) => apiFetch('/api/mod-service/order-parts' + qs(f)).then(extractList),
 

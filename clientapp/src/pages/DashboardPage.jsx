@@ -295,7 +295,7 @@ export default function DashboardPage() {
               </thead>
               <tbody>
                 {stats.recentOrders.map(o => (
-                  <tr key={o.soCode} className="clickable" onClick={() => nav('/mod/sales')}>
+                  <tr key={o.soCode} className="clickable" onClick={() => nav('/mod/sales?tab=so')}>
                     <td className="mono"><b>{o.soCode}</b></td>
                     <td>{o.dealerCode}</td>
                     <td>{o.orderType}</td>
@@ -323,7 +323,7 @@ export default function DashboardPage() {
                 {stats.recentRos.map(r => {
                   const roNo = r.roNo || r.rONo || r.RONo
                   return (
-                    <tr key={roNo} className="clickable" onClick={() => nav('/mod/service')}>
+                    <tr key={roNo} className="clickable" onClick={() => nav('/mod/service?tab=ro')}>
                       <td className="mono"><b>{roNo}</b></td>
                       <td>{r.licensePlate}</td>
                       <td>{r.cusName || '—'}</td>
@@ -351,7 +351,7 @@ export default function DashboardPage() {
             </thead>
             <tbody>
               {stats.recentGrts.map(g => (
-                <tr key={g.guaranteeNo} className="clickable" onClick={() => nav('/mod/finance')}>
+                <tr key={g.guaranteeNo} className="clickable" onClick={() => nav('/mod/finance?tab=grt')}>
                   <td className="mono"><b>{g.guaranteeNo}</b></td>
                   <td>{g.bankGuaranteeNo || '—'}</td>
                   <td>{g.dealerCode}</td>
