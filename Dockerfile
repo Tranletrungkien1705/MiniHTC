@@ -1,7 +1,8 @@
+# MiniHTC — build-from-source tối ưu cho Render Free (DOTNET_PROCESSOR_COUNT=1 chống Roslyn OOM 64-core)
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
-ENV DOTNET_GCServer=0 \
-    DOTNET_GCHeapHardLimit=0x1C000000 \
+ENV DOTNET_PROCESSOR_COUNT=1 \
+    DOTNET_GCServer=0 \
     DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1 \
     DOTNET_NOLOGO=1
 COPY *.csproj ./
