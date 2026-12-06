@@ -1,0 +1,5715 @@
+// Auto-generated from wwwroot/*.html (952 ported MiniHTC screens)
+export const SCREENS_CATALOG = [
+  {
+    "file": "appointment.html",
+    "mod": "baseline",
+    "title": "Lịch hẹn dịch vụ",
+    "badge": "port 1:1 FrmAppList + FrmShowCavityStatus + FrmQuotationApp — TCMotor"
+  },
+  {
+    "file": "approvedo.html",
+    "mod": "baseline",
+    "title": "Xác nhận lệnh xuất xe (FrmApproveDO)",
+    "badge": "port 1:1 FrmApproveDO.cs — Car_DeliveryOrder / Car_DeliveryOrderDetail"
+  },
+  {
+    "file": "assignengineer.html",
+    "mod": "baseline",
+    "title": "Gán kỹ thuật viên",
+    "badge": "port 1:1 FrmSerItemEngineerList — TCMotor DMSCarSv/Services"
+  },
+  {
+    "file": "automapvin-storagerate.html",
+    "mod": "baseline",
+    "title": "Tỷ lệ phân bổ kho Map VIN tự động (FrmAuto_MapVIN_StorageRate)",
+    "badge": "port 1:1 FrmAuto_MapVIN_StorageRate.cs — Auto_MapVIN_StorageRate"
+  },
+  {
+    "file": "avnpayment.html",
+    "mod": "baseline",
+    "title": "Thanh toán phí AVN",
+    "badge": "port 1:1 FrmTaoThanhToanAVN — 2010.HTC Sales/Purchase"
+  },
+  {
+    "file": "avnprice.html",
+    "mod": "baseline",
+    "title": "Giá màn hình AVN",
+    "badge": "port 1:1 FrmMst_AVNPrice — Mst_UnitPriceAVN"
+  },
+  {
+    "file": "backorder.html",
+    "mod": "baseline",
+    "title": "Báo cáo back-order",
+    "badge": "port 1:1 FrmBackOrderByModel / FrmBackOrderByDealer"
+  },
+  {
+    "file": "bank-changepassword.html",
+    "mod": "baseline",
+    "title": "Đổi mật khẩu BankClient (FrmChangePassword)",
+    "badge": "port 1:1 FrmChangePassword.cs — Sys_User"
+  },
+  {
+    "file": "bank-login.html",
+    "mod": "baseline",
+    "title": "Đăng nhập BankClient (FrmBankLogin)",
+    "badge": "port 1:1 FrmBankLogin.cs — Sys_User / Mst_Bank"
+  },
+  {
+    "file": "bankaccount.html",
+    "mod": "baseline",
+    "title": "Tài khoản ngân hàng",
+    "badge": "port 1:1 FrmMstAccountBank — Mst_BankAccount"
+  },
+  {
+    "file": "bankbill.html",
+    "mod": "baseline",
+    "title": "BBBG hối phiếu",
+    "badge": "port 1:1 FrmTaoBBBG / FrmQuanLyBBBG — Car_BankBillMinutes"
+  },
+  {
+    "file": "bankdo.html",
+    "mod": "baseline",
+    "title": "Xác nhận nhận xe (NH)",
+    "badge": "port 1:1 FrmBankDO — lệnh xuất xe, cụm Bank"
+  },
+  {
+    "file": "bankdoreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo nhận xe lệnh xuất",
+    "badge": "port 1:1 báo cáo BankDO — Report"
+  },
+  {
+    "file": "bankgrt.html",
+    "mod": "baseline",
+    "title": "Bảo lãnh ngân hàng",
+    "badge": "port 1:1 FrmBankGrt — cụm Bank/TERP.BankClient"
+  },
+  {
+    "file": "bankingtrans.html",
+    "mod": "baseline",
+    "title": "Đề nghị GD ngân hàng",
+    "badge": "port 1:1 FrmDeNghiGDNganHang — BankingTrans"
+  },
+  {
+    "file": "bankmortage.html",
+    "mod": "baseline",
+    "title": "Xe thế chấp tại ngân hàng",
+    "badge": "port 1:1 FrmBankCarMortage — cụm Bank"
+  },
+  {
+    "file": "bankpm.html",
+    "mod": "baseline",
+    "title": "Phiếu thanh toán ngân hàng",
+    "badge": "port 1:1 FrmMngPM — Pmt_PM header+detail, cụm Bank"
+  },
+  {
+    "file": "bankstatement.html",
+    "mod": "baseline",
+    "title": "Sao kê ngân hàng",
+    "badge": "port 1:1 FrmBank_BankStatement — TCMotor/Sales/Payment"
+  },
+  {
+    "file": "banktm.html",
+    "mod": "baseline",
+    "title": "Biên bản vận chuyển",
+    "badge": "port 1:1 FrmBankTransportMinutes — ký kép ĐL + HTC, cụm Bank"
+  },
+  {
+    "file": "banktrans-viewinvoice.html",
+    "mod": "baseline",
+    "title": "Xem hóa đơn / PLHĐ phiếu thanh toán (Frm_DeNghiGDNganHang_ViewInvoice)",
+    "badge": "port 1:1 Frm_DeNghiGDNganHang_ViewInvoice.cs — Pmt_Payment / VAT_HTCInvoice / DMS40_CT_DealerContrac"
+  },
+  {
+    "file": "bldenhan.html",
+    "mod": "baseline",
+    "title": "BL đến hạn thanh toán",
+    "badge": "port 1:1 FrmBLDenHanThanhToan — Report"
+  },
+  {
+    "file": "bom.html",
+    "mod": "baseline",
+    "title": "BOM bảo dưỡng",
+    "badge": "port 1:1 FrmMstBOMMng — TCMotor"
+  },
+  {
+    "file": "bulletin.html",
+    "mod": "baseline",
+    "title": "Thông báo kỹ thuật",
+    "badge": "port 1:1 FrmBulletinHTCCreate — TCMotor"
+  },
+  {
+    "file": "cabincertificate.html",
+    "mod": "baseline",
+    "title": "GCN thùng theo loại xe",
+    "badge": "port 1:1 FrmQLTTXeXuatHoaDon — 2010.HTC"
+  },
+  {
+    "file": "cabininfo.html",
+    "mod": "baseline",
+    "title": "Thông tin thùng xe tải",
+    "badge": "port 1:1 FrmUpdate_Cabin — 2010.HTC/Sales"
+  },
+  {
+    "file": "campaign.html",
+    "mod": "baseline",
+    "title": "Chiến dịch DV",
+    "badge": "port 1:1 FrmCampaignCreate — Ser_Campaign"
+  },
+  {
+    "file": "campaigndmsreport.html",
+    "mod": "baseline",
+    "title": "BC chiến dịch & bảo hành DMS",
+    "badge": "port 1:1 FrmReportCamMarketingHTC + FrmRpt_DMSSer_Rpt_DMSClaim — TCMotor"
+  },
+  {
+    "file": "campaignmarketing.html",
+    "mod": "baseline",
+    "title": "Chiến dịch marketing HTC",
+    "badge": "port 1:1 FrmSer_CampaignMarketing/Mng — TCMotor DMSCarSv"
+  },
+  {
+    "file": "cancel.html",
+    "mod": "baseline",
+    "title": "Hủy xe",
+    "badge": "port 1:1 FrmMngCarCancel — huỷ có hiệu lực ngay, không qua bước duyệt"
+  },
+  {
+    "file": "carallocation.html",
+    "mod": "baseline",
+    "title": "Phân bổ xe theo vùng",
+    "badge": "port 1:1 FrmMst_CarAllocationByArea — Mst_CarAllocationByArea"
+  },
+  {
+    "file": "carcolor.html",
+    "mod": "baseline",
+    "title": "Danh mục màu xe (FrmColor)",
+    "badge": "port 1:1 FrmColor.cs — Mst_CarColor / Mst_CarColorSpec"
+  },
+  {
+    "file": "carcolorchange.html",
+    "mod": "baseline",
+    "title": "Đổi màu xe (FrmChange_CarColor)",
+    "badge": "port 1:1 FrmChange_CarColor.cs — Rpt_CarColorChangeHistory / Car_Car"
+  },
+  {
+    "file": "carcontracttype.html",
+    "mod": "baseline",
+    "title": "Gán loại HĐ cho xe",
+    "badge": "port 1:1 FrmUpdContractTypeForCar — TCMotor"
+  },
+  {
+    "file": "cardocreq.html",
+    "mod": "baseline",
+    "title": "Đề nghị giấy tờ xe",
+    "badge": "port 1:1 FrmNewDR — CarDocRequest"
+  },
+  {
+    "file": "cardocreqreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo đề nghị giao tài liệu",
+    "badge": "port 1:1 báo cáo CarDocRequest — Report"
+  },
+  {
+    "file": "cardrivertest.html",
+    "mod": "baseline",
+    "title": "Master xe lái thử",
+    "badge": "port 1:1 FrmMstCarDriverTestHTC — CarDriverTest"
+  },
+  {
+    "file": "carinvoicespec.html",
+    "mod": "baseline",
+    "title": "Cấu hình HĐ theo spec",
+    "badge": "port 1:1 FrmCarSpecInvoice — TCMotor"
+  },
+  {
+    "file": "carlocation.html",
+    "mod": "baseline",
+    "title": "Vị trí xe trong bãi",
+    "badge": "port 1:1 FrmLocationCar — CarLocation"
+  },
+  {
+    "file": "carmaintenance.html",
+    "mod": "baseline",
+    "title": "Bảo dưỡng xe kho",
+    "badge": "port 1:1 FrmMaintenanceHistory — VIN_MaintainPeriodHist"
+  },
+  {
+    "file": "carmodelstd.html",
+    "mod": "baseline",
+    "title": "Model chuẩn dịch vụ",
+    "badge": "port 1:1 FrmMstCarModelStd — TCMotor DMSCarSv/Admin"
+  },
+  {
+    "file": "carocn.html",
+    "mod": "baseline",
+    "title": "Mã OCN xe",
+    "badge": "port 1:1 FrmCarOCN — Mst_CarOCN"
+  },
+  {
+    "file": "carprice.html",
+    "mod": "baseline",
+    "title": "Bảng giá xe",
+    "badge": "port 1:1 FrmCarPrice — Mst_CarPrice"
+  },
+  {
+    "file": "carspec.html",
+    "mod": "baseline",
+    "title": "Quy cách xe",
+    "badge": "port 1:1 FrmCarSpec — Mst_CarSpec"
+  },
+  {
+    "file": "carspecupdate.html",
+    "mod": "baseline",
+    "title": "Cập nhật spec theo CarID",
+    "badge": "port 1:1 FrmUpdateSpec_CarID — 2010.HTC"
+  },
+  {
+    "file": "carstatusupdate.html",
+    "mod": "baseline",
+    "title": "Cập nhật trạng thái xe",
+    "badge": "port 1:1 FrmUpdateCar_Status — 2010.HTC"
+  },
+  {
+    "file": "carstdopt.html",
+    "mod": "baseline",
+    "title": "Tùy chọn tiêu chuẩn xe",
+    "badge": "port 1:1 FrmStandarOption — TCMotor DMSales.Foton/Admin/Product"
+  },
+  {
+    "file": "cartestcar.html",
+    "mod": "baseline",
+    "title": "Đề nghị đăng ký xe lái thử",
+    "badge": "port 1:1 FrmNewRegister_TestCar — Car_TestCar, phân bổ VIN làm demo/lái thử"
+  },
+  {
+    "file": "carvincb.html",
+    "mod": "baseline",
+    "title": "Hồ sơ phiếu thùng",
+    "badge": "port 1:1 FrmUpdateCarVIN_CBInvoice — TCMotor"
+  },
+  {
+    "file": "carvininvoice.html",
+    "mod": "baseline",
+    "title": "Cập nhật thông tin hóa đơn",
+    "badge": "port 1:1 FrmCapNhatThongTinHoaDon — 2010.HTC"
+  },
+  {
+    "file": "carwarranty.html",
+    "mod": "baseline",
+    "title": "Bảo hành xe tồn kho",
+    "badge": "port 1:1 FrmMngInv_CarWarranty — TCMotor"
+  },
+  {
+    "file": "cavity.html",
+    "mod": "baseline",
+    "title": "Khoang sửa chữa",
+    "badge": "port 1:1 FrmCavityCreate — TCMotor"
+  },
+  {
+    "file": "cbreq.html",
+    "mod": "baseline",
+    "title": "Yêu cầu đóng thùng",
+    "badge": "port 1:1 FrmNewCBReq / FrmMngCBReq — Sto_CBReq"
+  },
+  {
+    "file": "cbreqreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo chuyển kho",
+    "badge": "port 1:1 báo cáo CBReq — Report"
+  },
+  {
+    "file": "certificate.html",
+    "mod": "baseline",
+    "title": "Danh mục chứng chỉ nhân viên (FrmCertificate)",
+    "badge": "port 1:1 FrmCertificate.cs — Mst_SalesManTypeCertificate"
+  },
+  {
+    "file": "compartmentmst.html",
+    "mod": "baseline",
+    "title": "Khoang kho",
+    "badge": "port 1:1 FrmMst_Compartment — TCMotor DMSCarSv/Admin"
+  },
+  {
+    "file": "complainterrorcode.html",
+    "mod": "baseline",
+    "title": "Mã lỗi khiếu nại",
+    "badge": "port 1:1 FrmMstComplaintAndDiagnosticErrorCodeMng — TCMotor DMSCarSv/Admin"
+  },
+  {
+    "file": "config-mapvin-carcarinput.html",
+    "mod": "baseline",
+    "title": "Thiết lập điều kiện đầu vào Map VIN (FrmConfig_MapVINCarCarInput)",
+    "badge": "port 1:1 FrmConfig_MapVINCarCarInput.cs — Config_MapVINCarCarInput / Config_MapVINCarCarInputDtl"
+  },
+  {
+    "file": "config.html",
+    "mod": "baseline",
+    "title": "Cấu hình hệ thống",
+    "badge": "port 1:1 FrmMngConfig*/Setup"
+  },
+  {
+    "file": "contracttype.html",
+    "mod": "baseline",
+    "title": "Loại hợp đồng",
+    "badge": "port 1:1 FrmMst_ContractType — TCMotor"
+  },
+  {
+    "file": "contracttypemodel.html",
+    "mod": "baseline",
+    "title": "Mẫu phụ lục HĐ theo model",
+    "badge": "port 1:1 FrmCtr_ContractTypeModel — TCMotor DMSales.Foton/Admin/Product"
+  },
+  {
+    "file": "crmreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo CRM khách hàng",
+    "badge": "port 1:1 báo cáo CtmVisit/DriveTest — Report"
+  },
+  {
+    "file": "ctmvisit.html",
+    "mod": "baseline",
+    "title": "Khách thăm showroom",
+    "badge": "port 1:1 FrmCusVisit — CtmVisit"
+  },
+  {
+    "file": "cttkhq.html",
+    "mod": "baseline",
+    "title": "Chi tiết tờ khai HQ",
+    "badge": "port 1:1 FrmNewCT_TKHQ — CtTkhq"
+  },
+  {
+    "file": "cusdebit.html",
+    "mod": "baseline",
+    "title": "Công nợ khách hàng dịch vụ",
+    "badge": "port 1:1 FrmCusDebitCreate + FrmCusPaymentCreate — TCMotor"
+  },
+  {
+    "file": "customercar.html",
+    "mod": "baseline",
+    "title": "Xe khách hàng",
+    "badge": "port 1:1 FrmCustomerCar — Ser_Car, registry dịch vụ"
+  },
+  {
+    "file": "customercare.html",
+    "mod": "baseline",
+    "title": "Chăm sóc KH",
+    "badge": "port 1:1 FrmCustomerCare — Ser_CustomerCare"
+  },
+  {
+    "file": "customercaremace.html",
+    "mod": "baseline",
+    "title": "CSKH chương trình MACE",
+    "badge": "port 1:1 FrmCustomerCareMace/Update/ApointDate — Ser_CustomerCareMace"
+  },
+  {
+    "file": "customergroup.html",
+    "mod": "baseline",
+    "title": "Nhóm khách hàng dịch vụ",
+    "badge": "port 1:1 FrmCustomerGroupCreate — TCMotor"
+  },
+  {
+    "file": "customertype.html",
+    "mod": "baseline",
+    "title": "Loại khách hàng dịch vụ",
+    "badge": "port 1:1 FrmCusTypeCreate — TCMotor"
+  },
+  {
+    "file": "customervisit.html",
+    "mod": "baseline",
+    "title": "Khách xem xe",
+    "badge": "port 1:1 FrmCusVisit — 2010.HTC/Sales/RetailContract"
+  },
+  {
+    "file": "customervisits.html",
+    "mod": "baseline",
+    "title": "Đếm lượt khách dịch vụ",
+    "badge": "port 1:1 FrmReportCountCus/_OnlyHTC/_ToHTC — TCMotor"
+  },
+  {
+    "file": "custpromotion.html",
+    "mod": "baseline",
+    "title": "Định mức KM hội viên",
+    "badge": "port 1:1 FrmMember — TCMotor/Customer"
+  },
+  {
+    "file": "dealer.html",
+    "mod": "baseline",
+    "title": "Quản lý Đại lý",
+    "badge": "port 1:1 FrmDealer — Mst_Dealer"
+  },
+  {
+    "file": "dealerbank.html",
+    "mod": "baseline",
+    "title": "Ngân hàng đại lý",
+    "badge": "port 1:1 FrmDealerBank — Mst_DealerBank"
+  },
+  {
+    "file": "dealercontract.html",
+    "mod": "baseline",
+    "title": "Hợp đồng đại lý",
+    "badge": "port 1:1 FrmNewDC — DealerContract"
+  },
+  {
+    "file": "dealercontractform.html",
+    "mod": "baseline",
+    "title": "Mẫu HĐ của đại lý",
+    "badge": "port 1:1 FrmDlr_Mst_DealerContractForm — 2010.HTC"
+  },
+  {
+    "file": "dealercontractreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo hợp đồng đại lý",
+    "badge": "port 1:1 FrmContractReportForDealer — 2010.HTC/Report"
+  },
+  {
+    "file": "dealercustomer.html",
+    "mod": "baseline",
+    "title": "Khách hàng đại lý",
+    "badge": "port 1:1 FrmNewCustomer — DealerCustomer"
+  },
+  {
+    "file": "dealerdeal.html",
+    "mod": "baseline",
+    "title": "Giao dịch bán lẻ đại lý",
+    "badge": "port 1:1 FrmNewDeal — DealerDeal"
+  },
+  {
+    "file": "dealerinvthreshold.html",
+    "mod": "baseline",
+    "title": "Ngưỡng tồn kho đại lý",
+    "badge": "port 1:1 FrmMst_DealerInventoryThreshold — Mst_DealerInventoryThreshold"
+  },
+  {
+    "file": "dealerretailsales.html",
+    "mod": "baseline",
+    "title": "Báo cáo bán hàng đại lý",
+    "badge": "port 1:1 FrmBanHangDL — 2010.HTC/Report"
+  },
+  {
+    "file": "dealersalesgrouptype.html",
+    "mod": "baseline",
+    "title": "Nhóm loại bán",
+    "badge": "port 1:1 FrmSalesGroupType — Mst_DealerSalesGroupType"
+  },
+  {
+    "file": "dealersalesman.html",
+    "mod": "baseline",
+    "title": "NVBH đại lý (duyệt BĐH)",
+    "badge": "port 1:1 FrmMngSalesManApproved/FrmMngSalesManHTC — 2010.HTC/SalesDealer"
+  },
+  {
+    "file": "dealerserviceoption.html",
+    "mod": "baseline",
+    "title": "Cấu hình dịch vụ đại lý",
+    "badge": "port 1:1 FrmDealerServiceOptional — TCMotor"
+  },
+  {
+    "file": "dealerstoragelocal.html",
+    "mod": "baseline",
+    "title": "Kho tại đại lý",
+    "badge": "port 1:1 FrmDlr_StorageLocal — 2010.HTC"
+  },
+  {
+    "file": "dealerzone.html",
+    "mod": "baseline",
+    "title": "Vùng đại lý",
+    "badge": "port 1:1 FrmMst_DealerZone — Mst_DealerZone"
+  },
+  {
+    "file": "dealpatch.html",
+    "mod": "baseline",
+    "title": "Sửa thông tin giao dịch (đã gộp)",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "dealrecordreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo giao dịch bán xe",
+    "badge": "port 1:1 báo cáo DealRecord — Report"
+  },
+  {
+    "file": "dealtodealer.html",
+    "mod": "baseline",
+    "title": "Chuyển xe sang ĐL khác",
+    "badge": "port 1:1 FrmNewDealToDealer — DealerDeal F7"
+  },
+  {
+    "file": "debtreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo công nợ",
+    "badge": "port 1:1 FrmReportTotalCusDebit/InsDebit/ReceivableDebit + SerPaymentGet — TCMotor"
+  },
+  {
+    "file": "delaytransport.html",
+    "mod": "baseline",
+    "title": "Hạn mức trễ vận tải",
+    "badge": "port 1:1 FrmMst_QuanLyHanMucDoTreVanTai"
+  },
+  {
+    "file": "deliveryplan.html",
+    "mod": "baseline",
+    "title": "Kế hoạch giao xe",
+    "badge": "port 1:1 FrmDeliveryPlan — pivot theo khoảng giao × model"
+  },
+  {
+    "file": "deliveryrequest.html",
+    "mod": "baseline",
+    "title": "Đề nghị giao xe",
+    "badge": "port 1:1 FrmNewDR/FrmHTCMngDR/FrmDRApproved — 2010.HTC/Sales"
+  },
+  {
+    "file": "devicecar.html",
+    "mod": "baseline",
+    "title": "Thiết bị gắn trên xe",
+    "badge": "port 1:1 FrmMng_Device_Car — DeviceCar"
+  },
+  {
+    "file": "deviceprice.html",
+    "mod": "baseline",
+    "title": "Giá thiết bị",
+    "badge": "port 1:1 FrmMst_DevicePrice_Spec — Mst_DevicePrice_Spec"
+  },
+  {
+    "file": "devicetype.html",
+    "mod": "baseline",
+    "title": "Loại thiết bị",
+    "badge": "port 1:1 FrmQLLoaiThietBi — 2010.HTC"
+  },
+  {
+    "file": "devicetypespec.html",
+    "mod": "baseline",
+    "title": "Loại thiết bị theo xe",
+    "badge": "port 1:1 FrmQLLoaiThietBiTheoXe — 2010.HTC"
+  },
+  {
+    "file": "discount.html",
+    "mod": "baseline",
+    "title": "Chiết khấu",
+    "badge": "port 1:1 FrmDiscount — Mst_Discount"
+  },
+  {
+    "file": "district.html",
+    "mod": "baseline",
+    "title": "Danh mục Quận / Huyện (FrmDistrict)",
+    "badge": "port 1:1 FrmDistrict.cs — Mst_District"
+  },
+  {
+    "file": "dlrcontract.html",
+    "mod": "baseline",
+    "title": "Hợp đồng bán lẻ",
+    "badge": "port 1:1 FrmNewRetailContract — DlrContract"
+  },
+  {
+    "file": "dlrcontractreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo hợp đồng bán lẻ",
+    "badge": "port 1:1 báo cáo Dlr_Contract — Report"
+  },
+  {
+    "file": "dlrpdireq.html",
+    "mod": "baseline",
+    "title": "Yêu cầu PDI đại lý",
+    "badge": "port 1:1 FrmNewDlr_PDIRequest — DlrPdiRequest"
+  },
+  {
+    "file": "dlsalesman.html",
+    "mod": "baseline",
+    "title": "NVBH đại lý",
+    "badge": "port 1:1 FrmMngSalesManHTC / FrmMngSalesManApproved — Mst_DlSalesMan"
+  },
+  {
+    "file": "dlvminutes.html",
+    "mod": "baseline",
+    "title": "Biên bản giao xe",
+    "badge": "port 1:1 FrmDealerNewDlvMinutes — Sto_DlvMinutes"
+  },
+  {
+    "file": "dms40masters.html",
+    "mod": "baseline",
+    "title": "Chữ ký số & tỉ lệ phân bổ kho",
+    "badge": "port 1:1 FrmQLChuKyDienTu + FrmMst_StorageRate — Admin/DMS40 2010.HTC"
+  },
+  {
+    "file": "dms40soroot.html",
+    "mod": "baseline",
+    "title": "Đơn hàng gốc DMS40",
+    "badge": "port 1:1 FrmUpgradeMngOrderDealer/FrmUpgradeOrderApprove/FrmUpgradeOrderApprovePlan — duyệt số lượng"
+  },
+  {
+    "file": "dmscancel.html",
+    "mod": "baseline",
+    "title": "Hủy HĐ đại lý DMS40",
+    "badge": "port 1:1 FrmDMS40_DlrCtr_CancelMinutes/CancelBankMD"
+  },
+  {
+    "file": "dmsdealercontract.html",
+    "mod": "baseline",
+    "title": "Hợp đồng đại lý DMS40",
+    "badge": "port 1:1 FrmDMS40_CT_DealerContractHTC_New — DmsDealerContract"
+  },
+  {
+    "file": "do.html",
+    "mod": "baseline",
+    "title": "Lệnh giao xe",
+    "badge": "port 1:1 FrmNewDO — DeliveryOrder"
+  },
+  {
+    "file": "doatcondition.html",
+    "mod": "baseline",
+    "title": "Điều kiện tạo DO tự động",
+    "badge": "port 1:1 FrmNewSetupConditionForDOAuto — Mst_DOATCondition"
+  },
+  {
+    "file": "doatsettingtime.html",
+    "mod": "baseline",
+    "title": "Khung giờ DOAT",
+    "badge": "port 1:1 FrmMst_DOATSettingTime — TCMotor"
+  },
+  {
+    "file": "dochandover.html",
+    "mod": "baseline",
+    "title": "Biên bản bàn giao hồ sơ",
+    "badge": "port 1:1 FrmInBienBanBGHS / FrmQuanLyBienBanBGHS — TCMotor"
+  },
+  {
+    "file": "docreq.html",
+    "mod": "baseline",
+    "title": "Đề nghị làm hồ sơ đăng ký",
+    "badge": "port 1:1 FrmNewDocReq — Car_DocReq, DMSales.Foton"
+  },
+  {
+    "file": "drivetest.html",
+    "mod": "baseline",
+    "title": "Khách lái thử",
+    "badge": "port 1:1 FrmNewTestDriver — DriveTest"
+  },
+  {
+    "file": "editdeal.html",
+    "mod": "baseline",
+    "title": "Sửa biển số & kiểu bán HĐ",
+    "badge": "port 1:1 FrmEditDeal_PlateNo/FrmEditDeal_SalesType — 2010.HTC"
+  },
+  {
+    "file": "editdealinfo.html",
+    "mod": "baseline",
+    "title": "Sửa ngày lập HĐ & kiểm chứng",
+    "badge": "port 1:1 FrmEditDeal_DealDate/FrmEditDeal_KiemChung — 2010.HTC"
+  },
+  {
+    "file": "editdo.html",
+    "mod": "baseline",
+    "title": "Sửa lệnh giao",
+    "badge": "port 1:1 FrmEditDO — TCMotor/Sales/Logistic"
+  },
+  {
+    "file": "editgrtdeferred.html",
+    "mod": "baseline",
+    "title": "Số ngày trả chậm BL",
+    "badge": "port 1:1 FrmEditGrtSoNgayTCLC — 2010.HTC"
+  },
+  {
+    "file": "editgrtexpiry.html",
+    "mod": "baseline",
+    "title": "Sửa bảo lãnh",
+    "badge": "port 1:1 FrmEditGrtExpiredDate — TCMotor/Sales/Payment"
+  },
+  {
+    "file": "editgrtvalue.html",
+    "mod": "baseline",
+    "title": "Cập nhật giá trị bảo lãnh",
+    "badge": "port 1:1 FrmEditGrtValue — 2010.HTC"
+  },
+  {
+    "file": "editpmpayenddate.html",
+    "mod": "baseline",
+    "title": "Sửa thanh toán",
+    "badge": "port 1:1 FrmEditPMPayEndDate — TCMotor/Sales/Payment"
+  },
+  {
+    "file": "emailtemplate.html",
+    "mod": "baseline",
+    "title": "Mẫu email",
+    "badge": "port 1:1 FrmEmail_TempEmailCreate — TCMotor"
+  },
+  {
+    "file": "engineer.html",
+    "mod": "baseline",
+    "title": "KTV & Nhóm SC",
+    "badge": "port 1:1 FrmEngineerCreate / FrmGroupRepairCreate — Ser_Engineer/GroupRepair"
+  },
+  {
+    "file": "estimateorder.html",
+    "mod": "baseline",
+    "title": "Dự kiến ĐH & ánh xạ WO",
+    "badge": "port 1:1 FrmQuanLyDuKienDH + FrmWO_Mapping — 2010.HTC/Sales"
+  },
+  {
+    "file": "extrapart.html",
+    "mod": "baseline",
+    "title": "Phụ tùng phát sinh",
+    "badge": "port 1:1 FrmMstExtraPartsMng — TCMotor"
+  },
+  {
+    "file": "extrawork.html",
+    "mod": "baseline",
+    "title": "Công việc phát sinh",
+    "badge": "port 1:1 FrmMstExtraWorkMng — TCMotor"
+  },
+  {
+    "file": "extraworklimitationmst.html",
+    "mod": "baseline",
+    "title": "Giới hạn giá công phát sinh",
+    "badge": "port 1:1 FrmMstExtraWorkLimitationMng — TCMotor DMSCarSv/Admin"
+  },
+  {
+    "file": "filepathvideo.html",
+    "mod": "baseline",
+    "title": "Video tư vấn dịch vụ",
+    "badge": "port 1:1 FrmSerMstFilePathVideoCreate/Search — TCMotor DMSCarSv/Admin"
+  },
+  {
+    "file": "fin_bank_car_mortgage.html",
+    "mod": "finance",
+    "title": "BankClient: Xe Thế Chấp Tại Ngân Hàng",
+    "badge": "port 1:1 FrmBankCarMortage.cs — BankCarVINMortage"
+  },
+  {
+    "file": "fin_bank_delivery_plan.html",
+    "mod": "finance",
+    "title": "BankClient: Kế Hoạch Giao Xe",
+    "badge": "port 1:1 FrmDeliveryPlan.cs — Rpt_Share_HTCStock03"
+  },
+  {
+    "file": "fin_bank_do.html",
+    "mod": "finance",
+    "title": "BankClient: Lệnh Xuất Xe (DO)",
+    "badge": "port 1:1 FrmBankDO.cs — Car_DeliveryOrder"
+  },
+  {
+    "file": "fin_bank_gps_dealer.html",
+    "mod": "finance",
+    "title": "Định vị xe tại Đại lý (Bank GPS)",
+    "badge": "port 1:1 FrmBank_MngQLDinhViXeTaiDaiLy.cs — Car_VIN / Sto_StoBalanceGPS"
+  },
+  {
+    "file": "fin_bank_gps_transit.html",
+    "mod": "finance",
+    "title": "Định vị xe trên đường (Bank GPS Transit)",
+    "badge": "port 1:1 FrmBank_MngQLDinhViXeTrenDuong.cs — Car_VIN / Car_DeliveryOrder"
+  },
+  {
+    "file": "fin_bank_grt.html",
+    "mod": "finance",
+    "title": "BankClient: Tra Cứu Bảo Lãnh Ngân Hàng",
+    "badge": "port 1:1 FrmBankGrt.cs — Pmt_Guarantee"
+  },
+  {
+    "file": "fin_bank_mng_grt_claim_pm.html",
+    "mod": "finance",
+    "title": "BankClient: Quản Lý Công Văn Gia Hạn / Đòi Nợ Bảo Lãnh",
+    "badge": "port 1:1 FrmMngGrtClaimPM.cs — Pmt_GrtClaimExt"
+  },
+  {
+    "file": "fin_bank_transport_minutes.html",
+    "mod": "finance",
+    "title": "BankClient: Biên Bản Bàn Giao Xe",
+    "badge": "port 1:1 FrmBankTransportMinutes.cs — Car_TransportMinutes"
+  },
+  {
+    "file": "fin_car_spec_invoice.html",
+    "mod": "finance",
+    "title": "Đặc Tả Xe Xuất Hóa Đơn",
+    "badge": "port 1:1 FrmCarSpecInvoice.cs — Mst_CarInvoice"
+  },
+  {
+    "file": "fin_dealer_bank.html",
+    "mod": "finance",
+    "title": "Thiết Lập Ngân Hàng Đại Lý",
+    "badge": "port 1:1 FrmDealerBank.cs — Mst_BankDealer"
+  },
+  {
+    "file": "fin_denghi_gd_nganhang.html",
+    "mod": "finance",
+    "title": "Đề Nghị Giao Dịch Ngân Hàng",
+    "badge": "port 1:1 FrmDeNghiGDNganHang.cs — RQ_BankingTransactions, RQ_BankingTransPmt, RQ_BankingTransGrt"
+  },
+  {
+    "file": "fin_detail_htc_invoice.html",
+    "mod": "finance",
+    "title": "Chi tiết hóa đơn HTC xuất cho đại lý",
+    "badge": "port 1:1 FrmDetailHTCInvoice.cs — VAT_HTCInvoice / VAT_HTCInvoiceDetail"
+  },
+  {
+    "file": "fin_detail_tcg_invoice.html",
+    "mod": "finance",
+    "title": "Chi tiết hóa đơn TCG xuất cho HTC",
+    "badge": "port 1:1 FrmDetailTCGInvoice.cs — VAT_TCGInvoice / VAT_TCGInvoiceDetail"
+  },
+  {
+    "file": "fin_dms40_cancel_bank_md.html",
+    "mod": "finance",
+    "title": "Hủy ngân hàng phát hành bảo lãnh (DMS40)",
+    "badge": "port 1:1 FrmDMS40_DlrCtr_CancelBankMD.cs — DMS40_DlrCtr_CancelBankMD"
+  },
+  {
+    "file": "fin_dms40_selected_bank_md.html",
+    "mod": "finance",
+    "title": "Chọn Ngân Hàng Mở Đáo Hạn (MD)",
+    "badge": "port 1:1 FrmDMS40_SelectedBankMD.cs — DMS40_CT_DealerContract"
+  },
+  {
+    "file": "fin_du_kien_dong_tien_tt.html",
+    "mod": "finance",
+    "title": "Dự Kiến Dòng Tiền Thanh Toán Bảo Lãnh",
+    "badge": "port 1:1 FrmDuKienDongTienTT.cs — Rpt_DuKienDongTienTT"
+  },
+  {
+    "file": "fin_ebank_mbbank.html",
+    "mod": "finance",
+    "title": "E-Banking MB Bank & Đẩy lệnh thanh toán lô",
+    "badge": "port 1:1 FrmEBank_MBBank.cs — Pmt_Payment / MBBank_MakeBulkPayment_v2_1"
+  },
+  {
+    "file": "fin_ebank_vietinbank.html",
+    "mod": "finance",
+    "title": "Kết nối OAuth2 E-Banking VietinBank",
+    "badge": "port 1:1 FrmEBank_VietinBank.cs — VietinBank OAuth2 / EBank"
+  },
+  {
+    "file": "fin_edit_date_recieve_grt_root.html",
+    "mod": "finance",
+    "title": "Cập Nhật Ngày Nhận Bảo Lãnh Gốc",
+    "badge": "port 1:1 FrmEditDateRecieveGrtRoot.cs — Pmt_Guarantee"
+  },
+  {
+    "file": "fin_edit_grt.html",
+    "mod": "finance",
+    "title": "Sửa Chi Tiết Bảo Lãnh",
+    "badge": "port 1:1 FrmEditGrt.cs — Pmt_GuaranteeDetail"
+  },
+  {
+    "file": "fin_edit_grt_end_date.html",
+    "mod": "finance",
+    "title": "Sửa ngày kết thúc bảo lãnh",
+    "badge": "port 1:1 FrmEditGrtEndDate.cs — Pmt_GuaranteeDetail"
+  },
+  {
+    "file": "fin_edit_grt_expired_date.html",
+    "mod": "finance",
+    "title": "Sửa Ngày Hết Hạn Bảo Lãnh",
+    "badge": "port 1:1 FrmEditGrtExpiredDate.cs — Pmt_GuaranteeDetail"
+  },
+  {
+    "file": "fin_edit_grt_so_ngay_tclc.html",
+    "mod": "finance",
+    "title": "Sửa Số Ngày Trả Chậm LC & Phí Phát Hành BL",
+    "badge": "port 1:1 FrmEditGrtSoNgayTCLC.cs — Pmt_Guarantee"
+  },
+  {
+    "file": "fin_edit_grt_value.html",
+    "mod": "finance",
+    "title": "Cập Nhật Giá Trị Bảo Lãnh",
+    "badge": "port 1:1 FrmEditGrtValue.cs — Pmt_GuaranteeDetail"
+  },
+  {
+    "file": "fin_edit_pm_pay_end_date.html",
+    "mod": "finance",
+    "title": "Cập Nhật Ngày Tiền Về Thanh Toán",
+    "badge": "port 1:1 FrmEditPMPayEndDate.cs — Pmt_Payment"
+  },
+  {
+    "file": "fin_import_exl_payment_req_discount.html",
+    "mod": "finance",
+    "title": "Import Excel Đề Nghị Chiết Khấu Thanh Toán",
+    "badge": "port 1:1 FrmImportExl_PaymentReqDiscount.cs — PRD_PaymentReqDiscountDtl"
+  },
+  {
+    "file": "fin_import_htc_invoice.html",
+    "mod": "finance",
+    "title": "Import hóa đơn HTC xuất cho đại lý",
+    "badge": "port 1:1 FrmImportNewHTCInvoice.cs — VAT_HTCInvoice / VAT_HTCInvoiceDetail"
+  },
+  {
+    "file": "fin_import_tcg_invoice.html",
+    "mod": "finance",
+    "title": "Import hóa đơn TCG xuất cho đại lý / HTC",
+    "badge": "port 1:1 FrmImportNewTCGInvoice.cs — VAT_TCGInvoice / VAT_TCGInvoiceDetail"
+  },
+  {
+    "file": "fin_invoice_id_htc.html",
+    "mod": "finance",
+    "title": "Danh Mục Số Hiệu Hóa Đơn HTC",
+    "badge": "port 1:1 FrmInvoiceID_HTC.cs — Mst_InvoiceID"
+  },
+  {
+    "file": "fin_invoice_id_htcld.html",
+    "mod": "finance",
+    "title": "Ký hiệu hóa đơn HTCLD / HTCVN",
+    "badge": "port 1:1 FrmInvoiceID_HTCLD.cs — Mst_InvoiceID"
+  },
+  {
+    "file": "fin_invoice_id_tcg.html",
+    "mod": "finance",
+    "title": "Ký hiệu hóa đơn TCG",
+    "badge": "port 1:1 FrmInvoiceID_TCG.cs — Mst_InvoiceID"
+  },
+  {
+    "file": "fin_mng_bank_dms40_cancel_bank_md.html",
+    "mod": "finance",
+    "title": "Ngân hàng duyệt hủy NH phát hành bảo lãnh",
+    "badge": "port 1:1 FrmMngBankDMS40_DlrCtr_CancelBankMD.cs — DMS40_DlrCtr_CancelBankMD"
+  },
+  {
+    "file": "fin_mng_bank_dms40_dealer_contract.html",
+    "mod": "finance",
+    "title": "Ngân hàng quản lý Hợp đồng đại lý DMS40",
+    "badge": "port 1:1 FrmMngBankDMS40_CT_DealerContract.cs — DMS40_CT_DealerContract / DMS40_CT_DealerContractDet"
+  },
+  {
+    "file": "fin_mng_dms40_cancel_bank_md_dealer.html",
+    "mod": "finance",
+    "title": "Đại lý quản lý hủy NH phát hành bảo lãnh",
+    "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelBankMDDealer.cs — DMS40_DlrCtr_CancelBankMD"
+  },
+  {
+    "file": "fin_mng_dms40_cancel_bank_md_htc.html",
+    "mod": "finance",
+    "title": "HTC duyệt hủy NH phát hành bảo lãnh",
+    "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelBankMDHtc.cs — DMS40_DlrCtr_CancelBankMD"
+  },
+  {
+    "file": "fin_mng_fnexp_calc.html",
+    "mod": "finance",
+    "title": "Quản Lý Bảng Tính Chi Phí Tài Chính & Chiết Khấu TT",
+    "badge": "port 1:1 FrmDMS40_2019_MngDMS40_FnExp_Calc_FnExp_PmDc.cs — DMS40_FnExp_Calc_FnExp_PmDc"
+  },
+  {
+    "file": "fin_mng_grt.html",
+    "mod": "finance",
+    "title": "Quản lý bảo lãnh thanh toán",
+    "badge": "port 1:1 FrmMngGrt.cs — Pmt_Guarantee / Pmt_GuaranteeDetail / Pmt_GuaranteeAttachFile"
+  },
+  {
+    "file": "fin_mng_grt_claim.html",
+    "mod": "finance",
+    "title": "Quản Lý Công Văn Đòi Nợ Bảo Lãnh",
+    "badge": "port 1:1 FrmMngGrtClaim.cs — Pmt_GrtClaim, Pmt_GrtClaimDetail"
+  },
+  {
+    "file": "fin_mng_htc_invoice.html",
+    "mod": "finance",
+    "title": "Quản lý hóa đơn HTC xuất cho đại lý",
+    "badge": "port 1:1 FrmMngHTCInvoice.cs — VAT_HTCInvoice / VAT_HTCInvoiceDetail / VAT_HTCInvoiceDeviceDetail"
+  },
+  {
+    "file": "fin_mng_invoice.html",
+    "mod": "finance",
+    "title": "Quản Lý Bảng Kê Hóa Đơn Xe",
+    "badge": "port 1:1 FrmMngInvoice.cs — Car_InvoiceList"
+  },
+  {
+    "file": "fin_mng_payment_req_discount_dealer.html",
+    "mod": "finance",
+    "title": "Quản Lý Đề Nghị Chiết Khấu Thanh Toán (Dealer)",
+    "badge": "port 1:1 FrmMngPaymentReqDiscountDealer.cs — PRD_PaymentReqDiscount, PRD_PaymentReqDiscountDtl"
+  },
+  {
+    "file": "fin_mng_pm.html",
+    "mod": "finance",
+    "title": "Quản Lý Thanh Toán",
+    "badge": "port 1:1 FrmMngPM.cs — Pmt_Payment, Pmt_PaymentDetail"
+  },
+  {
+    "file": "fin_mng_pm_approve_auto.html",
+    "mod": "finance",
+    "title": "Duyệt tự động Thanh toán Ngân hàng TCF",
+    "badge": "port 1:1 FrmMngPM_ApproveAuto.cs — Pmt_Payment"
+  },
+  {
+    "file": "fin_mng_rd_invoice.html",
+    "mod": "finance",
+    "title": "Quản Lý Đề Nghị Giao Hồ Sơ (RD)",
+    "badge": "port 1:1 FrmMngRDInvoice.cs — RD_ReqInvoice, RD_ReqInvoiceDtl"
+  },
+  {
+    "file": "fin_mng_redeem.html",
+    "mod": "finance",
+    "title": "Quản Lý Yêu Cầu Giải Chấp (Redeem)",
+    "badge": "port 1:1 FrmMngRedeem.cs — RD_ReqRedeem, RD_ReqRedeemDtl"
+  },
+  {
+    "file": "fin_mng_req_payment_discount.html",
+    "mod": "finance",
+    "title": "Quản Lý Đề Nghị Chiết Khấu Thanh Toán",
+    "badge": "port 1:1 FrmMngReq_PaymentDiscount.cs — Req_PaymentDiscount"
+  },
+  {
+    "file": "fin_mng_rm_req_mortgage.html",
+    "mod": "finance",
+    "title": "Quản Lý Đề Nghị Thế Chấp Xe",
+    "badge": "port 1:1 FrmMngRM_ReqMortgage.cs — RM_ReqMortgage, RM_ReqMortgageDtl"
+  },
+  {
+    "file": "fin_mng_tcg_invoice.html",
+    "mod": "finance",
+    "title": "Quản lý hóa đơn TCG xuất cho HTC",
+    "badge": "port 1:1 FrmMngTCGInvoice.cs — VAT_TCGInvoice / VAT_TCGInvoiceDetail"
+  },
+  {
+    "file": "fin_mst_account_bank.html",
+    "mod": "finance",
+    "title": "Danh Mục Tài Khoản Ngân Hàng",
+    "badge": "port 1:1 FrmMstAccountBank.cs — Mst_BankAccount"
+  },
+  {
+    "file": "fin_mst_avn_price.html",
+    "mod": "finance",
+    "title": "Bảng Giá AVN",
+    "badge": "port 1:1 FrmMst_AVNPrice.cs — Mst_UnitPriceAVN"
+  },
+  {
+    "file": "fin_mst_bank.html",
+    "mod": "finance",
+    "title": "Danh Mục Ngân Hàng",
+    "badge": "port 1:1 FrmBank.cs — Mst_Bank"
+  },
+  {
+    "file": "fin_mst_dieu_khoan_tt.html",
+    "mod": "finance",
+    "title": "Điều Khoản Thanh Toán PLHĐ",
+    "badge": "port 1:1 FrmMst_Dieu_Khoan_ThanhToan.cs — Mst_PaymentTerm"
+  },
+  {
+    "file": "fin_mst_invoice_setup.html",
+    "mod": "finance",
+    "title": "Thiết Lập Hóa Đơn Theo Model",
+    "badge": "port 1:1 FrmMst_InvoiceSetup.cs — Mst_InvoiceSetup"
+  },
+  {
+    "file": "fin_new_fnexp_calc.html",
+    "mod": "finance",
+    "title": "Tính Chi Phí Tài Chính & Chiết Khấu Thanh Toán (FnExp)",
+    "badge": "port 1:1 FrmDMS40_2019_NewDMS40_FnExp_Calc_FnExp_PmDc.cs — DMS40_FnExp_Calc_FnExp_PmDc"
+  },
+  {
+    "file": "fin_new_grt.html",
+    "mod": "finance",
+    "title": "Tạo Mới Bảo Lãnh",
+    "badge": "port 1:1 FrmNewGrt.cs — Pmt_Guarantee, Pmt_GuaranteeDetail, Pmt_GuaranteeAttachFile"
+  },
+  {
+    "file": "fin_new_grt_claim.html",
+    "mod": "finance",
+    "title": "Tạo Công Văn Đòi Nợ Bảo Lãnh",
+    "badge": "port 1:1 FrmNewGrtClaim.cs — Pmt_GrtClaim, Pmt_GrtClaimDetail"
+  },
+  {
+    "file": "fin_new_htc_invoice.html",
+    "mod": "finance",
+    "title": "Tạo Mới Hóa Đơn GTGT HTC",
+    "badge": "port 1:1 FrmNewHTCInvoice.cs — VAT_HTCInvoice, VAT_HTCInvoiceDetail"
+  },
+  {
+    "file": "fin_new_htc_special_invoice.html",
+    "mod": "finance",
+    "title": "Tạo Hóa đơn GTGT đặc biệt HTC",
+    "badge": "port 1:1 FrmNewHTCSpecialInvoice.cs — VAT_HTCInvoice"
+  },
+  {
+    "file": "fin_new_invoice.html",
+    "mod": "finance",
+    "title": "Tạo Bảng Kê Hóa Đơn Xe",
+    "badge": "port 1:1 FrmNewInvoice.cs — Car_InvoiceList"
+  },
+  {
+    "file": "fin_new_pm.html",
+    "mod": "finance",
+    "title": "Tạo Phiếu Thanh Toán",
+    "badge": "port 1:1 FrmNewPM.cs — Pmt_Payment, Pmt_PaymentDetail"
+  },
+  {
+    "file": "fin_new_rd_invoice.html",
+    "mod": "finance",
+    "title": "Tạo Đề Nghị Giao Hồ Sơ (RD)",
+    "badge": "port 1:1 FrmNewRDInvoice.cs — RD_ReqInvoice, RD_ReqInvoiceDtl"
+  },
+  {
+    "file": "fin_new_redeem.html",
+    "mod": "finance",
+    "title": "Tạo Yêu Cầu Giải Chấp (Redeem)",
+    "badge": "port 1:1 FrmNewRedeem.cs — RD_ReqRedeem, RD_ReqRedeemDtl"
+  },
+  {
+    "file": "fin_new_rm_req_mortgage.html",
+    "mod": "finance",
+    "title": "Tạo Đề Nghị Thế Chấp Xe",
+    "badge": "port 1:1 FrmNewRM_ReqMortgage.cs — RM_ReqMortgage, RM_ReqMortgageDtl"
+  },
+  {
+    "file": "fin_new_tcg_invoice.html",
+    "mod": "finance",
+    "title": "Tạo Mới Hóa Đơn GTGT TCG",
+    "badge": "port 1:1 FrmNewTCGInvoice.cs — VAT_TCGInvoice, VAT_TCGInvoiceDetail"
+  },
+  {
+    "file": "fin_pay_rediscount.html",
+    "mod": "finance",
+    "title": "Tạo Đề Nghị Chiết Khấu Thanh Toán (PRD)",
+    "badge": "port 1:1 FrmPayReDiscount.cs — PRD_PaymentReqDiscount, PRD_PaymentReqDiscountDtl"
+  },
+  {
+    "file": "fin_payment_type.html",
+    "mod": "finance",
+    "title": "Danh mục Hình thức Thanh toán",
+    "badge": "port 1:1 FrmPaymentType.cs — Mst_PaymentType"
+  },
+  {
+    "file": "fin_print_rd_invoice.html",
+    "mod": "finance",
+    "title": "Quản lý & In Hóa đơn Chuộc xe",
+    "badge": "port 1:1 FrmPrintRDInvoice.cs — RD_ReqInvoice"
+  },
+  {
+    "file": "fin_ql_bbbg_theo_hoi_phieu.html",
+    "mod": "finance",
+    "title": "Quản Lý BBBG Theo Hối Phiếu",
+    "badge": "port 1:1 FrmQuanLyBBBGTheoHoiPhieu.cs — Car_BankBillMinutes, Car_BankBillMinutesDtl"
+  },
+  {
+    "file": "fin_ql_chu_ky_dien_tu.html",
+    "mod": "finance",
+    "title": "Quản Lý Chữ Ký Số Điện Tử",
+    "badge": "port 1:1 FrmQLChuKyDienTu.cs — Dlr_CA"
+  },
+  {
+    "file": "fin_ql_cvan_giahan_phathanh_bl.html",
+    "mod": "finance",
+    "title": "Quản lý Công văn Gia hạn / Phát hành Bảo lãnh",
+    "badge": "port 1:1 FrmQLCVanGiaHan_PhatHanhBL.cs — Pmt_GrtClaimExt"
+  },
+  {
+    "file": "fin_ql_denghi_gd_nganhang.html",
+    "mod": "finance",
+    "title": "Quản lý đề nghị giao dịch ngân hàng",
+    "badge": "port 1:1 FrmQL_DeNghiGDNganHang.cs — RQ_BankingTransactions / RQ_BankingTransAttachFile"
+  },
+  {
+    "file": "fin_ql_thanhtoan_avn.html",
+    "mod": "finance",
+    "title": "Quản lý Thanh toán AVN",
+    "badge": "port 1:1 FrmQuanLyThanhToanAVN.cs — Pmt_PaymentAVN"
+  },
+  {
+    "file": "fin_ql_tt_xe_xuat_hd.html",
+    "mod": "finance",
+    "title": "Quản Lý GCN Thùng Xe Xuất Hóa Đơn",
+    "badge": "port 1:1 FrmQLTTXeXuatHoaDon.cs — Mst_CabinCertificate"
+  },
+  {
+    "file": "fin_req_payment_discount.html",
+    "mod": "finance",
+    "title": "Tạo Đề Nghị Chiết Khấu Thanh Toán",
+    "badge": "port 1:1 FrmReq_PaymentDiscount.cs — Req_PaymentDiscount, Req_PaymentDiscountDtl"
+  },
+  {
+    "file": "fin_rpt_penalty_pmt_delay.html",
+    "mod": "finance",
+    "title": "Tính & Theo dõi Phạt Thanh toán chậm",
+    "badge": "port 1:1 FrmRptPenaltyPmtDelay.cs — Rpt_PenaltyPmtDelay"
+  },
+  {
+    "file": "fin_search_guarantee.html",
+    "mod": "finance",
+    "title": "Tra Cứu Bảo Lãnh / LC Cho GD Ngân Hàng",
+    "badge": "port 1:1 FrmSearchGuarantee.cs — Pmt_Guarantee"
+  },
+  {
+    "file": "fin_tao_bbbg_theo_hoi_phieu.html",
+    "mod": "finance",
+    "title": "Tạo Biên Bản Bàn Giao Theo Hối Phiếu",
+    "badge": "port 1:1 FrmTaoBBBGTheoHoiPhieu.cs — Car_BankBillMinutes, Car_BankBillMinutesDtl"
+  },
+  {
+    "file": "fin_tao_cvan_giahan_phathanh_bl.html",
+    "mod": "finance",
+    "title": "Tạo Công văn Gia hạn / Phát hành Bảo lãnh",
+    "badge": "port 1:1 FrmTaoCVanGiaHan_PhatHanhBL.cs — Pmt_GrtClaimExt"
+  },
+  {
+    "file": "fin_tao_thanhtoan_avn.html",
+    "mod": "finance",
+    "title": "Tạo Thanh Toán AVN",
+    "badge": "port 1:1 FrmTaoThanhToanAVN.cs — Pmt_PaymentAVN, Pmt_PaymentAVNDetail"
+  },
+  {
+    "file": "fin_thuhoi_hd_htc.html",
+    "mod": "finance",
+    "title": "Thu hồi Hóa đơn GTGT HTC/HTCLD",
+    "badge": "port 1:1 FrmThuHoiHDHTC.cs — VAT_HTCInvoice"
+  },
+  {
+    "file": "fin_thuhoi_hd_tcg.html",
+    "mod": "finance",
+    "title": "Thu hồi Hóa đơn GTGT TCG",
+    "badge": "port 1:1 FrmThuHoiHDTCG.cs — VAT_TCGInvoice"
+  },
+  {
+    "file": "fin_update_chung_tu_kt.html",
+    "mod": "finance",
+    "title": "Cập Nhật Chứng Từ Kế Toán",
+    "badge": "port 1:1 FrmUpdateChungTuKT.cs — Pmt_Payment"
+  },
+  {
+    "file": "fin_update_grt_file.html",
+    "mod": "finance",
+    "title": "Cập Nhật File Đính Kèm Bảo Lãnh",
+    "badge": "port 1:1 FrmUpdateGrtFile.cs — Pmt_GuaranteeAttachFile"
+  },
+  {
+    "file": "fin_update_penalty_pmt_delay_real.html",
+    "mod": "finance",
+    "title": "Cập Nhật Phạt Chậm Thanh Toán Thực Tế",
+    "badge": "port 1:1 FrmUpdatePenaltyPmtDelayReal.cs — Ord_SalesOrder / Rpt_PenaltyPmtDelay"
+  },
+  {
+    "file": "fin_update_pmt_payment.html",
+    "mod": "finance",
+    "title": "Cập Nhật Lãi Suất & Kỳ Hạn Thanh Toán",
+    "badge": "port 1:1 FrmUpdate_Pmt_Payment.cs — Pmt_Payment"
+  },
+  {
+    "file": "fin_xe_thieu_bbbg.html",
+    "mod": "finance",
+    "title": "Báo Cáo Xe Thiếu Biên Bản Bàn Giao",
+    "badge": "port 1:1 FrmXeThieuBBBG.cs — Rpt_BaoCaoXeThieuBBBG"
+  },
+  {
+    "file": "fnexpcalc.html",
+    "mod": "baseline",
+    "title": "Tính chi phí tài chính",
+    "badge": "port 1:1 FrmDMS40_2019_FnExp_Calc — Sales/Upgrade2019"
+  },
+  {
+    "file": "fnexpreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo chi phí tài chính",
+    "badge": "port 1:1 báo cáo DMS40_FnExp_Calc — Report"
+  },
+  {
+    "file": "forcontract.html",
+    "mod": "baseline",
+    "title": "Hợp đồng ngoại",
+    "badge": "port 1:1 ContractContractOverseaCreate/Delete — CtContractOversea"
+  },
+  {
+    "file": "frm_area.html",
+    "mod": "baseline",
+    "title": "Quản lý Khu vực",
+    "badge": "Port 1:1"
+  },
+  {
+    "file": "googlemaps-webbrowser.html",
+    "mod": "baseline",
+    "title": "Quản lý vị trí xe Veloca WebBrowser (FrmGoogleMapsWebBrowser)",
+    "badge": "port 1:1 FrmGoogleMapsWebBrowser.cs — Veloca GPS Portal / Sto_StoBalanceGPS"
+  },
+  {
+    "file": "googlemaps.html",
+    "mod": "baseline",
+    "title": "Quản lý vị trí kho & bản đồ GPS (FrmGoogleMaps)",
+    "badge": "port 1:1 FrmGoogleMaps.cs — GPS_DlvMinutesAddress / GpsCallLog"
+  },
+  {
+    "file": "gpsbalance.html",
+    "mod": "baseline",
+    "title": "Gán GPS↔VIN",
+    "badge": "port 1:1 FrmMngSto_StoBalanceGPS + FrmUnmapThietBi — Sto_StoBalanceGPS"
+  },
+  {
+    "file": "gpsclaim.html",
+    "mod": "baseline",
+    "title": "Claim GPS",
+    "badge": "port 1:1 FrmGPSF_GPSClaimNew / FrmGPSF_GPSClaimMng — GPSF_GPSClaim"
+  },
+  {
+    "file": "gpsin.html",
+    "mod": "baseline",
+    "title": "Nhập kho GPS",
+    "badge": "port 1:1 FrmStoF_GPSIn / FrmMngStoF_GPSIn — StoF_GPSIn"
+  },
+  {
+    "file": "gpsinstall.html",
+    "mod": "baseline",
+    "title": "Đồng bộ ngày xuất kho GPS",
+    "badge": "port 1:1 FrmDongBoNgayXuatKho — 2010.HTC/StoFGPS"
+  },
+  {
+    "file": "gpsout.html",
+    "mod": "baseline",
+    "title": "Xuất kho GPS",
+    "badge": "port 1:1 FrmStoF_GPSOut / FrmMngStoF_GPSOut — StoF_GPSOut"
+  },
+  {
+    "file": "gpspayment.html",
+    "mod": "baseline",
+    "title": "Thanh toán phí GPS",
+    "badge": "port 1:1 FrmTaoThanhToanGPS/FrmQuanLyThanhToanGPS — 2010.HTC Sales/Purchase"
+  },
+  {
+    "file": "gpsunitprice.html",
+    "mod": "baseline",
+    "title": "Đơn giá thiết bị GPS",
+    "badge": "port 1:1 FrmMst_UnitPriceGPS"
+  },
+  {
+    "file": "gpsvinsync.html",
+    "mod": "baseline",
+    "title": "Đồng bộ VIN-GPS",
+    "badge": "port 1:1 FrmDongBoVIN — StoFGPS"
+  },
+  {
+    "file": "grt.html",
+    "mod": "baseline",
+    "title": "Bảo lãnh (đã hợp nhất)",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "grtclaim.html",
+    "mod": "baseline",
+    "title": "Công văn bảo lãnh",
+    "badge": "port 1:1 FrmNewGrtClaim — GrtClaim"
+  },
+  {
+    "file": "grtclaimext.html",
+    "mod": "baseline",
+    "title": "Công văn gia hạn bảo lãnh",
+    "badge": "port 1:1 FrmMngGrtClaimPM — Pmt_GrtClaimExt, cụm Bank"
+  },
+  {
+    "file": "grtclaimreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo công văn bảo lãnh",
+    "badge": "port 1:1 báo cáo GrtClaim — Report"
+  },
+  {
+    "file": "grtreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo dư nợ bảo lãnh",
+    "badge": "port 1:1 FrmBaocaoBaolanh — Report"
+  },
+  {
+    "file": "grtvalidity.html",
+    "mod": "baseline",
+    "title": "Tình trạng hiệu lực bảo lãnh",
+    "badge": "port 1:1 FrmBCTinhTrangHoSoHieuLucBaoLanh"
+  },
+  {
+    "file": "hisorderpolicy.html",
+    "mod": "baseline",
+    "title": "Lịch sử chính sách đơn hàng",
+    "badge": "port 1:1 FrmMngHisOrderPolicy — TCMotor/Sales/Purchase"
+  },
+  {
+    "file": "hmcreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo bán hàng HMC",
+    "badge": "port 1:1 FrmHMCReport — SalesDealer"
+  },
+  {
+    "file": "holiday.html",
+    "mod": "baseline",
+    "title": "Lịch nghỉ",
+    "badge": "port 1:1 FrmCreateHoliday / FrmMngHoliday — Holiday"
+  },
+  {
+    "file": "htmvpdi.html",
+    "mod": "baseline",
+    "title": "Đề nghị nhận xe (PDI)",
+    "badge": "port 1:1 FrmNewPDI + FrmMngPDI — HTMV_PDI/PDIDtl"
+  },
+  {
+    "file": "importcustomer.html",
+    "mod": "baseline",
+    "title": "Nhập khách hàng hàng loạt",
+    "badge": "port 1:1 FrmImportCustomer — TCMotor"
+  },
+  {
+    "file": "importpart.html",
+    "mod": "baseline",
+    "title": "Nhập phụ tùng hàng loạt",
+    "badge": "port 1:1 FrmImportPart — TCMotor"
+  },
+  {
+    "file": "inscontract.html",
+    "mod": "baseline",
+    "title": "Hợp đồng bảo hiểm (đã hợp nhất)",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "insdebit.html",
+    "mod": "baseline",
+    "title": "Công nợ bảo hiểm",
+    "badge": "port 1:1 FrmInsDebitSearch + FrmInsPaymentCreate — TCMotor"
+  },
+  {
+    "file": "insfee.html",
+    "mod": "baseline",
+    "title": "Phí bảo hiểm",
+    "badge": "port 1:1 FrmMst_InsuranceFee — Mst_InsuranceFee"
+  },
+  {
+    "file": "insreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo yêu cầu bảo hiểm",
+    "badge": "port 1:1 báo cáo Ins_InsuranceReq — Report"
+  },
+  {
+    "file": "insreview.html",
+    "mod": "baseline",
+    "title": "Duyệt yêu cầu bảo hiểm",
+    "badge": "port 1:1 FrmInsReq — TERP.InsClient, phía công ty bảo hiểm"
+  },
+  {
+    "file": "insuranceattachment.html",
+    "mod": "baseline",
+    "title": "Hồ sơ bảo hiểm theo RO",
+    "badge": "port 1:1 FrmInsuranceAttachmentAdd — TCMotor DMSCarSv/Insurance"
+  },
+  {
+    "file": "insurancecontract.html",
+    "mod": "baseline",
+    "title": "Hợp đồng bảo hiểm DV",
+    "badge": "port 1:1 FrmInsuranceContractCreate/Search — TCMotor DMSCarSv"
+  },
+  {
+    "file": "insurancereq.html",
+    "mod": "baseline",
+    "title": "Đề nghị bảo hiểm",
+    "badge": "port 1:1 FrmNewInsuranceReq — Ins_InsuranceReq"
+  },
+  {
+    "file": "invbalancewarranty.html",
+    "mod": "baseline",
+    "title": "Định mức tồn & hạn BH model",
+    "badge": "port 1:1 FrmSt_MinInvBalance + FrmWarrantyExpires — Admin/Product 2010.HTC"
+  },
+  {
+    "file": "inventorycost.html",
+    "mod": "baseline",
+    "title": "Chi phí lưu kho",
+    "badge": "port 1:1 FrmMst_QuanLyChiPhiLuuKho"
+  },
+  {
+    "file": "invoiceid.html",
+    "mod": "baseline",
+    "title": "Số hiệu hóa đơn",
+    "badge": "port 1:1 FrmInvoiceID_HTC/HTCLD/TCG — Mst_InvoiceID"
+  },
+  {
+    "file": "invoicelist.html",
+    "mod": "baseline",
+    "title": "Danh sách hóa đơn",
+    "badge": "port 1:1 FrmNewInvoice / FrmMngInvoice — InvoiceList"
+  },
+  {
+    "file": "invoicerecall.html",
+    "mod": "baseline",
+    "title": "Thu hồi hóa đơn",
+    "badge": "port 1:1 FrmThuHoiHD — TCMotor"
+  },
+  {
+    "file": "invoicesetup.html",
+    "mod": "baseline",
+    "title": "Thiết lập hóa đơn",
+    "badge": "port 1:1 FrmMst_InvoiceSetup — Mst_InvoiceSetup"
+  },
+  {
+    "file": "jdpowerterm.html",
+    "mod": "baseline",
+    "title": "Kỳ khảo sát JD Power",
+    "badge": "port 1:1 FrmJDPowerTermCreate/Search — TCMotor DMSCarSv"
+  },
+  {
+    "file": "lc.html",
+    "mod": "baseline",
+    "title": "Thư tín dụng LC",
+    "badge": "port 1:1 FrmNewLC — LC"
+  },
+  {
+    "file": "loaithung.html",
+    "mod": "baseline",
+    "title": "Loại thùng",
+    "badge": "port 1:1 FrmMst_LoaiThung — TCMotor"
+  },
+  {
+    "file": "maintenancelevel.html",
+    "mod": "baseline",
+    "title": "Cấp bảo dưỡng theo mốc km",
+    "badge": "port 1:1 FrmMstMaintenanceLevelMng — TCMotor"
+  },
+  {
+    "file": "maintext.html",
+    "mod": "baseline",
+    "title": "Kho BD gia hạn",
+    "badge": "port 1:1 FrmMaintenanceWarehouse — StoF_MaintainMain"
+  },
+  {
+    "file": "maintmasters.html",
+    "mod": "baseline",
+    "title": "Vật tư & công việc bảo dưỡng",
+    "badge": "port 1:1 FrmSupplies + FrmWorkContents — Admin/Maintenance 2010.HTC"
+  },
+  {
+    "file": "maintpackage.html",
+    "mod": "baseline",
+    "title": "Gói bảo dưỡng",
+    "badge": "port 1:1 FrmMaintenance — Admin/Maintenance 2010.HTC"
+  },
+  {
+    "file": "maintworkitem.html",
+    "mod": "baseline",
+    "title": "Hạng mục bảo dưỡng",
+    "badge": "port 1:1 FrmWorkItems — Admin/Maintenance 2010.HTC"
+  },
+  {
+    "file": "mapvin.html",
+    "mod": "baseline",
+    "title": "Cập nhật VIN thật",
+    "badge": "port 1:1 FrmUpdateFVINToRVIN — Sto_TranspPlanMapVinReal"
+  },
+  {
+    "file": "masters.html",
+    "mod": "baseline",
+    "title": "Danh mục",
+    "badge": "port 1:1 nhiều màn Frm master"
+  },
+  {
+    "file": "menu.html",
+    "mod": "baseline",
+    "title": "Cổng quản trị",
+    "badge": "Port 1:1 → web .NET8 + SSO."
+  },
+  {
+    "file": "mininvbalance-add.html",
+    "mod": "baseline",
+    "title": "Thêm định mức tồn kho tối thiểu (Frm_St_MinInvBalance_Add)",
+    "badge": "port 1:1 Frm_St_MinInvBalance_Add.cs — St_MinInvBalance / St_MinInvBalanceSpec / St_MinInvBalanceDea"
+  },
+  {
+    "file": "mnfplorder.html",
+    "mod": "baseline",
+    "title": "Đặt hàng sản xuất",
+    "badge": "port 1:1 FrmDatHangSX — MnfPl_Order"
+  },
+  {
+    "file": "mnfplreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo đặt hàng sản xuất",
+    "badge": "port 1:1 báo cáo MnfPl_Order — Report"
+  },
+  {
+    "file": "modelaudimage.html",
+    "mod": "baseline",
+    "title": "Ảnh mẫu phiếu TN-GX",
+    "badge": "port 1:1 FrmSerMstModelAudImageCreate/Search — TCMotor DMSCarSv/Admin"
+  },
+  {
+    "file": "mortgage.html",
+    "mod": "baseline",
+    "title": "Thế chấp xe",
+    "badge": "port 1:1 FrmNewRM_ReqMortgage / FrmMngRM_ReqMortgage — RM_ReqMortgage + RM_ReqMortgageDtl"
+  },
+  {
+    "file": "mortgagereport.html",
+    "mod": "baseline",
+    "title": "Báo cáo xe thế chấp",
+    "badge": "port 1:1 báo cáo BankCarMortage — Report"
+  },
+  {
+    "file": "msgdlvcar.html",
+    "mod": "baseline",
+    "title": "Thông báo giao xe",
+    "badge": "port 1:1 FrmMngMsgDeliveryCar — TCMotor/Sales/Logistic"
+  },
+  {
+    "file": "mst_area.html",
+    "mod": "master",
+    "title": "Quản lý Khu vực",
+    "badge": "port 1:1 FrmArea.cs — Mst_Area"
+  },
+  {
+    "file": "mst_auto_mapvin_storage_available.html",
+    "mod": "master",
+    "title": "Phân bổ Map VIN theo miền dựa trên tổng hàng có",
+    "badge": "port 1:1 FrmAuto_MapVIN_Storage_Available.cs — Auto_MapVIN_DistributionSumRate"
+  },
+  {
+    "file": "mst_auto_mapvin_storage_rate.html",
+    "mod": "master",
+    "title": "Phân bổ Map VIN theo kho toàn quốc",
+    "badge": "port 1:1 FrmAuto_MapVIN_StorageRate.cs — Auto_MapVIN_StorageRate"
+  },
+  {
+    "file": "mst_carcanceltype.html",
+    "mod": "master",
+    "title": "Quản lý Loại hủy xe",
+    "badge": "port 1:1 FrmCarCancelType.cs — Mst_CarCancelType"
+  },
+  {
+    "file": "mst_cardrivertest_dealer.html",
+    "mod": "master",
+    "title": "Quản lý xe lái thử đại lý",
+    "badge": "port 1:1 FrmMstCarDriverTestDealer.cs — Mst_CarDriverTest"
+  },
+  {
+    "file": "mst_certificate.html",
+    "mod": "master",
+    "title": "Danh mục Chứng chỉ NV",
+    "badge": "port 1:1 FrmCertificate.cs — Mst_SalesManTypeCertificate"
+  },
+  {
+    "file": "mst_change_password.html",
+    "mod": "master",
+    "title": "Đổi mật khẩu người dùng",
+    "badge": "port 1:1 FrmChangePassword.cs — Sys_User"
+  },
+  {
+    "file": "mst_color.html",
+    "mod": "master",
+    "title": "Quản lý Màu xe & Spec áp dụng",
+    "badge": "port 1:1 FrmColor.cs — Mst_CarColor"
+  },
+  {
+    "file": "mst_config_mapvin_carinput.html",
+    "mod": "master",
+    "title": "Thiết lập mới / Chi tiết CẦU map VIN tự động",
+    "badge": "port 1:1 FrmConfig_MapVINCarCarInput.cs — Config_MapVINCarCarInput & Config_MapVINCarCarInputDtl"
+  },
+  {
+    "file": "mst_contractcanceltype.html",
+    "mod": "master",
+    "title": "Quản lý Loại hủy hợp đồng",
+    "badge": "port 1:1 FrmContractCancelType.cs — Mst_ContractCancelType"
+  },
+  {
+    "file": "mst_customerbase.html",
+    "mod": "master",
+    "title": "Nguồn gốc khách hàng",
+    "badge": "port 1:1 FrmCustomerBase.cs — Mst_CustomerBase"
+  },
+  {
+    "file": "mst_dealertype.html",
+    "mod": "master",
+    "title": "Quản lý Loại đại lý",
+    "badge": "port 1:1 FrmDealerType.cs — Mst_DealerType"
+  },
+  {
+    "file": "mst_deliveryform_mng.html",
+    "mod": "master",
+    "title": "Hình thức giao hàng",
+    "badge": "port 1:1 FrmMst_DeliveryFormMng.cs — Mst_DeliveryForm"
+  },
+  {
+    "file": "mst_deliverylocation.html",
+    "mod": "master",
+    "title": "Chi tiết / Tạo mới địa điểm giao hàng",
+    "badge": "port 1:1 FrmMst_DeliveryLocation.cs — Mst_DeliveryLocation"
+  },
+  {
+    "file": "mst_deliverylocation_mng.html",
+    "mod": "master",
+    "title": "Quản lý địa điểm giao hàng",
+    "badge": "port 1:1 FrmMst_DeliveryLocationMng.cs — Mst_DeliveryLocation"
+  },
+  {
+    "file": "mst_department_mng.html",
+    "mod": "master",
+    "title": "Quản lý Phòng ban",
+    "badge": "port 1:1 FrmMngDepartment.cs — Mst_Department"
+  },
+  {
+    "file": "mst_district.html",
+    "mod": "master",
+    "title": "Quản lý Quận/Huyện",
+    "badge": "port 1:1 FrmDistrict.cs — Mst_District"
+  },
+  {
+    "file": "mst_doat_condition_create.html",
+    "mod": "master",
+    "title": "Thiết lập điều kiện tạo LXX tự động",
+    "badge": "port 1:1 FrmMst_DOATConditionCreate.cs — Mst_DOATCondition & Mst_DOATConditionDtl"
+  },
+  {
+    "file": "mst_doat_setting_time.html",
+    "mod": "master",
+    "title": "Thiết lập job chạy tự động LXX",
+    "badge": "port 1:1 FrmMst_DOATSettingTime.cs — Mst_DOATSettingTime"
+  },
+  {
+    "file": "mst_inscompany.html",
+    "mod": "master",
+    "title": "Công ty bảo hiểm",
+    "badge": "port 1:1 FrmMstInsCompany.cs — Mst_InsuranceCompany"
+  },
+  {
+    "file": "mst_instype.html",
+    "mod": "master",
+    "title": "Loại hình bảo hiểm",
+    "badge": "port 1:1 FrmMstInsType.cs — Mst_InsuranceType"
+  },
+  {
+    "file": "mst_invoiceid_htcld.html",
+    "mod": "master",
+    "title": "Số hiệu hóa đơn HTCLD / HTCVN",
+    "badge": "port 1:1 FrmInvoiceID_HTCLD.cs — Mst_InvoiceID"
+  },
+  {
+    "file": "mst_invoiceid_tcg.html",
+    "mod": "master",
+    "title": "Số hiệu hóa đơn TCG",
+    "badge": "port 1:1 FrmInvoiceID_TCG.cs — Mst_InvoiceID"
+  },
+  {
+    "file": "mst_job_duyetdonhangdukien.html",
+    "mod": "master",
+    "title": "Thiết lập Job duyệt đơn hàng dự kiến",
+    "badge": "port 1:1 FrmJobDuyetDonHangDuKien.cs — Mst_SettingRunJob"
+  },
+  {
+    "file": "mst_kho_ao_mapvin.html",
+    "mod": "master",
+    "title": "Thiết lập chia kho ảo Map VIN tự động",
+    "badge": "port 1:1 FrmMst_Kho_Ao_MapVin.cs — Mst_MapVINSupplyDistributionSum"
+  },
+  {
+    "file": "mst_mapvin_consessionary_program.html",
+    "mod": "master",
+    "title": "Chương trình ưu đãi Map VIN (Quota)",
+    "badge": "port 1:1 FrmMstMapVinConsessionaryProgram.cs — Mst_Quota"
+  },
+  {
+    "file": "mst_marriage.html",
+    "mod": "master",
+    "title": "Quản lý tình trạng hôn nhân",
+    "badge": "port 1:1 FrmMst_Marriage.cs — Mst_Marriage"
+  },
+  {
+    "file": "mst_min_inventory.html",
+    "mod": "master",
+    "title": "Thiết lập tồn kho tối thiểu",
+    "badge": "port 1:1 FrmReportMinInventory.cs — Mst_MinInventory"
+  },
+  {
+    "file": "mst_mng_config_mapvin_carinput.html",
+    "mod": "master",
+    "title": "Quản lý thiết lập CẦU map VIN tự động",
+    "badge": "port 1:1 FrmMngConfig_MapVINCarCarInput.cs — Config_MapVINCarCarInput"
+  },
+  {
+    "file": "mst_model.html",
+    "mod": "master",
+    "title": "Quản lý Dòng xe (Model)",
+    "badge": "port 1:1 FrmModel.cs — Mst_CarModel"
+  },
+  {
+    "file": "mst_ordercomplainimagetype_mng.html",
+    "mod": "master",
+    "title": "Quản lý loại ảnh khiếu nại đơn hàng",
+    "badge": "port 1:1 FrmMst_OrderComplainImageTypeMng.cs — Mst_OrderComplainImageType"
+  },
+  {
+    "file": "mst_ordercomplaintype_mng.html",
+    "mod": "master",
+    "title": "Quản lý loại khiếu nại đơn hàng",
+    "badge": "port 1:1 FrmMst_OrderComplainTypeMng.cs — Mst_OrderComplainType"
+  },
+  {
+    "file": "mst_param.html",
+    "mod": "master",
+    "title": "Quản lý tham số hệ thống",
+    "badge": "port 1:1 FrmParam.cs — Mst_Param"
+  },
+  {
+    "file": "mst_param_inventory.html",
+    "mod": "master",
+    "title": "Cấu hình phương pháp tính giá vốn kho",
+    "badge": "port 1:1 FrmParamInventory.cs — Mst_Param"
+  },
+  {
+    "file": "mst_paymenttype.html",
+    "mod": "master",
+    "title": "Danh mục Loại thanh toán",
+    "badge": "port 1:1 FrmPaymentType.cs — Mst_PaymentType"
+  },
+  {
+    "file": "mst_plant.html",
+    "mod": "master",
+    "title": "Danh mục Nhà máy (Plant)",
+    "badge": "port 1:1 FrmPlant.cs — Mst_Plant"
+  },
+  {
+    "file": "mst_porttype.html",
+    "mod": "master",
+    "title": "Danh mục Loại cảng",
+    "badge": "port 1:1 FrmPortType.cs — Mst_PortType"
+  },
+  {
+    "file": "mst_position.html",
+    "mod": "master",
+    "title": "Quản lý chức vụ",
+    "badge": "port 1:1 FrmMst_Position.cs — Mst_Position"
+  },
+  {
+    "file": "mst_province.html",
+    "mod": "master",
+    "title": "Quản lý Tỉnh/Thành phố",
+    "badge": "port 1:1 FrmProvince.cs — Mst_Province"
+  },
+  {
+    "file": "mst_qltientrinh_capchungchi.html",
+    "mod": "master",
+    "title": "Tiến trình cấp chứng chỉ NVĐL",
+    "badge": "port 1:1 FrmQLTienTrinhCapChungChi.cs — Mst_SalesManCertificate"
+  },
+  {
+    "file": "mst_qltientrinh_thamgiakhoadt.html",
+    "mod": "master",
+    "title": "Tiến trình tham gia khóa đào tạo",
+    "badge": "port 1:1 FrmQLTienTrinhThamGiaKhoaDT.cs — Mst_TrainingDtl"
+  },
+  {
+    "file": "mst_qualification.html",
+    "mod": "master",
+    "title": "Quản lý trình độ chuyên môn",
+    "badge": "port 1:1 FrmMst_Qualification.cs — Mst_Qualification"
+  },
+  {
+    "file": "mst_quanly_lscongtac.html",
+    "mod": "master",
+    "title": "Quản lý lịch sử công tác NVĐL",
+    "badge": "port 1:1 FrmQuanLyLSCongTac.cs — Mst_DlSalesMan"
+  },
+  {
+    "file": "mst_quanlyloaichiphi.html",
+    "mod": "master",
+    "title": "Quản lý loại chi phí",
+    "badge": "port 1:1 FrmMst_QuanLyLoaiChiPhi.cs — Mst_CostType"
+  },
+  {
+    "file": "mst_salesmancertificate_mng.html",
+    "mod": "master",
+    "title": "Quản lý chứng chỉ nhân viên bán hàng",
+    "badge": "port 1:1 FrmMst_SalesManCertificateMng.cs — Mst_SalesManCertificate"
+  },
+  {
+    "file": "mst_salesmancertificate_update.html",
+    "mod": "master",
+    "title": "Cập nhật chứng chỉ nhân viên",
+    "badge": "port 1:1 FrmMst_SalesManCertificateUpdate.cs — Mst_SalesManCertificate"
+  },
+  {
+    "file": "mst_salesordertype.html",
+    "mod": "master",
+    "title": "Danh mục Loại đơn bán (SalesOrderType)",
+    "badge": "port 1:1 FrmSalesOrderType.cs — Mst_SoType"
+  },
+  {
+    "file": "mst_salestype.html",
+    "mod": "master",
+    "title": "Danh mục Loại bán lẻ (SalesType)",
+    "badge": "port 1:1 FrmSalesType.cs — Mst_DSalesType"
+  },
+  {
+    "file": "mst_setupmapvin_newproducts.html",
+    "mod": "master",
+    "title": "Thiết lập Map VIN sản phẩm mới",
+    "badge": "port 1:1 FrmMstSetUpMapVinForNewProducts.cs — Mst_ATMV_NewSpec"
+  },
+  {
+    "file": "mst_setupmapvin_newproducts_create.html",
+    "mod": "master",
+    "title": "Tạo mới thiết lập Map VIN sản phẩm mới",
+    "badge": "port 1:1 FrmSetUpMapVinForNewProducts.cs — Mst_ATMV_NewSpecDtl"
+  },
+  {
+    "file": "mst_tcg_car_price.html",
+    "mod": "master",
+    "title": "Quản lý giá xe TCG",
+    "badge": "port 1:1 FrmTCGCarPrice.cs — Mst_TCGCarPrice"
+  },
+  {
+    "file": "mst_training_mng.html",
+    "mod": "master",
+    "title": "Quản lý khóa đào tạo",
+    "badge": "port 1:1 FrmMst_TrainingMng.cs — Mst_Training"
+  },
+  {
+    "file": "mst_training_update.html",
+    "mod": "master",
+    "title": "Cập nhật khóa đào tạo",
+    "badge": "port 1:1 FrmMst_TrainingUpdate.cs — Mst_Training"
+  },
+  {
+    "file": "mst_trainingdtl_create.html",
+    "mod": "master",
+    "title": "Tạo mới chi tiết khóa đào tạo",
+    "badge": "port 1:1 FrmMst_TrainingDtlCreate.cs — Mst_TrainingDtl"
+  },
+  {
+    "file": "mst_trainingdtl_mng.html",
+    "mod": "master",
+    "title": "Quản lý chi tiết khóa đào tạo",
+    "badge": "port 1:1 FrmMst_TrainingDtlMng.cs — Mst_TrainingDtl"
+  },
+  {
+    "file": "mst_trainingdtl_update.html",
+    "mod": "master",
+    "title": "Cập nhật chi tiết khóa đào tạo",
+    "badge": "port 1:1 FrmMst_TrainingDtlUpdate.cs — Mst_TrainingDtl"
+  },
+  {
+    "file": "mst_upd_contract_type_for_car.html",
+    "mod": "master",
+    "title": "Cập nhật mã mẫu PLHĐ cho xe",
+    "badge": "port 1:1 FrmUpdContractTypeForCar.cs — Car_Car & Mst_ContractType"
+  },
+  {
+    "file": "mst_update_salesman.html",
+    "mod": "master",
+    "title": "Cập nhật thông tin nhân viên bán hàng",
+    "badge": "port 1:1 FrmUpdateSalesMan.cs — Mst_DlSalesMan & Mst_SalesMan"
+  },
+  {
+    "file": "mst_update_support.html",
+    "mod": "master",
+    "title": "Hỗ trợ cập nhật thông tin khách hàng & biển số xe",
+    "badge": "port 1:1 FrmUpdateSupport.cs — DLS_Deal & DLS_DealDetail"
+  },
+  {
+    "file": "mst_warrantyextensionitem_mng.html",
+    "mod": "master",
+    "title": "Hạng mục gia hạn bảo hành",
+    "badge": "port 1:1 FrmMstWarrantyExtensionItemMng.cs — Ser_MST_ROWarrantyRenewalCategory"
+  },
+  {
+    "file": "mst_warrantyimagetype_mng.html",
+    "mod": "master",
+    "title": "Danh mục loại ảnh chứng minh bảo hành",
+    "badge": "port 1:1 FrmMstWarrantyImageTypeMng.cs — Ser_MST_ROWarrantyPhotoType"
+  },
+  {
+    "file": "mstbank.html",
+    "mod": "baseline",
+    "title": "Ngân hàng",
+    "badge": "port 1:1 FrmBank — Mst_Bank"
+  },
+  {
+    "file": "mstport.html",
+    "mod": "baseline",
+    "title": "Danh mục cảng",
+    "badge": "port 1:1 FrmPort — Mst_Port"
+  },
+  {
+    "file": "mstqualposition.html",
+    "mod": "baseline",
+    "title": "Trình độ & chức vụ",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "ocattach.html",
+    "mod": "baseline",
+    "title": "Đính kèm khiếu nại đơn PT",
+    "badge": "port 1:1 FrmSer_OrderComplainAttachment — TCMotor/TST"
+  },
+  {
+    "file": "ops_auth_group.html",
+    "mod": "operations",
+    "title": "Quản lý Nhóm người dùng (FrmMngGroup)",
+    "badge": "port 1:1 FrmMngGroup.cs — Sys_Group"
+  },
+  {
+    "file": "ops_auth_map_group_object.html",
+    "mod": "operations",
+    "title": "Phân quyền chức năng nhóm (FrmMapGrpObj)",
+    "badge": "port 1:1 FrmMapGrpObj.cs — Map_SysGroup_SysObject"
+  },
+  {
+    "file": "ops_auth_map_group_user.html",
+    "mod": "operations",
+    "title": "Phân nhóm Người dùng (FrmMapGrpUser)",
+    "badge": "port 1:1 FrmMapGrpUser.cs — Map_SysGroup_SysUser"
+  },
+  {
+    "file": "ops_auth_user.html",
+    "mod": "operations",
+    "title": "Quản lý Người dùng (FrmMngUser)",
+    "badge": "port 1:1 FrmMngUser.cs — Sys_User"
+  },
+  {
+    "file": "ops_bank_portal_menu.html",
+    "mod": "operations",
+    "title": "Portal MDI Ngân hàng (FrmBankMain)",
+    "badge": "port 1:1 FrmBankMain.cs — Sys_Object / Mst_Bank / Pmt_Guarantee"
+  },
+  {
+    "file": "ops_base64_tool.html",
+    "mod": "operations",
+    "title": "Mã hóa / Giải mã cấu hình Base64 & SMT (FrmBase64)",
+    "badge": "port 1:1 FrmBase64.cs — SysConfig"
+  },
+  {
+    "file": "ops_common_autofill.html",
+    "mod": "operations",
+    "title": "Điền giá trị hàng loạt (FrmAutoFill)",
+    "badge": "port 1:1 FrmAutoFill.cs / FrmAutoFillNew.cs — SysConfig / Sys_SessionHist"
+  },
+  {
+    "file": "ops_common_error_diagnostics.html",
+    "mod": "operations",
+    "title": "Chẩn đoán Lỗi & Tiến trình (FrmErrorMessage / FrmProgress)",
+    "badge": "port 1:1 2010.HTC FrmErrorMessage.cs + FrmProgress.cs — Log_CarSv"
+  },
+  {
+    "file": "ops_deal_file_attach.html",
+    "mod": "operations",
+    "title": "Chứng từ & Ảnh hóa đơn HĐ bán lẻ (FrmPopFileAttach)",
+    "badge": "port 1:1 FrmPopFileAttach.cs — Dealer_DealAttachFile"
+  },
+  {
+    "file": "ops_department.html",
+    "mod": "operations",
+    "title": "Quản lý Phòng ban (FrmMngDepartment)",
+    "badge": "port 1:1 FrmMngDepartment.cs — Mst_Department"
+  },
+  {
+    "file": "ops_device_scan_vip.html",
+    "mod": "operations",
+    "title": "Quét thẻ RFID & Popup VIP (FrmScanDevice + FrmPopInfoVIP)",
+    "badge": "port 1:1 V20 FrmScanDevice.cs + FrmPopInfoVIP.cs — Ser_Car / Ser_Customer"
+  },
+  {
+    "file": "ops_dms40_autofill.html",
+    "mod": "operations",
+    "title": "Điền giá trị nhanh DMS40 (FrmDMS40_AutoFill)",
+    "badge": "port 1:1 FrmDMS40_AutoFill.cs — Configs"
+  },
+  {
+    "file": "ops_dms40_job_auto.html",
+    "mod": "operations",
+    "title": "Bảng chạy Auto Job DMS 4.0 (FrmDMS40_2019_JobAuto)",
+    "badge": "port 1:1 FrmDMS40_2019_JobAuto.cs — Mst_SettingRunJob / SysConfig / DLS_LogCarSv"
+  },
+  {
+    "file": "ops_dms40_search_car_fnexp.html",
+    "mod": "operations",
+    "title": "Tìm xe DMS40 tính CPTC & CKTT (FrmDMS40_2019_SearchCar_FnExp_PmDc)",
+    "badge": "port 1:1 FrmDMS40_2019_SearchCar_FnExp_PmDc.cs — CarCarGet_ForDMS40FnExpWH"
+  },
+  {
+    "file": "ops_dms40_search_car_tm.html",
+    "mod": "operations",
+    "title": "Tìm xe đa điều kiện BBBG DMS40 (FrmDMS40_2019_SearchCar_TM)",
+    "badge": "port 1:1 FrmDMS40_2019_SearchCar_TM.cs — Car_Car_GetForTransprt / Configs"
+  },
+  {
+    "file": "ops_email_set_autosend.html",
+    "mod": "operations",
+    "title": "Đặt lịch Gửi Email tự động (FrmSendEmailSetAutoSend)",
+    "badge": "port 1:1 V20 FrmSendEmailSetAutoSend.cs — Email_AutoConfig"
+  },
+  {
+    "file": "ops_excel_import_util.html",
+    "mod": "operations",
+    "title": "Tiện ích Import Excel/CSV (FrmImportExcel)",
+    "badge": "port 1:1 V20 FrmImportExcel.cs — ExcelUtil"
+  },
+  {
+    "file": "ops_gps_claim_attach.html",
+    "mod": "operations",
+    "title": "Ảnh đính kèm Khiếu nại GPS (FrmPopupAttachFile)",
+    "badge": "port 1:1 StoFGPS/FrmPopupAttachFile.cs — GPSF_GPSClaimAttachFile"
+  },
+  {
+    "file": "ops_gps_portal_account.html",
+    "mod": "operations",
+    "title": "Cổng tài khoản HTCGPS Website (AccountController)",
+    "badge": "port 1:1 TERP.HTCGPS.Website/Controllers/AccountController.cs — Sys_User / Sys_SessionHist"
+  },
+  {
+    "file": "ops_history_gxdk.html",
+    "mod": "operations",
+    "title": "Lịch sử Thời gian GXDK (FrmHistoryGXDK)",
+    "badge": "port 1:1 V20 FrmHistoryGXDK.cs — Ser_Ro_PlanedDeliveryDate_His"
+  },
+  {
+    "file": "ops_htc_changepassword.html",
+    "mod": "operations",
+    "title": "Đổi mật khẩu HTC Client (FrmChangePassword)",
+    "badge": "port 1:1 TERP.HTCClient/FrmChangePassword.cs — Sys_User"
+  },
+  {
+    "file": "ops_htc_login.html",
+    "mod": "operations",
+    "title": "Đăng nhập HTC Client (FrmLogin)",
+    "badge": "port 1:1 FrmLogin.cs — Sys_User / Sys_SessionHist"
+  },
+  {
+    "file": "ops_ins_changepassword.html",
+    "mod": "operations",
+    "title": "Đổi mật khẩu Cổng Bảo hiểm (FrmChangePassword)",
+    "badge": "port 1:1 TERP.InsClient/FrmChangePassword.cs — Sys_User / Mst_InsuranceCompany"
+  },
+  {
+    "file": "ops_ins_login.html",
+    "mod": "operations",
+    "title": "Đăng nhập Bảo hiểm (FrmInsLogin)",
+    "badge": "port 1:1 FrmInsLogin.cs — Sys_User / Mst_InsuranceCompany / Sys_SessionHist"
+  },
+  {
+    "file": "ops_ins_portal_menu.html",
+    "mod": "operations",
+    "title": "Portal MDI Bảo hiểm (FrmInsMain)",
+    "badge": "port 1:1 FrmInsMain.cs — Mst_InsuranceCompany / Ins_InsuranceReq"
+  },
+  {
+    "file": "ops_job_setting.html",
+    "mod": "operations",
+    "title": "Cấu hình Job tự động (FrmJobDuyetDonHangDuKien)",
+    "badge": "port 1:1 FrmJobDuyetDonHangDuKien.cs — Mst_SettingRunJob"
+  },
+  {
+    "file": "ops_log_carsv.html",
+    "mod": "operations",
+    "title": "Tra cứu Log đồng bộ CarService (FrmSearchDLS_LogCarSv)",
+    "badge": "port 1:1 FrmSearchDLS_LogCarSv.cs — DLS_LogCarSv"
+  },
+  {
+    "file": "ops_mng_config_mapvin.html",
+    "mod": "operations",
+    "title": "Quản lý cấu hình đầu vào MapVIN (FrmMngConfig_MapVINCarCarInput)",
+    "badge": "port 1:1 FrmMngConfig_MapVINCarCarInput.cs — Config_MapVINCarCarInput"
+  },
+  {
+    "file": "ops_part_share_dealer.html",
+    "mod": "operations",
+    "title": "Chia sẻ Phụ tùng giữa Đại lý (FrmShareDealer)",
+    "badge": "port 1:1 V20 FrmShareDealer.cs — SP_SharePart"
+  },
+  {
+    "file": "ops_popup_bank_bill_template.html",
+    "mod": "operations",
+    "title": "Chọn mẫu Ngân hàng in hối phiếu (FrmPopupChonMauNHInHoiPhieu)",
+    "badge": "port 1:1 FrmPopupChonMauNHInHoiPhieu.cs — Configs"
+  },
+  {
+    "file": "ops_popup_file_bl.html",
+    "mod": "operations",
+    "title": "Popup File đính kèm Bảo lãnh (FrmPopUpFile_BL)",
+    "badge": "port 1:1 FrmPopUpFile_BL.cs — Pmt_GuaranteeAttachFile / Pmt_GuaranteeAttachFileHis"
+  },
+  {
+    "file": "ops_popup_part_oo.html",
+    "mod": "operations",
+    "title": "Popup Đơn đặt hàng phụ tùng chậm về (FrmPopUpOO)",
+    "badge": "port 1:1 V20 FrmPopUpOO.cs — Ser_Part_Order / Ser_Part_OrderDetail"
+  },
+  {
+    "file": "ops_popup_selected_invoice.html",
+    "mod": "operations",
+    "title": "Popup Chọn xuất Excel Hóa đơn (FrmPopupSelectedInvoice)",
+    "badge": "port 1:1 2010.HTC FrmPopupSelectedInvoice.cs — Car_VinMaster"
+  },
+  {
+    "file": "ops_popup_selected_model.html",
+    "mod": "operations",
+    "title": "Popup Chọn nhiều Model (FrmPopupSelectedModel)",
+    "badge": "port 1:1 2010.HTC FrmPopupSelectedModel.cs — Mst_CarModel"
+  },
+  {
+    "file": "ops_popup_transfer_type.html",
+    "mod": "operations",
+    "title": "Popup chọn Loại chuyển tiền (FrmPopupLoaiTien)",
+    "badge": "port 1:1 FrmPopupLoaiTien.cs — Configs / RQ_BankingTransactions"
+  },
+  {
+    "file": "ops_popup_update_deal.html",
+    "mod": "operations",
+    "title": "Popup Sửa nhanh Giao dịch bán lẻ (FrmUpdateDeal)",
+    "badge": "port 1:1 2010.HTC FrmUpdateDeal.cs — Dls_Deal"
+  },
+  {
+    "file": "ops_portal_menu_auth.html",
+    "mod": "operations",
+    "title": "Ma trận phân quyền Menu Portal (FrmMain)",
+    "badge": "port 1:1 FrmMain.cs SetMenuAuth — Sys_Object / Map_SysGroup_SysUser / Map_SysGroup_SysObject"
+  },
+  {
+    "file": "ops_print_ro_quotation.html",
+    "mod": "operations",
+    "title": "Mẫu In Lệnh sửa chữa & Báo giá (FrmPrint_RepairRO / FrmPrintQuotationReport)",
+    "badge": "port 1:1 V20 FrmPrint_RepairRO.cs + FrmPrintQuotationReport.cs"
+  },
+  {
+    "file": "ops_print_warranty_option.html",
+    "mod": "operations",
+    "title": "Tùy chọn In Bảo hành & Theo dõi TG sửa (FrmWRptPrintOption / FrmTimeFinishTrackingProgress)",
+    "badge": "port 1:1 V20 FrmWRptPrintOption.cs + FrmTimeFinishTrackingProgress.cs"
+  },
+  {
+    "file": "ops_reg_tool.html",
+    "mod": "operations",
+    "title": "Công cụ đăng ký cấu hình Client (FrmRegTool)",
+    "badge": "port 1:1 FrmRegTool.cs — TERP.RegTool / SysConfig"
+  },
+  {
+    "file": "ops_ro_attachment_migrate.html",
+    "mod": "operations",
+    "title": "Chuẩn hóa Đường dẫn Ảnh đính kèm RO (FrmUpdateImage)",
+    "badge": "port 1:1 V20 FrmUpdateImage.cs — Ser_ROAttachment"
+  },
+  {
+    "file": "ops_ro_status_confirm.html",
+    "mod": "operations",
+    "title": "Popup Xác nhận Cập nhật Trạng thái RO (FrmMessageBoxUpdateStatusRO)",
+    "badge": "port 1:1 V20 FrmMessageBoxUpdateStatusRO.cs — Ser_RO"
+  },
+  {
+    "file": "ops_search_car.html",
+    "mod": "operations",
+    "title": "Tìm kiếm xe tổng hợp (FrmSearchCar)",
+    "badge": "port 1:1 Common/FrmSearchCar.cs — Car_Car / Car_VIN"
+  },
+  {
+    "file": "ops_search_car_for_dealer.html",
+    "mod": "operations",
+    "title": "Tìm xe bán sang Đại lý (FrmSearchCarForDealer)",
+    "badge": "port 1:1 FrmSearchCarForDealer.cs — DealerSalesDealGet_Car / Car_VIN.ActualSpec"
+  },
+  {
+    "file": "ops_search_car_for_pdi.html",
+    "mod": "operations",
+    "title": "Tìm xe lập Yêu cầu PDI đại lý (FrmSearchCarForPDI)",
+    "badge": "port 1:1 FrmSearchCarForPDI.cs — SearchCarToPDI / Dlr_PDIRequestDtl"
+  },
+  {
+    "file": "ops_search_car_payrediscount.html",
+    "mod": "operations",
+    "title": "Tìm xe Chiết khấu thanh toán (FrmSearchCar_PayReDiscount)",
+    "badge": "port 1:1 FrmSearchCar_PayReDiscount.cs — Car_VIN / DLS_DealDetail"
+  },
+  {
+    "file": "ops_search_car_vin_contract.html",
+    "mod": "operations",
+    "title": "Tìm xe SO cho Hợp đồng đại lý DMS40 (FrmSearchCarVin)",
+    "badge": "port 1:1 FrmSearchCarVin.cs — CarCarGet_ForDMS40CTDealerContract"
+  },
+  {
+    "file": "ops_search_customer.html",
+    "mod": "operations",
+    "title": "Tìm kiếm Khách hàng đại lý (FrmSearchCustomer)",
+    "badge": "port 1:1 FrmSearchCustomer.cs — Dealer_Customer / Mst_Province"
+  },
+  {
+    "file": "ops_search_guarantee.html",
+    "mod": "operations",
+    "title": "Tra cứu Bảo lãnh/LC Ngân hàng (FrmSearchGuarantee)",
+    "badge": "port 1:1 FrmSearchGuarantee.cs — Pmt_Guarantee_GetForRQ_BankingTrans"
+  },
+  {
+    "file": "ops_search_model.html",
+    "mod": "operations",
+    "title": "Chọn nhiều Model xe (FrmSearchModel)",
+    "badge": "port 1:1 FrmSearchModel.cs — Mst_CarModelStd / SysConfig"
+  },
+  {
+    "file": "ops_search_update_dlv_startdate.html",
+    "mod": "operations",
+    "title": "Tìm xe cập nhật Ngày bắt đầu giao BBGN (FrmSearchForUpdateDlvStartDate)",
+    "badge": "port 1:1 2010.HTC FrmSearchForUpdateDlvStartDate.cs — Sto_DlvMinutes"
+  },
+  {
+    "file": "ops_search_vin.html",
+    "mod": "operations",
+    "title": "Tìm VIN tổng quát (FrmSearchVin)",
+    "badge": "port 1:1 FrmSearchVin.cs — Car_VIN_Get / Car_Car / Mst_CarModel / Mst_CarSpec / Mst_CarColor"
+  },
+  {
+    "file": "ops_search_vin_cbreq.html",
+    "mod": "operations",
+    "title": "Tìm VIN cho Yêu cầu đóng thùng (FrmSearchVinForCBreq)",
+    "badge": "port 1:1 FrmSearchVinForCBreq.cs — Car_VIN_Get / Sto_CBReqDetail / Sto_RearrangeCBDetail"
+  },
+  {
+    "file": "ops_search_vin_htcinvoice.html",
+    "mod": "operations",
+    "title": "Tìm VIN cho Hóa đơn HTC (FrmSearchVinForHTCInvoice)",
+    "badge": "port 1:1 FrmSearchVinForHTCInvoice.cs — Car_DocReq / VAT_TCGInvoice / Mst_InvoiceSetup"
+  },
+  {
+    "file": "ops_search_vin_insreq.html",
+    "mod": "operations",
+    "title": "Tìm VIN cho Đề nghị Bảo hiểm (FrmSearchVinForInsuranceReq)",
+    "badge": "port 1:1 FrmSearchVinForInsuranceReq.cs — Car_VIN_Get_ForInsranceReq"
+  },
+  {
+    "file": "ops_search_vin_pl.html",
+    "mod": "operations",
+    "title": "Tìm VIN cho Packing List (FrmSearchVinForPL)",
+    "badge": "port 1:1 FrmSearchVinForPL.cs — PDI_VIN_Get / StoragePdiVin"
+  },
+  {
+    "file": "ops_search_vin_rd_invoice.html",
+    "mod": "operations",
+    "title": "Tìm VIN Đề nghị giao Hóa đơn thu hồi (FrmSearchVinForRDInvoice)",
+    "badge": "port 1:1 2010.HTC FrmSearchVinForRDInvoice.cs — Car_VIN / BankGuarantee"
+  },
+  {
+    "file": "ops_search_vin_rearcb_trans.html",
+    "mod": "operations",
+    "title": "Tìm VIN điều chuyển đóng thùng (FrmSearchVinRearCBTransReqDT)",
+    "badge": "port 1:1 FrmSearchVinRearCBTransReqDT.cs — Car_VIN_Get_RearCBTransReqDT"
+  },
+  {
+    "file": "ops_search_vin_reartrans.html",
+    "mod": "operations",
+    "title": "Tìm VIN yêu cầu điều chuyển kho (FrmSearchVinRearTransReq)",
+    "badge": "port 1:1 FrmSearchVinRearTransReq.cs — Car_VIN_Get_RearTransReq"
+  },
+  {
+    "file": "ops_search_vin_redeem.html",
+    "mod": "operations",
+    "title": "Tìm VIN Giải chấp (FrmSearchVinForRedeem)",
+    "badge": "port 1:1 FrmSearchVinForRedeem.cs — SearchVinForRedeem / Car_VIN / Pmt_Guarantee"
+  },
+  {
+    "file": "ops_search_vin_tcginvoice.html",
+    "mod": "operations",
+    "title": "Tìm VIN cho Hóa đơn TCG (FrmSearchVinForTCGInvoice)",
+    "badge": "port 1:1 FrmSearchVinForTCGInvoice.cs — VAT_TCGInvoice / Car_DocReq / Mst_InvoiceSetup"
+  },
+  {
+    "file": "ops_service_autofill_multi.html",
+    "mod": "operations",
+    "title": "Điền giá trị đa trường Dịch vụ (FrmAutoFillMulti)",
+    "badge": "port 1:1 V20 FrmAutoFillMulti.cs — Configs"
+  },
+  {
+    "file": "ops_service_changepassword.html",
+    "mod": "operations",
+    "title": "Đổi mật khẩu HTCServiceClient (frmChangePassword)",
+    "badge": "port 1:1 TERP.HTCServiceClient/Views/Admin/FrmChangePassword.cs — Ser_SysResetUserPassword"
+  },
+  {
+    "file": "ops_service_login.html",
+    "mod": "operations",
+    "title": "Đăng nhập HTCServiceClient (FrmLogin)",
+    "badge": "port 1:1 TERP.HTCServiceClient/Views/FrmLogin.cs — Sys_User / Mst_Dealer / Sys_SessionHist"
+  },
+  {
+    "file": "ops_service_param.html",
+    "mod": "operations",
+    "title": "Tham số dịch vụ (FrmParam)",
+    "badge": "port 1:1 V20/TERP.HTCServiceClient/FrmParam.cs — Mst_Param"
+  },
+  {
+    "file": "ops_service_portal_menu.html",
+    "mod": "operations",
+    "title": "Portal MDI Dịch vụ (FrmMain HTCServiceClient)",
+    "badge": "port 1:1 TERP.HTCServiceClient/Views/FrmMain.cs — Sys_Object / Map_SysGroup_SysObject / Ser_RO"
+  },
+  {
+    "file": "ops_service_ws_url.html",
+    "mod": "operations",
+    "title": "Địa chỉ WebService Dịch vụ (FrmWsUrl)",
+    "badge": "port 1:1 TERP.HTCServiceClient/Views/FrmWsUrl.cs — SysConfig"
+  },
+  {
+    "file": "ops_show_popup_model.html",
+    "mod": "operations",
+    "title": "Popup chọn Model hoạt động (FrmShowPopupModel)",
+    "badge": "port 1:1 FrmShowPopupModel.cs — Mst_CarModelStd / Configs"
+  },
+  {
+    "file": "ops_support_dlr_contract_salestype.html",
+    "mod": "operations",
+    "title": "Cập nhật Kiểu bán lẻ Hợp đồng ĐL (FrmSupportDlr_Contract_UpdateSalesType)",
+    "badge": "port 1:1 2010.HTC FrmSupportDlr_Contract_UpdateSalesType.cs — Dlr_Contract"
+  },
+  {
+    "file": "ops_transp_changepassword.html",
+    "mod": "operations",
+    "title": "Đổi mật khẩu Cổng Vận tải (FrmChangePassword)",
+    "badge": "port 1:1 TERP.TranspClient/FrmChangePassword.cs — Sys_User / Mst_Transporter"
+  },
+  {
+    "file": "ops_transp_login.html",
+    "mod": "operations",
+    "title": "Đăng nhập Vận tải (FrmTranspLogin)",
+    "badge": "port 1:1 FrmTranspLogin.cs — Sys_User / Mst_Transporter / Sys_SessionHist"
+  },
+  {
+    "file": "ops_transp_portal_menu.html",
+    "mod": "operations",
+    "title": "Portal MDI Đơn vị Vận tải (FrmTranspMain)",
+    "badge": "port 1:1 FrmTranspMain.cs — Mst_Transporter / Car_TransportReq / Sto_DlvMinutes / Sto_TranspPlan"
+  },
+  {
+    "file": "ops_update_support.html",
+    "mod": "operations",
+    "title": "Công cụ Admin cập nhật Deal (FrmUpdateSupport)",
+    "badge": "port 1:1 FrmUpdateSupport.cs — Dealer_Deal / Dealer_Deal_Detail"
+  },
+  {
+    "file": "ops_ws_url.html",
+    "mod": "operations",
+    "title": "Cấu hình địa chỉ WebService (FrmWsUrl)",
+    "badge": "port 1:1 FrmWsUrl.cs — SysConfig"
+  },
+  {
+    "file": "optimalreorder.html",
+    "mod": "baseline",
+    "title": "Đặt hàng tồn kho tối ưu",
+    "badge": "port 1:1 FrmQLDathangtonkhotoiuu — TCMotor"
+  },
+  {
+    "file": "optionupdatepmt.html",
+    "mod": "baseline",
+    "title": "Tùy chọn cập nhật thanh toán (Frm_OptionUpdatePmt)",
+    "badge": "port 1:1 Frm_OptionUpdatePmt.cs — Pmt_Payment"
+  },
+  {
+    "file": "orderamplitude.html",
+    "mod": "baseline",
+    "title": "Biên độ tỉ lệ đặt hàng",
+    "badge": "port 1:1 FrmMstTiLeDatHangKeHoach"
+  },
+  {
+    "file": "ordercomplain.html",
+    "mod": "baseline",
+    "title": "Khiếu nại đơn PT",
+    "badge": "port 1:1 FrmSer_OrderComplain — Ser_OrderComplain"
+  },
+  {
+    "file": "orderpart.html",
+    "mod": "baseline",
+    "title": "Đặt phụ tùng NCC",
+    "badge": "port 1:1 FrmSer_Order_Part — Ser_Order_Part"
+  },
+  {
+    "file": "ordersuggestion.html",
+    "mod": "baseline",
+    "title": "Gợi ý đặt hàng",
+    "badge": "port 1:1 FrmBCGoiYDatHang — 2010.HTC/Sales"
+  },
+  {
+    "file": "packinglist.html",
+    "mod": "baseline",
+    "title": "Packing List",
+    "badge": "port 1:1 FrmNewPL — PackingList"
+  },
+  {
+    "file": "parampdi.html",
+    "mod": "baseline",
+    "title": "Tham số PDI",
+    "badge": "port 1:1 FrmMst_ParamPDI"
+  },
+  {
+    "file": "partbackorder.html",
+    "mod": "baseline",
+    "title": "Phụ tùng nợ khách",
+    "badge": "port 1:1 FrmNewSerPartOO/FrmMngSerPartOO — TCMotor DMSCarSv/Services"
+  },
+  {
+    "file": "partcost.html",
+    "mod": "baseline",
+    "title": "Giá vốn phụ tùng",
+    "badge": "port 1:1 FrmPartCostManagement/FrmCaluCost/FrmReportHistoryCost — TCMotor"
+  },
+  {
+    "file": "partgroup.html",
+    "mod": "baseline",
+    "title": "Nhóm phụ tùng",
+    "badge": "port 1:1 FrmPartGroup — TCMotor"
+  },
+  {
+    "file": "partlocation.html",
+    "mod": "baseline",
+    "title": "Vị trí kho & tồn phụ tùng",
+    "badge": "port 1:1 FrmImportLocation + FrmImportInventory — TCMotor"
+  },
+  {
+    "file": "partprice.html",
+    "mod": "baseline",
+    "title": "Giá phụ tùng",
+    "badge": "port 1:1 FrmPartPriceCreate — Ser_Inv_PartPrice"
+  },
+  {
+    "file": "partquote.html",
+    "mod": "baseline",
+    "title": "Báo giá phụ tùng dịch vụ",
+    "badge": "port 1:1 FrmPartQuotation — TCMotor"
+  },
+  {
+    "file": "partreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo phụ tùng",
+    "badge": "port 1:1 FrmReportPartMinQuantity/TopProfit/TopRotate — TCMotor"
+  },
+  {
+    "file": "paymentdiscountreq.html",
+    "mod": "baseline",
+    "title": "Yêu cầu chiết khấu thanh toán",
+    "badge": "port 1:1 FrmReq_PaymentDiscount — 2010.HTC/Sales"
+  },
+  {
+    "file": "paymentreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo thanh toán",
+    "badge": "port 1:1 báo cáo Pmt_PM — Report"
+  },
+  {
+    "file": "paymentreqdiscount.html",
+    "mod": "baseline",
+    "title": "Đề nghị chiết khấu TT theo VIN",
+    "badge": "port 1:1 FrmPayReDiscount/FrmMngPaymentReqDiscountDealer — duyệt 2 cấp"
+  },
+  {
+    "file": "paymentterm.html",
+    "mod": "baseline",
+    "title": "Điều khoản thanh toán",
+    "badge": "port 1:1 FrmMst_Dieu_Khoan_ThanhToan — Mst_PaymentTerm"
+  },
+  {
+    "file": "paymenttermmst.html",
+    "mod": "baseline",
+    "title": "Điều khoản thanh toán",
+    "badge": "port 1:1 FrmMst_PaymentTerm — TCMotor DMSales.Foton/Admin/Product"
+  },
+  {
+    "file": "pdi.html",
+    "mod": "baseline",
+    "title": "PDI kiểm tra trước giao",
+    "badge": "port 1:1 FrmMngDlr_PDIRequest"
+  },
+  {
+    "file": "pdifeepayment.html",
+    "mod": "baseline",
+    "title": "Thanh toán phí PDI",
+    "badge": "port 1:1 FrmQuanLyThanhToanPDI/FrmSuaThanhToanPDI — 2010.HTC Sales/Purchase"
+  },
+  {
+    "file": "pdistoragepayment.html",
+    "mod": "baseline",
+    "title": "chuyển trang",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "pi.html",
+    "mod": "baseline",
+    "title": "PI nhập xe",
+    "badge": "port 1:1 FrmNewPI — Pi"
+  },
+  {
+    "file": "pidetail.html",
+    "mod": "baseline",
+    "title": "Sửa chi tiết PI",
+    "badge": "port 1:1 FrmUpdatePIDetail — PiLine, chỉ khi PI Nháp"
+  },
+  {
+    "file": "plan.html",
+    "mod": "baseline",
+    "title": "Kế hoạch KD",
+    "badge": "port 1:1 FrmMngBusinessPlan"
+  },
+  {
+    "file": "pm.html",
+    "mod": "baseline",
+    "title": "Phiếu thanh toán (đã hợp nhất)",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "po.html",
+    "mod": "baseline",
+    "title": "Đơn đặt hàng NCC",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "pocommand.html",
+    "mod": "baseline",
+    "title": "Lệnh đặt xe hãng",
+    "badge": "port 1:1 FrmNewHMCOrder — POCommand"
+  },
+  {
+    "file": "pointregis.html",
+    "mod": "baseline",
+    "title": "Điểm nhận xe",
+    "badge": "port 1:1 FrmMst_PointRegis — Mst_PointRegis, geofence"
+  },
+  {
+    "file": "prdiscountvin.html",
+    "mod": "baseline",
+    "title": "Chiết khấu TT duyệt theo VIN",
+    "badge": "port 1:1 FrmImportExl_PaymentReqDiscount — 2010.HTC"
+  },
+  {
+    "file": "principlecontract.html",
+    "mod": "baseline",
+    "title": "Hợp đồng nguyên tắc",
+    "badge": "port 1:1 FrmPrincipleContractNew — PrincipleContract"
+  },
+  {
+    "file": "productionreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo tiến độ sản xuất",
+    "badge": "port 1:1 báo cáo WO_Schedule — Report"
+  },
+  {
+    "file": "qcdocreq.html",
+    "mod": "baseline",
+    "title": "Yêu cầu chứng từ QC",
+    "badge": "port 1:1 FrmMngQCDocReq — QC_DocReq, Sales/HTMV"
+  },
+  {
+    "file": "qcdocreqreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo yêu cầu giao hồ sơ QC",
+    "badge": "port 1:1 báo cáo QcDocReq — Report"
+  },
+  {
+    "file": "quota.html",
+    "mod": "baseline",
+    "title": "Hạn mức xe",
+    "badge": "port 1:1 FrmMngQuota — Mst_Quota"
+  },
+  {
+    "file": "rateapprordermodelmax.html",
+    "mod": "baseline",
+    "title": "Tỷ lệ duyệt ĐH tối đa",
+    "badge": "port 1:1 FrmRateApprOrderModelMax — 2010.HTC/Admin/Dealer"
+  },
+  {
+    "file": "rdinvoice.html",
+    "mod": "baseline",
+    "title": "ĐN giao HĐ thu hồi",
+    "badge": "port 1:1 FrmNewRDInvoice/FrmMngRDInvoice — 2010.HTC/Sales/Redeem"
+  },
+  {
+    "file": "reactivecar.html",
+    "mod": "baseline",
+    "title": "Kích hoạt lại xe",
+    "badge": "port 1:1 FrmReactiveCar — TCMotor"
+  },
+  {
+    "file": "reception.html",
+    "mod": "baseline",
+    "title": "Tiếp nhận xe",
+    "badge": "port 1:1 FrmSerReceptionFMng — Ser_ReceptionF"
+  },
+  {
+    "file": "redeem.html",
+    "mod": "baseline",
+    "title": "Đề nghị thu hồi hồ sơ",
+    "badge": "port 1:1 FrmNewRedeem/FrmMngRedeem — 2010.HTC/Sales/Redeem"
+  },
+  {
+    "file": "registrationinfo.html",
+    "mod": "baseline",
+    "title": "Dữ liệu đăng kiểm / thị phần",
+    "badge": "port 1:1 FrmMst_ThongTinDuLieuDangKiem_ThiPhan — 2010.HTC"
+  },
+  {
+    "file": "repairorder.html",
+    "mod": "baseline",
+    "title": "Lệnh sửa chữa",
+    "badge": "port 1:1 FrmRepairOrder — TCMotor Ser_RO"
+  },
+  {
+    "file": "report-dealer.html",
+    "mod": "baseline",
+    "title": "Báo cáo đại lý",
+    "badge": "port 1:1 kiểu FrmBC*/Rpt — read-only, lọc, tổng hợp"
+  },
+  {
+    "file": "reqinvoice.html",
+    "mod": "baseline",
+    "title": "Đề nghị giao hồ sơ",
+    "badge": "port 1:1 FrmNewRDInvoice — RD_ReqInvoice"
+  },
+  {
+    "file": "reqmortgage.html",
+    "mod": "baseline",
+    "title": "Đề nghị thế chấp xe",
+    "badge": "port 1:1 FrmNewRM_ReqMortgage / FrmMngRM_ReqMortgage — Sales/Payment"
+  },
+  {
+    "file": "reqmortgagereport.html",
+    "mod": "baseline",
+    "title": "Báo cáo yêu cầu thế chấp xe",
+    "badge": "port 1:1 báo cáo ReqMortgage — Report"
+  },
+  {
+    "file": "reqpartprice.html",
+    "mod": "baseline",
+    "title": "YC báo giá PT",
+    "badge": "port 1:1 FrmReq_PartPrice — Req_PartPrice"
+  },
+  {
+    "file": "reqpaymentdiscount.html",
+    "mod": "baseline",
+    "title": "Đề nghị chiết khấu TT sớm BL/LC",
+    "badge": "port 1:1 FrmReq_PaymentDiscount/FrmMngReq_PaymentDiscount — 3 giai đoạn"
+  },
+  {
+    "file": "reqredeem.html",
+    "mod": "baseline",
+    "title": "Đề nghị giải chấp",
+    "badge": "port 1:1 FrmNewRedeem — RD_ReqRedeem"
+  },
+  {
+    "file": "retrieve.html",
+    "mod": "baseline",
+    "title": "Thu hồi xe",
+    "badge": "port 1:1 FrmMngCarRetrieve"
+  },
+  {
+    "file": "retrievereq.html",
+    "mod": "baseline",
+    "title": "YC thu hồi VC",
+    "badge": "port 1:1 FrmNewRetrieveTransReq / FrmMngRetrieveTransReq — StoTranspReq"
+  },
+  {
+    "file": "roreject.html",
+    "mod": "baseline",
+    "title": "Từ chối lệnh sửa chữa",
+    "badge": "port 1:1 FrmROReject — TCMotor DMSCarSv"
+  },
+  {
+    "file": "rostatusboard.html",
+    "mod": "baseline",
+    "title": "Bảng tiến độ sửa chữa",
+    "badge": "port 1:1 FrmDealerHistoryShareMng/Display — TCMotor"
+  },
+  {
+    "file": "rowarrantytype.html",
+    "mod": "baseline",
+    "title": "Loại bảo hành RO",
+    "badge": "port 1:1 FrmMstWarrantyTypeMng — TCMotor DMSCarSv/Admin"
+  },
+  {
+    "file": "rpt_ability_supply_parts.html",
+    "mod": "reports",
+    "title": "Báo cáo khả năng đáp ứng phụ tùng",
+    "badge": "port 1:1 FrmRpt_AbilitySupplyParts.cs — Ser_RO / Ser_Inv_StockOutOrder / Ser_Inv_StockOut"
+  },
+  {
+    "file": "rpt_address_delivery_plan.html",
+    "mod": "reports",
+    "title": "Báo cáo KH-TT địa điểm đại lý nhận xe",
+    "badge": "port 1:1 FrmRptBCKHTTDiaDiemDaiLyNhanXe.cs — Sto_DlvMinutes / GPS_DlvMinutesAddress"
+  },
+  {
+    "file": "rpt_bank_loan_eu_market.html",
+    "mod": "reports",
+    "title": "Tỉ lệ ngân hàng cho vay End User",
+    "badge": "port 1:1 FrmBaoCaoTiLeNganHangChoVayEndUser.cs — DLS_Deal / Dls_DealDetail / Mst_Bank"
+  },
+  {
+    "file": "rpt_bao_cao_tong_hop.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp (BCTH)",
+    "badge": "port 1:1 FrmBaoCaoTongHop.cs — RPT_BCTH"
+  },
+  {
+    "file": "rpt_baocao_baolanh.html",
+    "mod": "reports",
+    "title": "Báo cáo bảo lãnh",
+    "badge": "port 1:1 FrmBaocaoBaolanh.cs — Pmt_Guarantee / Pmt_GuaranteeDetail / Pmt_Payment"
+  },
+  {
+    "file": "rpt_baocao_gt.html",
+    "mod": "reports",
+    "title": "Báo cáo tình trạng giao giấy tờ xe",
+    "badge": "port 1:1 FrmBaocaoGT.cs — Car_VIN / Car_DocReqList / Car_DocReqDtl / Pmt_Guarantee"
+  },
+  {
+    "file": "rpt_business_plan_summary.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp kế hoạch kinh doanh đại lý",
+    "badge": "port 1:1 FrmBCTongHopKHKinhDoanhDL.cs — BPL_BusinessPlan / BPL_BusinessPlanDtl"
+  },
+  {
+    "file": "rpt_cam_marketing_htc.html",
+    "mod": "reports",
+    "title": "Báo cáo chiến dịch Marketing HTC",
+    "badge": "port 1:1 FrmReportCamMarketingHTC.cs — CampaignMarketing / RepairOrder / RoServiceItem / RoPartItem"
+  },
+  {
+    "file": "rpt_car_allocation_by_area.html",
+    "mod": "reports",
+    "title": "Báo cáo phân bổ xe theo khu vực",
+    "badge": "port 1:1 FrmRpt_CarAllocationByArea.cs — Rpt_CarAllocationByArea / Mst_CarAllocationByArea / Car_Car"
+  },
+  {
+    "file": "rpt_car_change_province.html",
+    "mod": "reports",
+    "title": "Báo cáo xe chuyển sai vùng thị trường chính (tỉnh)",
+    "badge": "port 1:1 FrmRptXeChuyenSaiVungTTChinh.cs — Sto_DlvMinutes / Rpt_CarChangeProvince / Map_ProvinceGPS_"
+  },
+  {
+    "file": "rpt_car_delivery_wrong_addr.html",
+    "mod": "reports",
+    "title": "Báo cáo giao xe sai địa điểm đại lý đăng ký",
+    "badge": "port 1:1 FrmRptGiaoXeSaiDDDaiLyDangKy.cs — Sto_DlvMinutes / GPS_DlvMinutesAddress"
+  },
+  {
+    "file": "rpt_car_dlv_order_pending_dcnb.html",
+    "mod": "reports",
+    "title": "Báo cáo xe đủ ĐK tạo LXX nhưng đang ĐCNB",
+    "badge": "port 1:1 FrmBCXeDuDKTaoLXXNhungDangDCNB.cs — Car_Car / Sto_StorageRearrange / Sto_DlvMinutes"
+  },
+  {
+    "file": "rpt_car_in_sto_and_map_gps.html",
+    "mod": "reports",
+    "title": "Báo cáo xe nhập kho và lắp GPS",
+    "badge": "port 1:1 FrmRptXeNhapKhoVaLapGPS.cs — PDI_VIN / Sto_StoTransactionGPS / Sto_StoBalanceGPS"
+  },
+  {
+    "file": "rpt_card_stock.html",
+    "mod": "reports",
+    "title": "Báo cáo thẻ kho phụ tùng",
+    "badge": "port 1:1 FrmReportCardStock.cs — ser_inv_partInstance / Ser_Inv_StockIn / Ser_Inv_StockOut"
+  },
+  {
+    "file": "rpt_collective_kpi.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp KPI dịch vụ (Chỉ số chính hoạt động đại lý)",
+    "badge": "port 1:1 FrmReportCollectiveDisplay_KPI.cs — Rpt_KPI"
+  },
+  {
+    "file": "rpt_correct_repair_rate.html",
+    "mod": "reports",
+    "title": "Báo cáo tỉ lệ sửa chữa đúng",
+    "badge": "port 1:1 FrmRpt_Correct_Repair_Rate.cs — Ser_RO / Ser_ReceptionF"
+  },
+  {
+    "file": "rpt_count_cus_only_htc.html",
+    "mod": "reports",
+    "title": "Thống kê khách đã sửa chữa (Only HTC)",
+    "badge": "port 1:1 FrmReportCountCus_OnlyHTC.cs — Ser_Car / Ser_RO / Ser_Customer"
+  },
+  {
+    "file": "rpt_count_cus_to_htc.html",
+    "mod": "reports",
+    "title": "Danh sách khách hàng gửi HTC",
+    "badge": "port 1:1 FrmReportCountCus_ToHTC.cs — Ser_Car / Ser_RO / Ser_Customer"
+  },
+  {
+    "file": "rpt_customer_not_back.html",
+    "mod": "reports",
+    "title": "Khách hàng không quay lại làm dịch vụ",
+    "badge": "port 1:1 FrmReportCustomerNotBack.cs — Ser_Car / Ser_Customer"
+  },
+  {
+    "file": "rpt_dealer_loan_market_detail.html",
+    "mod": "reports",
+    "title": "Chi tiết thị phần vay ngân hàng theo đại lý",
+    "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietVayTheoDaiLy.cs — Pmt_Payment / Mst_Bank / Mst_D"
+  },
+  {
+    "file": "rpt_dealer_net_price.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp Dealer Net Price (DNP)",
+    "badge": "port 1:1 FrmRpt_DealerNetPrice.cs — TST_Mst_Part / TST_Mst_Part_DNP / Rpt_DealerNetPrice"
+  },
+  {
+    "file": "rpt_delay_guarantee_payment.html",
+    "mod": "reports",
+    "title": "Báo cáo chậm TTC / Bảo lãnh (Real-time)",
+    "badge": "port 1:1 FrmPivotBCChamTTC_BaoLanh.cs — CarVinMasters / PmtPayments / BankGuarantees"
+  },
+  {
+    "file": "rpt_display_kpi.html",
+    "mod": "reports",
+    "title": "Xem / Nhập báo cáo KPI tháng đại lý",
+    "badge": "port 1:1 FrmReportDisplay_KPI.cs — Rpt_KPI"
+  },
+  {
+    "file": "rpt_dms_claim.html",
+    "mod": "reports",
+    "title": "Báo cáo khiếu nại xe mới & chất lượng DMS",
+    "badge": "port 1:1 FrmRpt_DMSSer_Rpt_DMSClaim.cs — DealerDeals / ServiceComplaints / ServiceCars"
+  },
+  {
+    "file": "rpt_estimate_delivery_plan.html",
+    "mod": "reports",
+    "title": "Báo cáo dự kiến kế hoạch giao xe Đại lý",
+    "badge": "port 1:1 FrmRptEstimateDeliveryPlan.cs — Rpt_EstimateDeliveryPlan"
+  },
+  {
+    "file": "rpt_forecast_5m_htmv.html",
+    "mod": "reports",
+    "title": "Dự báo đặt hàng HTMV 5 tháng tiếp theo (Chi tiết)",
+    "badge": "port 1:1 FrmRptDatHangHTMV5ThangTiepTheoDetail.cs — Rpt_DuBaoDatHang5THTMV"
+  },
+  {
+    "file": "rpt_guarantee_market_share.html",
+    "mod": "reports",
+    "title": "Biểu đồ thị phần bảo lãnh ngân hàng",
+    "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoBL.cs — BankGuarantees / MstBanks"
+  },
+  {
+    "file": "rpt_guaranteebank.html",
+    "mod": "reports",
+    "title": "Báo cáo xe bảo lãnh ngân hàng",
+    "badge": "port 1:1 FrmRptDMS40_GuaranteeBank.cs — Pmt_Guarantee"
+  },
+  {
+    "file": "rpt_history_cost.html",
+    "mod": "reports",
+    "title": "Báo cáo lịch sử giá nhập phụ tùng",
+    "badge": "port 1:1 FrmReportHistoryCost.cs — Ser_Inv_PartInstance / Ser_Inv_StockIn"
+  },
+  {
+    "file": "rpt_hr_salesman_month.html",
+    "mod": "reports",
+    "title": "Báo cáo biến động nhân sự theo tháng",
+    "badge": "port 1:1 FrmReportHRSalesManOfMonth.cs — HR_SalesManOfMonth / HR_SalesManOfMonthDtl"
+  },
+  {
+    "file": "rpt_hr_salesman_quarter.html",
+    "mod": "reports",
+    "title": "Báo cáo biến động nhân sự TVBH theo quý",
+    "badge": "port 1:1 FrmReportHRSalesManOfQuarter.cs — HR_SalesManOfMonth / HR_SalesManOfMonthDtl"
+  },
+  {
+    "file": "rpt_hr_salesman_year.html",
+    "mod": "reports",
+    "title": "Báo cáo nhân sự TVBH theo năm",
+    "badge": "port 1:1 FrmReportHRSalesManOfYear.cs — HR_SalesManOfMonth / HR_SalesManOfMonthDtl"
+  },
+  {
+    "file": "rpt_in_out_stock_htc.html",
+    "mod": "reports",
+    "title": "Báo cáo nhập xuất tồn kho phụ tùng (HTC)",
+    "badge": "port 1:1 FrmReportInOutStockHTC.cs — Ser_Inv_PartInstance / Ser_MST_Part"
+  },
+  {
+    "file": "rpt_inv_balance_group_by_part.html",
+    "mod": "reports",
+    "title": "Tồn kho gộp theo phụ tùng (HTC)",
+    "badge": "port 1:1 FrmRpt_InventoryBalance_GroupByPartHTC.cs — Ser_Inv_StockBalance / Mst_Dealer"
+  },
+  {
+    "file": "rpt_inv_part_order.html",
+    "mod": "reports",
+    "title": "Báo cáo phụ tùng cần đặt hàng",
+    "badge": "port 1:1 FrmReportInvPartOrder.cs — Ser_MST_Part / Ser_Inv_StockBalance"
+  },
+  {
+    "file": "rpt_loan_market_chart.html",
+    "mod": "reports",
+    "title": "Biểu đồ thị phần cho vay (ĐL & End-User)",
+    "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoVay.cs — PmtPayments / DealerDeals / MstBanks"
+  },
+  {
+    "file": "rpt_master.html",
+    "mod": "reports",
+    "title": "Báo cáo Master (8 phân hệ theo tháng)",
+    "badge": "port 1:1 FrmRptMaster.cs — Multi-source PIVOT"
+  },
+  {
+    "file": "rpt_master_data.html",
+    "mod": "reports",
+    "title": "Báo cáo Master Data theo đại lý",
+    "badge": "port 1:1 FrmRptMasterData.cs — Rpt_MasterData"
+  },
+  {
+    "file": "rpt_match_inv_dealer_contract.html",
+    "mod": "reports",
+    "title": "Khớp tồn kho đại lý & Hợp đồng bán lẻ",
+    "badge": "port 1:1 FrmRpt_MatchInvDealerAndContract.cs — Car_Car / Dlr_Contract / Rpt_EstimateDeliveryPlan"
+  },
+  {
+    "file": "rpt_order_plan_htmv.html",
+    "mod": "reports",
+    "title": "Dự báo đặt hàng HTMV",
+    "badge": "port 1:1 FrmBCDuBaoDatHangHTMV.cs — OrdOrderPlanHtmvs / OrdOrderPlanHtmvDetails"
+  },
+  {
+    "file": "rpt_order_plan_htmv_detail.html",
+    "mod": "reports",
+    "title": "Chi tiết Dự báo đặt hàng HTMV",
+    "badge": "port 1:1 FrmBCDuBaoDatHangHTMVDetail.cs — OrdOrderPlanHtmvs / OrdOrderPlanHtmvDetails"
+  },
+  {
+    "file": "rpt_order_suggestion.html",
+    "mod": "reports",
+    "title": "Báo cáo gợi ý đặt hàng",
+    "badge": "port 1:1 FrmBCGoiYDatHang.cs — GoiYDatHangHtcs / GoiYDatHangDealers / BusinessPlanDtls / DlrContract"
+  },
+  {
+    "file": "rpt_order_tracking_check.html",
+    "mod": "reports",
+    "title": "Theo dõi kiểm tra đặt hàng đại lý",
+    "badge": "port 1:1 FrmBCTheoDoiKiemTraDatHang.cs — BPL_BusinessPlanDtl / Dms40SoRoots / EstimateOrders"
+  },
+  {
+    "file": "rpt_part_min_quantity.html",
+    "mod": "reports",
+    "title": "Báo cáo phụ tùng chạm tồn tối thiểu",
+    "badge": "port 1:1 FrmReportPartMinQuantity.cs — ser_inv_partInstance / ser_mst_part"
+  },
+  {
+    "file": "rpt_part_order_detail.html",
+    "mod": "reports",
+    "title": "Báo cáo chi tiết đơn hàng phụ tùng",
+    "badge": "port 1:1 FrmRpt_PartOrderDetail.cs — Ser_Order_Part / Ser_Order_PartDtl / Rpt_PartsOrderDetail_Part"
+  },
+  {
+    "file": "rpt_part_top_profit.html",
+    "mod": "reports",
+    "title": "Top phụ tùng lợi nhuận cao",
+    "badge": "port 1:1 FrmReportPartTopProfit.cs — ser_inv_partInstance / Ser_Inv_StockInDetail / Ser_Inv_StockOut"
+  },
+  {
+    "file": "rpt_part_top_revenue.html",
+    "mod": "reports",
+    "title": "Top phụ tùng doanh thu cao",
+    "badge": "port 1:1 FrmReportPartTopRevenue.cs — Ser_Inv_StockOut / Ser_Inv_StockOutDetail"
+  },
+  {
+    "file": "rpt_part_top_rotate.html",
+    "mod": "reports",
+    "title": "Top phụ tùng luân chuyển nhanh",
+    "badge": "port 1:1 FrmReportPartTopRotate.cs — Ser_Inv_PartInstance / Ser_Inv_StockIn / Ser_Inv_StockOut"
+  },
+  {
+    "file": "rpt_part_variation_price.html",
+    "mod": "reports",
+    "title": "Top phụ tùng biến động giá nhập",
+    "badge": "port 1:1 FrmReportPartVariationPrice.cs — Ser_Inv_StockIn / Ser_Inv_StockInDetail"
+  },
+  {
+    "file": "rpt_penalty_pmt_delay.html",
+    "mod": "reports",
+    "title": "Báo cáo tính phạt thanh toán chậm",
+    "badge": "port 1:1 FrmRptPenaltyPmtDelay.cs — Ord_SalesOrder / Car_Car / Pmt_Payment"
+  },
+  {
+    "file": "rpt_pivot_back_order.html",
+    "mod": "reports",
+    "title": "Báo cáo Pivot Back Order",
+    "badge": "port 1:1 FrmPivotBackOrder.cs — Car_Car / Car_VIN / Pmt_Payment / Pmt_GuaranteeDetail"
+  },
+  {
+    "file": "rpt_pivot_car_doc_req.html",
+    "mod": "reports",
+    "title": "Báo cáo Pivot đề nghị giấy tờ xe",
+    "badge": "port 1:1 FrmPivotCarDocReq.cs — Car_DocReqList / Car_DocReqDtl / Car_VIN / Pmt_GuaranteeDetail"
+  },
+  {
+    "file": "rpt_pivot_delivery_plan.html",
+    "mod": "reports",
+    "title": "Báo cáo Pivot kế hoạch giao xe",
+    "badge": "port 1:1 FrmPivotDeliveryPlan.cs — Car_VIN / Car_Car / Car_DeliveryOrderDetail"
+  },
+  {
+    "file": "rpt_pivot_driver_test.html",
+    "mod": "reports",
+    "title": "Báo cáo Pivot lái thử xe",
+    "badge": "port 1:1 FrmPivotDriverTest.cs — Dlr_DriveTest / Mst_Dealer / Mst_CarModel / DLS_DealerCustomer"
+  },
+  {
+    "file": "rpt_pivot_du_kien_co_lxx.html",
+    "mod": "reports",
+    "title": "Báo cáo dự kiến có LXX",
+    "badge": "port 1:1 FrmPivotDuKienCoLXX.cs — CarVinMaster / DeliveryOrderCar"
+  },
+  {
+    "file": "rpt_pivot_khsx_rpt.html",
+    "mod": "reports",
+    "title": "Báo cáo KHSX theo tháng",
+    "badge": "port 1:1 FrmPivotKHSX_Rpt.cs — MnfPl_MnfPlan"
+  },
+  {
+    "file": "rpt_pivot_mnf_pl_order.html",
+    "mod": "reports",
+    "title": "Quản lý đặt hàng & trả hàng nhà máy (MnfPlOrder)",
+    "badge": "port 1:1 FrmBCPivotQLDatHangTraHang.cs — MnfPlOrders / MnfPlOrderDtls / StoragePdiVins"
+  },
+  {
+    "file": "rpt_pivot_mnf_plan_summary.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp Kế hoạch & Sản lượng SX",
+    "badge": "port 1:1 FrmPivotMnfPlan_MnfSummary.cs — MnfPl_MnfPlan"
+  },
+  {
+    "file": "rpt_pivot_moi.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp tồn kho & giao hàng (PivotMoi)",
+    "badge": "port 1:1 FrmPivotMoi.cs — CarVinMaster / DeliveryOrderCar / DealerDeal"
+  },
+  {
+    "file": "rpt_pivot_plan_retail.html",
+    "mod": "reports",
+    "title": "Báo cáo Pivot dự kiến bán lẻ",
+    "badge": "port 1:1 FrmRpt_Pivot_PlanRetail.cs — Rpt_PlanRetail"
+  },
+  {
+    "file": "rpt_pivot_retail_contract.html",
+    "mod": "reports",
+    "title": "Báo cáo Pivot thống kê hợp đồng bán lẻ",
+    "badge": "port 1:1 FrmPivotRetailContract.cs — Dlr_Contract / Dlr_ContractDtl"
+  },
+  {
+    "file": "rpt_pivot_retail_contract_instock.html",
+    "mod": "reports",
+    "title": "Báo cáo Pivot thống kê tuổi tồn HĐ bán lẻ",
+    "badge": "port 1:1 FrmPivotRetailContractInstock.cs — Dlr_Contract / Dlr_ContractDtl"
+  },
+  {
+    "file": "rpt_pivot_revenue_by_dealer.html",
+    "mod": "reports",
+    "title": "Báo cáo doanh thu hóa đơn HTC theo đại lý",
+    "badge": "port 1:1 FrmPivotRevenueByDealer.cs — VAT_HTCInvoice / VAT_HTCInvoiceDetail"
+  },
+  {
+    "file": "rpt_pivot_revenue_by_spec.html",
+    "mod": "reports",
+    "title": "Báo cáo doanh thu hóa đơn HTC theo Spec",
+    "badge": "port 1:1 FrmPivotRevenueBySpec.cs — VAT_HTCInvoice / VAT_HTCInvoiceDetail"
+  },
+  {
+    "file": "rpt_pivot_rpt_sales_policy.html",
+    "mod": "reports",
+    "title": "Báo cáo hỗ trợ bán lẻ theo chính sách bán hàng",
+    "badge": "port 1:1 FrmPivotRptSalesPolicy.cs — SPSupportRetail / SalesPolicyMst"
+  },
+  {
+    "file": "rpt_pivot_tonkho.html",
+    "mod": "reports",
+    "title": "Báo cáo Pivot tồn kho xe HTC",
+    "badge": "port 1:1 FrmPivotTonkho.cs — Car_VIN / PDI_VIN"
+  },
+  {
+    "file": "rpt_pivot_transp_plan.html",
+    "mod": "reports",
+    "title": "Báo cáo Pivot kế hoạch vận tải",
+    "badge": "port 1:1 FrmPivotTranspPlan.cs — Sto_TranspPlan / Sto_DlvMinutes"
+  },
+  {
+    "file": "rpt_pivot_xnk.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp Xuất nhập khẩu (XNK)",
+    "badge": "port 1:1 FrmPivotXNK.cs — CarVinMaster / PackingList / CT_TKHQ"
+  },
+  {
+    "file": "rpt_plan_retail.html",
+    "mod": "reports",
+    "title": "Quản lý dự kiến bán lẻ",
+    "badge": "port 1:1 FrmRpt_PlanRetail.cs — Rpt_PlanRetail"
+  },
+  {
+    "file": "rpt_plan_retail_dtl.html",
+    "mod": "reports",
+    "title": "Chi tiết kế hoạch bán lẻ đại lý",
+    "badge": "port 1:1 FrmRpt_PlanRetailDtl.cs — PlanRetails / PlanRetailDtls / PlanRetailModels"
+  },
+  {
+    "file": "rpt_profile_guarantee_effect.html",
+    "mod": "reports",
+    "title": "Tình trạng hồ sơ & hiệu lực bảo lãnh",
+    "badge": "port 1:1 FrmBCTinhTrangHoSoHieuLucBaoLanh.cs — CarVinMasters / SalesOrders / BankGuarantees / CarDoc"
+  },
+  {
+    "file": "rpt_quota_for_dealer.html",
+    "mod": "reports",
+    "title": "Báo cáo theo dõi Quota của từng đại lý",
+    "badge": "port 1:1 FrmRptQuotaForDealer.cs — Mng_Quota / Mst_Dealer / Mst_CarSpec"
+  },
+  {
+    "file": "rpt_report_create_kpi.html",
+    "mod": "reports",
+    "title": "Lập báo cáo KPI Dịch vụ",
+    "badge": "port 1:1 FrmReportCreate_KPI.cs — Rpt_KPI / RepairOrder / RoServiceItem / RoPartItem"
+  },
+  {
+    "file": "rpt_report_kpi.html",
+    "mod": "reports",
+    "title": "Báo cáo KPI xưởng dịch vụ",
+    "badge": "port 1:1 FrmReportKPI.cs — Report_KPI / Mst_Dealer"
+  },
+  {
+    "file": "rpt_revenue_by_engineer.html",
+    "mod": "reports",
+    "title": "Báo cáo ghi nhận doanh thu theo KTV",
+    "badge": "port 1:1 FrmReportRevenueRecord.cs — Ser_RO / Ser_ROServiceItems / Ser_Engineer"
+  },
+  {
+    "file": "rpt_ro_by_date.html",
+    "mod": "reports",
+    "title": "Báo cáo lệnh sửa chữa theo ngày",
+    "badge": "port 1:1 FrmReportROByDate.cs — Ser_RO / Ser_ROPartItems / Ser_ROServiceItems"
+  },
+  {
+    "file": "rpt_ro_revenue.html",
+    "mod": "reports",
+    "title": "Báo cáo doanh thu lệnh sửa chữa",
+    "badge": "port 1:1 FrmReportRORevenue.cs — Ser_RO / Ser_ROServiceItems / Ser_Inv_StockOut"
+  },
+  {
+    "file": "rpt_ro_statistic_part.html",
+    "mod": "reports",
+    "title": "Thống kê phụ tùng theo RO",
+    "badge": "port 1:1 FrmReportROStatistic_Part.cs — Ser_RO / Ser_ROPartItems / Ser_Mst_Part"
+  },
+  {
+    "file": "rpt_ro_total_service.html",
+    "mod": "reports",
+    "title": "Báo cáo thống kê dịch vụ theo lệnh",
+    "badge": "port 1:1 FrmReportROTotalService.cs — Ser_RO / Ser_ROServiceItems / Ser_Mst_Service"
+  },
+  {
+    "file": "rpt_ro_total_service_by_group.html",
+    "mod": "reports",
+    "title": "Báo cáo thống kê dịch vụ theo tổ sửa chữa",
+    "badge": "port 1:1 FrmReportROTotalServiceByGroup.cs — Ser_ROServiceItems / Ser_ROServiceItemsEngineer / Ser_g"
+  },
+  {
+    "file": "rpt_ro_variance_cost.html",
+    "mod": "reports",
+    "title": "Báo cáo chênh lệch giá trên báo giá / xuất kho",
+    "badge": "port 1:1 FrmReportROVarianceCost.cs — Ser_RO / Ser_ROServiceItems / Ser_ROPartItems / Ser_Inv_StockO"
+  },
+  {
+    "file": "rpt_sales_expected_target.html",
+    "mod": "reports",
+    "title": "Chỉ tiêu kinh doanh kỳ vọng",
+    "badge": "port 1:1 FrmBCChiTieuKinhDoanhKyVong.cs — SalesExpectedTargets / SalesExpectedTargetDtls / SalesExpe"
+  },
+  {
+    "file": "rpt_sales_expected_target_detail.html",
+    "mod": "reports",
+    "title": "Chi tiết Chỉ tiêu kinh doanh kỳ vọng",
+    "badge": "port 1:1 FrmBCChiTieuKinhDoanhKyVongDetail.cs — SalesExpectedTargets / SalesExpectedTargetDtls / Sal"
+  },
+  {
+    "file": "rpt_ser_payment_get.html",
+    "mod": "reports",
+    "title": "Bảng kê phiếu thu dịch vụ",
+    "badge": "port 1:1 FrmReportSerPaymentGet.cs — Ser_Payment / Ser_Customer / Ser_Insurance"
+  },
+  {
+    "file": "rpt_slow_rotation_parts.html",
+    "mod": "reports",
+    "title": "Báo cáo phụ tùng chậm luân chuyển",
+    "badge": "port 1:1 FrmRpt_SlowRotationParts.cs — Ser_MST_Part / Ser_Inv_StockIn / Ser_Inv_StockOut"
+  },
+  {
+    "file": "rpt_sm_certificate.html",
+    "mod": "reports",
+    "title": "Báo cáo chứng chỉ nhân viên bán hàng",
+    "badge": "port 1:1 FrmRptSMCertificate.cs — HR_SalesManOfMonth / Mst_SalesManTypeCertificate"
+  },
+  {
+    "file": "rpt_station_inv_qty_min.html",
+    "mod": "reports",
+    "title": "Cảnh báo tồn kho tối thiểu trạm dịch vụ",
+    "badge": "port 1:1 FrmRpt_InventoryBalance_StationInvQtyMin.cs — Mst_BOM / Mst_BOMDtl / ser_inv_partInstance"
+  },
+  {
+    "file": "rpt_stock_and_sales_dealer.html",
+    "mod": "reports",
+    "title": "Báo cáo tồn kho và bán hàng đại lý",
+    "badge": "port 1:1 FrmRptStockAndSalesDealer.cs — Car_Car / Dls_Deal / DMS40_Ord_SalesOrderRoot"
+  },
+  {
+    "file": "rpt_stock_balance.html",
+    "mod": "reports",
+    "title": "Báo cáo tồn kho phụ tùng đại lý",
+    "badge": "port 1:1 FrmReportStockBalance.cs — ser_inv_partInstance / Ser_MST_Part / Ser_MST_Location"
+  },
+  {
+    "file": "rpt_stock_balance_htc.html",
+    "mod": "reports",
+    "title": "Báo cáo tồn kho phụ tùng (HTC)",
+    "badge": "port 1:1 FrmReportStockBalanceHTC.cs — ser_inv_partInstance / Ser_MST_Part / Mst_Dealer"
+  },
+  {
+    "file": "rpt_sumup_car_status_dealer.html",
+    "mod": "reports",
+    "title": "Tổng hợp trạng thái xe tại đại lý",
+    "badge": "port 1:1 FrmPivotSumUpCarStatusAtDealer.cs — Car_Car / Dls_Deal / Dls_DealDetail"
+  },
+  {
+    "file": "rpt_sumup_car_status_dealer_forsale.html",
+    "mod": "reports",
+    "title": "Tổng hợp trạng thái xe tại đại lý (For Sale)",
+    "badge": "port 1:1 FrmPivotSumUpCarStatusAtDealer_ForSale.cs — Car_Car / Dls_Deal / Dlr_Contract"
+  },
+  {
+    "file": "rpt_total_cus_debit.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp công nợ khách hàng",
+    "badge": "port 1:1 FrmReportTotalCusDebit.cs — Ser_CusDebit / Ser_Payment / Ser_Customer"
+  },
+  {
+    "file": "rpt_total_debit.html",
+    "mod": "reports",
+    "title": "Báo cáo công nợ Bảo hiểm tổng hợp",
+    "badge": "port 1:1 FrmReportTotalDebit.cs — Ser_Insurance / InsDebit / InsDebitPayment / CusDebit"
+  },
+  {
+    "file": "rpt_total_ins_debit.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp công nợ bảo hiểm",
+    "badge": "port 1:1 FrmReportTotalInsDebit.cs — Ser_Insurance / InsDebit / InsDebitPayment"
+  },
+  {
+    "file": "rpt_total_receivable_debit.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp công nợ phải thu",
+    "badge": "port 1:1 FrmReportTotalReceivableDebit.cs — Ser_CusDebit / InsDebit / Ser_Customer / Ser_Insurance"
+  },
+  {
+    "file": "rpt_total_revenue.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp doanh thu dịch vụ",
+    "badge": "port 1:1 FrmReportTotalRevenue.cs — Ser_RO / Ser_ROPartItems / Ser_ROServiceItems / Ser_CusDebit"
+  },
+  {
+    "file": "rpt_total_stock_in.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp nhập kho phụ tùng",
+    "badge": "port 1:1 FrmReportTotalStockIn.cs — ser_inv_PartInstance / Ser_Inv_StockIn"
+  },
+  {
+    "file": "rpt_total_stock_in_detail.html",
+    "mod": "reports",
+    "title": "Báo cáo chi tiết nhập kho phụ tùng",
+    "badge": "port 1:1 FrmReportTotalStockInDetail.cs — Ser_Inv_StockIn / Ser_Inv_StockInDetail"
+  },
+  {
+    "file": "rpt_total_stock_out.html",
+    "mod": "reports",
+    "title": "Báo cáo tổng hợp xuất kho phụ tùng",
+    "badge": "port 1:1 FrmReportTotalStockOut.cs — Ser_Inv_StockOut / Ser_SupplierPayment"
+  },
+  {
+    "file": "rpt_total_stock_out_detail.html",
+    "mod": "reports",
+    "title": "Báo cáo chi tiết xuất kho phụ tùng",
+    "badge": "port 1:1 FrmReportTotalStockOutDetail.cs — ser_inv_stockout / Ser_Inv_StockOutDetail"
+  },
+  {
+    "file": "rpt_upd_salesman_by_dealer.html",
+    "mod": "reports",
+    "title": "Báo cáo cập nhật nhân sự TVBH theo đại lý",
+    "badge": "port 1:1 FrmRptUpdSalesManByDealer.cs — Mst_Dealer / Mst_SalesMan"
+  },
+  {
+    "file": "rpt_vehicle_service_frequency.html",
+    "mod": "reports",
+    "title": "Tần suất xe vào làm dịch vụ",
+    "badge": "port 1:1 FrmRpt_Vehicle_Service_Frequency.cs — Ser_RO / Ser_Car / Ser_MST_Model"
+  },
+  {
+    "file": "rpt_warning_deal_retail.html",
+    "mod": "reports",
+    "title": "Báo cáo cảnh báo xe bán lẻ",
+    "badge": "port 1:1 FrmRptBaoCaoCanhBaoXeBanLe.cs — Sto_StoTransactionGPS / Dls_Deal"
+  },
+  {
+    "file": "rpt_warranty.html",
+    "mod": "reports",
+    "title": "Báo cáo bảo hành (Đại lý)",
+    "badge": "port 1:1 FrmWarrantyReport.cs — Ser_ROWarrantyReport"
+  },
+  {
+    "file": "rpt_warranty_htcapproved.html",
+    "mod": "reports",
+    "title": "HTC duyệt Báo cáo bảo hành",
+    "badge": "port 1:1 FrmWarrantyReportHTCApproved.cs — Ser_ROWarrantyReport"
+  },
+  {
+    "file": "rpt_warranty_main_part.html",
+    "mod": "reports",
+    "title": "Báo cáo phụ tùng chính bảo hành",
+    "badge": "port 1:1 FrmReportWarranty_MainPart.cs — Ser_ROWarrantyReport / Ser_ROWarrantyReportPartItems"
+  },
+  {
+    "file": "saleplan.html",
+    "mod": "baseline",
+    "title": "Kế hoạch bán quý",
+    "badge": "port 1:1 FrmSalePlan — 2010.HTC/Sales"
+  },
+  {
+    "file": "sales_adjust_quota.html",
+    "mod": "sales",
+    "title": "Điều chỉnh hạn mức Quota",
+    "badge": "port 1:1 FrmAdjustQuota.cs — Mng_Quota / Mng_QuotaHis"
+  },
+  {
+    "file": "sales_baocao_congno_chitiet_daily.html",
+    "mod": "sales",
+    "title": "Báo cáo Công nợ chi tiết đại lý",
+    "badge": "port 1:1 FrmBaoCaoCongNoChiTietDaiLy.cs — Rpt_PmtPaymentDtl_ByDealer"
+  },
+  {
+    "file": "sales_bc_support_dealer_sales.html",
+    "mod": "sales",
+    "title": "Báo cáo hỗ trợ sửa giao dịch bán lẻ",
+    "badge": "port 1:1 FrmBCSupportDealerSales.cs — DLS_Deal_Upd / Dls_DealDetail_Upd / Dls_DealAttachFile_Upd / D"
+  },
+  {
+    "file": "sales_bc_tonghop_kh_kinhdoanh_dl.html",
+    "mod": "sales",
+    "title": "BC Tổng hợp Kế hoạch kinh doanh Đại lý",
+    "badge": "port 1:1 FrmBCTongHopKHKinhDoanhDL.cs — Rpt_BusinessPlan_Summary"
+  },
+  {
+    "file": "sales_business_status_by_dealer.html",
+    "mod": "sales",
+    "title": "Tình hình kinh doanh theo Đại lý",
+    "badge": "port 1:1 FrmBusinessStatusByDealer.cs — RptSales_Period_01_New20181115"
+  },
+  {
+    "file": "sales_cap_nhat_tt_huy_xe.html",
+    "mod": "sales",
+    "title": "Cập nhật trạng thái hủy / phục hồi xe",
+    "badge": "port 1:1 FrmCapNhatTTHuyXe.cs — Car_Car"
+  },
+  {
+    "file": "sales_car_deli_out_not_duty_by_dealer.html",
+    "mod": "sales",
+    "title": "Xe đã xuất kho nhưng chưa HTNVGX theo Đại lý",
+    "badge": "port 1:1 FrmCarDeliOutButNotDutyByDealer.cs — RptCarDeliveryOut_ButNotDutyComplete_New20181115"
+  },
+  {
+    "file": "sales_chart_retail_contract.html",
+    "mod": "sales",
+    "title": "Biểu đồ diễn biến Hợp đồng bán lẻ",
+    "badge": "port 1:1 FrmChartRetailContract.cs — Rpt_DlrContractGet"
+  },
+  {
+    "file": "sales_contract_cancel_type.html",
+    "mod": "sales",
+    "title": "Quản lý Loại hủy hợp đồng bán lẻ",
+    "badge": "port 1:1 FrmContractCancelType.cs — Mst_ContractUpdateType"
+  },
+  {
+    "file": "sales_contract_report_for_dealer.html",
+    "mod": "sales",
+    "title": "Báo cáo Hợp đồng đại lý",
+    "badge": "port 1:1 FrmContractrReportForDealer.cs — CT_DealerContract / DMS40_CT_DealerContract"
+  },
+  {
+    "file": "sales_customer_base.html",
+    "mod": "sales",
+    "title": "Quản lý Nguồn khách hàng",
+    "badge": "port 1:1 FrmCustomerBase.cs — Mst_CustomerBase"
+  },
+  {
+    "file": "sales_dealer_mng_car.html",
+    "mod": "sales",
+    "title": "Quản lý danh sách xe đại lý",
+    "badge": "port 1:1 FrmDealerMngCar.cs — RptCarCarGetSummary01_New20181115"
+  },
+  {
+    "file": "sales_dealer_mng_dlv_minutes.html",
+    "mod": "sales",
+    "title": "Quản lý Biên bản giao nhận xe (Đại lý)",
+    "badge": "port 1:1 FrmDealerMngDlvMinutes.cs — Sto_DlvMinutes"
+  },
+  {
+    "file": "sales_dealer_search_car_cdr.html",
+    "mod": "sales",
+    "title": "Tìm kiếm xe tạo Đề nghị giấy tờ / CDR",
+    "badge": "port 1:1 FrmDealerSearchCarCDR.cs — CarCarGet_ForCDRByDealer"
+  },
+  {
+    "file": "sales_dealer_type.html",
+    "mod": "sales",
+    "title": "Quản lý Loại đại lý",
+    "badge": "port 1:1 FrmDealerType.cs — Mst_DealerType"
+  },
+  {
+    "file": "sales_delivered_car_by_dealer.html",
+    "mod": "sales",
+    "title": "Báo cáo Giao xe theo Đại lý",
+    "badge": "port 1:1 FrmDeliveredCarByDealer.cs — RptSales_Delivery_01_New20190308"
+  },
+  {
+    "file": "sales_delivered_car_by_model.html",
+    "mod": "sales",
+    "title": "Báo cáo Xe đã giao theo Model",
+    "badge": "port 1:1 FrmDeliveredCarByModel.cs — ReportDeliveredCarByModel / RptSales_Delivery_01"
+  },
+  {
+    "file": "sales_dms40_ct_dealer_contract.html",
+    "mod": "sales",
+    "title": "Hợp đồng điện tử Đại lý DMS40",
+    "badge": "port 1:1 FrmDMS40_CT_DealerContract.cs — DMS40_CT_DealerContract / DMS40_CT_DealerContractDetail"
+  },
+  {
+    "file": "sales_dms40_ct_dealer_contract_htc.html",
+    "mod": "sales",
+    "title": "Điều chỉnh Hợp đồng đại lý (DMS40 - HTC)",
+    "badge": "port 1:1 FrmDMS40_CT_DealerContractHTC.cs — DMS40_CT_DealerContract"
+  },
+  {
+    "file": "sales_dms40_mng_transport_minutes.html",
+    "mod": "sales",
+    "title": "Quản lý Biên bản bàn giao xe DMS40 — FrmDMS40_2019_MngTransportMinutes",
+    "badge": "port 1:1 Upgrade2019\\FrmDMS40_2019_MngTransportMinutes.cs — Car_TransportMinutes"
+  },
+  {
+    "file": "sales_dms40_new_transport_minutes.html",
+    "mod": "sales",
+    "title": "Tạo Biên bản bàn giao xe DMS40 — FrmDMS40_2019_NewTransportMinutes",
+    "badge": "port 1:1 Upgrade2019\\FrmDMS40_2019_NewTransportMinutes.cs — Car_TransportMinutes"
+  },
+  {
+    "file": "sales_htc_mng_dlv_minutes.html",
+    "mod": "sales",
+    "title": "HTC Quản lý Biên bản giao nhận xe",
+    "badge": "port 1:1 FrmHTCMngDlvMinutes.cs — Sto_DlvMinutes"
+  },
+  {
+    "file": "sales_import_eta_in_detail.html",
+    "mod": "sales",
+    "title": "Import ETA chi tiết lịch sản xuất",
+    "badge": "port 1:1 FrmImportETAInDetail.cs — WO_Schedule / WO_ScheduleDetail / WO_ScheduleDetailDate"
+  },
+  {
+    "file": "sales_import_plan_transport.html",
+    "mod": "sales",
+    "title": "Lên kế hoạch vận tải (Import Excel)",
+    "badge": "port 1:1 FrmImportPlanTransport.cs — Sto_TranspPlan"
+  },
+  {
+    "file": "sales_mng_cancel_retail_contract.html",
+    "mod": "sales",
+    "title": "Quản lý Hủy hợp đồng bán lẻ",
+    "badge": "port 1:1 FrmMngCancelRetailContract.cs — Dlr_ContractCancel"
+  },
+  {
+    "file": "sales_mng_car.html",
+    "mod": "sales",
+    "title": "Quản lý xe XNK — FrmMngCar",
+    "badge": "port 1:1 FrmMngCar.cs — Car_VIN (CarVinMasters"
+  },
+  {
+    "file": "sales_mng_car_vin_profile.html",
+    "mod": "sales",
+    "title": "Quản lý Hồ sơ VIN — FrmMngCarVinProfile",
+    "badge": "port 1:1 FrmMngCarVinProfile.cs — Car_VIN"
+  },
+  {
+    "file": "sales_mng_co.html",
+    "mod": "sales",
+    "title": "Quản lý Hợp đồng ngoại (CO)",
+    "badge": "port 1:1 FrmMngCO.cs — CT_ContractOversea / Ord_PerformanceInvoiceDetail"
+  },
+  {
+    "file": "sales_mng_dc.html",
+    "mod": "sales",
+    "title": "Quản lý Hợp đồng đại lý (DC)",
+    "badge": "port 1:1 FrmMngDC.cs — CT_DealerContract / CT_DealerContractDetail"
+  },
+  {
+    "file": "sales_mng_deal.html",
+    "mod": "sales",
+    "title": "Quản lý Giao dịch bán hàng đại lý — FrmMngDeal",
+    "badge": "port 1:1 SalesDealer\\FrmMngDeal.cs — DLS_Deal / DLS_DealDetail"
+  },
+  {
+    "file": "sales_mng_dms40_ct_dealer_contract_dealer.html",
+    "mod": "sales",
+    "title": "Quản lý Hợp đồng đại lý (DMS40 - Đại lý)",
+    "badge": "port 1:1 FrmMngDMS40_CT_DealerContractDealer.cs — DMS40_CT_DealerContract"
+  },
+  {
+    "file": "sales_mng_dms40_ct_dealer_contract_htc.html",
+    "mod": "sales",
+    "title": "Quản lý Hợp đồng đại lý (DMS40 - HTC duyệt)",
+    "badge": "port 1:1 FrmMngDMS40_CT_DealerContractHtc.cs — DMS40_CT_DealerContract"
+  },
+  {
+    "file": "sales_mng_dms40_dlr_ctr_cancel_bank_md_dealer.html",
+    "mod": "sales",
+    "title": "ĐL Quản lý Hủy NH bảo lãnh MD (DMS40)",
+    "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelBankMDDealer.cs — DMS40_DlrCtr_CancelBankMD"
+  },
+  {
+    "file": "sales_mng_dms40_dlr_ctr_cancel_bank_md_htc.html",
+    "mod": "sales",
+    "title": "HTC Quản lý Hủy NH bảo lãnh MD (DMS40)",
+    "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelBankMDHtc.cs — DMS40_DlrCtr_CancelBankMD"
+  },
+  {
+    "file": "sales_mng_dms40_dlr_ctr_cancel_minutes_dealer.html",
+    "mod": "sales",
+    "title": "Quản lý Biên bản hủy hợp đồng (Đại lý)",
+    "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelMinutesDealer.cs — DMS40_DlrCtr_CancelMinutes"
+  },
+  {
+    "file": "sales_mng_dms40_dlr_ctr_cancel_minutes_htc.html",
+    "mod": "sales",
+    "title": "HTC Quản lý Biên bản hủy HĐ DMS40",
+    "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelMinutesHtc.cs — DMS40_DlrCtr_CancelMinutes"
+  },
+  {
+    "file": "sales_mng_do.html",
+    "mod": "sales",
+    "title": "Quản lý Lệnh giao xe (DO)",
+    "badge": "port 1:1 FrmMngDO.cs — Car_DeliveryOrder / Car_DeliveryOrderDetail"
+  },
+  {
+    "file": "sales_mng_doc_req.html",
+    "mod": "sales",
+    "title": "Quản lý Đề nghị giao hồ sơ (HTC)",
+    "badge": "port 1:1 FrmMngDocReq.cs — Car_DocReqList / Car_DocReqDtl"
+  },
+  {
+    "file": "sales_mng_doc_req_dealer.html",
+    "mod": "sales",
+    "title": "Quản lý Đề nghị giao hồ sơ (Đại lý)",
+    "badge": "port 1:1 FrmMngDocReqDealer.cs — Car_DocReqList / Car_DocReqDetail"
+  },
+  {
+    "file": "sales_mng_doc_req_dealer_tcg.html",
+    "mod": "sales",
+    "title": "Quản lý Đề nghị giao hồ sơ TCG",
+    "badge": "port 1:1 FrmMngDocReqDealerTCG.cs — Car_DocReqTCGList / Car_DocReqTCGDtl"
+  },
+  {
+    "file": "sales_mng_doc_req_tcg.html",
+    "mod": "sales",
+    "title": "Quản lý Đề nghị giấy tờ xe TCG",
+    "badge": "port 1:1 FrmMngDocReqTCG.cs — Car_DocReqTCGList / Car_DocReqTCGDtl"
+  },
+  {
+    "file": "sales_mng_hmc_order.html",
+    "mod": "sales",
+    "title": "Quản lý Đơn hàng HMC",
+    "badge": "port 1:1 FrmMngHMCOrder.cs — Ord_POCommand / Ord_POCommandDetail"
+  },
+  {
+    "file": "sales_mng_insurance_req.html",
+    "mod": "sales",
+    "title": "Quản lý yêu cầu bảo hiểm",
+    "badge": "port 1:1 FrmMngInsuranceReq.cs — Ins_InsuranceReq / Ins_InsuranceReqDtl"
+  },
+  {
+    "file": "sales_mng_lc.html",
+    "mod": "sales",
+    "title": "Quản lý Thư tín dụng (L/C)",
+    "badge": "port 1:1 FrmMngLC.cs — CT_LC"
+  },
+  {
+    "file": "sales_mng_order_dealer.html",
+    "mod": "sales",
+    "title": "Quản lý Đơn đặt hàng Đại lý",
+    "badge": "port 1:1 FrmMngOrderDealer.cs — Ord_SalesOrder / Ord_SalesOrderDetail"
+  },
+  {
+    "file": "sales_mng_order_htc.html",
+    "mod": "sales",
+    "title": "Quản lý Đơn đặt hàng HTC",
+    "badge": "port 1:1 FrmMngOrderHtc.cs — Ord_SalesOrder / Ord_SalesOrderDetail"
+  },
+  {
+    "file": "sales_mng_pi_hmc.html",
+    "mod": "sales",
+    "title": "Quản lý PI HMC",
+    "badge": "port 1:1 FrmMngPIHMC.cs — Ord_PerformanceInvoice / Detail"
+  },
+  {
+    "file": "sales_mng_pl.html",
+    "mod": "sales",
+    "title": "Quản lý Packing List (PL)",
+    "badge": "port 1:1 FrmMngPL.cs — CT_PackingList / CT_PackingListDetail / Car_VIN"
+  },
+  {
+    "file": "sales_mng_po.html",
+    "mod": "sales",
+    "title": "Quản lý đơn đặt hàng nhà máy PO",
+    "badge": "port 1:1 FrmMngPO.cs — Ord_PurchaseOrder / Ord_PurchaseOrderDetail"
+  },
+  {
+    "file": "sales_mng_retail_contract_htc.html",
+    "mod": "sales",
+    "title": "Quản lý Hợp đồng bán lẻ (HTC) — FrmMngRetailContractHTC",
+    "badge": "port 1:1 RetailContract\\FrmMngRetailContractHTC.cs — Dlr_Contract / Dlr_ContractDtl"
+  },
+  {
+    "file": "sales_mng_salesman_violate_htc.html",
+    "mod": "sales",
+    "title": "HTC Quản lý Vi phạm NVBH",
+    "badge": "port 1:1 FrmMngSalesManViolateHTC.cs — HR_SalesManViolate"
+  },
+  {
+    "file": "sales_mng_setup_condition_do_auto.html",
+    "mod": "sales",
+    "title": "Thiết lập điều kiện tạo DO tự động",
+    "badge": "port 1:1 FrmMngSetupConditionForDOAuto.cs — Mst_DOATCondition / Mst_DOATConditionDtl"
+  },
+  {
+    "file": "sales_mst_car_driver_test_dealer.html",
+    "mod": "sales",
+    "title": "Đại lý Quản lý Xe lái thử",
+    "badge": "port 1:1 FrmMstCarDriverTestDealer.cs — Mst_CarDriverTest"
+  },
+  {
+    "file": "sales_mst_policy_mng.html",
+    "mod": "sales",
+    "title": "Quản lý Chính sách bán hàng (Master)",
+    "badge": "port 1:1 FrmMstPolicy_Mng.cs — SPL_SalesPolicyMst / SPL_SalesPolicyMstDetail"
+  },
+  {
+    "file": "sales_new_cancel_retail_contract.html",
+    "mod": "sales",
+    "title": "Tạo đề nghị hủy Hợp đồng bán lẻ",
+    "badge": "port 1:1 FrmNewCancelRetailContract.cs — Dlr_ContractCancel / Dlr_ContractCancelCar"
+  },
+  {
+    "file": "sales_new_co.html",
+    "mod": "sales",
+    "title": "Tạo mới hợp đồng ngoại CO",
+    "badge": "port 1:1 FrmNewCO.cs — CT_ContractOversea / Ord_PerformanceInvoiceDetail"
+  },
+  {
+    "file": "sales_new_dlr_pdi_request2.html",
+    "mod": "sales",
+    "title": "Đại lý tạo yêu cầu PDI xe (v2)",
+    "badge": "port 1:1 FrmNewDlr_PDIRequest2.cs — Dlr_PDIRequest / Dlr_PDIRequestDtl"
+  },
+  {
+    "file": "sales_new_do_auto.html",
+    "mod": "sales",
+    "title": "Tạo lệnh giao xe tự động DMS40",
+    "badge": "port 1:1 FrmNewDOAuto.cs — DMS40_Car_DeliveryOrder_GetAndSaveX / CreateAuto"
+  },
+  {
+    "file": "sales_new_doc_req_dealer.html",
+    "mod": "sales",
+    "title": "Đại lý tạo mới Đề nghị giao hồ sơ",
+    "badge": "port 1:1 FrmNewDocReqDealer.cs — Car_DocReqList / Car_DocReqDtl"
+  },
+  {
+    "file": "sales_new_doc_req_dealer_tcg.html",
+    "mod": "sales",
+    "title": "Tạo Đề nghị giấy tờ xe TCG",
+    "badge": "port 1:1 FrmNewDocReqDealerTCG.cs — Car_DocReqTCGList / Car_DocReqTCGDtl"
+  },
+  {
+    "file": "sales_new_pi_hmc.html",
+    "mod": "sales",
+    "title": "Tạo mới Proforma Invoice (PI HMC)",
+    "badge": "port 1:1 FrmNewPIHMC.cs — Ord_PerformanceInvoice / Ord_PerformanceInvoiceDetail"
+  },
+  {
+    "file": "sales_new_po.html",
+    "mod": "sales",
+    "title": "Tạo mới đơn đặt hàng HMC (PO)",
+    "badge": "port 1:1 FrmNewPO.cs — Ord_PurchaseOrder / Ord_PurchaseOrderDetail"
+  },
+  {
+    "file": "sales_new_rearrange_transp_req.html",
+    "mod": "sales",
+    "title": "Tạo & Duyệt YCVT nội bộ",
+    "badge": "port 1:1 FrmNewRearrangeTranspReq.cs — Car_TransportReq / Sto_StorageRearrange"
+  },
+  {
+    "file": "sales_pivot_retail_contract.html",
+    "mod": "sales",
+    "title": "Báo cáo Pivot Hợp đồng bán lẻ",
+    "badge": "port 1:1 FrmPivotRetailContract.cs — Rpt_DlrContractGet"
+  },
+  {
+    "file": "sales_pivot_revenue_by_dealer.html",
+    "mod": "sales",
+    "title": "Báo cáo Doanh thu theo Đại lý",
+    "badge": "port 1:1 FrmPivotRevenueByDealer.cs — Rpt_Revenue_HTCInvoice"
+  },
+  {
+    "file": "sales_pivot_revenue_by_spec.html",
+    "mod": "sales",
+    "title": "Báo cáo Doanh thu theo Spec",
+    "badge": "port 1:1 FrmPivotRevenueBySpec.cs — Rpt_Revenue_HTCInvoice"
+  },
+  {
+    "file": "sales_pivot_so.html",
+    "mod": "sales",
+    "title": "Tổng hợp Pivot Đơn đặt hàng SO",
+    "badge": "port 1:1 FrmPivotSo.cs — Ord_SalesOrder / Ord_SalesOrderDetail"
+  },
+  {
+    "file": "sales_print_barcode.html",
+    "mod": "sales",
+    "title": "In mã vạch VIN xe",
+    "badge": "port 1:1 FrmPrintBarCode.cs — Car_VIN / Logistics"
+  },
+  {
+    "file": "sales_print_redeem.html",
+    "mod": "sales",
+    "title": "In đề nghị giải chấp xe",
+    "badge": "port 1:1 FrmPrintRedeem.cs — RD_ReqRedeem / RD_ReqRedeemDtl"
+  },
+  {
+    "file": "sales_print_retail_contract_htc.html",
+    "mod": "sales",
+    "title": "In Hợp đồng bán lẻ (HTC)",
+    "badge": "port 1:1 FrmPrintRetailContractHTC.cs — Dlr_Contract / Dlr_Mst_DealerContractForm"
+  },
+  {
+    "file": "sales_ql_dat_hang_sx.html",
+    "mod": "sales",
+    "title": "Quản lý Đơn đặt hàng sản xuất — FrmQLDatHangSX",
+    "badge": "port 1:1 WorkOrder\\FrmQLDatHangSX.cs — MnfPlOrder / MnfPlOrderDtl"
+  },
+  {
+    "file": "sales_report_by_model.html",
+    "mod": "sales",
+    "title": "Báo cáo Bán hàng theo Model",
+    "badge": "port 1:1 FrmSalesReportByModel.cs — RptStatistic_HTCStockOut02"
+  },
+  {
+    "file": "sales_retail_by_dealer.html",
+    "mod": "sales",
+    "title": "Báo cáo bán lẻ theo Đại lý",
+    "badge": "port 1:1 FrmRetailByDealer.cs — Rpt_DlrContractGet"
+  },
+  {
+    "file": "sales_retail_by_spec.html",
+    "mod": "sales",
+    "title": "Báo cáo bán lẻ theo Spec",
+    "badge": "port 1:1 FrmRetailBySpec.cs — Rpt_DlrContractGet"
+  },
+  {
+    "file": "sales_rpt_canh_bao_xe_ban_le.html",
+    "mod": "sales",
+    "title": "Báo cáo Cảnh báo Xe bán lẻ (GPS)",
+    "badge": "port 1:1 FrmRptBaoCaoCanhBaoXeBanLe.cs — Rpt_WarningDealRetail_ForGPS"
+  },
+  {
+    "file": "sales_search_car_pay_rediscount.html",
+    "mod": "sales",
+    "title": "Tra cứu xe chi trả hoàn chiết khấu",
+    "badge": "port 1:1 FrmSearchCar_PayReDiscount.cs — DLS_DealDetail / Car_VIN"
+  },
+  {
+    "file": "sales_search_dls_log_carsv.html",
+    "mod": "sales",
+    "title": "Tra cứu Log CarService Đại lý — FrmSearchDLS_LogCarSv",
+    "badge": "port 1:1 SalesDealer\\FrmSearchDLS_LogCarSv.cs — CarSvLog"
+  },
+  {
+    "file": "sales_search_retail_contract.html",
+    "mod": "sales",
+    "title": "Tra cứu Hợp đồng bán lẻ",
+    "badge": "port 1:1 FrmSearchRetailContract.cs — Dlr_Contract / Dlr_ContractDtl / Dlr_ContractCar"
+  },
+  {
+    "file": "sales_search_salesman.html",
+    "mod": "sales",
+    "title": "Tra cứu & Chốt tháng Nhân viên bán hàng",
+    "badge": "port 1:1 FrmSearchSalesMan.cs — Mst_SalesMan / HR_SalesManOfMonth"
+  },
+  {
+    "file": "sales_search_so.html",
+    "mod": "sales",
+    "title": "Tra cứu Đơn đặt hàng SO",
+    "badge": "port 1:1 FrmSearchSO.cs — Ord_SalesOrder"
+  },
+  {
+    "file": "sales_search_vin_for_redeem.html",
+    "mod": "sales",
+    "title": "Tra cứu VIN cho đề nghị giải chấp",
+    "badge": "port 1:1 FrmSearchVinForRedeem.cs — Car_VIN / Car_DocReqDtl / Pmt_Guarantee"
+  },
+  {
+    "file": "sales_tao_moi_kh_kinh_doanh.html",
+    "mod": "sales",
+    "title": "Tạo mới Kế hoạch kinh doanh",
+    "badge": "port 1:1 FrmTaoMoiKHKinhDoanh.cs — BPL_BusinessPlan / BPL_BusinessPlanDtl"
+  },
+  {
+    "file": "sales_update_pi_detail.html",
+    "mod": "sales",
+    "title": "Cập nhật chi tiết PI HMC",
+    "badge": "port 1:1 FrmUpdatePIDetail.cs — Ord_PerformanceInvoice / Detail"
+  },
+  {
+    "file": "salesinvthreshold.html",
+    "mod": "baseline",
+    "title": "Ngưỡng tồn kho bán hàng",
+    "badge": "port 1:1 FrmMstSalesInventoryThreshold — Mst_MngRateTonKhoBanHang"
+  },
+  {
+    "file": "salesman.html",
+    "mod": "baseline",
+    "title": "Nhân viên bán hàng",
+    "badge": "port 1:1 FrmCreateSalesMan — Mst_SalesMan"
+  },
+  {
+    "file": "salesmancert.html",
+    "mod": "baseline",
+    "title": "Chứng chỉ NVBH",
+    "badge": "port 1:1 FrmMst_SalesManCertificateCreate/Mng — 2010.HTC/Admin"
+  },
+  {
+    "file": "salesmantype.html",
+    "mod": "baseline",
+    "title": "Loại NVBH theo phòng ban",
+    "badge": "port 1:1 FrmStaffType — TCMotor"
+  },
+  {
+    "file": "salesorder.html",
+    "mod": "baseline",
+    "title": "Đơn đặt hàng",
+    "badge": "port 1:1 FrmOrder — SalesOrder"
+  },
+  {
+    "file": "salespolicy.html",
+    "mod": "baseline",
+    "title": "Chính sách bán hàng",
+    "badge": "port 1:1 FrmMstPolicy_New — SPL_SalesPolicyMst"
+  },
+  {
+    "file": "salesreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo bán hàng đại lý",
+    "badge": "port 1:1 FrmBanHangDL — Report"
+  },
+  {
+    "file": "sbhonline.html",
+    "mod": "baseline",
+    "title": "Đẩy Sổ Bảo Hành online",
+    "badge": "port 1:1 Frm_RePostSBHOnline — SalesDealer"
+  },
+  {
+    "file": "sbhonlinereport.html",
+    "mod": "baseline",
+    "title": "Báo cáo đẩy sổ bảo hành online",
+    "badge": "port 1:1 báo cáo SbhOnline — Report"
+  },
+  {
+    "file": "screport.html",
+    "mod": "baseline",
+    "title": "Báo cáo sắp xếp kho",
+    "badge": "port 1:1 báo cáo StorageRearrange/SC — Report"
+  },
+  {
+    "file": "sendemail.html",
+    "mod": "baseline",
+    "title": "Gửi email",
+    "badge": "port 1:1 FrmSendEmail + FrmAutoSendConfig — TCMotor"
+  },
+  {
+    "file": "sendsms.html",
+    "mod": "baseline",
+    "title": "Gửi tin nhắn SMS",
+    "badge": "port 1:1 FrmSendSMS — TCMotor"
+  },
+  {
+    "file": "ser_assignment_work_engineer_list.html",
+    "mod": "service",
+    "title": "Cập nhật danh sách kỹ thuật viên (FrmSer_AssignmentWorkEngineerList)",
+    "badge": "port 1:1 FrmSer_AssignmentWorkEngineerList.cs — Ser_Engineer / Ser_GroupRepair / Ser_AssignmentWorkE"
+  },
+  {
+    "file": "ser_campaign_marketing_dealer_detail.html",
+    "mod": "service",
+    "title": "Chi tiết chiến dịch Đại lý (FrmSer_CampaignMarketingDealerDetail)",
+    "badge": "port 1:1 FrmSer_CampaignMarketingDealerDetail.cs — Ser_CampaignMarketing (Approved = A"
+  },
+  {
+    "file": "ser_campaign_marketing_dealer_mng.html",
+    "mod": "service",
+    "title": "Chiến dịch marketing Đại lý (FrmSer_CampaignMarketingDealerMng)",
+    "badge": "port 1:1 FrmSer_CampaignMarketingDealerMng.cs — Chỉ hiển thị chiến dịch đã duyệt (Status = A"
+  },
+  {
+    "file": "ser_campaign_marketing_detail.html",
+    "mod": "service",
+    "title": "Chi tiết chiến dịch marketing (FrmSer_CampaignMarketingDetail)",
+    "badge": "port 1:1 FrmSer_CampaignMarketingDetail.cs — Ser_CampaignMarketing / VIN / PlateNo / Dealer / FullVI"
+  },
+  {
+    "file": "ser_campaign_marketing_mng.html",
+    "mod": "service",
+    "title": "Quản lý chiến dịch marketing dịch vụ (FrmSer_CampaignMarketingMng)",
+    "badge": "port 1:1 FrmSer_CampaignMarketingMng.cs — Ser_CampaignMarketing"
+  },
+  {
+    "file": "ser_chart_warranty_area.html",
+    "mod": "service",
+    "title": "Thống kê bảo hành theo khu vực (FrmChartWarrantyArea)",
+    "badge": "port 1:1 FrmChartWarrantyArea.cs — Ser_ROWarrantyReport / Mst_VINModelOrginal (Rpt_DMSSer_Chart_Thon"
+  },
+  {
+    "file": "ser_chart_warranty_model.html",
+    "mod": "service",
+    "title": "Thống kê bảo hành theo Model (FrmChartWarrantyModel)",
+    "badge": "port 1:1 FrmChartWarrantyModel.cs — Ser_ROWarrantyReport / Mst_VINModelOrginal (Rpt_DMSSer_Chart_Tho"
+  },
+  {
+    "file": "ser_chart_warranty_month.html",
+    "mod": "service",
+    "title": "Thống kê bảo hành theo tháng (FrmChartWarrantyMonth)",
+    "badge": "port 1:1 FrmChartWarrantyMonth.cs — Ser_ROWarrantyReport (Rpt_DMSSer_Chart_ThongKeBaoHanh_ByMonth, t"
+  },
+  {
+    "file": "ser_dealer_history_share_display.html",
+    "mod": "service",
+    "title": "Chi tiết lịch sử sửa chữa xe chia sẻ (FrmDealerHistoryShareDisplay)",
+    "badge": "port 1:1 FrmDealerHistoryShareDisplay.cs — Ser_RO / Ser_ROServiceItems / Ser_ROServiceItemsEngineer "
+  },
+  {
+    "file": "ser_group_repair_search.html",
+    "mod": "service",
+    "title": "Quản lý tổ kỹ thuật (FrmGroupRepairSearch)",
+    "badge": "port 1:1 FrmGroupRepairSearch.cs + FrmGroupRepairCreate.cs — Ser_GroupRepair"
+  },
+  {
+    "file": "ser_inv_report_list.html",
+    "mod": "service",
+    "title": "Danh sách báo cáo kho phụ tùng (FrmInvReportListReport)",
+    "badge": "port 1:1 FrmInvReportListReport.cs — Ser_Inv_StockIn / Ser_Inv_StockOut / Ser_Inv_PartInstance"
+  },
+  {
+    "file": "ser_inventory_acc_stock_in.html",
+    "mod": "service",
+    "title": "Kế toán nhập kho phụ tùng (FrmSerInventoryAccStockIn)",
+    "badge": "port 1:1 FrmSerInventoryAccStockIn.cs — Ser_Inv_StockIn (Status = 3"
+  },
+  {
+    "file": "ser_inventory_acc_stock_out_01.html",
+    "mod": "service",
+    "title": "Kế toán xuất kho phụ tùng 01 (FrmSerInventoryAccStockOut01)",
+    "badge": "port 1:1 FrmSerInventoryAccStockOut01.cs — Ser_Inv_StockOut (Status = 3"
+  },
+  {
+    "file": "ser_list_dealer_update.html",
+    "mod": "service",
+    "title": "Cập nhật danh sách đại lý chiến dịch Marketing (FrmListDealerUpdate)",
+    "badge": "port 1:1 FrmListDealerUpdate.cs — Mst_Dealer & Ser_CampaignMarketingDealer"
+  },
+  {
+    "file": "ser_mst_file_path_video_search.html",
+    "mod": "service",
+    "title": "Quản lý Video tư vấn (FrmSerMstFilePathVideoSearch)",
+    "badge": "port 1:1 FrmSerMstFilePathVideoSearch.cs — Ser_Mst_FilePathVideo"
+  },
+  {
+    "file": "ser_mst_model_aud_image_search.html",
+    "mod": "service",
+    "title": "Quản lý Ảnh trên phiếu TN-GX (FrmSerMstModelAudImageSearch)",
+    "badge": "port 1:1 FrmSerMstModelAudImageSearch.cs — Ser_Mst_ModelAudImage / Mst_CarModelStd / Ser_Mst_Recepti"
+  },
+  {
+    "file": "ser_only_car_search_public.html",
+    "mod": "service",
+    "title": "Tra cứu xe chia sẻ công khai (FrmOnlyCarSearchPublic)",
+    "badge": "port 1:1 FrmOnlyCarSearchPublic.cs — Ser_Car (SerCarGetPagingPublic"
+  },
+  {
+    "file": "ser_order_complain_detail.html",
+    "mod": "service",
+    "title": "Chi tiết khiếu nại đơn hàng NCC (FrmSer_OrderComplain_Detail)",
+    "badge": "port 1:1 FrmSer_OrderComplain_Detail.cs — Ser_OrderComplain / Ser_OrderComplainAttachFile"
+  },
+  {
+    "file": "ser_order_complain_mng.html",
+    "mod": "service",
+    "title": "Quản lý khiếu nại đơn phụ tùng (FrmSer_OrderComplainMng)",
+    "badge": "port 1:1 FrmSer_OrderComplainMng.cs — Ser_OrderComplain / Mst_OrderComplainType"
+  },
+  {
+    "file": "ser_order_part_detail.html",
+    "mod": "service",
+    "title": "Chi tiết / Duyệt đơn đặt hàng NCC",
+    "badge": "port 1:1 FrmSer_Order_Part_Detail.cs — Ser_Order_Part / Ser_Order_PartDtl (71 cột · Band 1 Thông tin"
+  },
+  {
+    "file": "ser_order_part_mng.html",
+    "mod": "service",
+    "title": "Quản lý đơn đặt hàng NCC",
+    "badge": "port 1:1 FrmSer_Order_PartMng.cs — Ser_Order_Part / Ser_Order_PartDtl (46 cột · Tìm kiếm đa điều kiệ"
+  },
+  {
+    "file": "ser_order_part_search_part.html",
+    "mod": "service",
+    "title": "Tìm kiếm phụ tùng đặt hàng NCC (FrmSer_Order_Part_SearchPart)",
+    "badge": "port 1:1 FrmSer_Order_Part_SearchPart.cs — Ser_MST_Part / Ser_MST_PartType / TST_Mst_Part / Ser_Inv_"
+  },
+  {
+    "file": "ser_param_inventory.html",
+    "mod": "service",
+    "title": "Tham số phương pháp tính giá vốn (FrmParamInventory)",
+    "badge": "port 1:1 FrmParamInventory.cs — Mst_Param (MCC / DateMCC"
+  },
+  {
+    "file": "ser_part_inv_search.html",
+    "mod": "service",
+    "title": "Tra cứu phụ tùng tồn kho (FrmPartInvSearch)",
+    "badge": "port 1:1 FrmPartInvSearch.cs — Ser_Mst_Part / Ser_Inv_StockBalance / Ser_Inv_PartPrice (InStockQuant"
+  },
+  {
+    "file": "ser_part_search_info_htc.html",
+    "mod": "service",
+    "title": "Tra cứu thông tin lệnh sửa chữa cấp HTC (FrmPartSearchInfo_HTC)",
+    "badge": "port 1:1 FrmPartSearchInfo_HTC.cs — SerROGetStatus02 (lọc ngày vào xưởng, ngày giao xe thực tế, đại "
+  },
+  {
+    "file": "ser_reception_mng_htc.html",
+    "mod": "service",
+    "title": "Quản lý phiếu tiếp nhận / Giao xe (HTC)",
+    "badge": "port 1:1 FrmSerReceptionFMngHTC.cs — Ser_ReceptionF / Ser_ReceptionFDtl / Ser_ReceptionFAttachFile ("
+  },
+  {
+    "file": "ser_report_count_cus_only_htc.html",
+    "mod": "service",
+    "title": "Báo cáo dịch vụ bảo dưỡng/sửa chữa (FrmReportCountCus_OnlyHTC)",
+    "badge": "port 1:1 FrmReportCountCus_OnlyHTC.cs — Ser_Count_Customer_OnlyHTC (Ser_RO Status IN ('PAID','FNS'"
+  },
+  {
+    "file": "ser_report_count_cus_to_htc.html",
+    "mod": "service",
+    "title": "Báo cáo thống kê dịch vụ KH gửi HTC (FrmReportCountCus_ToHTC)",
+    "badge": "port 1:1 FrmReportCountCus_ToHTC.cs — Ser_Count_Customer_ToHTC (Ser_RO Status IN ('PAID','FNS'"
+  },
+  {
+    "file": "ser_report_in_out_stock_htc.html",
+    "mod": "service",
+    "title": "Báo cáo Nhập - Xuất - Tồn HTC (FrmReportInOutStockHTC)",
+    "badge": "port 1:1 FrmReportInOutStockHTC.cs — Ser_InventoryReport_InOutBalance_HTC"
+  },
+  {
+    "file": "ser_report_kpi.html",
+    "mod": "service",
+    "title": "Nhập báo cáo KPI dịch vụ tháng (FrmReport_KPI)",
+    "badge": "port 1:1 FrmReport_KPI.cs — Rpt_KPI (34 chỉ tiêu nhân sự, khoang, lượt xe GJ/BP, doanh thu & giờ côn"
+  },
+  {
+    "file": "ser_report_kpi_real_htc.html",
+    "mod": "service",
+    "title": "Báo cáo KPI thực tế cấp HTC (FrmReport_KPI_RealHTC)",
+    "badge": "port 1:1 FrmReport_KPI_RealHTC.cs — Đối chiếu số liệu RO thực tế (RptKPIGetReal"
+  },
+  {
+    "file": "ser_report_ro_statistic_part.html",
+    "mod": "service",
+    "title": "Báo cáo hiệu quả doanh thu phụ tùng theo RO (FrmReportROStatistic_Part)",
+    "badge": "port 1:1 FrmReportROStatistic_Part.cs — Ser_RO_Statistic_Part (Ser_RO / Ser_ROPartItems"
+  },
+  {
+    "file": "ser_report_warranty_xe_luu_kho.html",
+    "mod": "service",
+    "title": "Báo cáo xe lưu kho Đại lý - HTC (FrmReportWarranty_XeLuuKho)",
+    "badge": "port 1:1 FrmReportWarranty_XeLuuKho.cs — Rpt_DMSSer_XeLuuKho (Inv_CarWarranty / Mst_VINModelOrginal"
+  },
+  {
+    "file": "ser_ro_search_info.html",
+    "mod": "service",
+    "title": "Tra cứu thông tin lệnh sửa chữa (FrmROSearchInfo)",
+    "badge": "port 1:1 FrmROSearchInfo.cs — SerROGetStatus02 / _WH (8 nhóm trạng thái + chi tiết công & phụ tùng"
+  },
+  {
+    "file": "ser_rpt_car_warranty_info.html",
+    "mod": "service",
+    "title": "Thông tin bảo hành xe (FrmRptCarWarrantyInformation)",
+    "badge": "port 1:1 FrmRptCarWarrantyInformation.cs — Ser_Car / Inv_CarWarranty / Ser_MST_ROWarrantyRenewal"
+  },
+  {
+    "file": "ser_rpt_inv_balance_group_by_part_htc.html",
+    "mod": "service",
+    "title": "Tồn kho nhóm theo phụ tùng HTC (FrmRpt_InventoryBalance_GroupByPartHTC)",
+    "badge": "port 1:1 FrmRpt_InventoryBalance_GroupByPartHTC.cs — Rpt_InventoryBalance_GroupByPart"
+  },
+  {
+    "file": "ser_rpt_inventory_min.html",
+    "mod": "service",
+    "title": "Báo cáo tồn kho chạm mức tối thiểu (FrmRpt_InventoryBalance_StationInvQtyMin)",
+    "badge": "port 1:1 FrmRpt_InventoryBalance_StationInvQtyMin.cs — Mst_BOM + Mst_BOMDtl + Ser_Inv_StockBalance"
+  },
+  {
+    "file": "ser_service_history.html",
+    "mod": "service",
+    "title": "Lịch sử dịch vụ xe (FrmServiceHistory)",
+    "badge": "port 1:1 FrmServiceHistory.cs — Ser_RO / Ser_Car / Ser_Customer / Ser_ROPartItems (CanShowDetail the"
+  },
+  {
+    "file": "ser_service_report_list.html",
+    "mod": "service",
+    "title": "Danh sách báo cáo dịch vụ RO (FrmServiceReportListReport)",
+    "badge": "port 1:1 FrmServiceReportListReport.cs — Ser_RO_Sumary / Statistic_Service / NotResponding / Revenue"
+  },
+  {
+    "file": "ser_service_search.html",
+    "mod": "service",
+    "title": "Tìm kiếm công việc dịch vụ (FrmServiceSearch)",
+    "badge": "port 1:1 FrmServiceSearch.cs — Ser_MST_Service (Phân trang 20/30/50 + Panel tạo/sửa nhanh"
+  },
+  {
+    "file": "ser_service_status.html",
+    "mod": "service",
+    "title": "Theo dõi trạng thái sửa chữa (FrmServiceStatus)",
+    "badge": "port 1:1 FrmServiceStatus.cs — Ser_RO / Ser_Customer / Ser_Car / Ser_Mst_Model (TOP 500 + 8 nhóm trạ"
+  },
+  {
+    "file": "ser_service_type_modify.html",
+    "mod": "service",
+    "title": "Cập nhật loại công việc (FrmServiceTypeModify)",
+    "badge": "port 1:1 FrmServiceTypeModify.cs — Ser_MST_ServiceType (Lưu cập nhật & Xóa có kiểm tra ràng buộc sử "
+  },
+  {
+    "file": "ser_service_type_search.html",
+    "mod": "service",
+    "title": "Tra cứu loại hình dịch vụ (FrmServiceTypeSearch)",
+    "badge": "port 1:1 FrmServiceTypeSearch.cs — Ser_MST_ServiceType (Tra cứu + Tạo mới + Mở màn cập nhật"
+  },
+  {
+    "file": "ser_services.html",
+    "mod": "service",
+    "title": "Quản lý danh mục công việc dịch vụ (FrmServices)",
+    "badge": "port 1:1 FrmServices.cs — Ser_MST_Service / Ser_Mst_CusServiceFactor / Ser_MST_ROWarrantyWork"
+  },
+  {
+    "file": "ser_share_part_htc.html",
+    "mod": "service",
+    "title": "Tra cứu phụ tùng chia sẻ HTC (FrmSharePartHTC)",
+    "badge": "port 1:1 FrmSharePartHTC.cs — SP_SharePart / SP_SharePart_Detail (SpSharePartGet"
+  },
+  {
+    "file": "ser_status_service.html",
+    "mod": "service",
+    "title": "Bảng tiến độ dịch vụ thời gian thực (FrmStatusService)",
+    "badge": "port 1:1 FrmStatusService.cs — Ser_RO_GetStatusList_ForStatusRealTime + cấu hình Mst_Param"
+  },
+  {
+    "file": "ser_status_service_admin.html",
+    "mod": "service",
+    "title": "Quản trị bảng hiển thị trạng thái dịch vụ (FrmStatusServiceAdmin)",
+    "badge": "port 1:1 FrmStatusServiceAdmin.cs — Cấu hình Mst_Param + thanh tiến độ & giờ giao xe"
+  },
+  {
+    "file": "ser_stock_out_order_ro_search.html",
+    "mod": "service",
+    "title": "Tìm RO lập lệnh xuất kho phụ tùng (FrmStockOutOrder_SerROSearch)",
+    "badge": "port 1:1 FrmStockOutOrder_SerROSearch.cs — Ser_RO_GetForStockOutOrder (loại trừ CRE/W4P/REJ/NORE, cắ"
+  },
+  {
+    "file": "ser_supplier_payment_mng.html",
+    "mod": "service",
+    "title": "Quản lý thanh toán nhà cung cấp (FrmSer_SupplierPaymentMng)",
+    "badge": "port 1:1 FrmSer_SupplierPaymentMng.cs — Ser_SupplierPayment / Ser_SupplierPaymentDtl / Ser_Mst_Suppl"
+  },
+  {
+    "file": "ser_supplier_payment_part_search.html",
+    "mod": "service",
+    "title": "Tìm kiếm phụ tùng thanh toán NCC (FrmSer_SupplierPayment_Part_Search)",
+    "badge": "port 1:1 FrmSer_SupplierPayment_Part_Search.cs — Ser_Inv_StockIn (Status=3"
+  },
+  {
+    "file": "ser_support_app.html",
+    "mod": "service",
+    "title": "Hỗ trợ quản lý lịch hẹn dịch vụ (FrmSupport_Ser_App)",
+    "badge": "port 1:1 FrmSupport_Ser_App.cs — idocNet_Support_Ser_App_Get + cập nhật trạng thái hàng loạt (1..5"
+  },
+  {
+    "file": "ser_technical_library_detail.html",
+    "mod": "service",
+    "title": "Chi tiết thư viện kỹ thuật (FrmSer_Technical_LibraryDetail)",
+    "badge": "port 1:1 FrmSer_Technical_LibraryDetail.cs — Ser_Technical_Library (14 trường thông tin sửa chữa / p"
+  },
+  {
+    "file": "serassignmentwork.html",
+    "mod": "baseline",
+    "title": "Phân công công đoạn RO",
+    "badge": "port 1:1 FrmSer_AssignmentWork — TCMotor DMSCarSv/Services"
+  },
+  {
+    "file": "serinsurance.html",
+    "mod": "baseline",
+    "title": "Hãng bảo hiểm DV",
+    "badge": "port 1:1 FrmInsuranceCreate/Search — TCMotor DMSCarSv"
+  },
+  {
+    "file": "serpartorder.html",
+    "mod": "baseline",
+    "title": "Đơn đặt phụ tùng đại lý",
+    "badge": "port 1:1 FrmOrderPartCreate/Modify/Search — Ser_Part_Order, TCMotor"
+  },
+  {
+    "file": "serparttype.html",
+    "mod": "baseline",
+    "title": "Loại phụ tùng DV",
+    "badge": "port 1:1 FrmPartTypeCreate/Search — TCMotor DMSCarSv"
+  },
+  {
+    "file": "serservicetype.html",
+    "mod": "baseline",
+    "title": "Loại công việc DV",
+    "badge": "port 1:1 FrmServiceTypeCreate/Search — TCMotor DMSCarSv"
+  },
+  {
+    "file": "serstock.html",
+    "mod": "baseline",
+    "title": "Kho dịch vụ",
+    "badge": "port 1:1 FrmStockCreate/Search — TCMotor DMSCarSv"
+  },
+  {
+    "file": "sersupplier.html",
+    "mod": "baseline",
+    "title": "Nhà cung cấp phụ tùng",
+    "badge": "port 1:1 FrmMstSupplierCreate/Search — TCMotor DMSCarSv"
+  },
+  {
+    "file": "servicecampaign.html",
+    "mod": "baseline",
+    "title": "Chiến dịch marketing DV",
+    "badge": "port 1:1 FrmSer_CampaignMarketing — TCMotor"
+  },
+  {
+    "file": "servicecar.html",
+    "mod": "baseline",
+    "title": "Xe khách dịch vụ",
+    "badge": "port 1:1 FrmCarInfo — TCMotor"
+  },
+  {
+    "file": "servicecustomer.html",
+    "mod": "baseline",
+    "title": "KH dịch vụ",
+    "badge": "port 1:1 FrmCustomerInfo — Ser_Customer"
+  },
+  {
+    "file": "serviceinvoice.html",
+    "mod": "baseline",
+    "title": "Hóa đơn DV",
+    "badge": "port 1:1 FrmInvoice — Ser_Invoice, thu tiền RO"
+  },
+  {
+    "file": "serviceitem.html",
+    "mod": "baseline",
+    "title": "Danh mục dịch vụ",
+    "badge": "port 1:1 FrmService + FrmImportService — TCMotor"
+  },
+  {
+    "file": "servicekpi.html",
+    "mod": "baseline",
+    "title": "KPI dịch vụ",
+    "badge": "port 1:1 FrmReportKPI/CollectiveDisplay_KPI/Correct_Repair_Rate — TCMotor"
+  },
+  {
+    "file": "servicemodel.html",
+    "mod": "baseline",
+    "title": "Danh mục model xe dịch vụ",
+    "badge": "port 1:1 FrmModel + FrmImportModel — TCMotor"
+  },
+  {
+    "file": "servicepackage.html",
+    "mod": "baseline",
+    "title": "Gói dịch vụ",
+    "badge": "port 1:1 FrmServicePackageCreate/Search — TCMotor/Services"
+  },
+  {
+    "file": "servicepart.html",
+    "mod": "baseline",
+    "title": "Danh mục phụ tùng dịch vụ",
+    "badge": "port 1:1 FrmPart — TCMotor"
+  },
+  {
+    "file": "servicepartoo.html",
+    "mod": "baseline",
+    "title": "chuyển trang",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "servicequotation.html",
+    "mod": "baseline",
+    "title": "chuyển trang",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "servicereports.html",
+    "mod": "baseline",
+    "title": "Báo cáo phân tích DV",
+    "badge": "port 1:1 FrmReportCustomerNotBack + FrmRpt_SlowRotationParts + FrmTK_XeConHanBaoHanh — TCMotor"
+  },
+  {
+    "file": "servicereports2.html",
+    "mod": "baseline",
+    "title": "Tần suất DV & Cung ứng PT",
+    "badge": "port 1:1 FrmRpt_Vehicle_Service_Frequency + FrmRpt_AbilitySupplyParts — TCMotor"
+  },
+  {
+    "file": "servicerevenue.html",
+    "mod": "baseline",
+    "title": "Báo cáo doanh thu DV",
+    "badge": "port 1:1 FrmAccTotalRevenue + FrmSer_InvReportRevenueRpt — TCMotor"
+  },
+  {
+    "file": "servicestockin.html",
+    "mod": "baseline",
+    "title": "chuyển trang",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "servicestockout.html",
+    "mod": "baseline",
+    "title": "chuyển trang",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "servicesupplier.html",
+    "mod": "baseline",
+    "title": "chuyển trang",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "servicetrademark.html",
+    "mod": "baseline",
+    "title": "Thương hiệu xe DV",
+    "badge": "port 1:1 FrmTradeMarkCreate/Search — TCMotor DMSCarSv/Admin"
+  },
+  {
+    "file": "session.html",
+    "mod": "baseline",
+    "title": "Giám sát phiên",
+    "badge": "port 1:1 FrmMngSession — TCMotor"
+  },
+  {
+    "file": "sharepart.html",
+    "mod": "baseline",
+    "title": "Chia sẻ phụ tùng đại lý",
+    "badge": "port 1:1 FrmSharePart — TCMotor"
+  },
+  {
+    "file": "smsaccount.html",
+    "mod": "baseline",
+    "title": "Tài khoản SMS",
+    "badge": "port 1:1 FrmSMSAccountMng — TCMotor"
+  },
+  {
+    "file": "smsautoconfig.html",
+    "mod": "baseline",
+    "title": "Tự động SMS & Báo cáo email",
+    "badge": "port 1:1 FrmSMSSetAutoSend + FrmEmail_Report — TCMotor"
+  },
+  {
+    "file": "smstemplate.html",
+    "mod": "baseline",
+    "title": "Mẫu tin nhắn SMS",
+    "badge": "port 1:1 FrmSMSTemplate — TCMotor"
+  },
+  {
+    "file": "smviolate.html",
+    "mod": "baseline",
+    "title": "Vi phạm NVBH",
+    "badge": "port 1:1 FrmCreateSalesManViolate / FrmMngSalesManViolate — HR_SalesManViolate"
+  },
+  {
+    "file": "so-root-approve.html",
+    "mod": "baseline",
+    "title": "Duyệt tự động đơn hàng",
+    "badge": "port 1:1 FrmDuyetTuDongDonHang — DMS40, 2010.HTC/Sales/Upgrade"
+  },
+  {
+    "file": "soapproveddate.html",
+    "mod": "baseline",
+    "title": "Cập nhật ngày mốc SO",
+    "badge": "port 1:1 FrmMng_SO_Approved_Date — 2010.HTC"
+  },
+  {
+    "file": "sopenalty.html",
+    "mod": "baseline",
+    "title": "Tiền phạt trả chậm SO",
+    "badge": "port 1:1 FrmUpdatePenaltyPmtDelayReal — 2010.HTC"
+  },
+  {
+    "file": "spsupportretail.html",
+    "mod": "baseline",
+    "title": "Hỗ trợ bán lẻ theo VIN",
+    "badge": "port 1:1 FrmPolicySales_Mng — SPL_SPSupportRetail"
+  },
+  {
+    "file": "staffmst.html",
+    "mod": "baseline",
+    "title": "Nhân viên",
+    "badge": "port 1:1 FrmMst_Staff — TCMotor DMSCarSv/Admin"
+  },
+  {
+    "file": "stocbreq.html",
+    "mod": "baseline",
+    "title": "Đề nghị cân bằng kho",
+    "badge": "port 1:1 FrmMngCBReq — 2010.HTC/Sales/Purchase"
+  },
+  {
+    "file": "stockadj.html",
+    "mod": "baseline",
+    "title": "Điều chỉnh tồn kho",
+    "badge": "port 1:1 FrmStockAdjCreate/Search — TCMotor DMSCarSv"
+  },
+  {
+    "file": "stockcard.html",
+    "mod": "baseline",
+    "title": "Nhập xuất tồn & thẻ kho",
+    "badge": "port 1:1 FrmReportInOutStock + FrmReportCardStock — TCMotor"
+  },
+  {
+    "file": "stockin.html",
+    "mod": "baseline",
+    "title": "Nhập kho PT",
+    "badge": "port 1:1 FrmStockInCreate — Ser_Inv_StockIn + tồn PartStock"
+  },
+  {
+    "file": "stockout.html",
+    "mod": "baseline",
+    "title": "Xuất kho PT",
+    "badge": "port 1:1 FrmStockOutCreate — Ser_Inv_StockOut, TRỪ tồn PartStock"
+  },
+  {
+    "file": "stockoutorder.html",
+    "mod": "baseline",
+    "title": "Lệnh xuất PT theo đơn",
+    "badge": "port 1:1 FrmStockOutOrderCreate — TCMotor DMSCarSv/Inventory"
+  },
+  {
+    "file": "stockoutordersv.html",
+    "mod": "baseline",
+    "title": "Xuất PT theo lệnh SC",
+    "badge": "port 1:1 FrmStockOutOrderSvCreate — TCMotor DMSCarSv/Inventory"
+  },
+  {
+    "file": "stockreq.html",
+    "mod": "baseline",
+    "title": "Xuất kho PT (RO)",
+    "badge": "port 1:1 FrmROStockRequisition — Ser_RO_StockRequisition"
+  },
+  {
+    "file": "stofmaintain.html",
+    "mod": "baseline",
+    "title": "Phiếu bảo trì xe lưu kho",
+    "badge": "port 1:1 FrmMaintenanceSlipList — StoF_Maintain"
+  },
+  {
+    "file": "storageglobal.html",
+    "mod": "baseline",
+    "title": "Kho ảo ↔ Model",
+    "badge": "port 1:1 FrmMst_StorageGlobal"
+  },
+  {
+    "file": "storagemasters.html",
+    "mod": "baseline",
+    "title": "Kho & tùy chọn chuẩn",
+    "badge": "port 1:1 FrmStorage + FrmStandarOption — Admin/Product 2010.HTC"
+  },
+  {
+    "file": "storagepayment.html",
+    "mod": "baseline",
+    "title": "Thanh toán phí lưu kho",
+    "badge": "port 1:1 FrmQuanLyThanhToanLuuKho/FrmSuaThanhToanLuuKho — 2010.HTC Sales/Purchase"
+  },
+  {
+    "file": "storagepdi.html",
+    "mod": "baseline",
+    "title": "Xe nhập kho PDI",
+    "badge": "port 1:1 FrmStoragePDI — PDI_VIN"
+  },
+  {
+    "file": "storagerearrange.html",
+    "mod": "baseline",
+    "title": "Chuyển kho",
+    "badge": "port 1:1 FrmNewSC + FrmMngSC (duyệt 2 cấp"
+  },
+  {
+    "file": "storearcb.html",
+    "mod": "baseline",
+    "title": "Lệnh cân bằng kho",
+    "badge": "port 1:1 FrmMngRearCBSC — 2010.HTC/Sales/Purchase"
+  },
+  {
+    "file": "summary.html",
+    "mod": "baseline",
+    "title": "Báo cáo tổng hợp",
+    "badge": "port 1:1 FrmBaoCaoTongHop — Report, dashboard fleet"
+  },
+  {
+    "file": "supplierdebit.html",
+    "mod": "baseline",
+    "title": "Công nợ nhà cung cấp",
+    "badge": "port 1:1 FrmSuplierDebitCreate/FrmSupplierDebitSearch + FrmSupplierPaymentCreate — TCMotor"
+  },
+  {
+    "file": "supplierpayment.html",
+    "mod": "baseline",
+    "title": "Thanh toán NCC",
+    "badge": "port 1:1 FrmSer_SupplierPayment — Ser_SupplierPayment"
+  },
+  {
+    "file": "support.html",
+    "mod": "baseline",
+    "title": "Hỗ trợ sửa dữ liệu (đã tách)",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "supportreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo hỗ trợ bán hàng (đã xoá)",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "supporttools.html",
+    "mod": "baseline",
+    "title": "Công cụ hỗ trợ sửa dữ liệu",
+    "badge": "port 1:1 cụm Support — 2010.HTC"
+  },
+  {
+    "file": "supporttools2.html",
+    "mod": "baseline",
+    "title": "Sửa phòng ban NVBH & ngày giao",
+    "badge": "port 1:1 cụm Support — 2010.HTC"
+  },
+  {
+    "file": "supporttools3.html",
+    "mod": "baseline",
+    "title": "Sửa HĐ VAT & mã ngân hàng",
+    "badge": "port 1:1 cụm Support — 2010.HTC"
+  },
+  {
+    "file": "supporttools4.html",
+    "mod": "baseline",
+    "title": "Sửa HĐ đại lý (NH/loại bán/NVBH)",
+    "badge": "port 1:1 FrmSupportDlr_Contract_UpdateBankCode/UpdateSalesType/UpdateSMCode — ERP.V15.2025/Support"
+  },
+  {
+    "file": "supporttools5.html",
+    "mod": "baseline",
+    "title": "Sửa/xóa BB giao nhận",
+    "badge": "port 1:1 FrmSupport_BBGN_UpdateProvinceAndDistrict/FrmSupport_Sto_DlvMinutes_Update/Delete — ERP.V15"
+  },
+  {
+    "file": "supportupdateprice.html",
+    "mod": "baseline",
+    "title": "Sửa giá HĐ đại lý",
+    "badge": "port 1:1 FrmSearchForUpdatePrice + FrmSupportUpdatePrice — 2010.HTC"
+  },
+  {
+    "file": "tcgclaimreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo YCBH TCG",
+    "badge": "port 1:1 FrmClaimReport — 2010.HTC/Report"
+  },
+  {
+    "file": "tcgsaleprice.html",
+    "mod": "baseline",
+    "title": "Giá bán TCG",
+    "badge": "port 1:1 FrmMstTCGCarSalePrice — Mst_TCGCarSalePrice"
+  },
+  {
+    "file": "technicallibrary.html",
+    "mod": "baseline",
+    "title": "Thư viện kỹ thuật",
+    "badge": "port 1:1 FrmSer_Technical_Library — TCMotor DMSCarSv"
+  },
+  {
+    "file": "testcarregister.html",
+    "mod": "baseline",
+    "title": "Đăng ký xe trưng bày",
+    "badge": "port 1:1 FrmMngRegister_TestCar — Car_TestCar"
+  },
+  {
+    "file": "testdrive.html",
+    "mod": "baseline",
+    "title": "Lái thử xe",
+    "badge": "port 1:1 FrmMstCarDriverTest — TCMotor"
+  },
+  {
+    "file": "testdriver.html",
+    "mod": "baseline",
+    "title": "Quản lý lái thử",
+    "badge": "port 1:1 FrmMngTestDriver — TCMotor"
+  },
+  {
+    "file": "tkhq.html",
+    "mod": "baseline",
+    "title": "Tờ khai hải quan",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "tracking.html",
+    "mod": "baseline",
+    "title": "Tiến độ xưởng",
+    "badge": "port 1:1 FrmTrackingProcess — Ser_RO_Stage, kanban RO"
+  },
+  {
+    "file": "training.html",
+    "mod": "baseline",
+    "title": "Khóa đào tạo NVBH",
+    "badge": "port 1:1 FrmMst_TrainingCreate/Mng + FrmMst_TrainingDtl — 2010.HTC/Admin"
+  },
+  {
+    "file": "transmin.html",
+    "mod": "baseline",
+    "title": "BB vận chuyển",
+    "badge": "port 1:1 FrmNewTransportMinutes / FrmMngTransportMinutes — Phase2"
+  },
+  {
+    "file": "transpdlv.html",
+    "mod": "baseline",
+    "title": "Xác nhận giao nhận vận chuyển",
+    "badge": "port 1:1 FrmMngDlvMinutes — TERP.TranspClient"
+  },
+  {
+    "file": "transpdlvreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo xác nhận giao xe vận chuyển",
+    "badge": "port 1:1 báo cáo TranspDlvConfirm — Report"
+  },
+  {
+    "file": "transpfee.html",
+    "mod": "baseline",
+    "title": "Phí vận chuyển",
+    "badge": "port 1:1 FrmNewTranspFee / FrmMngTranspFee — Mst_TranspFee"
+  },
+  {
+    "file": "transplan.html",
+    "mod": "baseline",
+    "title": "KH vận chuyển",
+    "badge": "port 1:1 FrmMngPlanTransport / FrmListPlanTransport — Sto_TranspPlan"
+  },
+  {
+    "file": "transporter.html",
+    "mod": "baseline",
+    "title": "Nhà vận tải",
+    "badge": "port 1:1 FrmTransporter/Car/Driver — Admin/Product 2010.HTC"
+  },
+  {
+    "file": "transportinspayment.html",
+    "mod": "baseline",
+    "title": "Thanh toán vận tải + bảo hiểm",
+    "badge": "port 1:1 FrmQuanLyThanhToanVanTaiBaoHiem/FrmTaoThanhToanVanTaiBaoHiem — 2010.HTC Sales/Purchase"
+  },
+  {
+    "file": "transportreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo vận chuyển",
+    "badge": "port 1:1 báo cáo TransportRequest — Report"
+  },
+  {
+    "file": "transpreq-rearrange.html",
+    "mod": "baseline",
+    "title": "YC chuyển kho vận chuyển",
+    "badge": "port 1:1 FrmMngRearCBTranspReq / FrmMngRearrangeTranspReq — dùng chung StoTranspReq với YC thu hồi"
+  },
+  {
+    "file": "transreq.html",
+    "mod": "baseline",
+    "title": "YC vận chuyển",
+    "badge": "port 1:1 FrmNewTransportRequest / FrmMngTransportRequest — Phase2"
+  },
+  {
+    "file": "tstexchangeunit.html",
+    "mod": "baseline",
+    "title": "Quy đổi đơn vị TST",
+    "badge": "port 1:1 FrmTST_Mst_Exchange_Unit — TCMotor DMSCarSv"
+  },
+  {
+    "file": "tstpart.html",
+    "mod": "baseline",
+    "title": "Phụ tùng TST",
+    "badge": "port 1:1 FrmTST_Mst_Part — TCMotor DMSCarSv"
+  },
+  {
+    "file": "unitpricegps.html",
+    "mod": "baseline",
+    "title": "Đơn giá GPS",
+    "badge": "port 1:1 FrmMst_UnitPriceGPS — 2010.HTC/Sales"
+  },
+  {
+    "file": "updatecar.html",
+    "mod": "baseline",
+    "title": "Cập nhật giá xe",
+    "badge": "port 1:1 FrmUpdateCar — CarCarUpdate01, theo VIN"
+  },
+  {
+    "file": "updatectkt.html",
+    "mod": "baseline",
+    "title": "Cập nhật chứng từ kế toán",
+    "badge": "port 1:1 FrmUpdateChungTuKT → Pmt_Payment_UpdateFinancial — số ghi sổ KT trên phiếu TT đã hoàn tất"
+  },
+  {
+    "file": "updateinterestrate.html",
+    "mod": "baseline",
+    "title": "Sửa lãi suất vay",
+    "badge": "port 1:1 FrmUpdate_Pmt_Payment — Sales/Payment"
+  },
+  {
+    "file": "upgradeorder.html",
+    "mod": "baseline",
+    "title": "Đơn hàng nâng cấp",
+    "badge": "port 1:1 FrmUpgradeOrder / FrmUpgradeMngOrderHtc — Sales/Upgrade"
+  },
+  {
+    "file": "upgradereport.html",
+    "mod": "baseline",
+    "title": "Báo cáo đơn hàng nâng cấp",
+    "badge": "port 1:1 báo cáo Upgrade Order — Report"
+  },
+  {
+    "file": "vatinvoice.html",
+    "mod": "baseline",
+    "title": "Hóa đơn VAT HTC",
+    "badge": "port 1:1 FrmMngInvoice — VAT_HTCInvoice header+detail, cụm Bank"
+  },
+  {
+    "file": "vatreport.html",
+    "mod": "baseline",
+    "title": "Báo cáo hóa đơn VAT",
+    "badge": "port 1:1 báo cáo VAT_HTCInvoice — Report"
+  },
+  {
+    "file": "vinhistory.html",
+    "mod": "baseline",
+    "title": "Lịch sử GPS↔VIN",
+    "badge": "port 1:1 FrmMngVinHistoryMap — Sto_StoTransactionGPS"
+  },
+  {
+    "file": "vinmodelorginalmst.html",
+    "mod": "baseline",
+    "title": "Mã VIN gốc theo model",
+    "badge": "port 1:1 FrmVINModelOrginal — TCMotor DMSCarSv/Admin"
+  },
+  {
+    "file": "vinpacking.html",
+    "mod": "baseline",
+    "title": "Đóng thùng xe",
+    "badge": "port 1:1 FrmUpdateVIN_TypeCB — CarVINUpdate_TypeCB"
+  },
+  {
+    "file": "vinproductionyear.html",
+    "mod": "baseline",
+    "title": "Ký tự VIN → năm SX",
+    "badge": "port 1:1 FrmMst_VINProductionYear_Actual"
+  },
+  {
+    "file": "war_auto_send_config_list.html",
+    "mod": "warranty",
+    "title": "Cấu hình gửi Email tự động CSKH",
+    "badge": "port 1:1 FrmAutoSendConfigList.cs — Email_ConfigSendAuto_Get"
+  },
+  {
+    "file": "war_baocao_thiphan_bl_chitiet_dl.html",
+    "mod": "warranty",
+    "title": "Chi tiết thị phần bảo lãnh theo đại lý",
+    "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietBLTheoDaiLy.cs — Pmt_Guarantee"
+  },
+  {
+    "file": "war_bulletin_dealer_search.html",
+    "mod": "warranty",
+    "title": "Tra cứu bản tin kỹ thuật đại lý",
+    "badge": "port 1:1 FrmBulletinDealerSearch.cs — Btl_Bulletin / Btl_Bulletin_VIN"
+  },
+  {
+    "file": "war_bulletin_htc_modify.html",
+    "mod": "warranty",
+    "title": "Sửa bản tin kỹ thuật HTC",
+    "badge": "port 1:1 FrmBulletinHTCModify.cs — Btl_Bulletin / Btl_BulletinDtl / Btl_Bulletin_VIN"
+  },
+  {
+    "file": "war_bulletin_htc_search.html",
+    "mod": "warranty",
+    "title": "Quản lý bản tin kỹ thuật HTC",
+    "badge": "port 1:1 FrmBulletinHTCSearch.cs — Btl_Bulletin / Btl_Bulletin_VIN / Btl_BulletinDtl"
+  },
+  {
+    "file": "war_cam_export_rpt.html",
+    "mod": "warranty",
+    "title": "Báo cáo chi tiết chiến dịch theo đại lý",
+    "badge": "port 1:1 FrmCamExportRpt.cs — Ser_CampaignDealerRpt"
+  },
+  {
+    "file": "war_camp_customer_list.html",
+    "mod": "warranty",
+    "title": "Danh sách khách hàng chiến dịch",
+    "badge": "port 1:1 FrmCamp_CustomerList.cs — Ser_Customer / Ser_Car / Ser_CamContact"
+  },
+  {
+    "file": "war_camp_mkt_dealer_mng.html",
+    "mod": "warranty",
+    "title": "Quản lý chiến dịch Marketing (Đại lý)",
+    "badge": "port 1:1 FrmSer_CampaignMarketingDealerMng.cs + DealerDetail — Ser_CampaignMarketing"
+  },
+  {
+    "file": "war_camp_mkt_list_dealer.html",
+    "mod": "warranty",
+    "title": "Danh sách đại lý chiến dịch Marketing",
+    "badge": "port 1:1 FrmListDealer.cs — Mst_Dealer / Ser_CampaignMarketingDealer"
+  },
+  {
+    "file": "war_chart_warranty_area.html",
+    "mod": "warranty",
+    "title": "Thống kê bảo hành theo khu vực (nguồn gốc)",
+    "badge": "port 1:1 FrmChartWarrantyArea.cs — Ser_ROWarrantyReport / Mst_VINModelOrginal"
+  },
+  {
+    "file": "war_chart_warranty_model.html",
+    "mod": "warranty",
+    "title": "Thống kê bảo hành theo model",
+    "badge": "port 1:1 FrmChartWarrantyModel.cs — Ser_ROWarrantyReport / Mst_VINModelOrginal"
+  },
+  {
+    "file": "war_chart_warranty_month.html",
+    "mod": "warranty",
+    "title": "Thống kê bảo hành theo tháng",
+    "badge": "port 1:1 FrmChartWarrantyMonth.cs — Ser_ROWarrantyReport"
+  },
+  {
+    "file": "war_chitiet_khieunai.html",
+    "mod": "warranty",
+    "title": "Chi tiết khiếu nại theo biển số",
+    "badge": "port 1:1 FrmChiTietKhieuNai.cs — ServiceComplaints / DmsClaimGetByPlateNo"
+  },
+  {
+    "file": "war_csc_customercare_24h.html",
+    "mod": "warranty",
+    "title": "CSKH 24h sau sửa chữa",
+    "badge": "port 1:1 FrmCSCCustomerCare24h.cs — Ser_CustomerCare / Ser_CustomerCare24h"
+  },
+  {
+    "file": "war_csc_customercare_72h.html",
+    "mod": "warranty",
+    "title": "CSKH 72h sau sửa chữa",
+    "badge": "port 1:1 FrmCSCCustomerCare72h.cs — Ser_CustomerCare / Ser_CustomerCare72h"
+  },
+  {
+    "file": "war_csc_customercare_dob.html",
+    "mod": "warranty",
+    "title": "CSKH chúc mừng sinh nhật (DOB)",
+    "badge": "port 1:1 FrmCSCCustomerCareDOB.cs — Ser_CustomerCare / Ser_CustomerCareDOB"
+  },
+  {
+    "file": "war_csc_customercare_maintance.html",
+    "mod": "warranty",
+    "title": "CSKH nhắc bảo dưỡng",
+    "badge": "port 1:1 FrmCSCCustomerCareMaintance.cs — Ser_CustomerCare / Ser_CustomerCareMaintance"
+  },
+  {
+    "file": "war_customer_detail_info.html",
+    "mod": "warranty",
+    "title": "Hồ sơ chi tiết khách hàng dịch vụ & xe",
+    "badge": "port 1:1 FrmCustomerDetailInfo.cs — SerCustomerUpdate & Ser_PlateNo_Exist"
+  },
+  {
+    "file": "war_customer_info_search.html",
+    "mod": "warranty",
+    "title": "Tra cứu thông tin khách hàng dịch vụ",
+    "badge": "port 1:1 FrmCustomerInfoSearch.cs — SerCustomerGetByPaging"
+  },
+  {
+    "file": "war_customer_list.html",
+    "mod": "warranty",
+    "title": "Danh sách khách hàng CSKH",
+    "badge": "port 1:1 FrmCustomerList.cs — SerCustomerCarGet"
+  },
+  {
+    "file": "war_customer_maint_search.html",
+    "mod": "warranty",
+    "title": "Tìm khách hàng sắp đến hạn bảo dưỡng",
+    "badge": "port 1:1 FrmCustomerMainternanceSearch.cs — Ser_Customer / Ser_Car / Ser_CustomerCare"
+  },
+  {
+    "file": "war_customer_normal.html",
+    "mod": "warranty",
+    "title": "Hồ sơ nhanh khách hàng dịch vụ",
+    "badge": "port 1:1 FrmCustomerNormal.cs — CustomerCreate / CustomerUpdate"
+  },
+  {
+    "file": "war_customer_search.html",
+    "mod": "warranty",
+    "title": "Tra cứu nhanh khách hàng dịch vụ",
+    "badge": "port 1:1 FrmCustomerSearch.cs — Ser_Customer / Ser_Car"
+  },
+  {
+    "file": "war_customercare_24h.html",
+    "mod": "warranty",
+    "title": "Quản lý CSKH 24h theo RO đại lý",
+    "badge": "port 1:1 FrmCustomerCare24h.cs — Ser_CustomerCare24h"
+  },
+  {
+    "file": "war_customercare_bth.html",
+    "mod": "warranty",
+    "title": "CSKH nhắc sinh nhật (Ser_CustomerCareBth)",
+    "badge": "port 1:1 FrmCustomerCareBth.cs + FrmCustomerCareBthUpdate.cs — Ser_CustomerCareBth"
+  },
+  {
+    "file": "war_customercare_mace_apoint_date.html",
+    "mod": "warranty",
+    "title": "Danh sách hẹn bảo dưỡng CSKH (MACE)",
+    "badge": "port 1:1 FrmCustomerCareMaceApointDate.cs — Ser_CustomerCareMaceApointDate_Get"
+  },
+  {
+    "file": "war_customercare_mace_update.html",
+    "mod": "warranty",
+    "title": "Cập nhật tình trạng liên hệ CSKH MACE",
+    "badge": "port 1:1 FrmCustomerCareMaceUpdate.cs — Ser_CustomerCareMace_Update"
+  },
+  {
+    "file": "war_customercare_report.html",
+    "mod": "warranty",
+    "title": "Báo cáo tổng hợp CSKH",
+    "badge": "port 1:1 FrmCustomerCareReport.cs — Ser_CustomerCareRpt"
+  },
+  {
+    "file": "war_dealer_history_share_display.html",
+    "mod": "warranty",
+    "title": "Chia sẻ lịch sử sửa chữa liên đại lý",
+    "badge": "port 1:1 FrmDealerHistoryShareDisplay.cs — SerROGetCommon"
+  },
+  {
+    "file": "war_email_config_create.html",
+    "mod": "warranty",
+    "title": "Cấu hình SMTP Email đại lý",
+    "badge": "port 1:1 FrmEmail_ConfigCreate.cs — Email_Config"
+  },
+  {
+    "file": "war_email_customer_list.html",
+    "mod": "warranty",
+    "title": "Danh sách khách hàng gửi Email",
+    "badge": "port 1:1 FrmEmail_CustomerList.cs — Ser_Customer / Email_SendEmail"
+  },
+  {
+    "file": "war_email_report_autosend.html",
+    "mod": "warranty",
+    "title": "Báo cáo gửi Email tự động",
+    "badge": "port 1:1 FrmEmail_ReportAutoSend.cs — Email_ConfigSendAuto / Email_SendEmail"
+  },
+  {
+    "file": "war_email_search.html",
+    "mod": "warranty",
+    "title": "Tra cứu lịch sử gửi Email CSKH",
+    "badge": "port 1:1 FrmEmail_Search.cs — Temp_Email_Get / _Detail"
+  },
+  {
+    "file": "war_email_temp_list.html",
+    "mod": "warranty",
+    "title": "Danh sách mẫu Email CSKH",
+    "badge": "port 1:1 FrmEmail_TempEmailList.cs — Email_TempEmail"
+  },
+  {
+    "file": "war_htc_update_reg_date.html",
+    "mod": "warranty",
+    "title": "HTC Cập nhật ngày đăng ký bảo hành",
+    "badge": "port 1:1 FrmHTCUpdateWarrantyRegistrationDate.cs — SerCarHTCUpdateWarrantyDate"
+  },
+  {
+    "file": "war_maintenance_slip_detail.html",
+    "mod": "warranty",
+    "title": "Chi tiết phiếu bảo trì xe lưu kho",
+    "badge": "port 1:1 FrmMaintenanceSlipDetail.cs — StoF_Maintain / StoF_MaintainMain / StoF_MaintainMix"
+  },
+  {
+    "file": "war_member_voucher.html",
+    "mod": "warranty",
+    "title": "Voucher hội viên theo RO",
+    "badge": "port 1:1 FrmMember_Voucher.cs — WA_OSCarSv_Crd_MemberVoucher_Get"
+  },
+  {
+    "file": "war_mng_grt_claim.html",
+    "mod": "warranty",
+    "title": "Quản lý công văn nhận nợ bảo lãnh (Bank)",
+    "badge": "port 1:1 FrmMngGrtClaim.cs — Pmt_GrtClaim / Pmt_GrtClaimDetail"
+  },
+  {
+    "file": "war_only_car_search_public.html",
+    "mod": "warranty",
+    "title": "Tra cứu xe toàn hệ thống",
+    "badge": "port 1:1 FrmOnlyCarSearchPublic.cs — SerCustomerCarGetPaging"
+  },
+  {
+    "file": "war_pivot_car_verified_ctmcare.html",
+    "mod": "warranty",
+    "title": "Pivot xe xác thực CSKH",
+    "badge": "port 1:1 FrmPivotCarVerifiedCtmCare.cs — ReportCarVerifiedCtmCare"
+  },
+  {
+    "file": "war_pivot_ctm_visit.html",
+    "mod": "warranty",
+    "title": "Báo cáo Pivot khách thăm Showroom",
+    "badge": "port 1:1 FrmPivotCtmVisit.cs — Dlr_CtmVisit"
+  },
+  {
+    "file": "war_print_export_supplies.html",
+    "mod": "warranty",
+    "title": "In phiếu xuất vật tư bảo dưỡng",
+    "badge": "port 1:1 FrmPrintExportSupplies.cs — StoF_Maintain"
+  },
+  {
+    "file": "war_query_loyalty_member.html",
+    "mod": "warranty",
+    "title": "Truy vấn hội viên Loyalty",
+    "badge": "port 1:1 FrmQuery_LoyaltyMember.cs — Map_QueryDealer_Member_Create"
+  },
+  {
+    "file": "war_report_htc_htmv_search.html",
+    "mod": "warranty",
+    "title": "Báo cáo bảo hành HTC - HTMV",
+    "badge": "port 1:1 FrmWarrantyReportHTC_HTMV_Search.cs — Ser_ROWarrantyReportHTMV_Get"
+  },
+  {
+    "file": "war_report_htc_rlu_search.html",
+    "mod": "warranty",
+    "title": "Báo cáo bảo hành xe Solati (RLU / RLUU)",
+    "badge": "port 1:1 FrmWarrantyReportHTC_RLU_Search.cs — Ser_ROWarrantyReportHTC_RLU_Get"
+  },
+  {
+    "file": "war_report_warranty_xeluukho.html",
+    "mod": "warranty",
+    "title": "Báo cáo xe lưu kho bảo hành",
+    "badge": "port 1:1 FrmReportWarranty_XeLuuKho.cs — Rpt_DMSSer_XeLuuKho"
+  },
+  {
+    "file": "war_rpt_car_warranty_info.html",
+    "mod": "warranty",
+    "title": "Tra cứu thông tin bảo hành xe",
+    "badge": "port 1:1 FrmRptCarWarrantyInformation.cs — Rpt_DMSSer_Car_Warranty_Information / Ser_MST_ROWarrantyR"
+  },
+  {
+    "file": "war_send_sms_advertisement.html",
+    "mod": "warranty",
+    "title": "Gửi tin nhắn SMS Quảng cáo",
+    "badge": "port 1:1 FrmSendSMSAdvertisement.cs — Sms_Batch / Sms_Send"
+  },
+  {
+    "file": "war_send_sms_other.html",
+    "mod": "warranty",
+    "title": "Gửi tin nhắn SMS Khác (CSKH)",
+    "badge": "port 1:1 FrmSendSMSOther.cs — Sms_Batch / Sms_Send"
+  },
+  {
+    "file": "war_show_popup_warranty_date.html",
+    "mod": "warranty",
+    "title": "Cập nhật ngày bảo hành đại lý",
+    "badge": "port 1:1 FrmShowPopupWarrantyDate.cs — Inv_CarWarrantyUpdate"
+  },
+  {
+    "file": "war_sms_customer_search.html",
+    "mod": "warranty",
+    "title": "Tìm kiếm khách hàng nhận SMS",
+    "badge": "port 1:1 FrmSMSCustomerSearch.cs — Ser_Customer / Ser_Car"
+  },
+  {
+    "file": "war_sms_mng.html",
+    "mod": "warranty",
+    "title": "Quản lý lô & lịch sử gửi SMS CSKH",
+    "badge": "port 1:1 FrmSMSMng.cs — SMS_Batch_Get / _Cancel"
+  },
+  {
+    "file": "war_sms_price_dealer.html",
+    "mod": "warranty",
+    "title": "Bảng giá gửi SMS theo đại lý / đầu số",
+    "badge": "port 1:1 FrmSMSPriceDealer.cs — Mst_PriceSend"
+  },
+  {
+    "file": "war_support_ser_app.html",
+    "mod": "warranty",
+    "title": "Hỗ trợ lịch hẹn dịch vụ đa đại lý",
+    "badge": "port 1:1 FrmSupport_Ser_App.cs — idocNet_Support_Ser_App_Get"
+  },
+  {
+    "file": "war_warranty_report_show.html",
+    "mod": "warranty",
+    "title": "Xem & in báo cáo bảo hành",
+    "badge": "port 1:1 FrmWarrantyReportShow.cs — Ser_ROWarrantyReport / Ser_ROAttachment"
+  },
+  {
+    "file": "warningemail.html",
+    "mod": "baseline",
+    "title": "Email nhận cảnh báo",
+    "badge": "port 1:1 FrmMst_Warning_Email"
+  },
+  {
+    "file": "warranty_report_htc_search.html",
+    "mod": "service",
+    "title": "Tra cứu báo cáo bảo hành HTC (FrmWarrantyReportHTCSearch)",
+    "badge": "port 1:1 FrmWarrantyReportHTCSearch.cs — Ser_ROWarrantyReport / Ser_RO / Mst_Dealer"
+  },
+  {
+    "file": "warranty_report_htc_view_ckd.html",
+    "mod": "service",
+    "title": "Xem chi tiết báo cáo bảo hành CKD (FrmWarrantyReportHTCView_CKD)",
+    "badge": "port 1:1 FrmWarrantyReportHTCView_CKD.cs — Ser_ROWarrantyReport / Ser_ROWarrantyReportServiceItems /"
+  },
+  {
+    "file": "warranty_report_htc_view_htmv.html",
+    "mod": "service",
+    "title": "Xem chi tiết báo cáo bảo hành HTMV (FrmWarrantyReportHTCView_HTMV)",
+    "badge": "port 1:1 FrmWarrantyReportHTCView_HTMV.cs — Ser_ROWarrantyReport / Ser_ROWarrantyReportServiceItems "
+  },
+  {
+    "file": "warrantyattach.html",
+    "mod": "baseline",
+    "title": "Đính kèm & báo cáo BH",
+    "badge": "port 1:1 FrmROAttachment + FrmWarrantyReportAcceptRpt — TCMotor"
+  },
+  {
+    "file": "warrantybypart.html",
+    "mod": "baseline",
+    "title": "BH theo phụ tùng chính",
+    "badge": "port 1:1 FrmReportWarranty_MainPart — TCMotor/Warranty"
+  },
+  {
+    "file": "warrantyclaim.html",
+    "mod": "baseline",
+    "title": "Đề nghị bảo hành",
+    "badge": "port 1:1 FrmWarrantyReportDealerSearch/HTCSearch/HTCApproved — TCMotor"
+  },
+  {
+    "file": "warrantyextensiondatelog.html",
+    "mod": "baseline",
+    "title": "Gia hạn bảo hành VIN",
+    "badge": "port 1:1 FrmMstWarrantyExtensionDateMng — TCMotor DMSCarSv/Admin"
+  },
+  {
+    "file": "warrantyperiod.html",
+    "mod": "baseline",
+    "title": "Thời hạn bảo hành theo model",
+    "badge": "port 1:1 FrmMngMst_WarrantyPeriod — TCMotor"
+  },
+  {
+    "file": "warrantyregdate.html",
+    "mod": "baseline",
+    "title": "Ngày đăng ký bảo hành",
+    "badge": "port 1:1 FrmHTCSearch/UpdateWarrantyRegistrationDate — TCMotor"
+  },
+  {
+    "file": "warrantystats.html",
+    "mod": "baseline",
+    "title": "Thống kê bảo hành",
+    "badge": "port 1:1 FrmChartWarrantyDealer/Month + FrmTK_WarrantyModel — TCMotor"
+  },
+  {
+    "file": "warrantyworkmst.html",
+    "mod": "baseline",
+    "title": "Hạng mục công bảo hành",
+    "badge": "port 1:1 FrmMstWarrantyWorkMng — TCMotor DMSCarSv/Admin"
+  },
+  {
+    "file": "wclaim.html",
+    "mod": "baseline",
+    "title": "Bảo hành dịch vụ",
+    "badge": "port 1:1"
+  },
+  {
+    "file": "wext.html",
+    "mod": "baseline",
+    "title": "Gia hạn bảo hành",
+    "badge": "port 1:1 FrmMstWarrantyExtension — TCMotor"
+  },
+  {
+    "file": "wh_auto_mapvin_storage_available.html",
+    "mod": "warehouse",
+    "title": "Tỷ lệ phân bổ tổng MapVIN (3 miền)",
+    "badge": "port 1:1 FrmAuto_MapVIN_Storage_Available.cs — Auto_MapVIN_DistributionSumRate"
+  },
+  {
+    "file": "wh_auto_mapvin_storage_rate.html",
+    "mod": "warehouse",
+    "title": "Tỷ lệ phân bổ Map VIN theo kho (Auto_MapVIN_StorageRate)",
+    "badge": "port 1:1 FrmAuto_MapVIN_StorageRate.cs — Auto_MapVIN_StorageRate"
+  },
+  {
+    "file": "wh_baocao_mapvin.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Map VIN",
+    "badge": "port 1:1 FrmBaocaoMapVin.cs — Rpt_MapVIN"
+  },
+  {
+    "file": "wh_bc_lichsu_doimau_carid.html",
+    "mod": "warehouse",
+    "title": "Báo cáo lịch sử đổi màu xe theo CarID",
+    "badge": "port 1:1 FrmBC_LichSuDoiMauCarID.cs — Rpt_CarColorChangeHistory"
+  },
+  {
+    "file": "wh_bc_tonghop_kh_kinhdoanh_dl.html",
+    "mod": "warehouse",
+    "title": "Tổng hợp Kế hoạch kinh doanh Đại lý",
+    "badge": "port 1:1 FrmBCTongHopKHKinhDoanhDL.cs — Rpt_BusinessPlan_Summary_WH"
+  },
+  {
+    "file": "wh_bc_tonghop_solieu_bh_dh_sx_tk.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Tổng hợp số liệu BH-ĐH-SX-TK",
+    "badge": "port 1:1 FrmBCTongHopSoLieuBH_DH_SX_TK.cs — SalesBalanceOrder_Get"
+  },
+  {
+    "file": "wh_bc_tonghop_solieu_bh_dh_sx_tk_detail.html",
+    "mod": "warehouse",
+    "title": "Chi tiết Báo cáo BH-ĐH-SX-TK",
+    "badge": "port 1:1 FrmBCTongHopSoLieuBH_DH_SX_TK_Detail.cs — SalesBalanceOrder_UpdateMulti"
+  },
+  {
+    "file": "wh_bc_tonghop_xe_daily.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Tổng hợp xe tại Đại lý",
+    "badge": "port 1:1 FrmBCTongHopXeDaiLy.cs — Rpt_SummaryCarAtDealerX_New20230306"
+  },
+  {
+    "file": "wh_bc_tonghop_xe_dl_gps.html",
+    "mod": "warehouse",
+    "title": "BC Tổng hợp xe lắp/tháo GPS tại đại lý",
+    "badge": "port 1:1 FrmBCTongHopXeDaiLy_GPS.cs — Rpt_CarMapGPSAtDealer_Summary"
+  },
+  {
+    "file": "wh_car_cancel.html",
+    "mod": "warehouse",
+    "title": "Hủy xe & Cập nhật cờ xe",
+    "badge": "port 1:1 FrmCarCancel.cs — Car_Car / CarCarCancel / CarCarUpdate02"
+  },
+  {
+    "file": "wh_car_cancel_type.html",
+    "mod": "warehouse",
+    "title": "Danh mục loại hủy xe",
+    "badge": "port 1:1 FrmCarCancelType.cs — Mst_CarCancelType"
+  },
+  {
+    "file": "wh_car_deli_out_but_not_duty.html",
+    "mod": "warehouse",
+    "title": "Báo cáo xe đã xuất nhưng chưa HT nghĩa vụ GD",
+    "badge": "port 1:1 FrmCarDeliOutButNotDuty.cs — RptCarDeliveryOut_ButNotDutyComplete"
+  },
+  {
+    "file": "wh_car_deli_out_but_not_duty_by_spec.html",
+    "mod": "warehouse",
+    "title": "Báo cáo xe đã xuất chưa HT nghĩa vụ theo Spec",
+    "badge": "port 1:1 FrmCarDeliOutButNotDutyBySpec.cs — RptCarDeliveryOut_ButNotDutyComplete"
+  },
+  {
+    "file": "wh_car_vin_get_for_rdinvoice.html",
+    "mod": "warehouse",
+    "title": "Tìm VIN cho Đề nghị giao hóa đơn thu hồi",
+    "badge": "port 1:1 FrmCar_VIN_Get_ForRDInvoice.cs — CarVINGet_ForRDInvoice_New_WH"
+  },
+  {
+    "file": "wh_car_vin_get_for_reqmortgage.html",
+    "mod": "warehouse",
+    "title": "Tìm VIN tạo Đề nghị thế chấp",
+    "badge": "port 1:1 FrmCar_VIN_Get_ForReqMortgage.cs — Car_VIN_Get_ForReqMortgage"
+  },
+  {
+    "file": "wh_car_vin_get_for_reqredeem.html",
+    "mod": "warehouse",
+    "title": "Tìm VIN tạo Đề nghị giải chấp",
+    "badge": "port 1:1 FrmCar_VIN_Get_ForReqRedeem.cs — Car_VIN_Get_ForReqRedeem"
+  },
+  {
+    "file": "wh_config_mapvin_carinput.html",
+    "mod": "warehouse",
+    "title": "Cấu hình Cầu Map VIN tự động (Config_MapVINCarCarInput)",
+    "badge": "port 1:1 FrmMngConfig_MapVINCarCarInput.cs — Config_MapVINCarCarInput"
+  },
+  {
+    "file": "wh_five_dealer_stock_pivot.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Tồn kho 5 đại lý Pivot",
+    "badge": "port 1:1 FrmFiveDealerStockPivot.cs — RptStatistic_GrpDealer03_New20181115"
+  },
+  {
+    "file": "wh_khsx_tonghop_tt_hanghoa.html",
+    "mod": "warehouse",
+    "title": "KHSX Tổng hợp Tình trạng Hàng hóa",
+    "badge": "port 1:1 FrmKHSXTongHopTTHangHoa.cs — RptWO_OrderAndSchedule_01_WH_New20181119"
+  },
+  {
+    "file": "wh_mapvin_detail.html",
+    "mod": "warehouse",
+    "title": "Chi tiết lượt chạy Map VIN tự động (Auto_MapVIN)",
+    "badge": "port 1:1 FrmMapVINDetail.cs — Auto_MapVIN_Get"
+  },
+  {
+    "file": "wh_mapvin_tudong.html",
+    "mod": "warehouse",
+    "title": "Chạy Job Map VIN tự động",
+    "badge": "port 1:1 FrmMapVINTuDong.cs — Auto_MapVIN"
+  },
+  {
+    "file": "wh_mst_atmv_new_spec.html",
+    "mod": "warehouse",
+    "title": "Thiết lập Map VIN cho sản phẩm mới (Mst_ATMV_NewSpec)",
+    "badge": "port 1:1 FrmMstSetUpMapVinForNewProducts.cs — Mst_ATMV_NewSpec"
+  },
+  {
+    "file": "wh_mst_kho_ao_mapvin.html",
+    "mod": "warehouse",
+    "title": "Thiết lập chia kho ảo Map VIN (Mst_MapVINSupplyDistributionSum)",
+    "badge": "port 1:1 FrmMst_Kho_Ao_MapVin.cs — Mst_MapVINSupplyDistributionSum"
+  },
+  {
+    "file": "wh_new_car_retrieve.html",
+    "mod": "warehouse",
+    "title": "Tạo & Duyệt Lệnh thu hồi xe (Sto_CarRetrieve)",
+    "badge": "port 1:1 FrmNewCarRetrieve.cs — Sto_CarRetrieve"
+  },
+  {
+    "file": "wh_new_rearcb_transpreq.html",
+    "mod": "warehouse",
+    "title": "Tạo & Duyệt YCVT đóng thùng",
+    "badge": "port 1:1 FrmNewRearCBTranspReq.cs — Sto_TranspReq / Sto_RearrangeCBDetail"
+  },
+  {
+    "file": "wh_new_rearcbsc.html",
+    "mod": "warehouse",
+    "title": "Tạo & Duyệt lệnh chuyển kho đóng thùng (Sto_RearrangeCB)",
+    "badge": "port 1:1 FrmNewRearCBSC.cs — Sto_RearrangeCB"
+  },
+  {
+    "file": "wh_nhap_xuat_ton.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Nhập Xuất Tồn trong kỳ",
+    "badge": "port 1:1 FrmNhapXuatTon.cs — Rpt_NhapXuatTonTrongKy_New20190213"
+  },
+  {
+    "file": "wh_pivot_car_on_way.html",
+    "mod": "warehouse",
+    "title": "Báo cáo xe trên đường (RptStatistic_HTCStockOutOnWay)",
+    "badge": "port 1:1 FrmPivotCarOnWay.cs — RptStatistic_HTCStockOutOnWay"
+  },
+  {
+    "file": "wh_pivot_pdi.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Pivot Kho xe sau PDI (PDI_VIN)",
+    "badge": "port 1:1 FrmPivotPDI.cs — PDI_VIN_Get"
+  },
+  {
+    "file": "wh_pivot_rearrange_cb.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Pivot tình trạng đóng thùng (Sto_RearrangeCB)",
+    "badge": "port 1:1 FrmPivotRearrangeCB.cs — RptPivot_RearrangeCB"
+  },
+  {
+    "file": "wh_pivot_shipping_rpt.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Pivot Shipping / XNK",
+    "badge": "port 1:1 FrmPivotShippingRpt.cs — Car_VIN_Get_WH_New20181119"
+  },
+  {
+    "file": "wh_pivot_tonkho.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Pivot Tồn kho theo kho",
+    "badge": "port 1:1 FrmPivotTonkho.cs — RptStatistic_HTCStock02_New20230509"
+  },
+  {
+    "file": "wh_pivot_transp_plan.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Pivot Kế hoạch vận tải (Sto_TranspPlan)",
+    "badge": "port 1:1 FrmPivotTranspPlan.cs — Rpt_PivotTransPlan_WH_New20181119"
+  },
+  {
+    "file": "wh_pivot_transp_plan_f.html",
+    "mod": "warehouse",
+    "title": "Báo cáo kế hoạch vận tải (ĐVVT xác nhận)",
+    "badge": "port 1:1 FrmPivotTranspPlanF.cs — ReportPivotTranspPlanByStatusDVVT, Stage='F'"
+  },
+  {
+    "file": "wh_port_type.html",
+    "mod": "warehouse",
+    "title": "Danh mục Loại cảng (Mst_PortType)",
+    "badge": "port 1:1 FrmPortType.cs — Mst_PortType"
+  },
+  {
+    "file": "wh_ql_dinhvi_xe_dl.html",
+    "mod": "warehouse",
+    "title": "Quản lý định vị xe tại Đại lý",
+    "badge": "port 1:1 FrmMngQLDinhViXeTaiDaiLy.cs — Sto_StoBalanceGPS & Sto_DlvMinutes"
+  },
+  {
+    "file": "wh_ql_dinhvi_xe_duong.html",
+    "mod": "warehouse",
+    "title": "Quản lý lịch trình xe trên đường",
+    "badge": "port 1:1 FrmMngQLDinhViXeTrenDuong.cs — Sto_DlvMinutes & Sto_StoBalanceGPS"
+  },
+  {
+    "file": "wh_report_min_inventory.html",
+    "mod": "warehouse",
+    "title": "Quản lý tồn kho tối thiểu (Mst_MinInventory)",
+    "badge": "port 1:1 FrmReportMinInventory.cs — Mst_MinInventory"
+  },
+  {
+    "file": "wh_rpt_giao_xe_sai_dd_dl.html",
+    "mod": "warehouse",
+    "title": "BC Giao xe sai địa điểm đại lý đăng ký (StoFGPS)",
+    "badge": "port 1:1 FrmRptGiaoXeSaiDDDaiLyDangKy.cs — Rpt_CarDeliveryNotAddressDealerRegis"
+  },
+  {
+    "file": "wh_rpt_stock_and_sales_dealer.html",
+    "mod": "warehouse",
+    "title": "So sánh Tồn kho và Bán hàng Đại lý",
+    "badge": "port 1:1 FrmRptStockAndSalesDealer.cs — RptStockAndSalesDealerX_V2"
+  },
+  {
+    "file": "wh_rpt_thietbi_unmap_chuanhapkho.html",
+    "mod": "warehouse",
+    "title": "Báo cáo thiết bị đã tháo (Unmap) chưa nhập kho",
+    "badge": "port 1:1 FrmRptThietBiUnMapChuaNhapKho.cs — Rpt_GPSDvUnMapButNotInSto_ForGPS"
+  },
+  {
+    "file": "wh_rpt_xe_chuyen_sai_vung.html",
+    "mod": "warehouse",
+    "title": "BC Xe chuyển sai vùng thị trường chính (StoFGPS)",
+    "badge": "port 1:1 FrmRptXeChuyenSaiVungTTChinh.cs — Rpt_CarChangeProvinceWhenDelivery"
+  },
+  {
+    "file": "wh_rpt_xe_nhapkho_lap_gps.html",
+    "mod": "warehouse",
+    "title": "Báo cáo xe nhập kho và lắp GPS",
+    "badge": "port 1:1 FrmRptXeNhapKhoVaLapGPS.cs — Rpt_CarInStoAndMapGPS"
+  },
+  {
+    "file": "wh_st_mininvbalance_add.html",
+    "mod": "warehouse",
+    "title": "Thêm mới Định mức tồn tối thiểu (St_MinInvBalance_Add)",
+    "badge": "port 1:1 Frm_St_MinInvBalance_Add.cs — St_MinInvBalance"
+  },
+  {
+    "file": "wh_st_mininvbalance_copy.html",
+    "mod": "warehouse",
+    "title": "Sao chép định mức tồn tối thiểu",
+    "badge": "port 1:1 Frm_St_MinInvBalance_Copy.cs — St_MinInvBalance"
+  },
+  {
+    "file": "wh_st_mininvbalance_update.html",
+    "mod": "warehouse",
+    "title": "Cập nhật định mức tồn tối thiểu",
+    "badge": "port 1:1 Frm_St_MinInvBalance_Update.cs — St_MinInvBalance"
+  },
+  {
+    "file": "wh_st_mininvbalance_viewrpt.html",
+    "mod": "warehouse",
+    "title": "Báo cáo định mức tồn tối thiểu",
+    "badge": "port 1:1 FrmSt_MinInvBalance_ViewRpt.cs — St_MinInvBalance"
+  },
+  {
+    "file": "wh_status_stock_report.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Trạng thái tồn kho ĐN / HP / NB",
+    "badge": "port 1:1 FrmStatusStockReport.cs — StatusReportStockCollection"
+  },
+  {
+    "file": "wh_sto_balance_gps.html",
+    "mod": "warehouse",
+    "title": "Tồn kho thiết bị GPS (Sto_StoBalanceGPS)",
+    "badge": "port 1:1 FrmStoBalanceGPS.cs — Sto_StoBalanceGPS_Get"
+  },
+  {
+    "file": "wh_ton_ho_so_ngan_hang.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Tồn Hồ sơ Ngân hàng",
+    "badge": "port 1:1 FrmTon_HoSoNganHang.cs — Rpt_TonHoSoNganHang_WH_New20181119"
+  },
+  {
+    "file": "wh_ton_pi.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Tồn PI",
+    "badge": "port 1:1 FrmTonPI.cs — RptStatistic_PIInStock_WH_New20181119"
+  },
+  {
+    "file": "wh_ton_pi_for_tsp_plan.html",
+    "mod": "warehouse",
+    "title": "Danh sách tồn PI cho KH vận chuyển (RptStatistic_PIInStock_ForTrspPlan)",
+    "badge": "port 1:1 FrmTonPIForTspPlan.cs — RptStatistic_PIInStock_ForTrspPlan"
+  },
+  {
+    "file": "wh_tonkho.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Tồn kho phân tuổi",
+    "badge": "port 1:1 FrmTonkho.cs — RptStatistic_HTCStock01_New20220321"
+  },
+  {
+    "file": "wh_tonkho_dl.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Tồn kho Đại lý",
+    "badge": "port 1:1 FrmTonKhoDL.cs — RptStatistic_GrpDealerInStock02"
+  },
+  {
+    "file": "wh_tonkho_htc.html",
+    "mod": "warehouse",
+    "title": "Báo cáo tồn kho xe HTC (RptStockInHTC)",
+    "badge": "port 1:1 FrmTonkhoHTC.cs — RptStockInHTC"
+  },
+  {
+    "file": "wh_tp_list_fake_vin.html",
+    "mod": "warehouse",
+    "title": "Danh sách Fake VIN chờ lên kế hoạch",
+    "badge": "port 1:1 FrmTPListFakeVin.cs — Sto_TranspPlan / GetTFVCode"
+  },
+  {
+    "file": "wh_transp_pivot_transp_plan.html",
+    "mod": "warehouse",
+    "title": "Báo cáo kế hoạch vận tải (TranspClient)",
+    "badge": "port 1:1 FrmTranspPivotTranspPlan.cs — Rpt_PivotTransPlan"
+  },
+  {
+    "file": "wh_transporter_car.html",
+    "mod": "warehouse",
+    "title": "Danh mục Xe vận chuyển (Mst_TransporterCar)",
+    "badge": "port 1:1 FrmTransporterCar.cs — Mst_TransporterCar"
+  },
+  {
+    "file": "wh_transporter_driver.html",
+    "mod": "warehouse",
+    "title": "Danh mục Tài xế vận chuyển (Mst_TransporterDriver)",
+    "badge": "port 1:1 FrmTransporterDriver.cs — Mst_TransporterDriver"
+  },
+  {
+    "file": "wh_unmap_recover.html",
+    "mod": "warehouse",
+    "title": "Phục hồi map thiết bị GPS (Unmap Recover)",
+    "badge": "port 1:1 FrmUnmapRecover.cs — Sto_StoBalanceGPS_RecoverMap"
+  },
+  {
+    "file": "wh_vin_history_map.html",
+    "mod": "warehouse",
+    "title": "Lịch sử map VIN - GPS (Sto_StoTransactionGPS)",
+    "badge": "port 1:1 FrmVinHistoryMap.cs — Rpt_StoTransactionGPS_MapAndUnMap"
+  },
+  {
+    "file": "wh_vin_map.html",
+    "mod": "warehouse",
+    "title": "Map VIN thủ công",
+    "badge": "port 1:1 FrmVinMap.cs — CarVINMap / Car_Car / Car_VIN"
+  },
+  {
+    "file": "wh_vin_unmap.html",
+    "mod": "warehouse",
+    "title": "Gỡ & Chặn Map VIN",
+    "badge": "port 1:1 FrmVinUnmap.cs — CarVINUnmap / CarCarUpdate01"
+  },
+  {
+    "file": "wh_xuat_kho.html",
+    "mod": "warehouse",
+    "title": "Báo cáo Xuất kho Pivot",
+    "badge": "port 1:1 FrmXuatKho.cs — RptStatistic_HTCStockOut01_New20230306"
+  },
+  {
+    "file": "wholesaledeal.html",
+    "mod": "baseline",
+    "title": "Bán buôn xe ĐL→ĐL",
+    "badge": "port 1:1 FrmNewDealToDealer — SalesDealer"
+  },
+  {
+    "file": "wholesalereport.html",
+    "mod": "baseline",
+    "title": "Báo cáo bán buôn ĐL",
+    "badge": "port 1:1 báo cáo Deal To Dealer — Report"
+  },
+  {
+    "file": "woschedule.html",
+    "mod": "baseline",
+    "title": "Lịch sản xuất / ETA",
+    "badge": "port 1:1 FrmImportETAMng — WO_Schedule, Sales/WorkOrder"
+  }
+];

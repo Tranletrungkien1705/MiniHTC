@@ -1,0 +1,257 @@
+import React, { useEffect, useState } from 'react'
+import { api, fmtDate, fmtMoney } from '../api'
+import { SCREENS_CATALOG } from '../data/screensCatalog'
+import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar } from '../components/UiKit'
+
+const SER_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'service')
+const RO_FLOW = ['HRO', 'INGA', 'RPRD', 'CEND', 'PAID', 'FNS']
+
+export default function ServiceModulePage() {
+  const [tab, setTab] = useState('ro')
+  const [msg, setMsg] = useState(null)
+
+  // 1. Repair Orders
+  const [ros, setRos] = useState([])
+  const [roFilter, setRoFilter] = useState({ status: '', plate: '' })
+  const [roForm, setRoForm] = useState({
+    dealerCode: '', licensePlate: '', vin: '', cusName: '', km: '15000',
+    assistant: 'CVDV01', levelOfInspection: '1', cusRequest: 'Bảo dưỡng định kỳ', cusWaiting: true,
+    services: [{ serCode: 'BD15K', serName: 'Bảo dưỡng 15.000 km', cause: 'Định kỳ', engineer: 'KTV01', expenseType: 'ROREPAIR', rOType: 'BDD', amount: 450000 }],
+    parts: [{ partCode: 'OIL-5W30', partName: 'Dầu động cơ 5W30', unit: 'Lít', needQty: 4, unitPrice: 180000, expenseType: 'ROREPAIR' }]
+  })
+  const [roDetail, setRoDetail] = useState(null)
+
+  // 2. Parts Stock-In & Order Parts
+  const [stockIns, setStockIns] = useState([])
+  const [orderParts, setOrderParts] = useState([])
+  const [ptQ, setPtQ] = useState('')
+
+  const loadRos = async () => { try { setRos((await api.repairOrders(roFilter)).items) } catch (e) { setMsg({ ok: false, text: e.message }) } }
+  const loadParts = async () => {
+    try {
+      const [si, op] = await Promise.all([api.serStockIns({ stockInNo: ptQ }), api.serOrderParts({})])
+      setStockIns(si.items); setOrderParts(op.items)
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+
+  useEffect(() => {
+    if (tab === 'ro') loadRos()
+    else if (tab === 'parts') loadParts()
+  }, [tab])
+
+  const createRo = async (e) => {
+    e.preventDefault()
+    try {
+      const services = roForm.services.filter(s => s.serCode.trim()).map(s => ({ ...s, amount: Number(s.amount) || 0 }))
+      const parts = roForm.parts.filter(p => p.partCode.trim()).map(p => ({ ...p, needQty: Number(p.needQty) || 1, unitPrice: Number(p.unitPrice) || 0 }))
+      const r = await api.repairOrderCreate({ ...roForm, services, parts })
+      const roNo = r.roNo || r.rONo || r.RONo || ''
+      setMsg({ ok: true, text: `Đã tạo Lệnh sửa chữa ${roNo}` })
+      setRoForm(p => ({ ...p, licensePlate: '', cusName: '' }))
+      loadRos()
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  }
+
+  const advRo = async (no, nextStatus) => {
+    try {
+      const extra = nextStatus === 'PAID' ? { isCusPaymentAll: '1' } : {}
+      await api.repairOrderAdvance(no, nextStatus, extra)
+      setMsg({ ok: true, text: `Đã chuyển ${no} → ${nextStatus}` })
+      loadRos()
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Dịch vụ Xưởng & Phụ tùng (Service)"
+        subtitle="Lệnh sửa chữa đa dòng Công việc + Phụ tùng (Ser_RO), Kho phụ tùng & 55 màn ser_*.html / warranty_*.html"
+      />
+      {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
+
+      <TabBar
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { key: 'ro', label: 'Lệnh sửa chữa (RO)', count: ros.length },
+          { key: 'parts', label: 'Kho phụ tùng & Đặt hàng PT', count: stockIns.length },
+          { key: 'screens', label: '55 màn Dịch vụ Xưởng', count: SER_SCREENS.length },
+        ]}
+      />
+
+      {tab === 'ro' && (
+        <>
+          <form className="card" onSubmit={createRo}>
+            <div className="section-h"><span>Tiếp nhận & Tạo Lệnh sửa chữa mới (Ser_RO)</span></div>
+            <div className="form-grid">
+              <PickerField label="Đại lý" type="dealer" value={roForm.dealerCode} onChange={v => setRoForm({ ...roForm, dealerCode: v })} required />
+              <div><label>Biển số xe *</label><input value={roForm.licensePlate} onChange={e => setRoForm({ ...roForm, licensePlate: e.target.value })} placeholder="30A-12345" required /></div>
+              <PickerField label="Số khung VIN" type="availVin" value={roForm.vin} onChange={v => setRoForm({ ...roForm, vin: v })} />
+              <div><label>Tên khách hàng</label><input value={roForm.cusName} onChange={e => setRoForm({ ...roForm, cusName: e.target.value })} placeholder="Nguyễn Văn A" /></div>
+              <div><label>Số Km</label><input value={roForm.km} onChange={e => setRoForm({ ...roForm, km: e.target.value })} /></div>
+              <div><label>Cố vấn DV *</label><input value={roForm.assistant} onChange={e => setRoForm({ ...roForm, assistant: e.target.value })} required /></div>
+              <div><label>Cấp kiểm tra *</label><select value={roForm.levelOfInspection} onChange={e => setRoForm({ ...roForm, levelOfInspection: e.target.value })}><option value="1">Cấp 1</option><option value="2">Cấp 2</option><option value="3">Cấp 3</option></select></div>
+              <div><label>Yêu cầu KH</label><input value={roForm.cusRequest} onChange={e => setRoForm({ ...roForm, cusRequest: e.target.value })} /></div>
+            </div>
+
+            <div className="section-h">
+              <span>Công việc dịch vụ</span>
+              <button type="button" className="btn xs ghost" onClick={() => setRoForm(p => ({ ...p, services: [...p.services, { serCode: '', serName: '', cause: '', engineer: 'KTV01', expenseType: 'ROREPAIR', rOType: 'SCC', amount: 0 }] }))}>+ Thêm công việc</button>
+            </div>
+            <div className="table-wrap" style={{ marginBottom: 10 }}>
+              <table>
+                <thead><tr><th>Mã CV *</th><th>Tên công việc</th><th>KTV</th><th>Loại RO</th><th>Chi phí</th><th>Tiền công</th><th></th></tr></thead>
+                <tbody>
+                  {roForm.services.map((s, idx) => (
+                    <tr key={idx}>
+                      <td><input value={s.serCode} onChange={e => { const ls = [...roForm.services]; ls[idx].serCode = e.target.value; setRoForm({ ...roForm, services: ls }) }} style={{ width: 90 }} required /></td>
+                      <td><input value={s.serName} onChange={e => { const ls = [...roForm.services]; ls[idx].serName = e.target.value; setRoForm({ ...roForm, services: ls }) }} /></td>
+                      <td><input value={s.engineer} onChange={e => { const ls = [...roForm.services]; ls[idx].engineer = e.target.value; setRoForm({ ...roForm, services: ls }) }} style={{ width: 80 }} /></td>
+                      <td><select value={s.rOType} onChange={e => { const ls = [...roForm.services]; ls[idx].rOType = e.target.value; setRoForm({ ...roForm, services: ls }) }}><option value="BDD">BDD</option><option value="SCC">SCC</option><option value="SCD">SCD</option><option value="PDI">PDI</option></select></td>
+                      <td><select value={s.expenseType} onChange={e => { const ls = [...roForm.services]; ls[idx].expenseType = e.target.value; setRoForm({ ...roForm, services: ls }) }}><option value="ROREPAIR">Khách trả</option><option value="ROWARRANTY">Bảo hành</option><option value="ROINSURANCE">Bảo hiểm</option><option value="LOCAL">Nội bộ</option></select></td>
+                      <td><input type="number" value={s.amount} onChange={e => { const ls = [...roForm.services]; ls[idx].amount = e.target.value; setRoForm({ ...roForm, services: ls }) }} style={{ width: 100 }} /></td>
+                      <td>{roForm.services.length > 1 && <button type="button" className="btn xs danger" onClick={() => setRoForm(p => ({ ...p, services: p.services.filter((_, i) => i !== idx) }))}>×</button>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="section-h">
+              <span>Phụ tùng / Vật tư</span>
+              <button type="button" className="btn xs ghost" onClick={() => setRoForm(p => ({ ...p, parts: [...p.parts, { partCode: '', partName: '', unit: 'Cái', needQty: 1, unitPrice: 0, expenseType: 'ROREPAIR' }] }))}>+ Thêm phụ tùng</button>
+            </div>
+            <div className="table-wrap" style={{ marginBottom: 10 }}>
+              <table>
+                <thead><tr><th>Mã PT</th><th>Tên phụ tùng</th><th>ĐVT</th><th>SL</th><th>Đơn giá</th><th></th></tr></thead>
+                <tbody>
+                  {roForm.parts.map((pt, idx) => (
+                    <tr key={idx}>
+                      <td><input value={pt.partCode} onChange={e => { const ls = [...roForm.parts]; ls[idx].partCode = e.target.value; setRoForm({ ...roForm, parts: ls }) }} style={{ width: 110 }} /></td>
+                      <td><input value={pt.partName} onChange={e => { const ls = [...roForm.parts]; ls[idx].partName = e.target.value; setRoForm({ ...roForm, parts: ls }) }} /></td>
+                      <td><input value={pt.unit} onChange={e => { const ls = [...roForm.parts]; ls[idx].unit = e.target.value; setRoForm({ ...roForm, parts: ls }) }} style={{ width: 65 }} /></td>
+                      <td><input type="number" min="1" value={pt.needQty} onChange={e => { const ls = [...roForm.parts]; ls[idx].needQty = e.target.value; setRoForm({ ...roForm, parts: ls }) }} style={{ width: 65 }} /></td>
+                      <td><input type="number" value={pt.unitPrice} onChange={e => { const ls = [...roForm.parts]; ls[idx].unitPrice = e.target.value; setRoForm({ ...roForm, parts: ls }) }} style={{ width: 105 }} /></td>
+                      <td><button type="button" className="btn xs danger" onClick={() => setRoForm(p => ({ ...p, parts: p.parts.filter((_, i) => i !== idx) }))}>×</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <button type="submit" className="btn">Tạo Lệnh sửa chữa (RO)</button>
+          </form>
+
+          <div className="card">
+            <div className="toolbar">
+              <input placeholder="Biển số..." value={roFilter.plate} onChange={e => setRoFilter({ ...roFilter, plate: e.target.value })} />
+              <select value={roFilter.status} onChange={e => setRoFilter({ ...roFilter, status: e.target.value })}>
+                <option value="">Tất cả TT</option>
+                {RO_FLOW.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+              <button type="button" className="btn sm" onClick={loadRos}>Tìm RO</button>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Số RO</th><th>Biển số</th><th>Khách hàng</th><th>CV / PT</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                <tbody>
+                  {ros.map(r => {
+                    const roNo = r.roNo || r.rONo || r.RONo
+                    const idx = RO_FLOW.indexOf(r.status)
+                    const next = idx >= 0 && idx < RO_FLOW.length - 1 ? RO_FLOW[idx + 1] : null
+                    return (
+                      <tr key={roNo}>
+                        <td className="mono"><b>{roNo}</b></td>
+                        <td>{r.licensePlate}</td>
+                        <td>{r.cusName || '—'}</td>
+                        <td>{r.services} CV / {r.parts} PT</td>
+                        <td className="right">{fmtMoney(r.total)}</td>
+                        <td><StatusBadge value={r.status} /></td>
+                        <td className="row">
+                          <button type="button" className="btn xs ghost" onClick={async () => { try { setRoDetail(await api.repairOrderGet(roNo)) } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Chi tiết</button>
+                          {(r.status === 'CRE' || r.status === 'PRT') && <button type="button" className="btn xs success" onClick={async () => { try { await api.repairOrderCreateRo(roNo); loadRos() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Tạo RO</button>}
+                          {next && <button type="button" className="btn xs" onClick={() => advRo(roNo, next)}>→ {next}</button>}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {roDetail && (
+            <Modal title={`Chi tiết RO: ${roDetail.ro?.roNo || roDetail.ro?.rONo || ''}`} size="wide" onClose={() => setRoDetail(null)}>
+              <h4 style={{ margin: '0 0 6px' }}>Công việc</h4>
+              <div className="table-wrap" style={{ marginBottom: 12 }}>
+                <table>
+                  <thead><tr><th>Mã CV</th><th>Tên CV</th><th>Loại</th><th>Tiền công</th></tr></thead>
+                  <tbody>{(roDetail.services || []).map((s, i) => <tr key={i}><td className="mono">{s.serCode}</td><td>{s.serName}</td><td>{s.rOType}</td><td className="right">{fmtMoney(s.amount)}</td></tr>)}</tbody>
+                </table>
+              </div>
+              <h4 style={{ margin: '0 0 6px' }}>Phụ tùng</h4>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Mã PT</th><th>Tên PT</th><th>SL</th><th>Đơn giá</th></tr></thead>
+                  <tbody>{(roDetail.parts || []).map((p, i) => <tr key={i}><td className="mono">{p.partCode}</td><td>{p.partName}</td><td>{p.needQty}</td><td className="right">{fmtMoney(p.unitPrice)}</td></tr>)}</tbody>
+                </table>
+              </div>
+            </Modal>
+          )}
+        </>
+      )}
+
+      {tab === 'parts' && (
+        <div className="split-2">
+          <div className="card">
+            <div className="card-header">
+              <h3 className="card-title">Kế toán nhập kho phụ tùng ({stockIns.length})</h3>
+              <div className="row">
+                <input placeholder="Số phiếu nhập..." value={ptQ} onChange={e => setPtQ(e.target.value)} style={{ width: 150 }} />
+                <button type="button" className="btn xs" onClick={loadParts}>Tìm</button>
+              </div>
+            </div>
+            <div className="table-wrap" style={{ maxHeight: 420, overflowY: 'auto' }}>
+              <table>
+                <thead><tr><th>Số phiếu nhập</th><th>Đại lý</th><th>NCC</th><th>Ngày</th><th>Tổng tiền</th></tr></thead>
+                <tbody>
+                  {stockIns.slice(0, 60).map((x, i) => (
+                    <tr key={x.stockInNo || i}>
+                      <td className="mono"><b>{x.stockInNo || '—'}</b></td>
+                      <td>{x.dealerCode || '—'}</td>
+                      <td>{x.supplierCode || '—'}</td>
+                      <td>{fmtDate(x.stockInDate || x.createdDate)}</td>
+                      <td className="right">{fmtMoney(x.totalAmount || x.amount)}</td>
+                    </tr>
+                  ))}
+                  {stockIns.length === 0 && <tr><td colSpan={5} className="muted center">Chưa có phiếu nhập kho PT.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-header"><h3 className="card-title">Đơn đặt hàng phụ tùng ({orderParts.length})</h3></div>
+            <div className="table-wrap" style={{ maxHeight: 420, overflowY: 'auto' }}>
+              <table>
+                <thead><tr><th>Số đơn PT</th><th>Đại lý</th><th>Ngày đặt</th><th>Trạng thái</th></tr></thead>
+                <tbody>
+                  {orderParts.slice(0, 60).map((x, i) => (
+                    <tr key={x.orderPartNo || i}>
+                      <td className="mono"><b>{x.orderPartNo || '—'}</b></td>
+                      <td>{x.dealerCode || '—'}</td>
+                      <td>{fmtDate(x.createdDate)}</td>
+                      <td><StatusBadge value={x.status || x.orderPartStatus} /></td>
+                    </tr>
+                  ))}
+                  {orderParts.length === 0 && <tr><td colSpan={4} className="muted center">Chưa có đơn đặt hàng PT.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'screens' && <ScreenListPanel screens={SER_SCREENS} title="55 màn hình Dịch vụ Xưởng (ser_*.html + warranty_*.html)" />}
+    </div>
+  )
+}

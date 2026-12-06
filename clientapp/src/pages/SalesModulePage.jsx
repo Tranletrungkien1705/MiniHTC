@@ -1,0 +1,573 @@
+import React, { useEffect, useState } from 'react'
+import { api, fmtDate, fmtMoney, todayIso } from '../api'
+import { SCREENS_CATALOG } from '../data/screensCatalog'
+import { Flash, Modal, PageHeader, PickerField, PopupPickerModal, ScreenListPanel, StatusBadge, TabBar } from '../components/UiKit'
+
+const SALES_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'sales')
+
+export default function SalesModulePage() {
+  const [tab, setTab] = useState('so')
+  const [msg, setMsg] = useState(null)
+
+  // 1. Sales Orders
+  const [soList, setSoList] = useState([])
+  const [soFilter, setSoFilter] = useState({ status: '', type: '', dealer: '' })
+  const [soForm, setSoForm] = useState({
+    dealerCode: '', orderType: 'Plan', payType: 'VONDAILY',
+    lines: [{ modelCode: '', specCode: '', colorCode: '', contractType: 'NORMAL', yearProduction: String(new Date().getFullYear()), requestedQuantity: 1, requestedDate: todayIso(), unitPrice: 650000000, remarkDL: '' }]
+  })
+  const [soDetail, setSoDetail] = useState(null)
+  const [soPickLine, setSoPickLine] = useState(null)
+
+  // 2. Dealer Contracts
+  const [dcList, setDcList] = useState([])
+  const [dcFilter, setDcFilter] = useState({ status: '', dealer: '' })
+  const [dcForm, setDcForm] = useState({
+    dealerContractNo: '', dealerContractNoUser: '', dealerCode: '', contractDate: todayIso(),
+    cars: [{ carId: '', unitPrice: 650000000 }]
+  })
+  const [dcDetail, setDcDetail] = useState(null)
+
+  // 3. Delivery Orders
+  const [doList, setDoList] = useState([])
+  const [doFilter, setDoFilter] = useState({ status: '', dealer: '' })
+  const [doDetail, setDoDetail] = useState(null)
+  const [doForm, setDoForm] = useState({ dealerCode: '', cars: [{ vin: '', modelCode: '' }] })
+
+  // 4. Deals (FrmMngDeal)
+  const [deals, setDeals] = useState([])
+  const [dealFilter, setDealFilter] = useState({ dealerCode: '', dealNo: '', customerName: '' })
+  const [curDeal, setCurDeal] = useState(null)
+  const [dealLines, setDealLines] = useState([])
+  const [newDeal, setNewDeal] = useState({
+    dealerCode: '', dealNoUser: '', customerCodeBuyer: 'KH001', salesType: 'RETAIL', flagPDI: '1',
+    cars: [{ carId: '', cusInvoiceNo: '', cusInvoiceDate: todayIso(), priceAFVAT: 680000000 }]
+  })
+
+  const loadSo = async () => {
+    try { const r = await api.salesOrders(soFilter); setSoList(r.items) } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+  const loadDc = async () => {
+    try { const r = await api.dealerContracts(dcFilter); setDcList(r.items) } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+  const loadDo = async () => {
+    try { const r = await api.deliveryOrders(doFilter); setDoList(r.items) } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+  const loadDeals = async () => {
+    try { const r = await api.dealsManageSearch(dealFilter); setDeals(r.items) } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+
+  useEffect(() => {
+    if (tab === 'so') loadSo()
+    else if (tab === 'dc') loadDc()
+    else if (tab === 'do') loadDo()
+    else if (tab === 'deal') loadDeals()
+  }, [tab])
+
+  const createSo = async (e) => {
+    e.preventDefault()
+    try {
+      const lines = soForm.lines.filter(l => l.modelCode.trim()).map(l => ({
+        ...l,
+        requestedQuantity: Number(l.requestedQuantity) || 1,
+        unitPrice: Number(l.unitPrice) || 0,
+        requestedDate: l.requestedDate || null
+      }))
+      const r = await api.salesOrderCreate({ dealerCode: soForm.dealerCode, orderType: soForm.orderType, payType: soForm.payType || null, lines })
+      setMsg({ ok: true, text: `Đã tạo đơn đặt hàng ${r.soCode} (${r.lines} dòng)` })
+      setSoForm(p => ({ ...p, lines: [{ modelCode: '', specCode: '', colorCode: '', contractType: 'NORMAL', yearProduction: String(new Date().getFullYear()), requestedQuantity: 1, requestedDate: todayIso(), unitPrice: 650000000, remarkDL: '' }] }))
+      loadSo()
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  }
+
+  const doSoAct = async (code, act, body) => {
+    try {
+      let payload = body
+      if (act === 'approve1' && !payload?.lines) {
+        const d = await api.salesOrderLines(code)
+        payload = {
+          salesPolicy: 'SP01',
+          sPCode: 'SP01',
+          expectedMonth: todayIso(),
+          lines: (d.lines || []).map(l => ({
+            modelCode: l.modelCode,
+            specCode: l.specCode || '',
+            colorCode: l.colorCode || '',
+            approvedQuantity: Number(l.requestedQuantity) || 1,
+            approvedDate: todayIso(),
+            unitPriceInit: Number(l.unitPrice) >= 1 ? Number(l.unitPrice) : 650000000,
+          }))
+        }
+      }
+      await api.salesOrderAction(code, act, payload)
+      setMsg({ ok: true, text: `Đã thực hiện [${act}] cho ${code}` })
+      loadSo()
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  }
+
+  const createDc = async (e) => {
+    e.preventDefault()
+    try {
+      const cars = dcForm.cars.filter(c => c.carId.trim()).map(c => ({ carId: c.carId.trim(), unitPrice: Number(c.unitPrice) || 0 }))
+      const r = await api.dealerContractCreate({
+        dealerContractNo: dcForm.dealerContractNo || null,
+        dealerContractNoUser: dcForm.dealerContractNoUser || null,
+        dealerCode: dcForm.dealerCode,
+        contractDate: dcForm.contractDate || null,
+        cars
+      })
+      setMsg({ ok: true, text: `Đã tạo Hợp đồng đại lý ${r.dealerContractNo} (${r.cars} xe)` })
+      setDcForm({ dealerContractNo: '', dealerContractNoUser: '', dealerCode: dcForm.dealerCode, contractDate: todayIso(), cars: [{ carId: '', unitPrice: 650000000 }] })
+      loadDc()
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  }
+
+  const createDo = async (e) => {
+    e.preventDefault()
+    try {
+      const cars = doForm.cars.filter(c => c.vin.trim()).map(c => ({ vin: c.vin.trim(), modelCode: c.modelCode || null }))
+      const r = await api.deliveryOrderCreate({ dealerCode: doForm.dealerCode, cars })
+      setMsg({ ok: true, text: `Đã tạo Lệnh xuất xe ${r.doNo} (${r.cars} xe)` })
+      setDoForm(p => ({ ...p, cars: [{ vin: '', modelCode: '' }] }))
+      loadDo()
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  }
+
+  const openDealDetail = async (dealNo) => {
+    try {
+      const r = await api.dealsManageGet(dealNo)
+      setCurDeal({
+        ...r.deal,
+        dealNoUser: r.deal.dealNoUser || '',
+        customerCodeBuyer: r.deal.customerCodeBuyer || '',
+        salesType: r.deal.salesType || 'RETAIL',
+        bankCode: r.deal.bankCode || '',
+        salesManCode: r.deal.salesManCode || '',
+      })
+      setDealLines((r.details || []).map(x => ({
+        carId: x.carId, vin: x.vin || x.carId, plateNo: x.plateNo || '',
+        deliveryDate: x.deliveryDate ? String(x.deliveryDate).slice(0, 10) : '',
+        cusInvoiceNo: x.cusInvoiceNo || '', priceAFVAT: x.priceAFVAT || 0
+      })))
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  }
+
+  const saveDealEdit = async () => {
+    if (!curDeal) return
+    try {
+      await api.dealsManageSave(curDeal.dealNo, {
+        dealNoUser: curDeal.dealNoUser, customerCodeBuyer: curDeal.customerCodeBuyer,
+        salesType: curDeal.salesType, bankCode: curDeal.bankCode, salesManCode: curDeal.salesManCode
+      })
+      await api.dealsManageSavePlates(curDeal.dealNo, {
+        items: dealLines.map(c => ({ carId: c.carId, plateNo: c.plateNo, deliveryDate: c.deliveryDate || null, cusInvoiceNo: c.cusInvoiceNo || null }))
+      })
+      setMsg({ ok: true, text: `Đã cập nhật Giao dịch ${curDeal.dealNo}` })
+      loadDeals()
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  }
+
+  const createNewDeal = async (e) => {
+    e.preventDefault()
+    try {
+      const cars = newDeal.cars.filter(c => c.carId.trim()).map(c => ({
+        carId: c.carId.trim(), cusInvoiceNo: c.cusInvoiceNo || null,
+        cusInvoiceDate: c.cusInvoiceDate || null, priceAFVAT: Number(c.priceAFVAT) || 0
+      }))
+      const r = await api.dealerDealCreate({
+        dealerCode: newDeal.dealerCode, dealNoUser: newDeal.dealNoUser || null,
+        customerCodeBuyer: newDeal.customerCodeBuyer, salesType: newDeal.salesType,
+        flagPDI: newDeal.flagPDI, cars
+      })
+      setMsg({ ok: true, text: `Đã tạo Giao dịch bán lẻ ${r.dealNo} (${r.cars} xe)` })
+      loadDeals()
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Bán hàng & Phân phối Đại lý (Sales)"
+        subtitle="Đơn đặt hàng đa dòng (SOR), Hợp đồng đại lý (DC), Lệnh xuất xe (DO), Giao dịch bán lẻ (FrmMngDeal) & 83 màn sales_*.html"
+      />
+      {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
+
+      <TabBar
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { key: 'so', label: 'Đơn đặt hàng (SOR)', count: soList.length },
+          { key: 'dc', label: 'Hợp đồng đại lý (DC)', count: dcList.length },
+          { key: 'do', label: 'Lệnh xuất xe (DO)', count: doList.length },
+          { key: 'deal', label: 'Giao dịch bán lẻ (FrmMngDeal)', count: deals.length },
+          { key: 'screens', label: '83 màn Bán hàng', count: SALES_SCREENS.length },
+        ]}
+      />
+
+      {tab === 'so' && (
+        <>
+          <form className="card" onSubmit={createSo}>
+            <div className="section-h">
+              <span>Tạo Đơn đặt hàng đa dòng (Ord_SalesOrderRoot)</span>
+              <button type="button" className="btn xs ghost" onClick={() => setSoForm(p => ({ ...p, lines: [...p.lines, { modelCode: '', specCode: '', colorCode: '', contractType: 'NORMAL', yearProduction: String(new Date().getFullYear()), requestedQuantity: 1, requestedDate: todayIso(), unitPrice: 650000000, remarkDL: '' }] }))}>
+                + Thêm dòng xe
+              </button>
+            </div>
+            <div className="form-grid">
+              <PickerField label="Đại lý" type="dealer" value={soForm.dealerCode} onChange={v => setSoForm({ ...soForm, dealerCode: v })} required />
+              <div>
+                <label>Loại đơn hàng</label>
+                <select value={soForm.orderType} onChange={e => setSoForm({ ...soForm, orderType: e.target.value })}>
+                  <option value="Plan">Plan — Theo kế hoạch</option>
+                  <option value="UnPlan">UnPlan — Ngoài kế hoạch</option>
+                </select>
+              </div>
+              <div>
+                <label>Hình thức TT</label>
+                <select value={soForm.payType} onChange={e => setSoForm({ ...soForm, payType: e.target.value })}>
+                  <option value="VONDAILY">VONDAILY — Vốn đại lý</option>
+                  <option value="BAOLANH">BAOLANH — Bảo lãnh</option>
+                  <option value="LC">LC — Thư tín dụng</option>
+                </select>
+              </div>
+            </div>
+            <div className="table-wrap" style={{ marginBottom: 10 }}>
+              <table>
+                <thead><tr><th>Model *</th><th>Spec</th><th>Màu</th><th>Số lượng *</th><th>Ngày yêu cầu</th><th>Đơn giá</th><th>Ghi chú ĐL</th><th></th></tr></thead>
+                <tbody>
+                  {soForm.lines.map((l, idx) => (
+                    <tr key={idx}>
+                      <td>
+                        <div className="picker-box">
+                          <input value={l.modelCode} onChange={e => { const ls = [...soForm.lines]; ls[idx].modelCode = e.target.value; setSoForm({ ...soForm, lines: ls }) }} style={{ width: 95 }} placeholder="Model" required />
+                          <button type="button" className="btn xs ghost" onClick={() => setSoPickLine({ idx, field: 'model' })}>…</button>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="picker-box">
+                          <input value={l.specCode} onChange={e => { const ls = [...soForm.lines]; ls[idx].specCode = e.target.value; setSoForm({ ...soForm, lines: ls }) }} style={{ width: 95 }} placeholder="Spec" />
+                          <button type="button" className="btn xs ghost" onClick={() => setSoPickLine({ idx, field: 'spec' })}>…</button>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="picker-box">
+                          <input value={l.colorCode} onChange={e => { const ls = [...soForm.lines]; ls[idx].colorCode = e.target.value; setSoForm({ ...soForm, lines: ls }) }} style={{ width: 80 }} placeholder="Màu" />
+                          <button type="button" className="btn xs ghost" onClick={() => setSoPickLine({ idx, field: 'color' })}>…</button>
+                        </div>
+                      </td>
+                      <td><input type="number" min="1" value={l.requestedQuantity} onChange={e => { const ls = [...soForm.lines]; ls[idx].requestedQuantity = e.target.value; setSoForm({ ...soForm, lines: ls }) }} style={{ width: 65 }} /></td>
+                      <td><input type="date" value={l.requestedDate} onChange={e => { const ls = [...soForm.lines]; ls[idx].requestedDate = e.target.value; setSoForm({ ...soForm, lines: ls }) }} /></td>
+                      <td><input type="number" value={l.unitPrice} onChange={e => { const ls = [...soForm.lines]; ls[idx].unitPrice = e.target.value; setSoForm({ ...soForm, lines: ls }) }} style={{ width: 115 }} /></td>
+                      <td><input value={l.remarkDL} onChange={e => { const ls = [...soForm.lines]; ls[idx].remarkDL = e.target.value; setSoForm({ ...soForm, lines: ls }) }} style={{ width: 120 }} /></td>
+                      <td>{soForm.lines.length > 1 && <button type="button" className="btn xs danger" onClick={() => setSoForm(p => ({ ...p, lines: p.lines.filter((_, i) => i !== idx) }))}>×</button>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <button type="submit" className="btn">Tạo Đơn đặt hàng (SOR)</button>
+          </form>
+
+          {soPickLine && (
+            <PopupPickerModal
+              type={soPickLine.field}
+              onClose={() => setSoPickLine(null)}
+              onSelect={(row) => {
+                const ls = [...soForm.lines]
+                if (soPickLine.field === 'model') ls[soPickLine.idx].modelCode = row.modelCode || ''
+                if (soPickLine.field === 'spec') {
+                  ls[soPickLine.idx].specCode = row.specCode || ''
+                  if (row.modelCode && !ls[soPickLine.idx].modelCode) ls[soPickLine.idx].modelCode = row.modelCode
+                }
+                if (soPickLine.field === 'color') ls[soPickLine.idx].colorCode = row.colorCode || ''
+                setSoForm({ ...soForm, lines: ls })
+              }}
+            />
+          )}
+
+          <div className="card">
+            <div className="toolbar">
+              <input placeholder="Mã đại lý..." value={soFilter.dealer} onChange={e => setSoFilter({ ...soFilter, dealer: e.target.value })} />
+              <select value={soFilter.status} onChange={e => setSoFilter({ ...soFilter, status: e.target.value })}>
+                <option value="">Tất cả trạng thái</option><option value="P">P — Chờ duyệt</option><option value="A1">A1 — Duyệt C1</option><option value="A2">A2 — Duyệt C2</option><option value="R">R — Từ chối</option><option value="C">C — Huỷ</option>
+              </select>
+              <button type="button" className="btn sm" onClick={loadSo}>Tìm SO</button>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Số SO</th><th>Đại lý</th><th>Loại</th><th>Hình thức TT</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
+                <tbody>
+                  {soList.map(o => (
+                    <tr key={o.soCode}>
+                      <td className="mono"><b>{o.soCode}</b></td>
+                      <td>{o.dealerCode}</td>
+                      <td>{o.orderType}</td>
+                      <td>{o.payType || '—'}</td>
+                      <td><StatusBadge value={o.status} /></td>
+                      <td>{fmtDate(o.createdAt || o.createdDate)}</td>
+                      <td className="row">
+                        <button type="button" className="btn xs ghost" onClick={async () => { try { setSoDetail(await api.salesOrderLines(o.soCode)) } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Dòng</button>
+                        {o.status === 'P' && <button type="button" className="btn xs success" onClick={() => doSoAct(o.soCode, 'approve1', {})}>Duyệt C1</button>}
+                        {o.status === 'A1' && <button type="button" className="btn xs" onClick={() => doSoAct(o.soCode, 'approve2', {})}>Duyệt C2</button>}
+                        {o.status === 'P' && <button type="button" className="btn xs danger" onClick={() => doSoAct(o.soCode, 'cancel', {})}>Huỷ</button>}
+                      </td>
+                    </tr>
+                  ))}
+                  {soList.length === 0 && <tr><td colSpan={7} className="muted center">Không có đơn đặt hàng.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {soDetail && (
+            <Modal title={`Chi tiết dòng SO: ${soDetail.soCode}`} onClose={() => setSoDetail(null)}>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Model</th><th>Spec</th><th>Màu</th><th>SL YC</th><th>Đơn giá</th><th>Ghi chú</th></tr></thead>
+                  <tbody>
+                    {(soDetail.lines || []).map((l, i) => (
+                      <tr key={i}><td>{l.modelCode}</td><td>{l.specCode}</td><td>{l.colorCode}</td><td>{l.requestedQuantity}</td><td className="right">{fmtMoney(l.unitPrice)}</td><td>{l.remarkDL || '—'}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Modal>
+          )}
+        </>
+      )}
+
+      {tab === 'dc' && (
+        <>
+          <form className="card" onSubmit={createDc}>
+            <div className="section-h">
+              <span>Tạo Hợp đồng Đại lý (CT_DealerContract)</span>
+              <button type="button" className="btn xs ghost" onClick={() => setDcForm(p => ({ ...p, cars: [...p.cars, { carId: '', unitPrice: 650000000 }] }))}>+ Thêm xe</button>
+            </div>
+            <div className="form-grid">
+              <PickerField label="Đại lý" type="dealer" value={dcForm.dealerCode} onChange={v => setDcForm({ ...dcForm, dealerCode: v })} required />
+              <div><label>Số HĐ (tự sinh nếu trống)</label><input value={dcForm.dealerContractNo} onChange={e => setDcForm({ ...dcForm, dealerContractNo: e.target.value })} placeholder="Tự sinh DC..." /></div>
+              <div><label>Số HĐ ĐL</label><input value={dcForm.dealerContractNoUser} onChange={e => setDcForm({ ...dcForm, dealerContractNoUser: e.target.value })} /></div>
+              <div><label>Ngày HĐ</label><input type="date" value={dcForm.contractDate} onChange={e => setDcForm({ ...dcForm, contractDate: e.target.value })} /></div>
+            </div>
+            <div className="table-wrap" style={{ marginBottom: 10 }}>
+              <table>
+                <thead><tr><th>CarId / VIN *</th><th>Đơn giá</th><th></th></tr></thead>
+                <tbody>
+                  {dcForm.cars.map((c, idx) => (
+                    <tr key={idx}>
+                      <td><PickerField type="car" value={c.carId} onChange={v => { const cs = [...dcForm.cars]; cs[idx].carId = v; setDcForm({ ...dcForm, cars: cs }) }} /></td>
+                      <td><input type="number" value={c.unitPrice} onChange={e => { const cs = [...dcForm.cars]; cs[idx].unitPrice = e.target.value; setDcForm({ ...dcForm, cars: cs }) }} /></td>
+                      <td>{dcForm.cars.length > 1 && <button type="button" className="btn xs danger" onClick={() => setDcForm(p => ({ ...p, cars: p.cars.filter((_, i) => i !== idx) }))}>×</button>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <button type="submit" className="btn">Tạo Hợp đồng đại lý</button>
+          </form>
+
+          <div className="card">
+            <div className="toolbar">
+              <input placeholder="Mã ĐL..." value={dcFilter.dealer} onChange={e => setDcFilter({ ...dcFilter, dealer: e.target.value })} />
+              <select value={dcFilter.status} onChange={e => setDcFilter({ ...dcFilter, status: e.target.value })}>
+                <option value="">Tất cả TT</option><option value="P">P — Chờ duyệt</option><option value="A">A — Đã duyệt</option><option value="R">R — Từ chối</option><option value="C">C — Huỷ</option>
+              </select>
+              <button type="button" className="btn sm" onClick={loadDc}>Tìm HĐ</button>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Số HĐ</th><th>Đại lý</th><th>Ngày HĐ</th><th>Số xe</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                <tbody>
+                  {dcList.map(c => (
+                    <tr key={c.dealerContractNo}>
+                      <td className="mono"><b>{c.dealerContractNo}</b></td>
+                      <td>{c.dealerCode}</td>
+                      <td>{fmtDate(c.contractDate)}</td>
+                      <td>{c.cars}</td>
+                      <td className="right">{fmtMoney(c.totalAmount)}</td>
+                      <td><StatusBadge value={c.status} /></td>
+                      <td className="row">
+                        <button type="button" className="btn xs ghost" onClick={async () => { try { setDcDetail(await api.dealerContractCars(c.dealerContractNo)) } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Xe</button>
+                        {c.status === 'P' && <button type="button" className="btn xs success" onClick={async () => { try { await api.dealerContractAction(c.dealerContractNo, 'approve'); loadDc() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Duyệt</button>}
+                        {c.status === 'A' && <button type="button" className="btn xs danger" onClick={async () => { try { await api.dealerContractAction(c.dealerContractNo, 'cancel'); loadDc() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Huỷ</button>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {dcDetail && (
+            <Modal title="Danh sách xe trong Hợp đồng" onClose={() => setDcDetail(null)}>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>CarId</th><th>Model</th><th>Spec</th><th>Màu</th><th>Đơn giá</th></tr></thead>
+                  <tbody>
+                    {(dcDetail.cars || []).map((x, i) => (
+                      <tr key={i}><td className="mono">{x.carId}</td><td>{x.modelCode}</td><td>{x.specCode}</td><td>{x.colorCode}</td><td className="right">{fmtMoney(x.unitPrice)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Modal>
+          )}
+        </>
+      )}
+
+      {tab === 'do' && (
+        <>
+          <form className="card" onSubmit={createDo}>
+            <div className="section-h">
+              <span>Tạo Lệnh xuất xe (Car_DeliveryOrder)</span>
+              <button type="button" className="btn xs ghost" onClick={() => setDoForm(p => ({ ...p, cars: [...p.cars, { vin: '', modelCode: '' }] }))}>+ Thêm VIN</button>
+            </div>
+            <div className="form-grid">
+              <PickerField label="Đại lý nhận" type="dealer" value={doForm.dealerCode} onChange={v => setDoForm({ ...doForm, dealerCode: v })} required />
+            </div>
+            <div className="table-wrap" style={{ marginBottom: 10 }}>
+              <table>
+                <thead><tr><th>VIN *</th><th>Model</th><th></th></tr></thead>
+                <tbody>
+                  {doForm.cars.map((c, idx) => (
+                    <tr key={idx}>
+                      <td><PickerField type="availVin" value={c.vin} onChange={v => { const cs = [...doForm.cars]; cs[idx].vin = v; setDoForm({ ...doForm, cars: cs }) }} onPickRow={r => { const cs = [...doForm.cars]; cs[idx].modelCode = r.modelCode || ''; setDoForm({ ...doForm, cars: cs }) }} /></td>
+                      <td><input value={c.modelCode} onChange={e => { const cs = [...doForm.cars]; cs[idx].modelCode = e.target.value; setDoForm({ ...doForm, cars: cs }) }} /></td>
+                      <td>{doForm.cars.length > 1 && <button type="button" className="btn xs danger" onClick={() => setDoForm(p => ({ ...p, cars: p.cars.filter((_, i) => i !== idx) }))}>×</button>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <button type="submit" className="btn">Tạo Lệnh xuất xe</button>
+          </form>
+
+          <div className="card">
+            <div className="toolbar">
+              <input placeholder="Đại lý..." value={doFilter.dealer} onChange={e => setDoFilter({ ...doFilter, dealer: e.target.value })} />
+              <select value={doFilter.status} onChange={e => setDoFilter({ ...doFilter, status: e.target.value })}>
+                <option value="">Tất cả TT</option><option value="P">P — Chờ duyệt</option><option value="A1">A1 — Duyệt C1</option><option value="A2">A2 — Duyệt C2</option>
+              </select>
+              <button type="button" className="btn sm" onClick={loadDo}>Tìm DO</button>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Số DO</th><th>Đại lý</th><th>ĐVVC</th><th>Số xe</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
+                <tbody>
+                  {doList.map(o => (
+                    <tr key={o.doNo}>
+                      <td className="mono"><b>{o.doNo}</b></td>
+                      <td>{o.dealerCode} {o.dealerName ? `— ${o.dealerName}` : ''}</td>
+                      <td>{o.transportCompanyName || '—'}</td>
+                      <td>{o.cars}</td>
+                      <td><StatusBadge value={o.status} /></td>
+                      <td>{fmtDate(o.createdAt)}</td>
+                      <td className="row">
+                        <button type="button" className="btn xs ghost" onClick={async () => { try { setDoDetail(await api.deliveryOrderGet(o.doNo)) } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Chi tiết</button>
+                        {o.status === 'P' && <button type="button" className="btn xs success" onClick={async () => { try { await api.deliveryOrderApprove1(o.doNo); setMsg({ ok: true, text: `Đã duyệt C1 ${o.doNo}` }); loadDo() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Duyệt C1</button>}
+                        {o.status === 'A1' && <button type="button" className="btn xs" onClick={async () => { try { await api.deliveryOrderApprove2(o.doNo); setMsg({ ok: true, text: `Đã duyệt C2 ${o.doNo}` }); loadDo() } catch (e) { setMsg({ ok: false, text: e.message }) } }}>Duyệt C2</button>}
+                      </td>
+                    </tr>
+                  ))}
+                  {doList.length === 0 && <tr><td colSpan={7} className="muted center">Không có lệnh xuất xe.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {doDetail && (
+            <Modal title={`Chi tiết DO: ${doDetail.do?.doNo || ''}`} size="wide" onClose={() => setDoDetail(null)}>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>VIN</th><th>Model</th><th>Kho</th><th>Tỉ lệ TT</th><th>Tỉ lệ BL</th></tr></thead>
+                  <tbody>
+                    {(doDetail.cars || []).map((c, i) => (
+                      <tr key={i}><td className="mono">{c.vin}</td><td>{c.modelCode}</td><td>{c.storageCode || '—'}</td><td>{c.paymentPercent ?? '—'}%</td><td>{c.grtPercent ?? '—'}%</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Modal>
+          )}
+        </>
+      )}
+
+      {tab === 'deal' && (
+        <>
+          <form className="card" onSubmit={createNewDeal}>
+            <div className="section-h"><span>Tạo Giao dịch bán lẻ mới (Dls_Deal)</span></div>
+            <div className="form-grid">
+              <PickerField label="Đại lý" type="dealer" value={newDeal.dealerCode} onChange={v => setNewDeal({ ...newDeal, dealerCode: v })} required />
+              <div><label>Số GD nội bộ ĐL</label><input value={newDeal.dealNoUser} onChange={e => setNewDeal({ ...newDeal, dealNoUser: e.target.value })} /></div>
+              <div><label>Mã KH mua *</label><input value={newDeal.customerCodeBuyer} onChange={e => setNewDeal({ ...newDeal, customerCodeBuyer: e.target.value })} required /></div>
+              <div><label>Loại bán</label><select value={newDeal.salesType} onChange={e => setNewDeal({ ...newDeal, salesType: e.target.value })}><option value="RETAIL">RETAIL — Bán lẻ</option><option value="FLEET">FLEET — Lô</option></select></div>
+              <PickerField label="CarId / VIN" type="car" value={newDeal.cars[0].carId} onChange={v => setNewDeal({ ...newDeal, cars: [{ ...newDeal.cars[0], carId: v }] })} required />
+              <div><label>Giá bán sau VAT</label><input type="number" value={newDeal.cars[0].priceAFVAT} onChange={e => setNewDeal({ ...newDeal, cars: [{ ...newDeal.cars[0], priceAFVAT: e.target.value }] })} /></div>
+            </div>
+            <button type="submit" className="btn">Tạo Giao dịch bán lẻ</button>
+          </form>
+
+          <div className="split-2">
+            <div className="card">
+              <div className="toolbar">
+                <input placeholder="Số GD..." value={dealFilter.dealNo} onChange={e => setDealFilter({ ...dealFilter, dealNo: e.target.value })} style={{ width: 120 }} />
+                <input placeholder="Mã ĐL..." value={dealFilter.dealerCode} onChange={e => setDealFilter({ ...dealFilter, dealerCode: e.target.value })} style={{ width: 110 }} />
+                <input placeholder="Khách hàng..." value={dealFilter.customerName} onChange={e => setDealFilter({ ...dealFilter, customerName: e.target.value })} style={{ flex: 1 }} />
+                <button type="button" className="btn sm" onClick={loadDeals}>Tìm (FrmMngDeal)</button>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Số GD</th><th>ĐL</th><th>Khách hàng</th><th>Số xe</th><th>Tổng tiền</th><th></th></tr></thead>
+                  <tbody>
+                    {deals.map(d => (
+                      <tr key={d.dealNo} className={curDeal?.dealNo === d.dealNo ? 'selected-row' : ''}>
+                        <td className="mono"><b>{d.dealNo}</b></td>
+                        <td>{d.dealerCode}</td>
+                        <td>{d.buyerName || '—'}</td>
+                        <td>{d.carCount}</td>
+                        <td className="right">{fmtMoney(d.totalPrice)}</td>
+                        <td><button type="button" className="btn xs ghost" onClick={() => openDealDetail(d.dealNo)}>Mở sửa</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="card">
+              <h3 className="card-title" style={{ marginBottom: 10 }}>{curDeal ? `Chi tiết Giao dịch: ${curDeal.dealNo}` : 'Chọn 1 giao dịch bên trái để sửa'}</h3>
+              {curDeal && (
+                <>
+                  <div className="form-grid">
+                    <div><label>Số GD ĐL</label><input value={curDeal.dealNoUser} onChange={e => setCurDeal({ ...curDeal, dealNoUser: e.target.value })} /></div>
+                    <div><label>Mã KH mua</label><input value={curDeal.customerCodeBuyer} onChange={e => setCurDeal({ ...curDeal, customerCodeBuyer: e.target.value })} /></div>
+                    <div><label>Loại bán</label><input value={curDeal.salesType} onChange={e => setCurDeal({ ...curDeal, salesType: e.target.value })} /></div>
+                    <PickerField label="Ngân hàng" type="bank" value={curDeal.bankCode} onChange={v => setCurDeal({ ...curDeal, bankCode: v })} />
+                  </div>
+                  <div className="table-wrap" style={{ marginBottom: 10 }}>
+                    <table>
+                      <thead><tr><th>CarId</th><th>Biển số</th><th>Ngày giao</th><th>Số HĐ KH</th></tr></thead>
+                      <tbody>
+                        {dealLines.map((c, idx) => (
+                          <tr key={c.carId}>
+                            <td className="mono">{c.carId}</td>
+                            <td><input value={c.plateNo} onChange={e => { const ls = [...dealLines]; ls[idx].plateNo = e.target.value; setDealLines(ls) }} style={{ width: 95 }} /></td>
+                            <td><input type="date" value={c.deliveryDate} onChange={e => { const ls = [...dealLines]; ls[idx].deliveryDate = e.target.value; setDealLines(ls) }} /></td>
+                            <td><input value={c.cusInvoiceNo} onChange={e => { const ls = [...dealLines]; ls[idx].cusInvoiceNo = e.target.value; setDealLines(ls) }} style={{ width: 95 }} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <button type="button" className="btn" onClick={saveDealEdit}>Lưu thay đổi Giao dịch & Biển số</button>
+                </>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {tab === 'screens' && <ScreenListPanel screens={SALES_SCREENS} title="83 màn hình Bán hàng (sales_*.html)" />}
+    </div>
+  )
+}
