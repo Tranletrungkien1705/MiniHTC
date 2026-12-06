@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { PageHeader, Pager } from '../components/UiKit'
+import { PageHeader, Pager, useQueryTab } from '../components/UiKit'
 
 const RPT_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'reports')
 
@@ -15,7 +15,7 @@ const GROUPS = [
 
 export default function ReportsHubPage() {
   const nav = useNavigate()
-  const [group, setGroup] = useState('all')
+  const [group, setGroup] = useQueryTab('all', ['all', 'sales', 'warehouse', 'finance', 'service'])
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const pageSize = 48

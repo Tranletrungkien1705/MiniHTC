@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { api, fmtDate, fmtMoney } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar } from '../components/UiKit'
+import { Flash, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
 
 const WAR_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'warranty')
 
 export default function WarrantyModulePage() {
-  const [tab, setTab] = useState('claims')
+  const [tab, setTab] = useQueryTab('claims', ['claims', 'reports', 'screens'])
   const [msg, setMsg] = useState(null)
 
   const [claims, setClaims] = useState([])

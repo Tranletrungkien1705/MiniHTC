@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react'
 import { api, fmtDate, fmtMoney } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar } from '../components/UiKit'
+import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 
 const SER_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'service')
 const RO_FLOW = ['HRO', 'INGA', 'RPRD', 'CEND', 'PAID', 'FNS']
 
 export default function ServiceModulePage() {
-  const [tab, setTab] = useState('ro')
+  const [tab, setTab] = useQueryTab('ro', ['ro', 'parts', 'screens'])
   const [msg, setMsg] = useState(null)
 
   // 1. Repair Orders

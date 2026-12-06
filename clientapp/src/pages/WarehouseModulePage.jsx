@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { api, fmtDate, fmtNum, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, PageHeader, PickerField, ScreenListPanel, TabBar } from '../components/UiKit'
+import { Flash, PageHeader, PickerField, ScreenListPanel, TabBar, useQueryTab } from '../components/UiKit'
 
 const WH_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'warehouse')
 
 export default function WarehouseModulePage() {
-  const [tab, setTab] = useState('tonkho')
+  const [tab, setTab] = useQueryTab('tonkho', ['tonkho', 'mapvin', 'xuatkho', 'screens'])
   const [msg, setMsg] = useState(null)
 
   // 1. TonKho

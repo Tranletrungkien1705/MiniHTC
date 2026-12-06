@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react'
 import { api, fmtDate, fmtMoney, fmtNum, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar } from '../components/UiKit'
+import { Flash, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
 import { Icon } from '../components/EnterprisePrimitives'
 
 const CLOSURE_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'closure')
@@ -48,7 +48,7 @@ const TAB_MAP_BY_CODE = {
  */
 export default function ParityClosurePage({ initialScreen = '' }) {
   const cleanCode = initialScreen.replace(/\.html$/i, '').toLowerCase()
-  const [tab, setTab] = useState(() => TAB_MAP_BY_CODE[cleanCode] || 'finance')
+  const [tab, setTab] = useQueryTab(TAB_MAP_BY_CODE[cleanCode] || 'finance', ['finance', 'sales', 'reports', 'serviceprint', 'email', 'catalog'])
   const [msg, setMsg] = useState(null)
 
   useEffect(() => {

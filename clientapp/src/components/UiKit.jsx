@@ -1,6 +1,31 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ensureToken, getApiKey, getAuthUser, getStoredToken, lookups, setApiKey, setManualToken } from '../api'
+
+export function useQueryTab(defaultTab, validTabs = null) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const qTab = searchParams.get('tab')
+  const isAllowed = (v) => Boolean(v) && (!validTabs || validTabs.includes(v))
+  const [tab, setTabState] = useState(() => (isAllowed(qTab) ? qTab : defaultTab))
+
+  useEffect(() => {
+    if (isAllowed(qTab) && qTab !== tab) {
+      setTabState(qTab)
+    }
+  }, [qTab])
+
+  const setTab = useCallback((next) => {
+    setTabState(next)
+    setSearchParams(prev => {
+      const nextParams = new URLSearchParams(prev)
+      if (next && next !== defaultTab) nextParams.set('tab', next)
+      else nextParams.delete('tab')
+      return nextParams
+    }, { replace: true })
+  }, [defaultTab, setSearchParams])
+
+  return [tab, setTab]
+}
 
 export function Flash({ msg, onClose }) {
   if (!msg) return null

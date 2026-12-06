@@ -1,12 +1,13 @@
 /**
- * App.jsx — Khung ứng dụng chính HTC Enterprise ERP (Hyundai Thành Công).
- * Bao gồm Sidebar phân hệ với biểu tượng SVG, Topbar cố định kèm Breadcrumb trực tiếp,
- * và hộp tìm nhanh toàn cục Ctrl+K (Command Palette) tra cứu hơn 1.075 màn hình & báo cáo.
+ * App.jsx — Khung ứng dụng 2 tầng eCore+ Enterprise Layout cho MiniHTC.
+ * - Tầng 1: Topbar thương hiệu Hyundai Deep Navy (#002c5f) gồm 6 phân hệ chính, Ctrl+K và liên kết Portal.
+ * - Tầng 2: Sidebar trái nền sáng (#ffffff) thu gọn được, chỉ hiển thị nhóm & màn hình của phân hệ đang chọn.
  */
 import React, { useEffect, useMemo, useState } from 'react'
-import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ensureToken, getAuthUser } from './api'
 import { SCREENS_CATALOG } from './data/screensCatalog'
+import { TOP_MODULES, resolveActiveTopModule } from './data/navigationConfig'
 import { AuthModal } from './components/UiKit'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import DashboardPage from './pages/DashboardPage'
@@ -21,68 +22,6 @@ import OperationsPage from './pages/OperationsPage'
 import ParityClosurePage from './pages/ParityClosurePage'
 import ScreenViewerPage from './pages/ScreenViewerPage'
 
-const MOD_COUNTS = {
-  sales: SCREENS_CATALOG.filter(s => s.mod === 'sales').length,
-  warehouse: SCREENS_CATALOG.filter(s => s.mod === 'warehouse').length,
-  finance: SCREENS_CATALOG.filter(s => s.mod === 'finance').length,
-  service: SCREENS_CATALOG.filter(s => s.mod === 'service').length,
-  warranty: SCREENS_CATALOG.filter(s => s.mod === 'warranty').length,
-  master: SCREENS_CATALOG.filter(s => s.mod === 'master').length,
-  reports: SCREENS_CATALOG.filter(s => s.mod === 'reports').length,
-  operations: SCREENS_CATALOG.filter(s => s.mod === 'operations').length,
-  baseline: SCREENS_CATALOG.filter(s => s.mod === 'baseline').length,
-  closure: SCREENS_CATALOG.filter(s => s.mod === 'closure').length,
-}
-
-const SIDEBAR_GROUPS = [
-  {
-    key: 'g1',
-    title: 'Điều hành Hệ thống',
-    items: [
-      { to: '/', label: 'Bảng điều khiển', icon: 'dashboard', end: true, count: SCREENS_CATALOG.length },
-    ]
-  },
-  {
-    key: 'g2',
-    title: 'Phân phối & Bán hàng',
-    items: [
-      { to: '/mod/sales', label: 'Bán hàng (SOR · HĐ · DO)', icon: 'order', count: MOD_COUNTS.sales },
-      { to: '/mod/warehouse', label: 'Kho xe & Nhập khẩu (VIN)', icon: 'warehouse', count: MOD_COUNTS.warehouse },
-    ]
-  },
-  {
-    key: 'g3',
-    title: 'Tài chính & Kế toán',
-    items: [
-      { to: '/mod/finance', label: 'Thanh toán · Bảo lãnh · VAT', icon: 'finance', count: MOD_COUNTS.finance },
-    ]
-  },
-  {
-    key: 'g4',
-    title: 'Hậu mãi & Xưởng dịch vụ',
-    items: [
-      { to: '/mod/service', label: 'Dịch vụ Xưởng & Phụ tùng', icon: 'wrench', count: MOD_COUNTS.service },
-      { to: '/mod/warranty', label: 'Bảo hành & Chăm sóc KH', icon: 'shield', count: MOD_COUNTS.warranty },
-    ]
-  },
-  {
-    key: 'g5',
-    title: 'Dữ liệu & Báo cáo',
-    items: [
-      { to: '/mod/master', label: 'Danh mục Dữ liệu lõi', icon: 'layers', count: MOD_COUNTS.master },
-      { to: '/mod/reports', label: 'Trung tâm Báo cáo Quản trị', icon: 'chart', count: MOD_COUNTS.reports },
-    ]
-  },
-  {
-    key: 'g6',
-    title: 'Vận hành & Mở rộng 100%',
-    items: [
-      { to: '/mod/operations', label: 'Vận hành & Nền tảng', icon: 'settings', count: `${MOD_COUNTS.operations}+${MOD_COUNTS.baseline}` },
-      { to: '/mod/closure', label: 'Nghiệp vụ Đối chiếu 100%', icon: 'check', count: MOD_COUNTS.closure },
-    ]
-  },
-]
-
 const ROUTE_TITLES = {
   '/': 'Bảng điều khiển Điều hành',
   '/mod/sales': 'Phân hệ Bán hàng & Phân phối',
@@ -94,6 +33,18 @@ const ROUTE_TITLES = {
   '/mod/reports': 'Trung tâm Báo cáo Quản trị',
   '/mod/operations': 'Vận hành Hệ thống & Phân quyền',
   '/mod/closure': 'Nghiệp vụ Đối chiếu 100% (TCMotor & HTC)',
+}
+
+const DEFAULT_ROUTE_TABS = {
+  '/mod/sales': 'so',
+  '/mod/warehouse': 'tonkho',
+  '/mod/finance': 'pm',
+  '/mod/service': 'ro',
+  '/mod/warranty': 'claims',
+  '/mod/master': 'dealers',
+  '/mod/reports': 'all',
+  '/mod/operations': 'ops',
+  '/mod/closure': 'finance',
 }
 
 const MOD_GROUP_LABELS = {
@@ -109,13 +60,30 @@ const MOD_GROUP_LABELS = {
   closure: 'Đối chiếu 100%',
 }
 
-/**
- * Khung giao diện chính gồm Sidebar điều hướng, Topbar, Command Palette (Ctrl+K) và vùng nội dung.
- */
+function isLinkActive(to, pathname, search) {
+  const [targetPath, targetQuery] = to.split('?')
+  if (targetPath === '/') return pathname === '/'
+  if (pathname !== targetPath) return false
+  if (!targetQuery) return true
+  const curTab = new URLSearchParams(search).get('tab') || DEFAULT_ROUTE_TABS[pathname] || ''
+  const targetTab = new URLSearchParams(targetQuery).get('tab') || ''
+  return curTab === targetTab
+}
+
+function buildInitialOpenGroups() {
+  const map = {}
+  for (const mod of TOP_MODULES) {
+    for (const g of mod.groups) map[g.id] = g.defaultOpen !== false
+  }
+  return map
+}
+
 function Shell() {
   const loc = useLocation()
   const nav = useNavigate()
   const [navQuery, setNavQuery] = useState('')
+  const [collapsed, setCollapsed] = useState(false)
+  const [openGroups, setOpenGroups] = useState(buildInitialOpenGroups)
   const [user, setUser] = useState(() => getAuthUser())
   const [showAuth, setShowAuth] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
@@ -142,15 +110,42 @@ function Shell() {
     }
   }, [])
 
-  const matchedScreens = useMemo(() => {
+  const isScreenView = loc.pathname.startsWith('/screen/')
+  const activeScreenFile = isScreenView ? decodeURIComponent(loc.pathname.replace('/screen/', '')) : ''
+  const activeScreenMeta = activeScreenFile ? SCREENS_CATALOG.find(s => s.file === activeScreenFile) : null
+  const activeModule = useMemo(
+    () => resolveActiveTopModule(loc.pathname, activeScreenMeta?.mod),
+    [loc.pathname, activeScreenMeta?.mod]
+  )
+  const pageTitle = activeScreenMeta?.title || ROUTE_TITLES[loc.pathname] || 'MiniHTC Enterprise ERP'
+
+  const moduleScreens = useMemo(() => {
+    const allowed = new Set(activeModule.catalogMods || [])
+    return SCREENS_CATALOG.filter(s => allowed.has(s.mod))
+  }, [activeModule])
+
+  const filteredMenuGroups = useMemo(() => {
+    const q = navQuery.trim().toLowerCase()
+    if (!q) return activeModule.groups
+    return activeModule.groups
+      .map(g => ({
+        ...g,
+        items: g.items.filter(it => it.label.toLowerCase().includes(q) || it.to.toLowerCase().includes(q)),
+      }))
+      .filter(g => g.items.length > 0)
+  }, [activeModule, navQuery])
+
+  const matchedModuleScreens = useMemo(() => {
     const q = navQuery.trim().toLowerCase()
     if (!q) return []
-    return SCREENS_CATALOG.filter(s =>
-      s.title.toLowerCase().includes(q) ||
-      s.file.toLowerCase().includes(q) ||
-      s.badge.toLowerCase().includes(q)
-    ).slice(0, 40)
-  }, [navQuery])
+    return moduleScreens
+      .filter(s =>
+        s.title.toLowerCase().includes(q) ||
+        s.file.toLowerCase().includes(q) ||
+        s.badge.toLowerCase().includes(q)
+      )
+      .slice(0, 30)
+  }, [moduleScreens, navQuery])
 
   const paletteItems = useMemo(() => {
     const modItems = Object.entries(ROUTE_TITLES).map(([path, label]) => ({
@@ -168,118 +163,220 @@ function Shell() {
     return [...modItems, ...screenItems]
   }, [])
 
-  const isScreenView = loc.pathname.startsWith('/screen/')
-  const activeScreenFile = isScreenView ? decodeURIComponent(loc.pathname.replace('/screen/', '')) : ''
-  const activeScreenMeta = activeScreenFile ? SCREENS_CATALOG.find(s => s.file === activeScreenFile) : null
-  const pageTitle = activeScreenMeta?.title || ROUTE_TITLES[loc.pathname] || 'HTC Enterprise ERP'
+  const toggleGroup = (id) => {
+    setOpenGroups(prev => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  const handleSelectTopModule = (mod) => {
+    setNavQuery('')
+    nav(mod.defaultRoute)
+  }
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="sidebar-brand">
-          <div className="brand-mark">HTC</div>
-          <div className="brand-info">
-            <div className="brand-title">HTC Enterprise ERP</div>
-            <div className="brand-sub">Hyundai Thành Công · {SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn</div>
+    <div className="ecore-shell">
+      <header className="ecore-topbar">
+        <Link to="/" className="ecore-brand" onClick={() => setNavQuery('')}>
+          <div className="ecore-brand-mark">HTC</div>
+          <div>
+            <div className="ecore-brand-name">MiniHTC</div>
+            <div className="ecore-brand-sub">Enterprise ERP</div>
           </div>
-        </div>
+        </Link>
 
-        <div className="sidebar-search">
-          <input
-            placeholder={`Tìm trong ${SCREENS_CATALOG.length.toLocaleString('vi-VN')} chức năng...`}
-            value={navQuery}
-            onChange={e => setNavQuery(e.target.value)}
-          />
-          <div className="sidebar-search-meta">
-            <span>9 Phân hệ Nghiệp vụ</span>
-            {navQuery && (
-              <button
-                type="button"
-                onClick={() => setNavQuery('')}
-                style={{ background: 'none', border: 'none', color: '#93c5fd', cursor: 'pointer', padding: 0, fontSize: 11 }}
-              >
-                Xóa lọc
-              </button>
-            )}
-          </div>
-        </div>
-
-        <nav className="sidebar-nav">
-          {navQuery.trim() ? (
-            <div>
-              <div className="nav-group-title">
-                <span>Kết quả ({matchedScreens.length}{matchedScreens.length === 40 ? '+' : ''})</span>
-              </div>
-              {matchedScreens.map(s => (
-                <NavLink
-                  key={s.file}
-                  to={`/screen/${encodeURIComponent(s.file)}`}
-                  className={({ isActive }) => `nav-sub-item ${isActive ? 'active' : ''}`}
-                >
-                  <span>{s.title}</span>
-                  <small>{s.file}</small>
-                </NavLink>
-              ))}
-              {matchedScreens.length === 0 && (
-                <div style={{ padding: '12px 10px', fontSize: 12, color: '#94a3b8' }}>Không tìm thấy màn hình khớp "{navQuery}".</div>
-              )}
-            </div>
-          ) : (
-            SIDEBAR_GROUPS.map(g => (
-              <div key={g.key} className="nav-group">
-                <div className="nav-group-title">
-                  <span>{g.title}</span>
-                </div>
-                {g.items.map(it => (
-                  <NavLink
-                    key={it.to}
-                    to={it.to}
-                    end={it.end}
-                    className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-                  >
-                    <Icon name={it.icon} size={16} />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
-                    {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
-                  </NavLink>
-                ))}
-              </div>
-            ))
-          )}
+        <nav className="ecore-top-tabs" aria-label="Phân hệ chính">
+          {TOP_MODULES.map(mod => (
+            <button
+              key={mod.id}
+              type="button"
+              className={`ecore-top-tab ${activeModule.id === mod.id ? 'active' : ''}`}
+              onClick={() => handleSelectTopModule(mod)}
+            >
+              <Icon name={mod.icon} size={15} />
+              <span>{mod.label}</span>
+            </button>
+          ))}
         </nav>
 
-        <div className="sidebar-footer">
-          <span style={{ color: user ? '#86efac' : '#fde68a', fontWeight: 600 }}>
-            {user ? `● ${user.name}` : '○ Chưa đăng nhập'}
-          </span>
-          <button type="button" onClick={() => setShowAuth(true)}>Phiên làm việc</button>
-        </div>
-      </aside>
+        <div className="ecore-top-right">
+          <button
+            type="button"
+            className="ecore-top-btn"
+            onClick={() => setCmdOpen(true)}
+            title="Tìm nhanh toàn bộ 1.075 màn hình (Ctrl+K)"
+          >
+            <Icon name="search" size={14} />
+            <span>Tìm nhanh</span>
+            <span className="ecore-kbd">Ctrl+K</span>
+          </button>
 
-      <div className="main-area">
-        <header className="topbar">
-          <div className="topbar-left">
+          <button
+            type="button"
+            className="ecore-top-btn"
+            onClick={() => setShowAuth(true)}
+            title="Phiên xác thực JWT"
+          >
+            <span className={`ecore-user-dot ${user ? 'on' : 'off'}`} />
+            <span>{user ? user.name : 'Đăng nhập'}</span>
+          </button>
+
+          <a
+            className="ecore-top-btn"
+            href="https://minisso.onrender.com/portal"
+            target="_blank"
+            rel="noreferrer"
+            title="Mở Cổng dịch vụ MiniSSO Portal"
+          >
+            <span>Portal</span>
+            <Icon name="external" size={13} />
+          </a>
+        </div>
+      </header>
+
+      <div className="ecore-body">
+        <aside className={`ecore-sidebar ${collapsed ? 'collapsed' : ''}`}>
+          <div className="ecore-sidebar-head">
+            <span className="ecore-sidebar-title" title={activeModule.sidebarTitle}>
+              {activeModule.sidebarTitle}
+            </span>
+            <button
+              type="button"
+              className="ecore-collapse-btn"
+              onClick={() => setCollapsed(c => !c)}
+              title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+              aria-label="Thu gọn thanh điều hướng"
+            >
+              <Icon name="panelLeft" size={15} />
+            </button>
+          </div>
+
+          <div className="ecore-sidebar-search">
+            <div className="ecore-search-wrap">
+              <input
+                value={navQuery}
+                onChange={e => setNavQuery(e.target.value)}
+                placeholder={`Lọc nhanh trong ${activeModule.label}...`}
+                aria-label="Lọc màn hình trong phân hệ"
+              />
+              {navQuery && (
+                <button
+                  type="button"
+                  className="ecore-search-clear"
+                  onClick={() => setNavQuery('')}
+                  title="Xóa lọc"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            <div className="ecore-search-meta">
+              <span>{moduleScreens.length} màn phân hệ</span>
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                style={{ background: 'none', border: 'none', color: 'var(--brand)', cursor: 'pointer', padding: 0, fontSize: 11, fontWeight: 600 }}
+              >
+                Tìm {SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn →
+              </button>
+            </div>
+          </div>
+
+          <nav className="ecore-subnav" aria-label="Điều hướng phân hệ">
+            {filteredMenuGroups.map(group => {
+              const isOpen = navQuery.trim() ? true : (openGroups[group.id] !== false)
+              return (
+                <div key={group.id} className="ecore-acc-group">
+                  <button
+                    type="button"
+                    className="ecore-acc-head"
+                    onClick={() => toggleGroup(group.id)}
+                    aria-expanded={isOpen}
+                  >
+                    <span>{group.title}</span>
+                    <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={13} />
+                  </button>
+                  {(isOpen || collapsed) && (
+                    <div className="ecore-acc-body">
+                      {group.items.map(it => {
+                        const active = isLinkActive(it.to, loc.pathname, loc.search)
+                        return (
+                          <Link
+                            key={it.to}
+                            to={it.to}
+                            title={it.label}
+                            className={`ecore-sublink ${active ? 'active' : ''}`}
+                          >
+                            <Icon name={it.icon} size={15} />
+                            <span className="ecore-sublink-text">{it.label}</span>
+                            {it.badge !== undefined && <span className="ecore-subbadge">{it.badge}</span>}
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+
+            {!collapsed && navQuery.trim() && (
+              <div className="ecore-acc-group" style={{ marginTop: 8 }}>
+                <div className="ecore-acc-head" style={{ cursor: 'default' }}>
+                  <span>Màn hình 1:1 khớp ({matchedModuleScreens.length}{matchedModuleScreens.length === 30 ? '+' : ''})</span>
+                </div>
+                <div className="ecore-acc-body">
+                  {matchedModuleScreens.map(s => {
+                    const target = `/screen/${encodeURIComponent(s.file)}`
+                    const active = loc.pathname === target
+                    return (
+                      <Link
+                        key={s.file}
+                        to={target}
+                        className={`ecore-screen-hit ${active ? 'active' : ''}`}
+                      >
+                        <span>{s.title}</span>
+                        <small>{s.file}</small>
+                      </Link>
+                    )
+                  })}
+                  {matchedModuleScreens.length === 0 && filteredMenuGroups.length === 0 && (
+                    <div className="muted" style={{ padding: '10px 8px', fontSize: 12 }}>
+                      Không có mục khớp "{navQuery}". Nhấn <button type="button" onClick={() => setCmdOpen(true)} style={{ background: 'none', border: 'none', color: 'var(--brand)', fontWeight: 700, cursor: 'pointer', padding: 0 }}>Ctrl+K</button> để tìm toàn bộ {SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn.
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </nav>
+
+          <div className="ecore-sidebar-foot">
+            <span>{SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn 1:1</span>
+            <button
+              type="button"
+              className="btn xs ghost"
+              onClick={() => setCmdOpen(true)}
+            >
+              Ctrl+K
+            </button>
+          </div>
+        </aside>
+
+        <div className="ecore-main">
+          <div className="ecore-subbar">
             <div className="breadcrumb">
-              <span>HTC ERP</span>
+              <span>MiniHTC</span>
+              <span>/</span>
+              <span>{activeModule.label}</span>
               <span>/</span>
               <strong>{pageTitle}</strong>
             </div>
+            <div className="row">
+              <span className="pill">{activeModule.label}</span>
+            </div>
           </div>
-          <div className="topbar-right">
-            <button type="button" className="cmd-trigger" onClick={() => setCmdOpen(true)}>
-              <Icon name="search" size={14} />
-              <span>Tìm nhanh chức năng & báo cáo</span>
-              <span className="kbd">Ctrl+K</span>
-            </button>
-            <NavLink to="/mod/sales" className="btn ghost sm">Bán hàng</NavLink>
-            <NavLink to="/mod/finance" className="btn ghost sm">Tài chính</NavLink>
-            <NavLink to="/mod/service" className="btn ghost sm">Dịch vụ</NavLink>
-            <NavLink to="/mod/reports" className="btn sm">Trung tâm Báo cáo</NavLink>
-          </div>
-        </header>
 
-        <main className={`content ${isScreenView ? 'full-bleed' : ''}`}>
-          <Outlet />
-        </main>
+          <main className={`content-body ${isScreenView ? 'full-bleed' : ''}`}>
+            <Outlet />
+          </main>
+        </div>
       </div>
 
       <CommandPalette

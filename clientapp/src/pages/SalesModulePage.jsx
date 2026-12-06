@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react'
 import { api, fmtDate, fmtMoney, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, Modal, PageHeader, PickerField, PopupPickerModal, ScreenListPanel, StatusBadge, TabBar } from '../components/UiKit'
+import { Flash, Modal, PageHeader, PickerField, PopupPickerModal, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 
 const SALES_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'sales')
 
 export default function SalesModulePage() {
-  const [tab, setTab] = useState('so')
+  const [tab, setTab] = useQueryTab('so', ['so', 'dc', 'do', 'deal', 'screens'])
   const [msg, setMsg] = useState(null)
 
   // 1. Sales Orders

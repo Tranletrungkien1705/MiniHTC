@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar } from '../components/UiKit'
+import { Flash, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
 
 const MST_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'master')
 
 export default function MasterModulePage() {
-  const [tab, setTab] = useState('dealers')
+  const [tab, setTab] = useQueryTab('dealers', ['dealers', 'areas', 'storages', 'banks', 'vehicles', 'generic', 'screens'])
   const [msg, setMsg] = useState(null)
 
   // 1. Dealers

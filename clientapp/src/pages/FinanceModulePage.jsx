@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react'
 import { addDaysIso, api, fmtDate, fmtMoney, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar } from '../components/UiKit'
+import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 
 const FIN_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'finance')
 
 export default function FinanceModulePage() {
-  const [tab, setTab] = useState('pm')
+  const [tab, setTab] = useQueryTab('pm', ['pm', 'grt', 'mort', 'vat', 'screens'])
   const [msg, setMsg] = useState(null)
 
   // 1. BankPM

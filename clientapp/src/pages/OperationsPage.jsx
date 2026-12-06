@@ -1,12 +1,12 @@
 import React, { useState } from 'react'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { PageHeader, ScreenListPanel, TabBar } from '../components/UiKit'
+import { PageHeader, ScreenListPanel, TabBar, useQueryTab } from '../components/UiKit'
 
 const OPS_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'operations')
 const BASELINE_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'baseline')
 
 export default function OperationsPage() {
-  const [tab, setTab] = useState('ops')
+  const [tab, setTab] = useQueryTab('ops', ['ops', 'baseline'])
 
   return (
     <div>
