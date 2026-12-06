@@ -1,12 +1,13 @@
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 ENV DOTNET_GCServer=0 \
+    DOTNET_GCHeapHardLimit=0x1C000000 \
     DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1 \
     DOTNET_NOLOGO=1
 COPY *.csproj ./
 RUN dotnet restore
 COPY . .
-RUN dotnet publish -c Release -o /app/publish -p:UseAppHost=false -p:UseSharedCompilation=false -p:BuildInParallel=false -p:DebugType=none -p:DebugSymbols=false -m:1 /nr:false
+RUN dotnet publish -c Release -o /app/publish -p:UseAppHost=false -p:UseSharedCompilation=false -p:BuildInParallel=false -p:DebugType=none -p:DebugSymbols=false -p:Optimize=false -p:RunAnalyzers=false -p:RunAnalyzersDuringBuild=false -p:ProduceReferenceAssembly=false -m:1 /nr:false
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
