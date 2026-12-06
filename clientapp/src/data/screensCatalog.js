@@ -4318,7 +4318,7 @@ export const SCREENS_CATALOG = [
     "file": "ser_support_app.html",
     "mod": "service",
     "title": "Hỗ trợ quản lý lịch hẹn dịch vụ (FrmSupport_Ser_App)",
-    "badge": "port 1:1 FrmSupport_Ser_App.cs — idocNet_Support_Ser_App_Get + cập nhật trạng thái hàng loạt (1..5"
+    "badge": "port 1:1 FrmSupport_Ser_App.cs — Support_Ser_App_Get + cập nhật trạng thái hàng loạt (1..5"
   },
   {
     "file": "ser_technical_library_detail.html",
@@ -5218,7 +5218,7 @@ export const SCREENS_CATALOG = [
     "file": "war_support_ser_app.html",
     "mod": "warranty",
     "title": "Hỗ trợ lịch hẹn dịch vụ đa đại lý",
-    "badge": "port 1:1 FrmSupport_Ser_App.cs — idocNet_Support_Ser_App_Get"
+    "badge": "port 1:1 FrmSupport_Ser_App.cs — Support_Ser_App_Get"
   },
   {
     "file": "war_warranty_report_show.html",
