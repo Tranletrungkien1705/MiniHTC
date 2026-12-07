@@ -1,6 +1,7 @@
 const TOKEN_KEY = 'minihtc_token'
 const APIKEY_KEY = 'minihtc_apikey'
 const DEFAULT_API_KEY = 'demo-htc'
+let cachedSession = null
 
 function decodeJwtPayload(tok) {
   try {
@@ -50,11 +51,63 @@ export function setManualToken(tok) {
 }
 
 export function clearToken() {
+  cachedSession = null
+  localStorage.removeItem(TOKEN_KEY)
+  window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
+}
+
+export async function fetchSession() {
+  try {
+    const r = await fetch('/api/auth/session', { credentials: 'same-origin' })
+    if (r.ok) {
+      const s = await r.json()
+      cachedSession = s?.authenticated ? s : null
+      return s
+    }
+  } catch {}
+  cachedSession = null
+  return { authenticated: false, name: null, email: null, roles: [] }
+}
+
+export async function loginWithPassword(email, password) {
+  const r = await fetch('/api/auth/login', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password })
+  })
+  const j = await r.json().catch(() => null)
+  if (!r.ok) {
+    throw new Error(j?.error || 'Email hoặc mật khẩu không đúng.')
+  }
+  const sess = await fetchSession()
+  if (!sess?.authenticated) {
+    throw new Error('Không khởi tạo được phiên đăng nhập.')
+  }
+  window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
+  return sess
+}
+
+export async function logoutSession() {
+  try {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+  } catch {}
+  cachedSession = null
   localStorage.removeItem(TOKEN_KEY)
   window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
 }
 
 export function getAuthUser() {
+  if (cachedSession?.authenticated) {
+    return {
+      sub: cachedSession.email || cachedSession.name || 'user',
+      name: cachedSession.name || cachedSession.email || 'Người dùng',
+      email: cachedSession.email || '',
+      role: Array.isArray(cachedSession.roles) ? cachedSession.roles.join(', ') : (cachedSession.roles || 'user'),
+      iss: 'MiniSSO',
+      exp: null,
+    }
+  }
   const tok = getStoredToken()
   const p = decodeJwtPayload(tok)
   if (!p) return null
@@ -72,74 +125,37 @@ let inflightTokenPromise = null
 
 export async function ensureToken(forceRefresh = false) {
   if (!forceRefresh) {
+    if (cachedSession?.authenticated) return '__cookie__'
     const existing = getStoredToken()
     if (existing) return existing
   }
   if (inflightTokenPromise && !forceRefresh) return inflightTokenPromise
 
   inflightTokenPromise = (async () => {
-    // 1. Gọi endpoint same-origin /api/auth/sso-token (tránh lỗi CORS khi lấy token từ SSO stub 8140)
-    try {
-      const ctrl = new AbortController()
-      const timer = setTimeout(() => ctrl.abort(), 8000)
-      const r = await fetch('/api/auth/sso-token', { signal: ctrl.signal })
-      clearTimeout(timer)
-      if (r.ok) {
-        const j = await r.json()
-        const tok = (j?.access_token || '').trim()
-        if (tok) {
-          localStorage.setItem(TOKEN_KEY, tok)
-          window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
-          return tok
-        }
+    // 1. Kiểm tra phiên cookie HttpOnly hiện có
+    if (!forceRefresh) {
+      const sess = await fetchSession()
+      if (sess?.authenticated) {
+        window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
+        return '__cookie__'
       }
-    } catch {}
+    }
 
     const isLocal = window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
-    // 2. Fallback trực tiếp SSO stub (nếu có CORS)
+    // 2. Chỉ dùng SSO stub cục bộ nếu đang chạy localhost với stub 8140
     if (isLocal) {
       try {
         const ctrl = new AbortController()
         const timer = setTimeout(() => ctrl.abort(), 3000)
-        const r = await fetch('http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin', { signal: ctrl.signal })
+        const r = await fetch('/api/auth/sso-token', { signal: ctrl.signal, credentials: 'same-origin' })
         clearTimeout(timer)
         if (r.ok) {
-          const txt = (await r.text()).trim()
-          let tok = ''
-          if (txt.split('.').length === 3) tok = txt
-          else {
-            try {
-              const j = JSON.parse(txt)
-              tok = j.access_token || j.token || ''
-            } catch {}
-          }
+          const j = await r.json()
+          const tok = (j?.access_token || '').trim()
           if (tok) {
             localStorage.setItem(TOKEN_KEY, tok)
             window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
             return tok
-          }
-        }
-      } catch {}
-    }
-
-    // 3. Fallback SSO public (chỉ dùng khi deploy online)
-    if (!isLocal) {
-      try {
-        const ctrl = new AbortController()
-        const timer = setTimeout(() => ctrl.abort(), 2000)
-        const r = await fetch('https://minisso.onrender.com/oauth/token', {
-          method: 'POST',
-          signal: ctrl.signal,
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: 'grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles'
-        })
-        clearTimeout(timer)
-        if (r.ok) {
-          const j = await r.json()
-          if (j?.access_token) {
-            localStorage.setItem(TOKEN_KEY, j.access_token)
-            window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
-            return j.access_token
           }
         }
       } catch {}
@@ -170,13 +186,15 @@ export function qs(params = {}) {
 export async function apiFetch(path, opts = {}) {
   let token = await ensureToken(false)
   const doReq = async (tok) => {
+    const useBearer = tok && tok !== '__cookie__'
     const headers = {
       'X-Api-Key': getApiKey(),
       ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
+      ...(useBearer ? { Authorization: `Bearer ${tok}` } : {}),
       ...(opts.headers || {}),
     }
     return fetch(path, {
+      credentials: 'same-origin',
       ...opts,
       headers,
       body: opts.body !== undefined && typeof opts.body !== 'string' ? JSON.stringify(opts.body) : opts.body,
@@ -185,13 +203,17 @@ export async function apiFetch(path, opts = {}) {
 
   let res = await doReq(token)
   if (res.status === 401) {
+    cachedSession = null
     token = await ensureToken(true)
     if (token) res = await doReq(token)
   }
 
   if (res.status === 401) {
+    cachedSession = null
+    localStorage.removeItem(TOKEN_KEY)
+    window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
     window.dispatchEvent(new CustomEvent('minihtc:auth-required'))
-    throw new Error('HTTP 401 — Chưa có JWT hợp lệ (hãy bật SSO stub 8140 hoặc nhập Token).')
+    throw new Error('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.')
   }
 
   const text = await res.text()

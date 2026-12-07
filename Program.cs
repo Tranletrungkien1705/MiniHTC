@@ -29,6 +29,7 @@ builder.Services.AddScoped<IClosureParityService, ClosureParityService>();
 builder.Services.AddControllers();
 
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
+builder.Services.AddHttpClient();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.Authority = ssoAuthority;
@@ -37,6 +38,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     {
         ValidateIssuer = true, ValidIssuer = ssoAuthority,
         ValidateAudience = false, ValidateLifetime = true, NameClaimType = "name", RoleClaimType = "role"
+    };
+    o.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = ctx =>
+        {
+            var auth = ctx.Request.Headers.Authorization.ToString();
+            if (string.IsNullOrWhiteSpace(auth) && string.IsNullOrEmpty(ctx.Token)
+                && ctx.Request.Cookies.TryGetValue("vc_access_token", out var cookieToken)
+                && !string.IsNullOrWhiteSpace(cookieToken))
+            {
+                ctx.Token = cookieToken;
+            }
+            return Task.CompletedTask;
+        }
     };
 });
 builder.Services.AddAuthorization();
@@ -127432,6 +127447,7 @@ app.MapGet("/api/reports/dms40-estimate-delivery-plan", async (
     });
 }).RequireAuthorization();
 
+app.MapAuthEndpoints(ssoAuthority);
 app.MapOperationsEndpoints();
 app.MapModuleReports();
 app.MapWarrantyModuleEndpoints();

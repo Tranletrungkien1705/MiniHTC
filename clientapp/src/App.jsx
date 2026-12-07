@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { ensureToken, getAuthUser } from './api'
+import { ensureToken, fetchSession, getAuthUser } from './api'
 import { SCREENS_CATALOG } from './data/screensCatalog'
 import { TOP_MODULES, resolveActiveTopModule } from './data/navigationConfig'
 import { AuthModal, cleanScreenText } from './components/UiKit'
@@ -89,7 +89,10 @@ function Shell() {
   const [cmdOpen, setCmdOpen] = useState(false)
 
   useEffect(() => {
-    ensureToken(false).then(() => setUser(getAuthUser()))
+    fetchSession().then((s) => {
+      if (s?.authenticated) setUser(getAuthUser())
+      else ensureToken(false).then(() => setUser(getAuthUser()))
+    })
     const onChange = () => setUser(getAuthUser())
     const onReq = () => setShowAuth(true)
     const onKey = (e) => {

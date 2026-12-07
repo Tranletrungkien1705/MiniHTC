@@ -25,7 +25,8 @@ export default function ScreenViewerPage() {
   }
 
   const cleanTitle = cleanScreenText(meta?.title || decoded) || 'Màn hình nghiệp vụ'
-  const srcUrl = decoded ? `/${decoded}${token ? `?token=${encodeURIComponent(token)}` : ''}` : ''
+  const validToken = token && token !== '__cookie__' ? token : ''
+  const srcUrl = decoded ? `/${decoded}${validToken ? `?token=${encodeURIComponent(validToken)}` : ''}` : ''
 
   const handleFrameLoad = (e) => {
     try {

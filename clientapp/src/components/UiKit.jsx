@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ensureToken, getApiKey, getAuthUser, getStoredToken, lookups, setApiKey, setManualToken } from '../api'
+import { getApiKey, getAuthUser, loginWithPassword, logoutSession, lookups, setApiKey } from '../api'
 
 export function useQueryTab(defaultTab, validTabs = null) {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -522,52 +522,167 @@ export function ScreenListPanel({ screens, title, defaultPageSize = 48 }) {
 
 export function AuthModal({ onClose, onSuccess }) {
   const user = getAuthUser()
-  const [tok, setTok] = useState(getStoredToken())
+  const [email, setEmail] = useState(user?.email || '')
+  const [password, setPassword] = useState('')
+  const [showPass, setShowPass] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [showAdvanced, setShowAdvanced] = useState(false)
   const [apiKey, setKey] = useState(getApiKey())
   const [msg, setMsg] = useState(null)
 
-  const trySso8140 = async () => {
+  const handleLogin = async (e) => {
+    e.preventDefault()
+    const cleanEmail = email.trim()
+    if (!cleanEmail || !password) {
+      setMsg({ ok: false, text: 'Vui lòng nhập đầy đủ email và mật khẩu.' })
+      return
+    }
+    setLoading(true)
     setMsg(null)
-    const t = await ensureToken(true)
-    if (t) {
-      setTok(t)
-      setMsg({ ok: true, text: 'Đã lấy JWT từ SSO local 8140 thành công!' })
+    try {
+      setApiKey(apiKey)
+      await loginWithPassword(cleanEmail, password)
+      setMsg({ ok: true, text: 'Đăng nhập thành công!' })
       onSuccess?.()
-    } else {
-      setMsg({ ok: false, text: 'Không kết nối được http://127.0.0.1:8140/token. Vui lòng dán JWT thủ công.' })
+    } catch (err) {
+      setMsg({ ok: false, text: err?.message || 'Email hoặc mật khẩu không đúng.' })
+    } finally {
+      setLoading(false)
     }
   }
 
-  const saveManual = () => {
+  const handleLogout = async () => {
+    setLoading(true)
+    await logoutSession()
+    setPassword('')
+    setLoading(false)
+    setMsg({ ok: true, text: 'Đã đăng xuất khỏi phiên làm việc.' })
+  }
+
+  const saveApiKeyOnly = () => {
     setApiKey(apiKey)
-    setManualToken(tok)
-    setMsg({ ok: true, text: 'Đã lưu JWT Token & X-Api-Key.' })
-    onSuccess?.()
+    setMsg({ ok: true, text: 'Đã cập nhật mã đơn vị (X-Api-Key).' })
   }
 
   return (
-    <Modal title="Xác thực & Phiên làm việc JWT (MiniHTC)" onClose={onClose}>
+    <Modal title={user ? 'Tài khoản & Phiên làm việc (MiniHTC)' : 'Đăng nhập MiniHTC'} onClose={onClose}>
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
-      <div className="card" style={{ background: '#f8fafc' }}>
-        <div><b>Trạng thái:</b> {user ? <span className="pill ok">Đã đăng nhập: {user.name} ({user.role})</span> : <span className="pill warn">Chưa có JWT hợp lệ</span>}</div>
-        {user && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Issuer: {user.iss} · Sub: {user.sub} · Hết hạn: {user.exp?.toLocaleString('vi-VN')}</div>}
-      </div>
-      <div className="form-grid">
+      {user ? (
         <div>
-          <label>X-Api-Key (Mã đơn vị)</label>
-          <input value={apiKey} onChange={e => setKey(e.target.value)} placeholder="Nhập mã đơn vị" style={{ width: '100%' }} />
+          <div className="card" style={{ background: '#f0fdf4', borderColor: '#bbf7d0', marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>{user.name}</div>
+                {user.email && <div className="muted" style={{ fontSize: 12.5 }}>{user.email}</div>}
+              </div>
+              <span className="pill ok">{user.role || 'user'}</span>
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 12 }}>
+            <button
+              type="button"
+              className="btn xs ghost"
+              onClick={() => setShowAdvanced(v => !v)}
+            >
+              {showAdvanced ? '▾ Ẩn Nâng cao' : '▸ Nâng cao (API Key đơn vị)'}
+            </button>
+            {showAdvanced && (
+              <div style={{ marginTop: 10, padding: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border, #e2e8f0)' }}>
+                <label>X-Api-Key (Mã đơn vị)</label>
+                <div className="row" style={{ marginTop: 4 }}>
+                  <input value={apiKey} onChange={e => setKey(e.target.value)} placeholder="demo-htc" style={{ flex: 1 }} />
+                  <button type="button" className="btn sm ghost" onClick={saveApiKeyOnly}>Lưu mã</button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="row">
+            <span className="sp" />
+            <button type="button" className="btn gray" onClick={onClose}>Đóng</button>
+            <button type="button" className="btn danger" disabled={loading} onClick={handleLogout}>
+              {loading ? 'Đang xử lý…' : 'Đăng xuất'}
+            </button>
+          </div>
         </div>
-      </div>
-      <div style={{ marginBottom: 12 }}>
-        <label>Bearer JWT Token</label>
-        <textarea rows={4} style={{ width: '100%', fontFamily: 'Consolas, monospace', fontSize: 11.5 }} value={tok} onChange={e => setTok(e.target.value)} placeholder="eyJhbGciOiJSUzI1NiIs..." />
-      </div>
-      <div className="row">
-        <button type="button" className="btn ghost" onClick={trySso8140}>Lấy Token SSO 8140</button>
-        <span className="sp" />
-        <button type="button" className="btn gray" onClick={onClose}>Đóng</button>
-        <button type="button" className="btn" onClick={saveManual}>Lưu Token</button>
-      </div>
+      ) : (
+        <form onSubmit={handleLogin}>
+          <div style={{ marginBottom: 12 }}>
+            <label htmlFor="htc-login-email">Email đăng nhập *</label>
+            <input
+              id="htc-login-email"
+              type="email"
+              autoComplete="username"
+              autoFocus
+              required
+              disabled={loading}
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="admin@minisso.dev"
+              style={{ width: '100%' }}
+            />
+          </div>
+          <div style={{ marginBottom: 12 }}>
+            <label htmlFor="htc-login-password">Mật khẩu *</label>
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <input
+                id="htc-login-password"
+                type={showPass ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                disabled={loading}
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="Nhập mật khẩu…"
+                style={{ width: '100%', paddingRight: 44 }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPass(s => !s)}
+                aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                title={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                style={{
+                  position: 'absolute', right: 6, background: 'transparent', border: 'none',
+                  cursor: 'pointer', padding: '4px 6px', fontSize: 12, color: '#64748b'
+                }}
+              >
+                {showPass ? 'Ẩn' : 'Hiện'}
+              </button>
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 14 }}>
+            <button
+              type="button"
+              className="btn xs ghost"
+              onClick={() => setShowAdvanced(v => !v)}
+            >
+              {showAdvanced ? '▾ Ẩn Nâng cao' : '▸ Nâng cao (API Key đơn vị)'}
+            </button>
+            {showAdvanced && (
+              <div style={{ marginTop: 10, padding: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border, #e2e8f0)' }}>
+                <label>X-Api-Key (Mã đơn vị)</label>
+                <input
+                  value={apiKey}
+                  onChange={e => setKey(e.target.value)}
+                  placeholder="demo-htc"
+                  style={{ width: '100%', marginTop: 4 }}
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="row">
+            <span className="muted" style={{ fontSize: 11.5 }}>Xác thực qua cookie phiên HttpOnly</span>
+            <span className="sp" />
+            <button type="button" className="btn gray" disabled={loading} onClick={onClose}>Đóng</button>
+            <button type="submit" className="btn" disabled={loading}>
+              {loading ? 'Đang xác thực…' : 'Đăng nhập'}
+            </button>
+          </div>
+        </form>
+      )}
     </Modal>
   )
 }
