@@ -232,7 +232,7 @@ export const TOP_MODULES = [
     icon: 'chart',
     defaultRoute: '/mod/reports',
     routes: ['/mod/reports', '/mod/master', '/mod/operations', '/mod/closure'],
-    catalogMods: ['reports', 'master', 'operations', 'baseline', 'closure'],
+    catalogMods: ['reports', 'master', 'operations', 'system', 'baseline', 'closure'],
     groups: [
       {
         id: 'ad-reports',
@@ -257,6 +257,7 @@ export const TOP_MODULES = [
           { to: '/mod/master?tab=banks', label: 'Ngân hàng (Mst_Bank)', icon: 'finance' },
           { to: '/mod/master?tab=vehicles', label: 'Model · Spec · Màu', icon: 'car' },
           { to: '/mod/master?tab=generic', label: 'Danh mục chung (40+)', icon: 'settings' },
+          { to: '/mod/master?tab=all_masters', label: 'Tất cả Danh mục Master (138+)', icon: 'layers', badge: modCount('master') },
           { to: '/mod/master?tab=screens', label: 'Danh mục màn Master', icon: 'file', badge: modCount('master') },
         ],
       },
@@ -285,6 +286,7 @@ const CATALOG_MOD_TO_TOP_ID = {
   reports: 'admin',
   master: 'admin',
   operations: 'admin',
+  system: 'admin',
   baseline: 'overview',
   closure: 'admin',
 }

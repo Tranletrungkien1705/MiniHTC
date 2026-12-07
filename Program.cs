@@ -28,6 +28,7 @@ builder.Services.AddDbContext<AppDbContext>(o =>
 });
 builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddScoped<IClosureParityService, ClosureParityService>();
+builder.Services.AddScoped<HtcParityStoreService>();
 builder.Services.AddControllers();
 
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
@@ -127503,6 +127504,7 @@ app.MapModuleService();
 app.MapFinanceModuleEndpoints();
 app.MapSalesModuleEndpoints();
 app.MapExportEndpoints();
+app.MapFullParityEndpoints();
 app.MapControllers();
 app.Run();
 

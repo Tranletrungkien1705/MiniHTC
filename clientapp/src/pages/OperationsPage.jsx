@@ -3,7 +3,7 @@ import { exportTablePdf, exportTableXlsx } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, PageHeader, ScreenListPanel, TabBar, useQueryTab } from '../components/UiKit'
 
-const OPS_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'operations')
+const OPS_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'operations' || s.mod === 'system')
 const BASELINE_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'baseline')
 
 export default function OperationsPage() {

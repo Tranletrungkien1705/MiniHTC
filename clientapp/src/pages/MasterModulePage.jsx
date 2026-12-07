@@ -1,12 +1,28 @@
-import React, { useEffect, useState } from 'react'
-import { api } from '../api'
+import React, { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { api, exportTablePdf, exportTableXlsx } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
+import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
 
 const MST_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'master')
 
+const MASTER_CATS = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'geo', label: 'Địa bàn & Đại lý', re: /(province|district|area|zone|dealer|dlr|network|deliverylocation)/i },
+  { id: 'vehicle', label: 'Xe · Model · Spec · Màu', re: /(car|model|spec|color|vin|avn|gps|cabin|plate|opt)/i },
+  { id: 'finance', label: 'Ngân hàng · Giá · Phí', re: /(bank|price|fee|cost|rate|tax|quota|payment|term|disburs)/i },
+  { id: 'storage', label: 'Kho · Vận tải · Cảng', re: /(storage|port|transp|holiday|calendar|amplitude|threshold|mapvin)/i },
+  { id: 'service', label: 'Dịch vụ · Phụ tùng · Bảo hành', re: /(ser_|part|maintain|warranty|complain|reception|cavity|campaign|insur)/i },
+  { id: 'sys', label: 'Hệ thống · Nhân sự · Cấu hình', re: /(sys|user|staff|dept|department|position|qualif|param|config|setting|doc|file|age|marriage)/i },
+]
+
 export default function MasterModulePage() {
-  const [tab, setTab] = useQueryTab('dealers', ['dealers', 'areas', 'storages', 'banks', 'vehicles', 'generic', 'screens'])
+  const nav = useNavigate()
+  const [tab, setTab] = useQueryTab('dealers', ['dealers', 'areas', 'storages', 'banks', 'vehicles', 'generic', 'all_masters', 'screens'])
+  const [mstCat, setMstCat] = useState('all')
+  const [mstQ, setMstQ] = useState('')
+  const [mstPage, setMstPage] = useState(1)
+  const [mstExportBusy, setMstExportBusy] = useState('')
   const [msg, setMsg] = useState(null)
   const [masterDetail, setMasterDetail] = useState(null)
 
@@ -154,11 +170,58 @@ export default function MasterModulePage() {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
+  const filteredMasterScreens = useMemo(() => {
+    const cat = MASTER_CATS.find(c => c.id === mstCat)
+    const kw = mstQ.trim().toLowerCase()
+    return MST_SCREENS.filter(s => {
+      if (cat && cat.re) {
+        const hay = `${s.title} ${s.file} ${s.table || ''} ${s.badge || ''}`
+        if (!cat.re.test(hay)) return false
+      }
+      if (!kw) return true
+      return (
+        s.title.toLowerCase().includes(kw) ||
+        s.file.toLowerCase().includes(kw) ||
+        (s.table || '').toLowerCase().includes(kw) ||
+        (s.badge || '').toLowerCase().includes(kw)
+      )
+    })
+  }, [mstCat, mstQ])
+
+  const masterPageSize = 24
+  const masterSlice = filteredMasterScreens.slice((mstPage - 1) * masterPageSize, mstPage * masterPageSize)
+
+  const exportMasterCatalog = async (kind) => {
+    setMstExportBusy(kind)
+    try {
+      const payload = {
+        title: 'Danh mục Bảng Master Data 1:1',
+        subtitle: `Tổng ${filteredMasterScreens.length} bảng / màn hình Master`,
+        sheetName: 'DanhMucMaster',
+        columns: ['STT', 'Tên danh mục', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
+        rows: filteredMasterScreens.map((s, idx) => [
+          String(idx + 1),
+          cleanScreenText(s.title) || s.title,
+          s.table || 'MasterData',
+          String(s.cols || '—'),
+          s.file,
+        ]),
+      }
+      if (kind === 'xlsx') await exportTableXlsx(payload)
+      else await exportTablePdf(payload)
+      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} danh mục ${filteredMasterScreens.length} bảng Master.` })
+    } catch (e) {
+      setMsg({ ok: false, text: e.message || 'Không thể kết xuất danh mục.' })
+    } finally {
+      setMstExportBusy('')
+    }
+  }
+
   return (
     <div>
       <PageHeader
         title="Danh mục Dữ liệu lõi (Master Data)"
-        subtitle="Quản trị Đại lý, Khu vực, Kho xe, Ngân hàng, Model / Spec / Màu và các danh mục dùng chung"
+        subtitle="Quản trị Đại lý, Khu vực, Kho xe, Ngân hàng, Model / Spec / Màu và 138+ bảng Master 1:1"
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
@@ -172,6 +235,7 @@ export default function MasterModulePage() {
           { key: 'banks', label: 'Ngân hàng', count: banks.length },
           { key: 'vehicles', label: 'Model · Spec · Màu' },
           { key: 'generic', label: 'Danh mục chung (40+)' },
+          { key: 'all_masters', label: 'Tất cả Danh mục Master (138+ bảng 1:1)', count: MST_SCREENS.length },
           { key: 'screens', label: 'Danh mục màn Master', count: MST_SCREENS.length },
         ]}
       />
@@ -436,6 +500,70 @@ export default function MasterModulePage() {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {tab === 'all_masters' && (
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h3 className="card-title">Tất cả Danh mục Master 1:1 ({filteredMasterScreens.length} / {MST_SCREENS.length} bảng)</h3>
+              <div className="muted" style={{ fontSize: 12 }}>Mở từng bảng Master với đầy đủ cột nghiệp vụ, CRUD lưu DB thực tế và kết xuất Excel / PDF.</div>
+            </div>
+            <div className="row">
+              <button type="button" className="btn sm success" disabled={Boolean(mstExportBusy)} onClick={() => exportMasterCatalog('xlsx')}>
+                {mstExportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
+              </button>
+              <button type="button" className="btn sm ghost" disabled={Boolean(mstExportBusy)} onClick={() => exportMasterCatalog('pdf')}>
+                {mstExportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
+              </button>
+            </div>
+          </div>
+
+          <div className="toolbar" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <input
+              style={{ width: 320 }}
+              placeholder="Tìm tên bảng Master, mã chức năng, tiêu đề..."
+              value={mstQ}
+              onChange={e => { setMstQ(e.target.value); setMstPage(1) }}
+            />
+            <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+              {MASTER_CATS.map(c => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`btn xs ${mstCat === c.id ? '' : 'ghost'}`}
+                  onClick={() => { setMstCat(c.id); setMstPage(1) }}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="screen-grid">
+            {masterSlice.map(s => (
+              <div key={s.file} className="screen-card">
+                <div className="stitle">{cleanScreenText(s.title) || s.title}</div>
+                <div className="row" style={{ marginTop: 4, gap: 6, flexWrap: 'wrap' }}>
+                  {s.table && <span className="pill">{s.table}</span>}
+                  {s.cols && <span className="muted" style={{ fontSize: 11 }}>{s.cols} cột</span>}
+                </div>
+                <div className="row" style={{ marginTop: 8 }}>
+                  <button type="button" className="btn xs" onClick={() => nav(`/screen/${encodeURIComponent(s.file)}`)}>
+                    Mở bảng 1:1
+                  </button>
+                  <a className="btn xs ghost" href={`/${s.file}`} target="_blank" rel="noreferrer">
+                    Tab mới
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+          {filteredMasterScreens.length === 0 && <div className="muted center" style={{ padding: 20 }}>Không tìm thấy bảng Master phù hợp.</div>}
+          {filteredMasterScreens.length > masterPageSize && (
+            <Pager page={mstPage} pageSize={masterPageSize} total={filteredMasterScreens.length} onPage={setMstPage} />
+          )}
         </div>
       )}
 

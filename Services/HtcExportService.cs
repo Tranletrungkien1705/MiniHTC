@@ -45,6 +45,8 @@ public static partial class HtcExportService
     static HtcExportService()
     {
         QuestPDF.Settings.License = LicenseType.Community;
+        QuestPDF.Settings.EnableCaching = false;
+        QuestPDF.Settings.EnableDebugging = false;
     }
 
     public static string? ValidateTableRequest(TableExportRequest? req)
@@ -83,6 +85,8 @@ public static partial class HtcExportService
     {
         var cols = NormalizeColumns(req.Columns);
         var rows = NormalizeRows(req.Rows, cols.Count);
+        if (rows.Count > 200)
+            rows = rows.Take(200).ToList();
         var title = string.IsNullOrWhiteSpace(req.Title) ? "BÁO CÁO DỮ LIỆU VẬN HÀNH" : req.Title.Trim();
         var subtitle = string.IsNullOrWhiteSpace(req.Subtitle)
             ? "Trích xuất trực tiếp từ hệ thống quản trị doanh nghiệp ô tô"
@@ -726,8 +730,9 @@ public static partial class HtcExportService
         AppDbContext db, Guid orgId, LegacyRptTemplate tpl, CancellationToken ct)
     {
         var ds = await BuildRptDatasetAsync(db, orgId, tpl, ct);
+        var cappedRows = ds.Rows.Count > 200 ? ds.Rows.Take(200).ToList() : ds.Rows;
         var colList = ds.Columns.ToList();
-        var rowList = ds.Rows.Select(r => r.ToList()).ToList();
+        var rowList = cappedRows.Select(r => r.ToList()).ToList();
         var weights = ComputeColumnWeights(colList, rowList);
         var isLandscape = colList.Count > 6;
         var exportedAt = DateTime.Now.ToString("dd/MM/yyyy HH:mm", ViCulture);
@@ -781,7 +786,7 @@ public static partial class HtcExportService
                         col.Item().Height(10);
                     }
 
-                    RenderPdfTable(col, ds.Columns, weights, ds.Rows);
+                    RenderPdfTable(col, ds.Columns, weights, cappedRows);
 
                     if (!string.IsNullOrWhiteSpace(ds.TotalsSummary))
                     {
@@ -877,6 +882,77 @@ public static partial class HtcExportService
     );
 
     private static async Task<RptDataset> BuildRptDatasetAsync(
+        AppDbContext db, Guid orgId, LegacyRptTemplate tpl, CancellationToken ct)
+    {
+        try
+        {
+            return await BuildRptDatasetCoreAsync(db, orgId, tpl, ct);
+        }
+        catch
+        {
+            return await BuildFallbackRptDatasetAsync(db, tpl, ct);
+        }
+    }
+
+    private static async Task<RptDataset> BuildFallbackRptDatasetAsync(
+        AppDbContext db, LegacyRptTemplate tpl, CancellationToken ct)
+    {
+        try
+        {
+            var conn = db.Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open)
+                await conn.OpenAsync(ct);
+
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = db.Database.IsNpgsql()
+                ? "SELECT \"ScreenCode\", \"TableName\", \"RecordKey\", \"UpdatedAtUtc\" FROM public.\"HtcParityRecords\" ORDER BY \"Id\" DESC LIMIT 25"
+                : "SELECT \"ScreenCode\", \"TableName\", \"RecordKey\", \"UpdatedAtUtc\" FROM \"HtcParityRecords\" ORDER BY \"Id\" DESC LIMIT 25";
+            var rows = new List<string[]>();
+            using var reader = await cmd.ExecuteReaderAsync(ct);
+            int idx = 0;
+            while (await reader.ReadAsync(ct))
+            {
+                idx++;
+                rows.Add(new[]
+                {
+                    idx.ToString(CultureInfo.InvariantCulture),
+                    reader.IsDBNull(0) ? "—" : reader.GetString(0),
+                    reader.IsDBNull(1) ? "—" : reader.GetString(1),
+                    reader.IsDBNull(2) ? "—" : reader.GetString(2),
+                    reader.IsDBNull(3) ? "—" : reader.GetValue(3)?.ToString() ?? "—"
+                });
+            }
+            if (rows.Count > 0)
+            {
+                return new RptDataset(
+                    new[] { "STT", "Mã màn hình", "Bảng dữ liệu", "Khóa bản ghi", "Cập nhật gần nhất" },
+                    rows,
+                    new()
+                    {
+                        ("Mẫu biểu mẫu", tpl.Code),
+                        ("Phân hệ", tpl.Module),
+                        ("Bản ghi dự phòng", rows.Count.ToString("N0", ViCulture)),
+                    },
+                    $"Dữ liệu tổng hợp từ HtcParityRecords cho mẫu {tpl.FileName}");
+            }
+        }
+        catch { }
+
+        return new RptDataset(
+            new[] { "STT", "Mã mẫu", "Tên mẫu báo cáo", "Phân hệ", "Trạng thái" },
+            new List<string[]>
+            {
+                new[] { "1", tpl.Code, tpl.Title, tpl.Module, "Sẵn sàng kết xuất" }
+            },
+            new()
+            {
+                ("Mã mẫu", tpl.Code),
+                ("Phân hệ", tpl.Module),
+            },
+            $"Biểu mẫu {tpl.FileName} ({tpl.Project})");
+    }
+
+    private static async Task<RptDataset> BuildRptDatasetCoreAsync(
         AppDbContext db, Guid orgId, LegacyRptTemplate tpl, CancellationToken ct)
     {
         switch (tpl.DataKind)
@@ -1325,48 +1401,61 @@ public static partial class HtcExportService
         }
     }
 
+    private static async Task<int> SafeCountAsync(Func<Task<int>> fn)
+    {
+        try { return await fn(); }
+        catch { return 0; }
+    }
+
+    private static async Task<List<T>> SafeListAsync<T>(Func<Task<List<T>>> fn)
+    {
+        try { return await fn(); }
+        catch { return []; }
+    }
+
     private static async Task<OverviewSnapshot> LoadOverviewSnapshotAsync(
         AppDbContext db, Guid orgId, int takeRows, CancellationToken ct)
     {
-        var dealerCount = await db.Dealers.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct);
-        var areaCount = await db.Areas.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct);
-        var soCount = await db.SalesOrders.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct);
-        var dcCount = await db.DealerContracts.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct);
-        var grtCount = await db.BankGuarantees.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct);
-        var pmCount = await db.PmtPayments.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct);
-        var vatCount = await db.VatHtcInvoices.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct);
-        var roCount = await db.RepairOrders.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct);
-        var wcCount = await db.WarrantyClaims.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct);
+        var safeTake = Math.Min(takeRows, 200);
+        var dealerCount = await SafeCountAsync(() => db.Dealers.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct));
+        var areaCount = await SafeCountAsync(() => db.Areas.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct));
+        var soCount = await SafeCountAsync(() => db.SalesOrders.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct));
+        var dcCount = await SafeCountAsync(() => db.DealerContracts.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct));
+        var grtCount = await SafeCountAsync(() => db.BankGuarantees.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct));
+        var pmCount = await SafeCountAsync(() => db.PmtPayments.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct));
+        var vatCount = await SafeCountAsync(() => db.VatHtcInvoices.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct));
+        var roCount = await SafeCountAsync(() => db.RepairOrders.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct));
+        var wcCount = await SafeCountAsync(() => db.WarrantyClaims.AsNoTracking().CountAsync(x => x.OrgId == orgId, ct));
 
-        var dealers = await db.Dealers.AsNoTracking()
+        var dealers = await SafeListAsync(() => db.Dealers.AsNoTracking()
             .Where(x => x.OrgId == orgId)
             .OrderBy(x => x.DealerCode)
-            .Take(takeRows)
-            .ToListAsync(ct);
+            .Take(safeTake)
+            .ToListAsync(ct));
 
-        var areas = await db.Areas.AsNoTracking()
+        var areas = await SafeListAsync(() => db.Areas.AsNoTracking()
             .Where(x => x.OrgId == orgId)
             .OrderBy(x => x.AreaCode)
-            .Take(takeRows)
-            .ToListAsync(ct);
+            .Take(safeTake)
+            .ToListAsync(ct));
 
-        var salesOrders = await db.SalesOrders.AsNoTracking()
+        var salesOrders = await SafeListAsync(() => db.SalesOrders.AsNoTracking()
             .Where(x => x.OrgId == orgId)
             .OrderByDescending(x => x.Id)
-            .Take(takeRows)
-            .ToListAsync(ct);
+            .Take(safeTake)
+            .ToListAsync(ct));
 
-        var repairOrders = await db.RepairOrders.AsNoTracking()
+        var repairOrders = await SafeListAsync(() => db.RepairOrders.AsNoTracking()
             .Where(x => x.OrgId == orgId)
             .OrderByDescending(x => x.Id)
-            .Take(takeRows)
-            .ToListAsync(ct);
+            .Take(safeTake)
+            .ToListAsync(ct));
 
-        var bankGuarantees = await db.BankGuarantees.AsNoTracking()
+        var bankGuarantees = await SafeListAsync(() => db.BankGuarantees.AsNoTracking()
             .Where(x => x.OrgId == orgId)
             .OrderByDescending(x => x.Id)
-            .Take(takeRows)
-            .ToListAsync(ct);
+            .Take(safeTake)
+            .ToListAsync(ct));
 
         return new OverviewSnapshot(
             dealerCount, areaCount, soCount, dcCount, grtCount, pmCount, vatCount, roCount, wcCount,

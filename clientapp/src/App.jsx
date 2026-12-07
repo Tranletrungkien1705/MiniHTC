@@ -55,6 +55,7 @@ const MOD_GROUP_LABELS = {
   warranty: 'Bảo hành',
   master: 'Danh mục',
   reports: 'Báo cáo',
+  system: 'Hệ thống',
   operations: 'Vận hành',
   baseline: 'Nền tảng',
   closure: 'Đối chiếu 100%',
@@ -411,7 +412,7 @@ export default function App() {
         <Route path="/mod/reports" element={<ReportsHubPage />} />
         <Route path="/mod/operations" element={<OperationsPage />} />
         <Route path="/mod/closure" element={<ParityClosurePage />} />
-        <Route path="/screen/:fileName" element={<ScreenViewerPage />} />
+        <Route path="/screen/*" element={<ScreenViewerPage />} />
         <Route path="*" element={<DashboardPage />} />
       </Route>
     </Routes>

@@ -9,9 +9,9 @@ import ParityClosurePage from './ParityClosurePage'
  * Trình hiển thị màn hình nghiệp vụ bên trong không gian làm việc.
  */
 export default function ScreenViewerPage() {
-  const { fileName } = useParams()
+  const params = useParams()
   const nav = useNavigate()
-  const decoded = decodeURIComponent(fileName || '')
+  const decoded = decodeURIComponent(params['*'] || params.fileName || '')
   const meta = SCREENS_CATALOG.find(s => s.file === decoded)
   const [token, setToken] = useState(() => getStoredToken())
   const [reloadKey, setReloadKey] = useState(0)

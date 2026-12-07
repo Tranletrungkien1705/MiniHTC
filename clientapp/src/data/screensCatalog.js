@@ -1,4 +1,4 @@
-// Auto-generated from wwwroot/*.html + 100% Parity Closure (1075 screens)
+// Auto-generated from wwwroot/*.html + 100% Parity Closure + 643 Full-Column Parity Screens (1724 screens)
 export const SCREENS_CATALOG = [
   {
     "file": "appointment.html",
@@ -6449,5 +6449,5197 @@ export const SCREENS_CATALOG = [
     "mod": "closure",
     "title": "Báo cáo xuất hồ sơ xe (FrmXuatHoSo)",
     "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Report/FrmXuatHoSo.cs"
+  },
+  {
+    "file": "parity/index_aspx.html",
+    "mod": "system",
+    "title": "Trang chủ Cổng Giám sát GPS",
+    "badge": "port 1:1 Index.aspx — Index",
+    "table": "Index",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmapvindetail.html",
+    "mod": "warehouse",
+    "title": "Ghép nối VINDetail (FrmMapVINDetail)",
+    "badge": "port 1:1 FrmMapVINDetail — Auto_MapVIN",
+    "table": "Auto_MapVIN",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmprinciplecontract.html",
+    "mod": "master",
+    "title": "Principle Hợp đồng (FrmPrincipleContract)",
+    "badge": "port 1:1 FrmPrincipleContract — RptPrincipleContract",
+    "table": "RptPrincipleContract",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmprovince.html",
+    "mod": "master",
+    "title": "Danh mục Tỉnh / Thành phố",
+    "badge": "port 1:1 FrmProvince — District",
+    "table": "District",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmsalesman.html",
+    "mod": "master",
+    "title": "Sales Man (FrmSalesMan)",
+    "badge": "port 1:1 FrmSalesMan — Area",
+    "table": "Area",
+    "cols": 55
+  },
+  {
+    "file": "parity/frmsalesreport.html",
+    "mod": "reports",
+    "title": "Sales Báo cáo (FrmSalesReport)",
+    "badge": "port 1:1 FrmSalesReport — DOReport",
+    "table": "DOReport",
+    "cols": 37
+  },
+  {
+    "file": "parity/about.html",
+    "mod": "system",
+    "title": "Thông tin Hệ thống",
+    "badge": "port 1:1 About.aspx — About",
+    "table": "About",
+    "cols": 8
+  },
+  {
+    "file": "parity/changepassword.html",
+    "mod": "system",
+    "title": "Đổi mật khẩu Tài khoản",
+    "badge": "port 1:1 ChangePassword.aspx — ChangePassword",
+    "table": "ChangePassword",
+    "cols": 8
+  },
+  {
+    "file": "parity/changepasswordsuccess.html",
+    "mod": "system",
+    "title": "Đổi mật khẩu Thành công",
+    "badge": "port 1:1 ChangePasswordSuccess.aspx — ChangePasswordSuccess",
+    "table": "ChangePasswordSuccess",
+    "cols": 8
+  },
+  {
+    "file": "parity/logon.html",
+    "mod": "system",
+    "title": "Đăng nhập Hệ thống",
+    "badge": "port 1:1 LogOn.aspx — LogOn",
+    "table": "LogOn",
+    "cols": 8
+  },
+  {
+    "file": "parity/register.html",
+    "mod": "system",
+    "title": "Đăng ký Tài khoản",
+    "badge": "port 1:1 Register.aspx — Register",
+    "table": "Register",
+    "cols": 8
+  },
+  {
+    "file": "parity/frm_denghigdnganhang_viewinvoice.html",
+    "mod": "finance",
+    "title": "De Nghi GDNgan Hang Xem chi tiết Hóa đơn (Frm_DeNghiGDNganHang_ViewInvoice)",
+    "badge": "port 1:1 Frm_DeNghiGDNganHang_ViewInvoice — _DeNghiGDNganHang_ViewInvoice",
+    "table": "_DeNghiGDNganHang_ViewInvoice",
+    "cols": 8
+  },
+  {
+    "file": "parity/frm_optionupdatepmt.html",
+    "mod": "finance",
+    "title": "Option Cập nhật Thanh toán (Frm_OptionUpdatePmt)",
+    "badge": "port 1:1 Frm_OptionUpdatePmt — _OptionUpdatePmt",
+    "table": "_OptionUpdatePmt",
+    "cols": 8
+  },
+  {
+    "file": "parity/frm_st_mininvbalance_add.html",
+    "mod": "master",
+    "title": "St Min Inv Số dư / Tồn Thêm mới (Frm_St_MinInvBalance_Add)",
+    "badge": "port 1:1 Frm_St_MinInvBalance_Add — CarSpec",
+    "table": "CarSpec",
+    "cols": 13
+  },
+  {
+    "file": "parity/frm_st_mininvbalance_copy.html",
+    "mod": "master",
+    "title": "St Min Inv Số dư / Tồn Copy (Frm_St_MinInvBalance_Copy)",
+    "badge": "port 1:1 Frm_St_MinInvBalance_Copy — CarSpec",
+    "table": "CarSpec",
+    "cols": 17
+  },
+  {
+    "file": "parity/frm_st_mininvbalance_update.html",
+    "mod": "master",
+    "title": "St Min Inv Số dư / Tồn Cập nhật (Frm_St_MinInvBalance_Update)",
+    "badge": "port 1:1 Frm_St_MinInvBalance_Update — CarSpec",
+    "table": "CarSpec",
+    "cols": 17
+  },
+  {
+    "file": "parity/frmadjustquota.html",
+    "mod": "master",
+    "title": "Adjust Hạn mức (Quota) (FrmAdjustQuota)",
+    "badge": "port 1:1 FrmAdjustQuota — AdjustQuota",
+    "table": "AdjustQuota",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmapprovedo.html",
+    "mod": "sales",
+    "title": "Phê duyệt Lệnh xuất xe (DO) (FrmApproveDO)",
+    "badge": "port 1:1 FrmApproveDO — Color",
+    "table": "Color",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmarea.html",
+    "mod": "master",
+    "title": "Khu vực (FrmArea)",
+    "badge": "port 1:1 FrmArea — Area",
+    "table": "Area",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmauto_mapvin_storage_available.html",
+    "mod": "master",
+    "title": "Auto Ghép nối Số khung VIN Kho xe Available (FrmAuto_MapVIN_Storage_Available)",
+    "badge": "port 1:1 FrmAuto_MapVIN_Storage_Available — _Auto_MapVIN_DistributionSumRate",
+    "table": "_Auto_MapVIN_DistributionSumRate",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmauto_mapvin_storagerate.html",
+    "mod": "master",
+    "title": "Auto Ghép nối Số khung VIN Kho xe Tỷ lệ (FrmAuto_MapVIN_StorageRate)",
+    "badge": "port 1:1 FrmAuto_MapVIN_StorageRate — _Auto_MapVIN_StorageRate",
+    "table": "_Auto_MapVIN_StorageRate",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmautofill.html",
+    "mod": "system",
+    "title": "Auto Fill (FrmAutoFill)",
+    "badge": "port 1:1 FrmAutoFill — AutoFill",
+    "table": "AutoFill",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmautofillnew.html",
+    "mod": "system",
+    "title": "Auto Fill New (FrmAutoFillNew)",
+    "badge": "port 1:1 FrmAutoFillNew — AutoFillNew",
+    "table": "AutoFillNew",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbank.html",
+    "mod": "master",
+    "title": "Ngân hàng (FrmBank)",
+    "badge": "port 1:1 FrmBank — Bank",
+    "table": "Bank",
+    "cols": 19
+  },
+  {
+    "file": "parity/frmbank_mngqldinhvixetaidaily.html",
+    "mod": "finance",
+    "title": "Ngân hàng Quản lý QLDinh Vi Xe Tai Dai Ly (FrmBank_MngQLDinhViXeTaiDaiLy)",
+    "badge": "port 1:1 FrmBank_MngQLDinhViXeTaiDaiLy — Bank_MngQLDinhViXeTaiDaiLy",
+    "table": "Bank_MngQLDinhViXeTaiDaiLy",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbank_mngqldinhvixetrenduong.html",
+    "mod": "finance",
+    "title": "Ngân hàng Quản lý QLDinh Vi Xe Tren Duong (FrmBank_MngQLDinhViXeTrenDuong)",
+    "badge": "port 1:1 FrmBank_MngQLDinhViXeTrenDuong — Bank_MngQLDinhViXeTrenDuong",
+    "table": "Bank_MngQLDinhViXeTrenDuong",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbankbase.html",
+    "mod": "finance",
+    "title": "Ngân hàng Base (FrmBankBase)",
+    "badge": "port 1:1 FrmBankBase — BankBase",
+    "table": "BankBase",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbankloading.html",
+    "mod": "finance",
+    "title": "Ngân hàng Loading (FrmBankLoading)",
+    "badge": "port 1:1 FrmBankLoading — BankLoading",
+    "table": "BankLoading",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbanklogin.html",
+    "mod": "finance",
+    "title": "Ngân hàng Đăng nhập (FrmBankLogin)",
+    "badge": "port 1:1 FrmBankLogin — BankLogin",
+    "table": "BankLogin",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbankmain.html",
+    "mod": "finance",
+    "title": "Ngân hàng Main (FrmBankMain)",
+    "badge": "port 1:1 FrmBankMain — BankMain",
+    "table": "BankMain",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbaocaocongnochitietdaily.html",
+    "mod": "reports",
+    "title": "Bao Cao Cong No Chi Tiet Dai Ly (FrmBaoCaoCongNoChiTietDaiLy)",
+    "badge": "port 1:1 FrmBaoCaoCongNoChiTietDaiLy — Car",
+    "table": "Car",
+    "cols": 51
+  },
+  {
+    "file": "parity/frmbaocaogt.html",
+    "mod": "reports",
+    "title": "Baocao GT (FrmBaocaoGT)",
+    "badge": "port 1:1 FrmBaocaoGT — Bank",
+    "table": "Bank",
+    "cols": 47
+  },
+  {
+    "file": "parity/frmbaocaomapvin.html",
+    "mod": "reports",
+    "title": "Baocao Ghép nối Số khung VIN (FrmBaocaoMapVin)",
+    "badge": "port 1:1 FrmBaocaoMapVin — MapVIN",
+    "table": "MapVIN",
+    "cols": 24
+  },
+  {
+    "file": "parity/frmbaocaothiphanbaolanh_chovaydaily.html",
+    "mod": "reports",
+    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly (FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy)",
+    "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy — ApproveStatus",
+    "table": "ApproveStatus",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbaocaothiphanbaolanh_chovaydaily_bieudobl.html",
+    "mod": "reports",
+    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly Bieu Lệnh xuất xe (DO) BL (FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoBL)",
+    "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoBL — BaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoBL",
+    "table": "BaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoBL",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbaocaothiphanbaolanh_chovaydaily_bieudovay.html",
+    "mod": "reports",
+    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly Bieu Lệnh xuất xe (DO) Vay (FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoVay)",
+    "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoVay — Bank",
+    "table": "Bank",
+    "cols": 1
+  },
+  {
+    "file": "parity/frmbaocaothiphanbaolanh_chovaydaily_chitietbltheodaily.html",
+    "mod": "reports",
+    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly Chi Tiet BLTheo Dai Ly (FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietBLTheoDaiLy)",
+    "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietBLTheoDaiLy — BaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietBLTheoDaiLy",
+    "table": "BaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietBLTheoDaiLy",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbaocaothiphanbaolanh_chovaydaily_chitietvaytheodaily.html",
+    "mod": "reports",
+    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly Chi Tiet Vay Theo Dai Ly (FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietVayTheoDaiLy)",
+    "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietVayTheoDaiLy — BaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietVayTheoDaiLy",
+    "table": "BaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietVayTheoDaiLy",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbaocaotilenganhangchovayenduser.html",
+    "mod": "reports",
+    "title": "Bao Cao Ti Le Ngan Hang Cho Vay End Người dùng (FrmBaoCaoTiLeNganHangChoVayEndUser)",
+    "badge": "port 1:1 FrmBaoCaoTiLeNganHangChoVayEndUser — Bank",
+    "table": "Bank",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmbase64.html",
+    "mod": "system",
+    "title": "Base64 (FrmBase64)",
+    "badge": "port 1:1 FrmBase64 — Base64",
+    "table": "Base64",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbc_lichsudoimaucarid.html",
+    "mod": "reports",
+    "title": "Báo cáo Lich Su Doi Mau Xe ID (FrmBC_LichSuDoiMauCarID)",
+    "badge": "port 1:1 FrmBC_LichSuDoiMauCarID — Rpt_CarColorChangeHistory",
+    "table": "Rpt_CarColorChangeHistory",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmbcchitieukinhdoanhkyvong.html",
+    "mod": "reports",
+    "title": "BCChi Tieu Kinh Doanh Ky Vong (FrmBCChiTieuKinhDoanhKyVong)",
+    "badge": "port 1:1 FrmBCChiTieuKinhDoanhKyVong — BCChiTieuKinhDoanhKyVong",
+    "table": "BCChiTieuKinhDoanhKyVong",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbcchitieukinhdoanhkyvongdetail.html",
+    "mod": "reports",
+    "title": "BCChi Tieu Kinh Doanh Ky Vong Chi tiết (FrmBCChiTieuKinhDoanhKyVongDetail)",
+    "badge": "port 1:1 FrmBCChiTieuKinhDoanhKyVongDetail — BCChiTieuKinhDoanhKyVongDetail",
+    "table": "BCChiTieuKinhDoanhKyVongDetail",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbcdubaodathanghtmv.html",
+    "mod": "reports",
+    "title": "BCDu Bao Dat Hang HTMV (FrmBCDuBaoDatHangHTMV)",
+    "badge": "port 1:1 FrmBCDuBaoDatHangHTMV — BCDuBaoDatHangHTMV",
+    "table": "BCDuBaoDatHangHTMV",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbcdubaodathanghtmvdetail.html",
+    "mod": "reports",
+    "title": "BCDu Bao Dat Hang HTMVDetail (FrmBCDuBaoDatHangHTMVDetail)",
+    "badge": "port 1:1 FrmBCDuBaoDatHangHTMVDetail — BCDuBaoDatHangHTMVDetail",
+    "table": "BCDuBaoDatHangHTMVDetail",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbcpivotqldathangtrahang.html",
+    "mod": "reports",
+    "title": "BCPivot QLDat Hang Tra Hang (FrmBCPivotQLDatHangTraHang)",
+    "badge": "port 1:1 FrmBCPivotQLDatHangTraHang — MnfPl_OrderDtl",
+    "table": "MnfPl_OrderDtl",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmbcsupportdealersales.html",
+    "mod": "reports",
+    "title": "BCSupport Đại lý Sales (FrmBCSupportDealerSales)",
+    "badge": "port 1:1 FrmBCSupportDealerSales — DealerCustomer",
+    "table": "DealerCustomer",
+    "cols": 32
+  },
+  {
+    "file": "parity/frmbctheodoikiemtradathang.html",
+    "mod": "reports",
+    "title": "BCTheo Doi Kiem Tra Dat Hang (FrmBCTheoDoiKiemTraDatHang)",
+    "badge": "port 1:1 FrmBCTheoDoiKiemTraDatHang — BPL_BusinessPlan",
+    "table": "BPL_BusinessPlan",
+    "cols": 21
+  },
+  {
+    "file": "parity/frmbctonghopkhkinhdoanhdl.html",
+    "mod": "reports",
+    "title": "BCTong Hop KHKinh Doanh DL (FrmBCTongHopKHKinhDoanhDL)",
+    "badge": "port 1:1 FrmBCTongHopKHKinhDoanhDL — BPL_BusinessPlan",
+    "table": "BPL_BusinessPlan",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmbctonghopsolieubh_dh_sx_tk.html",
+    "mod": "reports",
+    "title": "BCTong Hop Đơn đặt hàng (SO) Lieu BH DH SX TK (FrmBCTongHopSoLieuBH_DH_SX_TK)",
+    "badge": "port 1:1 FrmBCTongHopSoLieuBH_DH_SX_TK — BCTongHopSoLieuBH_DH_SX_TK",
+    "table": "BCTongHopSoLieuBH_DH_SX_TK",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbctonghopsolieubh_dh_sx_tk_detail.html",
+    "mod": "reports",
+    "title": "BCTong Hop Đơn đặt hàng (SO) Lieu BH DH SX TK Chi tiết (FrmBCTongHopSoLieuBH_DH_SX_TK_Detail)",
+    "badge": "port 1:1 FrmBCTongHopSoLieuBH_DH_SX_TK_Detail — BCTongHopSoLieuBH_DH_SX_TK_Detail",
+    "table": "BCTongHopSoLieuBH_DH_SX_TK_Detail",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbctonghopxedaily.html",
+    "mod": "reports",
+    "title": "BCTong Hop Xe Dai Ly (FrmBCTongHopXeDaiLy)",
+    "badge": "port 1:1 FrmBCTongHopXeDaiLy — Area",
+    "table": "Area",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbctonghopxedaily_gps.html",
+    "mod": "reports",
+    "title": "BCTong Hop Xe Dai Ly Thiết bị GPS (FrmBCTongHopXeDaiLy_GPS)",
+    "badge": "port 1:1 FrmBCTongHopXeDaiLy_GPS — Dealer",
+    "table": "Dealer",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmbcxedudktaolxxnhungdangdcnb.html",
+    "mod": "reports",
+    "title": "BCXe Du DKTao LXXNhung Dang DCNB (FrmBCXeDuDKTaoLXXNhungDangDCNB)",
+    "badge": "port 1:1 FrmBCXeDuDKTaoLXXNhungDangDCNB — Car",
+    "table": "Car",
+    "cols": 17
+  },
+  {
+    "file": "parity/frmbusinessstatus.html",
+    "mod": "reports",
+    "title": "Business Trạng thái (FrmBusinessStatus)",
+    "badge": "port 1:1 FrmBusinessStatus — Area",
+    "table": "Area",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmbusinessstatusbydealer.html",
+    "mod": "reports",
+    "title": "Business Trạng thái By Đại lý (FrmBusinessStatusByDealer)",
+    "badge": "port 1:1 FrmBusinessStatusByDealer — Area",
+    "table": "Area",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmbusinessstatusbymodel.html",
+    "mod": "reports",
+    "title": "Business Trạng thái By Dòng xe (Model) (FrmBusinessStatusByModel)",
+    "badge": "port 1:1 FrmBusinessStatusByModel — CarSpec",
+    "table": "CarSpec",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmcapnhattthuyxe.html",
+    "mod": "sales",
+    "title": "Cap Nhat TTHuy Xe (FrmCapNhatTTHuyXe)",
+    "badge": "port 1:1 FrmCapNhatTTHuyXe — Car",
+    "table": "Car",
+    "cols": 1
+  },
+  {
+    "file": "parity/frmcar_vin_get_forrdinvoice.html",
+    "mod": "finance",
+    "title": "Xe Số khung VIN Get For RDInvoice (FrmCar_VIN_Get_ForRDInvoice)",
+    "badge": "port 1:1 FrmCar_VIN_Get_ForRDInvoice — CarSpec",
+    "table": "CarSpec",
+    "cols": 26
+  },
+  {
+    "file": "parity/frmcar_vin_get_forreqmortgage.html",
+    "mod": "finance",
+    "title": "Xe Số khung VIN Get For Đề nghị Thế chấp (FrmCar_VIN_Get_ForReqMortgage)",
+    "badge": "port 1:1 FrmCar_VIN_Get_ForReqMortgage — Car_DocReqDtl",
+    "table": "Car_DocReqDtl",
+    "cols": 17
+  },
+  {
+    "file": "parity/frmcar_vin_get_forreqredeem.html",
+    "mod": "warehouse",
+    "title": "Xe Số khung VIN Get For Đề nghị Giải chấp / Đổi điểm (FrmCar_VIN_Get_ForReqRedeem)",
+    "badge": "port 1:1 FrmCar_VIN_Get_ForReqRedeem — Car",
+    "table": "Car",
+    "cols": 20
+  },
+  {
+    "file": "parity/frmcarcancel.html",
+    "mod": "sales",
+    "title": "Xe Hủy bỏ (FrmCarCancel)",
+    "badge": "port 1:1 FrmCarCancel — Car",
+    "table": "Car",
+    "cols": 20
+  },
+  {
+    "file": "parity/frmcarcanceltype.html",
+    "mod": "master",
+    "title": "Xe Hủy bỏ Type (FrmCarCancelType)",
+    "badge": "port 1:1 FrmCarCancelType — CarCancelType",
+    "table": "CarCancelType",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmcardelioutbutnotduty.html",
+    "mod": "reports",
+    "title": "Xe Deli Out But Not Duty (FrmCarDeliOutButNotDuty)",
+    "badge": "port 1:1 FrmCarDeliOutButNotDuty — Car",
+    "table": "Car",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmcardelioutbutnotdutybydealer.html",
+    "mod": "reports",
+    "title": "Xe Deli Out But Not Duty By Đại lý (FrmCarDeliOutButNotDutyByDealer)",
+    "badge": "port 1:1 FrmCarDeliOutButNotDutyByDealer — Car",
+    "table": "Car",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmcardelioutbutnotdutybyspec.html",
+    "mod": "reports",
+    "title": "Xe Deli Out But Not Duty By Phiên bản (Spec) (FrmCarDeliOutButNotDutyBySpec)",
+    "badge": "port 1:1 FrmCarDeliOutButNotDutyBySpec — CarSpec",
+    "table": "CarSpec",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmcertificate.html",
+    "mod": "master",
+    "title": "Chứng chỉ (FrmCertificate)",
+    "badge": "port 1:1 FrmCertificate — Certificate",
+    "table": "Certificate",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmchangepassword.html",
+    "mod": "finance",
+    "title": "Thay đổi Mật khẩu (FrmChangePassword)",
+    "badge": "port 1:1 FrmChangePassword — ChangePassword",
+    "table": "ChangePassword",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmchartretailcontract.html",
+    "mod": "reports",
+    "title": "Chart Retail Hợp đồng (FrmChartRetailContract)",
+    "badge": "port 1:1 FrmChartRetailContract — Area",
+    "table": "Area",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmcolor.html",
+    "mod": "master",
+    "title": "Màu xe (FrmColor)",
+    "badge": "port 1:1 FrmColor — CarSpec",
+    "table": "CarSpec",
+    "cols": 17
+  },
+  {
+    "file": "parity/frmcommon.html",
+    "mod": "system",
+    "title": "Common (FrmCommon)",
+    "badge": "port 1:1 FrmCommon — Common",
+    "table": "Common",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmconfig_mapvincarcarinput.html",
+    "mod": "master",
+    "title": "Cấu hình Ghép nối VINCar Xe Input (FrmConfig_MapVINCarCarInput)",
+    "badge": "port 1:1 FrmConfig_MapVINCarCarInput — Config_MapVINCarCarInput",
+    "table": "Config_MapVINCarCarInput",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmcongno.html",
+    "mod": "reports",
+    "title": "Congno (FrmCongno)",
+    "badge": "port 1:1 FrmCongno — Car",
+    "table": "Car",
+    "cols": 42
+  },
+  {
+    "file": "parity/frmcontractcanceltype.html",
+    "mod": "master",
+    "title": "Hợp đồng Hủy bỏ Type (FrmContractCancelType)",
+    "badge": "port 1:1 FrmContractCancelType — Area",
+    "table": "Area",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmcontractrreportfordealer.html",
+    "mod": "reports",
+    "title": "Contractr Báo cáo For Đại lý (FrmContractrReportForDealer)",
+    "badge": "port 1:1 FrmContractrReportForDealer — ContractrReportForDealer",
+    "table": "ContractrReportForDealer",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmcustomerbase.html",
+    "mod": "master",
+    "title": "Khách hàng Base (FrmCustomerBase)",
+    "badge": "port 1:1 FrmCustomerBase — CustomerBase",
+    "table": "CustomerBase",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmdatattcck.html",
+    "mod": "reports",
+    "title": "Data TTCCK (FrmDataTTCCK)",
+    "badge": "port 1:1 FrmDataTTCCK — Car",
+    "table": "Car",
+    "cols": 60
+  },
+  {
+    "file": "parity/frmdatattcck_tckt.html",
+    "mod": "reports",
+    "title": "Data TTCCK TCKT (FrmDataTTCCK_TCKT)",
+    "badge": "port 1:1 FrmDataTTCCK_TCKT — Car",
+    "table": "Car",
+    "cols": 60
+  },
+  {
+    "file": "parity/frmdealermngcar.html",
+    "mod": "sales",
+    "title": "Đại lý Quản lý Xe (FrmDealerMngCar)",
+    "badge": "port 1:1 FrmDealerMngCar — Car",
+    "table": "Car",
+    "cols": 36
+  },
+  {
+    "file": "parity/frmdealermngdlvminutes.html",
+    "mod": "warehouse",
+    "title": "Đại lý Quản lý Giao xe Biên bản (FrmDealerMngDlvMinutes)",
+    "badge": "port 1:1 FrmDealerMngDlvMinutes — Car",
+    "table": "Car",
+    "cols": 83
+  },
+  {
+    "file": "parity/frmdealersearchcarcdr.html",
+    "mod": "sales",
+    "title": "Đại lý Tra cứu Xe CDR (FrmDealerSearchCarCDR)",
+    "badge": "port 1:1 FrmDealerSearchCarCDR — Area",
+    "table": "Area",
+    "cols": 61
+  },
+  {
+    "file": "parity/frmdealertype.html",
+    "mod": "master",
+    "title": "Đại lý Type (FrmDealerType)",
+    "badge": "port 1:1 FrmDealerType — DealerType",
+    "table": "DealerType",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmdeliveredcar.html",
+    "mod": "reports",
+    "title": "Delivered Xe (FrmDeliveredCar)",
+    "badge": "port 1:1 FrmDeliveredCar — Area",
+    "table": "Area",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmdeliveredcarbydealer.html",
+    "mod": "reports",
+    "title": "Delivered Xe By Đại lý (FrmDeliveredCarByDealer)",
+    "badge": "port 1:1 FrmDeliveredCarByDealer — Area",
+    "table": "Area",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmdeliveredcarbymodel.html",
+    "mod": "reports",
+    "title": "Delivered Xe By Dòng xe (Model) (FrmDeliveredCarByModel)",
+    "badge": "port 1:1 FrmDeliveredCarByModel — Area",
+    "table": "Area",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmdetailhtcinvoice.html",
+    "mod": "finance",
+    "title": "Chi tiết HTCInvoice (FrmDetailHTCInvoice)",
+    "badge": "port 1:1 FrmDetailHTCInvoice — CarPrice",
+    "table": "CarPrice",
+    "cols": 25
+  },
+  {
+    "file": "parity/frmdetailtcginvoice.html",
+    "mod": "finance",
+    "title": "Chi tiết TCGInvoice (FrmDetailTCGInvoice)",
+    "badge": "port 1:1 FrmDetailTCGInvoice — CarPrice",
+    "table": "CarPrice",
+    "cols": 19
+  },
+  {
+    "file": "parity/frmdistrict.html",
+    "mod": "master",
+    "title": "Danh mục Quận / Huyện",
+    "badge": "port 1:1 FrmDistrict — District",
+    "table": "District",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmdms40_2019_jobauto.html",
+    "mod": "sales",
+    "title": "DMS 4.0 2019 Job Auto (FrmDMS40_2019_JobAuto)",
+    "badge": "port 1:1 FrmDMS40_2019_JobAuto — DMS40_2019_JobAuto",
+    "table": "DMS40_2019_JobAuto",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmdms40_2019_mngdms40_fnexp_calc_fnexp_pmdc.html",
+    "mod": "sales",
+    "title": "DMS 4.0 2019 Quản lý DMS 4.0 Fn Exp Calc Fn Exp Pm Dc (FrmDMS40_2019_MngDMS40_FnExp_Calc_FnExp_PmDc)",
+    "badge": "port 1:1 FrmDMS40_2019_MngDMS40_FnExp_Calc_FnExp_PmDc — ApproveStatus",
+    "table": "ApproveStatus",
+    "cols": 98
+  },
+  {
+    "file": "parity/frmdms40_2019_mngtransportminutes.html",
+    "mod": "warehouse",
+    "title": "DMS 4.0 2019 Quản lý Vận tải Biên bản (FrmDMS40_2019_MngTransportMinutes)",
+    "badge": "port 1:1 FrmDMS40_2019_MngTransportMinutes — ApproveStatus",
+    "table": "ApproveStatus",
+    "cols": 63
+  },
+  {
+    "file": "parity/frmdms40_2019_newdms40_fnexp_calc_fnexp_pmdc.html",
+    "mod": "sales",
+    "title": "DMS 4.0 2019 New DMS 4.0 Fn Exp Calc Fn Exp Pm Dc (FrmDMS40_2019_NewDMS40_FnExp_Calc_FnExp_PmDc)",
+    "badge": "port 1:1 FrmDMS40_2019_NewDMS40_FnExp_Calc_FnExp_PmDc — Car",
+    "table": "Car",
+    "cols": 45
+  },
+  {
+    "file": "parity/frmdms40_2019_newtransportminutes.html",
+    "mod": "warehouse",
+    "title": "DMS 4.0 2019 New Vận tải Biên bản (FrmDMS40_2019_NewTransportMinutes)",
+    "badge": "port 1:1 FrmDMS40_2019_NewTransportMinutes — Car",
+    "table": "Car",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmdms40_2019_searchcar_fnexp_pmdc.html",
+    "mod": "sales",
+    "title": "DMS 4.0 2019 Tra cứu Xe Fn Exp Pm Dc (FrmDMS40_2019_SearchCar_FnExp_PmDc)",
+    "badge": "port 1:1 FrmDMS40_2019_SearchCar_FnExp_PmDc — Car",
+    "table": "Car",
+    "cols": 40
+  },
+  {
+    "file": "parity/frmdms40_2019_searchcar_tm.html",
+    "mod": "sales",
+    "title": "DMS 4.0 2019 Tra cứu Xe TM (FrmDMS40_2019_SearchCar_TM)",
+    "badge": "port 1:1 FrmDMS40_2019_SearchCar_TM — Area",
+    "table": "Area",
+    "cols": 81
+  },
+  {
+    "file": "parity/frmdms40_autofill.html",
+    "mod": "sales",
+    "title": "DMS 4.0 Auto Fill (FrmDMS40_AutoFill)",
+    "badge": "port 1:1 FrmDMS40_AutoFill — DMS40_AutoFill",
+    "table": "DMS40_AutoFill",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmdms40_ct_dealercontract.html",
+    "mod": "sales",
+    "title": "DMS 4.0 CT Đại lý Hợp đồng (FrmDMS40_CT_DealerContract)",
+    "badge": "port 1:1 FrmDMS40_CT_DealerContract — Car",
+    "table": "Car",
+    "cols": 29
+  },
+  {
+    "file": "parity/frmdms40_ct_dealercontracthtc.html",
+    "mod": "sales",
+    "title": "DMS 4.0 CT Đại lý Hợp đồng HTC (FrmDMS40_CT_DealerContractHTC)",
+    "badge": "port 1:1 FrmDMS40_CT_DealerContractHTC — Car",
+    "table": "Car",
+    "cols": 24
+  },
+  {
+    "file": "parity/frmdms40_dlrctr_cancelbankmd.html",
+    "mod": "finance",
+    "title": "DMS 4.0 Đại lý Hợp đồng Hủy bỏ Ngân hàng MD (FrmDMS40_DlrCtr_CancelBankMD)",
+    "badge": "port 1:1 FrmDMS40_DlrCtr_CancelBankMD — DMS40_DlrCtr_CancelBankMD",
+    "table": "DMS40_DlrCtr_CancelBankMD",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmdukiendongtientt.html",
+    "mod": "reports",
+    "title": "Du Kien Dong Tien TT (FrmDuKienDongTienTT)",
+    "badge": "port 1:1 FrmDuKienDongTienTT — Dealer",
+    "table": "Dealer",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmebank_mbbank.html",
+    "mod": "finance",
+    "title": "EBank MBBank (FrmEBank_MBBank)",
+    "badge": "port 1:1 FrmEBank_MBBank — EBank_MBBank",
+    "table": "EBank_MBBank",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmebank_vietinbank.html",
+    "mod": "finance",
+    "title": "EBank Vietin Ngân hàng (FrmEBank_VietinBank)",
+    "badge": "port 1:1 FrmEBank_VietinBank — EBank_VietinBank",
+    "table": "EBank_VietinBank",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmeditgrtenddate.html",
+    "mod": "finance",
+    "title": "Chỉnh sửa Bảo lãnh End Date (FrmEditGrtEndDate)",
+    "badge": "port 1:1 FrmEditGrtEndDate — Car",
+    "table": "Car",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmerrormessage.html",
+    "mod": "system",
+    "title": "Mã lỗi Message (FrmErrorMessage)",
+    "badge": "port 1:1 FrmErrorMessage — ErrorMessage",
+    "table": "ErrorMessage",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmfivedealersalespivot.html",
+    "mod": "reports",
+    "title": "Five Đại lý Sales Pivot (FrmFiveDealerSalesPivot)",
+    "badge": "port 1:1 FrmFiveDealerSalesPivot — Dealer",
+    "table": "Dealer",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmfivedealerstatus.html",
+    "mod": "reports",
+    "title": "Five Đại lý Trạng thái (FrmFiveDealerStatus)",
+    "badge": "port 1:1 FrmFiveDealerStatus — Dealer",
+    "table": "Dealer",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmfivedealerstockpivot.html",
+    "mod": "reports",
+    "title": "Five Đại lý Tồn kho Pivot (FrmFiveDealerStockPivot)",
+    "badge": "port 1:1 FrmFiveDealerStockPivot — Dealer",
+    "table": "Dealer",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmgooglemaps.html",
+    "mod": "system",
+    "title": "Google Maps (FrmGoogleMaps)",
+    "badge": "port 1:1 FrmGoogleMaps — GoogleMaps",
+    "table": "GoogleMaps",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmgooglemapswebbrowser.html",
+    "mod": "system",
+    "title": "Google Maps Web Browser (FrmGoogleMapsWebBrowser)",
+    "badge": "port 1:1 FrmGoogleMapsWebBrowser — GoogleMapsWebBrowser",
+    "table": "GoogleMapsWebBrowser",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmhtcmngdlvminutes.html",
+    "mod": "warehouse",
+    "title": "HTCMng Giao xe Biên bản (FrmHTCMngDlvMinutes)",
+    "badge": "port 1:1 FrmHTCMngDlvMinutes — Car",
+    "table": "Car",
+    "cols": 94
+  },
+  {
+    "file": "parity/frmhtcnewdlvminutes.html",
+    "mod": "warehouse",
+    "title": "HTCNew Giao xe Biên bản (FrmHTCNewDlvMinutes)",
+    "badge": "port 1:1 FrmHTCNewDlvMinutes — Car",
+    "table": "Car",
+    "cols": 22
+  },
+  {
+    "file": "parity/frmimportetaindetail.html",
+    "mod": "sales",
+    "title": "Nhập Excel ETAIn Chi tiết (FrmImportETAInDetail)",
+    "badge": "port 1:1 FrmImportETAInDetail — CarSpec",
+    "table": "CarSpec",
+    "cols": 18
+  },
+  {
+    "file": "parity/frmimportnewhtcinvoice.html",
+    "mod": "finance",
+    "title": "Nhập Excel New HTCInvoice (FrmImportNewHTCInvoice)",
+    "badge": "port 1:1 FrmImportNewHTCInvoice — Bank",
+    "table": "Bank",
+    "cols": 29
+  },
+  {
+    "file": "parity/frmimportnewtcginvoice.html",
+    "mod": "finance",
+    "title": "Nhập Excel New TCGInvoice (FrmImportNewTCGInvoice)",
+    "badge": "port 1:1 FrmImportNewTCGInvoice — CarSpec",
+    "table": "CarSpec",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmimportplantransport.html",
+    "mod": "warehouse",
+    "title": "Nhập Excel Kế hoạch Vận tải (FrmImportPlanTransport)",
+    "badge": "port 1:1 FrmImportPlanTransport — Car",
+    "table": "Car",
+    "cols": 22
+  },
+  {
+    "file": "parity/frminsbase.html",
+    "mod": "system",
+    "title": "Bảo hiểm Base (FrmInsBase)",
+    "badge": "port 1:1 FrmInsBase — InsBase",
+    "table": "InsBase",
+    "cols": 8
+  },
+  {
+    "file": "parity/frminsloading.html",
+    "mod": "system",
+    "title": "Bảo hiểm Loading (FrmInsLoading)",
+    "badge": "port 1:1 FrmInsLoading — InsLoading",
+    "table": "InsLoading",
+    "cols": 8
+  },
+  {
+    "file": "parity/frminslogin.html",
+    "mod": "system",
+    "title": "Bảo hiểm Đăng nhập (FrmInsLogin)",
+    "badge": "port 1:1 FrmInsLogin — InsLogin",
+    "table": "InsLogin",
+    "cols": 8
+  },
+  {
+    "file": "parity/frminsmain.html",
+    "mod": "system",
+    "title": "Bảo hiểm Main (FrmInsMain)",
+    "badge": "port 1:1 FrmInsMain — InsMain",
+    "table": "InsMain",
+    "cols": 8
+  },
+  {
+    "file": "parity/frminvoiceid_htcld.html",
+    "mod": "master",
+    "title": "Hóa đơn ID HTCLD (FrmInvoiceID_HTCLD)",
+    "badge": "port 1:1 FrmInvoiceID_HTCLD — Mst_InvoiceID",
+    "table": "Mst_InvoiceID",
+    "cols": 7
+  },
+  {
+    "file": "parity/frminvoiceid_tcg.html",
+    "mod": "master",
+    "title": "Hóa đơn ID TCG (FrmInvoiceID_TCG)",
+    "badge": "port 1:1 FrmInvoiceID_TCG — Mst_InvoiceID",
+    "table": "Mst_InvoiceID",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmjobduyetdonhangdukien.html",
+    "mod": "master",
+    "title": "Job Duyet Don Hang Du Kien (FrmJobDuyetDonHangDuKien)",
+    "badge": "port 1:1 FrmJobDuyetDonHangDuKien — Mst_SettingRunJob",
+    "table": "Mst_SettingRunJob",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmkhsxtonghoptthanghoa.html",
+    "mod": "reports",
+    "title": "KHSXTong Hop TTHang Hoa (FrmKHSXTongHopTTHangHoa)",
+    "badge": "port 1:1 FrmKHSXTongHopTTHangHoa — CarSpec",
+    "table": "CarSpec",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmlenkehoach_banhang.html",
+    "mod": "sales",
+    "title": "Len Ke Hoach Ban Hang (FrmLenKeHoach_BanHang)",
+    "badge": "port 1:1 FrmLenKeHoach_BanHang — Car",
+    "table": "Car",
+    "cols": 21
+  },
+  {
+    "file": "parity/frmloading.html",
+    "mod": "system",
+    "title": "Loading (FrmLoading)",
+    "badge": "port 1:1 FrmLoading — Loading",
+    "table": "Loading",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmlogin.html",
+    "mod": "system",
+    "title": "Đăng nhập (FrmLogin)",
+    "badge": "port 1:1 FrmLogin — Login",
+    "table": "Login",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmain.html",
+    "mod": "system",
+    "title": "Main (FrmMain)",
+    "badge": "port 1:1 FrmMain — _RptMinimumSurvival",
+    "table": "_RptMinimumSurvival",
+    "cols": 1
+  },
+  {
+    "file": "parity/frmmaintenanceslipdetail.html",
+    "mod": "system",
+    "title": "Maintenance Slip Chi tiết (FrmMaintenanceSlipDetail)",
+    "badge": "port 1:1 FrmMaintenanceSlipDetail — MaintenanceSlipDetail",
+    "table": "MaintenanceSlipDetail",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmapgrpobj.html",
+    "mod": "system",
+    "title": "Ghép nối Grp Obj (FrmMapGrpObj)",
+    "badge": "port 1:1 FrmMapGrpObj — FunctionObject",
+    "table": "FunctionObject",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmmapgrpuser.html",
+    "mod": "system",
+    "title": "Ghép nối Grp Người dùng (FrmMapGrpUser)",
+    "badge": "port 1:1 FrmMapGrpUser — Group",
+    "table": "Group",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmmapvintudong.html",
+    "mod": "master",
+    "title": "Ghép nối VINTu Dong (FrmMapVINTuDong)",
+    "badge": "port 1:1 FrmMapVINTuDong — Mst_MapVINSupplyDistributionSum",
+    "table": "Mst_MapVINSupplyDistributionSum",
+    "cols": 1
+  },
+  {
+    "file": "parity/frmmdibase.html",
+    "mod": "system",
+    "title": "Mdi Base (FrmMdiBase)",
+    "badge": "port 1:1 FrmMdiBase — Common",
+    "table": "Common",
+    "cols": 1
+  },
+  {
+    "file": "parity/frmmng_device_car_upd.html",
+    "mod": "sales",
+    "title": "Quản lý Device Xe Cập nhật (FrmMng_Device_Car_Upd)",
+    "badge": "port 1:1 FrmMng_Device_Car_Upd — Mng_Device_Car",
+    "table": "Mng_Device_Car",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmmng_reportdata_month.html",
+    "mod": "reports",
+    "title": "Quản lý Báo cáo Data Tháng (FrmMng_ReportData_Month)",
+    "badge": "port 1:1 FrmMng_ReportData_Month — Mng_ReportData_Month",
+    "table": "Mng_ReportData_Month",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmmngbankdms40_ct_dealercontract.html",
+    "mod": "finance",
+    "title": "Quản lý Ngân hàng DMS 4.0 CT Đại lý Hợp đồng (FrmMngBankDMS40_CT_DealerContract)",
+    "badge": "port 1:1 FrmMngBankDMS40_CT_DealerContract — Bank",
+    "table": "Bank",
+    "cols": 49
+  },
+  {
+    "file": "parity/frmmngbankdms40_dlrctr_cancelbankmd.html",
+    "mod": "finance",
+    "title": "Quản lý Ngân hàng DMS 4.0 Đại lý Hợp đồng Hủy bỏ Ngân hàng MD (FrmMngBankDMS40_DlrCtr_CancelBankMD)",
+    "badge": "port 1:1 FrmMngBankDMS40_DlrCtr_CancelBankMD — Bank",
+    "table": "Bank",
+    "cols": 15
+  },
+  {
+    "file": "parity/frmmngcancelretailcontract.html",
+    "mod": "finance",
+    "title": "Quản lý Hủy bỏ Retail Hợp đồng (FrmMngCancelRetailContract)",
+    "badge": "port 1:1 FrmMngCancelRetailContract — Bank",
+    "table": "Bank",
+    "cols": 47
+  },
+  {
+    "file": "parity/frmmngcar.html",
+    "mod": "sales",
+    "title": "Quản lý Xe (FrmMngCar)",
+    "badge": "port 1:1 FrmMngCar — Car",
+    "table": "Car",
+    "cols": 40
+  },
+  {
+    "file": "parity/frmmngcarvinprofile.html",
+    "mod": "sales",
+    "title": "Quản lý Xe Số khung VIN Profile (FrmMngCarVinProfile)",
+    "badge": "port 1:1 FrmMngCarVinProfile — Car",
+    "table": "Car",
+    "cols": 75
+  },
+  {
+    "file": "parity/frmmngcustomer.html",
+    "mod": "sales",
+    "title": "Quản lý Khách hàng (FrmMngCustomer)",
+    "badge": "port 1:1 FrmMngCustomer — CardType",
+    "table": "CardType",
+    "cols": 26
+  },
+  {
+    "file": "parity/frmmngdc.html",
+    "mod": "sales",
+    "title": "Quản lý DC (FrmMngDC)",
+    "badge": "port 1:1 FrmMngDC — MngDC",
+    "table": "MngDC",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmngdeal.html",
+    "mod": "sales",
+    "title": "Quản lý Giao dịch bán lẻ (FrmMngDeal)",
+    "badge": "port 1:1 FrmMngDeal — ApproveStatus",
+    "table": "ApproveStatus",
+    "cols": 92
+  },
+  {
+    "file": "parity/frmmngdepartment.html",
+    "mod": "master",
+    "title": "Quản lý Phòng ban (FrmMngDepartment)",
+    "badge": "port 1:1 FrmMngDepartment — Department",
+    "table": "Department",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmmngdms40_ct_dealercontractdealer.html",
+    "mod": "finance",
+    "title": "Quản lý DMS 4.0 CT Đại lý Hợp đồng Đại lý (FrmMngDMS40_CT_DealerContractDealer)",
+    "badge": "port 1:1 FrmMngDMS40_CT_DealerContractDealer — Bank",
+    "table": "Bank",
+    "cols": 81
+  },
+  {
+    "file": "parity/frmmngdms40_ct_dealercontracthtc.html",
+    "mod": "finance",
+    "title": "Quản lý DMS 4.0 CT Đại lý Hợp đồng HTC (FrmMngDMS40_CT_DealerContractHtc)",
+    "badge": "port 1:1 FrmMngDMS40_CT_DealerContractHtc — Bank",
+    "table": "Bank",
+    "cols": 80
+  },
+  {
+    "file": "parity/frmmngdms40_dlrctr_cancelbankmddealer.html",
+    "mod": "finance",
+    "title": "Quản lý DMS 4.0 Đại lý Hợp đồng Hủy bỏ Ngân hàng MDDealer (FrmMngDMS40_DlrCtr_CancelBankMDDealer)",
+    "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelBankMDDealer — Bank",
+    "table": "Bank",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmmngdms40_dlrctr_cancelbankmdhtc.html",
+    "mod": "finance",
+    "title": "Quản lý DMS 4.0 Đại lý Hợp đồng Hủy bỏ Ngân hàng MDHtc (FrmMngDMS40_DlrCtr_CancelBankMDHtc)",
+    "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelBankMDHtc — Bank",
+    "table": "Bank",
+    "cols": 16
+  },
+  {
+    "file": "parity/frmmngdms40_dlrctr_cancelminutesdealer.html",
+    "mod": "sales",
+    "title": "Quản lý DMS 4.0 Đại lý Hợp đồng Hủy bỏ Biên bản Đại lý (FrmMngDMS40_DlrCtr_CancelMinutesDealer)",
+    "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelMinutesDealer — DMS40_CT_DealerContract",
+    "table": "DMS40_CT_DealerContract",
+    "cols": 29
+  },
+  {
+    "file": "parity/frmmngdms40_dlrctr_cancelminuteshtc.html",
+    "mod": "sales",
+    "title": "Quản lý DMS 4.0 Đại lý Hợp đồng Hủy bỏ Biên bản HTC (FrmMngDMS40_DlrCtr_CancelMinutesHtc)",
+    "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelMinutesHtc — DMS40_DlrCtr_CancelMinutes",
+    "table": "DMS40_DlrCtr_CancelMinutes",
+    "cols": 19
+  },
+  {
+    "file": "parity/frmmngdo.html",
+    "mod": "sales",
+    "title": "Quản lý Lệnh xuất xe (DO) (FrmMngDO)",
+    "badge": "port 1:1 FrmMngDO — ApproveStatus",
+    "table": "ApproveStatus",
+    "cols": 41
+  },
+  {
+    "file": "parity/frmmngdocreq.html",
+    "mod": "finance",
+    "title": "Quản lý Hồ sơ / Chứng từ Đề nghị (FrmMngDocReq)",
+    "badge": "port 1:1 FrmMngDocReq — Bank",
+    "table": "Bank",
+    "cols": 65
+  },
+  {
+    "file": "parity/frmmngdocreqdealer.html",
+    "mod": "finance",
+    "title": "Quản lý Hồ sơ / Chứng từ Đề nghị Đại lý (FrmMngDocReqDealer)",
+    "badge": "port 1:1 FrmMngDocReqDealer — Bank",
+    "table": "Bank",
+    "cols": 67
+  },
+  {
+    "file": "parity/frmmngdocreqdealertcg.html",
+    "mod": "finance",
+    "title": "Quản lý Hồ sơ / Chứng từ Đề nghị Đại lý TCG (FrmMngDocReqDealerTCG)",
+    "badge": "port 1:1 FrmMngDocReqDealerTCG — Bank",
+    "table": "Bank",
+    "cols": 48
+  },
+  {
+    "file": "parity/frmmngdocreqtcg.html",
+    "mod": "finance",
+    "title": "Quản lý Hồ sơ / Chứng từ Đề nghị TCG (FrmMngDocReqTCG)",
+    "badge": "port 1:1 FrmMngDocReqTCG — Bank",
+    "table": "Bank",
+    "cols": 57
+  },
+  {
+    "file": "parity/frmmngdr.html",
+    "mod": "sales",
+    "title": "Quản lý DR (FrmMngDR)",
+    "badge": "port 1:1 FrmMngDR — ColorVin",
+    "table": "ColorVin",
+    "cols": 23
+  },
+  {
+    "file": "parity/frmmnggroup.html",
+    "mod": "system",
+    "title": "Quản lý Nhóm quyền (FrmMngGroup)",
+    "badge": "port 1:1 FrmMngGroup — FunctionObject",
+    "table": "FunctionObject",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmmnggrtclaim.html",
+    "mod": "finance",
+    "title": "Quản lý Bảo lãnh Đề nghị bảo hành / Bồi thường (FrmMngGrtClaim)",
+    "badge": "port 1:1 FrmMngGrtClaim — MngGrtClaim",
+    "table": "MngGrtClaim",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmnghmcorder.html",
+    "mod": "sales",
+    "title": "Quản lý HMCOrder (FrmMngHMCOrder)",
+    "badge": "port 1:1 FrmMngHMCOrder — CarSpec",
+    "table": "CarSpec",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmmnghtcinvoice.html",
+    "mod": "finance",
+    "title": "Quản lý HTCInvoice (FrmMngHTCInvoice)",
+    "badge": "port 1:1 FrmMngHTCInvoice — MngHTCInvoice",
+    "table": "MngHTCInvoice",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmngorderdealer.html",
+    "mod": "sales",
+    "title": "Quản lý Đơn hàng Đại lý (FrmMngOrderDealer)",
+    "badge": "port 1:1 FrmMngOrderDealer — CarOCN",
+    "table": "CarOCN",
+    "cols": 27
+  },
+  {
+    "file": "parity/frmmngorderhtc.html",
+    "mod": "sales",
+    "title": "Quản lý Đơn hàng HTC (FrmMngOrderHtc)",
+    "badge": "port 1:1 FrmMngOrderHtc — CarOCN",
+    "table": "CarOCN",
+    "cols": 36
+  },
+  {
+    "file": "parity/frmmngpi.html",
+    "mod": "sales",
+    "title": "Quản lý Hóa đơn chiếu lệ (PI) (FrmMngPI)",
+    "badge": "port 1:1 FrmMngPI — Pi",
+    "table": "Pi",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmmngpihmc.html",
+    "mod": "sales",
+    "title": "Quản lý PIHMC (FrmMngPIHMC)",
+    "badge": "port 1:1 FrmMngPIHMC — Pi",
+    "table": "Pi",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmmngpl.html",
+    "mod": "sales",
+    "title": "Quản lý PL (FrmMngPL)",
+    "badge": "port 1:1 FrmMngPL — Car",
+    "table": "Car",
+    "cols": 44
+  },
+  {
+    "file": "parity/frmmngpm_approveauto.html",
+    "mod": "finance",
+    "title": "Quản lý PM Phê duyệt Auto (FrmMngPM_ApproveAuto)",
+    "badge": "port 1:1 FrmMngPM_ApproveAuto — MngPM_ApproveAuto",
+    "table": "MngPM_ApproveAuto",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmngpo.html",
+    "mod": "sales",
+    "title": "Quản lý Đơn mua hàng (PO) (FrmMngPO)",
+    "badge": "port 1:1 FrmMngPO — CarOCN",
+    "table": "CarOCN",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmmngprinciplecontractdealer.html",
+    "mod": "sales",
+    "title": "Quản lý Principle Hợp đồng Đại lý (FrmMngPrincipleContractDealer)",
+    "badge": "port 1:1 FrmMngPrincipleContractDealer — DMS40_CT_DealerContract",
+    "table": "DMS40_CT_DealerContract",
+    "cols": 25
+  },
+  {
+    "file": "parity/frmmngprinciplecontracthtc.html",
+    "mod": "sales",
+    "title": "Quản lý Principle Hợp đồng HTC (FrmMngPrincipleContractHtc)",
+    "badge": "port 1:1 FrmMngPrincipleContractHtc — DMS40_CT_DealerContract",
+    "table": "DMS40_CT_DealerContract",
+    "cols": 27
+  },
+  {
+    "file": "parity/frmmngqldinhvixetaidaily.html",
+    "mod": "system",
+    "title": "Quản lý QLDinh Vi Xe Tai Dai Ly (FrmMngQLDinhViXeTaiDaiLy)",
+    "badge": "port 1:1 FrmMngQLDinhViXeTaiDaiLy — MngQLDinhViXeTaiDaiLy",
+    "table": "MngQLDinhViXeTaiDaiLy",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmngqldinhvixetrenduong.html",
+    "mod": "system",
+    "title": "Quản lý QLDinh Vi Xe Tren Duong (FrmMngQLDinhViXeTrenDuong)",
+    "badge": "port 1:1 FrmMngQLDinhViXeTrenDuong — MngQLDinhViXeTrenDuong",
+    "table": "MngQLDinhViXeTrenDuong",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmngretailcontracthtc.html",
+    "mod": "finance",
+    "title": "Quản lý Retail Hợp đồng HTC (FrmMngRetailContractHTC)",
+    "badge": "port 1:1 FrmMngRetailContractHTC — Bank",
+    "table": "Bank",
+    "cols": 74
+  },
+  {
+    "file": "parity/frmmngsalesmanviolatehtc.html",
+    "mod": "sales",
+    "title": "Quản lý Sales Man Violate HTC (FrmMngSalesManViolateHTC)",
+    "badge": "port 1:1 FrmMngSalesManViolateHTC — ApproveStatus",
+    "table": "ApproveStatus",
+    "cols": 23
+  },
+  {
+    "file": "parity/frmmngsetupconditionfordoauto.html",
+    "mod": "master",
+    "title": "Quản lý Thiết lập Condition For DOAuto (FrmMngSetupConditionForDOAuto)",
+    "badge": "port 1:1 FrmMngSetupConditionForDOAuto — Mst_DOATCondition",
+    "table": "Mst_DOATCondition",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmmngtcginvoice.html",
+    "mod": "finance",
+    "title": "Quản lý TCGInvoice (FrmMngTCGInvoice)",
+    "badge": "port 1:1 FrmMngTCGInvoice — MngTCGInvoice",
+    "table": "MngTCGInvoice",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmngtkhq.html",
+    "mod": "warehouse",
+    "title": "Quản lý Tờ khai hải quan (FrmMngTKHQ)",
+    "badge": "port 1:1 FrmMngTKHQ — Pl",
+    "table": "Pl",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmmnguser.html",
+    "mod": "finance",
+    "title": "Quản lý Người dùng (FrmMngUser)",
+    "badge": "port 1:1 FrmMngUser — Bank",
+    "table": "Bank",
+    "cols": 23
+  },
+  {
+    "file": "parity/frmmst_kho_ao_mapvin.html",
+    "mod": "master",
+    "title": "Danh mục Kho Ao Ghép nối Số khung VIN (FrmMst_Kho_Ao_MapVin)",
+    "badge": "port 1:1 FrmMst_Kho_Ao_MapVin — Dealer",
+    "table": "Dealer",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmmst_marriage.html",
+    "mod": "master",
+    "title": "Danh mục Tình trạng hôn nhân (FrmMst_Marriage)",
+    "badge": "port 1:1 FrmMst_Marriage — Mst_Marriage",
+    "table": "Mst_Marriage",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmmst_position.html",
+    "mod": "master",
+    "title": "Danh mục Chức vụ (FrmMst_Position)",
+    "badge": "port 1:1 FrmMst_Position — Mst_Position",
+    "table": "Mst_Position",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmmst_qualification.html",
+    "mod": "master",
+    "title": "Danh mục Trình độ (FrmMst_Qualification)",
+    "badge": "port 1:1 FrmMst_Qualification — Mst_Qualification",
+    "table": "Mst_Qualification",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmmst_quanlyloaichiphi.html",
+    "mod": "master",
+    "title": "Danh mục Quan Ly Loai Chi Phi (FrmMst_QuanLyLoaiChiPhi)",
+    "badge": "port 1:1 FrmMst_QuanLyLoaiChiPhi — _Mst_CostType",
+    "table": "_Mst_CostType",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmmst_salesmancertificatemng.html",
+    "mod": "master",
+    "title": "Danh mục Sales Man Chứng chỉ Quản lý (FrmMst_SalesManCertificateMng)",
+    "badge": "port 1:1 FrmMst_SalesManCertificateMng — Certificate",
+    "table": "Certificate",
+    "cols": 17
+  },
+  {
+    "file": "parity/frmmst_salesmancertificateupdate.html",
+    "mod": "master",
+    "title": "Danh mục Sales Man Chứng chỉ Cập nhật (FrmMst_SalesManCertificateUpdate)",
+    "badge": "port 1:1 FrmMst_SalesManCertificateUpdate — Certificate",
+    "table": "Certificate",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmmst_trainingdtlcreate.html",
+    "mod": "master",
+    "title": "Danh mục Đào tạo Dtl Tạo mới (FrmMst_TrainingDtlCreate)",
+    "badge": "port 1:1 FrmMst_TrainingDtlCreate — Mst_DlSalesMan",
+    "table": "Mst_DlSalesMan",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmmst_trainingdtlmng.html",
+    "mod": "master",
+    "title": "Danh mục Đào tạo Dtl Quản lý (FrmMst_TrainingDtlMng)",
+    "badge": "port 1:1 FrmMst_TrainingDtlMng — Mst_DlSalesMan",
+    "table": "Mst_DlSalesMan",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmmst_trainingdtlupdate.html",
+    "mod": "master",
+    "title": "Danh mục Đào tạo Dtl Cập nhật (FrmMst_TrainingDtlUpdate)",
+    "badge": "port 1:1 FrmMst_TrainingDtlUpdate — Mst_DlSalesMan",
+    "table": "Mst_DlSalesMan",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmmst_trainingmng.html",
+    "mod": "master",
+    "title": "Danh mục Đào tạo Quản lý (FrmMst_TrainingMng)",
+    "badge": "port 1:1 FrmMst_TrainingMng — Dealer",
+    "table": "Dealer",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmmst_trainingupdate.html",
+    "mod": "master",
+    "title": "Danh mục Đào tạo Cập nhật (FrmMst_TrainingUpdate)",
+    "badge": "port 1:1 FrmMst_TrainingUpdate — Dealer",
+    "table": "Dealer",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmmst_zone.html",
+    "mod": "master",
+    "title": "Danh mục Vùng thị trường (FrmMst_Zone)",
+    "badge": "port 1:1 FrmMst_Zone — Mst_Zone",
+    "table": "Mst_Zone",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmmstcardrivertestdealer.html",
+    "mod": "master",
+    "title": "Danh mục Xe Tài xế Xe lái thử Đại lý (FrmMstCarDriverTestDealer)",
+    "badge": "port 1:1 FrmMstCarDriverTestDealer — ApproveStatus",
+    "table": "ApproveStatus",
+    "cols": 42
+  },
+  {
+    "file": "parity/frmmstinscompany.html",
+    "mod": "master",
+    "title": "Danh mục Bảo hiểm Company (FrmMstInsCompany)",
+    "badge": "port 1:1 FrmMstInsCompany — Mst_InsuranceCompany",
+    "table": "Mst_InsuranceCompany",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmmstinstype.html",
+    "mod": "master",
+    "title": "Danh mục Bảo hiểm Type (FrmMstInsType)",
+    "badge": "port 1:1 FrmMstInsType — Mst_InsuranceType",
+    "table": "Mst_InsuranceType",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmmstmapvinconsessionaryprogram.html",
+    "mod": "master",
+    "title": "Danh mục Ghép nối Số khung VIN Consessionary Program (FrmMstMapVinConsessionaryProgram)",
+    "badge": "port 1:1 FrmMstMapVinConsessionaryProgram — CarSpec",
+    "table": "CarSpec",
+    "cols": 23
+  },
+  {
+    "file": "parity/frmmstpolicy_mng.html",
+    "mod": "master",
+    "title": "Danh mục Chính sách Quản lý (FrmMstPolicy_Mng)",
+    "badge": "port 1:1 FrmMstPolicy_Mng — CarSpec",
+    "table": "CarSpec",
+    "cols": 20
+  },
+  {
+    "file": "parity/frmmstsetupmapvinfornewproducts.html",
+    "mod": "master",
+    "title": "Danh mục Set Up Ghép nối Số khung VIN For New Products (FrmMstSetUpMapVinForNewProducts)",
+    "badge": "port 1:1 FrmMstSetUpMapVinForNewProducts — CarSpec",
+    "table": "CarSpec",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmnew_dieu_khoan_thanhtoan.html",
+    "mod": "master",
+    "title": "New Dieu Khoan Thanh Toan (FrmNew_Dieu_Khoan_ThanhToan)",
+    "badge": "port 1:1 FrmNew_Dieu_Khoan_ThanhToan — Model",
+    "table": "Model",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmnewcancelretailcontract.html",
+    "mod": "sales",
+    "title": "New Hủy bỏ Retail Hợp đồng (FrmNewCancelRetailContract)",
+    "badge": "port 1:1 FrmNewCancelRetailContract — CarSpec",
+    "table": "CarSpec",
+    "cols": 36
+  },
+  {
+    "file": "parity/frmnewcarretrieve.html",
+    "mod": "sales",
+    "title": "New Xe Retrieve (FrmNewCarRetrieve)",
+    "badge": "port 1:1 FrmNewCarRetrieve — Car",
+    "table": "Car",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmnewdealfromretail.html",
+    "mod": "sales",
+    "title": "New Giao dịch bán lẻ From Retail (FrmNewDealFromRetail)",
+    "badge": "port 1:1 FrmNewDealFromRetail — Car",
+    "table": "Car",
+    "cols": 24
+  },
+  {
+    "file": "parity/frmnewdlr_pdirequest2.html",
+    "mod": "warehouse",
+    "title": "New Đại lý PDIRequest2 (FrmNewDlr_PDIRequest2)",
+    "badge": "port 1:1 FrmNewDlr_PDIRequest2 — CarSpec",
+    "table": "CarSpec",
+    "cols": 17
+  },
+  {
+    "file": "parity/frmnewdoauto.html",
+    "mod": "sales",
+    "title": "New DOAuto (FrmNewDOAuto)",
+    "badge": "port 1:1 FrmNewDOAuto — NewDOAuto",
+    "table": "NewDOAuto",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmnewdocreqdealer.html",
+    "mod": "finance",
+    "title": "New Hồ sơ / Chứng từ Đề nghị Đại lý (FrmNewDocReqDealer)",
+    "badge": "port 1:1 FrmNewDocReqDealer — Bank",
+    "table": "Bank",
+    "cols": 36
+  },
+  {
+    "file": "parity/frmnewdocreqdealertcg.html",
+    "mod": "sales",
+    "title": "New Hồ sơ / Chứng từ Đề nghị Đại lý TCG (FrmNewDocReqDealerTCG)",
+    "badge": "port 1:1 FrmNewDocReqDealerTCG — Car",
+    "table": "Car",
+    "cols": 33
+  },
+  {
+    "file": "parity/frmnewhtcinvoice.html",
+    "mod": "finance",
+    "title": "New HTCInvoice (FrmNewHTCInvoice)",
+    "badge": "port 1:1 FrmNewHTCInvoice — Bank",
+    "table": "Bank",
+    "cols": 66
+  },
+  {
+    "file": "parity/frmnewhtcspecialinvoice.html",
+    "mod": "finance",
+    "title": "New HTCSpecial Hóa đơn (FrmNewHTCSpecialInvoice)",
+    "badge": "port 1:1 FrmNewHTCSpecialInvoice — Bank",
+    "table": "Bank",
+    "cols": 29
+  },
+  {
+    "file": "parity/frmnewpihmc.html",
+    "mod": "sales",
+    "title": "New PIHMC (FrmNewPIHMC)",
+    "badge": "port 1:1 FrmNewPIHMC — PiDetail",
+    "table": "PiDetail",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmnewpo.html",
+    "mod": "sales",
+    "title": "New Đơn mua hàng (PO) (FrmNewPO)",
+    "badge": "port 1:1 FrmNewPO — CarOCN",
+    "table": "CarOCN",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmnewrearcbsc.html",
+    "mod": "sales",
+    "title": "New Rear CBSC (FrmNewRearCBSC)",
+    "badge": "port 1:1 FrmNewRearCBSC — CarSpec",
+    "table": "CarSpec",
+    "cols": 21
+  },
+  {
+    "file": "parity/frmnewrearcbtranspreq.html",
+    "mod": "warehouse",
+    "title": "New Rear CBTransp Đề nghị (FrmNewRearCBTranspReq)",
+    "badge": "port 1:1 FrmNewRearCBTranspReq — CarSpec",
+    "table": "CarSpec",
+    "cols": 20
+  },
+  {
+    "file": "parity/frmnewrearrangetranspreq.html",
+    "mod": "warehouse",
+    "title": "New Rearrange Vận tải Đề nghị (FrmNewRearrangeTranspReq)",
+    "badge": "port 1:1 FrmNewRearrangeTranspReq — CarSpec",
+    "table": "CarSpec",
+    "cols": 19
+  },
+  {
+    "file": "parity/frmnewtcginvoice.html",
+    "mod": "finance",
+    "title": "New TCGInvoice (FrmNewTCGInvoice)",
+    "badge": "port 1:1 FrmNewTCGInvoice — Car",
+    "table": "Car",
+    "cols": 41
+  },
+  {
+    "file": "parity/frmnhapxuatton.html",
+    "mod": "reports",
+    "title": "Nhap Xuat Ton (FrmNhapXuatTon)",
+    "badge": "port 1:1 FrmNhapXuatTon — Bank",
+    "table": "Bank",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmorderapprove.html",
+    "mod": "sales",
+    "title": "Đơn hàng Phê duyệt (FrmOrderApprove)",
+    "badge": "port 1:1 FrmOrderApprove — CarOCN",
+    "table": "CarOCN",
+    "cols": 18
+  },
+  {
+    "file": "parity/frmordersomodify.html",
+    "mod": "sales",
+    "title": "Đơn hàng SOModify (FrmOrderSOModify)",
+    "badge": "port 1:1 FrmOrderSOModify — OrderSOModify",
+    "table": "OrderSOModify",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmpaymenttype.html",
+    "mod": "master",
+    "title": "Thanh toán Type (FrmPaymentType)",
+    "badge": "port 1:1 FrmPaymentType — PaymentType",
+    "table": "PaymentType",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmpivotbackorder.html",
+    "mod": "reports",
+    "title": "Pivot Back Đơn hàng (FrmPivotBackOrder)",
+    "badge": "port 1:1 FrmPivotBackOrder — CarSpec",
+    "table": "CarSpec",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmpivotbcchamttc_baolanh.html",
+    "mod": "reports",
+    "title": "Pivot BCCham TTC Bao Lanh (FrmPivotBCChamTTC_BaoLanh)",
+    "badge": "port 1:1 FrmPivotBCChamTTC_BaoLanh — Dealer",
+    "table": "Dealer",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmpivotcardocreq.html",
+    "mod": "reports",
+    "title": "Pivot Xe Hồ sơ / Chứng từ Đề nghị (FrmPivotCarDocReq)",
+    "badge": "port 1:1 FrmPivotCarDocReq — CarSpec",
+    "table": "CarSpec",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmpivotcaronway.html",
+    "mod": "reports",
+    "title": "Pivot Xe On Way (FrmPivotCarOnWay)",
+    "badge": "port 1:1 FrmPivotCarOnWay — Car",
+    "table": "Car",
+    "cols": 17
+  },
+  {
+    "file": "parity/frmpivotcarverifiedctmcare.html",
+    "mod": "reports",
+    "title": "Pivot Xe Verified Khách hàng Care (FrmPivotCarVerifiedCtmCare)",
+    "badge": "port 1:1 FrmPivotCarVerifiedCtmCare — Car",
+    "table": "Car",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmpivotctmvisit.html",
+    "mod": "reports",
+    "title": "Pivot Khách hàng Visit (FrmPivotCtmVisit)",
+    "badge": "port 1:1 FrmPivotCtmVisit — CarSpec",
+    "table": "CarSpec",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmpivotdeliveryplan.html",
+    "mod": "reports",
+    "title": "Pivot Giao nhận xe Kế hoạch (FrmPivotDeliveryPlan)",
+    "badge": "port 1:1 FrmPivotDeliveryPlan — CarSpec",
+    "table": "CarSpec",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmpivotdrivertest.html",
+    "mod": "reports",
+    "title": "Pivot Tài xế Xe lái thử (FrmPivotDriverTest)",
+    "badge": "port 1:1 FrmPivotDriverTest — CarSpec",
+    "table": "CarSpec",
+    "cols": 18
+  },
+  {
+    "file": "parity/frmpivotdukiencolxx.html",
+    "mod": "reports",
+    "title": "Pivot Du Kien Co LXX (FrmPivotDuKienCoLXX)",
+    "badge": "port 1:1 FrmPivotDuKienCoLXX — Car",
+    "table": "Car",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmpivotkhsx_rpt.html",
+    "mod": "reports",
+    "title": "Pivot KHSX Báo cáo (FrmPivotKHSX_Rpt)",
+    "badge": "port 1:1 FrmPivotKHSX_Rpt — CarSpec",
+    "table": "CarSpec",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmpivotmnfplan_mnfsummary.html",
+    "mod": "reports",
+    "title": "Pivot Mnf Kế hoạch Mnf Tổng hợp (FrmPivotMnfPlan_MnfSummary)",
+    "badge": "port 1:1 FrmPivotMnfPlan_MnfSummary — Rpt_MnfPlan_MnfSummary",
+    "table": "Rpt_MnfPlan_MnfSummary",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmpivotmoi.html",
+    "mod": "reports",
+    "title": "Pivot Moi (FrmPivotMoi)",
+    "badge": "port 1:1 FrmPivotMoi — Car",
+    "table": "Car",
+    "cols": 18
+  },
+  {
+    "file": "parity/frmpivotpdi.html",
+    "mod": "reports",
+    "title": "Pivot Kiểm tra PDI (FrmPivotPDI)",
+    "badge": "port 1:1 FrmPivotPDI — CarSpec",
+    "table": "CarSpec",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmpivotrearrangecb.html",
+    "mod": "reports",
+    "title": "Pivot Rearrange CB (FrmPivotRearrangeCB)",
+    "badge": "port 1:1 FrmPivotRearrangeCB — CarSpec",
+    "table": "CarSpec",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmpivotretailcontract.html",
+    "mod": "reports",
+    "title": "Pivot Retail Hợp đồng (FrmPivotRetailContract)",
+    "badge": "port 1:1 FrmPivotRetailContract — Area",
+    "table": "Area",
+    "cols": 20
+  },
+  {
+    "file": "parity/frmpivotretailcontractinstock.html",
+    "mod": "reports",
+    "title": "Pivot Retail Hợp đồng Instock (FrmPivotRetailContractInstock)",
+    "badge": "port 1:1 FrmPivotRetailContractInstock — Area",
+    "table": "Area",
+    "cols": 23
+  },
+  {
+    "file": "parity/frmpivotrevenuebydealer.html",
+    "mod": "reports",
+    "title": "Pivot Doanh thu By Đại lý (FrmPivotRevenueByDealer)",
+    "badge": "port 1:1 FrmPivotRevenueByDealer — Dealer",
+    "table": "Dealer",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmpivotrevenuebyspec.html",
+    "mod": "reports",
+    "title": "Pivot Doanh thu By Phiên bản (Spec) (FrmPivotRevenueBySpec)",
+    "badge": "port 1:1 FrmPivotRevenueBySpec — CarSpec",
+    "table": "CarSpec",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmpivotrptsalespolicy.html",
+    "mod": "reports",
+    "title": "Pivot Báo cáo Sales Chính sách (FrmPivotRptSalesPolicy)",
+    "badge": "port 1:1 FrmPivotRptSalesPolicy — Car",
+    "table": "Car",
+    "cols": 31
+  },
+  {
+    "file": "parity/frmpivotshippingrpt.html",
+    "mod": "reports",
+    "title": "Pivot Shipping Báo cáo (FrmPivotShippingRpt)",
+    "badge": "port 1:1 FrmPivotShippingRpt — Car",
+    "table": "Car",
+    "cols": 40
+  },
+  {
+    "file": "parity/frmpivotso.html",
+    "mod": "sales",
+    "title": "Pivot Đơn đặt hàng (SO) (FrmPivotSo)",
+    "badge": "port 1:1 FrmPivotSo — CarOCN",
+    "table": "CarOCN",
+    "cols": 23
+  },
+  {
+    "file": "parity/frmpivotsumupcarstatusatdealer.html",
+    "mod": "reports",
+    "title": "Pivot Tổng hợp Up Xe Trạng thái At Đại lý (FrmPivotSumUpCarStatusAtDealer)",
+    "badge": "port 1:1 FrmPivotSumUpCarStatusAtDealer — Car",
+    "table": "Car",
+    "cols": 15
+  },
+  {
+    "file": "parity/frmpivotsumupcarstatusatdealer_forsale.html",
+    "mod": "reports",
+    "title": "Pivot Tổng hợp Up Xe Trạng thái At Đại lý For Sale (FrmPivotSumUpCarStatusAtDealer_ForSale)",
+    "badge": "port 1:1 FrmPivotSumUpCarStatusAtDealer_ForSale — Car",
+    "table": "Car",
+    "cols": 22
+  },
+  {
+    "file": "parity/frmpivottonkho.html",
+    "mod": "reports",
+    "title": "Pivot Tonkho (FrmPivotTonkho)",
+    "badge": "port 1:1 FrmPivotTonkho — CarSpec",
+    "table": "CarSpec",
+    "cols": 19
+  },
+  {
+    "file": "parity/frmpivottranspplan.html",
+    "mod": "reports",
+    "title": "Pivot Vận tải Kế hoạch (FrmPivotTranspPlan)",
+    "badge": "port 1:1 FrmPivotTranspPlan — Model",
+    "table": "Model",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmpivottranspplanf.html",
+    "mod": "reports",
+    "title": "Pivot Vận tải Kế hoạch F (FrmPivotTranspPlanF)",
+    "badge": "port 1:1 FrmPivotTranspPlanF — Model",
+    "table": "Model",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmpivotxnk.html",
+    "mod": "reports",
+    "title": "Pivot XNK (FrmPivotXNK)",
+    "badge": "port 1:1 FrmPivotXNK — Car",
+    "table": "Car",
+    "cols": 28
+  },
+  {
+    "file": "parity/frmplant.html",
+    "mod": "master",
+    "title": "Plant (FrmPlant)",
+    "badge": "port 1:1 FrmPlant — Plant",
+    "table": "Plant",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmpmreportbydealer.html",
+    "mod": "reports",
+    "title": "PMReport By Đại lý (FrmPMReportByDealer)",
+    "badge": "port 1:1 FrmPMReportByDealer — CarReport",
+    "table": "CarReport",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmpmreportbymodel.html",
+    "mod": "reports",
+    "title": "PMReport By Dòng xe (Model) (FrmPMReportByModel)",
+    "badge": "port 1:1 FrmPMReportByModel — CarReport",
+    "table": "CarReport",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmpopfileattach.html",
+    "mod": "sales",
+    "title": "Pop Tệp tin Tệp đính kèm (FrmPopFileAttach)",
+    "badge": "port 1:1 FrmPopFileAttach — DealerDealAttach",
+    "table": "DealerDealAttach",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmpopupattachfile.html",
+    "mod": "system",
+    "title": "Chọn Tệp đính kèm Tệp tin (FrmPopupAttachFile)",
+    "badge": "port 1:1 FrmPopupAttachFile — GPSF_GPSClaimAttachFile",
+    "table": "GPSF_GPSClaimAttachFile",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmpopupchonmaunhinhoiphieu.html",
+    "mod": "finance",
+    "title": "Chọn Chon Mau NHIn Hoi Phieu (FrmPopupChonMauNHInHoiPhieu)",
+    "badge": "port 1:1 FrmPopupChonMauNHInHoiPhieu — Bank",
+    "table": "Bank",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmpopupfile_bl.html",
+    "mod": "finance",
+    "title": "Pop Up Tệp tin BL (FrmPopUpFile_BL)",
+    "badge": "port 1:1 FrmPopUpFile_BL — DealerDealAttach",
+    "table": "DealerDealAttach",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmpopuploaitien.html",
+    "mod": "finance",
+    "title": "Chọn Loai Tien (FrmPopupLoaiTien)",
+    "badge": "port 1:1 FrmPopupLoaiTien — PopupLoaiTien",
+    "table": "PopupLoaiTien",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmpopupselectedinvoice.html",
+    "mod": "finance",
+    "title": "Chọn Selected Hóa đơn (FrmPopupSelectedInvoice)",
+    "badge": "port 1:1 FrmPopupSelectedInvoice — PopupSelectedInvoice",
+    "table": "PopupSelectedInvoice",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmpopupselectedmodel.html",
+    "mod": "sales",
+    "title": "Chọn Selected Dòng xe (Model) (FrmPopupSelectedModel)",
+    "badge": "port 1:1 FrmPopupSelectedModel — Model",
+    "table": "Model",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmport.html",
+    "mod": "master",
+    "title": "Cảng nhập khẩu (FrmPort)",
+    "badge": "port 1:1 FrmPort — Port",
+    "table": "Port",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmporttype.html",
+    "mod": "master",
+    "title": "Cảng nhập khẩu Type (FrmPortType)",
+    "badge": "port 1:1 FrmPortType — PortType",
+    "table": "PortType",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmprintbarcode.html",
+    "mod": "sales",
+    "title": "In biểu mẫu Bar Code (FrmPrintBarCode)",
+    "badge": "port 1:1 FrmPrintBarCode — Vin",
+    "table": "Vin",
+    "cols": 1
+  },
+  {
+    "file": "parity/frmprintexportsupplies.html",
+    "mod": "system",
+    "title": "In biểu mẫu Xuất dữ liệu Supplies (FrmPrintExportSupplies)",
+    "badge": "port 1:1 FrmPrintExportSupplies — PrintExportSupplies",
+    "table": "PrintExportSupplies",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmprintrdinvoice.html",
+    "mod": "finance",
+    "title": "In biểu mẫu RDInvoice (FrmPrintRDInvoice)",
+    "badge": "port 1:1 FrmPrintRDInvoice — Bank",
+    "table": "Bank",
+    "cols": 27
+  },
+  {
+    "file": "parity/frmprintrdinvoice_base.html",
+    "mod": "finance",
+    "title": "In biểu mẫu RDInvoice Base (FrmPrintRDInvoice_Base)",
+    "badge": "port 1:1 FrmPrintRDInvoice_Base — Bank",
+    "table": "Bank",
+    "cols": 25
+  },
+  {
+    "file": "parity/frmprintredeem.html",
+    "mod": "finance",
+    "title": "In biểu mẫu Giải chấp / Đổi điểm (FrmPrintRedeem)",
+    "badge": "port 1:1 FrmPrintRedeem — Bank",
+    "table": "Bank",
+    "cols": 26
+  },
+  {
+    "file": "parity/frmprintretailcontracthtc.html",
+    "mod": "sales",
+    "title": "In biểu mẫu Retail Hợp đồng HTC (FrmPrintRetailContractHTC)",
+    "badge": "port 1:1 FrmPrintRetailContractHTC — Color",
+    "table": "Color",
+    "cols": 54
+  },
+  {
+    "file": "parity/frmprogress.html",
+    "mod": "system",
+    "title": "Progress (FrmProgress)",
+    "badge": "port 1:1 FrmProgress — Progress",
+    "table": "Progress",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmprosessing.html",
+    "mod": "system",
+    "title": "Prosessing (FrmProsessing)",
+    "badge": "port 1:1 FrmProsessing — Prosessing",
+    "table": "Prosessing",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmql_denghigdnganhang.html",
+    "mod": "finance",
+    "title": "QL De Nghi GDNgan Hang (FrmQL_DeNghiGDNganHang)",
+    "badge": "port 1:1 FrmQL_DeNghiGDNganHang — Bank",
+    "table": "Bank",
+    "cols": 59
+  },
+  {
+    "file": "parity/frmqlcvangiahan_phathanhbl.html",
+    "mod": "finance",
+    "title": "QLCVan Gia Han Phat Hanh BL (FrmQLCVanGiaHan_PhatHanhBL)",
+    "badge": "port 1:1 FrmQLCVanGiaHan_PhatHanhBL — Bank",
+    "table": "Bank",
+    "cols": 56
+  },
+  {
+    "file": "parity/frmqldathangsx.html",
+    "mod": "sales",
+    "title": "QLDat Hang SX (FrmQLDatHangSX)",
+    "badge": "port 1:1 FrmQLDatHangSX — CarSpec",
+    "table": "CarSpec",
+    "cols": 46
+  },
+  {
+    "file": "parity/frmqltientrinhcapchungchi.html",
+    "mod": "master",
+    "title": "QLTien Trinh Cap Chung Chi (FrmQLTienTrinhCapChungChi)",
+    "badge": "port 1:1 FrmQLTienTrinhCapChungChi — Certificate",
+    "table": "Certificate",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmqltientrinhthamgiakhoadt.html",
+    "mod": "master",
+    "title": "QLTien Trinh Tham Gia Khoa DT (FrmQLTienTrinhThamGiaKhoaDT)",
+    "badge": "port 1:1 FrmQLTienTrinhThamGiaKhoaDT — Dealer",
+    "table": "Dealer",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmquanlylscongtac.html",
+    "mod": "master",
+    "title": "Quan Ly LSCong Tac (FrmQuanLyLSCongTac)",
+    "badge": "port 1:1 FrmQuanLyLSCongTac — Dealer",
+    "table": "Dealer",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmquanlythanhtoanavn.html",
+    "mod": "sales",
+    "title": "Quan Ly Thanh Toan Màn hình AVN (FrmQuanLyThanhToanAVN)",
+    "badge": "port 1:1 FrmQuanLyThanhToanAVN — QuanLyThanhToanAVN",
+    "table": "QuanLyThanhToanAVN",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmregtool.html",
+    "mod": "system",
+    "title": "Reg Tool (FrmRegTool)",
+    "badge": "port 1:1 FrmRegTool — RegTool",
+    "table": "RegTool",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmreporthrsalesmanofmonth.html",
+    "mod": "reports",
+    "title": "Báo cáo HRSales Man Of Tháng (FrmReportHRSalesManOfMonth)",
+    "badge": "port 1:1 FrmReportHRSalesManOfMonth — Area",
+    "table": "Area",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmreporthrsalesmanofquarter.html",
+    "mod": "reports",
+    "title": "Báo cáo HRSales Man Of Quarter (FrmReportHRSalesManOfQuarter)",
+    "badge": "port 1:1 FrmReportHRSalesManOfQuarter — Area",
+    "table": "Area",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmreporthrsalesmanofyear.html",
+    "mod": "reports",
+    "title": "Báo cáo HRSales Man Of Năm (FrmReportHRSalesManOfYear)",
+    "badge": "port 1:1 FrmReportHRSalesManOfYear — Area",
+    "table": "Area",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmreportmininventory.html",
+    "mod": "reports",
+    "title": "Báo cáo Min Tồn kho (FrmReportMinInventory)",
+    "badge": "port 1:1 FrmReportMinInventory — CarSpec",
+    "table": "CarSpec",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmretailbydealer.html",
+    "mod": "reports",
+    "title": "Retail By Đại lý (FrmRetailByDealer)",
+    "badge": "port 1:1 FrmRetailByDealer — Area",
+    "table": "Area",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmretailbyspec.html",
+    "mod": "reports",
+    "title": "Retail By Phiên bản (Spec) (FrmRetailBySpec)",
+    "badge": "port 1:1 FrmRetailBySpec — Area",
+    "table": "Area",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmrpt_carallocationbyarea.html",
+    "mod": "reports",
+    "title": "Báo cáo Xe Phân bổ By Khu vực (FrmRpt_CarAllocationByArea)",
+    "badge": "port 1:1 FrmRpt_CarAllocationByArea — Rpt_CarAllocationByArea",
+    "table": "Rpt_CarAllocationByArea",
+    "cols": 15
+  },
+  {
+    "file": "parity/frmrpt_matchinvdealerandcontract.html",
+    "mod": "reports",
+    "title": "Báo cáo Match Inv Đại lý And Hợp đồng (FrmRpt_MatchInvDealerAndContract)",
+    "badge": "port 1:1 FrmRpt_MatchInvDealerAndContract — Area",
+    "table": "Area",
+    "cols": 33
+  },
+  {
+    "file": "parity/frmrpt_pivot_planretail.html",
+    "mod": "reports",
+    "title": "Báo cáo Pivot Kế hoạch Retail (FrmRpt_Pivot_PlanRetail)",
+    "badge": "port 1:1 FrmRpt_Pivot_PlanRetail — Area",
+    "table": "Area",
+    "cols": 49
+  },
+  {
+    "file": "parity/frmrpt_planretail.html",
+    "mod": "reports",
+    "title": "Báo cáo Kế hoạch Retail (FrmRpt_PlanRetail)",
+    "badge": "port 1:1 FrmRpt_PlanRetail — Area",
+    "table": "Area",
+    "cols": 49
+  },
+  {
+    "file": "parity/frmrpt_planretaildtl.html",
+    "mod": "reports",
+    "title": "Báo cáo Kế hoạch Retail Dtl (FrmRpt_PlanRetailDtl)",
+    "badge": "port 1:1 FrmRpt_PlanRetailDtl — CarSpec",
+    "table": "CarSpec",
+    "cols": 31
+  },
+  {
+    "file": "parity/frmrptbaocaocanhbaoxebanle.html",
+    "mod": "reports",
+    "title": "Báo cáo Bao Cao Canh Bao Xe Ban Le (FrmRptBaoCaoCanhBaoXeBanLe)",
+    "badge": "port 1:1 FrmRptBaoCaoCanhBaoXeBanLe — Rpt_WarningDealRetail",
+    "table": "Rpt_WarningDealRetail",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmrptbckhttdiadiemdailynhanxe.html",
+    "mod": "reports",
+    "title": "Báo cáo BCKHTTDia Diem Dai Ly Nhan Xe (FrmRptBCKHTTDiaDiemDaiLyNhanXe)",
+    "badge": "port 1:1 FrmRptBCKHTTDiaDiemDaiLyNhanXe — Dealer",
+    "table": "Dealer",
+    "cols": 18
+  },
+  {
+    "file": "parity/frmrptdathanghtmv5thangtieptheo.html",
+    "mod": "reports",
+    "title": "Báo cáo Dat Hang HTMV5 Thang Tiep Theo (FrmRptDatHangHTMV5ThangTiepTheo)",
+    "badge": "port 1:1 FrmRptDatHangHTMV5ThangTiepTheo — Rpt_DuBaoDatHang5THTMV",
+    "table": "Rpt_DuBaoDatHang5THTMV",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmrptdathanghtmv5thangtieptheodetail.html",
+    "mod": "reports",
+    "title": "Báo cáo Dat Hang HTMV5 Thang Tiep Theo Chi tiết (FrmRptDatHangHTMV5ThangTiepTheoDetail)",
+    "badge": "port 1:1 FrmRptDatHangHTMV5ThangTiepTheoDetail — Rpt_DuBaoDatHang5THTMV",
+    "table": "Rpt_DuBaoDatHang5THTMV",
+    "cols": 28
+  },
+  {
+    "file": "parity/frmrptdms40_guaranteebank.html",
+    "mod": "reports",
+    "title": "Báo cáo DMS 4.0 Bảo lãnh ngân hàng Ngân hàng (FrmRptDMS40_GuaranteeBank)",
+    "badge": "port 1:1 FrmRptDMS40_GuaranteeBank — Bank",
+    "table": "Bank",
+    "cols": 63
+  },
+  {
+    "file": "parity/frmrptestimatedeliveryplan.html",
+    "mod": "reports",
+    "title": "Báo cáo Dự kiến Giao nhận xe Kế hoạch (FrmRptEstimateDeliveryPlan)",
+    "badge": "port 1:1 FrmRptEstimateDeliveryPlan — CarSpec",
+    "table": "CarSpec",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmrptgiaoxesaidddailydangky.html",
+    "mod": "reports",
+    "title": "Báo cáo Giao Xe Sai DDDai Ly Dang Ky (FrmRptGiaoXeSaiDDDaiLyDangKy)",
+    "badge": "port 1:1 FrmRptGiaoXeSaiDDDaiLyDangKy — Dealer",
+    "table": "Dealer",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmrptmaster.html",
+    "mod": "reports",
+    "title": "Báo cáo Master (FrmRptMaster)",
+    "badge": "port 1:1 FrmRptMaster — CarPrice",
+    "table": "CarPrice",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmrptmasterdata.html",
+    "mod": "reports",
+    "title": "Báo cáo Master Data (FrmRptMasterData)",
+    "badge": "port 1:1 FrmRptMasterData — Area",
+    "table": "Area",
+    "cols": 15
+  },
+  {
+    "file": "parity/frmrptpenaltypmtdelay.html",
+    "mod": "reports",
+    "title": "Báo cáo Penalty Thanh toán Delay (FrmRptPenaltyPmtDelay)",
+    "badge": "port 1:1 FrmRptPenaltyPmtDelay — Car",
+    "table": "Car",
+    "cols": 40
+  },
+  {
+    "file": "parity/frmrptquotafordealer.html",
+    "mod": "reports",
+    "title": "Báo cáo Hạn mức (Quota) For Đại lý (FrmRptQuotaForDealer)",
+    "badge": "port 1:1 FrmRptQuotaForDealer — CarSpec",
+    "table": "CarSpec",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmrptsmcertificate.html",
+    "mod": "reports",
+    "title": "Báo cáo SMCertificate (FrmRptSMCertificate)",
+    "badge": "port 1:1 FrmRptSMCertificate — Certificate",
+    "table": "Certificate",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmrptstockandsalesdealer.html",
+    "mod": "reports",
+    "title": "Báo cáo Tồn kho And Sales Đại lý (FrmRptStockAndSalesDealer)",
+    "badge": "port 1:1 FrmRptStockAndSalesDealer — Dealer",
+    "table": "Dealer",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmrptthietbiunmapchuanhapkho.html",
+    "mod": "reports",
+    "title": "Báo cáo Thiet Bi Un Ghép nối Chua Nhap Kho (FrmRptThietBiUnMapChuaNhapKho)",
+    "badge": "port 1:1 FrmRptThietBiUnMapChuaNhapKho — Rpt_GPSDvUnMapButNotInSto",
+    "table": "Rpt_GPSDvUnMapButNotInSto",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmrptupdsalesmanbydealer.html",
+    "mod": "reports",
+    "title": "Báo cáo Cập nhật Sales Man By Đại lý (FrmRptUpdSalesManByDealer)",
+    "badge": "port 1:1 FrmRptUpdSalesManByDealer — Dealer",
+    "table": "Dealer",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmrptxechuyensaivungttchinh.html",
+    "mod": "reports",
+    "title": "Báo cáo Xe Chuyen Sai Vung TTChinh (FrmRptXeChuyenSaiVungTTChinh)",
+    "badge": "port 1:1 FrmRptXeChuyenSaiVungTTChinh — Dealer",
+    "table": "Dealer",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmrptxenhapkhovalapgps.html",
+    "mod": "reports",
+    "title": "Báo cáo Xe Nhap Kho Va Lap Thiết bị GPS (FrmRptXeNhapKhoVaLapGPS)",
+    "badge": "port 1:1 FrmRptXeNhapKhoVaLapGPS — Rpt_CarInStoAndMapGPS",
+    "table": "Rpt_CarInStoAndMapGPS",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmsalesbase.html",
+    "mod": "sales",
+    "title": "Sales Base (FrmSalesBase)",
+    "badge": "port 1:1 FrmSalesBase — SalesBase",
+    "table": "SalesBase",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmsalesgrouptype.html",
+    "mod": "master",
+    "title": "Sales Nhóm quyền Type (FrmSalesGroupType)",
+    "badge": "port 1:1 FrmSalesGroupType — SGroupType",
+    "table": "SGroupType",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmsalesordertype.html",
+    "mod": "master",
+    "title": "Sales Đơn hàng Type (FrmSalesOrderType)",
+    "badge": "port 1:1 FrmSalesOrderType — SoType",
+    "table": "SoType",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmsalesreportbydealer.html",
+    "mod": "reports",
+    "title": "Sales Báo cáo By Đại lý (FrmSalesReportByDealer)",
+    "badge": "port 1:1 FrmSalesReportByDealer — DOReport",
+    "table": "DOReport",
+    "cols": 35
+  },
+  {
+    "file": "parity/frmsalesreportbymodel.html",
+    "mod": "reports",
+    "title": "Sales Báo cáo By Dòng xe (Model) (FrmSalesReportByModel)",
+    "badge": "port 1:1 FrmSalesReportByModel — DOReport",
+    "table": "DOReport",
+    "cols": 35
+  },
+  {
+    "file": "parity/frmsalestype.html",
+    "mod": "master",
+    "title": "Sales Type (FrmSalesType)",
+    "badge": "port 1:1 FrmSalesType — SGroupType",
+    "table": "SGroupType",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmsearchcar.html",
+    "mod": "system",
+    "title": "Tra cứu Xe (FrmSearchCar)",
+    "badge": "port 1:1 FrmSearchCar — Area",
+    "table": "Area",
+    "cols": 81
+  },
+  {
+    "file": "parity/frmsearchcar_payrediscount.html",
+    "mod": "finance",
+    "title": "Tra cứu Xe Pay Re Chiết khấu (FrmSearchCar_PayReDiscount)",
+    "badge": "port 1:1 FrmSearchCar_PayReDiscount — PRD_PaymentReqDiscount_VIN",
+    "table": "PRD_PaymentReqDiscount_VIN",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmsearchcarfordealer.html",
+    "mod": "sales",
+    "title": "Tra cứu Xe For Đại lý (FrmSearchCarForDealer)",
+    "badge": "port 1:1 FrmSearchCarForDealer — Car",
+    "table": "Car",
+    "cols": 16
+  },
+  {
+    "file": "parity/frmsearchcarforpdi.html",
+    "mod": "warehouse",
+    "title": "Tra cứu Xe For Kiểm tra PDI (FrmSearchCarForPDI)",
+    "badge": "port 1:1 FrmSearchCarForPDI — Car",
+    "table": "Car",
+    "cols": 15
+  },
+  {
+    "file": "parity/frmsearchcarvin.html",
+    "mod": "sales",
+    "title": "Tra cứu Xe Số khung VIN (FrmSearchCarVin)",
+    "badge": "port 1:1 FrmSearchCarVin — Car",
+    "table": "Car",
+    "cols": 26
+  },
+  {
+    "file": "parity/frmsearchcustomer.html",
+    "mod": "sales",
+    "title": "Tra cứu Khách hàng (FrmSearchCustomer)",
+    "badge": "port 1:1 FrmSearchCustomer — DealerCustomer",
+    "table": "DealerCustomer",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmsearchdls_logcarsv.html",
+    "mod": "sales",
+    "title": "Tra cứu DLS Nhật ký Xe Sv (FrmSearchDLS_LogCarSv)",
+    "badge": "port 1:1 FrmSearchDLS_LogCarSv — CarPrice",
+    "table": "CarPrice",
+    "cols": 17
+  },
+  {
+    "file": "parity/frmsearchforcardeliverydate_update.html",
+    "mod": "warehouse",
+    "title": "Tra cứu For Xe Giao nhận xe Date Cập nhật (FrmSearchForCarDeliveryDate_Update)",
+    "badge": "port 1:1 FrmSearchForCarDeliveryDate_Update — Car",
+    "table": "Car",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmsearchforcusinvoice_update.html",
+    "mod": "finance",
+    "title": "Tra cứu For Khách hàng Hóa đơn Cập nhật (FrmSearchForCusInvoice_Update)",
+    "badge": "port 1:1 FrmSearchForCusInvoice_Update — Car",
+    "table": "Car",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmsearchfordlr_contract_update.html",
+    "mod": "finance",
+    "title": "Tra cứu For Đại lý Hợp đồng Cập nhật (FrmSearchForDlr_Contract_Update)",
+    "badge": "port 1:1 FrmSearchForDlr_Contract_Update — Bank",
+    "table": "Bank",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmsearchfordlr_contract_updatesmcode.html",
+    "mod": "sales",
+    "title": "Tra cứu For Đại lý Hợp đồng Cập nhật SMCode (FrmSearchForDlr_Contract_UpdateSMCode)",
+    "badge": "port 1:1 FrmSearchForDlr_Contract_UpdateSMCode — Dlr_Contract",
+    "table": "Dlr_Contract",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmsearchfordls_deal_updatebankcode.html",
+    "mod": "finance",
+    "title": "Tra cứu For DLS Giao dịch bán lẻ Cập nhật Ngân hàng Code (FrmSearchForDLS_Deal_UpdateBankCode)",
+    "badge": "port 1:1 FrmSearchForDLS_Deal_UpdateBankCode — DealerDeal",
+    "table": "DealerDeal",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmsearchforupdatedepartmentandsmtype.html",
+    "mod": "master",
+    "title": "Tra cứu For Cập nhật Phòng ban And SMType (FrmSearchForUpdateDepartmentAndSMType)",
+    "badge": "port 1:1 FrmSearchForUpdateDepartmentAndSMType — Mst_DlSalesMan",
+    "table": "Mst_DlSalesMan",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmsearchforupdatedlvstartdate.html",
+    "mod": "warehouse",
+    "title": "Tra cứu For Cập nhật Giao xe Start Date (FrmSearchForUpdateDlvStartDate)",
+    "badge": "port 1:1 FrmSearchForUpdateDlvStartDate — Car",
+    "table": "Car",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmsearchforupdateprovinceanddistrict.html",
+    "mod": "warehouse",
+    "title": "Tra cứu For Cập nhật Tỉnh / Thành phố And Quận / Huyện (FrmSearchForUpdateProvinceAndDistrict)",
+    "badge": "port 1:1 FrmSearchForUpdateProvinceAndDistrict — Sto_DlvMinutes",
+    "table": "Sto_DlvMinutes",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmsearchguarantee.html",
+    "mod": "finance",
+    "title": "Tra cứu Bảo lãnh ngân hàng (FrmSearchGuarantee)",
+    "badge": "port 1:1 FrmSearchGuarantee — Bank",
+    "table": "Bank",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmsearchmodel.html",
+    "mod": "master",
+    "title": "Tra cứu Dòng xe (Model) (FrmSearchModel)",
+    "badge": "port 1:1 FrmSearchModel — CarModel",
+    "table": "CarModel",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmsearchretailcontract.html",
+    "mod": "sales",
+    "title": "Tra cứu Retail Hợp đồng (FrmSearchRetailContract)",
+    "badge": "port 1:1 FrmSearchRetailContract — CarSpec",
+    "table": "CarSpec",
+    "cols": 39
+  },
+  {
+    "file": "parity/frmsearchsalesman.html",
+    "mod": "sales",
+    "title": "Tra cứu Sales Man (FrmSearchSalesMan)",
+    "badge": "port 1:1 FrmSearchSalesMan — Certificate",
+    "table": "Certificate",
+    "cols": 33
+  },
+  {
+    "file": "parity/frmsearchso.html",
+    "mod": "sales",
+    "title": "Tra cứu Đơn đặt hàng (SO) (FrmSearchSO)",
+    "badge": "port 1:1 FrmSearchSO — Ord_SalesOrder",
+    "table": "Ord_SalesOrder",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmsearchvin.html",
+    "mod": "system",
+    "title": "Tra cứu Số khung VIN (FrmSearchVin)",
+    "badge": "port 1:1 FrmSearchVin — CarSpec",
+    "table": "CarSpec",
+    "cols": 20
+  },
+  {
+    "file": "parity/frmsearchvinforcbreq.html",
+    "mod": "system",
+    "title": "Tra cứu Số khung VIN For CBreq (FrmSearchVinForCBreq)",
+    "badge": "port 1:1 FrmSearchVinForCBreq — CarSpec",
+    "table": "CarSpec",
+    "cols": 25
+  },
+  {
+    "file": "parity/frmsearchvinforhtcinvoice.html",
+    "mod": "finance",
+    "title": "Tra cứu Số khung VIN For HTCInvoice (FrmSearchVinForHTCInvoice)",
+    "badge": "port 1:1 FrmSearchVinForHTCInvoice — CarSpec",
+    "table": "CarSpec",
+    "cols": 29
+  },
+  {
+    "file": "parity/frmsearchvinforinsurancereq.html",
+    "mod": "service",
+    "title": "Tra cứu Số khung VIN For Bảo hiểm Đề nghị (FrmSearchVinForInsuranceReq)",
+    "badge": "port 1:1 FrmSearchVinForInsuranceReq — CarSpec",
+    "table": "CarSpec",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmsearchvinforpl.html",
+    "mod": "warehouse",
+    "title": "Tra cứu Số khung VIN For PL (FrmSearchVinForPL)",
+    "badge": "port 1:1 FrmSearchVinForPL — PDI_VIN",
+    "table": "PDI_VIN",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmsearchvinforrdinvoice.html",
+    "mod": "finance",
+    "title": "Tra cứu Số khung VIN For RDInvoice (FrmSearchVinForRDInvoice)",
+    "badge": "port 1:1 FrmSearchVinForRDInvoice — Car",
+    "table": "Car",
+    "cols": 25
+  },
+  {
+    "file": "parity/frmsearchvinforredeem.html",
+    "mod": "finance",
+    "title": "Tra cứu Số khung VIN For Giải chấp / Đổi điểm (FrmSearchVinForRedeem)",
+    "badge": "port 1:1 FrmSearchVinForRedeem — Bank",
+    "table": "Bank",
+    "cols": 26
+  },
+  {
+    "file": "parity/frmsearchvinfortcginvoice.html",
+    "mod": "finance",
+    "title": "Tra cứu Số khung VIN For TCGInvoice (FrmSearchVinForTCGInvoice)",
+    "badge": "port 1:1 FrmSearchVinForTCGInvoice — CarSpec",
+    "table": "CarSpec",
+    "cols": 26
+  },
+  {
+    "file": "parity/frmsearchvinrearcbtransreqdt.html",
+    "mod": "system",
+    "title": "Tra cứu Số khung VIN Rear CBTrans Đề nghị DT (FrmSearchVinRearCBTransReqDT)",
+    "badge": "port 1:1 FrmSearchVinRearCBTransReqDT — CarSpec",
+    "table": "CarSpec",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmsearchvinreartransreq.html",
+    "mod": "system",
+    "title": "Tra cứu Số khung VIN Rear Giao dịch Đề nghị (FrmSearchVinRearTransReq)",
+    "badge": "port 1:1 FrmSearchVinRearTransReq — CarSpec",
+    "table": "CarSpec",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmsetupmapvinfornewproducts.html",
+    "mod": "master",
+    "title": "Set Up Ghép nối Số khung VIN For New Products (FrmSetUpMapVinForNewProducts)",
+    "badge": "port 1:1 FrmSetUpMapVinForNewProducts — CarSpec",
+    "table": "CarSpec",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmshareinfodeliveryplan.html",
+    "mod": "reports",
+    "title": "Share Thông tin Giao nhận xe Kế hoạch (FrmShareInfoDeliveryPlan)",
+    "badge": "port 1:1 FrmShareInfoDeliveryPlan — Car",
+    "table": "Car",
+    "cols": 22
+  },
+  {
+    "file": "parity/frmshowpopupmodel.html",
+    "mod": "master",
+    "title": "Show Cửa sổ chọn Dòng xe (Model) (FrmShowPopupModel)",
+    "badge": "port 1:1 FrmShowPopupModel — CarModel",
+    "table": "CarModel",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmshowreport.html",
+    "mod": "reports",
+    "title": "Show Báo cáo (FrmShowReport)",
+    "badge": "port 1:1 FrmShowReport — VAT_HTCInvoiceDetail",
+    "table": "VAT_HTCInvoiceDetail",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmshowreportnew.html",
+    "mod": "reports",
+    "title": "Show Báo cáo New (FrmShowReportNew)",
+    "badge": "port 1:1 FrmShowReportNew — ShowReportNew",
+    "table": "ShowReportNew",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmst_mininvbalance_viewrpt.html",
+    "mod": "master",
+    "title": "St Min Inv Số dư / Tồn Xem chi tiết Báo cáo (FrmSt_MinInvBalance_ViewRpt)",
+    "badge": "port 1:1 FrmSt_MinInvBalance_ViewRpt — CarSpec",
+    "table": "CarSpec",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmstatusstockreport.html",
+    "mod": "reports",
+    "title": "Trạng thái Tồn kho Báo cáo (FrmStatusStockReport)",
+    "badge": "port 1:1 FrmStatusStockReport — Inventory",
+    "table": "Inventory",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmstobalancegps.html",
+    "mod": "warehouse",
+    "title": "Kho Số dư / Tồn Thiết bị GPS (FrmStoBalanceGPS)",
+    "badge": "port 1:1 FrmStoBalanceGPS — Sto_StoBalanceGPS",
+    "table": "Sto_StoBalanceGPS",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmsupport_dlr_contract_updatesmcode.html",
+    "mod": "sales",
+    "title": "Hỗ trợ nghiệp vụ Đại lý Hợp đồng Cập nhật SMCode (FrmSupport_Dlr_Contract_UpdateSMCode)",
+    "badge": "port 1:1 FrmSupport_Dlr_Contract_UpdateSMCode — Dlr_Contract",
+    "table": "Dlr_Contract",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmsupportcardeliverydate_update.html",
+    "mod": "warehouse",
+    "title": "Hỗ trợ nghiệp vụ Xe Giao nhận xe Date Cập nhật (FrmSupportCarDeliveryDate_Update)",
+    "badge": "port 1:1 FrmSupportCarDeliveryDate_Update — Car",
+    "table": "Car",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmsupportcusinvoice_update.html",
+    "mod": "finance",
+    "title": "Hỗ trợ nghiệp vụ Khách hàng Hóa đơn Cập nhật (FrmSupportCusInvoice_Update)",
+    "badge": "port 1:1 FrmSupportCusInvoice_Update — Car",
+    "table": "Car",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmsupportdlr_contract_updatesalestype.html",
+    "mod": "sales",
+    "title": "Hỗ trợ nghiệp vụ Đại lý Hợp đồng Cập nhật Sales Type (FrmSupportDlr_Contract_UpdateSalesType)",
+    "badge": "port 1:1 FrmSupportDlr_Contract_UpdateSalesType — Dlr_Contract",
+    "table": "Dlr_Contract",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmsupportdls_deal_updatebankcode.html",
+    "mod": "finance",
+    "title": "Hỗ trợ nghiệp vụ DLS Giao dịch bán lẻ Cập nhật Ngân hàng Code (FrmSupportDLS_Deal_UpdateBankCode)",
+    "badge": "port 1:1 FrmSupportDLS_Deal_UpdateBankCode — Bank",
+    "table": "Bank",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmsupportsto_dlvminutes_delete.html",
+    "mod": "warehouse",
+    "title": "Hỗ trợ nghiệp vụ Kho Giao xe Biên bản Xóa (FrmSupportSto_DlvMinutes_Delete)",
+    "badge": "port 1:1 FrmSupportSto_DlvMinutes_Delete — Car",
+    "table": "Car",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmsupportupdatedepartmentandsmtype.html",
+    "mod": "system",
+    "title": "Hỗ trợ nghiệp vụ Cập nhật Phòng ban And SMType (FrmSupportUpdateDepartmentAndSMType)",
+    "badge": "port 1:1 FrmSupportUpdateDepartmentAndSMType — Department",
+    "table": "Department",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmtaobaocaodukiendathang.html",
+    "mod": "reports",
+    "title": "Tạo mới Bao Cao Du Kien Dat Hang (FrmTaoBaoCaoDuKienDatHang)",
+    "badge": "port 1:1 FrmTaoBaoCaoDuKienDatHang — BPL_BusinessPlan",
+    "table": "BPL_BusinessPlan",
+    "cols": 18
+  },
+  {
+    "file": "parity/frmtaocvangiahan_phathanhbl.html",
+    "mod": "finance",
+    "title": "Tạo mới CVan Gia Han Phat Hanh BL (FrmTaoCVanGiaHan_PhatHanhBL)",
+    "badge": "port 1:1 FrmTaoCVanGiaHan_PhatHanhBL — Bank",
+    "table": "Bank",
+    "cols": 36
+  },
+  {
+    "file": "parity/frmtaomoikhkinhdoanh.html",
+    "mod": "sales",
+    "title": "Tạo mới Moi KHKinh Doanh (FrmTaoMoiKHKinhDoanh)",
+    "badge": "port 1:1 FrmTaoMoiKHKinhDoanh — BPL_BusinessPlanDtl",
+    "table": "BPL_BusinessPlanDtl",
+    "cols": 45
+  },
+  {
+    "file": "parity/frmtaothanhtoanavn_addcar.html",
+    "mod": "sales",
+    "title": "Tạo mới Thanh Toan Màn hình AVN Thêm mới Xe (FrmTaoThanhToanAVN_AddCar)",
+    "badge": "port 1:1 FrmTaoThanhToanAVN_AddCar — TaoThanhToanAVN_AddCar",
+    "table": "TaoThanhToanAVN_AddCar",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmtaothanhtoangps_addcar.html",
+    "mod": "sales",
+    "title": "Tạo mới Thanh Toan Thiết bị GPS Thêm mới Xe (FrmTaoThanhToanGPS_AddCar)",
+    "badge": "port 1:1 FrmTaoThanhToanGPS_AddCar — TaoThanhToanGPS_AddCar",
+    "table": "TaoThanhToanGPS_AddCar",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmtaothanhtoanvantaibaohiem_addcar.html",
+    "mod": "sales",
+    "title": "Tạo mới Thanh Toan Van Tai Bao Hiem Thêm mới Xe (FrmTaoThanhToanVanTaiBaoHiem_AddCar)",
+    "badge": "port 1:1 FrmTaoThanhToanVanTaiBaoHiem_AddCar — TaoThanhToanVanTaiBaoHiem_AddCar",
+    "table": "TaoThanhToanVanTaiBaoHiem_AddCar",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmtcgcarprice.html",
+    "mod": "master",
+    "title": "TCGCar Bảng giá (FrmTCGCarPrice)",
+    "badge": "port 1:1 FrmTCGCarPrice — CarPrice",
+    "table": "CarPrice",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmtest.html",
+    "mod": "finance",
+    "title": "Xe lái thử (FrmTest)",
+    "badge": "port 1:1 FrmTest — Test",
+    "table": "Test",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmthuhoihdhtc.html",
+    "mod": "finance",
+    "title": "Thu Hoi HDHTC (FrmThuHoiHDHTC)",
+    "badge": "port 1:1 FrmThuHoiHDHTC — Dealer",
+    "table": "Dealer",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmthuhoihdtcg.html",
+    "mod": "finance",
+    "title": "Thu Hoi HDTCG (FrmThuHoiHDTCG)",
+    "badge": "port 1:1 FrmThuHoiHDTCG — Dealer",
+    "table": "Dealer",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmton_hosonganhang.html",
+    "mod": "reports",
+    "title": "Ton Ho Đơn đặt hàng (SO) Ngan Hang (FrmTon_HoSoNganHang)",
+    "badge": "port 1:1 FrmTon_HoSoNganHang — Bank",
+    "table": "Bank",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmtonkho.html",
+    "mod": "reports",
+    "title": "Tonkho (FrmTonkho)",
+    "badge": "port 1:1 FrmTonkho — CarModel",
+    "table": "CarModel",
+    "cols": 44
+  },
+  {
+    "file": "parity/frmtonkhodl.html",
+    "mod": "reports",
+    "title": "Ton Kho DL (FrmTonKhoDL)",
+    "badge": "port 1:1 FrmTonKhoDL — CarSpec",
+    "table": "CarSpec",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmtonkhohtc.html",
+    "mod": "reports",
+    "title": "Tonkho HTC (FrmTonkhoHTC)",
+    "badge": "port 1:1 FrmTonkhoHTC — Color",
+    "table": "Color",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmtonpi.html",
+    "mod": "reports",
+    "title": "Ton Hóa đơn chiếu lệ (PI) (FrmTonPI)",
+    "badge": "port 1:1 FrmTonPI — CO",
+    "table": "CO",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmtonpifortspplan.html",
+    "mod": "reports",
+    "title": "Ton PIFor Tsp Kế hoạch (FrmTonPIForTspPlan)",
+    "badge": "port 1:1 FrmTonPIForTspPlan — CarSpec",
+    "table": "CarSpec",
+    "cols": 15
+  },
+  {
+    "file": "parity/frmtplistfakevin.html",
+    "mod": "sales",
+    "title": "TPList Fake Số khung VIN (FrmTPListFakeVin)",
+    "badge": "port 1:1 FrmTPListFakeVin — DoDetail",
+    "table": "DoDetail",
+    "cols": 20
+  },
+  {
+    "file": "parity/frmtranspbase.html",
+    "mod": "warehouse",
+    "title": "Vận tải Base (FrmTranspBase)",
+    "badge": "port 1:1 FrmTranspBase — TranspBase",
+    "table": "TranspBase",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmtransploading.html",
+    "mod": "warehouse",
+    "title": "Vận tải Loading (FrmTranspLoading)",
+    "badge": "port 1:1 FrmTranspLoading — TranspLoading",
+    "table": "TranspLoading",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmtransplogin.html",
+    "mod": "warehouse",
+    "title": "Vận tải Đăng nhập (FrmTranspLogin)",
+    "badge": "port 1:1 FrmTranspLogin — TranspLogin",
+    "table": "TranspLogin",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmtranspmain.html",
+    "mod": "warehouse",
+    "title": "Vận tải Main (FrmTranspMain)",
+    "badge": "port 1:1 FrmTranspMain — TranspMain",
+    "table": "TranspMain",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmtransportercar.html",
+    "mod": "master",
+    "title": "Nhà vận tải Xe (FrmTransporterCar)",
+    "badge": "port 1:1 FrmTransporterCar — Mst_TransporterCar",
+    "table": "Mst_TransporterCar",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmtransporterdriver.html",
+    "mod": "master",
+    "title": "Nhà vận tải Tài xế (FrmTransporterDriver)",
+    "badge": "port 1:1 FrmTransporterDriver — Mst_TransporterDriver",
+    "table": "Mst_TransporterDriver",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmtransppivottranspplan.html",
+    "mod": "warehouse",
+    "title": "Vận tải Pivot Vận tải Kế hoạch (FrmTranspPivotTranspPlan)",
+    "badge": "port 1:1 FrmTranspPivotTranspPlan — Model",
+    "table": "Model",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmunmaprecover.html",
+    "mod": "warehouse",
+    "title": "Unmap Recover (FrmUnmapRecover)",
+    "badge": "port 1:1 FrmUnmapRecover — Sto_StoBalanceGPS",
+    "table": "Sto_StoBalanceGPS",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmupdate_so_approved_date.html",
+    "mod": "sales",
+    "title": "Cập nhật Đơn đặt hàng (SO) Approved Date (FrmUpdate_SO_Approved_Date)",
+    "badge": "port 1:1 FrmUpdate_SO_Approved_Date — Ord_SalesOrder",
+    "table": "Ord_SalesOrder",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmupdatedeal.html",
+    "mod": "sales",
+    "title": "Cập nhật Giao dịch bán lẻ (FrmUpdateDeal)",
+    "badge": "port 1:1 FrmUpdateDeal — UpdateDeal",
+    "table": "UpdateDeal",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmupdategrtfile.html",
+    "mod": "finance",
+    "title": "Cập nhật Bảo lãnh Tệp tin (FrmUpdateGrtFile)",
+    "badge": "port 1:1 FrmUpdateGrtFile — Pmt_GuaranteeAttachFile",
+    "table": "Pmt_GuaranteeAttachFile",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmupdatesalesman.html",
+    "mod": "master",
+    "title": "Cập nhật Sales Man (FrmUpdateSalesMan)",
+    "badge": "port 1:1 FrmUpdateSalesMan — Certificate",
+    "table": "Certificate",
+    "cols": 44
+  },
+  {
+    "file": "parity/frmupdatesupport.html",
+    "mod": "master",
+    "title": "Cập nhật Hỗ trợ nghiệp vụ (FrmUpdateSupport)",
+    "badge": "port 1:1 FrmUpdateSupport — DealerDeal",
+    "table": "DealerDeal",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmvinhistorymap.html",
+    "mod": "system",
+    "title": "Số khung VIN History Ghép nối (FrmVinHistoryMap)",
+    "badge": "port 1:1 FrmVinHistoryMap — Rpt_StoTransactionGPS_MapAndUnMap",
+    "table": "Rpt_StoTransactionGPS_MapAndUnMap",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmvinmap.html",
+    "mod": "sales",
+    "title": "Số khung VIN Ghép nối (FrmVinMap)",
+    "badge": "port 1:1 FrmVinMap — Car",
+    "table": "Car",
+    "cols": 46
+  },
+  {
+    "file": "parity/frmvinunmap.html",
+    "mod": "sales",
+    "title": "Số khung VIN Unmap (FrmVinUnmap)",
+    "badge": "port 1:1 FrmVinUnmap — Car",
+    "table": "Car",
+    "cols": 20
+  },
+  {
+    "file": "parity/frmwsurl.html",
+    "mod": "system",
+    "title": "Ws Url (FrmWsUrl)",
+    "badge": "port 1:1 FrmWsUrl — WsUrl",
+    "table": "WsUrl",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmxethieubbbg.html",
+    "mod": "reports",
+    "title": "Xe Thieu BBBG (FrmXeThieuBBBG)",
+    "badge": "port 1:1 FrmXeThieuBBBG — Dealer",
+    "table": "Dealer",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmxntquyendoino.html",
+    "mod": "reports",
+    "title": "XNTQuyen Doi No (FrmXNTQuyenDoiNo)",
+    "badge": "port 1:1 FrmXNTQuyenDoiNo — XNTQuyenDoiNo",
+    "table": "XNTQuyenDoiNo",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmxuathoso.html",
+    "mod": "reports",
+    "title": "Xuat Ho Đơn đặt hàng (SO) (FrmXuatHoSo)",
+    "badge": "port 1:1 FrmXuatHoSo — Car_DocReqDtl",
+    "table": "Car_DocReqDtl",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmxuatkho.html",
+    "mod": "reports",
+    "title": "Xuat Kho (FrmXuatKho)",
+    "badge": "port 1:1 FrmXuatKho — Dealer",
+    "table": "Dealer",
+    "cols": 29
+  },
+  {
+    "file": "parity/index_cshtml.html",
+    "mod": "sales",
+    "title": "Trang chủ Cổng Đại lý",
+    "badge": "port 1:1 Index.cshtml — Index",
+    "table": "Index",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmcampaignsearch.html",
+    "mod": "master",
+    "title": "Chiến dịch Tra cứu (FrmCampaignSearch)",
+    "badge": "port 1:1 FrmCampaignSearch — Campaign",
+    "table": "Campaign",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmcavitysearch.html",
+    "mod": "master",
+    "title": "Khoang sửa chữa Tra cứu (FrmCavitySearch)",
+    "badge": "port 1:1 FrmCavitySearch — Cavity",
+    "table": "Cavity",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmcusdebitsearch.html",
+    "mod": "finance",
+    "title": "Khách hàng Công nợ Tra cứu (FrmCusDebitSearch)",
+    "badge": "port 1:1 FrmCusDebitSearch — CusDebitPayment",
+    "table": "CusDebitPayment",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmcustomercarsearch.html",
+    "mod": "service",
+    "title": "Khách hàng Xe Tra cứu (FrmCustomerCarSearch)",
+    "badge": "port 1:1 FrmCustomerCarSearch — Model",
+    "table": "Model",
+    "cols": 20
+  },
+  {
+    "file": "parity/frmcustomergroupsearch.html",
+    "mod": "master",
+    "title": "Khách hàng Nhóm quyền Tra cứu (FrmCustomerGroupSearch)",
+    "badge": "port 1:1 FrmCustomerGroupSearch — CustomerGroup",
+    "table": "CustomerGroup",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmcustomertype.html",
+    "mod": "service",
+    "title": "Khách hàng Type (FrmCustomerType)",
+    "badge": "port 1:1 FrmCustomerType — SerMSTCustomerType",
+    "table": "SerMSTCustomerType",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmengineersearch.html",
+    "mod": "master",
+    "title": "Kỹ thuật viên Tra cứu (FrmEngineerSearch)",
+    "badge": "port 1:1 FrmEngineerSearch — Engineer",
+    "table": "Engineer",
+    "cols": 6
+  },
+  {
+    "file": "parity/frminsurancecontractsearch.html",
+    "mod": "master",
+    "title": "Bảo hiểm Hợp đồng Tra cứu (FrmInsuranceContractSearch)",
+    "badge": "port 1:1 FrmInsuranceContractSearch — Insurance",
+    "table": "Insurance",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmjdpowertermsearch.html",
+    "mod": "master",
+    "title": "JDPower Term Tra cứu (FrmJDPowerTermSearch)",
+    "badge": "port 1:1 FrmJDPowerTermSearch — JDP_Mst_JDPowerTerm",
+    "table": "JDP_Mst_JDPowerTerm",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmpartpricesearch.html",
+    "mod": "service",
+    "title": "Phụ tùng Bảng giá Tra cứu (FrmPartPriceSearch)",
+    "badge": "port 1:1 FrmPartPriceSearch — SerCar",
+    "table": "SerCar",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmreq_partprice_detail.html",
+    "mod": "master",
+    "title": "Đề nghị Phụ tùng Bảng giá Chi tiết (FrmReq_PartPrice_Detail)",
+    "badge": "port 1:1 FrmReq_PartPrice_Detail — Mst_DeliveryForm",
+    "table": "Mst_DeliveryForm",
+    "cols": 20
+  },
+  {
+    "file": "parity/frmreq_partpricemng.html",
+    "mod": "master",
+    "title": "Đề nghị Phụ tùng Bảng giá Quản lý (FrmReq_PartPriceMng)",
+    "badge": "port 1:1 FrmReq_PartPriceMng — Mst_DeliveryForm",
+    "table": "Mst_DeliveryForm",
+    "cols": 21
+  },
+  {
+    "file": "parity/frmservicepackagesearch.html",
+    "mod": "service",
+    "title": "Dịch vụ Package Tra cứu (FrmServicePackageSearch)",
+    "badge": "port 1:1 FrmServicePackageSearch — SerServicePackage",
+    "table": "SerServicePackage",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmsmsaccount.html",
+    "mod": "service",
+    "title": "SMSAccount (FrmSMSAccount)",
+    "badge": "port 1:1 FrmSMSAccount — SMSAccount",
+    "table": "SMSAccount",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmstockadjsearch.html",
+    "mod": "service",
+    "title": "Tồn kho Adj Tra cứu (FrmStockAdjSearch)",
+    "badge": "port 1:1 FrmStockAdjSearch — SerInvStockAdj",
+    "table": "SerInvStockAdj",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmstockinsearch.html",
+    "mod": "service",
+    "title": "Tồn kho In Tra cứu (FrmStockInSearch)",
+    "badge": "port 1:1 FrmStockInSearch — SerInvStockIn",
+    "table": "SerInvStockIn",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmstockoutordersearch.html",
+    "mod": "service",
+    "title": "Tồn kho Out Đơn hàng Tra cứu (FrmStockOutOrderSearch)",
+    "badge": "port 1:1 FrmStockOutOrderSearch — SerCar",
+    "table": "SerCar",
+    "cols": 24
+  },
+  {
+    "file": "parity/frmstockoutsearch.html",
+    "mod": "service",
+    "title": "Tồn kho Out Tra cứu (FrmStockOutSearch)",
+    "badge": "port 1:1 FrmStockOutSearch — SerCar",
+    "table": "SerCar",
+    "cols": 27
+  },
+  {
+    "file": "parity/frmtstpart_search.html",
+    "mod": "service",
+    "title": "TSTPart Tra cứu (FrmTSTPart_Search)",
+    "badge": "port 1:1 FrmTSTPart_Search — TST_Mst_Part",
+    "table": "TST_Mst_Part",
+    "cols": 28
+  },
+  {
+    "file": "parity/frm2019_rptpivot_instock_byhtcvinvoice.html",
+    "mod": "reports",
+    "title": "2019 Báo cáo Pivot Instock By HTCVInvoice (Frm2019_RptPivot_Instock_ByHTCVInvoice)",
+    "badge": "port 1:1 Frm2019_RptPivot_Instock_ByHTCVInvoice — Area",
+    "table": "Area",
+    "cols": 22
+  },
+  {
+    "file": "parity/frm2019_rptpivot_ordsalesdetail_byhtcvinvoice.html",
+    "mod": "reports",
+    "title": "2019 Báo cáo Pivot Ord Sales Chi tiết By HTCVInvoice (Frm2019_RptPivot_OrdSalesDetail_ByHTCVInvoice)",
+    "badge": "port 1:1 Frm2019_RptPivot_OrdSalesDetail_ByHTCVInvoice — Area",
+    "table": "Area",
+    "cols": 13
+  },
+  {
+    "file": "parity/frm2019_rptpivot_vathtcvinvoice_bymonth.html",
+    "mod": "reports",
+    "title": "2019 Báo cáo Pivot VATHTCVInvoice By Tháng (Frm2019_RptPivot_VATHTCVInvoice_ByMonth)",
+    "badge": "port 1:1 Frm2019_RptPivot_VATHTCVInvoice_ByMonth — Area",
+    "table": "Area",
+    "cols": 23
+  },
+  {
+    "file": "parity/frm_phhdcho.html",
+    "mod": "finance",
+    "title": "PHHDCho (Frm_PHHDCho)",
+    "badge": "port 1:1 Frm_PHHDCho — _PHHDCho",
+    "table": "_PHHDCho",
+    "cols": 8
+  },
+  {
+    "file": "parity/frm_rptpivottonhoso.html",
+    "mod": "reports",
+    "title": "Báo cáo Pivot Ton Ho Đơn đặt hàng (SO) (Frm_RptPivotTonHoSo)",
+    "badge": "port 1:1 Frm_RptPivotTonHoSo — Rpt_InvCarDocument_01",
+    "table": "Rpt_InvCarDocument_01",
+    "cols": 16
+  },
+  {
+    "file": "parity/frmautofillmulti.html",
+    "mod": "service",
+    "title": "Auto Fill Multi (FrmAutoFillMulti)",
+    "badge": "port 1:1 FrmAutoFillMulti — SerROServiceItems",
+    "table": "SerROServiceItems",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmautosendconfiglist.html",
+    "mod": "service",
+    "title": "Auto Send Cấu hình Danh sách (FrmAutoSendConfigList)",
+    "badge": "port 1:1 FrmAutoSendConfigList — Email_ConfigSendAuto",
+    "table": "Email_ConfigSendAuto",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmautosendconfiglist_menu.html",
+    "mod": "service",
+    "title": "Auto Send Cấu hình Danh sách menu (FrmAutoSendConfigList_menu)",
+    "badge": "port 1:1 FrmAutoSendConfigList_menu — Email_ConfigSendAuto",
+    "table": "Email_ConfigSendAuto",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmbank_statementpaymenta.html",
+    "mod": "finance",
+    "title": "Ngân hàng Statement Thanh toán A (FrmBank_StatementPaymentA)",
+    "badge": "port 1:1 FrmBank_StatementPaymentA — Bank",
+    "table": "Bank",
+    "cols": 20
+  },
+  {
+    "file": "parity/frmbaocaobanbuon.html",
+    "mod": "reports",
+    "title": "Bao Cao Ban Buon (FrmBaoCaoBanBuon)",
+    "badge": "port 1:1 FrmBaoCaoBanBuon — CarSpec",
+    "table": "CarSpec",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmbaocaobanle.html",
+    "mod": "reports",
+    "title": "Bao Cao Ban Le (FrmBaoCaoBanLe)",
+    "badge": "port 1:1 FrmBaoCaoBanLe — CarSpec",
+    "table": "CarSpec",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmbravo.html",
+    "mod": "service",
+    "title": "Bravo (FrmBravo)",
+    "badge": "port 1:1 FrmBravo — Bravo",
+    "table": "Bravo",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmbulletindealersearch.html",
+    "mod": "service",
+    "title": "Thông báo kỹ thuật Đại lý Tra cứu (FrmBulletinDealerSearch)",
+    "badge": "port 1:1 FrmBulletinDealerSearch — _Blt_Bulletin",
+    "table": "_Blt_Bulletin",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmbulletinhtcmodify.html",
+    "mod": "service",
+    "title": "Thông báo kỹ thuật HTCModify (FrmBulletinHTCModify)",
+    "badge": "port 1:1 FrmBulletinHTCModify — _Blt_Bulletin",
+    "table": "_Blt_Bulletin",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmbulletinhtcsearch.html",
+    "mod": "service",
+    "title": "Thông báo kỹ thuật HTCSearch (FrmBulletinHTCSearch)",
+    "badge": "port 1:1 FrmBulletinHTCSearch — _Blt_Bulletin",
+    "table": "_Blt_Bulletin",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmcamexportrpt.html",
+    "mod": "service",
+    "title": "Cam Xuất dữ liệu Báo cáo (FrmCamExportRpt)",
+    "badge": "port 1:1 FrmCamExportRpt — Campaign",
+    "table": "Campaign",
+    "cols": 23
+  },
+  {
+    "file": "parity/frmcamp_customerlist.html",
+    "mod": "master",
+    "title": "Camp Khách hàng Danh sách (FrmCamp_CustomerList)",
+    "badge": "port 1:1 FrmCamp_CustomerList — Model",
+    "table": "Model",
+    "cols": 22
+  },
+  {
+    "file": "parity/frmchartwarrantyarea.html",
+    "mod": "reports",
+    "title": "Chart Bảo hành Khu vực (FrmChartWarrantyArea)",
+    "badge": "port 1:1 FrmChartWarrantyArea — ChartWarrantyArea",
+    "table": "ChartWarrantyArea",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmchartwarrantymodel.html",
+    "mod": "reports",
+    "title": "Chart Bảo hành Dòng xe (Model) (FrmChartWarrantyModel)",
+    "badge": "port 1:1 FrmChartWarrantyModel — ChartWarrantyModel",
+    "table": "ChartWarrantyModel",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmchartwarrantymonth.html",
+    "mod": "reports",
+    "title": "Chart Bảo hành Tháng (FrmChartWarrantyMonth)",
+    "badge": "port 1:1 FrmChartWarrantyMonth — ChartWarrantyMonth",
+    "table": "ChartWarrantyMonth",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmchitietkhieunai.html",
+    "mod": "service",
+    "title": "Chi Tiet Khieu Nai (FrmChiTietKhieuNai)",
+    "badge": "port 1:1 FrmChiTietKhieuNai — ChiTietKhieuNai",
+    "table": "ChiTietKhieuNai",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmchondaidien.html",
+    "mod": "sales",
+    "title": "Chon Dai Dien (FrmChonDaiDien)",
+    "badge": "port 1:1 FrmChonDaiDien — ChonDaiDien",
+    "table": "ChonDaiDien",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmcontact.html",
+    "mod": "service",
+    "title": "Contact (FrmContact)",
+    "badge": "port 1:1 FrmContact — Contact",
+    "table": "Contact",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmcsccustomercare24h.html",
+    "mod": "service",
+    "title": "CSCCustomer Care24h (FrmCSCCustomerCare24h)",
+    "badge": "port 1:1 FrmCSCCustomerCare24h — CSCCustomerCare24h",
+    "table": "CSCCustomerCare24h",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmcsccustomercare72h.html",
+    "mod": "service",
+    "title": "CSCCustomer Care72h (FrmCSCCustomerCare72h)",
+    "badge": "port 1:1 FrmCSCCustomerCare72h — CSCCustomerCare72h",
+    "table": "CSCCustomerCare72h",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmcsccustomercaredob.html",
+    "mod": "service",
+    "title": "CSCCustomer Care DOB (FrmCSCCustomerCareDOB)",
+    "badge": "port 1:1 FrmCSCCustomerCareDOB — CSCCustomerCareDOB",
+    "table": "CSCCustomerCareDOB",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmcsccustomercaremaintance.html",
+    "mod": "service",
+    "title": "CSCCustomer Care Maintance (FrmCSCCustomerCareMaintance)",
+    "badge": "port 1:1 FrmCSCCustomerCareMaintance — CSCCustomerCareMaintance",
+    "table": "CSCCustomerCareMaintance",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmcustomercare24h.html",
+    "mod": "service",
+    "title": "Khách hàng Care24h (FrmCustomerCare24h)",
+    "badge": "port 1:1 FrmCustomerCare24h — Model",
+    "table": "Model",
+    "cols": 44
+  },
+  {
+    "file": "parity/frmcustomercarebth.html",
+    "mod": "service",
+    "title": "Khách hàng Care Bth (FrmCustomerCareBth)",
+    "badge": "port 1:1 FrmCustomerCareBth — Model",
+    "table": "Model",
+    "cols": 16
+  },
+  {
+    "file": "parity/frmcustomercarebthupdate.html",
+    "mod": "service",
+    "title": "Khách hàng Care Bth Cập nhật (FrmCustomerCareBthUpdate)",
+    "badge": "port 1:1 FrmCustomerCareBthUpdate — SerCustomerCareBth",
+    "table": "SerCustomerCareBth",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmcustomercaremaceapointdate.html",
+    "mod": "service",
+    "title": "Khách hàng Care Mace Apoint Date (FrmCustomerCareMaceApointDate)",
+    "badge": "port 1:1 FrmCustomerCareMaceApointDate — Model",
+    "table": "Model",
+    "cols": 28
+  },
+  {
+    "file": "parity/frmcustomercaremaceupdate.html",
+    "mod": "service",
+    "title": "Khách hàng Care Mace Cập nhật (FrmCustomerCareMaceUpdate)",
+    "badge": "port 1:1 FrmCustomerCareMaceUpdate — SerCustomerCareMace",
+    "table": "SerCustomerCareMace",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmcustomercarereport.html",
+    "mod": "service",
+    "title": "Khách hàng Care Báo cáo (FrmCustomerCareReport)",
+    "badge": "port 1:1 FrmCustomerCareReport — CustomerCareReport",
+    "table": "CustomerCareReport",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmcustomerdetailinfo.html",
+    "mod": "master",
+    "title": "Khách hàng Chi tiết Thông tin (FrmCustomerDetailInfo)",
+    "badge": "port 1:1 FrmCustomerDetailInfo — Mst_District",
+    "table": "Mst_District",
+    "cols": 19
+  },
+  {
+    "file": "parity/frmcustomergroupmodify.html",
+    "mod": "master",
+    "title": "Khách hàng Nhóm quyền Modify (FrmCustomerGroupModify)",
+    "badge": "port 1:1 FrmCustomerGroupModify — CustomerGroup",
+    "table": "CustomerGroup",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmcustomerinfosearch.html",
+    "mod": "service",
+    "title": "Khách hàng Thông tin Tra cứu (FrmCustomerInfoSearch)",
+    "badge": "port 1:1 FrmCustomerInfoSearch — SerCustomer",
+    "table": "SerCustomer",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmcustomerlist.html",
+    "mod": "service",
+    "title": "Khách hàng Danh sách (FrmCustomerList)",
+    "badge": "port 1:1 FrmCustomerList — Insurance",
+    "table": "Insurance",
+    "cols": 49
+  },
+  {
+    "file": "parity/frmcustomermainternancesearch.html",
+    "mod": "service",
+    "title": "Khách hàng Mainternance Tra cứu (FrmCustomerMainternanceSearch)",
+    "badge": "port 1:1 FrmCustomerMainternanceSearch — CustomerMainternanceSearch",
+    "table": "CustomerMainternanceSearch",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmcustomernormal.html",
+    "mod": "service",
+    "title": "Khách hàng Normal (FrmCustomerNormal)",
+    "badge": "port 1:1 FrmCustomerNormal — SerCustomer",
+    "table": "SerCustomer",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmcustomersearch.html",
+    "mod": "service",
+    "title": "Khách hàng Tra cứu (FrmCustomerSearch)",
+    "badge": "port 1:1 FrmCustomerSearch — Model",
+    "table": "Model",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmcustype.html",
+    "mod": "master",
+    "title": "Khách hàng Type (FrmCusType)",
+    "badge": "port 1:1 FrmCusType — SerMSTCustomerType",
+    "table": "SerMSTCustomerType",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmcustypemodify.html",
+    "mod": "master",
+    "title": "Khách hàng Type Modify (FrmCusTypeModify)",
+    "badge": "port 1:1 FrmCusTypeModify — SerMSTCustomerType",
+    "table": "SerMSTCustomerType",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmdealerhistorysharedisplay.html",
+    "mod": "service",
+    "title": "Đại lý History Share Display (FrmDealerHistoryShareDisplay)",
+    "badge": "port 1:1 FrmDealerHistoryShareDisplay — Engineer",
+    "table": "Engineer",
+    "cols": 30
+  },
+  {
+    "file": "parity/frmdebitshow.html",
+    "mod": "reports",
+    "title": "Công nợ Show (FrmDebitShow)",
+    "badge": "port 1:1 FrmDebitShow — Payment",
+    "table": "Payment",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmdlr_pdirequest.html",
+    "mod": "warehouse",
+    "title": "Đại lý PDIRequest (FrmDlr_PDIRequest)",
+    "badge": "port 1:1 FrmDlr_PDIRequest — Dlr_PDIRequestDtl",
+    "table": "Dlr_PDIRequestDtl",
+    "cols": 17
+  },
+  {
+    "file": "parity/frmduyetdngc.html",
+    "mod": "sales",
+    "title": "Duyet DNGC (FrmDuyetDNGC)",
+    "badge": "port 1:1 FrmDuyetDNGC — RD_ReqRedeem",
+    "table": "RD_ReqRedeem",
+    "cols": 25
+  },
+  {
+    "file": "parity/frmemail_configcreate.html",
+    "mod": "service",
+    "title": "Email Cấu hình Tạo mới (FrmEmail_ConfigCreate)",
+    "badge": "port 1:1 FrmEmail_ConfigCreate — Email_Config",
+    "table": "Email_Config",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmemail_customerlist.html",
+    "mod": "service",
+    "title": "Email Khách hàng Danh sách (FrmEmail_CustomerList)",
+    "badge": "port 1:1 FrmEmail_CustomerList — Model",
+    "table": "Model",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmemail_loading.html",
+    "mod": "service",
+    "title": "Email Loading (FrmEmail_Loading)",
+    "badge": "port 1:1 FrmEmail_Loading — Email_Loading",
+    "table": "Email_Loading",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmemail_reportautosend.html",
+    "mod": "service",
+    "title": "Email Báo cáo Auto Send (FrmEmail_ReportAutoSend)",
+    "badge": "port 1:1 FrmEmail_ReportAutoSend — Email_ConfigSendAuto",
+    "table": "Email_ConfigSendAuto",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmemail_search.html",
+    "mod": "service",
+    "title": "Email Tra cứu (FrmEmail_Search)",
+    "badge": "port 1:1 FrmEmail_Search — Email_BatchSendEmail",
+    "table": "Email_BatchSendEmail",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmemail_tempemaillist.html",
+    "mod": "service",
+    "title": "Email Temp Email Danh sách (FrmEmail_TempEmailList)",
+    "badge": "port 1:1 FrmEmail_TempEmailList — Email_TempEmail",
+    "table": "Email_TempEmail",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmemail_tempemaillist_menu.html",
+    "mod": "service",
+    "title": "Email Temp Email Danh sách menu (FrmEmail_TempEmailList_menu)",
+    "badge": "port 1:1 FrmEmail_TempEmailList_menu — Email_TempEmail",
+    "table": "Email_TempEmail",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmemployeecreate.html",
+    "mod": "master",
+    "title": "Employee Tạo mới (FrmEmployeeCreate)",
+    "badge": "port 1:1 FrmEmployeeCreate — Engineer",
+    "table": "Engineer",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmemployeesearch.html",
+    "mod": "master",
+    "title": "Employee Tra cứu (FrmEmployeeSearch)",
+    "badge": "port 1:1 FrmEmployeeSearch — Engineer",
+    "table": "Engineer",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmgrouprepairsearch.html",
+    "mod": "master",
+    "title": "Nhóm quyền Sửa chữa Tra cứu (FrmGroupRepairSearch)",
+    "badge": "port 1:1 FrmGroupRepairSearch — GroupRepair",
+    "table": "GroupRepair",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmhistorygxdk.html",
+    "mod": "service",
+    "title": "History GXDK (FrmHistoryGXDK)",
+    "badge": "port 1:1 FrmHistoryGXDK — SerCar",
+    "table": "SerCar",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmhtcupdatewarrantyregistrationdate.html",
+    "mod": "service",
+    "title": "HTCUpdate Bảo hành Registration Date (FrmHTCUpdateWarrantyRegistrationDate)",
+    "badge": "port 1:1 FrmHTCUpdateWarrantyRegistrationDate — SerCar",
+    "table": "SerCar",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmimportexcel.html",
+    "mod": "service",
+    "title": "Nhập Excel Excel (FrmImportExcel)",
+    "badge": "port 1:1 FrmImportExcel — Model",
+    "table": "Model",
+    "cols": 39
+  },
+  {
+    "file": "parity/frmimportserpartoo.html",
+    "mod": "service",
+    "title": "Nhập Excel Dịch vụ Phụ tùng OO (FrmImportSerPartOO)",
+    "badge": "port 1:1 FrmImportSerPartOO — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 11
+  },
+  {
+    "file": "parity/frminfor.html",
+    "mod": "master",
+    "title": "Infor (FrmInfor)",
+    "badge": "port 1:1 FrmInfor — Infor",
+    "table": "Infor",
+    "cols": 8
+  },
+  {
+    "file": "parity/frminsurancemodify.html",
+    "mod": "master",
+    "title": "Bảo hiểm Modify (FrmInsuranceModify)",
+    "badge": "port 1:1 FrmInsuranceModify — Insurance",
+    "table": "Insurance",
+    "cols": 13
+  },
+  {
+    "file": "parity/frminsurancereport.html",
+    "mod": "service",
+    "title": "Bảo hiểm Báo cáo (FrmInsuranceReport)",
+    "badge": "port 1:1 FrmInsuranceReport — Insurance",
+    "table": "Insurance",
+    "cols": 8
+  },
+  {
+    "file": "parity/frminsurancesearch.html",
+    "mod": "master",
+    "title": "Bảo hiểm Tra cứu (FrmInsuranceSearch)",
+    "badge": "port 1:1 FrmInsuranceSearch — Insurance",
+    "table": "Insurance",
+    "cols": 10
+  },
+  {
+    "file": "parity/frminvcode_location.html",
+    "mod": "finance",
+    "title": "Inv Code Location (FrmInvCode_Location)",
+    "badge": "port 1:1 FrmInvCode_Location — Ser_SupplierPaymentDtl",
+    "table": "Ser_SupplierPaymentDtl",
+    "cols": 19
+  },
+  {
+    "file": "parity/frminvoice_-_copy.html",
+    "mod": "finance",
+    "title": "Hóa đơn Copy (FrmInvoice - Copy)",
+    "badge": "port 1:1 FrmInvoice - Copy — Insurance",
+    "table": "Insurance",
+    "cols": 89
+  },
+  {
+    "file": "parity/frminvoice_-_copy__2_.html",
+    "mod": "finance",
+    "title": "Hóa đơn Copy (2) (FrmInvoice - Copy (2))",
+    "badge": "port 1:1 FrmInvoice - Copy (2) — Insurance",
+    "table": "Insurance",
+    "cols": 89
+  },
+  {
+    "file": "parity/frminvoice_designer_-_copy.html",
+    "mod": "finance",
+    "title": "Invoice.designer Copy (FrmInvoice.designer - Copy)",
+    "badge": "port 1:1 FrmInvoice.designer - Copy — InvoicedesignerCopy",
+    "table": "InvoicedesignerCopy",
+    "cols": 8
+  },
+  {
+    "file": "parity/frminvoice_designer1.html",
+    "mod": "finance",
+    "title": "Invoice.designer1 (FrmInvoice.designer1)",
+    "badge": "port 1:1 FrmInvoice.designer1 — Invoicedesigner1",
+    "table": "Invoicedesigner1",
+    "cols": 8
+  },
+  {
+    "file": "parity/frminvoiceshow.html",
+    "mod": "reports",
+    "title": "Hóa đơn Show (FrmInvoiceShow)",
+    "badge": "port 1:1 FrmInvoiceShow — Mst_District",
+    "table": "Mst_District",
+    "cols": 6
+  },
+  {
+    "file": "parity/frminvreportlistreport.html",
+    "mod": "service",
+    "title": "Inv Báo cáo Danh sách Báo cáo (FrmInvReportListReport)",
+    "badge": "port 1:1 FrmInvReportListReport — SerMstSupplier",
+    "table": "SerMstSupplier",
+    "cols": 7
+  },
+  {
+    "file": "parity/frminvreportshow.html",
+    "mod": "reports",
+    "title": "Inv Báo cáo Show (FrmInvReportShow)",
+    "badge": "port 1:1 FrmInvReportShow — InvReportShow",
+    "table": "InvReportShow",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmlistdealer.html",
+    "mod": "service",
+    "title": "Danh sách Đại lý (FrmListDealer)",
+    "badge": "port 1:1 FrmListDealer — Dealer",
+    "table": "Dealer",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmlistdealerupdate.html",
+    "mod": "service",
+    "title": "Danh sách Đại lý Cập nhật (FrmListDealerUpdate)",
+    "badge": "port 1:1 FrmListDealerUpdate — Dealer",
+    "table": "Dealer",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmloading_form.html",
+    "mod": "service",
+    "title": "Loading Form (FrmLoading_Form)",
+    "badge": "port 1:1 FrmLoading_Form — Loading_Form",
+    "table": "Loading_Form",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmloadingprocessbar.html",
+    "mod": "service",
+    "title": "Loading Process Bar (FrmLoadingProcessBar)",
+    "badge": "port 1:1 FrmLoadingProcessBar — LoadingProcessBar",
+    "table": "LoadingProcessBar",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmlocationcreate.html",
+    "mod": "master",
+    "title": "Location Tạo mới (FrmLocationCreate)",
+    "badge": "port 1:1 FrmLocationCreate — SerMstLocation",
+    "table": "SerMstLocation",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmlocationmodify.html",
+    "mod": "master",
+    "title": "Location Modify (FrmLocationModify)",
+    "badge": "port 1:1 FrmLocationModify — SerMstLocation",
+    "table": "SerMstLocation",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmlocationsearch.html",
+    "mod": "master",
+    "title": "Location Tra cứu (FrmLocationSearch)",
+    "badge": "port 1:1 FrmLocationSearch — SerMstLocation",
+    "table": "SerMstLocation",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmmember_voucher.html",
+    "mod": "service",
+    "title": "Member Phiếu ưu đãi (FrmMember_Voucher)",
+    "badge": "port 1:1 FrmMember_Voucher — Crd_MemberVoucher",
+    "table": "Crd_MemberVoucher",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmessageboxupdatestatusro.html",
+    "mod": "service",
+    "title": "Message Box Cập nhật Trạng thái Lệnh sửa chữa (RO) (FrmMessageBoxUpdateStatusRO)",
+    "badge": "port 1:1 FrmMessageBoxUpdateStatusRO — MessageBoxUpdateStatusRO",
+    "table": "MessageBoxUpdateStatusRO",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmnggrtdetail.html",
+    "mod": "finance",
+    "title": "Quản lý Bảo lãnh Chi tiết (FrmMngGrtDetail)",
+    "badge": "port 1:1 FrmMngGrtDetail — ApproveStatus",
+    "table": "ApproveStatus",
+    "cols": 54
+  },
+  {
+    "file": "parity/frmmodelcreate.html",
+    "mod": "master",
+    "title": "Dòng xe (Model) Tạo mới (FrmModelCreate)",
+    "badge": "port 1:1 FrmModelCreate — Model",
+    "table": "Model",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmmodelmodify.html",
+    "mod": "master",
+    "title": "Dòng xe (Model) Modify (FrmModelModify)",
+    "badge": "port 1:1 FrmModelModify — Model",
+    "table": "Model",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmodelsearch.html",
+    "mod": "master",
+    "title": "Dòng xe (Model) Tra cứu (FrmModelSearch)",
+    "badge": "port 1:1 FrmModelSearch — Model",
+    "table": "Model",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmmst_deliveryformmng.html",
+    "mod": "master",
+    "title": "Danh mục Giao nhận xe Form Quản lý (FrmMst_DeliveryFormMng)",
+    "badge": "port 1:1 FrmMst_DeliveryFormMng — Mst_DeliveryForm",
+    "table": "Mst_DeliveryForm",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmmst_deliverylocation.html",
+    "mod": "master",
+    "title": "Danh mục Giao nhận xe Location (FrmMst_DeliveryLocation)",
+    "badge": "port 1:1 FrmMst_DeliveryLocation — Dealer",
+    "table": "Dealer",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmst_deliverylocationmng.html",
+    "mod": "master",
+    "title": "Danh mục Giao nhận xe Location Quản lý (FrmMst_DeliveryLocationMng)",
+    "badge": "port 1:1 FrmMst_DeliveryLocationMng — Dealer",
+    "table": "Dealer",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmmst_doatcondition.html",
+    "mod": "master",
+    "title": "Danh mục DOATCondition (FrmMst_DOATCondition)",
+    "badge": "port 1:1 FrmMst_DOATCondition — Area",
+    "table": "Area",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmmst_doatconditioncreate.html",
+    "mod": "master",
+    "title": "Danh mục DOATCondition Tạo mới (FrmMst_DOATConditionCreate)",
+    "badge": "port 1:1 FrmMst_DOATConditionCreate — Bank",
+    "table": "Bank",
+    "cols": 21
+  },
+  {
+    "file": "parity/frmmst_ordercomplainimagetypemng.html",
+    "mod": "master",
+    "title": "Danh mục Đơn hàng Khiếu nại Image Type Quản lý (FrmMst_OrderComplainImageTypeMng)",
+    "badge": "port 1:1 FrmMst_OrderComplainImageTypeMng — Mst_OrderComplainImageType",
+    "table": "Mst_OrderComplainImageType",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmmst_ordercomplaintypemng.html",
+    "mod": "master",
+    "title": "Danh mục Đơn hàng Khiếu nại Type Quản lý (FrmMst_OrderComplainTypeMng)",
+    "badge": "port 1:1 FrmMst_OrderComplainTypeMng — Mst_DeliveryForm",
+    "table": "Mst_DeliveryForm",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmmstbomcreate.html",
+    "mod": "master",
+    "title": "Danh mục BOMCreate (FrmMstBOMCreate)",
+    "badge": "port 1:1 FrmMstBOMCreate — Mst_BOM",
+    "table": "Mst_BOM",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmstsuppliermodify.html",
+    "mod": "master",
+    "title": "Danh mục Nhà cung cấp Modify (FrmMstSupplierModify)",
+    "badge": "port 1:1 FrmMstSupplierModify — MstSupplierModify",
+    "table": "MstSupplierModify",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmmstsuppliersearch.html",
+    "mod": "master",
+    "title": "Danh mục Nhà cung cấp Tra cứu (FrmMstSupplierSearch)",
+    "badge": "port 1:1 FrmMstSupplierSearch — SerMstSupplier",
+    "table": "SerMstSupplier",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmmstwarrantyextensionitemmng.html",
+    "mod": "master",
+    "title": "Danh mục Bảo hành Extension Item Quản lý (FrmMstWarrantyExtensionItemMng)",
+    "badge": "port 1:1 FrmMstWarrantyExtensionItemMng — Common",
+    "table": "Common",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmmstwarrantyimagetypemng.html",
+    "mod": "master",
+    "title": "Danh mục Bảo hành Image Type Quản lý (FrmMstWarrantyImageTypeMng)",
+    "badge": "port 1:1 FrmMstWarrantyImageTypeMng — Common",
+    "table": "Common",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmnewmsgdeliverycar.html",
+    "mod": "warehouse",
+    "title": "New Msg Giao nhận xe Xe (FrmNewMsgDeliveryCar)",
+    "badge": "port 1:1 FrmNewMsgDeliveryCar — Car",
+    "table": "Car",
+    "cols": 23
+  },
+  {
+    "file": "parity/frmonlycarsearchpublic.html",
+    "mod": "service",
+    "title": "Only Xe Tra cứu Public (FrmOnlyCarSearchPublic)",
+    "badge": "port 1:1 FrmOnlyCarSearchPublic — Model",
+    "table": "Model",
+    "cols": 15
+  },
+  {
+    "file": "parity/frmorderpartcreate.html",
+    "mod": "service",
+    "title": "Đơn hàng Phụ tùng Tạo mới (FrmOrderPartCreate)",
+    "badge": "port 1:1 FrmOrderPartCreate — SerInvStockInDetail",
+    "table": "SerInvStockInDetail",
+    "cols": 28
+  },
+  {
+    "file": "parity/frmorderpartmodify.html",
+    "mod": "service",
+    "title": "Đơn hàng Phụ tùng Modify (FrmOrderPartModify)",
+    "badge": "port 1:1 FrmOrderPartModify — SerInvStockIn",
+    "table": "SerInvStockIn",
+    "cols": 40
+  },
+  {
+    "file": "parity/frmorderpartsearchpart.html",
+    "mod": "service",
+    "title": "Đơn hàng Phụ tùng Tra cứu Phụ tùng (FrmOrderPartSearchPart)",
+    "badge": "port 1:1 FrmOrderPartSearchPart — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmorderpartstocksearch.html",
+    "mod": "service",
+    "title": "Đơn hàng Phụ tùng Tồn kho Tra cứu (FrmOrderPartStockSearch)",
+    "badge": "port 1:1 FrmOrderPartStockSearch — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 15
+  },
+  {
+    "file": "parity/frmparam.html",
+    "mod": "master",
+    "title": "Tham số (FrmParam)",
+    "badge": "port 1:1 FrmParam — Param",
+    "table": "Param",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmparaminventory.html",
+    "mod": "master",
+    "title": "Tham số Tồn kho (FrmParamInventory)",
+    "badge": "port 1:1 FrmParamInventory — ParamInventory",
+    "table": "ParamInventory",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmpartinvsearch.html",
+    "mod": "service",
+    "title": "Phụ tùng Inv Tra cứu (FrmPartInvSearch)",
+    "badge": "port 1:1 FrmPartInvSearch — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 17
+  },
+  {
+    "file": "parity/frmpartpriceimport.html",
+    "mod": "service",
+    "title": "Phụ tùng Bảng giá Nhập Excel (FrmPartPriceImport)",
+    "badge": "port 1:1 FrmPartPriceImport — SerInvStockInDetail",
+    "table": "SerInvStockInDetail",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmpartreplace.html",
+    "mod": "service",
+    "title": "Phụ tùng Replace (FrmPartReplace)",
+    "badge": "port 1:1 FrmPartReplace — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmpartsearch.html",
+    "mod": "service",
+    "title": "Phụ tùng Tra cứu (FrmPartSearch)",
+    "badge": "port 1:1 FrmPartSearch — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 17
+  },
+  {
+    "file": "parity/frmpartsearchinfo.html",
+    "mod": "service",
+    "title": "Phụ tùng Tra cứu Thông tin (FrmPartSearchInfo)",
+    "badge": "port 1:1 FrmPartSearchInfo — SerCar",
+    "table": "SerCar",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmpartsearchinfo_htc.html",
+    "mod": "service",
+    "title": "Phụ tùng Tra cứu Thông tin HTC (FrmPartSearchInfo_HTC)",
+    "badge": "port 1:1 FrmPartSearchInfo_HTC — Dealer",
+    "table": "Dealer",
+    "cols": 16
+  },
+  {
+    "file": "parity/frmpartshow.html",
+    "mod": "reports",
+    "title": "Phụ tùng Show (FrmPartShow)",
+    "badge": "port 1:1 FrmPartShow — PartShow",
+    "table": "PartShow",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmpartstocksearch.html",
+    "mod": "service",
+    "title": "Phụ tùng Tồn kho Tra cứu (FrmPartStockSearch)",
+    "badge": "port 1:1 FrmPartStockSearch — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 18
+  },
+  {
+    "file": "parity/frmparttypemodify.html",
+    "mod": "master",
+    "title": "Phụ tùng Type Modify (FrmPartTypeModify)",
+    "badge": "port 1:1 FrmPartTypeModify — SerMSTPartType",
+    "table": "SerMSTPartType",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmparttypesearch.html",
+    "mod": "master",
+    "title": "Phụ tùng Type Tra cứu (FrmPartTypeSearch)",
+    "badge": "port 1:1 FrmPartTypeSearch — SerMSTPartType",
+    "table": "SerMSTPartType",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmpivottonkhonpp.html",
+    "mod": "reports",
+    "title": "Pivot Tonkho NPP (FrmPivotTonkhoNPP)",
+    "badge": "port 1:1 FrmPivotTonkhoNPP — CarSpec",
+    "table": "CarSpec",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmpopinfovip.html",
+    "mod": "service",
+    "title": "Pop Thông tin VIP (FrmPopInfoVIP)",
+    "badge": "port 1:1 FrmPopInfoVIP — PopInfoVIP",
+    "table": "PopInfoVIP",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmpopupoo.html",
+    "mod": "service",
+    "title": "Pop Up OO (FrmPopUpOO)",
+    "badge": "port 1:1 FrmPopUpOO — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmprint_repairro.html",
+    "mod": "service",
+    "title": "In biểu mẫu Sửa chữa Lệnh sửa chữa (RO) (FrmPrint_RepairRO)",
+    "badge": "port 1:1 FrmPrint_RepairRO — Print_RepairRO",
+    "table": "Print_RepairRO",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmprintquotationreport.html",
+    "mod": "service",
+    "title": "In biểu mẫu Quotation Báo cáo (FrmPrintQuotationReport)",
+    "badge": "port 1:1 FrmPrintQuotationReport — PrintQuotationReport",
+    "table": "PrintQuotationReport",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmprintreport.html",
+    "mod": "service",
+    "title": "In biểu mẫu Báo cáo (FrmPrintReport)",
+    "badge": "port 1:1 FrmPrintReport — PrintReport",
+    "table": "PrintReport",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmprocessbar.html",
+    "mod": "service",
+    "title": "Process Bar (FrmProcessBar)",
+    "badge": "port 1:1 FrmProcessBar — ProcessBar",
+    "table": "ProcessBar",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmprogressmarquee.html",
+    "mod": "service",
+    "title": "Progress Marquee (FrmProgressMarquee)",
+    "badge": "port 1:1 FrmProgressMarquee — ProgressMarquee",
+    "table": "ProgressMarquee",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmquanlybienbanbghs.html",
+    "mod": "sales",
+    "title": "Quan Ly Bien Ban BGHS (FrmQuanLyBienBanBGHS)",
+    "badge": "port 1:1 FrmQuanLyBienBanBGHS — Dealer",
+    "table": "Dealer",
+    "cols": 69
+  },
+  {
+    "file": "parity/frmquanlygiaichap.html",
+    "mod": "sales",
+    "title": "Quan Ly Giai Chap (FrmQuanLyGiaiChap)",
+    "badge": "port 1:1 FrmQuanLyGiaiChap — RD_ReqRedeem",
+    "table": "RD_ReqRedeem",
+    "cols": 29
+  },
+  {
+    "file": "parity/frmquery_loyaltymember.html",
+    "mod": "service",
+    "title": "Query Khách hàng thân thiết Member (FrmQuery_LoyaltyMember)",
+    "badge": "port 1:1 FrmQuery_LoyaltyMember — Query_LoyaltyMember",
+    "table": "Query_LoyaltyMember",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmquyettoanbyorder.html",
+    "mod": "reports",
+    "title": "Quyettoan By Đơn hàng (FrmQuyettoanByOrder)",
+    "badge": "port 1:1 FrmQuyettoanByOrder — QuyettoanByOrder",
+    "table": "QuyettoanByOrder",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmreport_kpi.html",
+    "mod": "reports",
+    "title": "Báo cáo Chỉ số KPI (FrmReport_KPI)",
+    "badge": "port 1:1 FrmReport_KPI — SerRptKPI",
+    "table": "SerRptKPI",
+    "cols": 38
+  },
+  {
+    "file": "parity/frmreport_kpi_realhtc.html",
+    "mod": "reports",
+    "title": "Báo cáo Chỉ số KPI Real HTC (FrmReport_KPI_RealHTC)",
+    "badge": "port 1:1 FrmReport_KPI_RealHTC — Dealer",
+    "table": "Dealer",
+    "cols": 36
+  },
+  {
+    "file": "parity/frmreportcollectivedisplay_kpi.html",
+    "mod": "reports",
+    "title": "Báo cáo Collective Display Chỉ số KPI (FrmReportCollectiveDisplay_KPI)",
+    "badge": "port 1:1 FrmReportCollectiveDisplay_KPI — Dealer",
+    "table": "Dealer",
+    "cols": 50
+  },
+  {
+    "file": "parity/frmreportcountcus_onlyhtc.html",
+    "mod": "reports",
+    "title": "Báo cáo Count Khách hàng Only HTC (FrmReportCountCus_OnlyHTC)",
+    "badge": "port 1:1 FrmReportCountCus_OnlyHTC — Dealer",
+    "table": "Dealer",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmreportcountcus_tohtc.html",
+    "mod": "reports",
+    "title": "Báo cáo Count Khách hàng To HTC (FrmReportCountCus_ToHTC)",
+    "badge": "port 1:1 FrmReportCountCus_ToHTC — SerCar",
+    "table": "SerCar",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmreportcreate_kpi.html",
+    "mod": "reports",
+    "title": "Báo cáo Tạo mới Chỉ số KPI (FrmReportCreate_KPI)",
+    "badge": "port 1:1 FrmReportCreate_KPI — SerRptKPI",
+    "table": "SerRptKPI",
+    "cols": 39
+  },
+  {
+    "file": "parity/frmreportdisplay_kpi.html",
+    "mod": "reports",
+    "title": "Báo cáo Display Chỉ số KPI (FrmReportDisplay_KPI)",
+    "badge": "port 1:1 FrmReportDisplay_KPI — SerRptKPI",
+    "table": "SerRptKPI",
+    "cols": 39
+  },
+  {
+    "file": "parity/frmreportinoutstockhtc.html",
+    "mod": "reports",
+    "title": "Báo cáo In Out Tồn kho HTC (FrmReportInOutStockHTC)",
+    "badge": "port 1:1 FrmReportInOutStockHTC — Dealer",
+    "table": "Dealer",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmreportinvpartorder.html",
+    "mod": "reports",
+    "title": "Báo cáo Inv Phụ tùng Đơn hàng (FrmReportInvPartOrder)",
+    "badge": "port 1:1 FrmReportInvPartOrder — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmreportparttopprofit.html",
+    "mod": "reports",
+    "title": "Báo cáo Phụ tùng Top Lợi nhuận (FrmReportPartTopProfit)",
+    "badge": "port 1:1 FrmReportPartTopProfit — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmreportparttoprevenue.html",
+    "mod": "reports",
+    "title": "Báo cáo Phụ tùng Top Doanh thu (FrmReportPartTopRevenue)",
+    "badge": "port 1:1 FrmReportPartTopRevenue — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmreportparttoprotate.html",
+    "mod": "reports",
+    "title": "Báo cáo Phụ tùng Top Rotate (FrmReportPartTopRotate)",
+    "badge": "port 1:1 FrmReportPartTopRotate — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmreportpartvariationprice.html",
+    "mod": "reports",
+    "title": "Báo cáo Phụ tùng Variation Bảng giá (FrmReportPartVariationPrice)",
+    "badge": "port 1:1 FrmReportPartVariationPrice — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmreportrevenuerecord.html",
+    "mod": "reports",
+    "title": "Báo cáo Doanh thu Record (FrmReportRevenueRecord)",
+    "badge": "port 1:1 FrmReportRevenueRecord — SerRO",
+    "table": "SerRO",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmreportrobydate.html",
+    "mod": "reports",
+    "title": "Báo cáo ROBy Date (FrmReportROByDate)",
+    "badge": "port 1:1 FrmReportROByDate — SerCar",
+    "table": "SerCar",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmreportrorevenue.html",
+    "mod": "reports",
+    "title": "Báo cáo RORevenue (FrmReportRORevenue)",
+    "badge": "port 1:1 FrmReportRORevenue — SerCar",
+    "table": "SerCar",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmreportrostatistic_part.html",
+    "mod": "reports",
+    "title": "Báo cáo ROStatistic Phụ tùng (FrmReportROStatistic_Part)",
+    "badge": "port 1:1 FrmReportROStatistic_Part — ReportROStatistic_Part",
+    "table": "ReportROStatistic_Part",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmreportrototalservice.html",
+    "mod": "reports",
+    "title": "Báo cáo ROTotal Dịch vụ (FrmReportROTotalService)",
+    "badge": "port 1:1 FrmReportROTotalService — SerCar",
+    "table": "SerCar",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmreportrototalservicebygroup.html",
+    "mod": "reports",
+    "title": "Báo cáo ROTotal Dịch vụ By Nhóm quyền (FrmReportROTotalServiceByGroup)",
+    "badge": "port 1:1 FrmReportROTotalServiceByGroup — SerCar",
+    "table": "SerCar",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmreportrovariancecost.html",
+    "mod": "reports",
+    "title": "Báo cáo ROVariance Giá vốn (FrmReportROVarianceCost)",
+    "badge": "port 1:1 FrmReportROVarianceCost — Dealer",
+    "table": "Dealer",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmreportstockbalance.html",
+    "mod": "reports",
+    "title": "Báo cáo Tồn kho Số dư / Tồn (FrmReportStockBalance)",
+    "badge": "port 1:1 FrmReportStockBalance — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmreportstockbalancehtc.html",
+    "mod": "reports",
+    "title": "Báo cáo Tồn kho Số dư / Tồn HTC (FrmReportStockBalanceHTC)",
+    "badge": "port 1:1 FrmReportStockBalanceHTC — Dealer",
+    "table": "Dealer",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmreporttotaldebit.html",
+    "mod": "reports",
+    "title": "Báo cáo Total Công nợ (FrmReportTotalDebit)",
+    "badge": "port 1:1 FrmReportTotalDebit — Insurance",
+    "table": "Insurance",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmreporttotalinsdebit.html",
+    "mod": "reports",
+    "title": "Báo cáo Total Bảo hiểm Công nợ (FrmReportTotalInsDebit)",
+    "badge": "port 1:1 FrmReportTotalInsDebit — Insurance",
+    "table": "Insurance",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmreporttotalreceivabledebit.html",
+    "mod": "reports",
+    "title": "Báo cáo Total Receivable Công nợ (FrmReportTotalReceivableDebit)",
+    "badge": "port 1:1 FrmReportTotalReceivableDebit — SerCustomer",
+    "table": "SerCustomer",
+    "cols": 1
+  },
+  {
+    "file": "parity/frmreporttotalrevenue.html",
+    "mod": "reports",
+    "title": "Báo cáo Total Doanh thu (FrmReportTotalRevenue)",
+    "badge": "port 1:1 FrmReportTotalRevenue — SerCar",
+    "table": "SerCar",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmreporttotalstockin.html",
+    "mod": "reports",
+    "title": "Báo cáo Total Tồn kho In (FrmReportTotalStockIn)",
+    "badge": "port 1:1 FrmReportTotalStockIn — SerInvStockIn",
+    "table": "SerInvStockIn",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmreporttotalstockindetail.html",
+    "mod": "reports",
+    "title": "Báo cáo Total Tồn kho In Chi tiết (FrmReportTotalStockInDetail)",
+    "badge": "port 1:1 FrmReportTotalStockInDetail — Dealer",
+    "table": "Dealer",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmreporttotalstockout.html",
+    "mod": "reports",
+    "title": "Báo cáo Total Tồn kho Out (FrmReportTotalStockOut)",
+    "badge": "port 1:1 FrmReportTotalStockOut — SerInvStockOut",
+    "table": "SerInvStockOut",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmreporttotalstockoutdetail.html",
+    "mod": "reports",
+    "title": "Báo cáo Total Tồn kho Out Chi tiết (FrmReportTotalStockOutDetail)",
+    "badge": "port 1:1 FrmReportTotalStockOutDetail — Dealer",
+    "table": "Dealer",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmreportwarranty_xeluukho.html",
+    "mod": "reports",
+    "title": "Báo cáo Bảo hành Xe Luu Kho (FrmReportWarranty_XeLuuKho)",
+    "badge": "port 1:1 FrmReportWarranty_XeLuuKho — Dealer",
+    "table": "Dealer",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmroservicepackagesearchcreate.html",
+    "mod": "service",
+    "title": "ROService Package Tra cứu Tạo mới (FrmROServicePackageSearchCreate)",
+    "badge": "port 1:1 FrmROServicePackageSearchCreate — SerServicePackage",
+    "table": "SerServicePackage",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmrpt_correct_repair_rate.html",
+    "mod": "reports",
+    "title": "Báo cáo Correct Sửa chữa Tỷ lệ (FrmRpt_Correct_Repair_Rate)",
+    "badge": "port 1:1 FrmRpt_Correct_Repair_Rate — Dealer",
+    "table": "Dealer",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmrpt_dealernetprice.html",
+    "mod": "reports",
+    "title": "Báo cáo Đại lý Net Bảng giá (FrmRpt_DealerNetPrice)",
+    "badge": "port 1:1 FrmRpt_DealerNetPrice — Rpt_DealerNetPrice",
+    "table": "Rpt_DealerNetPrice",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmrpt_hischangepricecar.html",
+    "mod": "reports",
+    "title": "Báo cáo Lịch sử Thay đổi Bảng giá Xe (FrmRpt_HisChangePriceCar)",
+    "badge": "port 1:1 FrmRpt_HisChangePriceCar — CarSpec",
+    "table": "CarSpec",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmrpt_inventorybalance_groupbypart.html",
+    "mod": "reports",
+    "title": "Báo cáo Tồn kho Số dư / Tồn Nhóm quyền By Phụ tùng (FrmRpt_InventoryBalance_GroupByPart)",
+    "badge": "port 1:1 FrmRpt_InventoryBalance_GroupByPart — Dealer",
+    "table": "Dealer",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmrpt_inventorybalance_groupbyparthtc.html",
+    "mod": "reports",
+    "title": "Báo cáo Tồn kho Số dư / Tồn Nhóm quyền By Phụ tùng HTC (FrmRpt_InventoryBalance_GroupByPartHTC)",
+    "badge": "port 1:1 FrmRpt_InventoryBalance_GroupByPartHTC — Dealer",
+    "table": "Dealer",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmrpt_inventorybalance_stationinvqtymin.html",
+    "mod": "reports",
+    "title": "Báo cáo Tồn kho Số dư / Tồn Station Inv Qty Min (FrmRpt_InventoryBalance_StationInvQtyMin)",
+    "badge": "port 1:1 FrmRpt_InventoryBalance_StationInvQtyMin — Dealer",
+    "table": "Dealer",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmrpt_partorderdetail.html",
+    "mod": "reports",
+    "title": "Báo cáo Phụ tùng Đơn hàng Chi tiết (FrmRpt_PartOrderDetail)",
+    "badge": "port 1:1 FrmRpt_PartOrderDetail — Dealer",
+    "table": "Dealer",
+    "cols": 13
+  },
+  {
+    "file": "parity/frmrptcarwarrantyinformation.html",
+    "mod": "reports",
+    "title": "Báo cáo Xe Bảo hành Information (FrmRptCarWarrantyInformation)",
+    "badge": "port 1:1 FrmRptCarWarrantyInformation — _Mst_Warranty_Extension_Date_Mng",
+    "table": "_Mst_Warranty_Extension_Date_Mng",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmscandevice.html",
+    "mod": "service",
+    "title": "Scan Device (FrmScanDevice)",
+    "badge": "port 1:1 FrmScanDevice — Model",
+    "table": "Model",
+    "cols": 3
+  },
+  {
+    "file": "parity/frmsearchcarupdateorderpolicy.html",
+    "mod": "warehouse",
+    "title": "Tra cứu Xe Cập nhật Đơn hàng Chính sách (FrmSearchCarUpdateOrderPolicy)",
+    "badge": "port 1:1 FrmSearchCarUpdateOrderPolicy — Car_CarHisOrderPolicy",
+    "table": "Car_CarHisOrderPolicy",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmsearchvinformsgdlvcar.html",
+    "mod": "warehouse",
+    "title": "Tra cứu Số khung VIN For Msg Giao xe Xe (FrmSearchVinForMsgDlvCar)",
+    "badge": "port 1:1 FrmSearchVinForMsgDlvCar — CarSpec",
+    "table": "CarSpec",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmsendemailsetautosend.html",
+    "mod": "service",
+    "title": "Send Email Set Auto Send (FrmSendEmailSetAutoSend)",
+    "badge": "port 1:1 FrmSendEmailSetAutoSend — SendEmailSetAutoSend",
+    "table": "SendEmailSetAutoSend",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmsendsmsadvertisement.html",
+    "mod": "service",
+    "title": "Send SMSAdvertisement (FrmSendSMSAdvertisement)",
+    "badge": "port 1:1 FrmSendSMSAdvertisement — Acc_Balance",
+    "table": "Acc_Balance",
+    "cols": 23
+  },
+  {
+    "file": "parity/frmsendsmsother.html",
+    "mod": "service",
+    "title": "Send SMSOther (FrmSendSMSOther)",
+    "badge": "port 1:1 FrmSendSMSOther — Acc_Balance",
+    "table": "Acc_Balance",
+    "cols": 23
+  },
+  {
+    "file": "parity/frmsendsmstrial.html",
+    "mod": "service",
+    "title": "Send SMSTrial (FrmSendSMSTrial)",
+    "badge": "port 1:1 FrmSendSMSTrial — SendSMSTrial",
+    "table": "SendSMSTrial",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmser_assignmentworkengineerlist.html",
+    "mod": "service",
+    "title": "Dịch vụ Assignment Work Kỹ thuật viên Danh sách (FrmSer_AssignmentWorkEngineerList)",
+    "badge": "port 1:1 FrmSer_AssignmentWorkEngineerList — Engineer",
+    "table": "Engineer",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmser_campaignmarketingdealerdetail.html",
+    "mod": "service",
+    "title": "Dịch vụ Chiến dịch Marketing Đại lý Chi tiết (FrmSer_CampaignMarketingDealerDetail)",
+    "badge": "port 1:1 FrmSer_CampaignMarketingDealerDetail — Ser_CampaignMarketing",
+    "table": "Ser_CampaignMarketing",
+    "cols": 17
+  },
+  {
+    "file": "parity/frmser_campaignmarketingdealermng.html",
+    "mod": "service",
+    "title": "Dịch vụ Chiến dịch Marketing Đại lý Quản lý (FrmSer_CampaignMarketingDealerMng)",
+    "badge": "port 1:1 FrmSer_CampaignMarketingDealerMng — Ser_CampaignMarketing",
+    "table": "Ser_CampaignMarketing",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmser_campaignmarketingdetail.html",
+    "mod": "service",
+    "title": "Dịch vụ Chiến dịch Marketing Chi tiết (FrmSer_CampaignMarketingDetail)",
+    "badge": "port 1:1 FrmSer_CampaignMarketingDetail — Ser_CampaignMarketing",
+    "table": "Ser_CampaignMarketing",
+    "cols": 18
+  },
+  {
+    "file": "parity/frmser_campaignmarketingmng.html",
+    "mod": "service",
+    "title": "Dịch vụ Chiến dịch Marketing Quản lý (FrmSer_CampaignMarketingMng)",
+    "badge": "port 1:1 FrmSer_CampaignMarketingMng — Ser_CampaignMarketing",
+    "table": "Ser_CampaignMarketing",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmser_order_part_detail.html",
+    "mod": "master",
+    "title": "Dịch vụ Đơn hàng Phụ tùng Chi tiết (FrmSer_Order_Part_Detail)",
+    "badge": "port 1:1 FrmSer_Order_Part_Detail — Mst_DeliveryForm",
+    "table": "Mst_DeliveryForm",
+    "cols": 62
+  },
+  {
+    "file": "parity/frmser_order_part_searchpart.html",
+    "mod": "service",
+    "title": "Dịch vụ Đơn hàng Phụ tùng Tra cứu Phụ tùng (FrmSer_Order_Part_SearchPart)",
+    "badge": "port 1:1 FrmSer_Order_Part_SearchPart — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 15
+  },
+  {
+    "file": "parity/frmser_order_partmng.html",
+    "mod": "service",
+    "title": "Dịch vụ Đơn hàng Phụ tùng Quản lý (FrmSer_Order_PartMng)",
+    "badge": "port 1:1 FrmSer_Order_PartMng — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 44
+  },
+  {
+    "file": "parity/frmser_ordercomplain_detail.html",
+    "mod": "master",
+    "title": "Dịch vụ Đơn hàng Khiếu nại Chi tiết (FrmSer_OrderComplain_Detail)",
+    "badge": "port 1:1 FrmSer_OrderComplain_Detail — Mst_OrderComplainImageType",
+    "table": "Mst_OrderComplainImageType",
+    "cols": 32
+  },
+  {
+    "file": "parity/frmser_ordercomplainmng.html",
+    "mod": "master",
+    "title": "Dịch vụ Đơn hàng Khiếu nại Quản lý (FrmSer_OrderComplainMng)",
+    "badge": "port 1:1 FrmSer_OrderComplainMng — Mst_OrderComplainType",
+    "table": "Mst_OrderComplainType",
+    "cols": 21
+  },
+  {
+    "file": "parity/frmser_supplierpayment_part_search.html",
+    "mod": "finance",
+    "title": "Dịch vụ Nhà cung cấp Thanh toán Phụ tùng Tra cứu (FrmSer_SupplierPayment_Part_Search)",
+    "badge": "port 1:1 FrmSer_SupplierPayment_Part_Search — SerMstSupplier",
+    "table": "SerMstSupplier",
+    "cols": 16
+  },
+  {
+    "file": "parity/frmser_supplierpaymentmng.html",
+    "mod": "finance",
+    "title": "Dịch vụ Nhà cung cấp Thanh toán Quản lý (FrmSer_SupplierPaymentMng)",
+    "badge": "port 1:1 FrmSer_SupplierPaymentMng — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 22
+  },
+  {
+    "file": "parity/frmser_technical_librarydetail.html",
+    "mod": "service",
+    "title": "Dịch vụ Technical Thư viện kỹ thuật Chi tiết (FrmSer_Technical_LibraryDetail)",
+    "badge": "port 1:1 FrmSer_Technical_LibraryDetail — Ser_Technical_Library",
+    "table": "Ser_Technical_Library",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmsermstfilepathvideosearch.html",
+    "mod": "master",
+    "title": "Dịch vụ Danh mục Tệp tin Path Video Tra cứu (FrmSerMstFilePathVideoSearch)",
+    "badge": "port 1:1 FrmSerMstFilePathVideoSearch — Ser_Mst_FilePathVideo",
+    "table": "Ser_Mst_FilePathVideo",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmsermstmodelaudimagesearch.html",
+    "mod": "master",
+    "title": "Dịch vụ Danh mục Dòng xe (Model) Aud Image Tra cứu (FrmSerMstModelAudImageSearch)",
+    "badge": "port 1:1 FrmSerMstModelAudImageSearch — Mst_CarModelStd",
+    "table": "Mst_CarModelStd",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmserreceptionfmnghtc.html",
+    "mod": "service",
+    "title": "Dịch vụ Tiếp nhận xe FMng HTC (FrmSerReceptionFMngHTC)",
+    "badge": "port 1:1 FrmSerReceptionFMngHTC — Dealer",
+    "table": "Dealer",
+    "cols": 31
+  },
+  {
+    "file": "parity/frmservicehistory.html",
+    "mod": "service",
+    "title": "Dịch vụ History (FrmServiceHistory)",
+    "badge": "port 1:1 FrmServiceHistory — SerCar",
+    "table": "SerCar",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmservicereportlistreport.html",
+    "mod": "service",
+    "title": "Dịch vụ Báo cáo Danh sách Báo cáo (FrmServiceReportListReport)",
+    "badge": "port 1:1 FrmServiceReportListReport — SerMstSupplier",
+    "table": "SerMstSupplier",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmservicereportshow.html",
+    "mod": "reports",
+    "title": "Dịch vụ Báo cáo Show (FrmServiceReportShow)",
+    "badge": "port 1:1 FrmServiceReportShow — ServiceReportShow",
+    "table": "ServiceReportShow",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmservices.html",
+    "mod": "service",
+    "title": "Services (FrmServices)",
+    "badge": "port 1:1 FrmServices — SerMSTCustomerType",
+    "table": "SerMSTCustomerType",
+    "cols": 14
+  },
+  {
+    "file": "parity/frmservicesearch.html",
+    "mod": "service",
+    "title": "Dịch vụ Tra cứu (FrmServiceSearch)",
+    "badge": "port 1:1 FrmServiceSearch — SerMSTService",
+    "table": "SerMSTService",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmservicestatus.html",
+    "mod": "service",
+    "title": "Dịch vụ Trạng thái (FrmServiceStatus)",
+    "badge": "port 1:1 FrmServiceStatus — SerCar",
+    "table": "SerCar",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmservicetypemodify.html",
+    "mod": "master",
+    "title": "Dịch vụ Type Modify (FrmServiceTypeModify)",
+    "badge": "port 1:1 FrmServiceTypeModify — SerMSTServiceType",
+    "table": "SerMSTServiceType",
+    "cols": 1
+  },
+  {
+    "file": "parity/frmservicetypesearch.html",
+    "mod": "master",
+    "title": "Dịch vụ Type Tra cứu (FrmServiceTypeSearch)",
+    "badge": "port 1:1 FrmServiceTypeSearch — SerMSTServiceType",
+    "table": "SerMSTServiceType",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmsharedealer.html",
+    "mod": "service",
+    "title": "Share Đại lý (FrmShareDealer)",
+    "badge": "port 1:1 FrmShareDealer — SPSharePart",
+    "table": "SPSharePart",
+    "cols": 7
+  },
+  {
+    "file": "parity/frmshareparthtc.html",
+    "mod": "service",
+    "title": "Share Phụ tùng HTC (FrmSharePartHTC)",
+    "badge": "port 1:1 FrmSharePartHTC — Dealer",
+    "table": "Dealer",
+    "cols": 9
+  },
+  {
+    "file": "parity/frmsharepartpublic.html",
+    "mod": "service",
+    "title": "Share Phụ tùng Public (FrmSharePartPublic)",
+    "badge": "port 1:1 FrmSharePartPublic — MstDealer",
+    "table": "MstDealer",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmshowpopupwarrantydate.html",
+    "mod": "service",
+    "title": "Show Cửa sổ chọn Bảo hành Date (FrmShowPopupWarrantyDate)",
+    "badge": "port 1:1 FrmShowPopupWarrantyDate — Inv_CarWarranty",
+    "table": "Inv_CarWarranty",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmsireject.html",
+    "mod": "service",
+    "title": "SIReject (FrmSIReject)",
+    "badge": "port 1:1 FrmSIReject — SIReject",
+    "table": "SIReject",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmsmscustomersearch.html",
+    "mod": "service",
+    "title": "SMSCustomer Tra cứu (FrmSMSCustomerSearch)",
+    "badge": "port 1:1 FrmSMSCustomerSearch — Model",
+    "table": "Model",
+    "cols": 12
+  },
+  {
+    "file": "parity/frmsmsmng.html",
+    "mod": "service",
+    "title": "SMSMng (FrmSMSMng)",
+    "badge": "port 1:1 FrmSMSMng — Model",
+    "table": "Model",
+    "cols": 34
+  },
+  {
+    "file": "parity/frmsmspricedealer.html",
+    "mod": "master",
+    "title": "SMSPrice Đại lý (FrmSMSPriceDealer)",
+    "badge": "port 1:1 FrmSMSPriceDealer — Mst_PriceSend",
+    "table": "Mst_PriceSend",
+    "cols": 6
+  },
+  {
+    "file": "parity/frmsoreject.html",
+    "mod": "service",
+    "title": "SOReject (FrmSOReject)",
+    "badge": "port 1:1 FrmSOReject — SOReject",
+    "table": "SOReject",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmstatusservice.html",
+    "mod": "service",
+    "title": "Trạng thái Dịch vụ (FrmStatusService)",
+    "badge": "port 1:1 FrmStatusService — Param",
+    "table": "Param",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmstatusserviceadmin.html",
+    "mod": "service",
+    "title": "Trạng thái Dịch vụ Admin (FrmStatusServiceAdmin)",
+    "badge": "port 1:1 FrmStatusServiceAdmin — Param",
+    "table": "Param",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmstockbalancequantity.html",
+    "mod": "service",
+    "title": "Tồn kho Số dư / Tồn Quantity (FrmStockBalanceQuantity)",
+    "badge": "port 1:1 FrmStockBalanceQuantity — SerInvStockBalance",
+    "table": "SerInvStockBalance",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmstockinmodify.html",
+    "mod": "service",
+    "title": "Tồn kho In Modify (FrmStockInModify)",
+    "badge": "port 1:1 FrmStockInModify — SerInvStockIn",
+    "table": "SerInvStockIn",
+    "cols": 24
+  },
+  {
+    "file": "parity/frmstockinpaperreportshow.html",
+    "mod": "reports",
+    "title": "Tồn kho In Paper Báo cáo Show (FrmStockInPaperReportShow)",
+    "badge": "port 1:1 FrmStockInPaperReportShow — StockInPaperReportShow",
+    "table": "StockInPaperReportShow",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmstockmodify.html",
+    "mod": "master",
+    "title": "Tồn kho Modify (FrmStockModify)",
+    "badge": "port 1:1 FrmStockModify — Stock",
+    "table": "Stock",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmstockoutcreatebyorder.html",
+    "mod": "service",
+    "title": "Tồn kho Out Tạo mới By Đơn hàng (FrmStockOutCreateByOrder)",
+    "badge": "port 1:1 FrmStockOutCreateByOrder — SerCar",
+    "table": "SerCar",
+    "cols": 42
+  },
+  {
+    "file": "parity/frmstockoutcreatesvadj.html",
+    "mod": "service",
+    "title": "Tồn kho Out Tạo mới Sv Adj (FrmStockOutCreateSvAdj)",
+    "badge": "port 1:1 FrmStockOutCreateSvAdj — SerInvStockBalance",
+    "table": "SerInvStockBalance",
+    "cols": 27
+  },
+  {
+    "file": "parity/frmstockoutorder_serrosearch.html",
+    "mod": "service",
+    "title": "Tồn kho Out Đơn hàng Dịch vụ ROSearch (FrmStockOutOrder_SerROSearch)",
+    "badge": "port 1:1 FrmStockOutOrder_SerROSearch — Model",
+    "table": "Model",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmstockoutpaperreportshow.html",
+    "mod": "reports",
+    "title": "Tồn kho Out Paper Báo cáo Show (FrmStockOutPaperReportShow)",
+    "badge": "port 1:1 FrmStockOutPaperReportShow — StockOutPaperReportShow",
+    "table": "StockOutPaperReportShow",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmstocksearch.html",
+    "mod": "master",
+    "title": "Tồn kho Tra cứu (FrmStockSearch)",
+    "badge": "port 1:1 FrmStockSearch — Stock",
+    "table": "Stock",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmsupport_ser_app.html",
+    "mod": "service",
+    "title": "Hỗ trợ nghiệp vụ Dịch vụ App (FrmSupport_Ser_App)",
+    "badge": "port 1:1 FrmSupport_Ser_App — Cavity",
+    "table": "Cavity",
+    "cols": 24
+  },
+  {
+    "file": "parity/frmtaodenghigiaichap.html",
+    "mod": "sales",
+    "title": "Tạo mới De Nghi Giai Chap (FrmTaoDeNghiGiaiChap)",
+    "badge": "port 1:1 FrmTaoDeNghiGiaiChap — RD_ReqRedeemDtl",
+    "table": "RD_ReqRedeemDtl",
+    "cols": 20
+  },
+  {
+    "file": "parity/frmtimefinishtrackingprogress.html",
+    "mod": "service",
+    "title": "Time Finish Tracking Progress (FrmTimeFinishTrackingProgress)",
+    "badge": "port 1:1 FrmTimeFinishTrackingProgress — TimeFinishTrackingProgress",
+    "table": "TimeFinishTrackingProgress",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmtonkhotoiuu.html",
+    "mod": "service",
+    "title": "Ton Kho Toi Uu (FrmTonKhoToiUu)",
+    "badge": "port 1:1 FrmTonKhoToiUu — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmtotalstockrepairorder.html",
+    "mod": "service",
+    "title": "Total Tồn kho Sửa chữa Đơn hàng (FrmTotalStockRepairOrder)",
+    "badge": "port 1:1 FrmTotalStockRepairOrder — SerCar",
+    "table": "SerCar",
+    "cols": 10
+  },
+  {
+    "file": "parity/frmtrademarkmodify.html",
+    "mod": "master",
+    "title": "Trade Mark Modify (FrmTradeMarkModify)",
+    "badge": "port 1:1 FrmTradeMarkModify — SerMstTradeMark",
+    "table": "SerMstTradeMark",
+    "cols": 4
+  },
+  {
+    "file": "parity/frmtrademarksearch.html",
+    "mod": "master",
+    "title": "Trade Mark Tra cứu (FrmTradeMarkSearch)",
+    "badge": "port 1:1 FrmTradeMarkSearch — SerMstTradeMark",
+    "table": "SerMstTradeMark",
+    "cols": 2
+  },
+  {
+    "file": "parity/frmupdatehisorderpolicy.html",
+    "mod": "sales",
+    "title": "Cập nhật Lịch sử Đơn hàng Chính sách (FrmUpdateHisOrderPolicy)",
+    "badge": "port 1:1 FrmUpdateHisOrderPolicy — CarSpec",
+    "table": "CarSpec",
+    "cols": 16
+  },
+  {
+    "file": "parity/frmupdateimage.html",
+    "mod": "service",
+    "title": "Cập nhật Image (FrmUpdateImage)",
+    "badge": "port 1:1 FrmUpdateImage — UpdateImage",
+    "table": "UpdateImage",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmwarrantyreport.html",
+    "mod": "service",
+    "title": "Bảo hành Báo cáo (FrmWarrantyReport)",
+    "badge": "port 1:1 FrmWarrantyReport — SerCar",
+    "table": "SerCar",
+    "cols": 79
+  },
+  {
+    "file": "parity/frmwarrantyreporthtc_htmv_search.html",
+    "mod": "service",
+    "title": "Bảo hành Báo cáo HTC HTMV Tra cứu (FrmWarrantyReportHTC_HTMV_Search)",
+    "badge": "port 1:1 FrmWarrantyReportHTC_HTMV_Search — Dealer",
+    "table": "Dealer",
+    "cols": 21
+  },
+  {
+    "file": "parity/frmwarrantyreporthtc_rlu_search.html",
+    "mod": "service",
+    "title": "Bảo hành Báo cáo HTC RLU Tra cứu (FrmWarrantyReportHTC_RLU_Search)",
+    "badge": "port 1:1 FrmWarrantyReportHTC_RLU_Search — Dealer",
+    "table": "Dealer",
+    "cols": 21
+  },
+  {
+    "file": "parity/frmwarrantyreporthtcapproved.html",
+    "mod": "service",
+    "title": "Bảo hành Báo cáo HTCApproved (FrmWarrantyReportHTCApproved)",
+    "badge": "port 1:1 FrmWarrantyReportHTCApproved — SerCar",
+    "table": "SerCar",
+    "cols": 56
+  },
+  {
+    "file": "parity/frmwarrantyreporthtcsearch.html",
+    "mod": "service",
+    "title": "Bảo hành Báo cáo HTCSearch (FrmWarrantyReportHTCSearch)",
+    "badge": "port 1:1 FrmWarrantyReportHTCSearch — Dealer",
+    "table": "Dealer",
+    "cols": 28
+  },
+  {
+    "file": "parity/frmwarrantyreporthtcview_ckd.html",
+    "mod": "service",
+    "title": "Bảo hành Báo cáo HTCView CKD (FrmWarrantyReportHTCView_CKD)",
+    "badge": "port 1:1 FrmWarrantyReportHTCView_CKD — SerCar",
+    "table": "SerCar",
+    "cols": 38
+  },
+  {
+    "file": "parity/frmwarrantyreporthtcview_htmv.html",
+    "mod": "service",
+    "title": "Bảo hành Báo cáo HTCView HTMV (FrmWarrantyReportHTCView_HTMV)",
+    "badge": "port 1:1 FrmWarrantyReportHTCView_HTMV — SerCar",
+    "table": "SerCar",
+    "cols": 38
+  },
+  {
+    "file": "parity/frmwarrantyreportshow.html",
+    "mod": "reports",
+    "title": "Bảo hành Báo cáo Show (FrmWarrantyReportShow)",
+    "badge": "port 1:1 FrmWarrantyReportShow — SerCar",
+    "table": "SerCar",
+    "cols": 21
+  },
+  {
+    "file": "parity/frmwrptprintoption.html",
+    "mod": "service",
+    "title": "WRpt In biểu mẫu Option (FrmWRptPrintOption)",
+    "badge": "port 1:1 FrmWRptPrintOption — WRptPrintOption",
+    "table": "WRptPrintOption",
+    "cols": 8
+  },
+  {
+    "file": "parity/frmnewtkhq.html",
+    "mod": "warehouse",
+    "title": "New Tờ khai hải quan (FrmNewTKHQ)",
+    "badge": "port 1:1 FrmNewTKHQ — Pl",
+    "table": "Pl",
+    "cols": 5
+  },
+  {
+    "file": "parity/frmorderpartsearch.html",
+    "mod": "service",
+    "title": "Đơn hàng Phụ tùng Tra cứu (FrmOrderPartSearch)",
+    "badge": "port 1:1 FrmOrderPartSearch — Ser_Part_Order",
+    "table": "Ser_Part_Order",
+    "cols": 24
+  },
+  {
+    "file": "parity/frmpartquotationsearch.html",
+    "mod": "service",
+    "title": "Phụ tùng Quotation Tra cứu (FrmPartQuotationSearch)",
+    "badge": "port 1:1 FrmPartQuotationSearch — SerInvQuote",
+    "table": "SerInvQuote",
+    "cols": 11
+  },
+  {
+    "file": "parity/frmpartrosearch.html",
+    "mod": "service",
+    "title": "Phụ tùng ROSearch (FrmPartROSearch)",
+    "badge": "port 1:1 FrmPartROSearch — SerMSTPart",
+    "table": "SerMSTPart",
+    "cols": 15
+  },
+  {
+    "file": "parity/frmquotation.html",
+    "mod": "master",
+    "title": "Quotation (FrmQuotation)",
+    "badge": "port 1:1 FrmQuotation — SerRO",
+    "table": "SerRO",
+    "cols": 43
+  },
+  {
+    "file": "parity/frmrostockrequisitionlist.html",
+    "mod": "service",
+    "title": "ROStock Requisition Danh sách (FrmROStockRequisitionList)",
+    "badge": "port 1:1 FrmROStockRequisitionList — SerROStockRequisition",
+    "table": "SerROStockRequisition",
+    "cols": 10
   }
 ]
