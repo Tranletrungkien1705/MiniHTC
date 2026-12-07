@@ -38,7 +38,7 @@ public static class MasterModuleWave2Endpoints
     /// Đảm bảo schema (Postgres + SQLite idempotent) và nạp dữ liệu nền tối thiểu cho 12 màn Wave 2
     /// cùng các bảng lookup/ma trận liên quan (Departments, SalesManTypeCertificates).
     /// </summary>
-    private static async Task EnsureMasterWave2SchemaAndSeedAsync(WebApplication app)
+    internal static async Task EnsureMasterWave2SchemaAndSeedAsync(WebApplication app)
     {
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -389,7 +389,8 @@ public static class MasterModuleWave2Endpoints
 
     public static void MapMasterModuleWave2Endpoints(this WebApplication app)
     {
-        EnsureMasterWave2SchemaAndSeedAsync(app).GetAwaiter().GetResult();
+        if (!DbUtil.ShouldDeferSeed(app.Configuration, app.Environment))
+            EnsureMasterWave2SchemaAndSeedAsync(app).GetAwaiter().GetResult();
 
         // =========================================================================
         // 1. FrmMstInsCompany.cs — Mst_InsuranceCompany

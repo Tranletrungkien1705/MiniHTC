@@ -102,7 +102,7 @@ public static class WarrantyWave5Endpoints
     /// <summary>
     /// Đảm bảo index/schema idempotent (SQLite &amp; PostgreSQL) và seed dữ liệu mẫu Wave 5.
     /// </summary>
-    private static void EnsureWave5SchemaAndSeed(WebApplication app)
+    internal static void EnsureWave5SchemaAndSeed(WebApplication app)
     {
         try
         {
@@ -553,7 +553,8 @@ public static class WarrantyWave5Endpoints
 
     public static void MapWarrantyWave5Endpoints(this WebApplication app)
     {
-        EnsureWave5SchemaAndSeed(app);
+        if (!DbUtil.ShouldDeferSeed(app.Configuration, app.Environment))
+            EnsureWave5SchemaAndSeed(app);
 
         var war = app.MapGroup("/api/war").RequireAuthorization();
 

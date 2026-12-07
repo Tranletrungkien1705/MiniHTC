@@ -23,7 +23,7 @@ public static class WarrantyModuleEndpoints
     /// <summary>
     /// Đảm bảo index/schema phụ trợ tồn tại idempotent cho cả SQLite và PostgreSQL.
     /// </summary>
-    private static void EnsureWarrantyIndexes(WebApplication app)
+    internal static void EnsureWarrantyIndexes(WebApplication app)
     {
         try
         {
@@ -126,7 +126,8 @@ public static class WarrantyModuleEndpoints
 
     public static void MapWarrantyModuleEndpoints(this WebApplication app)
     {
-        EnsureWarrantyIndexes(app);
+        if (!DbUtil.ShouldDeferSeed(app.Configuration, app.Environment))
+            EnsureWarrantyIndexes(app);
         app.MapWarrantyWave2Endpoints();
         app.MapWarrantyWave3Endpoints();
         app.MapWarrantyWave4Endpoints();

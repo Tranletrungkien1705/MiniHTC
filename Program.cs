@@ -18,11 +18,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog();
 builder.WebHost.UseUrls($"http://0.0.0.0:{Environment.GetEnvironmentVariable("PORT") ?? "8080"}");
 
-var conn = Environment.GetEnvironmentVariable("CONNECTION_STRING")
-    ?? builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=minihtc.db";
+var conn = DbUtil.ResolveConnection(builder.Configuration);
+var usePostgres = DbUtil.IsPostgres(conn);
 builder.Services.AddDbContext<AppDbContext>(o =>
 {
-    if (DbUtil.IsPostgres(conn)) o.UseNpgsql(DbUtil.ToNpgsql(conn));
+    if (usePostgres) o.UseNpgsql(DbUtil.ToNpgsql(conn));
     else o.UseSqlite(conn);
 });
 builder.Services.AddScoped<ITenantContext, TenantContext>();
@@ -67,17 +67,50 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 
 var app = builder.Build();
 app.UseForwardedHeaders();
-if (DbUtil.IsPostgres(conn))
+
+static async Task InitializeDatabaseAsync(WebApplication app)
 {
-    app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+    using (var scope = app.Services.CreateScope())
+        await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    await MasterModuleEndpoints.EnsureMasterSchemaAndSeedAsync(app);
+    await MasterModuleWave2Endpoints.EnsureMasterWave2SchemaAndSeedAsync(app);
+    await MasterModuleWave3Endpoints.EnsureMasterWave3SchemaAndSeedAsync(app);
+    await MasterModuleWave4Endpoints.EnsureMasterWave4SchemaAndSeedAsync(app);
+    await MasterModuleWave5Endpoints.EnsureMasterWave5SchemaAndSeedAsync(app);
+    using (var scope = app.Services.CreateScope())
+        await ServiceModuleSeeder.EnsureSchemaAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    WarrantyModuleEndpoints.EnsureWarrantyIndexes(app);
+    WarrantyWave2Endpoints.EnsureWave2SchemaAndSeed(app);
+    WarrantyWave3Endpoints.EnsureWave3SchemaAndSeed(app);
+    WarrantyWave4Endpoints.EnsureWave4SchemaAndSeed(app);
+    WarrantyWave5Endpoints.EnsureWave5SchemaAndSeed(app);
+    app.Logger.LogInformation("Khởi tạo cơ sở dữ liệu MiniHTC và các module hoàn tất.");
+}
+
+if (usePostgres && !app.Environment.IsEnvironment("Testing"))
+{
+    app.Lifetime.ApplicationStarted.Register(() =>
     {
-        try
+        _ = Task.Run(async () =>
         {
-            using var scope = app.Services.CreateScope();
-            await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
-        }
-        catch (Exception ex) { Log.Error(ex, "Background Neon seed error"); }
-    }));
+            for (var attempt = 1; attempt <= 2; attempt++)
+            {
+                try
+                {
+                    await InitializeDatabaseAsync(app);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    app.Logger.LogError(ex, "Lỗi khi seed dữ liệu PostgreSQL trên nền (lần {Attempt}/2).", attempt);
+                    if (attempt < 2)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(3));
+                    }
+                }
+            }
+        });
+    });
 }
 else
 {
@@ -123,14 +156,17 @@ app.MapGet("/api/auth/sso-token", async (string? sub, string? name, string? role
 
 app.Use(async (ctx, next) =>
 {
-    var key = ctx.Request.Headers["X-Api-Key"].FirstOrDefault();
-    if (string.IsNullOrWhiteSpace(key)) ctx.Request.Cookies.TryGetValue(TenantContext.CookieName, out key);
-    if (!string.IsNullOrWhiteSpace(key))
+    if (!ctx.Request.Path.StartsWithSegments("/healthz"))
     {
-        using var lookup = app.Services.CreateScope();
-        var ldb = lookup.ServiceProvider.GetRequiredService<AppDbContext>();
-        var org = await ldb.Orgs.FirstOrDefaultAsync(o => o.ApiKey == key);
-        if (org != null) ctx.RequestServices.GetRequiredService<ITenantContext>().OrgId = org.Id;
+        var key = ctx.Request.Headers["X-Api-Key"].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(key)) ctx.Request.Cookies.TryGetValue(TenantContext.CookieName, out key);
+        if (!string.IsNullOrWhiteSpace(key))
+        {
+            using var lookup = app.Services.CreateScope();
+            var ldb = lookup.ServiceProvider.GetRequiredService<AppDbContext>();
+            var org = await ldb.Orgs.FirstOrDefaultAsync(o => o.ApiKey == key);
+            if (org != null) ctx.RequestServices.GetRequiredService<ITenantContext>().OrgId = org.Id;
+        }
     }
     await next();
 });

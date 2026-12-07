@@ -60,7 +60,7 @@ public static class WarrantyWave2Endpoints
     /// <summary>
     /// Đảm bảo index/schema idempotent cho SQLite &amp; PostgreSQL, đồng thời seed dữ liệu mẫu nếu DB trống.
     /// </summary>
-    private static void EnsureWave2SchemaAndSeed(WebApplication app)
+    internal static void EnsureWave2SchemaAndSeed(WebApplication app)
     {
         try
         {
@@ -509,7 +509,8 @@ public static class WarrantyWave2Endpoints
 
     public static void MapWarrantyWave2Endpoints(this WebApplication app)
     {
-        EnsureWave2SchemaAndSeed(app);
+        if (!DbUtil.ShouldDeferSeed(app.Configuration, app.Environment))
+            EnsureWave2SchemaAndSeed(app);
 
         var war = app.MapGroup("/api/war").RequireAuthorization();
 

@@ -142,7 +142,7 @@ public static class MasterModuleWave5Endpoints
     /// <summary>
     /// Đảm bảo schema SQLite/Postgres idempotent và seed dữ liệu nền cho 15 màn Wave 5.
     /// </summary>
-    private static async Task EnsureMasterWave5SchemaAndSeedAsync(WebApplication app)
+    internal static async Task EnsureMasterWave5SchemaAndSeedAsync(WebApplication app)
     {
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -435,7 +435,8 @@ public static class MasterModuleWave5Endpoints
 
     public static void MapMasterWave5Endpoints(this WebApplication app)
     {
-        EnsureMasterWave5SchemaAndSeedAsync(app).GetAwaiter().GetResult();
+        if (!DbUtil.ShouldDeferSeed(app.Configuration, app.Environment))
+            EnsureMasterWave5SchemaAndSeedAsync(app).GetAwaiter().GetResult();
 
         // =========================================================================
         // 1. FrmAuto_MapVIN_Storage_Available.cs — Auto_MapVIN_DistributionSumRate

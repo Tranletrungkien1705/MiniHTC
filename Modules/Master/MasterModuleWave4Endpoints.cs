@@ -148,7 +148,7 @@ public static class MasterModuleWave4Endpoints
     /// <summary>
     /// Đảm bảo schema SQLite/Postgres idempotent và seed nền tối thiểu cho 12 màn danh mục Wave 4.
     /// </summary>
-    private static async Task EnsureMasterWave4SchemaAndSeedAsync(WebApplication app)
+    internal static async Task EnsureMasterWave4SchemaAndSeedAsync(WebApplication app)
     {
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -489,7 +489,8 @@ public static class MasterModuleWave4Endpoints
 
     public static void MapMasterWave4Endpoints(this WebApplication app)
     {
-        EnsureMasterWave4SchemaAndSeedAsync(app).GetAwaiter().GetResult();
+        if (!DbUtil.ShouldDeferSeed(app.Configuration, app.Environment))
+            EnsureMasterWave4SchemaAndSeedAsync(app).GetAwaiter().GetResult();
 
         // =========================================================================
         // 1. FrmProvince.cs — Mst_Province (MstProvinces)

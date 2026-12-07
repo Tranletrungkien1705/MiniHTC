@@ -5,6 +5,15 @@ public static class DbUtil
 {
     public static bool IsPostgres(string conn) => conn.StartsWith("postgres", System.StringComparison.OrdinalIgnoreCase);
 
+    public static string ResolveConnection(Microsoft.Extensions.Configuration.IConfiguration cfg) =>
+        System.Environment.GetEnvironmentVariable("CONNECTION_STRING")
+        ?? System.Environment.GetEnvironmentVariable("DATABASE_URL")
+        ?? cfg.GetConnectionString("DefaultConnection")
+        ?? "Data Source=minihtc.db";
+
+    public static bool ShouldDeferSeed(Microsoft.Extensions.Configuration.IConfiguration cfg, Microsoft.Extensions.Hosting.IHostEnvironment env)
+        => !env.IsEnvironment("Testing") && IsPostgres(ResolveConnection(cfg));
+
     public static string ToNpgsql(string uri)
     {
         var u = new System.Uri(uri);

@@ -93,7 +93,7 @@ public static class MasterModuleWave3Endpoints
     /// <summary>
     /// Đảm bảo schema SQLite/Postgres idempotent và dữ liệu nền tối thiểu cho 10 màn danh mục Wave 3.
     /// </summary>
-    private static async Task EnsureMasterWave3SchemaAndSeedAsync(WebApplication app)
+    internal static async Task EnsureMasterWave3SchemaAndSeedAsync(WebApplication app)
     {
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -304,7 +304,8 @@ public static class MasterModuleWave3Endpoints
 
     public static void MapMasterWave3Endpoints(this WebApplication app)
     {
-        EnsureMasterWave3SchemaAndSeedAsync(app).GetAwaiter().GetResult();
+        if (!DbUtil.ShouldDeferSeed(app.Configuration, app.Environment))
+            EnsureMasterWave3SchemaAndSeedAsync(app).GetAwaiter().GetResult();
 
         // =========================================================================
         // 1. FrmArea.cs — Mst_Area (Areas)

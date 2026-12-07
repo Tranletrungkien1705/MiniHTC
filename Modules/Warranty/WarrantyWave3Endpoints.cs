@@ -70,7 +70,7 @@ public static class WarrantyWave3Endpoints
     /// <summary>
     /// Đảm bảo index/cột idempotent cho cả SQLite &amp; PostgreSQL, đồng thời seed dữ liệu mẫu Wave 3 nếu chưa tồn tại.
     /// </summary>
-    private static void EnsureWave3SchemaAndSeed(WebApplication app)
+    internal static void EnsureWave3SchemaAndSeed(WebApplication app)
     {
         try
         {
@@ -373,7 +373,8 @@ public static class WarrantyWave3Endpoints
 
     public static void MapWarrantyWave3Endpoints(this WebApplication app)
     {
-        EnsureWave3SchemaAndSeed(app);
+        if (!DbUtil.ShouldDeferSeed(app.Configuration, app.Environment))
+            EnsureWave3SchemaAndSeed(app);
 
         var war = app.MapGroup("/api/war").RequireAuthorization();
 

@@ -35,7 +35,7 @@ public static class MasterModuleEndpoints
     /// Đảm bảo bảng và cột cho 8 entity danh mục tồn tại idempotent trên cả Postgres lẫn SQLite,
     /// đồng thời nạp dữ liệu mẫu tối thiểu nếu bảng trống.
     /// </summary>
-    private static async Task EnsureMasterSchemaAndSeedAsync(WebApplication app)
+    internal static async Task EnsureMasterSchemaAndSeedAsync(WebApplication app)
     {
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -182,7 +182,8 @@ public static class MasterModuleEndpoints
 
     public static void MapMasterModuleEndpoints(this WebApplication app)
     {
-        EnsureMasterSchemaAndSeedAsync(app).GetAwaiter().GetResult();
+        if (!DbUtil.ShouldDeferSeed(app.Configuration, app.Environment))
+            EnsureMasterSchemaAndSeedAsync(app).GetAwaiter().GetResult();
 
         // =========================================================================
         // 1. FrmMst_Kho_Ao_MapVin.cs — Mst_MapVINSupplyDistributionSum

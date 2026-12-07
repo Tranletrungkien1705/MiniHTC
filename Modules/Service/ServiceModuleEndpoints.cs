@@ -22,8 +22,9 @@ public static class ServiceModuleEndpoints
     public static void MapModuleService(this WebApplication app)
     {
         // Đảm bảo các cột cần thiết tồn tại idempotent (PostgreSQL DB cũ) mà không đụng Data/Seeder.cs
-        using (var scope = app.Services.CreateScope())
+        if (!DbUtil.ShouldDeferSeed(app.Configuration, app.Environment))
         {
+            using var scope = app.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             ServiceModuleSeeder.EnsureSchemaAsync(db).GetAwaiter().GetResult();
         }
