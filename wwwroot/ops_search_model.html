@@ -72,23 +72,27 @@ function el(tag,attrs,...kids){
   return n;
 }
 
+(function(){if(window.__htcFetchPatched)return;window.__htcFetchPatched=true;const _f=window.fetch.bind(window);window.fetch=function(u,o){const s=typeof u==="string"?u:(u&&u.url)||"";if(s.startsWith("/")||s.startsWith(location.origin)){o=Object.assign({credentials:"include"},o||{});if(o.headers&&typeof o.headers==="object"&&!(o.headers instanceof Headers)){const h=Object.assign({},o.headers);if(/^Bearer\s*(null|undefined|__cookie__)?\s*$/i.test(String(h.Authorization||"")))delete h.Authorization;o.headers=h;}}return _f(u,o);};})();
 async function getToken(){
-  if(TOKEN) return TOKEN;
+  if(TOKEN&&TOKEN!=="__cookie__") return TOKEN;
   try{
-    const r=await fetch("http://127.0.0.1:8140/token?sub=kien&name=Kien&role=admin");
-    if(r.ok){
-      const txt=(await r.text()).trim();
-      if(txt.startsWith("{")){ const d=JSON.parse(txt); TOKEN=d.access_token||d.token; }
-      else if(txt.split(".").length===3){ TOKEN=txt; }
-      if(TOKEN) return TOKEN;
-    }
-  }catch(e){}
+    const qp=new URLSearchParams(location.search).get("token");
+    if(qp&&qp!=="__cookie__"){ TOKEN=qp; return TOKEN; }
+    const cached=localStorage.getItem("minihtc_token");
+    if(cached&&cached!=="__cookie__"){ TOKEN=cached; return TOKEN; }
+  }catch(_){}
   try{
-    const r=await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
-      body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"});
-    if(r.ok) TOKEN=(await r.json()).access_token;
-  }catch(e){}
-  return TOKEN;
+    const rs=await fetch("/api/auth/session",{credentials:"include"});
+    if(rs.ok){ const s=await rs.json(); if(s&&s.authenticated){ TOKEN=null; return null; } }
+  }catch(_){}
+  if(location.hostname==="127.0.0.1"||location.hostname==="localhost"){
+    try{
+      const r0=await fetch("/api/auth/sso-token",{credentials:"include"});
+      if(r0.ok){ const j=await r0.json(); if(j&&j.access_token){ TOKEN=j.access_token; return TOKEN; } }
+    }catch(_){}
+  }
+  TOKEN=null;
+  return null;
 }
 function H(){ return {"Authorization":"Bearer "+TOKEN,"X-Api-Key":KEY,"Content-Type":"application/json"}; }
 function msg(t){ F("msg").textContent=t; }

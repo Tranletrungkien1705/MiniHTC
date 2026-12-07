@@ -39,9 +39,13 @@
 </div></div>
 <script>
 (async()=>{ try{
-  const t=await (await fetch("https://minisso.onrender.com/oauth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
-    body:"grant_type=password&client_id=fleet-service&client_secret=service-secret-demo&username=admin@minisso.dev&password=Admin@123&scope=openid profile email roles"})).json();
-  const d=await (await fetch("/api/master-categories",{headers:{"Authorization":"Bearer "+t.access_token,"X-Api-Key":"demo-htc"}})).json();
+  const qp=new URLSearchParams(location.search).get("token");
+  const tok=(qp&&qp!=="__cookie__")?qp:localStorage.getItem("minihtc_token");
+  const h={"X-Api-Key":"demo-htc"};
+  if(tok&&tok!=="__cookie__") h["Authorization"]="Bearer "+tok;
+  const r=await fetch("/api/master-categories",{credentials:"include",headers:h});
+  if(!r.ok) return;
+  const d=await r.json();
   document.getElementById("mc").textContent=(d.count||0)+" danh mục master";
   document.getElementById("stat").textContent="Đã port "+((d.count||0)+8)+"+ màn.";
 }catch(e){} })();

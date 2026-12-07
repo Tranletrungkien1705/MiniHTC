@@ -17,7 +17,20 @@ export default function ScreenViewerPage() {
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
-    ensureToken(false).then(t => setToken(t || ''))
+    let alive = true
+    const syncAuth = () => {
+      ensureToken(false).then(t => {
+        if (!alive) return
+        setToken(t || '')
+        setReloadKey(k => k + 1)
+      })
+    }
+    ensureToken(false).then(t => { if (alive) setToken(t || '') })
+    window.addEventListener('minihtc:auth-changed', syncAuth)
+    return () => {
+      alive = false
+      window.removeEventListener('minihtc:auth-changed', syncAuth)
+    }
   }, [decoded])
 
   if (decoded.startsWith('closure_')) {
