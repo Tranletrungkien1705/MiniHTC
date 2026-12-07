@@ -3,9 +3,6 @@ using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using MiniHTC.Data;
-using QuestPDF.Fluent;
-using QuestPDF.Helpers;
-using QuestPDF.Infrastructure;
 
 namespace MiniHTC.Services;
 
@@ -20,14 +17,13 @@ public sealed record TableExportRequest(
 
 /// <summary>
 /// Dịch vụ kết xuất dữ liệu thực tế ra định dạng Excel (.xlsx qua ClosedXML 0.104.2)
-/// và PDF chuẩn khổ A4 tiếng Việt (.pdf qua QuestPDF 2024.12.3).
+/// và PDF chuẩn khổ A4 tiếng Việt thuần managed (.pdf qua PdfSharpCore 1.3.65, 0 MB native SkiaSharp).
 /// </summary>
 public static partial class HtcExportService
 {
     public const int MaxColumns = 50;
     public const int MaxRows = 10_000;
 
-    private static readonly string PdfFont = OperatingSystem.IsLinux() ? "DejaVu Sans" : "Arial";
     private static readonly CultureInfo ViCulture = CultureInfo.GetCultureInfo("vi-VN");
 
     private static readonly XLColor NavyHeader = XLColor.FromHtml("#002C5F");
@@ -35,18 +31,9 @@ public static partial class HtcExportService
     private static readonly XLColor BorderGray = XLColor.FromHtml("#CBD5E1");
     private static readonly XLColor HeaderBorder = XLColor.FromHtml("#001F44");
 
-    private const string PdfNavy = "#002C5F";
-    private const string PdfSlate = "#475569";
-    private const string PdfInk = "#0F172A";
-    private const string PdfZebra = "#F8FAFC";
-    private const string PdfBorder = "#CBD5E1";
-    private const string PdfSoftBg = "#F1F5F9";
-
     static HtcExportService()
     {
-        QuestPDF.Settings.License = LicenseType.Community;
-        QuestPDF.Settings.EnableCaching = false;
-        QuestPDF.Settings.EnableDebugging = false;
+        HtcLowMemPdfWriter.EnsureFontResolver();
     }
 
     public static string? ValidateTableRequest(TableExportRequest? req)
@@ -95,136 +82,27 @@ public static partial class HtcExportService
         var weights = ComputeColumnWeights(cols, rows);
         var exportedAt = DateTime.Now.ToString("dd/MM/yyyy HH:mm", ViCulture);
 
-        return Document.Create(container =>
-        {
-            container.Page(page =>
+        using var pdf = new HtcLowMemPdfWriter(
+            "HỆ THỐNG QUẢN TRỊ DOANH NGHIỆP Ô TÔ",
+            title,
+            subtitle,
+            new[]
             {
-                page.Size(isLandscape ? PageSizes.A4.Landscape() : PageSizes.A4);
-                page.Margin(24);
-                page.PageColor(Colors.White);
-                page.DefaultTextStyle(x => x.FontFamily(PdfFont).FontSize(8.5f).FontColor(PdfInk));
+                $"Ngày xuất: {exportedAt}",
+                $"Số dòng: {rows.Count.ToString("N0", ViCulture)}",
+                $"Số cột: {cols.Count}"
+            },
+            "Hệ thống Quản trị Doanh nghiệp Ô tô — Tài liệu xuất từ dữ liệu vận hành",
+            isLandscape);
 
-                page.Header().Column(col =>
-                {
-                    col.Item().Row(row =>
-                    {
-                        row.RelativeItem().Column(left =>
-                        {
-                            left.Item().Text("HỆ THỐNG QUẢN TRỊ DOANH NGHIỆP Ô TÔ")
-                                .FontSize(8.5f).Bold().FontColor(PdfNavy);
-                            left.Item().Text(title)
-                                .FontSize(13.5f).Bold().FontColor(PdfNavy);
-                            left.Item().Text(subtitle)
-                                .FontSize(8.5f).FontColor(PdfSlate);
-                        });
-                        row.ConstantItem(150).AlignRight().Column(right =>
-                        {
-                            right.Item().AlignRight().Text($"Ngày xuất: {exportedAt}").FontSize(8).FontColor(PdfSlate);
-                            right.Item().AlignRight().Text($"Số dòng: {rows.Count.ToString("N0", ViCulture)}").FontSize(8).Bold().FontColor(PdfInk);
-                            right.Item().AlignRight().Text($"Số cột: {cols.Count}").FontSize(8).FontColor(PdfSlate);
-                        });
-                    });
-                    col.Item().PaddingTop(6).LineHorizontal(1.2f).LineColor(PdfNavy);
-                    col.Item().Height(8);
-                });
+        pdf.AddTable(cols, weights, rows, "Không có dữ liệu hiển thị.");
+        pdf.AddSignatureRow(
+            "NGƯỜI LẬP BIỂU",
+            "KIỂM SOÁT",
+            "PHÊ DUYỆT",
+            $"Ngày {DateTime.Now:dd} tháng {DateTime.Now:MM} năm {DateTime.Now:yyyy}");
 
-                page.Content().Column(col =>
-                {
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(def =>
-                        {
-                            for (int i = 0; i < cols.Count; i++)
-                            {
-                                def.RelativeColumn(weights[i]);
-                            }
-                        });
-
-                        table.Header(header =>
-                        {
-                            for (int c = 0; c < cols.Count; c++)
-                            {
-                                header.Cell()
-                                    .Background(PdfNavy)
-                                    .Border(0.5f).BorderColor(PdfNavy)
-                                    .PaddingVertical(5).PaddingHorizontal(4)
-                                    .AlignMiddle()
-                                    .Text(cols[c])
-                                    .FontSize(8f).Bold().FontColor(Colors.White);
-                            }
-                        });
-
-                        if (rows.Count == 0)
-                        {
-                            table.Cell().ColumnSpan((uint)cols.Count)
-                                .Border(0.5f).BorderColor(PdfBorder)
-                                .Padding(12).AlignCenter()
-                                .Text("Không có dữ liệu hiển thị.")
-                                .FontColor(PdfSlate).Italic();
-                        }
-                        else
-                        {
-                            for (int r = 0; r < rows.Count; r++)
-                            {
-                                var bg = (r % 2 == 1) ? PdfZebra : "#FFFFFF";
-                                var rowVals = rows[r];
-                                for (int c = 0; c < cols.Count; c++)
-                                {
-                                    var val = c < rowVals.Count ? rowVals[c] : string.Empty;
-                                    table.Cell()
-                                        .Background(bg)
-                                        .BorderBottom(0.5f).BorderColor(PdfBorder)
-                                        .BorderLeft(0.3f).BorderRight(0.3f).BorderColor("#E2E8F0")
-                                        .PaddingVertical(4).PaddingHorizontal(4)
-                                        .AlignMiddle()
-                                        .Text(val)
-                                        .FontSize(8f);
-                                }
-                            }
-                        }
-                    });
-
-                    col.Item().PaddingTop(16).Row(sig =>
-                    {
-                        sig.RelativeItem().AlignCenter().Column(s =>
-                        {
-                            s.Item().AlignCenter().Text("NGƯỜI LẬP BIỂU").FontSize(8.5f).Bold().FontColor(PdfInk);
-                            s.Item().AlignCenter().Text("(Ký, ghi rõ họ tên)").FontSize(7.5f).Italic().FontColor(PdfSlate);
-                            s.Item().Height(28);
-                        });
-                        sig.RelativeItem().AlignCenter().Column(s =>
-                        {
-                            s.Item().AlignCenter().Text("KIỂM SOÁT").FontSize(8.5f).Bold().FontColor(PdfInk);
-                            s.Item().AlignCenter().Text("(Ký, ghi rõ họ tên)").FontSize(7.5f).Italic().FontColor(PdfSlate);
-                            s.Item().Height(28);
-                        });
-                        sig.RelativeItem().AlignCenter().Column(s =>
-                        {
-                            s.Item().AlignCenter().Text("PHÊ DUYỆT").FontSize(8.5f).Bold().FontColor(PdfInk);
-                            s.Item().AlignCenter().Text($"Ngày {DateTime.Now:dd} tháng {DateTime.Now:MM} năm {DateTime.Now:yyyy}").FontSize(7.5f).Italic().FontColor(PdfSlate);
-                            s.Item().Height(28);
-                        });
-                    });
-                });
-
-                page.Footer().Column(f =>
-                {
-                    f.Item().LineHorizontal(0.5f).LineColor(PdfBorder);
-                    f.Item().PaddingTop(4).Row(r =>
-                    {
-                        r.RelativeItem().Text("Hệ thống Quản trị Doanh nghiệp Ô tô — Tài liệu xuất từ dữ liệu vận hành")
-                            .FontSize(7.5f).FontColor(PdfSlate);
-                        r.ConstantItem(110).AlignRight().DefaultTextStyle(s => s.FontFamily(PdfFont).FontSize(7.5f).FontColor(PdfSlate)).Text(t =>
-                        {
-                            t.Span("Trang ");
-                            t.CurrentPageNumber();
-                            t.Span(" / ");
-                            t.TotalPages();
-                        });
-                    });
-                });
-            });
-        }).GeneratePdf();
+        return pdf.Finish();
     }
 
     public static async Task<byte[]> BuildOverviewXlsxAsync(AppDbContext db, Guid orgId, CancellationToken ct)
@@ -331,215 +209,76 @@ public static partial class HtcExportService
         var snap = await LoadOverviewSnapshotAsync(db, orgId, 15, ct);
         var exportedAt = DateTime.Now.ToString("dd/MM/yyyy HH:mm", ViCulture);
 
-        return Document.Create(container =>
+        using var pdf = new HtcLowMemPdfWriter(
+            "HỆ THỐNG QUẢN TRỊ DOANH NGHIỆP Ô TÔ",
+            "BÁO CÁO TỔNG HỢP VẬN HÀNH HỆ THỐNG BÁN HÀNG & XƯỞNG DỊCH VỤ",
+            "Tổng hợp KPI trực tuyến từ cơ sở dữ liệu: Mạng lưới Đại lý, Bán hàng, Tài chính và Dịch vụ Xưởng",
+            new[]
+            {
+                $"Ngày xuất: {exportedAt}",
+                "Khổ chuẩn: A4"
+            },
+            "Báo cáo Tổng hợp Vận hành Hệ thống Bán hàng & Xưởng Dịch vụ",
+            landscape: false);
+
+        pdf.AddSectionHeading("I. CHỈ TIÊU TỔNG QUAN HỆ THỐNG");
+        pdf.AddKpiRow(new[]
         {
-            container.Page(page =>
-            {
-                page.Size(PageSizes.A4);
-                page.Margin(24);
-                page.PageColor(Colors.White);
-                page.DefaultTextStyle(x => x.FontFamily(PdfFont).FontSize(8.5f).FontColor(PdfInk));
-
-                page.Header().Column(col =>
-                {
-                    col.Item().Row(row =>
-                    {
-                        row.RelativeItem().Column(left =>
-                        {
-                            left.Item().Text("HỆ THỐNG QUẢN TRỊ DOANH NGHIỆP Ô TÔ")
-                                .FontSize(8.5f).Bold().FontColor(PdfNavy);
-                            left.Item().Text("BÁO CÁO TỔNG HỢP VẬN HÀNH HỆ THỐNG BÁN HÀNG & XƯỞNG DỊCH VỤ")
-                                .FontSize(12.5f).Bold().FontColor(PdfNavy);
-                            left.Item().Text("Tổng hợp KPI trực tuyến từ cơ sở dữ liệu: Mạng lưới Đại lý, Bán hàng, Tài chính và Dịch vụ Xưởng")
-                                .FontSize(8f).FontColor(PdfSlate);
-                        });
-                        row.ConstantItem(130).AlignRight().Column(right =>
-                        {
-                            right.Item().AlignRight().Text($"Ngày xuất: {exportedAt}").FontSize(8).FontColor(PdfSlate);
-                            right.Item().AlignRight().Text("Khổ chuẩn: A4").FontSize(8).FontColor(PdfSlate);
-                        });
-                    });
-                    col.Item().PaddingTop(6).LineHorizontal(1.5f).LineColor(PdfNavy);
-                    col.Item().Height(8);
-                });
-
-                page.Content().Column(col =>
-                {
-                    // Phần 1: KPI Tổng quan
-                    col.Item().Text("I. CHỈ TIÊU TỔNG QUAN HỆ THỐNG").FontSize(10f).Bold().FontColor(PdfNavy);
-                    col.Item().Height(5);
-
-                    col.Item().Row(r =>
-                    {
-                        RenderKpiBox(r.RelativeItem(), "Đại lý hoạt động", snap.DealerCount.ToString("N0", ViCulture), $"{snap.AreaCount} khu vực");
-                        r.ConstantItem(6);
-                        RenderKpiBox(r.RelativeItem(), "Đơn đặt hàng (SO)", snap.SalesOrderCount.ToString("N0", ViCulture), $"{snap.DealerContractCount} hợp đồng ĐL");
-                        r.ConstantItem(6);
-                        RenderKpiBox(r.RelativeItem(), "Tài chính & Bảo lãnh", $"{snap.BankGuaranteeCount:N0} BL", $"{snap.BankPaymentCount:N0} PM · {snap.VatInvoiceCount:N0} VAT");
-                        r.ConstantItem(6);
-                        RenderKpiBox(r.RelativeItem(), "Dịch vụ & Bảo hành", $"{snap.RepairOrderCount:N0} RO", $"{snap.WarrantyClaimCount:N0} yêu cầu BH");
-                    });
-
-                    col.Item().Height(12);
-
-                    // Phần 2: Đại lý
-                    col.Item().Text($"II. MẠNG LƯỚI ĐẠI LÝ ({snap.Dealers.Count}/{snap.DealerCount} bản ghi tiêu biểu)")
-                        .FontSize(9.5f).Bold().FontColor(PdfNavy);
-                    col.Item().Height(4);
-                    RenderPdfTable(col,
-                        new[] { "Mã ĐL", "Tên Đại lý", "Khu vực", "Tỉnh", "Loại", "Trạng thái" },
-                        new[] { 1.1f, 2.8f, 1.0f, 0.8f, 0.8f, 1.1f },
-                        snap.Dealers.Take(12).Select(d => new[]
-                        {
-                            d.DealerCode,
-                            d.DealerName,
-                            d.BUCode ?? "—",
-                            d.ProvinceCode ?? "—",
-                            d.DealerType ?? "—",
-                            FormatActiveStatus(d.FlagActive ?? d.Status)
-                        }).ToList());
-
-                    col.Item().Height(12);
-
-                    // Phần 3: Đơn đặt hàng SO
-                    col.Item().Text($"III. ĐƠN ĐẶT HÀNG ĐẠI LÝ MỚI NHẤT ({snap.SalesOrders.Count}/{snap.SalesOrderCount})")
-                        .FontSize(9.5f).Bold().FontColor(PdfNavy);
-                    col.Item().Height(4);
-                    RenderPdfTable(col,
-                        new[] { "Số SO", "Đại lý", "Loại đơn", "Hình thức TT", "Trạng thái", "Ngày tạo" },
-                        new[] { 1.6f, 1.1f, 1.0f, 1.1f, 1.2f, 1.3f },
-                        snap.SalesOrders.Take(12).Select(o => new[]
-                        {
-                            o.SoCode,
-                            o.DealerCode,
-                            o.OrderType,
-                            o.PayType ?? "—",
-                            FormatDocStatus(o.Status),
-                            o.CreatedAt.ToString("dd/MM/yyyy HH:mm", ViCulture)
-                        }).ToList());
-
-                    col.Item().Height(12);
-
-                    // Phần 4: Lệnh sửa chữa RO
-                    col.Item().Text($"IV. LỆNH SỬA CHỮA XƯỞNG DỊCH VỤ MỚI NHẤT ({snap.RepairOrders.Count}/{snap.RepairOrderCount})")
-                        .FontSize(9.5f).Bold().FontColor(PdfNavy);
-                    col.Item().Height(4);
-                    RenderPdfTable(col,
-                        new[] { "Số RO", "Biển số", "Số VIN", "Khách hàng", "Trạng thái", "Ngày tiếp nhận" },
-                        new[] { 1.5f, 1.1f, 1.7f, 1.7f, 1.2f, 1.3f },
-                        snap.RepairOrders.Take(12).Select(r => new[]
-                        {
-                            r.RONo,
-                            r.LicensePlate,
-                            r.Vin ?? "—",
-                            r.CusName ?? "—",
-                            FormatRoStatus(r.Status),
-                            (r.CheckInDate ?? r.CreatedAt).ToString("dd/MM/yyyy HH:mm", ViCulture)
-                        }).ToList());
-
-                    col.Item().PaddingTop(16).Row(sig =>
-                    {
-                        sig.RelativeItem().AlignCenter().Column(s =>
-                        {
-                            s.Item().AlignCenter().Text("NGƯỜI LẬP BÁO CÁO").FontSize(8.5f).Bold();
-                            s.Item().AlignCenter().Text("(Ký, ghi rõ họ tên)").FontSize(7.5f).Italic().FontColor(PdfSlate);
-                            s.Item().Height(28);
-                        });
-                        sig.RelativeItem().AlignCenter().Column(s =>
-                        {
-                            s.Item().AlignCenter().Text("TRƯỞNG BỘ PHẬN VẬN HÀNH").FontSize(8.5f).Bold();
-                            s.Item().AlignCenter().Text("(Ký, ghi rõ họ tên)").FontSize(7.5f).Italic().FontColor(PdfSlate);
-                            s.Item().Height(28);
-                        });
-                        sig.RelativeItem().AlignCenter().Column(s =>
-                        {
-                            s.Item().AlignCenter().Text("BAN GIÁM ĐỐC PHÊ DUYỆT").FontSize(8.5f).Bold();
-                            s.Item().AlignCenter().Text($"Ngày {DateTime.Now:dd} tháng {DateTime.Now:MM} năm {DateTime.Now:yyyy}").FontSize(7.5f).Italic().FontColor(PdfSlate);
-                            s.Item().Height(28);
-                        });
-                    });
-                });
-
-                page.Footer().Column(f =>
-                {
-                    f.Item().LineHorizontal(0.5f).LineColor(PdfBorder);
-                    f.Item().PaddingTop(4).Row(r =>
-                    {
-                        r.RelativeItem().Text("Báo cáo Tổng hợp Vận hành Hệ thống Bán hàng & Xưởng Dịch vụ")
-                            .FontSize(7.5f).FontColor(PdfSlate);
-                        r.ConstantItem(110).AlignRight().DefaultTextStyle(s => s.FontFamily(PdfFont).FontSize(7.5f).FontColor(PdfSlate)).Text(t =>
-                        {
-                            t.Span("Trang ");
-                            t.CurrentPageNumber();
-                            t.Span(" / ");
-                            t.TotalPages();
-                        });
-                    });
-                });
-            });
-        }).GeneratePdf();
-    }
-
-    private static void RenderKpiBox(IContainer container, string label, string value, string sub)
-    {
-        container
-            .Background(PdfSoftBg)
-            .Border(0.6f).BorderColor(PdfBorder)
-            .Padding(7)
-            .Column(c =>
-            {
-                c.Item().Text(label).FontSize(7.5f).Bold().FontColor(PdfSlate);
-                c.Item().PaddingTop(2).Text(value).FontSize(11.5f).Bold().FontColor(PdfNavy);
-                c.Item().PaddingTop(1).Text(sub).FontSize(7.2f).FontColor(PdfSlate);
-            });
-    }
-
-    private static void RenderPdfTable(ColumnDescriptor col, string[] headers, float[] weights, List<string[]> rows)
-    {
-        col.Item().Table(table =>
-        {
-            table.ColumnsDefinition(def =>
-            {
-                for (int i = 0; i < headers.Length; i++)
-                    def.RelativeColumn(weights[i]);
-            });
-
-            table.Header(header =>
-            {
-                foreach (var h in headers)
-                {
-                    header.Cell()
-                        .Background(PdfNavy)
-                        .Border(0.5f).BorderColor(PdfNavy)
-                        .PaddingVertical(4).PaddingHorizontal(4)
-                        .Text(h).FontSize(7.8f).Bold().FontColor(Colors.White);
-                }
-            });
-
-            if (rows.Count == 0)
-            {
-                table.Cell().ColumnSpan((uint)headers.Length)
-                    .Border(0.5f).BorderColor(PdfBorder)
-                    .Padding(8).AlignCenter()
-                    .Text("Chưa có dữ liệu.").FontSize(8).Italic().FontColor(PdfSlate);
-                return;
-            }
-
-            for (int r = 0; r < rows.Count; r++)
-            {
-                var bg = (r % 2 == 1) ? PdfZebra : "#FFFFFF";
-                var vals = rows[r];
-                for (int c = 0; c < headers.Length; c++)
-                {
-                    table.Cell()
-                        .Background(bg)
-                        .BorderBottom(0.5f).BorderColor(PdfBorder)
-                        .PaddingVertical(3.5f).PaddingHorizontal(4)
-                        .Text(c < vals.Length ? vals[c] : "")
-                        .FontSize(7.8f);
-                }
-            }
+            ("Đại lý hoạt động", snap.DealerCount.ToString("N0", ViCulture), $"{snap.AreaCount} khu vực"),
+            ("Đơn đặt hàng (SO)", snap.SalesOrderCount.ToString("N0", ViCulture), $"{snap.DealerContractCount} hợp đồng ĐL"),
+            ("Tài chính & Bảo lãnh", $"{snap.BankGuaranteeCount:N0} BL", $"{snap.BankPaymentCount:N0} PM · {snap.VatInvoiceCount:N0} VAT"),
+            ("Dịch vụ & Bảo hành", $"{snap.RepairOrderCount:N0} RO", $"{snap.WarrantyClaimCount:N0} yêu cầu BH")
         });
+
+        pdf.AddSectionHeading($"II. MẠNG LƯỚI ĐẠI LÝ ({snap.Dealers.Count}/{snap.DealerCount} bản ghi tiêu biểu)");
+        pdf.AddTable(
+            new[] { "Mã ĐL", "Tên Đại lý", "Khu vực", "Tỉnh", "Loại", "Trạng thái" },
+            new[] { 1.1f, 2.8f, 1.0f, 0.8f, 0.8f, 1.1f },
+            snap.Dealers.Take(12).Select(d => (IReadOnlyList<string>)new[]
+            {
+                d.DealerCode,
+                d.DealerName,
+                d.BUCode ?? "—",
+                d.ProvinceCode ?? "—",
+                d.DealerType ?? "—",
+                FormatActiveStatus(d.FlagActive ?? d.Status)
+            }).ToList());
+
+        pdf.AddSectionHeading($"III. ĐƠN ĐẶT HÀNG ĐẠI LÝ MỚI NHẤT ({snap.SalesOrders.Count}/{snap.SalesOrderCount})");
+        pdf.AddTable(
+            new[] { "Số SO", "Đại lý", "Loại đơn", "Hình thức TT", "Trạng thái", "Ngày tạo" },
+            new[] { 1.6f, 1.1f, 1.0f, 1.1f, 1.2f, 1.3f },
+            snap.SalesOrders.Take(12).Select(o => (IReadOnlyList<string>)new[]
+            {
+                o.SoCode,
+                o.DealerCode,
+                o.OrderType,
+                o.PayType ?? "—",
+                FormatDocStatus(o.Status),
+                o.CreatedAt.ToString("dd/MM/yyyy HH:mm", ViCulture)
+            }).ToList());
+
+        pdf.AddSectionHeading($"IV. LỆNH SỬA CHỮA XƯỞNG DỊCH VỤ MỚI NHẤT ({snap.RepairOrders.Count}/{snap.RepairOrderCount})");
+        pdf.AddTable(
+            new[] { "Số RO", "Biển số", "Số VIN", "Khách hàng", "Trạng thái", "Ngày tiếp nhận" },
+            new[] { 1.5f, 1.1f, 1.7f, 1.7f, 1.2f, 1.3f },
+            snap.RepairOrders.Take(12).Select(r => (IReadOnlyList<string>)new[]
+            {
+                r.RONo,
+                r.LicensePlate,
+                r.Vin ?? "—",
+                r.CusName ?? "—",
+                FormatRoStatus(r.Status),
+                (r.CheckInDate ?? r.CreatedAt).ToString("dd/MM/yyyy HH:mm", ViCulture)
+            }).ToList());
+
+        pdf.AddSignatureRow(
+            "NGƯỜI LẬP BÁO CÁO",
+            "TRƯỞNG BỘ PHẬN VẬN HÀNH",
+            "BAN GIÁM ĐỐC PHÊ DUYỆT",
+            $"Ngày {DateTime.Now:dd} tháng {DateTime.Now:MM} năm {DateTime.Now:yyyy}");
+
+        return pdf.Finish();
     }
 
     private static void WriteStyledSheet(
@@ -737,107 +476,38 @@ public static partial class HtcExportService
         var isLandscape = colList.Count > 6;
         var exportedAt = DateTime.Now.ToString("dd/MM/yyyy HH:mm", ViCulture);
 
-        return Document.Create(container =>
-        {
-            container.Page(page =>
+        using var pdf = new HtcLowMemPdfWriter(
+            "HỆ THỐNG QUẢN TRỊ DOANH NGHIỆP Ô TÔ — MẪU IN NGHIỆP VỤ",
+            tpl.Title.ToUpper(ViCulture),
+            $"Mã mẫu: {tpl.FileName}  |  Phân hệ: {tpl.Module}  |  Nguồn chuẩn: {tpl.Project}",
+            new[]
             {
-                page.Size(isLandscape ? PageSizes.A4.Landscape() : PageSizes.A4);
-                page.Margin(24);
-                page.PageColor(Colors.White);
-                page.DefaultTextStyle(x => x.FontFamily(PdfFont).FontSize(8.5f).FontColor(PdfInk));
+                $"Ngày in: {exportedAt}",
+                $"Số dòng dữ liệu: {ds.Rows.Count.ToString("N0", ViCulture)}",
+                $"Mã biểu mẫu: {tpl.Code}"
+            },
+            $"Mẫu in {tpl.FileName} ({tpl.Project}) — Hệ thống Quản trị Doanh nghiệp Ô tô",
+            isLandscape);
 
-                page.Header().Column(col =>
-                {
-                    col.Item().Row(row =>
-                    {
-                        row.RelativeItem().Column(left =>
-                        {
-                            left.Item().Text("HỆ THỐNG QUẢN TRỊ DOANH NGHIỆP Ô TÔ — MẪU IN NGHIỆP VỤ")
-                                .FontSize(8f).Bold().FontColor(PdfNavy);
-                            left.Item().Text(tpl.Title.ToUpper(ViCulture))
-                                .FontSize(12.5f).Bold().FontColor(PdfNavy);
-                            left.Item().Text($"Mã mẫu: {tpl.FileName}  |  Phân hệ: {tpl.Module}  |  Nguồn chuẩn: {tpl.Project}")
-                                .FontSize(8f).FontColor(PdfSlate);
-                        });
-                        row.ConstantItem(145).AlignRight().Column(right =>
-                        {
-                            right.Item().AlignRight().Text($"Ngày in: {exportedAt}").FontSize(8).FontColor(PdfSlate);
-                            right.Item().AlignRight().Text($"Số dòng dữ liệu: {ds.Rows.Count.ToString("N0", ViCulture)}").FontSize(8).Bold().FontColor(PdfInk);
-                            right.Item().AlignRight().Text($"Mã biểu mẫu: {tpl.Code}").FontSize(7.8f).FontColor(PdfSlate);
-                        });
-                    });
-                    col.Item().PaddingTop(6).LineHorizontal(1.4f).LineColor(PdfNavy);
-                    col.Item().Height(8);
-                });
+        if (ds.SummaryPairs.Count > 0)
+        {
+            pdf.AddKpiRow(ds.SummaryPairs.Select(p => (p.Label, p.Value, tpl.Module)).ToList());
+        }
 
-                page.Content().Column(col =>
-                {
-                    if (ds.SummaryPairs.Count > 0)
-                    {
-                        col.Item().Row(r =>
-                        {
-                            for (int i = 0; i < ds.SummaryPairs.Count; i++)
-                            {
-                                if (i > 0) r.ConstantItem(6);
-                                var pair = ds.SummaryPairs[i];
-                                RenderKpiBox(r.RelativeItem(), pair.Label, pair.Value, tpl.Module);
-                            }
-                        });
-                        col.Item().Height(10);
-                    }
+        pdf.AddTable(ds.Columns, weights, cappedRows.Select(r => (IReadOnlyList<string>)r).ToList());
 
-                    RenderPdfTable(col, ds.Columns, weights, cappedRows);
+        if (!string.IsNullOrWhiteSpace(ds.TotalsSummary))
+        {
+            pdf.AddSummaryBanner(ds.TotalsSummary);
+        }
 
-                    if (!string.IsNullOrWhiteSpace(ds.TotalsSummary))
-                    {
-                        col.Item().PaddingTop(8).Background(PdfSoftBg).Border(0.6f).BorderColor(PdfBorder)
-                            .Padding(6).Row(tr =>
-                            {
-                                tr.RelativeItem().Text(ds.TotalsSummary).FontSize(8.5f).Bold().FontColor(PdfNavy);
-                            });
-                    }
+        pdf.AddSignatureRow(
+            "NGƯỜI LẬP BIỂU",
+            "KẾ TOÁN / KIỂM SOÁT",
+            "THỦ TRƯỞNG ĐƠN VỊ",
+            $"Ngày {DateTime.Now:dd} tháng {DateTime.Now:MM} năm {DateTime.Now:yyyy}");
 
-                    col.Item().PaddingTop(18).Row(sig =>
-                    {
-                        sig.RelativeItem().AlignCenter().Column(s =>
-                        {
-                            s.Item().AlignCenter().Text("NGƯỜI LẬP BIỂU").FontSize(8.5f).Bold().FontColor(PdfInk);
-                            s.Item().AlignCenter().Text("(Ký, ghi rõ họ tên)").FontSize(7.5f).Italic().FontColor(PdfSlate);
-                            s.Item().Height(30);
-                        });
-                        sig.RelativeItem().AlignCenter().Column(s =>
-                        {
-                            s.Item().AlignCenter().Text("KẾ TOÁN / KIỂM SOÁT").FontSize(8.5f).Bold().FontColor(PdfInk);
-                            s.Item().AlignCenter().Text("(Ký, ghi rõ họ tên)").FontSize(7.5f).Italic().FontColor(PdfSlate);
-                            s.Item().Height(30);
-                        });
-                        sig.RelativeItem().AlignCenter().Column(s =>
-                        {
-                            s.Item().AlignCenter().Text("THỦ TRƯỞNG ĐƠN VỊ").FontSize(8.5f).Bold().FontColor(PdfInk);
-                            s.Item().AlignCenter().Text($"Ngày {DateTime.Now:dd} tháng {DateTime.Now:MM} năm {DateTime.Now:yyyy}").FontSize(7.5f).Italic().FontColor(PdfSlate);
-                            s.Item().Height(30);
-                        });
-                    });
-                });
-
-                page.Footer().Column(f =>
-                {
-                    f.Item().LineHorizontal(0.5f).LineColor(PdfBorder);
-                    f.Item().PaddingTop(4).Row(r =>
-                    {
-                        r.RelativeItem().Text($"Mẫu in {tpl.FileName} ({tpl.Project}) — Hệ thống Quản trị Doanh nghiệp Ô tô")
-                            .FontSize(7.5f).FontColor(PdfSlate);
-                        r.ConstantItem(110).AlignRight().DefaultTextStyle(s => s.FontFamily(PdfFont).FontSize(7.5f).FontColor(PdfSlate)).Text(t =>
-                        {
-                            t.Span("Trang ");
-                            t.CurrentPageNumber();
-                            t.Span(" / ");
-                            t.TotalPages();
-                        });
-                    });
-                });
-            });
-        }).GeneratePdf();
+        return pdf.Finish();
     }
 
     public static async Task<byte[]> BuildRptTemplateXlsxAsync(

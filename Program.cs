@@ -11,7 +11,7 @@ using MiniHTC.Services;
 using Serilog;
 
 JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
-QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+HtcLowMemPdfWriter.EnsureFontResolver();
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 FleetObs.ConfigureLogger("minihtc");
 
