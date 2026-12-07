@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ensureToken, getStoredToken } from '../api'
+import { ensureToken, exportTablePdf, exportTableXlsx, extractTableFromDocument, getStoredToken } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText } from '../components/UiKit'
 import ParityClosurePage from './ParityClosurePage'
@@ -15,6 +15,9 @@ export default function ScreenViewerPage() {
   const meta = SCREENS_CATALOG.find(s => s.file === decoded)
   const [token, setToken] = useState(() => getStoredToken())
   const [reloadKey, setReloadKey] = useState(0)
+  const [exportBusy, setExportBusy] = useState('')
+  const [exportMsg, setExportMsg] = useState(null)
+  const frameRef = useRef(null)
 
   useEffect(() => {
     let alive = true
@@ -92,6 +95,41 @@ export default function ScreenViewerPage() {
     }
   }
 
+  const handleExport = async (kind) => {
+    setExportBusy(kind)
+    setExportMsg(null)
+    try {
+      const doc = frameRef.current?.contentDocument
+      const extracted = extractTableFromDocument(doc, cleanTitle)
+      const payload = extracted && extracted.columns?.length
+        ? {
+            title: cleanTitle,
+            subtitle: `Trích xuất từ màn hình ${decoded}`,
+            sheetName: decoded.replace(/\.html$/i, ''),
+            columns: extracted.columns,
+            rows: extracted.rows,
+          }
+        : {
+            title: cleanTitle,
+            subtitle: `Màn hình ${decoded}`,
+            sheetName: 'ThongTin',
+            columns: ['Mục', 'Nội dung'],
+            rows: [
+              ['Tên màn hình', cleanTitle],
+              ['Mã màn hình', decoded],
+              ['Trạng thái dữ liệu', 'Chưa có bảng dữ liệu hiển thị (hãy bấm Tìm kiếm / Tải dữ liệu trên màn hình rồi xuất lại).'],
+            ],
+          }
+      if (kind === 'xlsx') await exportTableXlsx(payload)
+      else await exportTablePdf(payload)
+      setExportMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} cho "${cleanTitle}".` })
+    } catch (e) {
+      setExportMsg({ ok: false, text: e.message || 'Không thể xuất tệp.' })
+    } finally {
+      setExportBusy('')
+    }
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
       <div className="iframe-bar">
@@ -102,14 +140,38 @@ export default function ScreenViewerPage() {
           </div>
         </div>
         <div className="row">
+          <button
+            type="button"
+            className="btn xs success"
+            disabled={Boolean(exportBusy)}
+            onClick={() => handleExport('xlsx')}
+          >
+            {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
+          </button>
+          <button
+            type="button"
+            className="btn xs ghost"
+            disabled={Boolean(exportBusy)}
+            onClick={() => handleExport('pdf')}
+          >
+            {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
+          </button>
           <button type="button" className="btn xs ghost" onClick={() => setReloadKey(k => k + 1)}>Tải lại</button>
           <a className="btn xs" href={srcUrl} target="_blank" rel="noreferrer">Mở tab mới</a>
         </div>
       </div>
 
+      {exportMsg && (
+        <div className={`flash ${exportMsg.ok ? 'ok' : 'err'}`} style={{ marginBottom: 8 }}>
+          <span>{exportMsg.text}</span>
+          <button type="button" className="btn xs gray" onClick={() => setExportMsg(null)}>×</button>
+        </div>
+      )}
+
       <div className="iframe-wrap">
         {srcUrl && (
           <iframe
+            ref={frameRef}
             key={`${decoded}_${reloadKey}_${Boolean(token)}`}
             src={srcUrl}
             title={cleanTitle}

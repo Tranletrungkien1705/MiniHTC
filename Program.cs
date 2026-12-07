@@ -11,6 +11,7 @@ using MiniHTC.Services;
 using Serilog;
 
 JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 FleetObs.ConfigureLogger("minihtc");
 
@@ -127501,6 +127502,7 @@ app.MapMasterModuleEndpoints();
 app.MapModuleService();
 app.MapFinanceModuleEndpoints();
 app.MapSalesModuleEndpoints();
+app.MapExportEndpoints();
 app.MapControllers();
 app.Run();
 

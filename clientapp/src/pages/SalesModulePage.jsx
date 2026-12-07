@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { api, fmtDate, fmtMoney, todayIso } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, Modal, PageHeader, PickerField, PopupPickerModal, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
+import { cleanScreenText, Flash, Modal, PageHeader, PickerField, PopupPickerModal, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 
 const SALES_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'sales')
@@ -9,6 +9,7 @@ const SALES_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'sales')
 export default function SalesModulePage() {
   const [tab, setTab] = useQueryTab('so', ['so', 'dc', 'do', 'deal', 'screens'])
   const [msg, setMsg] = useState(null)
+  const [exportBusy, setExportBusy] = useState('')
 
   // 1. Sales Orders
   const [soList, setSoList] = useState([])
@@ -233,11 +234,81 @@ export default function SalesModulePage() {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
+  const buildSalesExportPayload = () => {
+    if (tab === 'so') {
+      return {
+        title: 'Danh sách Đơn đặt hàng Đại lý (SOR)',
+        subtitle: `Tổng số ${soList.length} đơn đặt hàng`,
+        sheetName: 'DonDatHang_SO',
+        columns: ['Số SO', 'Đại lý', 'Loại đơn', 'Hình thức TT', 'Trạng thái', 'Ngày tạo'],
+        rows: soList.map(o => [o.soCode || '', o.dealerCode || '', o.orderType || '', o.payType || '—', o.status || '', fmtDate(o.createdAt || o.createdDate)]),
+      }
+    }
+    if (tab === 'dc') {
+      return {
+        title: 'Danh sách Hợp đồng Đại lý (DC)',
+        subtitle: `Tổng số ${dcList.length} hợp đồng`,
+        sheetName: 'HopDongDaiLy',
+        columns: ['Số HĐ', 'Đại lý', 'Ngày HĐ', 'Số xe', 'Tổng tiền', 'Trạng thái'],
+        rows: dcList.map(c => [c.dealerContractNo || '', c.dealerCode || '', fmtDate(c.contractDate), String(c.cars ?? 0), fmtMoney(c.totalAmount), c.status || '']),
+      }
+    }
+    if (tab === 'do') {
+      return {
+        title: 'Danh sách Lệnh xuất xe (DO)',
+        subtitle: `Tổng số ${doList.length} lệnh xuất xe`,
+        sheetName: 'LenhXuatXe_DO',
+        columns: ['Số DO', 'Đại lý', 'Đơn vị vận tải', 'Số xe', 'Trạng thái', 'Ngày tạo'],
+        rows: doList.map(o => [o.doNo || '', `${o.dealerCode || ''}${o.dealerName ? ' — ' + o.dealerName : ''}`, o.transportCompanyName || '—', String(o.cars ?? 0), o.status || '', fmtDate(o.createdAt)]),
+      }
+    }
+    if (tab === 'deal') {
+      return {
+        title: 'Danh sách Giao dịch Bán lẻ',
+        subtitle: `Tổng số ${deals.length} giao dịch`,
+        sheetName: 'GiaoDichBanLe',
+        columns: ['Số giao dịch', 'Đại lý', 'Khách hàng', 'Số xe', 'Tổng tiền'],
+        rows: deals.map(d => [d.dealNo || '', d.dealerCode || '', d.buyerName || '—', String(d.carCount ?? 0), fmtMoney(d.totalPrice)]),
+      }
+    }
+    return {
+      title: 'Danh mục Màn hình Bán hàng & Phân phối',
+      subtitle: `Tổng số ${SALES_SCREENS.length} màn hình`,
+      sheetName: 'ManHinhBanHang',
+      columns: ['STT', 'Tên màn hình', 'Mã tệp'],
+      rows: SALES_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
+    }
+  }
+
+  const handleExport = async (kind) => {
+    setExportBusy(kind)
+    try {
+      const payload = buildSalesExportPayload()
+      if (kind === 'xlsx') await exportTableXlsx(payload)
+      else await exportTablePdf(payload)
+      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
+    } catch (err) {
+      setMsg({ ok: false, text: err.message || 'Không thể kết xuất dữ liệu.' })
+    } finally {
+      setExportBusy('')
+    }
+  }
+
   return (
     <div>
       <PageHeader
         title="Bán hàng & Phân phối Đại lý"
         subtitle="Quản lý Đơn đặt hàng (SOR), Hợp đồng đại lý (DC), Lệnh xuất xe (DO) và Giao dịch bán lẻ"
+        actions={
+          <div className="row">
+            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
+              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
+            </button>
+            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
+              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'Tải PDF'}
+            </button>
+          </div>
+        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 

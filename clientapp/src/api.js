@@ -487,3 +487,180 @@ export const api = {
   closureRptXuatHoSo: (f) => apiFetch('/api/closure/reports/xuat-ho-so' + qs(f)),
   closureServicePrint: (f) => apiFetch('/api/closure/reports/service-print' + qs(f)),
 }
+
+function parseExportFilename(disposition, fallbackName) {
+  if (!disposition) return fallbackName
+  const utfMatch = /filename\*=UTF-8''([^;\n]+)/i.exec(disposition)
+  if (utfMatch?.[1]) {
+    try { return decodeURIComponent(utfMatch[1].trim()) } catch {}
+  }
+  const plainMatch = /filename="?([^";\n]+)"?/i.exec(disposition)
+  if (plainMatch?.[1]) return plainMatch[1].trim()
+  return fallbackName
+}
+
+function triggerBlobDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1500)
+}
+
+export async function downloadExportFile(url, fallbackName, opts = {}) {
+  const tok = getStoredToken()
+  const useBearer = tok && tok !== '__cookie__'
+  const hasBody = opts.body !== undefined
+  const headers = {
+    'X-Api-Key': getApiKey(),
+    ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+    ...(useBearer ? { Authorization: `Bearer ${tok}` } : {}),
+    ...(opts.headers || {}),
+  }
+  const res = await fetch(url, {
+    method: opts.method || (hasBody ? 'POST' : 'GET'),
+    credentials: 'same-origin',
+    headers,
+    body: hasBody ? (typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body)) : undefined,
+  })
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    let msg = `Không thể kết xuất tệp (HTTP ${res.status})`
+    try {
+      const parsed = text ? JSON.parse(text) : null
+      if (parsed?.error || parsed?.message) msg = parsed.error || parsed.message
+    } catch {
+      if (text) msg = text
+    }
+    throw new Error(msg)
+  }
+  const blob = await res.blob()
+  const fileName = parseExportFilename(res.headers.get('content-disposition'), fallbackName)
+  triggerBlobDownload(blob, fileName)
+  return fileName
+}
+
+export async function exportTableXlsx(payload) {
+  const slug = String(payload?.title || 'BaoCao').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'BaoCao'
+  return downloadExportFile('/api/export/table.xlsx', `${slug}.xlsx`, { method: 'POST', body: payload })
+}
+
+export async function exportTablePdf(payload) {
+  const slug = String(payload?.title || 'BaoCao').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'BaoCao'
+  return downloadExportFile('/api/export/table.pdf', `${slug}.pdf`, { method: 'POST', body: payload })
+}
+
+function readCellText(cell) {
+  if (!cell) return ''
+  const clone = cell.cloneNode(true)
+  clone.querySelectorAll('button, .btn, script, style').forEach(el => el.remove())
+  const txt = (clone.textContent || '').replace(/\s+/g, ' ').trim()
+  if (txt) return txt
+  const field = cell.querySelector('select, input:not([type="hidden"]), textarea')
+  if (field) {
+    if (field.tagName === 'SELECT') {
+      const opt = field.options?.[field.selectedIndex]
+      return (opt?.text || field.value || '').trim()
+    }
+    return String(field.value || '').trim()
+  }
+  return ''
+}
+
+export function extractTableFromDocument(doc, fallbackTitle = '') {
+  if (!doc) return null
+  const win = doc.defaultView
+  const isVisible = (el) => {
+    if (!el) return false
+    try {
+      const st = win ? win.getComputedStyle(el) : null
+      if (st && (st.display === 'none' || st.visibility === 'hidden')) return false
+    } catch {}
+    return true
+  }
+
+  const tables = Array.from(doc.querySelectorAll('table')).filter(isVisible)
+  let best = null
+  let bestScore = -1
+
+  for (const tbl of tables) {
+    const theadRows = Array.from(tbl.querySelectorAll('thead tr'))
+    const allRows = Array.from(tbl.querySelectorAll('tr')).filter(isVisible)
+    const headerRow = theadRows.length > 0
+      ? theadRows[theadRows.length - 1]
+      : allRows.find(r => r.querySelectorAll('th').length > 0) || allRows[0]
+    if (!headerRow) continue
+
+    const rawHeaders = Array.from(headerRow.children).map(c => (c.textContent || '').replace(/\s+/g, ' ').trim())
+    if (rawHeaders.length === 0) continue
+
+    const bodyRows = tbl.tBodies?.length
+      ? Array.from(tbl.tBodies).flatMap(tb => Array.from(tb.rows)).filter(r => r !== headerRow && isVisible(r))
+      : allRows.filter(r => r !== headerRow)
+
+    const parsedRows = []
+    for (const tr of bodyRows) {
+      const cells = Array.from(tr.children)
+      if (cells.length === 1 && (cells[0].colSpan || 1) >= Math.max(2, rawHeaders.length)) {
+        const msg = (cells[0].textContent || '').trim().toLowerCase()
+        if (!msg || /không có|chưa có|no data|empty/.test(msg)) continue
+      }
+      const vals = rawHeaders.map((_, idx) => readCellText(cells[idx]))
+      if (vals.some(v => v !== '')) parsedRows.push(vals)
+    }
+
+    const keepIdx = rawHeaders
+      .map((h, idx) => ({ h, idx }))
+      .filter(({ h, idx }) => {
+        if (/^(thao tác|hành động|xử lý|action|actions)$/i.test(h)) return false
+        if (!h && parsedRows.every(r => !r[idx])) return false
+        return true
+      })
+      .map(x => x.idx)
+
+    if (keepIdx.length === 0) continue
+    const columns = keepIdx.map((idx, pos) => rawHeaders[idx] || `Cột ${pos + 1}`)
+    const rows = parsedRows.map(r => keepIdx.map(idx => r[idx] || ''))
+    const score = (rows.length > 0 ? 1000 : 0) + rows.length * 10 + columns.length
+    if (score > bestScore) {
+      bestScore = score
+      best = { columns, rows }
+    }
+  }
+
+  const h1 = doc.querySelector('h1, h2, .card-title')
+  const docTitle = (h1?.textContent || doc.title || fallbackTitle || '').replace(/\s+/g, ' ').trim()
+
+  if (best && (best.rows.length > 0 || best.columns.length > 0)) {
+    return {
+      title: docTitle || fallbackTitle || 'Báo cáo dữ liệu',
+      columns: best.columns.slice(0, 50),
+      rows: best.rows.slice(0, 10000),
+    }
+  }
+
+  // Fallback: trích xuất KPI cards hoặc danh sách cặp nhãn-giá trị
+  const kvRows = []
+  doc.querySelectorAll('.kpi').forEach(k => {
+    const lbl = (k.querySelector('.kpi-label, .l')?.textContent || '').replace(/\s+/g, ' ').trim()
+    const val = (k.querySelector('.kpi-val, .v')?.textContent || '').replace(/\s+/g, ' ').trim()
+    if (lbl || val) kvRows.push([lbl || 'Chỉ tiêu', val || '—'])
+  })
+  doc.querySelectorAll('.dl-item').forEach(d => {
+    const k = (d.querySelector('.k')?.textContent || '').replace(/\s+/g, ' ').trim()
+    const v = (d.querySelector('.v')?.textContent || '').replace(/\s+/g, ' ').trim()
+    if (k || v) kvRows.push([k || 'Mục', v || '—'])
+  })
+  if (kvRows.length > 0) {
+    return {
+      title: docTitle || fallbackTitle || 'Thông tin màn hình',
+      columns: ['Hạng mục', 'Giá trị'],
+      rows: kvRows.slice(0, 10000),
+    }
+  }
+
+  return null
+}

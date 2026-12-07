@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, fmtDate, fmtMoney, fmtNum } from '../api'
+import { api, downloadExportFile, fmtDate, fmtMoney, fmtNum } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { Flash, PageHeader, StatusBadge } from '../components/UiKit'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
@@ -16,6 +16,7 @@ import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/En
 export default function DashboardPage() {
   const nav = useNavigate()
   const [loading, setLoading] = useState(true)
+  const [exportBusy, setExportBusy] = useState('')
   const [err, setErr] = useState('')
   const [stats, setStats] = useState({
     dealers: 0, areas: 0, storages: 0, banks: 0,
@@ -144,6 +145,22 @@ export default function DashboardPage() {
     { label: 'Từ chối / Đã hủy', value: stats.statusBreakdown.rejected, color: '#dc2626' },
   ]
 
+  const handleOverviewExport = async (kind) => {
+    setExportBusy(kind)
+    setErr('')
+    try {
+      if (kind === 'xlsx') {
+        await downloadExportFile('/api/export/overview.xlsx', 'BaoCao_TongHop_VanHanh.xlsx')
+      } else {
+        await downloadExportFile('/api/export/overview.pdf', 'BaoCao_TongHop_VanHanh.pdf')
+      }
+    } catch (e) {
+      setErr(e.message || 'Không thể kết xuất báo cáo tổng hợp.')
+    } finally {
+      setExportBusy('')
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -151,6 +168,12 @@ export default function DashboardPage() {
         subtitle={`Số liệu trực tuyến từ 7 phân hệ cốt lõi, Vận hành & Nghiệp vụ đối chiếu (${SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn hình chuẩn hóa)`}
         actions={
           <div className="row">
+            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleOverviewExport('xlsx')}>
+              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
+            </button>
+            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleOverviewExport('pdf')}>
+              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'Tải PDF'}
+            </button>
             <button type="button" className="btn sm ghost" onClick={() => nav('/mod/closure')}>Nghiệp vụ Đối chiếu 100%</button>
             <button type="button" className="btn sm" onClick={loadAll}>{loading ? 'Đang đồng bộ...' : 'Làm mới số liệu'}</button>
           </div>

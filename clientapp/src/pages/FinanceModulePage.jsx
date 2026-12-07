@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { addDaysIso, api, fmtDate, fmtMoney, todayIso } from '../api'
+import { addDaysIso, api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
+import { cleanScreenText, Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 
 const FIN_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'finance')
@@ -9,6 +9,7 @@ const FIN_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'finance')
 export default function FinanceModulePage() {
   const [tab, setTab] = useQueryTab('pm', ['pm', 'grt', 'mort', 'vat', 'screens'])
   const [msg, setMsg] = useState(null)
+  const [exportBusy, setExportBusy] = useState('')
 
   // 1. BankPM
   const [pms, setPms] = useState([])
@@ -182,11 +183,81 @@ export default function FinanceModulePage() {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
+  const buildFinanceExportPayload = () => {
+    if (tab === 'pm') {
+      return {
+        title: 'Danh sách Phiếu Thanh toán Ngân hàng (BankPM)',
+        subtitle: `Tổng số ${pms.length} phiếu thanh toán`,
+        sheetName: 'ThanhToanNH',
+        columns: ['Số PM', 'Đại lý', 'NH nhận', 'Tổng tiền', 'Trạng thái', 'Ngày tạo'],
+        rows: pms.map(p => [p.paymentNo || '', p.dealerCode || '', p.bankCodeReceive || '—', fmtMoney(p.totalAmount), p.paymentStatus || '', fmtDate(p.createdDate || p.createdAt)]),
+      }
+    }
+    if (tab === 'grt') {
+      return {
+        title: 'Danh sách Thư Bảo lãnh Ngân hàng (BankGrt)',
+        subtitle: `Tổng số ${grts.length} thư bảo lãnh`,
+        sheetName: 'BaoLanhNH',
+        columns: ['Số BL', 'Số BL NH', 'Đại lý', 'Ngân hàng', 'Loại', 'Tổng tiền', 'Trạng thái'],
+        rows: grts.map(g => [g.guaranteeNo || '', g.bankGuaranteeNo || '—', g.dealerCode || '', g.bankCode || '', g.guaranteeType || '', fmtMoney(g.totalAmount), g.status || '']),
+      }
+    }
+    if (tab === 'mort') {
+      return {
+        title: 'Danh sách Xe Thế chấp & Giải chấp Ngân hàng',
+        subtitle: `Tổng số ${morts.length} hồ sơ`,
+        sheetName: 'TheChapXe',
+        columns: ['VIN', 'Đại lý', 'Model', 'NH thế chấp', 'Trạng thái'],
+        rows: morts.map(m => [m.vin || '', m.dealerCode || '', m.modelCode || '—', m.mortageBankCode || m.bankCode || '—', m.flagActive === '1' ? 'Còn thế chấp' : 'Đã giải chấp']),
+      }
+    }
+    if (tab === 'vat') {
+      return {
+        title: 'Danh sách Hóa đơn VAT HTC',
+        subtitle: `Tổng số ${vats.length} hóa đơn`,
+        sheetName: 'HoaDonVAT',
+        columns: ['Mã HĐ VAT', 'Đại lý', 'Ký hiệu', 'Tổng tiền', 'Trạng thái'],
+        rows: vats.map(v => [v.htcInvoiceCode || '', v.dealerCode || '', v.invoiceIDCode || '', fmtMoney(v.totalAmount), v.status || '']),
+      }
+    }
+    return {
+      title: 'Danh mục Màn hình Tài chính & Bảo lãnh',
+      subtitle: `Tổng số ${FIN_SCREENS.length} màn hình`,
+      sheetName: 'ManHinhTaiChinh',
+      columns: ['STT', 'Tên màn hình', 'Mã tệp'],
+      rows: FIN_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
+    }
+  }
+
+  const handleExport = async (kind) => {
+    setExportBusy(kind)
+    try {
+      const payload = buildFinanceExportPayload()
+      if (kind === 'xlsx') await exportTableXlsx(payload)
+      else await exportTablePdf(payload)
+      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
+    } catch (err) {
+      setMsg({ ok: false, text: err.message || 'Không thể kết xuất dữ liệu.' })
+    } finally {
+      setExportBusy('')
+    }
+  }
+
   return (
     <div>
       <PageHeader
         title="Tài chính & Bảo lãnh Ngân hàng"
         subtitle="Phiếu thanh toán, Bảo lãnh ngân hàng, Thế chấp / Giải chấp và Hóa đơn VAT"
+        actions={
+          <div className="row">
+            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
+              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
+            </button>
+            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
+              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'Tải PDF'}
+            </button>
+          </div>
+        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 

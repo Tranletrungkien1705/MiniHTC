@@ -12,6 +12,7 @@ RUN dotnet publish -c Release -o /app/publish -p:UseAppHost=false -p:UseSharedCo
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends libfontconfig1 fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/publish ./
 # Tối ưu cho Render Free (512 MB RAM, inotify limit thấp): Workstation GC + giới hạn heap 352 MB
 ENV DOTNET_GCServer=0 \
