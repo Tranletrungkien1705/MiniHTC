@@ -4,9 +4,9 @@
  * Báo cáo quản trị bổ sung, Mẫu in dịch vụ/phụ tùng, và Danh mục màn hình nghiệp vụ.
  */
 import React, { useEffect, useState } from 'react'
-import { api, fmtDate, fmtMoney, fmtNum, todayIso } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, fmtNum, isAuthenticated, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
+import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 import { Icon } from '../components/EnterprisePrimitives'
 
 const CLOSURE_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'closure')
@@ -50,6 +50,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
   const cleanCode = initialScreen.replace(/\.html$/i, '').toLowerCase()
   const [tab, setTab] = useQueryTab(TAB_MAP_BY_CODE[cleanCode] || 'finance', ['finance', 'sales', 'reports', 'serviceprint', 'email', 'catalog'])
   const [msg, setMsg] = useState(null)
+  const [exportBusy, setExportBusy] = useState('')
   const [closureDetail, setClosureDetail] = useState(null)
 
   useEffect(() => {
@@ -90,6 +91,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
   const [emlForm, setEmlForm] = useState({ templateCode: '', templateName: '', subject: '', body: '', emailType: '2' })
 
   const loadFinance = async () => {
+    if (!(await isAuthenticated())) return
     try {
       const [s, v, m] = await Promise.all([
         api.closureStatementPms({}),
@@ -101,6 +103,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
   }
 
   const loadSales = async () => {
+    if (!(await isAuthenticated())) return
     try {
       const [p, pc, fc, rp] = await Promise.all([
         api.closureOrderPolicyCars({}),
@@ -114,6 +117,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
   }
 
   const loadReport = async (kind = rptType) => {
+    if (!(await isAuthenticated())) return
     try {
       if (kind === 'ttcck' || kind === 'ttcck_tckt') {
         const r = await api.closureRptTtcck({ mode: kind === 'ttcck_tckt' ? 'TCKT' : 'TTCCK' })
@@ -135,6 +139,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
   }
 
   const loadServicePrint = async (kind = printKind) => {
+    if (!(await isAuthenticated())) return
     try {
       const r = await api.closureServicePrint({ kind, refNo: printRef })
       setPrintDoc(r || { items: [], grandTotal: 0 })
@@ -142,16 +147,93 @@ export default function ParityClosurePage({ initialScreen = '' }) {
   }
 
   const loadEmails = async () => {
+    if (!(await isAuthenticated())) return
     try { setEmails((await api.closureEmailTemplates({})).items) } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
   useEffect(() => {
-    if (tab === 'finance') loadFinance()
-    else if (tab === 'sales') loadSales()
-    else if (tab === 'reports') loadReport(rptType)
-    else if (tab === 'serviceprint') loadServicePrint(printKind)
-    else if (tab === 'email') loadEmails()
+    const run = () => {
+      if (tab === 'finance') loadFinance()
+      else if (tab === 'sales') loadSales()
+      else if (tab === 'reports') loadReport(rptType)
+      else if (tab === 'serviceprint') loadServicePrint(printKind)
+      else if (tab === 'email') loadEmails()
+    }
+    run()
+    window.addEventListener('minihtc:auth-changed', run)
+    return () => window.removeEventListener('minihtc:auth-changed', run)
   }, [tab])
+
+  const rptPager = useClientPager(rptData.items || [], 15)
+  const spPager = useClientPager(printDoc.items || [], 15)
+
+  const handleExport = async (kind) => {
+    setExportBusy(kind)
+    setMsg(null)
+    try {
+      let payload
+      if (tab === 'finance') {
+        payload = {
+          title: 'Nghiệp vụ Tài chính Mở rộng (Sổ phụ duyệt A)',
+          subtitle: `Tổng ${stmtList.length} sổ phụ · ${pendingVat.length} VAT chờ · ${mortRels.length} Đề nghị giải chấp`,
+          sheetName: 'TaiChinhMoRong',
+          columns: ['Số sổ phụ', 'Đại lý', 'Ngân hàng', 'Số tiền', 'Trạng thái'],
+          rows: stmtList.map(s => [s.statementNo || '', s.dealerCode || '', s.bankCode || '', fmtMoney(s.amount), s.status || '']),
+        }
+      } else if (tab === 'sales') {
+        payload = {
+          title: 'Hợp đồng Nguyên tắc & Dự kiến Đặt hàng 12T',
+          subtitle: `Tổng ${pcList.length} HĐNT · ${forecasts.length} Dự kiến đặt hàng`,
+          sheetName: 'BanHangMoRong',
+          columns: ['Số HĐNT', 'Đại lý', 'Người ĐD', 'Ký ĐL'],
+          rows: pcList.map(c => [c.principleContractNo || '', c.dealerCode || '', c.representative || '', c.dealerSignStatus || '']),
+        }
+      } else if (tab === 'reports') {
+        const items = rptData.items || []
+        const cols = items[0] ? Object.keys(items[0]) : ['Kết quả']
+        payload = {
+          title: `Báo cáo Đối chiếu (${rptType.toUpperCase()})`,
+          subtitle: rptData.summary || `Tổng ${items.length} bản ghi`,
+          sheetName: 'BaoCaoDoiChieu',
+          columns: cols,
+          rows: items.map(r => cols.map(k => (r[k] === null || r[k] === undefined ? '—' : String(r[k])))),
+          landscape: cols.length > 6,
+        }
+      } else if (tab === 'serviceprint') {
+        const items = printDoc.items || []
+        payload = {
+          title: `Mẫu in Dịch vụ & Phụ tùng (${printKind})`,
+          subtitle: `Tổng giá trị: ${fmtMoney(printDoc.grandTotal)}`,
+          sheetName: 'MauInDichVu',
+          columns: ['Số chứng từ', 'Đại lý', 'Biển số', 'Khách hàng', 'Tiền công', 'Phụ tùng', 'Tổng tiền', 'Trạng thái'],
+          rows: items.map(r => [r.documentNo || '', r.dealerCode || '', r.licensePlate || '', r.cusName || '', fmtMoney(r.serviceAmount), fmtMoney(r.partAmount), fmtMoney(r.totalAmount), r.status || '']),
+        }
+      } else if (tab === 'email') {
+        payload = {
+          title: 'Danh sách Mẫu Email Tự động',
+          subtitle: `Tổng ${emails.length} mẫu email`,
+          sheetName: 'MauEmail',
+          columns: ['Mã mẫu', 'Tên mẫu', 'Tiêu đề', 'Trạng thái'],
+          rows: emails.map(e => [e.templateCode || '', e.templateName || '', e.subject || '', e.flagActive || '1']),
+        }
+      } else {
+        payload = {
+          title: 'Danh mục Màn hình Đối chiếu 100%',
+          subtitle: `Tổng ${CLOSURE_SCREENS.length} màn hình`,
+          sheetName: 'ManHinhDoiChieu',
+          columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
+          rows: CLOSURE_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
+        }
+      }
+      if (kind === 'xlsx') await exportTableXlsx(payload)
+      else await exportTablePdf(payload)
+      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
+    } catch (e) {
+      setMsg({ ok: false, text: e.message || 'Không thể kết xuất dữ liệu.' })
+    } finally {
+      setExportBusy('')
+    }
+  }
 
   const saveStmt = async (e) => {
     e.preventDefault()
@@ -243,7 +325,17 @@ export default function ParityClosurePage({ initialScreen = '' }) {
       <PageHeader
         title="Nghiệp vụ Mở rộng & Đối chiếu (TCMotor & HTC)"
         subtitle="Không gian làm việc cho các biểu mẫu tài chính nâng cao, chính sách đặt hàng, báo cáo quản trị và chứng từ in"
-        actions={<button type="button" className="btn sm ghost no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In chứng từ</button>}
+        actions={
+          <div className="row">
+            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
+              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
+            </button>
+            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
+              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
+            </button>
+            <button type="button" className="btn sm ghost no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In chứng từ</button>
+          </div>
+        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
@@ -472,7 +564,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
                 </tr>
               </thead>
               <tbody>
-                {rptData.items.map((row, idx) => (
+                {rptPager.slice.map((row, idx) => (
                   <tr key={idx}>
                     {Object.values(row).map((v, j) => <td key={j}>{v === null || v === undefined ? '—' : String(v)}</td>)}
                   </tr>
@@ -481,6 +573,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
               </tbody>
             </table>
           </div>
+          <Pager page={rptPager.page} pageSize={rptPager.pageSize} total={rptPager.total} pageSizeOptions={rptPager.pageSizeOptions} onPageSize={rptPager.setPageSize} onPage={rptPager.setPage} />
         </div>
       )}
 
@@ -505,7 +598,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
             <table>
               <thead><tr><th>Số chứng từ</th><th>Đại lý</th><th>Biển số</th><th>Khách hàng</th><th>Tiền công</th><th>Phụ tùng</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead>
               <tbody>
-                {(printDoc.items || []).map((r, i) => (
+                {spPager.slice.map((r, i) => (
                   <tr key={i}>
                     <td className="mono"><b>{r.documentNo}</b></td><td>{r.dealerCode}</td><td>{r.licensePlate}</td><td>{r.cusName}</td>
                     <td className="right">{fmtMoney(r.serviceAmount)}</td><td className="right">{fmtMoney(r.partAmount)}</td>
@@ -515,6 +608,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
               </tbody>
             </table>
           </div>
+          <Pager page={spPager.page} pageSize={spPager.pageSize} total={spPager.total} pageSizeOptions={spPager.pageSizeOptions} onPageSize={spPager.setPageSize} onPage={spPager.setPage} />
         </div>
       )}
 

@@ -12,7 +12,7 @@ const GROUPS = [
   { key: 'warehouse', label: 'Kho & Vận tải & MapVIN', test: f => /stock|inv|mapvin|car|transp|delivery|import|pdi|vin/i.test(f) },
   { key: 'finance', label: 'Tài chính, Bảo lãnh & Hóa đơn', test: f => /guarantee|bank|payment|mortgage|vat|invoice|debit|loan|revenue/i.test(f) },
   { key: 'service', label: 'Dịch vụ, Phụ tùng & Bảo hành', test: f => /service|ro|part|repair|warranty|maintain|csi|claim/i.test(f) },
-  { key: 'rpt284', label: 'Kho 284 Mẫu In PDF (Crystal .rpt → QuestPDF)' },
+  { key: 'rpt284', label: 'Kho 284 Mẫu In PDF (Crystal .rpt → PdfSharpCore)' },
 ]
 
 export default function ReportsHubPage() {
@@ -20,12 +20,12 @@ export default function ReportsHubPage() {
   const [group, setGroup] = useQueryTab('all', ['all', 'sales', 'warehouse', 'finance', 'service', 'rpt284'])
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
   const [reportPreview, setReportPreview] = useState(null)
   const [exportBusy, setExportBusy] = useState('')
   const [exportMsg, setExportMsg] = useState(null)
-  const pageSize = 48
 
-  // Kho 284 mẫu Crystal Report (.rpt -> QuestPDF & ClosedXML)
+  // Kho 284 mẫu Crystal Report (.rpt -> PdfSharpCore & ClosedXML)
   const [rptItems, setRptItems] = useState([])
   const [rptMeta, setRptMeta] = useState({ total: 284, modules: [], moduleCounts: {}, projectCounts: {} })
   const [rptLoading, setRptLoading] = useState(false)
@@ -33,8 +33,8 @@ export default function ReportsHubPage() {
   const [rptModule, setRptModule] = useState('')
   const [rptProject, setRptProject] = useState('')
   const [rptPage, setRptPage] = useState(1)
+  const [rptPageSize, setRptPageSize] = useState(15)
   const [rptBusyKey, setRptBusyKey] = useState('')
-  const rptPageSize = 15
 
   useEffect(() => {
     let alive = true
@@ -93,7 +93,7 @@ export default function ReportsHubPage() {
     try {
       if (group === 'rpt284') {
         const payload = {
-          title: 'Danh mục 284 Mẫu In Crystal Report (.rpt → QuestPDF)',
+          title: 'Danh mục 284 Mẫu In Crystal Report (.rpt → PdfSharpCore)',
           subtitle: `Đang lọc ${rptFiltered.length} / ${rptMeta.total} mẫu in`,
           sheetName: 'Kho284MauIn',
           columns: ['STT', 'Mã mẫu (.rpt)', 'Tên mẫu báo cáo', 'Phân hệ', 'Nguồn'],
@@ -189,7 +189,7 @@ export default function ReportsHubPage() {
         <div className="card">
           <div className="card-header">
             <div>
-              <h3 className="card-title">Kho 284 Mẫu In PDF (Crystal .rpt → QuestPDF & ClosedXML)</h3>
+              <h3 className="card-title">Kho 284 Mẫu In PDF (Crystal .rpt → PdfSharpCore & ClosedXML)</h3>
               <div className="muted">
                 Chuyển đổi đầy đủ 92 mẫu từ <b>2010.HTC</b> và 192 mẫu từ <b>2021.1.TCMotor</b> sang PDF khổ A4 tiếng Việt &amp; Excel (.xlsx) lấy dữ liệu trực tiếp từ cơ sở dữ liệu
               </div>
@@ -289,9 +289,7 @@ export default function ReportsHubPage() {
             </table>
           </div>
 
-          {rptFiltered.length > rptPageSize && (
-            <Pager page={rptPage} pageSize={rptPageSize} total={rptFiltered.length} onPage={setRptPage} />
-          )}
+          <Pager page={rptPage} pageSize={rptPageSize} pageSizeOptions={[15, 25, 50]} onPageSize={n => { setRptPageSize(n); setRptPage(1) }} total={rptFiltered.length} onPage={setRptPage} />
         </div>
       ) : (
         <div className="card">
@@ -326,7 +324,7 @@ export default function ReportsHubPage() {
             })}
           </div>
           {filtered.length === 0 && <div className="muted center" style={{ padding: 20 }}>Không có báo cáo phù hợp.</div>}
-          {filtered.length > pageSize && <Pager page={page} pageSize={pageSize} total={filtered.length} onPage={setPage} />}
+          <Pager page={page} pageSize={pageSize} pageSizeOptions={[15, 25, 50]} onPageSize={n => { setPageSize(n); setPage(1) }} total={filtered.length} onPage={setPage} />
         </div>
       )}
 

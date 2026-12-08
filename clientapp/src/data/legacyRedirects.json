@@ -1,0 +1,12 @@
+{
+  "dealpatch.html": "dealerdeal.html",
+  "grt.html": "bankgrt.html",
+  "inscontract.html": "insurancecontract.html",
+  "pdistoragepayment.html": "pdifeepayment.html",
+  "pm.html": "bankpm.html",
+  "servicepartoo.html": "partbackorder.html",
+  "servicequotation.html": "repairorder.html",
+  "servicestockin.html": "stockin.html",
+  "servicestockout.html": "stockout.html",
+  "servicesupplier.html": "sersupplier.html"
+}

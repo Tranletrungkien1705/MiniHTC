@@ -68,10 +68,29 @@ public static class FleetObs
             });
         Log.Logger = cfg.CreateLogger();
     }
+    private static bool EnableSwagger =>
+        string.Equals(Environment.GetEnvironmentVariable("ENABLE_SWAGGER"), "true", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase);
+
     public static void AddFleetObs(this IServiceCollection s)
-    { s.AddSingleton<ICache, RedisCache>(); s.AddEndpointsApiExplorer(); s.AddSwaggerGen(); }
+    {
+        s.AddSingleton<ICache, RedisCache>();
+        if (EnableSwagger)
+        {
+            s.AddEndpointsApiExplorer();
+            s.AddSwaggerGen();
+        }
+    }
     public static void UseFleetObs(this WebApplication app)
-    { app.UseMiddleware<CorrelationMiddleware>(); app.UseSerilogRequestLogging(o => o.GetLevel = (ctx, _, ex) => ex != null || ctx.Response.StatusCode >= 500 ? LogEventLevel.Error : ctx.Request.Path.StartsWithSegments("/healthz") ? LogEventLevel.Verbose : LogEventLevel.Information); app.UseSwagger(); app.UseSwaggerUI(c => c.RoutePrefix = "swagger"); }
+    {
+        app.UseMiddleware<CorrelationMiddleware>();
+        app.UseSerilogRequestLogging(o => o.GetLevel = (ctx, _, ex) => ex != null || ctx.Response.StatusCode >= 500 ? LogEventLevel.Error : ctx.Request.Path.StartsWithSegments("/healthz") ? LogEventLevel.Verbose : LogEventLevel.Information);
+        if (EnableSwagger)
+        {
+            app.UseSwagger();
+            app.UseSwaggerUI(c => c.RoutePrefix = "swagger");
+        }
+    }
 
     /// <summary>Bản quyền: tự báo cáo về MiniSSO khi khởi động (công khai, fire-and-forget, không chặn app nếu MiniSSO offline).</summary>
     public static void ReportLicense(string ssoAuthority, string appSlug)

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, fmtDate, fmtNum, todayIso } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtNum, isAuthenticated, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, TabBar, useQueryTab } from '../components/UiKit'
+import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 
 const WH_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'warehouse')
 
@@ -10,6 +10,7 @@ export default function WarehouseModulePage() {
   const nav = useNavigate()
   const [tab, setTab] = useQueryTab('tonkho', ['tonkho', 'mapvin', 'xuatkho', 'screens'])
   const [msg, setMsg] = useState(null)
+  const [exportBusy, setExportBusy] = useState('')
 
   // 1. TonKho
   const [tkFilter, setTkFilter] = useState({ tDate: todayIso(), modelCode: '', specCode: '' })
@@ -29,11 +30,13 @@ export default function WarehouseModulePage() {
   const [xkDetail, setXkDetail] = useState(null)
 
   const loadTonKho = async () => {
-    try { const r = await api.whTonKho({ ...tkFilter, includeDetails: true, page: 1, pageSize: 50 }); setTkData(r || { items: [], summary: {} }) }
+    if (!(await isAuthenticated())) return
+    try { const r = await api.whTonKho({ ...tkFilter, includeDetails: true, page: 1, pageSize: 200 }); setTkData(r || { items: [], summary: {} }) }
     catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
   const loadMapData = async () => {
+    if (!(await isAuthenticated())) return
     try {
       const [c, v] = await Promise.all([api.whMapCars(mapQ), api.whAvailVins(mapQ)])
       setCars(c.items); setVins(v.items)
@@ -43,15 +46,26 @@ export default function WarehouseModulePage() {
   }
 
   const loadXuatKho = async () => {
-    try { const r = await api.whXuatKho({ ...xkFilter, page: 1, pageSize: 50 }); setXkData(r || { items: [] }) }
+    if (!(await isAuthenticated())) return
+    try { const r = await api.whXuatKho({ ...xkFilter, page: 1, pageSize: 200 }); setXkData(r || { items: [] }) }
     catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
   useEffect(() => {
-    if (tab === 'tonkho') loadTonKho()
-    else if (tab === 'mapvin') loadMapData()
-    else if (tab === 'xuatkho') loadXuatKho()
+    const run = () => {
+      if (tab === 'tonkho') loadTonKho()
+      else if (tab === 'mapvin') loadMapData()
+      else if (tab === 'xuatkho') loadXuatKho()
+    }
+    run()
+    window.addEventListener('minihtc:auth-changed', run)
+    return () => window.removeEventListener('minihtc:auth-changed', run)
   }, [tab])
+
+  const tkPager = useClientPager(tkData.items || [], 15)
+  const carsPager = useClientPager(cars, 15)
+  const vinsPager = useClientPager(vins, 15)
+  const xkPager = useClientPager(xkData.items || [], 15)
 
   const executeMap = async () => {
     if (!selCar || !selVin) { setMsg({ ok: false, text: 'Hãy chọn 1 xe đặt hàng và 1 số khung (VIN) khả dụng.' }); return }
@@ -71,11 +85,71 @@ export default function WarehouseModulePage() {
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
+  const handleExport = async (kind) => {
+    setExportBusy(kind)
+    setMsg(null)
+    try {
+      let payload
+      if (tab === 'tonkho') {
+        const items = tkData.items || []
+        payload = {
+          title: 'Báo cáo Tồn kho Xe phân tuổi',
+          subtitle: `Tính đến ${tkFilter.tDate} — Tổng ${items.length} xe`,
+          sheetName: 'TonKhoPhanTuoi',
+          columns: ['VIN', 'Model', 'Spec', 'Màu', 'Kho', 'Ngày nhập', 'Tuổi tồn (ngày)'],
+          rows: items.map(r => [r.vin || r.carId || '—', r.modelCode || '—', r.specCode || '—', r.colorCode || '—', r.storageCode || r.storageCodeCurrent || '—', fmtDate(r.inputDate || r.stockInDate), String(r.ageDays ?? r.tonKhoDays ?? '—')]),
+        }
+      } else if (tab === 'mapvin') {
+        payload = {
+          title: 'Danh sách Xe đặt hàng & VIN khả dụng MapVIN',
+          subtitle: `${cars.length} xe đặt hàng · ${vins.length} VIN khả dụng`,
+          sheetName: 'MapVIN',
+          columns: ['Mã xe', 'Đại lý', 'Model', 'Spec', 'Màu', 'VIN hiện tại'],
+          rows: cars.map(c => [c.carId || '', c.dealerCode || '', c.modelCode || '', c.specCode || '', c.colorCode || '', c.vin || '—']),
+        }
+      } else if (tab === 'xuatkho') {
+        const items = xkData.items || []
+        payload = {
+          title: 'Báo cáo Xuất nhập kho Xe Pivot',
+          subtitle: `Tổng ${items.length} bản ghi xuất kho`,
+          sheetName: 'XuatKhoXe',
+          columns: ['Số DO', 'VIN', 'Đại lý', 'Model', 'Spec', 'Ngày xuất'],
+          rows: items.map(r => [r.doNo || r.deliveryOrderNo || '—', r.vin || r.carId || '—', r.dealerCode || '—', r.modelCode || '—', r.specCode || '—', fmtDate(r.dlvOutDate || r.approvedDate2)]),
+        }
+      } else {
+        payload = {
+          title: 'Danh mục Màn hình Kho xe & Nhập khẩu',
+          subtitle: `Tổng số ${WH_SCREENS.length} màn hình`,
+          sheetName: 'ManHinhKhoXe',
+          columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
+          rows: WH_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
+        }
+      }
+      if (kind === 'xlsx') await exportTableXlsx(payload)
+      else await exportTablePdf(payload)
+      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
+    } catch (e) {
+      setMsg({ ok: false, text: e.message || 'Không thể kết xuất dữ liệu.' })
+    } finally {
+      setExportBusy('')
+    }
+  }
+
   return (
     <div>
       <PageHeader
         title="Kho xe & Nhập khẩu"
         subtitle="Tồn kho phân tuổi, Ghép VIN thủ công (MapVIN) và Theo dõi Xuất nhập kho"
+        actions={
+          <div className="row">
+            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
+              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
+            </button>
+            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
+              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
+            </button>
+          </div>
+        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
@@ -83,9 +157,9 @@ export default function WarehouseModulePage() {
         active={tab}
         onChange={setTab}
         tabs={[
-          { key: 'tonkho', label: 'Tồn kho phân tuổi' },
+          { key: 'tonkho', label: 'Tồn kho phân tuổi', count: (tkData.items || []).length },
           { key: 'mapvin', label: 'MapVIN thủ công', count: cars.length },
-          { key: 'xuatkho', label: 'Xuất nhập kho Pivot' },
+          { key: 'xuatkho', label: 'Xuất nhập kho Pivot', count: (xkData.items || []).length },
           { key: 'screens', label: 'Danh mục màn Kho & XNK', count: WH_SCREENS.length },
         ]}
       />
@@ -106,7 +180,7 @@ export default function WarehouseModulePage() {
             <table>
               <thead><tr><th>VIN</th><th>Model</th><th>Spec</th><th>Màu</th><th>Kho</th><th>Ngày nhập</th><th>Tuổi tồn</th></tr></thead>
               <tbody>
-                {(tkData.items || []).slice(0, 80).map((r, i) => (
+                {tkPager.slice.map((r, i) => (
                   <tr key={r.vin || i} className="clickable" onClick={() => setTkDetail(r)}>
                     <td className="mono"><b>{r.vin || r.carId || '—'}</b></td>
                     <td>{r.modelCode || '—'}</td>
@@ -121,6 +195,7 @@ export default function WarehouseModulePage() {
               </tbody>
             </table>
           </div>
+          <Pager page={tkPager.page} pageSize={tkPager.pageSize} total={tkPager.total} pageSizeOptions={tkPager.pageSizeOptions} onPageSize={tkPager.setPageSize} onPage={tkPager.setPage} />
 
           {tkDetail && (
             <Modal
@@ -177,11 +252,11 @@ export default function WarehouseModulePage() {
           <div className="split-2">
             <div className="card">
               <h3 className="card-title" style={{ marginBottom: 8 }}>Xe đặt hàng chờ MapVIN ({cars.length})</h3>
-              <div className="table-wrap" style={{ maxHeight: 420, overflowY: 'auto' }}>
+              <div className="table-wrap">
                 <table>
                   <thead><tr><th>Mã xe</th><th>ĐL</th><th>Model</th><th>Spec</th><th>Màu</th><th>VIN hiện tại</th></tr></thead>
                   <tbody>
-                    {cars.map(c => (
+                    {carsPager.slice.map(c => (
                       <tr key={c.carId} className={`clickable ${selCar?.carId === c.carId ? 'selected-row' : ''}`} onClick={() => setSelCar(c)}>
                         <td className="mono"><b>{c.carId}</b></td>
                         <td>{c.dealerCode}</td>
@@ -195,15 +270,16 @@ export default function WarehouseModulePage() {
                   </tbody>
                 </table>
               </div>
+              <Pager page={carsPager.page} pageSize={carsPager.pageSize} total={carsPager.total} pageSizeOptions={carsPager.pageSizeOptions} onPageSize={carsPager.setPageSize} onPage={carsPager.setPage} />
             </div>
 
             <div className="card">
               <h3 className="card-title" style={{ marginBottom: 8 }}>VIN khả dụng trong kho ({vins.length})</h3>
-              <div className="table-wrap" style={{ maxHeight: 420, overflowY: 'auto' }}>
+              <div className="table-wrap">
                 <table>
                   <thead><tr><th>VIN</th><th>Model</th><th>Spec</th><th>Màu</th><th>Kho</th></tr></thead>
                   <tbody>
-                    {vins.map(v => (
+                    {vinsPager.slice.map(v => (
                       <tr key={v.vin} className={`clickable ${selVin?.vin === v.vin ? 'selected-row' : ''}`} onClick={() => setSelVin(v)}>
                         <td className="mono"><b>{v.vin}</b></td>
                         <td>{v.modelCode}</td>
@@ -216,6 +292,7 @@ export default function WarehouseModulePage() {
                   </tbody>
                 </table>
               </div>
+              <Pager page={vinsPager.page} pageSize={vinsPager.pageSize} total={vinsPager.total} pageSizeOptions={vinsPager.pageSizeOptions} onPageSize={vinsPager.setPageSize} onPage={vinsPager.setPage} />
             </div>
           </div>
         </>
@@ -233,7 +310,7 @@ export default function WarehouseModulePage() {
             <table>
               <thead><tr><th>Số DO</th><th>VIN</th><th>Đại lý</th><th>Model</th><th>Spec</th><th>Ngày xuất</th></tr></thead>
               <tbody>
-                {(xkData.items || []).slice(0, 80).map((r, i) => (
+                {xkPager.slice.map((r, i) => (
                   <tr key={`${r.doNo || ''}_${r.vin || i}`} className="clickable" onClick={() => setXkDetail(r)}>
                     <td className="mono"><b>{r.doNo || r.deliveryOrderNo || '—'}</b></td>
                     <td className="mono">{r.vin || r.carId || '—'}</td>
@@ -247,6 +324,7 @@ export default function WarehouseModulePage() {
               </tbody>
             </table>
           </div>
+          <Pager page={xkPager.page} pageSize={xkPager.pageSize} total={xkPager.total} pageSizeOptions={xkPager.pageSizeOptions} onPageSize={xkPager.setPageSize} onPage={xkPager.setPage} />
           {xkDetail && (
             <Modal
               title={`Chi tiết Xuất kho: ${xkDetail.doNo || xkDetail.deliveryOrderNo || xkDetail.vin || ''}`}

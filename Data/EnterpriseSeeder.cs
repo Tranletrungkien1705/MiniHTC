@@ -20,9 +20,10 @@ public static class EnterpriseSeeder
         var orgId = TenantContext.DefaultOrgId;
         var now = DateTime.Now;
 
-        // 1. Đại lý Hyundai Thành Công (12 đại lý trải dài Bắc - Trung - Nam)
-        if (!await db.Dealers.AnyAsync(x => x.OrgId == orgId))
+        // 1. Đại lý Hyundai Thành Công (bổ sung từng mã còn thiếu kể cả khi DB đã có dữ liệu legacy)
         {
+            var existingDealers = (await db.Dealers.Where(x => x.OrgId == orgId).Select(x => x.DealerCode).ToListAsync())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var dealerDefs = new (string Code, string Name, string Prov, string Bu, string Addr, string Phone, string Signer)[]
             {
                 ("HTC", "Hyundai Thành Công Việt Nam (Trụ sở)", "NB", "HTC", "KCN Gián Khẩu, Gia Viễn, Ninh Bình", "0229-3658-888", "Nguyễn Anh Tuấn"),
@@ -40,8 +41,10 @@ public static class EnterpriseSeeder
                 ("DL-CT01", "Hyundai Tây Đô", "CT", "HTC-MN", "Số 91 Cách Mạng Tháng 8, Bình Thủy, Cần Thơ", "0292-3899-666", "Huỳnh Tấn Phát")
             };
 
+            var addedDealers = 0;
             foreach (var d in dealerDefs)
             {
+                if (existingDealers.Contains(d.Code)) continue;
                 db.Dealers.Add(new Dealer
                 {
                     OrgId = orgId,
@@ -71,13 +74,15 @@ public static class EnterpriseSeeder
                     CreatedBy = "system",
                     WsUrlAddr = $"https://dms-gw.hyundai.vn/ws/{d.Code.ToLowerInvariant()}"
                 });
+                addedDealers++;
             }
-            await db.SaveChangesAsync();
+            if (addedDealers > 0) await db.SaveChangesAsync();
         }
 
         // 2. Ngân hàng đối tác (6 ngân hàng)
-        if (!await db.MstBanks.AnyAsync(x => x.OrgId == orgId))
         {
+            var existingBanks = (await db.MstBanks.Where(x => x.OrgId == orgId).Select(x => x.BankCode).ToListAsync())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var banks = new (string Code, string Name, string Addr)[]
             {
                 ("MBB", "Ngân hàng TMCP Quân Đội (MB Bank)", "Số 18 Lê Văn Lương, Cầu Giấy, Hà Nội"),
@@ -87,8 +92,10 @@ public static class EnterpriseSeeder
                 ("VPB", "Ngân hàng TMCP Việt Nam Thịnh Vượng (VPBank)", "Số 89 Láng Hạ, Đống Đa, Hà Nội"),
                 ("CTG", "Ngân hàng TMCP Công Thương Việt Nam (VietinBank)", "Số 108 Trần Hưng Đạo, Hoàn Kiếm, Hà Nội")
             };
+            var addedBanks = 0;
             foreach (var b in banks)
             {
+                if (existingBanks.Contains(b.Code)) continue;
                 db.MstBanks.Add(new MstBank
                 {
                     OrgId = orgId,
@@ -105,13 +112,15 @@ public static class EnterpriseSeeder
                     CreatedDate = now.AddDays(-120),
                     CreatedBy = "system"
                 });
+                addedBanks++;
             }
-            await db.SaveChangesAsync();
+            if (addedBanks > 0) await db.SaveChangesAsync();
         }
 
         // 3. Kho xe (6 kho vùng Bắc/Trung/Nam & Nhà máy)
-        if (!await db.Storages.AnyAsync(x => x.OrgId == orgId))
         {
+            var existingStorages = (await db.Storages.Where(x => x.OrgId == orgId).Select(x => x.StorageCode).ToListAsync())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var stos = new (string Code, string Name, string Prov, string Type)[]
             {
                 ("KHO-NM-NB", "Kho Nhà máy Hyundai Ninh Bình", "NB", "NM"),
@@ -121,8 +130,10 @@ public static class EnterpriseSeeder
                 ("KHO-CA-HP", "Kho Cảng Hải Phòng (CBU)", "HP", "CANG"),
                 ("KHO-CA-HCM", "Kho Cảng Cát Lái (TP.HCM)", "HCM", "CANG")
             };
+            var addedStos = 0;
             foreach (var s in stos)
             {
+                if (existingStorages.Contains(s.Code)) continue;
                 db.Storages.Add(new Storage
                 {
                     OrgId = orgId,
@@ -136,8 +147,9 @@ public static class EnterpriseSeeder
                     CreatedBy = "system",
                     UpdatedAt = now
                 });
+                addedStos++;
             }
-            await db.SaveChangesAsync();
+            if (addedStos > 0) await db.SaveChangesAsync();
         }
 
         // 4. Danh mục Model / Spec / Màu (8 dòng xe Hyundai phổ biến)

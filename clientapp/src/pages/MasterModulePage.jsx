@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, exportTablePdf, exportTableXlsx } from '../api'
+import { api, exportTablePdf, exportTableXlsx, isAuthenticated } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
+import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 
 const MST_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'master')
 
@@ -22,9 +22,11 @@ export default function MasterModulePage() {
   const [mstCat, setMstCat] = useState('all')
   const [mstQ, setMstQ] = useState('')
   const [mstPage, setMstPage] = useState(1)
+  const [mstPageSize, setMstPageSize] = useState(15)
   const [mstExportBusy, setMstExportBusy] = useState('')
   const [msg, setMsg] = useState(null)
   const [masterDetail, setMasterDetail] = useState(null)
+  const [tabCounts, setTabCounts] = useState({ dealers: 0, areas: 0, storages: 0, banks: 0 })
 
   // 1. Dealers
   const [dealers, setDealers] = useState([])
@@ -63,25 +65,44 @@ export default function MasterModulePage() {
   const [catRows, setCatRows] = useState([])
   const [catForm, setCatForm] = useState({ code: '', name: '', parentCode: '', status: '1' })
 
+  const loadSummaryCounts = async () => {
+    if (!(await isAuthenticated())) return
+    try {
+      const s = await api.dashboardSummary()
+      setTabCounts({
+        dealers: s?.dealers ?? 0,
+        areas: s?.areas ?? 0,
+        storages: s?.storages ?? 0,
+        banks: s?.banks ?? 0,
+      })
+    } catch {}
+  }
+
   const loadDealers = async (q = dlQ) => {
-    try { const r = await api.dealers({ q }); setDealers(r.items) } catch (e) { setMsg({ ok: false, text: e.message }) }
+    if (!(await isAuthenticated())) return
+    try { const r = await api.dealers({ q }); setDealers(r.items); setTabCounts(p => ({ ...p, dealers: r.items.length })) } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
   const loadAreas = async (q = arQ) => {
-    try { const r = await api.areas({ q }); setAreas(r.items) } catch (e) { setMsg({ ok: false, text: e.message }) }
+    if (!(await isAuthenticated())) return
+    try { const r = await api.areas({ q }); setAreas(r.items); setTabCounts(p => ({ ...p, areas: r.items.length })) } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
   const loadStorages = async (q = stQ) => {
-    try { const r = await api.storages({ q }); setStorages(r.items) } catch (e) { setMsg({ ok: false, text: e.message }) }
+    if (!(await isAuthenticated())) return
+    try { const r = await api.storages({ q }); setStorages(r.items); setTabCounts(p => ({ ...p, storages: r.items.length })) } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
   const loadBanks = async () => {
-    try { const r = await api.banks({}); setBanks(r.items) } catch (e) { setMsg({ ok: false, text: e.message }) }
+    if (!(await isAuthenticated())) return
+    try { const r = await api.banks({}); setBanks(r.items); setTabCounts(p => ({ ...p, banks: r.items.length })) } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
   const loadVehicleCatalogs = async () => {
+    if (!(await isAuthenticated())) return
     try {
-      const [m, s, c] = await Promise.all([api.carModels({ pageSize: 100 }), api.carSpecs({}), api.carColors({ pageSize: 100 })])
+      const [m, s, c] = await Promise.all([api.carModels({ pageSize: 200 }), api.carSpecs({}), api.carColors({ pageSize: 200 })])
       setModels(m.items); setSpecs(s.items); setColors(c.items)
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
   const loadCats = async () => {
+    if (!(await isAuthenticated())) return
     try {
       const r = await api.masterCategories()
       setCats(r.items)
@@ -89,17 +110,25 @@ export default function MasterModulePage() {
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
   const loadCatRows = async (cat = selCat) => {
-    if (!cat) return
+    if (!cat || !(await isAuthenticated())) return
     try { const r = await api.masterList(cat, {}); setCatRows(r.items) } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
-  useEffect(() => {
+  const refreshActiveTab = () => {
+    loadSummaryCounts()
     if (tab === 'dealers') loadDealers()
     else if (tab === 'areas') loadAreas()
     else if (tab === 'storages') loadStorages()
     else if (tab === 'banks') loadBanks()
     else if (tab === 'vehicles') loadVehicleCatalogs()
     else if (tab === 'generic') { loadCats(); loadCatRows() }
+  }
+
+  useEffect(() => {
+    refreshActiveTab()
+    const onAuth = () => refreshActiveTab()
+    window.addEventListener('minihtc:auth-changed', onAuth)
+    return () => window.removeEventListener('minihtc:auth-changed', onAuth)
   }, [tab])
 
   useEffect(() => { if (tab === 'generic') loadCatRows(selCat) }, [selCat])
@@ -188,28 +217,94 @@ export default function MasterModulePage() {
     })
   }, [mstCat, mstQ])
 
-  const masterPageSize = 24
-  const masterSlice = filteredMasterScreens.slice((mstPage - 1) * masterPageSize, mstPage * masterPageSize)
+  const dealersPager = useClientPager(dealers, 15)
+  const areasPager = useClientPager(areas, 15)
+  const storagesPager = useClientPager(storages, 15)
+  const banksPager = useClientPager(banks, 15)
+  const modelsPager = useClientPager(models, 15)
+  const specsPager = useClientPager(specs, 15)
+  const colorsPager = useClientPager(colors, 15)
+  const catPager = useClientPager(catRows, 15)
+
+  const masterSlice = filteredMasterScreens.slice((mstPage - 1) * mstPageSize, mstPage * mstPageSize)
+
+  const buildMasterExportPayload = () => {
+    if (tab === 'dealers') {
+      return {
+        title: 'Danh mục Đại lý (Mst_Dealer)',
+        subtitle: `Tổng số ${dealers.length} đại lý`,
+        sheetName: 'DaiLy',
+        columns: ['Mã ĐL', 'Tên đại lý', 'Tỉnh', 'BU', 'Điện thoại', 'Email', 'MST', 'Trạng thái'],
+        rows: dealers.map(d => [d.dealerCode || '', d.dealerName || '', d.provinceCode || '', d.buCode || '', d.phone || d.dealerPhoneNo || '—', d.email || '—', d.taxCode || '—', d.status || d.flagActive || '1']),
+      }
+    }
+    if (tab === 'areas') {
+      return {
+        title: 'Danh mục Khu vực (Mst_Area)',
+        subtitle: `Tổng số ${areas.length} khu vực`,
+        sheetName: 'KhuVuc',
+        columns: ['Mã KV', 'Tên khu vực', 'KV cha', 'Cấp', 'Trạng thái'],
+        rows: areas.map(a => [a.areaCode || '', a.areaName || '', a.areaRootCode || '—', String(a.level ?? ''), a.status || '1']),
+      }
+    }
+    if (tab === 'storages') {
+      return {
+        title: 'Danh mục Kho xe (Mst_Storage)',
+        subtitle: `Tổng số ${storages.length} kho xe`,
+        sheetName: 'KhoXe',
+        columns: ['Mã kho', 'Tên kho', 'Loại kho', 'Tỉnh', 'Địa chỉ', 'Trạng thái'],
+        rows: storages.map(s => [s.storageCode || '', s.storageName || '', s.storageType || '', s.provinceCode || '—', s.storageAddress || '—', s.flagActive || '1']),
+      }
+    }
+    if (tab === 'banks') {
+      return {
+        title: 'Danh mục Ngân hàng (Mst_Bank)',
+        subtitle: `Tổng số ${banks.length} ngân hàng`,
+        sheetName: 'NganHang',
+        columns: ['Mã NH', 'Tên ngân hàng', 'NH cha', 'BU', 'Thanh toán', 'Thế chấp', 'Giám sát', 'Trạng thái'],
+        rows: banks.map(b => [b.bankCode || '', b.bankName || '', b.bankCodeParent || '—', b.bankBUCode || '—', b.flagPaymentBank || '', b.flagMortageBank || '', b.flagMonitorBank || '', b.flagActive || '1']),
+      }
+    }
+    if (tab === 'vehicles') {
+      return {
+        title: 'Danh mục Model · Phiên bản Spec · Màu xe',
+        subtitle: `${models.length} Model · ${specs.length} Spec · ${colors.length} Màu`,
+        sheetName: 'ModelSpecMau',
+        columns: ['Mã Spec', 'Model', 'Mô tả phiên bản', 'Lắp ráp'],
+        rows: specs.map(s => [s.specCode || '', s.modelCode || '', s.specDesc || '—', s.assemblyStatus || '—']),
+      }
+    }
+    if (tab === 'generic') {
+      return {
+        title: `Danh mục Hệ thống: ${selCat}`,
+        subtitle: `Tổng số ${catRows.length} mục`,
+        sheetName: `DM_${selCat}`,
+        columns: ['Mã', 'Tên hiển thị', 'Mã cha', 'Trạng thái'],
+        rows: catRows.map(r => [r.code || '', r.name || '', r.parentCode || '—', r.status || '1']),
+      }
+    }
+    return {
+      title: `Danh mục ${MST_SCREENS.length} Bảng Master Data 1:1`,
+      subtitle: `Tổng ${filteredMasterScreens.length} bảng / màn hình Master`,
+      sheetName: 'DanhMucMaster',
+      columns: ['STT', 'Tên danh mục', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
+      rows: filteredMasterScreens.map((s, idx) => [
+        String(idx + 1),
+        cleanScreenText(s.title) || s.title,
+        s.table || 'MasterData',
+        String(s.cols || '—'),
+        s.file,
+      ]),
+    }
+  }
 
   const exportMasterCatalog = async (kind) => {
     setMstExportBusy(kind)
     try {
-      const payload = {
-        title: 'Danh mục Bảng Master Data 1:1',
-        subtitle: `Tổng ${filteredMasterScreens.length} bảng / màn hình Master`,
-        sheetName: 'DanhMucMaster',
-        columns: ['STT', 'Tên danh mục', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
-        rows: filteredMasterScreens.map((s, idx) => [
-          String(idx + 1),
-          cleanScreenText(s.title) || s.title,
-          s.table || 'MasterData',
-          String(s.cols || '—'),
-          s.file,
-        ]),
-      }
+      const payload = buildMasterExportPayload()
       if (kind === 'xlsx') await exportTableXlsx(payload)
       else await exportTablePdf(payload)
-      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} danh mục ${filteredMasterScreens.length} bảng Master.` })
+      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
     } catch (e) {
       setMsg({ ok: false, text: e.message || 'Không thể kết xuất danh mục.' })
     } finally {
@@ -221,7 +316,17 @@ export default function MasterModulePage() {
     <div>
       <PageHeader
         title="Danh mục Dữ liệu lõi (Master Data)"
-        subtitle="Quản trị Đại lý, Khu vực, Kho xe, Ngân hàng, Model / Spec / Màu và 138+ bảng Master 1:1"
+        subtitle={`Quản trị Đại lý, Khu vực, Kho xe, Ngân hàng, Model / Spec / Màu và ${MST_SCREENS.length} bảng Master 1:1`}
+        actions={
+          <div className="row">
+            <button type="button" className="btn sm success" disabled={Boolean(mstExportBusy)} onClick={() => exportMasterCatalog('xlsx')}>
+              {mstExportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
+            </button>
+            <button type="button" className="btn sm ghost" disabled={Boolean(mstExportBusy)} onClick={() => exportMasterCatalog('pdf')}>
+              {mstExportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
+            </button>
+          </div>
+        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
@@ -229,13 +334,13 @@ export default function MasterModulePage() {
         active={tab}
         onChange={setTab}
         tabs={[
-          { key: 'dealers', label: 'Đại lý', count: dealers.length },
-          { key: 'areas', label: 'Khu vực', count: areas.length },
-          { key: 'storages', label: 'Kho xe', count: storages.length },
-          { key: 'banks', label: 'Ngân hàng', count: banks.length },
+          { key: 'dealers', label: 'Đại lý', count: dealers.length || tabCounts.dealers },
+          { key: 'areas', label: 'Khu vực', count: areas.length || tabCounts.areas },
+          { key: 'storages', label: 'Kho xe', count: storages.length || tabCounts.storages },
+          { key: 'banks', label: 'Ngân hàng', count: banks.length || tabCounts.banks },
           { key: 'vehicles', label: 'Model · Spec · Màu' },
           { key: 'generic', label: 'Danh mục chung (40+)' },
-          { key: 'all_masters', label: 'Tất cả Danh mục Master (138+ bảng 1:1)', count: MST_SCREENS.length },
+          { key: 'all_masters', label: `Tất cả Danh mục Master (${MST_SCREENS.length} bảng 1:1)`, count: MST_SCREENS.length },
           { key: 'screens', label: 'Danh mục màn Master', count: MST_SCREENS.length },
         ]}
       />
@@ -268,7 +373,7 @@ export default function MasterModulePage() {
               <table>
                 <thead><tr><th>Mã ĐL</th><th>Tên đại lý</th><th>Tỉnh</th><th>BU</th><th>SĐT</th><th>Email</th><th>TT</th><th>Thao tác</th></tr></thead>
                 <tbody>
-                  {dealers.map(d => (
+                  {dealersPager.slice.map(d => (
                     <tr key={d.dealerCode} className="clickable" onClick={() => setMasterDetail({ kind: 'dealer', title: `Chi tiết Đại lý: ${d.dealerCode}`, data: d })}>
                       <td className="mono"><b>{d.dealerCode}</b></td>
                       <td>{d.dealerName}</td>
@@ -292,6 +397,7 @@ export default function MasterModulePage() {
                 </tbody>
               </table>
             </div>
+            <Pager page={dealersPager.page} pageSize={dealersPager.pageSize} total={dealersPager.total} pageSizeOptions={dealersPager.pageSizeOptions} onPageSize={dealersPager.setPageSize} onPage={dealersPager.setPage} />
           </div>
         </>
       )}
@@ -316,7 +422,7 @@ export default function MasterModulePage() {
               <table>
                 <thead><tr><th>Mã KV</th><th>Tên khu vực</th><th>KV cha</th><th>Cấp</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
-                  {areas.map(a => (
+                  {areasPager.slice.map(a => (
                     <tr key={a.areaCode} className="clickable" onClick={() => setMasterDetail({ kind: 'area', title: `Chi tiết Khu vực: ${a.areaCode}`, data: a })}>
                       <td className="mono"><b>{a.areaCode}</b></td>
                       <td>{a.areaName}</td>
@@ -332,6 +438,7 @@ export default function MasterModulePage() {
                 </tbody>
               </table>
             </div>
+            <Pager page={areasPager.page} pageSize={areasPager.pageSize} total={areasPager.total} pageSizeOptions={areasPager.pageSizeOptions} onPageSize={areasPager.setPageSize} onPage={areasPager.setPage} />
           </div>
         </>
       )}
@@ -354,7 +461,7 @@ export default function MasterModulePage() {
               <table>
                 <thead><tr><th>Mã kho</th><th>Tên kho</th><th>Loại</th><th>Tỉnh</th><th>Địa chỉ</th><th>TT</th></tr></thead>
                 <tbody>
-                  {storages.map(s => (
+                  {storagesPager.slice.map(s => (
                     <tr key={s.storageCode} className="clickable" onClick={() => setMasterDetail({ kind: 'storage', title: `Chi tiết Kho xe: ${s.storageCode}`, data: s })}>
                       <td className="mono"><b>{s.storageCode}</b></td>
                       <td>{s.storageName}</td>
@@ -367,6 +474,7 @@ export default function MasterModulePage() {
                 </tbody>
               </table>
             </div>
+            <Pager page={storagesPager.page} pageSize={storagesPager.pageSize} total={storagesPager.total} pageSizeOptions={storagesPager.pageSizeOptions} onPageSize={storagesPager.setPageSize} onPage={storagesPager.setPage} />
           </div>
         </>
       )}
@@ -389,7 +497,7 @@ export default function MasterModulePage() {
               <table>
                 <thead><tr><th>Mã NH</th><th>Tên ngân hàng</th><th>NH cha</th><th>BU</th><th>Thanh toán</th><th>Thế chấp</th><th>Giám sát</th><th>TT</th></tr></thead>
                 <tbody>
-                  {banks.map(b => (
+                  {banksPager.slice.map(b => (
                     <tr key={b.bankCode} className="clickable" onClick={() => setMasterDetail({ kind: 'bank', title: `Chi tiết Ngân hàng: ${b.bankCode}`, data: b })}>
                       <td className="mono"><b>{b.bankCode}</b></td>
                       <td>{b.bankName}</td>
@@ -404,6 +512,7 @@ export default function MasterModulePage() {
                 </tbody>
               </table>
             </div>
+            <Pager page={banksPager.page} pageSize={banksPager.pageSize} total={banksPager.total} pageSizeOptions={banksPager.pageSizeOptions} onPageSize={banksPager.setPageSize} onPage={banksPager.setPage} />
           </div>
         </>
       )}
@@ -417,11 +526,11 @@ export default function MasterModulePage() {
               <input placeholder="Tên Model" value={mdForm.modelName} onChange={e => setMdForm({ ...mdForm, modelName: e.target.value })} style={{ flex: 1 }} required />
               <button type="submit" className="btn sm">Lưu Model</button>
             </form>
-            <div className="table-wrap" style={{ maxHeight: 380, overflowY: 'auto' }}>
+            <div className="table-wrap">
               <table>
                 <thead><tr><th>Mã</th><th>Tên Model</th><th>TT</th></tr></thead>
                 <tbody>
-                  {models.map(m => (
+                  {modelsPager.slice.map(m => (
                     <tr key={m.modelCode} className="clickable" onClick={() => setMasterDetail({ kind: 'model', title: `Chi tiết Model: ${m.modelCode}`, data: m })}>
                       <td className="mono"><b>{m.modelCode}</b></td>
                       <td>{m.modelName}</td>
@@ -431,15 +540,16 @@ export default function MasterModulePage() {
                 </tbody>
               </table>
             </div>
+            <Pager page={modelsPager.page} pageSize={modelsPager.pageSize} total={modelsPager.total} pageSizeOptions={modelsPager.pageSizeOptions} onPageSize={modelsPager.setPageSize} onPage={modelsPager.setPage} />
           </div>
 
           <div className="card">
             <h3 className="card-title" style={{ marginBottom: 10 }}>Phiên bản Spec ({specs.length}) & Màu ({colors.length})</h3>
-            <div className="table-wrap" style={{ maxHeight: 200, overflowY: 'auto', marginBottom: 12 }}>
+            <div className="table-wrap" style={{ marginBottom: 8 }}>
               <table>
                 <thead><tr><th>SpecCode</th><th>Model</th><th>Mô tả</th><th>Lắp ráp</th></tr></thead>
                 <tbody>
-                  {specs.slice(0, 60).map(s => (
+                  {specsPager.slice.map(s => (
                     <tr key={s.specCode} className="clickable" onClick={() => setMasterDetail({ kind: 'spec', title: `Chi tiết Spec: ${s.specCode}`, data: s })}>
                       <td className="mono"><b>{s.specCode}</b></td>
                       <td>{s.modelCode}</td>
@@ -450,11 +560,12 @@ export default function MasterModulePage() {
                 </tbody>
               </table>
             </div>
-            <div className="table-wrap" style={{ maxHeight: 200, overflowY: 'auto' }}>
+            <Pager page={specsPager.page} pageSize={specsPager.pageSize} total={specsPager.total} pageSizeOptions={specsPager.pageSizeOptions} onPageSize={specsPager.setPageSize} onPage={specsPager.setPage} />
+            <div className="table-wrap" style={{ marginTop: 12 }}>
               <table>
                 <thead><tr><th>Mã màu</th><th>Model</th><th>Tên màu (VN)</th><th>Tên màu (EN)</th></tr></thead>
                 <tbody>
-                  {colors.slice(0, 60).map((c, idx) => (
+                  {colorsPager.slice.map((c, idx) => (
                     <tr key={`${c.modelCode}_${c.colorCode}_${idx}`} className="clickable" onClick={() => setMasterDetail({ kind: 'color', title: `Chi tiết Màu: ${c.colorCode}`, data: c })}>
                       <td className="mono"><b>{c.colorCode}</b></td>
                       <td>{c.modelCode || '—'}</td>
@@ -465,6 +576,7 @@ export default function MasterModulePage() {
                 </tbody>
               </table>
             </div>
+            <Pager page={colorsPager.page} pageSize={colorsPager.pageSize} total={colorsPager.total} pageSizeOptions={colorsPager.pageSizeOptions} onPageSize={colorsPager.setPageSize} onPage={colorsPager.setPage} />
           </div>
         </div>
       )}
@@ -487,7 +599,7 @@ export default function MasterModulePage() {
             <table>
               <thead><tr><th>Mã</th><th>Tên</th><th>Mã cha</th><th>TT</th><th>Thao tác</th></tr></thead>
               <tbody>
-                {catRows.map(r => (
+                {catPager.slice.map(r => (
                   <tr key={r.code} className="clickable" onClick={() => setMasterDetail({ kind: 'cat', title: `Chi tiết Danh mục: ${r.code}`, data: r })}>
                     <td className="mono"><b>{r.code}</b></td>
                     <td>{r.name}</td>
@@ -500,6 +612,7 @@ export default function MasterModulePage() {
               </tbody>
             </table>
           </div>
+          <Pager page={catPager.page} pageSize={catPager.pageSize} total={catPager.total} pageSizeOptions={catPager.pageSizeOptions} onPageSize={catPager.setPageSize} onPage={catPager.setPage} />
         </div>
       )}
 
@@ -553,7 +666,7 @@ export default function MasterModulePage() {
                   <button type="button" className="btn xs" onClick={() => nav(`/screen/${encodeURIComponent(s.file)}`)}>
                     Mở bảng 1:1
                   </button>
-                  <a className="btn xs ghost" href={`/${s.file}`} target="_blank" rel="noreferrer">
+                  <a className="btn xs ghost" href={`/screen/${encodeURIComponent(s.file)}`} target="_blank" rel="noreferrer">
                     Tab mới
                   </a>
                 </div>
@@ -561,9 +674,14 @@ export default function MasterModulePage() {
             ))}
           </div>
           {filteredMasterScreens.length === 0 && <div className="muted center" style={{ padding: 20 }}>Không tìm thấy bảng Master phù hợp.</div>}
-          {filteredMasterScreens.length > masterPageSize && (
-            <Pager page={mstPage} pageSize={masterPageSize} total={filteredMasterScreens.length} onPage={setMstPage} />
-          )}
+          <Pager
+            page={mstPage}
+            pageSize={mstPageSize}
+            total={filteredMasterScreens.length}
+            pageSizeOptions={[15, 25, 50]}
+            onPageSize={(sz) => { setMstPageSize(sz); setMstPage(1) }}
+            onPage={setMstPage}
+          />
         </div>
       )}
 

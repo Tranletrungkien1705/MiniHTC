@@ -183,6 +183,41 @@ export function qs(params = {}) {
   return s ? `?${s}` : ''
 }
 
+export async function isAuthenticated() {
+  const tok = await ensureToken(false)
+  return Boolean(tok)
+}
+
+export async function rawApiFetch(path, opts = {}) {
+  const tok = getStoredToken()
+  const useBearer = tok && tok !== '__cookie__'
+  const hasBody = opts.body !== undefined
+  const headers = {
+    'X-Api-Key': getApiKey(),
+    ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+    ...(useBearer ? { Authorization: `Bearer ${tok}` } : {}),
+    ...(opts.headers || {}),
+  }
+  const res = await fetch(path, {
+    credentials: 'same-origin',
+    ...opts,
+    headers,
+    body: hasBody && typeof opts.body !== 'string' ? JSON.stringify(opts.body) : opts.body,
+  })
+  const text = await res.text()
+  let data = null
+  try { data = text ? JSON.parse(text) : null } catch { data = text }
+  if (!res.ok) {
+    const code = data?.code || data?.errorCode ? `[${data.code || data.errorCode}] ` : ''
+    const msg = data?.error || data?.message || data?.title || (typeof data === 'string' && data) || `Lỗi HTTP ${res.status}`
+    const err = new Error(code + msg)
+    err.status = res.status
+    err.data = data
+    throw err
+  }
+  return data
+}
+
 export async function apiFetch(path, opts = {}) {
   let token = await ensureToken(false)
   const doReq = async (tok) => {
@@ -359,6 +394,7 @@ export const lookups = {
 
 export const api = {
   whoami: () => apiFetch('/api/whoami'),
+  dashboardSummary: () => apiFetch('/api/dashboard/summary'),
 
   // Master
   dealers: (f) => apiFetch('/api/dealers' + qs(f)).then(extractList),
@@ -430,6 +466,7 @@ export const api = {
   bankGrtCreate: (b) => apiFetch('/api/bankgrts', { method: 'POST', body: b }),
   bankGrtCars: (no) => apiFetch(`/api/bankgrts/${encodeURIComponent(no)}/cars`),
   bankGrtAction: (no, act, params = {}) => apiFetch(`/api/bankgrts/${encodeURIComponent(no)}/${act}` + qs(params), { method: 'POST' }),
+  bankGrtEditExpiry: (no, b) => apiFetch(`/api/bankgrts/${encodeURIComponent(no)}/edit-expiry`, { method: 'POST', body: b }),
 
   bankMortages: (f) => apiFetch('/api/bankmortages' + qs(f)).then(extractList),
   bankMortageSave: (b) => apiFetch('/api/bankmortages', { method: 'POST', body: b }),

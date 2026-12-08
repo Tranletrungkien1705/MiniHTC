@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
-import { api, fmtDate, fmtMoney } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, isAuthenticated } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
-import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
+import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
+import { Icon, StatusTimeline, WorkflowStepper } from '../components/EnterprisePrimitives'
 
 const SER_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'service')
 const RO_FLOW = ['HRO', 'INGA', 'RPRD', 'CEND', 'PAID', 'FNS']
@@ -18,6 +18,7 @@ const RO_STEP_NAMES = {
 export default function ServiceModulePage() {
   const [tab, setTab] = useQueryTab('ro', ['ro', 'parts', 'screens'])
   const [msg, setMsg] = useState(null)
+  const [exportBusy, setExportBusy] = useState('')
 
   // 1. Repair Orders
   const [ros, setRos] = useState([])
@@ -29,6 +30,7 @@ export default function ServiceModulePage() {
     parts: [{ partCode: 'OIL-5W30', partName: 'Dầu động cơ 5W30', unit: 'Lít', needQty: 4, unitPrice: 180000, expenseType: 'ROREPAIR' }]
   })
   const [roDetail, setRoDetail] = useState(null)
+  const [roRejectNote, setRoRejectNote] = useState('')
 
   // 2. Parts Stock-In & Order Parts
   const [stockIns, setStockIns] = useState([])
@@ -36,8 +38,13 @@ export default function ServiceModulePage() {
   const [ptQ, setPtQ] = useState('')
   const [partDocDetail, setPartDocDetail] = useState(null)
 
-  const loadRos = async () => { try { const r = await api.repairOrders(roFilter); setRos(r.items); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] } }
+  const loadRos = async () => {
+    if (!(await isAuthenticated())) return []
+    try { const r = await api.repairOrders(roFilter); setRos(r.items); return r.items }
+    catch (e) { setMsg({ ok: false, text: e.message }); return [] }
+  }
   const loadParts = async () => {
+    if (!(await isAuthenticated())) return
     try {
       const [si, op] = await Promise.all([api.serStockIns({ stockInNo: ptQ }), api.serOrderParts({})])
       setStockIns(si.items); setOrderParts(op.items)
@@ -46,14 +53,24 @@ export default function ServiceModulePage() {
 
   const openRoDetail = async (roNo) => {
     try {
+      setRoRejectNote('')
       setRoDetail(await api.repairOrderGet(roNo))
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
   useEffect(() => {
-    if (tab === 'ro') loadRos()
-    else if (tab === 'parts') loadParts()
+    const run = () => {
+      if (tab === 'ro') loadRos()
+      else if (tab === 'parts') loadParts()
+    }
+    run()
+    window.addEventListener('minihtc:auth-changed', run)
+    return () => window.removeEventListener('minihtc:auth-changed', run)
   }, [tab])
+
+  const roPager = useClientPager(ros, 15)
+  const stockInPager = useClientPager(stockIns, 15)
+  const orderPartsPager = useClientPager(orderParts, 15)
 
   const createRo = async (e) => {
     e.preventDefault()
@@ -89,6 +106,10 @@ export default function ServiceModulePage() {
 
   const branchRoStatus = async (no, toStatus, refreshDetail = false) => {
     try {
+      if (toStatus === 'REJ' && !roRejectNote.trim()) {
+        setMsg({ ok: false, text: 'Vui lòng nhập lý do hủy lệnh sửa chữa.' })
+        return
+      }
       await api.repairOrderSetStatus(no, toStatus)
       setMsg({ ok: true, text: `Đã cập nhật trạng thái ${no} → ${toStatus}` })
       await loadRos()
@@ -96,11 +117,61 @@ export default function ServiceModulePage() {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
+  const handleExport = async (kind) => {
+    setExportBusy(kind)
+    setMsg(null)
+    try {
+      let payload
+      if (tab === 'ro') {
+        payload = {
+          title: 'Danh sách Lệnh sửa chữa Xưởng (RO)',
+          subtitle: `Tổng số ${ros.length} lệnh sửa chữa`,
+          sheetName: 'LenhSuaChua_RO',
+          columns: ['Số RO', 'Biển số', 'Khách hàng', 'Số CV', 'Số PT', 'Tổng tiền', 'Trạng thái'],
+          rows: ros.map(r => [r.roNo || r.rONo || r.RONo || '', r.licensePlate || '', r.cusName || '—', String(r.services ?? 0), String(r.parts ?? 0), fmtMoney(r.total), r.status || '']),
+        }
+      } else if (tab === 'parts') {
+        payload = {
+          title: 'Phiếu nhập kho & Đơn đặt hàng Phụ tùng',
+          subtitle: `${stockIns.length} phiếu nhập kho · ${orderParts.length} đơn đặt phụ tùng`,
+          sheetName: 'KhoPhuTung',
+          columns: ['Số phiếu nhập', 'Đại lý', 'Nhà cung cấp', 'Ngày nhập', 'Tổng tiền'],
+          rows: stockIns.map(x => [x.stockInNo || '—', x.dealerCode || '—', x.supplierCode || '—', fmtDate(x.stockInDate || x.createdDate), fmtMoney(x.totalAmount || x.amount)]),
+        }
+      } else {
+        payload = {
+          title: 'Danh mục Màn hình Dịch vụ Xưởng',
+          subtitle: `Tổng số ${SER_SCREENS.length} màn hình`,
+          sheetName: 'ManHinhDichVu',
+          columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
+          rows: SER_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
+        }
+      }
+      if (kind === 'xlsx') await exportTableXlsx(payload)
+      else await exportTablePdf(payload)
+      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
+    } catch (e) {
+      setMsg({ ok: false, text: e.message || 'Không thể kết xuất dữ liệu.' })
+    } finally {
+      setExportBusy('')
+    }
+  }
+
   return (
     <div>
       <PageHeader
         title="Dịch vụ Xưởng & Phụ tùng"
         subtitle="Tiếp nhận xe, quản lý Lệnh sửa chữa (RO), Công việc, Phụ tùng và Kho phụ tùng xưởng"
+        actions={
+          <div className="row">
+            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
+              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
+            </button>
+            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
+              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
+            </button>
+          </div>
+        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
@@ -202,7 +273,7 @@ export default function ServiceModulePage() {
               <table>
                 <thead><tr><th>Số RO</th><th>Biển số</th><th>Khách hàng</th><th>CV / PT</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
-                  {ros.map(r => {
+                  {roPager.slice.map(r => {
                     const roNo = r.roNo || r.rONo || r.RONo
                     const idx = RO_FLOW.indexOf(r.status)
                     const next = idx >= 0 && idx < RO_FLOW.length - 1 ? RO_FLOW[idx + 1] : null
@@ -222,9 +293,11 @@ export default function ServiceModulePage() {
                       </tr>
                     )
                   })}
+                  {ros.length === 0 && <tr><td colSpan={7} className="muted center">Không có dữ liệu lệnh sửa chữa.</td></tr>}
                 </tbody>
               </table>
             </div>
+            <Pager page={roPager.page} pageSize={roPager.pageSize} total={roPager.total} pageSizeOptions={roPager.pageSizeOptions} onPageSize={roPager.setPageSize} onPage={roPager.setPage} />
           </div>
 
           {roDetail && (() => {
@@ -233,6 +306,24 @@ export default function ServiceModulePage() {
             const curIdx = RO_FLOW.indexOf(curStatus)
             const nextStatus = curIdx >= 0 && curIdx < RO_FLOW.length - 1 ? RO_FLOW[curIdx + 1] : null
             const hdr = roDetail.ro || roDetail
+            const hasWarrantyLine = (roDetail.services || []).some(s => String(s.expenseType || '').toUpperCase() === 'ROWARRANTY')
+            const isPaused = hdr.flagPause === '0'
+            const hasLoyaltyCard = Boolean(hdr.cardNo && String(hdr.cardNo).trim())
+            const hasReception = Boolean(hdr.receptionFNo && String(hdr.receptionFNo).trim())
+            const canReject = !['RPRD', 'PAID', 'FNS', 'REJ'].includes(curStatus)
+
+            const timelineEvents = [
+              { stage: 'CRE/HRO', title: 'Tiếp nhận & Lập RO', actor: hdr.roCreateBy || hdr.createdBy || hdr.creator || 'CVDV', time: fmtDate(hdr.roCreateDate || hdr.createdDate || hdr.checkInDate), note: `Cấp KT ${hdr.levelOfInspection || '1'}`, state: 'done' },
+              { stage: 'INGA', title: 'Vào xưởng sửa chữa', time: fmtDate(hdr.startDate), note: isPaused ? 'Đang tạm dừng (FlagPause=0)' : undefined, state: curStatus === 'INGA' ? 'active' : hdr.startDate ? 'done' : 'pending' },
+              { stage: 'RPRD', title: 'Hoàn thành kỹ thuật', time: fmtDate(hdr.finishedDate), note: hdr.totalActHours ? `${hdr.totalActHours} giờ công thực tế` : undefined, state: curStatus === 'RPRD' ? 'active' : hdr.finishedDate ? 'done' : 'pending' },
+              { stage: 'CEND', title: 'Kiểm tra chất lượng cuối (QC)', time: fmtDate(hdr.checkEndDate), state: curStatus === 'CEND' ? 'active' : hdr.checkEndDate ? 'done' : 'pending' },
+              { stage: 'PAID', title: 'Thu ngân thanh toán', time: fmtDate(hdr.paidCreatedDate), note: hasLoyaltyCard ? `Thẻ hội viên: ${hdr.cardNo}` : undefined, state: curStatus === 'PAID' ? 'active' : hdr.paidCreatedDate ? 'done' : 'pending' },
+              { stage: 'FNS', title: 'Bàn giao xe hoàn tất', time: fmtDate(hdr.actualDeliveryDate), note: hasReception ? `Phiếu tiếp nhận: ${hdr.receptionFNo}` : undefined, state: curStatus === 'FNS' ? 'done' : 'pending' },
+            ]
+            if (curStatus === 'REJ') {
+              timelineEvents.push({ stage: 'REJ', title: 'Lệnh sửa chữa đã hủy', actor: hdr.logLUBy, time: fmtDate(hdr.rejectedAt || hdr.logLUDateTime), note: hdr.rejectNote || 'Đã hủy lệnh', state: 'danger' })
+            }
+
             return (
               <Modal
                 title={`Chi tiết Lệnh sửa chữa: ${curNo}`}
@@ -251,7 +342,7 @@ export default function ServiceModulePage() {
                           Chuyển → {RO_STEP_NAMES[nextStatus] || nextStatus}
                         </button>
                       )}
-                      {curStatus && curStatus !== 'REJ' && curStatus !== 'FNS' && (
+                      {canReject && (
                         <>
                           {curStatus !== 'W4P' && (
                             <button type="button" className="btn sm warning" onClick={() => branchRoStatus(curNo, 'W4P', true)}>Chờ phụ tùng</button>
@@ -259,6 +350,12 @@ export default function ServiceModulePage() {
                           {curStatus === 'W4P' && (
                             <button type="button" className="btn sm" onClick={() => branchRoStatus(curNo, 'HPA', true)}>Đã có phụ tùng</button>
                           )}
+                          <input
+                            style={{ width: 155 }}
+                            placeholder="Lý do hủy lệnh..."
+                            value={roRejectNote}
+                            onChange={e => setRoRejectNote(e.target.value)}
+                          />
                           <button type="button" className="btn sm danger" onClick={() => branchRoStatus(curNo, 'REJ', true)}>Hủy lệnh</button>
                         </>
                       )}
@@ -272,6 +369,15 @@ export default function ServiceModulePage() {
                   steps={['Tiếp nhận (HRO)', 'Vào xưởng (INGA)', 'Sửa xong (RPRD)', 'Kiểm tra (CEND)', 'Thanh toán (PAID)', 'Hoàn tất (FNS)']}
                   currentIdx={Math.max(0, RO_FLOW.indexOf(curStatus))}
                 />
+                <div className={`guard-box ${isPaused ? 'danger' : 'ok'}`}>
+                  <b>Kiểm soát Quy trình Xưởng (RO Guardrails):</b>{' '}
+                  {isPaused ? 'RO đang TẠM DỪNG (FlagPause=0) — chặn chuyển sang Sửa xong (RPRD). ' : 'Trạng thái xưởng bình thường. '}
+                  {hasLoyaltyCard && `Có thẻ hội viên ${hdr.cardNo} (cần đối trừ hội viên trước khi PAID). `}
+                  {hasReception && `Gắn phiếu tiếp nhận ${hdr.receptionFNo} (yêu cầu trạng thái Giao xe 'A' trước khi FNS). `}
+                  {hasWarrantyLine && 'Có hạng mục ROWARRANTY — lưu ý hạn nộp hồ sơ bảo hành ≤ 7 ngày sau RPRD. '}
+                  {!canReject && 'Lệnh đã hoàn thành sửa chữa/thanh toán — khóa chức năng hủy lệnh.'}
+                </div>
+                <StatusTimeline events={timelineEvents} />
                 <div className="dl">
                   <div className="dl-item"><span className="k">Số RO</span><span className="v mono">{curNo}</span></div>
                   <div className="dl-item"><span className="k">Biển số</span><span className="v">{hdr.licensePlate || '—'}</span></div>
@@ -286,8 +392,8 @@ export default function ServiceModulePage() {
                 <h4 style={{ margin: '0 0 6px' }}>Công việc</h4>
                 <div className="table-wrap" style={{ marginBottom: 12 }}>
                   <table>
-                    <thead><tr><th>Mã CV</th><th>Tên CV</th><th>Loại</th><th>Tiền công</th></tr></thead>
-                    <tbody>{(roDetail.services || []).map((s, i) => <tr key={i}><td className="mono">{s.serCode}</td><td>{s.serName}</td><td>{s.rOType}</td><td className="right">{fmtMoney(s.amount)}</td></tr>)}</tbody>
+                    <thead><tr><th>Mã CV</th><th>Tên CV</th><th>Loại</th><th>Chi phí</th><th>Tiền công</th></tr></thead>
+                    <tbody>{(roDetail.services || []).map((s, i) => <tr key={i}><td className="mono">{s.serCode}</td><td>{s.serName}</td><td>{s.rOType}</td><td>{s.expenseType || 'ROREPAIR'}</td><td className="right">{fmtMoney(s.amount)}</td></tr>)}</tbody>
                   </table>
                 </div>
                 <h4 style={{ margin: '0 0 6px' }}>Phụ tùng</h4>
@@ -313,11 +419,11 @@ export default function ServiceModulePage() {
                 <button type="button" className="btn xs" onClick={loadParts}>Tìm</button>
               </div>
             </div>
-            <div className="table-wrap" style={{ maxHeight: 420, overflowY: 'auto' }}>
+            <div className="table-wrap">
               <table>
                 <thead><tr><th>Số phiếu nhập</th><th>Đại lý</th><th>NCC</th><th>Ngày</th><th>Tổng tiền</th></tr></thead>
                 <tbody>
-                  {stockIns.slice(0, 60).map((x, i) => (
+                  {stockInPager.slice.map((x, i) => (
                     <tr key={x.stockInNo || i} className="clickable" onClick={() => setPartDocDetail({ kind: 'stockin', data: x })}>
                       <td className="mono"><b>{x.stockInNo || '—'}</b></td>
                       <td>{x.dealerCode || '—'}</td>
@@ -330,15 +436,16 @@ export default function ServiceModulePage() {
                 </tbody>
               </table>
             </div>
+            <Pager page={stockInPager.page} pageSize={stockInPager.pageSize} total={stockInPager.total} pageSizeOptions={stockInPager.pageSizeOptions} onPageSize={stockInPager.setPageSize} onPage={stockInPager.setPage} />
           </div>
 
           <div className="card">
             <div className="card-header"><h3 className="card-title">Đơn đặt hàng phụ tùng ({orderParts.length})</h3></div>
-            <div className="table-wrap" style={{ maxHeight: 420, overflowY: 'auto' }}>
+            <div className="table-wrap">
               <table>
                 <thead><tr><th>Số đơn PT</th><th>Đại lý</th><th>Ngày đặt</th><th>Trạng thái</th></tr></thead>
                 <tbody>
-                  {orderParts.slice(0, 60).map((x, i) => (
+                  {orderPartsPager.slice.map((x, i) => (
                     <tr key={x.orderPartNo || i} className="clickable" onClick={() => setPartDocDetail({ kind: 'orderpart', data: x })}>
                       <td className="mono"><b>{x.orderPartNo || '—'}</b></td>
                       <td>{x.dealerCode || '—'}</td>
@@ -350,6 +457,7 @@ export default function ServiceModulePage() {
                 </tbody>
               </table>
             </div>
+            <Pager page={orderPartsPager.page} pageSize={orderPartsPager.pageSize} total={orderPartsPager.total} pageSizeOptions={orderPartsPager.pageSizeOptions} onPageSize={orderPartsPager.setPageSize} onPage={orderPartsPager.setPage} />
           </div>
           {partDocDetail && (
             <Modal

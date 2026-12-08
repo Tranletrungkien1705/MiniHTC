@@ -1,10 +1,20 @@
 import React, { useEffect, useState } from 'react'
-import { addDaysIso, api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, todayIso } from '../api'
+import { addDaysIso, api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, isAuthenticated, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { cleanScreenText, Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
-import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
+import { cleanScreenText, Flash, Modal, Pager, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
+import { Icon, StatusTimeline, WorkflowStepper } from '../components/EnterprisePrimitives'
 
 const FIN_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'finance')
+
+function daysUntil(dateVal) {
+  if (!dateVal) return null
+  const d = new Date(dateVal)
+  if (Number.isNaN(d.getTime())) return null
+  const now = new Date()
+  now.setHours(0, 0, 0, 0)
+  d.setHours(0, 0, 0, 0)
+  return Math.round((d.getTime() - now.getTime()) / 86400000)
+}
 
 export default function FinanceModulePage() {
   const [tab, setTab] = useQueryTab('pm', ['pm', 'grt', 'mort', 'vat', 'screens'])
@@ -23,6 +33,9 @@ export default function FinanceModulePage() {
   // 2. BankGrt
   const [grts, setGrts] = useState([])
   const [grtDetail, setGrtDetail] = useState(null)
+  const [grtTermActual, setGrtTermActual] = useState(45)
+  const [grtRejectReason, setGrtRejectReason] = useState('')
+  const [grtExtendDate, setGrtExtendDate] = useState(addDaysIso(30))
   const [grtFilter, setGrtFilter] = useState({ dealer: '', bank: '', grtNo: '', status: '' })
   const [grtForm, setGrtForm] = useState({
     dealerCode: '', bankCode: '', bankGuaranteeNo: '', guaranteeType: 'BL', term: 45,
@@ -50,10 +63,27 @@ export default function FinanceModulePage() {
     cars: [{ vin: '', modelCode: '', engineNo: '', brandName: 'HYUNDAI', invoiceNoFactory: '', htcUnitPrice: 650000000 }]
   })
 
-  const loadPms = async () => { try { const r = await api.bankPms(pmFilter); setPms(r.items); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] } }
-  const loadGrts = async () => { try { const r = await api.bankGrts(grtFilter); setGrts(r.items); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] } }
-  const loadMorts = async () => { try { const r = await api.bankMortages(mortFilter); setMorts(r.items); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] } }
-  const loadVats = async () => { try { const r = await api.vatInvoices(vatFilter); setVats(r.items); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] } }
+  const pmPager = useClientPager(pms, 15)
+  const grtPager = useClientPager(grts, 15)
+  const mortPager = useClientPager(morts, 15)
+  const vatPager = useClientPager(vats, 15)
+
+  const loadPms = async () => {
+    if (!(await isAuthenticated())) return []
+    try { const r = await api.bankPms(pmFilter); setPms(r.items); pmPager.setPage(1); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] }
+  }
+  const loadGrts = async () => {
+    if (!(await isAuthenticated())) return []
+    try { const r = await api.bankGrts(grtFilter); setGrts(r.items); grtPager.setPage(1); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] }
+  }
+  const loadMorts = async () => {
+    if (!(await isAuthenticated())) return []
+    try { const r = await api.bankMortages(mortFilter); setMorts(r.items); mortPager.setPage(1); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] }
+  }
+  const loadVats = async () => {
+    if (!(await isAuthenticated())) return []
+    try { const r = await api.vatInvoices(vatFilter); setVats(r.items); vatPager.setPage(1); return r.items } catch (e) { setMsg({ ok: false, text: e.message }); return [] }
+  }
 
   const openPmDetail = async (p) => {
     try {
@@ -77,20 +107,61 @@ export default function FinanceModulePage() {
   const openGrtDetail = async (g) => {
     try {
       const d = await api.bankGrtCars(g.guaranteeNo)
-      setGrtDetail({ header: g, cars: d.cars || d.items || [] })
+      const merged = { ...g, ...d }
+      setGrtTermActual(Number(merged.termActual || merged.term || 45))
+      setGrtRejectReason('')
+      setGrtExtendDate(merged.dateExpired ? String(merged.dateExpired).slice(0, 10) : addDaysIso(30))
+      setGrtDetail({ header: merged, cars: d.cars || d.items || [] })
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
-  const doGrtAct = async (g, act, refreshDetail = false) => {
+  const doGrtAct = async (g, act, refreshDetail = false, custom = {}) => {
     try {
-      const params = act === 'approve' ? { termActualQ: g.term || 45 } : {}
+      if (act === 'approve') {
+        const regTerm = Number(g.term || 0)
+        const actTerm = Number(custom.termActualQ ?? g.termActual ?? g.term ?? 45)
+        if (regTerm < 3) {
+          setMsg({ ok: false, text: `Guardrail: Kỳ hạn đăng ký phải >= 3 ngày (đang là ${regTerm}).` })
+          return
+        }
+        if (actTerm < 3) {
+          setMsg({ ok: false, text: `Guardrail: Kỳ hạn thực tế (TermActual) phải >= 3 ngày (đang là ${actTerm}).` })
+          return
+        }
+      }
+      if (act === 'reject' && custom.requireReason && !String(custom.remark || '').trim()) {
+        setMsg({ ok: false, text: 'Vui lòng nhập lý do từ chối Bảo lãnh trước khi xác nhận.' })
+        return
+      }
+      const params = act === 'approve'
+        ? { termActualQ: Number(custom.termActualQ ?? g.termActual ?? g.term ?? 45) }
+        : act === 'reject' && custom.remark
+          ? { remark: String(custom.remark).trim() }
+          : {}
       await api.bankGrtAction(g.guaranteeNo, act, params)
-      setMsg({ ok: true, text: `Đã cập nhật bảo lãnh ${g.guaranteeNo}` })
+      setMsg({ ok: true, text: `Đã cập nhật bảo lãnh ${g.guaranteeNo} (${act})` })
       const items = await loadGrts()
       if (refreshDetail) {
         const fresh = items.find(x => x.guaranteeNo === g.guaranteeNo)
         if (fresh) await openGrtDetail(fresh)
       }
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+
+  const extendGrtExpiry = async () => {
+    if (!grtDetail?.header?.guaranteeNo || !grtExtendDate) return
+    const vins = (grtDetail.cars || []).map(c => c.vin || c.vIN).filter(Boolean)
+    if (vins.length === 0) {
+      setMsg({ ok: false, text: 'Bảo lãnh chưa có danh sách VIN để gia hạn.' })
+      return
+    }
+    try {
+      await api.bankGrtEditExpiry(grtDetail.header.guaranteeNo, {
+        lines: vins.map(vin => ({ vin, dateExpired: grtExtendDate }))
+      })
+      setMsg({ ok: true, text: `Đã gia hạn ngày hết hạn BL ${grtDetail.header.guaranteeNo} đến ${fmtDate(grtExtendDate)} (${vins.length} xe).` })
+      await loadGrts()
+      await openGrtDetail(grtDetail.header)
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
@@ -133,10 +204,15 @@ export default function FinanceModulePage() {
   }
 
   useEffect(() => {
-    if (tab === 'pm') loadPms()
-    else if (tab === 'grt') loadGrts()
-    else if (tab === 'mort') loadMorts()
-    else if (tab === 'vat') loadVats()
+    const loadCurrent = () => {
+      if (tab === 'pm') loadPms()
+      else if (tab === 'grt') loadGrts()
+      else if (tab === 'mort') loadMorts()
+      else if (tab === 'vat') loadVats()
+    }
+    loadCurrent()
+    window.addEventListener('minihtc:auth-changed', loadCurrent)
+    return () => window.removeEventListener('minihtc:auth-changed', loadCurrent)
   }, [tab])
 
   const createPm = async (e) => {
@@ -317,7 +393,7 @@ export default function FinanceModulePage() {
               <table>
                 <thead><tr><th>Số PM</th><th>Đại lý</th><th>NH nhận</th><th>Tổng tiền</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
                 <tbody>
-                  {pms.map(p => (
+                  {pmPager.slice.map(p => (
                     <tr key={p.paymentNo} className="clickable" onClick={() => openPmDetail(p)}>
                       <td className="mono"><b>{p.paymentNo}</b></td>
                       <td>{p.dealerCode}</td>
@@ -332,9 +408,11 @@ export default function FinanceModulePage() {
                       </td>
                     </tr>
                   ))}
+                  {pmPager.slice.length === 0 && <tr><td colSpan={7} className="muted center">Không có phiếu thanh toán phù hợp.</td></tr>}
                 </tbody>
               </table>
             </div>
+            <Pager page={pmPager.page} pageSize={pmPager.pageSize} total={pmPager.total} onPage={pmPager.setPage} onPageSize={pmPager.setPageSize} />
           </div>
 
           {pmDetail && (
@@ -363,6 +441,13 @@ export default function FinanceModulePage() {
               <WorkflowStepper
                 steps={['Khởi tạo (P)', 'Đã duyệt (A)', 'Đã xác nhận / Đẩy NH']}
                 currentIdx={pmDetail.header?.pmtBakingStatus === '1' ? 2 : pmDetail.header?.paymentStatus === 'A' ? 1 : 0}
+              />
+              <StatusTimeline
+                events={[
+                  { label: 'Khởi tạo Phiếu TT (P)', state: 'done', detail: fmtDate(pmDetail.header?.createdDate || pmDetail.header?.createdAt) },
+                  { label: 'Duyệt Phiếu TT (A)', state: pmDetail.header?.paymentStatus === 'R' ? 'err' : pmDetail.header?.paymentStatus === 'A' ? 'done' : 'active', detail: pmDetail.header?.paymentStatus === 'A' ? 'Đã phê duyệt' : pmDetail.header?.paymentStatus === 'R' ? 'Đã từ chối' : 'Chờ duyệt' },
+                  { label: 'Đẩy / Xác nhận Ngân hàng', state: pmDetail.header?.pmtBakingStatus === '1' ? 'done' : pmDetail.header?.paymentStatus === 'A' ? 'active' : 'wait', detail: pmDetail.header?.pmtBakingStatus === '1' ? 'Hoàn tất đối soát NH' : 'Chờ xác nhận' },
+                ]}
               />
               <div className="dl">
                 <div className="dl-item"><span className="k">Số phiếu TT</span><span className="v mono">{pmDetail.header?.paymentNo}</span></div>
@@ -437,77 +522,170 @@ export default function FinanceModulePage() {
             </div>
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Số BL</th><th>Số BL NH</th><th>Đại lý</th><th>Ngân hàng</th><th>Loại</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                <thead><tr><th>Số BL</th><th>Số BL NH</th><th>Đại lý</th><th>Ngân hàng</th><th>Loại</th><th>Hết hạn</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
-                  {grts.map(g => (
-                    <tr key={g.guaranteeNo} className="clickable" onClick={() => openGrtDetail(g)}>
-                      <td className="mono"><b>{g.guaranteeNo}</b></td>
-                      <td>{g.bankGuaranteeNo || '—'}</td>
-                      <td>{g.dealerCode}</td>
-                      <td>{g.bankCode}</td>
-                      <td>{g.guaranteeType}</td>
-                      <td className="right">{fmtMoney(g.totalAmount)}</td>
-                      <td><StatusBadge value={g.status} /></td>
-                      <td className="row" onClick={e => e.stopPropagation()}>
-                        <button type="button" className="btn xs ghost" onClick={() => openGrtDetail(g)}>Chi tiết</button>
-                        {g.status === 'P' && <button type="button" className="btn xs success" onClick={() => doGrtAct(g, 'approve')}>Duyệt</button>}
-                        {g.status === 'P' && <button type="button" className="btn xs danger" onClick={() => doGrtAct(g, 'reject')}>Từ chối</button>}
-                      </td>
-                    </tr>
-                  ))}
+                  {grtPager.slice.map(g => {
+                    const leftDays = g.flagSettled === '1' ? null : daysUntil(g.dateExpired)
+                    const expiring = leftDays !== null && leftDays <= 30
+                    return (
+                      <tr key={g.guaranteeNo} className="clickable" onClick={() => openGrtDetail(g)}>
+                        <td className="mono"><b>{g.guaranteeNo}</b></td>
+                        <td>{g.bankGuaranteeNo || '—'}</td>
+                        <td>{g.dealerCode}</td>
+                        <td>{g.bankCode}</td>
+                        <td>{g.guaranteeType}</td>
+                        <td>
+                          <span>{fmtDate(g.dateExpired)}</span>
+                          {expiring && <span className={`badge ${leftDays < 0 ? 'danger' : 'warning'}`} style={{ marginLeft: 4 }}>{leftDays < 0 ? `Quá hạn ${Math.abs(leftDays)}n` : `Còn ${leftDays}n`}</span>}
+                        </td>
+                        <td className="right">{fmtMoney(g.totalAmount)}</td>
+                        <td>
+                          <StatusBadge value={g.status} />
+                          {g.flagSettled === '1' && <span className="badge info" style={{ marginLeft: 4 }}>Đã tất toán</span>}
+                        </td>
+                        <td className="row" onClick={e => e.stopPropagation()}>
+                          <button type="button" className="btn xs ghost" onClick={() => openGrtDetail(g)}>Chi tiết</button>
+                          {g.status === 'P' && <button type="button" className="btn xs success" onClick={() => doGrtAct(g, 'approve')}>Duyệt</button>}
+                          {g.status === 'P' && <button type="button" className="btn xs danger" onClick={() => openGrtDetail(g)}>Từ chối</button>}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                  {grtPager.slice.length === 0 && <tr><td colSpan={9} className="muted center">Không có thư bảo lãnh phù hợp.</td></tr>}
                 </tbody>
               </table>
             </div>
+            <Pager page={grtPager.page} pageSize={grtPager.pageSize} total={grtPager.total} onPage={grtPager.setPage} onPageSize={grtPager.setPageSize} />
           </div>
 
-          {grtDetail && (
-            <Modal
-              title={`Chi tiết Thư bảo lãnh: ${grtDetail.header?.guaranteeNo}`}
-              size="wide"
-              onClose={() => setGrtDetail(null)}
-              footer={
-                <>
-                  {grtDetail.header?.status === 'P' && (
-                    <div className="row" style={{ marginRight: 'auto' }}>
-                      <button type="button" className="btn sm success" onClick={() => doGrtAct(grtDetail.header, 'approve', true)}>Duyệt Bảo lãnh</button>
-                      <button type="button" className="btn sm danger" onClick={() => doGrtAct(grtDetail.header, 'reject', true)}>Từ chối</button>
+          {grtDetail && (() => {
+            const gh = grtDetail.header || {}
+            const isPending = gh.status === 'P'
+            const isApproved = gh.status === 'A'
+            const isSettled = gh.flagSettled === '1'
+            const leftDays = isSettled ? null : daysUntil(gh.dateExpired)
+            const derivedWarning = Math.max(0, Number(grtTermActual || 0) - 3)
+            const termInvalid = Number(gh.term || 0) < 3 || Number(grtTermActual || 0) < 3
+            return (
+              <Modal
+                title={`Chi tiết Thư bảo lãnh: ${gh.guaranteeNo}`}
+                size="wide"
+                onClose={() => setGrtDetail(null)}
+                footer={
+                  <>
+                    {isPending && (
+                      <div className="row" style={{ marginRight: 'auto', flexWrap: 'wrap' }}>
+                        <button type="button" className="btn sm success" disabled={termInvalid} onClick={() => doGrtAct(gh, 'approve', true, { termActualQ: grtTermActual })}>Duyệt Bảo lãnh</button>
+                        <button type="button" className="btn sm danger" onClick={() => doGrtAct(gh, 'reject', true, { requireReason: true, remark: grtRejectReason })}>Từ chối BL</button>
+                      </div>
+                    )}
+                    {isApproved && !isSettled && (
+                      <div className="row" style={{ marginRight: 'auto' }}>
+                        <button type="button" className="btn sm success" onClick={() => doGrtAct(gh, 'settle', true)}>Tất toán Bảo lãnh</button>
+                      </div>
+                    )}
+                    <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Thư Bảo lãnh</button>
+                    <button type="button" className="btn sm" onClick={() => setGrtDetail(null)}>Đóng</button>
+                  </>
+                }
+              >
+                <WorkflowStepper
+                  steps={['Khởi tạo (P)', gh.status === 'R' ? 'Đã từ chối (R)' : 'Đã duyệt (A)', 'Tất toán Bảo lãnh']}
+                  currentIdx={isSettled ? 2 : (isApproved || gh.status === 'R') ? 1 : 0}
+                />
+                <StatusTimeline
+                  events={[
+                    { label: 'Khởi tạo Thư bảo lãnh (P)', state: 'done', detail: `${fmtDate(gh.createdDate || gh.createdAt)} · ${gh.createdBy || 'system'}` },
+                    {
+                      label: gh.status === 'R' ? 'Từ chối phê duyệt (R)' : 'Phê duyệt & Kiểm tra Kỳ hạn (A)',
+                      state: gh.status === 'R' ? 'err' : isApproved ? 'done' : 'active',
+                      detail: isApproved
+                        ? `${fmtDate(gh.approvedAt)}${gh.approvedBy ? ` · ${gh.approvedBy}` : ''} · Thực tế ${gh.termActual ?? gh.term}n (Cảnh báo ${gh.termWarning ?? Math.max(0, (gh.termActual ?? gh.term ?? 0) - 3)}n)`
+                        : gh.status === 'R'
+                          ? `${gh.approvedBy || ''} ${gh.remarkReject ? `· ${gh.remarkReject}` : ''}`
+                          : `Kỳ hạn ĐK ${gh.term || 0}n >= 3n · Cảnh báo trước 3n`
+                    },
+                    {
+                      label: 'Theo dõi Hạn mức & Hiệu lực',
+                      state: leftDays !== null && leftDays < 0 ? 'err' : leftDays !== null && leftDays <= 30 ? 'active' : isApproved ? 'done' : 'wait',
+                      detail: `Mở ${fmtDate(gh.dateOpen)} → Hết hạn ${fmtDate(gh.dateExpired)}${leftDays !== null ? (leftDays < 0 ? ` · QUÁ HẠN ${Math.abs(leftDays)} ngày` : ` · Còn ${leftDays} ngày`) : ''}`
+                    },
+                    {
+                      label: 'Tất toán / Giải phóng BL',
+                      state: isSettled ? 'done' : gh.status === 'R' ? 'err' : isApproved ? 'active' : 'wait',
+                      detail: isSettled ? `Đã tất toán (${fmtDate(gh.settledAt || gh.dateEnd)})` : `Tổng ${(grtDetail.cars || []).length} xe · ${fmtMoney(gh.totalAmount)}`
+                    },
+                  ]}
+                />
+
+                {isPending && (
+                  <div className="guard-box">
+                    <div className="guard-title">Kiểm soát phê duyệt Bảo lãnh (Guardrails)</div>
+                    <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(175px,1fr))', marginBottom: 8 }}>
+                      <div>
+                        <label>Kỳ hạn thực tế (TermActual &gt;= 3) *</label>
+                        <input type="number" min="1" value={grtTermActual} onChange={e => setGrtTermActual(Number(e.target.value) || 0)} />
+                      </div>
+                      <div>
+                        <label>Kỳ cảnh báo dẫn xuất (TermWarning)</label>
+                        <input readOnly value={`${derivedWarning} ngày (TermActual - 3)`} />
+                      </div>
+                      <div>
+                        <label>Lý do từ chối (khi bấm Từ chối)</label>
+                        <input placeholder="Nhập lý do từ chối..." value={grtRejectReason} onChange={e => setGrtRejectReason(e.target.value)} />
+                      </div>
                     </div>
-                  )}
-                  {grtDetail.header?.status === 'A' && grtDetail.header?.flagSettled !== '1' && (
-                    <div className="row" style={{ marginRight: 'auto' }}>
-                      <button type="button" className="btn sm success" onClick={() => doGrtAct(grtDetail.header, 'settle', true)}>Tất toán Bảo lãnh</button>
+                    {termInvalid && <div className="badge danger">Chặn duyệt: Cả kỳ hạn đăng ký ({gh.term || 0}n) và kỳ hạn thực tế ({grtTermActual}n) bắt buộc &gt;= 3 ngày.</div>}
+                  </div>
+                )}
+
+                {isApproved && !isSettled && (
+                  <div className="guard-box">
+                    <div className="guard-title">
+                      Checklist Hiệu lực &amp; Tất toán ({(grtDetail.cars || []).length} xe · {fmtMoney(gh.totalAmount)})
                     </div>
-                  )}
-                  <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Thư Bảo lãnh</button>
-                  <button type="button" className="btn sm" onClick={() => setGrtDetail(null)}>Đóng</button>
-                </>
-              }
-            >
-              <WorkflowStepper
-                steps={['Khởi tạo (P)', 'Đã duyệt (A)', 'Tất toán']}
-                currentIdx={grtDetail.header?.flagSettled === '1' ? 2 : grtDetail.header?.status === 'A' ? 1 : 0}
-              />
-              <div className="dl">
-                <div className="dl-item"><span className="k">Số BL</span><span className="v mono">{grtDetail.header?.guaranteeNo}</span></div>
-                <div className="dl-item"><span className="k">Số BL NH</span><span className="v">{grtDetail.header?.bankGuaranteeNo || '—'}</span></div>
-                <div className="dl-item"><span className="k">Đại lý</span><span className="v">{grtDetail.header?.dealerCode}</span></div>
-                <div className="dl-item"><span className="k">Ngân hàng</span><span className="v">{grtDetail.header?.bankCode}</span></div>
-                <div className="dl-item"><span className="k">Kỳ hạn</span><span className="v">{grtDetail.header?.term ? `${grtDetail.header.term} ngày` : '—'}</span></div>
-                <div className="dl-item"><span className="k">Tổng tiền</span><span className="v">{fmtMoney(grtDetail.header?.totalAmount)}</span></div>
-                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={grtDetail.header?.status} /></span></div>
-              </div>
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>VIN</th><th>Giá trị BL</th><th>% BL</th><th>Trạng thái</th></tr></thead>
-                  <tbody>
-                    {(grtDetail.cars || []).map((c, i) => (
-                      <tr key={i}><td className="mono">{c.vin || c.vIN}</td><td className="right">{fmtMoney(c.grtValue)}</td><td>{c.grtPercent}%</td><td><StatusBadge value={c.guaranteeDetailStatus || 'P'} /></td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Modal>
-          )}
+                    {leftDays !== null && leftDays <= 30 && (
+                      <div className="badge warning" style={{ marginBottom: 8 }}>
+                        {leftDays < 0 ? `Cảnh báo SLA: Thư bảo lãnh đã quá hạn ${Math.abs(leftDays)} ngày!` : `Cảnh báo SLA 30 ngày: Thư bảo lãnh sắp hết hạn (còn ${leftDays} ngày).`}
+                      </div>
+                    )}
+                    <div className="row" style={{ flexWrap: 'wrap' }}>
+                      <span className="muted" style={{ fontSize: 12 }}>Gia hạn ngày hết hạn theo lô VIN:</span>
+                      <input type="date" style={{ width: 155 }} value={grtExtendDate} onChange={e => setGrtExtendDate(e.target.value)} />
+                      <button type="button" className="btn xs ghost" onClick={extendGrtExpiry}>Cập nhật ngày hết hạn</button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="dl">
+                  <div className="dl-item"><span className="k">Số BL</span><span className="v mono">{gh.guaranteeNo}</span></div>
+                  <div className="dl-item"><span className="k">Số BL NH</span><span className="v">{gh.bankGuaranteeNo || '—'}</span></div>
+                  <div className="dl-item"><span className="k">Đại lý</span><span className="v">{gh.dealerCode}</span></div>
+                  <div className="dl-item"><span className="k">Ngân hàng</span><span className="v">{gh.bankCode}</span></div>
+                  <div className="dl-item"><span className="k">Kỳ hạn / Thực tế</span><span className="v">{gh.term ? `${gh.term}n` : '—'} / {gh.termActual ? `${gh.termActual}n` : '—'}</span></div>
+                  <div className="dl-item"><span className="k">Ngày hết hạn</span><span className="v">{fmtDate(gh.dateExpired)}</span></div>
+                  <div className="dl-item"><span className="k">Tổng tiền / Phí</span><span className="v">{fmtMoney(gh.totalAmount)}{gh.fee ? ` · Phí ${fmtMoney(gh.fee)}` : ''}</span></div>
+                  <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={gh.status} /></span></div>
+                </div>
+                <div className="table-wrap">
+                  <table>
+                    <thead><tr><th>VIN</th><th>Giá trị BL</th><th>% BL</th><th>Hết hạn VIN</th><th>Trạng thái</th></tr></thead>
+                    <tbody>
+                      {(grtDetail.cars || []).map((c, i) => (
+                        <tr key={i}>
+                          <td className="mono">{c.vin || c.vIN}</td>
+                          <td className="right">{fmtMoney(c.grtValue)}</td>
+                          <td>{c.grtPercent}%</td>
+                          <td>{fmtDate(c.dateExpired)}</td>
+                          <td><StatusBadge value={c.guaranteeDetailStatus || 'P'} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Modal>
+            )
+          })()}
         </>
       )}
 
@@ -536,7 +714,7 @@ export default function FinanceModulePage() {
               <table>
                 <thead><tr><th>VIN</th><th>Đại lý</th><th>Model</th><th>NH thế chấp</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
-                  {morts.map(m => (
+                  {mortPager.slice.map(m => (
                     <tr key={m.vin} className="clickable" onClick={() => setMortDetail(m)}>
                       <td className="mono"><b>{m.vin}</b></td>
                       <td>{m.dealerCode}</td>
@@ -549,9 +727,11 @@ export default function FinanceModulePage() {
                       </td>
                     </tr>
                   ))}
+                  {mortPager.slice.length === 0 && <tr><td colSpan={6} className="muted center">Không có hồ sơ thế chấp.</td></tr>}
                 </tbody>
               </table>
             </div>
+            <Pager page={mortPager.page} pageSize={mortPager.pageSize} total={mortPager.total} onPage={mortPager.setPage} onPageSize={mortPager.setPageSize} />
           </div>
 
           {mortDetail && (
@@ -629,7 +809,7 @@ export default function FinanceModulePage() {
               <table>
                 <thead><tr><th>Mã HĐ VAT</th><th>Đại lý</th><th>Ký hiệu</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
-                  {vats.map(v => (
+                  {vatPager.slice.map(v => (
                     <tr key={v.htcInvoiceCode} className="clickable" onClick={() => openVatDetail(v)}>
                       <td className="mono"><b>{v.htcInvoiceCode}</b></td>
                       <td>{v.dealerCode}</td>
@@ -642,9 +822,11 @@ export default function FinanceModulePage() {
                       </td>
                     </tr>
                   ))}
+                  {vatPager.slice.length === 0 && <tr><td colSpan={6} className="muted center">Không có hóa đơn VAT phù hợp.</td></tr>}
                 </tbody>
               </table>
             </div>
+            <Pager page={vatPager.page} pageSize={vatPager.pageSize} total={vatPager.total} onPage={vatPager.setPage} onPageSize={vatPager.setPageSize} />
           </div>
 
           {vatDetail && (
@@ -685,6 +867,13 @@ export default function FinanceModulePage() {
               <WorkflowStepper
                 steps={['Chờ duyệt (P)', 'Đã duyệt / Phát hành (F)']}
                 currentIdx={(vatDetail.header?.status === 'F' || vatDetail.header?.vatHTCStatus === 'F') ? 1 : 0}
+              />
+              <StatusTimeline
+                events={[
+                  { label: 'Khởi tạo Hóa đơn VAT (P)', state: 'done', detail: `${vatDetail.header?.htcInvoiceCode} · ĐL ${vatDetail.header?.dealerCode}` },
+                  { label: 'Gán số hóa đơn chính thức', state: vatDetail.header?.htcInvoiceNo ? 'done' : 'active', detail: vatDetail.header?.htcInvoiceNo ? `Số HĐ ${vatDetail.header.htcInvoiceNo}` : 'Chưa gán số HĐ (>= 7 ký tự số)' },
+                  { label: 'Duyệt & Phát hành (F)', state: (vatDetail.header?.status === 'F' || vatDetail.header?.vatHTCStatus === 'F') ? 'done' : vatDetail.header?.status === 'R' ? 'err' : 'wait', detail: (vatDetail.header?.status === 'F' || vatDetail.header?.vatHTCStatus === 'F') ? 'Đã phát hành' : 'Chờ duyệt' },
+                ]}
               />
               <div className="dl">
                 <div className="dl-item"><span className="k">Mã HĐ VAT</span><span className="v mono">{vatDetail.header?.htcInvoiceCode}</span></div>

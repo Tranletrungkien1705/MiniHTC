@@ -257,7 +257,7 @@ export const TOP_MODULES = [
           { to: '/mod/master?tab=banks', label: 'Ngân hàng (Mst_Bank)', icon: 'finance' },
           { to: '/mod/master?tab=vehicles', label: 'Model · Spec · Màu', icon: 'car' },
           { to: '/mod/master?tab=generic', label: 'Danh mục chung (40+)', icon: 'settings' },
-          { to: '/mod/master?tab=all_masters', label: 'Tất cả Danh mục Master (138+)', icon: 'layers', badge: modCount('master') },
+          { to: '/mod/master?tab=all_masters', label: 'Tất cả Danh mục Master (180)', icon: 'layers', badge: modCount('master') },
           { to: '/mod/master?tab=screens', label: 'Danh mục màn Master', icon: 'file', badge: modCount('master') },
         ],
       },

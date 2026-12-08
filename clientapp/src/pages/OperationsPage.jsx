@@ -27,7 +27,7 @@ export default function OperationsPage() {
         rows: list.map((s, idx) => [
           String(idx + 1),
           cleanScreenText(s.title) || s.title,
-          s.badge || (tab === 'ops' ? 'Vận hành' : 'Nền tảng'),
+          cleanScreenText(s.badge) || (tab === 'ops' ? 'Vận hành' : 'Nền tảng'),
           s.file,
         ]),
       }

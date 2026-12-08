@@ -8953,8 +8953,8 @@ app.MapGet("/api/bankgrts/{no}/cars", async (string no, AppDbContext db, ITenant
     if (g is null) return Results.NotFound(new { error = "CommonAppData_PaymentGuaranteeNotFound", no });
     var cars = await db.BankGuaranteeDtls.Where(c => c.OrgId == t.OrgId && c.GuaranteeId == g.Id)
         .Select(c => new { c.VIN, c.GrtValue, c.GrtValueOrg, c.GrtPercent, c.DiscountValue, c.DiscountPercent, c.DateStart, c.DateWarning, c.DateExpired, c.GuaranteeDetailStatus, c.DateEnd, c.DeferredPaymentDays, c.FlagDtlDiscount, c.CarId, c.RemarkCancel, c.CancelDTime, c.CancelBy, c.TotalCompletedDate, c.DiscountDays, c.DateRecieveGrtRoot, c.OSODGrtEndDate, c.SOCode, c.DlrCtrNo, c.NumberOfDaysDeferredPayment, c.FlagDealerContractDMS40, c.GrtClaimExtType, c.GrtDateExpired, c.GrtDateStart, c.GrtDateEnd, c.VHHTCInvoiceDate, c.DateStartUpdateDTime, c.DCPType, c.DCPTypeName, c.CreatedDate, c.CreatedBy }).ToListAsync();   // #Round124 §12
-    return Results.Ok(new { g.GuaranteeNo, g.DealerCode, g.BankCode, g.BankGuaranteeNo, g.GuaranteeType, g.Term, g.DateOpen, g.DateExpired, g.DateEnd, g.DateRecieveGrtRoot,
-        g.Status, g.FlagSettled, g.TotalAmount, g.CreatedAt, g.CreatedDate, g.CreatedBy, g.ApprovedAt, g.CancelDate, g.CancelBy, g.TypeFee, g.NumberOfGuaranteeExt,   // #1371 §12 + #30084, §12 TotalCompletedDate, DiscountDays, TypeFee, NumberOfGuaranteeExt, #Round124 §12
+    return Results.Ok(new { g.GuaranteeNo, g.DealerCode, g.BankCode, g.BankGuaranteeNo, g.GuaranteeType, g.Term, g.TermActual, g.TermWarning, g.DateOpen, g.DateExpired, g.DateEnd, g.DateRecieveGrtRoot,
+        g.Status, g.FlagSettled, g.TotalAmount, g.Fee, g.DiscountPmtValue, g.DiscountPmtDate, g.Remark, g.RemarkReject, g.CreatedAt, g.CreatedDate, g.CreatedBy, g.ApprovedAt, g.ApprovedBy, g.SettledAt, g.CancelDate, g.CancelBy, g.TypeFee, g.NumberOfGuaranteeExt,   // #1371 §12 + #30084, §12 TotalCompletedDate, DiscountDays, TypeFee, NumberOfGuaranteeExt, #Round124 §12
         count = cars.Count, cars });
 }).RequireAuthorization();
 
@@ -92803,8 +92803,8 @@ app.MapGet("/api/salesorders/{no}/lines", async (string no, AppDbContext db, ITe
     var lines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && l.SalesOrderId == o.Id)
         .Select(l => new { l.ModelCode, l.SpecCode, l.ColorCode, l.ContractType, l.YearProduction, l.RequestedQuantity, l.RequestedDate, l.UnitPrice, l.RemarkDL, l.ApprovedQuantity, l.ApprovedDate, l.UnitPriceInit, l.MapVINRanking, l.Remark, l.CarId, l.CreatedDate, l.CreatedBy, l.LogLUDateTime, l.LogLUBy }).ToListAsync();
     return Results.Ok(new { o.SoCode, o.OrderType, o.PayType, o.DealerCode, o.Status, o.CreatedAt, o.SentAt,
-        o.SalesPolicy, o.ExpectedMonth, o.OrderMonth, o.ApprovedDate2, o.FlagPmtDelayDone, o.PenalizeActual, o.LatestDeliveryDate, o.Approved1At, o.Approved2At, o.RejectReason,   // #1391 §12, ApprovedDate2
-        o.ApprovedDateOld, o.DepositDutyEndDateOld, o.GrtEndDateOld, o.CarDueDateOld, o.UpdDTime, o.UpdBy,
+        o.SPCode, o.SalesPolicy, o.ExpectedMonth, o.ProductionMonth, o.OrderMonth, o.ApprovedDate2, o.FlagPmtDelayDone, o.PenalizeActual, o.LatestDeliveryDate, o.Approved1At, o.Approved2At, o.ApprovedBy1, o.RejectReason, o.RejectedAt,   // #1391 §12, ApprovedDate2
+        o.DepositDutyEndDate, o.GrtEndDate, o.CarDueDate, o.ApprovedDateOld, o.DepositDutyEndDateOld, o.GrtEndDateOld, o.CarDueDateOld, o.UpdDTime, o.UpdBy,
         o.CreatedDate, o.CreatedBy, o.ApprovedDate1, o.ApprovedBy2,
         count = lines.Count, lines, qty = lines.Sum(x => x.RequestedQuantity) });
 }).RequireAuthorization();
@@ -110941,7 +110941,7 @@ app.MapGet("/api/repairorders/{no}", async (string no, AppDbContext db, ITenantC
         r.CheckEndDate, r.PaidCreatedDate, r.IsCusPaymentAll, r.ActualDeliveryDate,   // #407
         r.AppId,   // #409
         r.TotalActHours,   // #418
-        r.RejectNote,
+        r.RejectNote, r.RejectedAt, r.ROCreateBy, r.ROCreateDate,
         r.CusTaxCode, r.ModelID,   // #1264 §12
         r.FlagCardExist, r.FlagIsDLQuery, r.CardNoInv, r.CardTypeInv, r.CardTypeExpectInv,
         r.PointEndInv, r.PointRankTotalInv, r.PointConsumptionPrm, r.MemberNo, r.PointVoucher,   // #1427 §12
@@ -127505,7 +127505,12 @@ app.MapFinanceModuleEndpoints();
 app.MapSalesModuleEndpoints();
 app.MapExportEndpoints();
 app.MapFullParityEndpoints();
+app.MapDashboardSummaryEndpoints();
 app.MapControllers();
+app.MapFallbackToFile("/screen/{**slug}", "index.html");
+app.MapFallbackToFile("/parity/{slug}.html", "index.html");
+app.MapFallbackToFile("/{slug}.html", "index.html");
+app.MapFallbackToFile("index.html");
 app.Run();
 
 record AreaDto(string AreaCode, string AreaName, string? AreaRootCode, string? Status, string? AreaBUPattern = null, DateTime? CreatedDate = null, string? CreatedBy = null);

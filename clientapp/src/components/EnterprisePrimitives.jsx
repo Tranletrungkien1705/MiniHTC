@@ -153,6 +153,40 @@ export function WorkflowStepper({ steps = [], currentIdx = 0 }) {
 }
 
 /**
+ * Dòng thời gian kiểm toán trạng thái đa cấp (Status Timeline & Audit Trail).
+ * @param {{ events?: Array<{ stage: string, title: string, actor?: string, time?: string, note?: string, state?: 'done'|'active'|'warn'|'danger'|'pending' }> }} props
+ */
+export function StatusTimeline({ events = [] }) {
+  if (!events || events.length === 0) return null
+  return (
+    <div className="tl-wrap">
+      {events.map((ev, idx) => {
+        const state = ev.state || 'pending'
+        return (
+          <div key={idx} className={`tl-item tl-${state}`}>
+            <div className="tl-dot">{state === 'done' ? '✓' : state === 'danger' ? '!' : idx + 1}</div>
+            <div className="tl-content">
+              <div className="tl-head">
+                <span className="tl-title">{ev.title}</span>
+                {ev.stage && <span className="pill">{ev.stage}</span>}
+                {ev.time && <span className="muted mono" style={{ fontSize: 11 }}>{ev.time}</span>}
+              </div>
+              {(ev.actor || ev.note) && (
+                <div className="tl-meta">
+                  {ev.actor && <span>Người thực hiện: <b>{ev.actor}</b></span>}
+                  {ev.actor && ev.note && <span> · </span>}
+                  {ev.note && <span>{ev.note}</span>}
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
  * Hộp tìm nhanh toàn cục Ctrl+K (Command Palette) tìm kiếm tức thời toàn bộ màn hình & báo cáo.
  * @param {{ open: boolean, onClose: ()=>void, items?: Array<{ label: string, group?: string, path: string, sub?: string }>, onNavigate: (path:string)=>void }} props
  */

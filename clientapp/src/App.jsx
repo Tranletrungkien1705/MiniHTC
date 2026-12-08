@@ -4,7 +4,7 @@
  * - Tầng 2: Sidebar trái nền sáng (#ffffff) thu gọn được, chỉ hiển thị nhóm & màn hình của phân hệ đang chọn.
  */
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ensureToken, fetchSession, getAuthUser } from './api'
 import { SCREENS_CATALOG } from './data/screensCatalog'
 import { TOP_MODULES, resolveActiveTopModule } from './data/navigationConfig'
@@ -114,8 +114,10 @@ function Shell() {
     }
   }, [])
 
-  const isScreenView = loc.pathname.startsWith('/screen/')
-  const activeScreenFile = isScreenView ? decodeURIComponent(loc.pathname.replace('/screen/', '')) : ''
+  const isScreenView = loc.pathname.startsWith('/screen/') || /\.html$/i.test(loc.pathname)
+  const activeScreenFile = loc.pathname.startsWith('/screen/')
+    ? decodeURIComponent(loc.pathname.replace('/screen/', ''))
+    : (/\.html$/i.test(loc.pathname) ? decodeURIComponent(loc.pathname.replace(/^\/+/, '')) : '')
   const activeScreenMeta = activeScreenFile ? SCREENS_CATALOG.find(s => s.file === activeScreenFile) : null
   const activeModule = useMemo(
     () => resolveActiveTopModule(loc.pathname, activeScreenMeta?.mod),
@@ -395,6 +397,15 @@ function Shell() {
   )
 }
 
+function LegacyHtmlCatchAll() {
+  const loc = useLocation()
+  const clean = loc.pathname.replace(/^\/+/, '')
+  if (/\.html$/i.test(clean) && clean.toLowerCase() !== 'index.html') {
+    return <Navigate to={`/screen/${encodeURIComponent(clean)}`} replace />
+  }
+  return <DashboardPage />
+}
+
 /**
  * Thành phần gốc định tuyến toàn bộ phân hệ nghiệp vụ HTC Enterprise ERP.
  */
@@ -413,7 +424,7 @@ export default function App() {
         <Route path="/mod/operations" element={<OperationsPage />} />
         <Route path="/mod/closure" element={<ParityClosurePage />} />
         <Route path="/screen/*" element={<ScreenViewerPage />} />
-        <Route path="*" element={<DashboardPage />} />
+        <Route path="*" element={<LegacyHtmlCatchAll />} />
       </Route>
     </Routes>
   )

@@ -1,118 +1,82 @@
 /**
  * DashboardPage.jsx — Bảng điều khiển Điều hành HTC Enterprise ERP.
- * Hiển thị KPI tổng hợp từ 7 phân hệ + Vận hành, Biểu đồ cột quy mô chứng từ (EnterpriseBarChart),
- * Biểu đồ Donut tỷ trọng trạng thái xử lý (EnterpriseDonutChart), và bảng chứng từ giao dịch mới nhất.
+ * Hiển thị KPI tổng hợp từ 7 phân hệ + Chỉ số Điều hành Liên phân hệ (Executive Metrics),
+ * Biểu đồ cột quy mô chứng từ, Biểu đồ Donut tỷ trọng trạng thái xử lý và chứng từ mới nhất.
+ * Gọi đơn 1 endpoint tổng hợp (/api/dashboard/summary) chỉ sau khi đã xác thực để tránh lỗi 401.
  */
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, downloadExportFile, fmtDate, fmtMoney, fmtNum } from '../api'
+import { api, downloadExportFile, fmtDate, fmtMoney, fmtNum, isAuthenticated } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { Flash, PageHeader, StatusBadge } from '../components/UiKit'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
 
+const EMPTY_STATS = {
+  dealers: 0, areas: 0, storages: 0, banks: 0,
+  salesOrders: 0, dealerContracts: 0, deliveryOrders: 0, deals: 0,
+  mapCars: 0, availVins: 0, tonKhoTotal: 0,
+  bankPms: 0, bankGrts: 0, bankMortages: 0, vatInvoices: 0,
+  repairOrders: 0, stockIns: 0,
+  wclaims: 0, warrantyReports: 0,
+  recentOrders: [], recentRos: [], recentGrts: [],
+  statusBreakdown: { approved: 0, pending: 0, inProgress: 0, rejected: 0 },
+  executiveMetrics: {
+    soPending: 0, soApproved1: 0, soApproved2: 0,
+    dcTotalAmount: 0, doPending: 0, doCompleted: 0, dealsRevenue: 0,
+    pmTotalAmount: 0, pmApprovedCount: 0,
+    grtTotalAmount: 0, grtActiveCount: 0, grtSettledCount: 0, grtExpiring30Days: 0,
+    mortActiveCount: 0, mortReleasedCount: 0,
+    vatTotalAmount: 0, vatPublishedCount: 0,
+    roTotalRevenue: 0, roCompletedCount: 0, roActiveCount: 0,
+    wclaimTotalValue: 0, wclaimPendingCount: 0, wclaimApprovedOrPaidCount: 0,
+  },
+}
+
 /**
- * Trang tổng quan điều hành doanh nghiệp với số liệu trực tiếp từ API.
+ * Trang tổng quan điều hành doanh nghiệp với số liệu trực tiếp từ API tổng hợp.
  */
 export default function DashboardPage() {
   const nav = useNavigate()
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
+  const [authed, setAuthed] = useState(false)
   const [exportBusy, setExportBusy] = useState('')
   const [err, setErr] = useState('')
-  const [stats, setStats] = useState({
-    dealers: 0, areas: 0, storages: 0, banks: 0,
-    salesOrders: 0, dealerContracts: 0, deliveryOrders: 0, deals: 0,
-    mapCars: 0, availVins: 0, tonKhoTotal: 0,
-    bankPms: 0, bankGrts: 0, bankMortages: 0, vatInvoices: 0,
-    repairOrders: 0, stockIns: 0,
-    wclaims: 0, warrantyReports: 0,
-    recentOrders: [], recentRos: [], recentGrts: [],
-    statusBreakdown: { approved: 0, pending: 0, inProgress: 0, rejected: 0 },
-  })
+  const [stats, setStats] = useState(EMPTY_STATS)
 
-  const loadAll = async () => {
-    setLoading(true); setErr('')
-    const safe = async (p, fb) => { try { return await p } catch { return fb } }
+  const loadAll = useCallback(async () => {
+    const ok = await isAuthenticated()
+    setAuthed(ok)
+    if (!ok) {
+      setStats(EMPTY_STATS)
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setErr('')
     try {
-      const [
-        dlr, area, sto, bnk,
-        so, dc, doList, deals,
-        mcars, avins, tk,
-        pms, grts, mort, vat,
-        ros, stin,
-        wc, wrpt
-      ] = await Promise.all([
-        safe(api.dealers({}), { items: [], total: 0 }),
-        safe(api.areas({}), { items: [], total: 0 }),
-        safe(api.storages({}), { items: [], total: 0 }),
-        safe(api.banks({}), { items: [], total: 0 }),
-        safe(api.salesOrders({}), { items: [], total: 0 }),
-        safe(api.dealerContracts({}), { items: [], total: 0 }),
-        safe(api.deliveryOrders({}), { items: [], total: 0 }),
-        safe(api.dealsManageSearch({}), { items: [], total: 0 }),
-        safe(api.whMapCars({}), { items: [], total: 0 }),
-        safe(api.whAvailVins({}), { items: [], total: 0 }),
-        safe(api.whTonKho({ page: 1, pageSize: 20 }), { total: 0, summary: {} }),
-        safe(api.bankPms({}), { items: [], total: 0 }),
-        safe(api.bankGrts({}), { items: [], total: 0 }),
-        safe(api.bankMortages({}), { items: [], total: 0 }),
-        safe(api.vatInvoices({}), { items: [], total: 0 }),
-        safe(api.repairOrders({}), { items: [], total: 0 }),
-        safe(api.serStockIns({}), { items: [], total: 0 }),
-        safe(api.wclaims({}), { items: [], total: 0 }),
-        safe(api.warrantyReportsHtc({}), { items: [], total: 0 }),
-      ])
-
-      const allStatuses = [
-        ...(so.items || []).map(x => x.status),
-        ...(dc.items || []).map(x => x.status),
-        ...(doList.items || []).map(x => x.status),
-        ...(grts.items || []).map(x => x.status),
-        ...(pms.items || []).map(x => x.paymentStatus),
-        ...(ros.items || []).map(x => x.status),
-        ...(wc.items || []).map(x => x.status),
-      ]
-      let approved = 0, pending = 0, inProgress = 0, rejected = 0
-      for (const s of allStatuses) {
-        const u = String(s || '').toUpperCase()
-        if (['A', 'A2', 'F', 'FNS', 'PAID', 'APPROVED', 'PAID_WC'].includes(u)) approved++
-        else if (['P', 'CRE', 'PRT', 'SUBMITTED'].includes(u)) pending++
-        else if (['R', 'C', 'REJ', 'REJECTED'].includes(u)) rejected++
-        else inProgress++
-      }
-
+      const s = await api.dashboardSummary()
       setStats({
-        dealers: dlr.total || dlr.items.length,
-        areas: area.total || area.items.length,
-        storages: sto.total || sto.items.length,
-        banks: bnk.total || bnk.items.length,
-        salesOrders: so.total || so.items.length,
-        dealerContracts: dc.total || dc.items.length,
-        deliveryOrders: doList.total || doList.items.length,
-        deals: deals.total || deals.items.length,
-        mapCars: mcars.total || mcars.items.length,
-        availVins: avins.total || avins.items.length,
-        tonKhoTotal: tk?.summary?.totalCars ?? tk?.total ?? (tk?.items?.length || 0),
-        bankPms: pms.total || pms.items.length,
-        bankGrts: grts.total || grts.items.length,
-        bankMortages: mort.total || mort.items.length,
-        vatInvoices: vat.total || vat.items.length,
-        repairOrders: ros.total || ros.items.length,
-        stockIns: stin.total || stin.items.length,
-        wclaims: wc.total || wc.items.length,
-        warrantyReports: wrpt.total || wrpt.items.length,
-        recentOrders: (so.items || []).slice(0, 6),
-        recentRos: (ros.items || []).slice(0, 6),
-        recentGrts: (grts.items || []).slice(0, 6),
-        statusBreakdown: { approved, pending, inProgress, rejected },
+        ...EMPTY_STATS,
+        ...s,
+        recentOrders: Array.isArray(s?.recentOrders) ? s.recentOrders : [],
+        recentRos: Array.isArray(s?.recentRos) ? s.recentRos : [],
+        recentGrts: Array.isArray(s?.recentGrts) ? s.recentGrts : [],
+        statusBreakdown: s?.statusBreakdown || EMPTY_STATS.statusBreakdown,
+        executiveMetrics: { ...EMPTY_STATS.executiveMetrics, ...(s?.executiveMetrics || {}) },
       })
     } catch (e) {
-      setErr(e.message)
+      setErr(e.message || 'Không thể đồng bộ số liệu tổng quan.')
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
-  useEffect(() => { loadAll() }, [])
+  useEffect(() => {
+    loadAll()
+    const onAuthChanged = () => { loadAll() }
+    window.addEventListener('minihtc:auth-changed', onAuthChanged)
+    return () => window.removeEventListener('minihtc:auth-changed', onAuthChanged)
+  }, [loadAll])
 
   const modCounts = {
     sales: SCREENS_CATALOG.filter(s => s.mod === 'sales').length,
@@ -126,6 +90,8 @@ export default function DashboardPage() {
     baseline: SCREENS_CATALOG.filter(s => s.mod === 'baseline').length,
     closure: SCREENS_CATALOG.filter(s => s.mod === 'closure').length,
   }
+
+  const exec = stats.executiveMetrics || EMPTY_STATS.executiveMetrics
 
   const barData = [
     { label: 'Đơn SO', value: stats.salesOrders, color: '#002c5f' },
@@ -172,7 +138,7 @@ export default function DashboardPage() {
               {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
             </button>
             <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleOverviewExport('pdf')}>
-              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'Tải PDF'}
+              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
             </button>
             <button type="button" className="btn sm ghost" onClick={() => nav('/mod/closure')}>Nghiệp vụ Đối chiếu 100%</button>
             <button type="button" className="btn sm" onClick={loadAll}>{loading ? 'Đang đồng bộ...' : 'Làm mới số liệu'}</button>
@@ -180,6 +146,71 @@ export default function DashboardPage() {
         }
       />
       {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
+
+      {!authed && (
+        <div className="guard-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <span>Vui lòng đăng nhập tài khoản để đồng bộ số liệu giao dịch trực tuyến từ cơ sở dữ liệu.</span>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => window.dispatchEvent(new CustomEvent('minihtc:auth-required'))}
+          >
+            Đăng nhập ngay
+          </button>
+        </div>
+      )}
+
+      {authed && (
+        <div className="card" style={{ padding: '14px 18px', marginBottom: 16 }}>
+          <div className="section-h" style={{ marginTop: 0 }}>
+            <span>Chỉ số Điều hành Liên phân hệ (Executive Cross-Module KPI)</span>
+            <div className="row">
+              {exec.grtExpiring30Days > 0 && (
+                <button type="button" className="badge warning" style={{ cursor: 'pointer' }} onClick={() => nav('/mod/finance?tab=grt')}>
+                  {exec.grtExpiring30Days} BL sắp đáo hạn (≤30 ngày)
+                </button>
+              )}
+              {exec.soPending > 0 && (
+                <button type="button" className="badge primary" style={{ cursor: 'pointer' }} onClick={() => nav('/mod/sales?tab=so')}>
+                  {exec.soPending} SO chờ duyệt C1
+                </button>
+              )}
+              {exec.doPending > 0 && (
+                <button type="button" className="badge info" style={{ cursor: 'pointer' }} onClick={() => nav('/mod/sales?tab=do')}>
+                  {exec.doPending} DO chờ xuất xe
+                </button>
+              )}
+              {exec.wclaimPendingCount > 0 && (
+                <button type="button" className="badge warning" style={{ cursor: 'pointer' }} onClick={() => nav('/mod/warranty?tab=claims')}>
+                  {exec.wclaimPendingCount} BH chờ thẩm định
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="dl" style={{ marginBottom: 0 }}>
+            <div className="dl-item">
+              <span className="k">Giá trị HĐ ĐL & Bán lẻ</span>
+              <span className="v">{fmtMoney(exec.dcTotalAmount)}</span>
+              <span className="muted" style={{ fontSize: 11 }}>Bán lẻ: {fmtMoney(exec.dealsRevenue)}</span>
+            </div>
+            <div className="dl-item">
+              <span className="k">Hạn mức Bảo lãnh NH</span>
+              <span className="v">{fmtMoney(exec.grtTotalAmount)}</span>
+              <span className="muted" style={{ fontSize: 11 }}>{exec.grtActiveCount} hiệu lực · {exec.grtSettledCount} tất toán</span>
+            </div>
+            <div className="dl-item">
+              <span className="k">Thu tiền Cọc & Hóa đơn VAT</span>
+              <span className="v">{fmtMoney(exec.pmTotalAmount)}</span>
+              <span className="muted" style={{ fontSize: 11 }}>VAT: {fmtMoney(exec.vatTotalAmount)} ({exec.vatPublishedCount} phát hành)</span>
+            </div>
+            <div className="dl-item">
+              <span className="k">Doanh thu Xưởng RO & BH</span>
+              <span className="v">{fmtMoney(exec.roTotalRevenue)}</span>
+              <span className="muted" style={{ fontSize: 11 }}>{exec.roCompletedCount} RO hoàn tất · BH: {fmtMoney(exec.wclaimTotalValue)}</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="kpi-grid">
         <div className="kpi" onClick={() => nav('/mod/sales')}>
@@ -213,7 +244,7 @@ export default function DashboardPage() {
           </div>
           <div className="kpi-val">{fmtNum(stats.bankPms)} PM · {fmtNum(stats.bankGrts)} BL</div>
           <div className="kpi-sub">
-            <span>{fmtNum(stats.bankMortages)} Thế chấp · {fmtNum(stats.vatInvoices)} VAT</span>
+            <span>{fmtNum(stats.bankMortages)} Thế chấp ({exec.mortActiveCount} khóa) · {fmtNum(stats.vatInvoices)} VAT</span>
             <span className="delta-up">{modCounts.finance} màn</span>
           </div>
         </div>
@@ -225,7 +256,7 @@ export default function DashboardPage() {
           </div>
           <div className="kpi-val">{fmtNum(stats.repairOrders)} Lệnh RO</div>
           <div className="kpi-sub">
-            <span>{fmtNum(stats.stockIns)} phiếu nhập phụ tùng</span>
+            <span>{fmtNum(stats.stockIns)} phiếu nhập PT · {exec.roActiveCount} đang sửa</span>
             <span className="delta-up">{modCounts.service} màn</span>
           </div>
         </div>

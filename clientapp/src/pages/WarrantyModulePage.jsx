@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react'
-import { api, fmtDate, fmtMoney } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, isAuthenticated } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { Flash, Modal, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useQueryTab } from '../components/UiKit'
-import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
+import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
+import { Icon, StatusTimeline, WorkflowStepper } from '../components/EnterprisePrimitives'
 
 const WAR_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'warranty')
 
 export default function WarrantyModulePage() {
   const [tab, setTab] = useQueryTab('claims', ['claims', 'reports', 'screens'])
   const [msg, setMsg] = useState(null)
+  const [exportBusy, setExportBusy] = useState('')
 
   const [claims, setClaims] = useState([])
   const [claimDetail, setClaimDetail] = useState(null)
@@ -17,18 +18,28 @@ export default function WarrantyModulePage() {
   const [reportDetail, setReportDetail] = useState(null)
 
   const loadClaims = async () => {
+    if (!(await isAuthenticated())) return []
     try { const r = await api.wclaims({}); setClaims(r.items); return r.items }
     catch (e) { setMsg({ ok: false, text: e.message }); return [] }
   }
   const loadReports = async () => {
+    if (!(await isAuthenticated())) return []
     try { const r = await api.warrantyReportsHtc({}); setReports(r.items); return r.items }
     catch (e) { setMsg({ ok: false, text: e.message }); return [] }
   }
 
   useEffect(() => {
-    if (tab === 'claims') loadClaims()
-    else if (tab === 'reports') loadReports()
+    const run = () => {
+      if (tab === 'claims') loadClaims()
+      else if (tab === 'reports') loadReports()
+    }
+    run()
+    window.addEventListener('minihtc:auth-changed', run)
+    return () => window.removeEventListener('minihtc:auth-changed', run)
   }, [tab])
+
+  const claimsPager = useClientPager(claims, 15)
+  const reportsPager = useClientPager(reports, 15)
 
   const createClaim = async (e) => {
     e.preventDefault()
@@ -52,11 +63,61 @@ export default function WarrantyModulePage() {
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
+  const handleExport = async (kind) => {
+    setExportBusy(kind)
+    setMsg(null)
+    try {
+      let payload
+      if (tab === 'claims') {
+        payload = {
+          title: 'Danh sách Yêu cầu Bảo hành Xe',
+          subtitle: `Tổng số ${claims.length} yêu cầu bảo hành`,
+          sheetName: 'YeuCauBaoHanh',
+          columns: ['Số Claim', 'VIN', 'Đại lý', 'Mã lỗi', 'Tiền PT', 'Tiền công', 'Tổng cộng', 'Trạng thái'],
+          rows: claims.map(c => [c.claimNo || '', c.vin || '', c.dealerCode || '—', c.errorCode || '—', fmtMoney(c.partsCost), fmtMoney(c.laborCost), fmtMoney(c.total), c.status || '']),
+        }
+      } else if (tab === 'reports') {
+        payload = {
+          title: 'Báo cáo Bảo hành Hãng HTC',
+          subtitle: `Tổng số ${reports.length} báo cáo bảo hành`,
+          sheetName: 'BaoCaoBaoHanh',
+          columns: ['Số BC', 'Đại lý', 'VIN', 'Ngày gửi', 'Tổng tiền', 'Trạng thái'],
+          rows: reports.map(r => [String(r.warrantyReportNo || r.claimNo || r.id || ''), r.dealerCode || '—', r.vin || '—', fmtDate(r.createdDate || r.reportDate), fmtMoney(r.totalAmount || r.total), r.status || r.claimStatus || '']),
+        }
+      } else {
+        payload = {
+          title: 'Danh mục Màn hình Bảo hành & CSKH',
+          subtitle: `Tổng số ${WAR_SCREENS.length} màn hình`,
+          sheetName: 'ManHinhBaoHanh',
+          columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
+          rows: WAR_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
+        }
+      }
+      if (kind === 'xlsx') await exportTableXlsx(payload)
+      else await exportTablePdf(payload)
+      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
+    } catch (e) {
+      setMsg({ ok: false, text: e.message || 'Không thể kết xuất dữ liệu.' })
+    } finally {
+      setExportBusy('')
+    }
+  }
+
   return (
     <div>
       <PageHeader
         title="Bảo hành & Chăm sóc Khách hàng"
         subtitle="Quản lý yêu cầu bảo hành xe, thẩm định chi phí phụ tùng / nhân công và báo cáo bảo hành hãng"
+        actions={
+          <div className="row">
+            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
+              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
+            </button>
+            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
+              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
+            </button>
+          </div>
+        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
@@ -95,7 +156,7 @@ export default function WarrantyModulePage() {
               <table>
                 <thead><tr><th>Số Claim</th><th>VIN</th><th>Đại lý</th><th>Mã lỗi</th><th>Tiền PT</th><th>Tiền công</th><th>Tổng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
-                  {claims.map(c => (
+                  {claimsPager.slice.map(c => (
                     <tr key={c.claimNo} className="clickable" onClick={() => setClaimDetail(c)}>
                       <td className="mono"><b>{c.claimNo}</b></td>
                       <td className="mono">{c.vin}</td>
@@ -121,6 +182,7 @@ export default function WarrantyModulePage() {
                 </tbody>
               </table>
             </div>
+            <Pager page={claimsPager.page} pageSize={claimsPager.pageSize} total={claimsPager.total} pageSizeOptions={claimsPager.pageSizeOptions} onPageSize={claimsPager.setPageSize} onPage={claimsPager.setPage} />
           </div>
 
           {claimDetail && (
@@ -150,6 +212,13 @@ export default function WarrantyModulePage() {
                 steps={['Gửi yêu cầu', 'Đã duyệt', 'Đã quyết toán']}
                 currentIdx={claimDetail.status === 'Paid' ? 2 : claimDetail.status === 'Approved' ? 1 : 0}
               />
+              <StatusTimeline
+                events={[
+                  { stage: 'Submitted', title: 'Đại lý gửi yêu cầu bảo hành', note: `Mã lỗi: ${claimDetail.errorCode || '—'} · VIN: ${claimDetail.vin}`, state: 'done' },
+                  { stage: claimDetail.status === 'Rejected' ? 'Rejected' : 'Approved', title: claimDetail.status === 'Rejected' ? 'Từ chối bảo hành' : 'HTC thẩm định & phê duyệt', state: claimDetail.status === 'Rejected' ? 'danger' : (claimDetail.status === 'Approved' || claimDetail.status === 'Paid' ? 'done' : 'active') },
+                  { stage: 'Paid', title: 'Quyết toán chi phí PT & Nhân công', note: fmtMoney(claimDetail.total), state: claimDetail.status === 'Paid' ? 'done' : (claimDetail.status === 'Approved' ? 'active' : 'pending') },
+                ]}
+              />
               <div className="dl">
                 <div className="dl-item"><span className="k">Số Claim</span><span className="v mono">{claimDetail.claimNo}</span></div>
                 <div className="dl-item"><span className="k">Số khung VIN</span><span className="v mono">{claimDetail.vin}</span></div>
@@ -175,7 +244,7 @@ export default function WarrantyModulePage() {
             <table>
               <thead><tr><th>Số BC</th><th>Đại lý</th><th>VIN</th><th>Ngày gửi</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead>
               <tbody>
-                {reports.map((r, i) => (
+                {reportsPager.slice.map((r, i) => (
                   <tr key={r.warrantyReportNo || r.id || i} className="clickable" onClick={() => setReportDetail(r)}>
                     <td className="mono"><b>{r.warrantyReportNo || r.claimNo || r.id}</b></td>
                     <td>{r.dealerCode || '—'}</td>
@@ -189,6 +258,7 @@ export default function WarrantyModulePage() {
               </tbody>
             </table>
           </div>
+          <Pager page={reportsPager.page} pageSize={reportsPager.pageSize} total={reportsPager.total} pageSizeOptions={reportsPager.pageSizeOptions} onPageSize={reportsPager.setPageSize} onPage={reportsPager.setPage} />
           {reportDetail && (
             <Modal
               title={`Chi tiết Báo cáo Bảo hành: ${reportDetail.warrantyReportNo || reportDetail.claimNo || ''}`}

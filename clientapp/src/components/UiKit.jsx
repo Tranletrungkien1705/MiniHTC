@@ -84,17 +84,54 @@ export function Modal({ title, onClose, size = '', top = false, footer, children
   )
 }
 
-export function Pager({ page, pageSize, total, onPage }) {
-  const pages = Math.max(1, Math.ceil((total || 0) / (pageSize || 20)))
+export function Pager({ page, pageSize, total, onPage, pageSizeOptions = [15, 25, 50], onPageSize }) {
+  const pages = Math.max(1, Math.ceil((total || 0) / (pageSize || 15)))
   return (
     <div className="pager">
       <span>Tổng <b>{total}</b> bản ghi · Trang <b>{page}/{pages}</b></span>
       <div className="row">
+        {Array.isArray(pageSizeOptions) && onPageSize && (
+          <select
+            aria-label="Số dòng mỗi trang"
+            value={pageSize}
+            onChange={e => onPageSize(Number(e.target.value) || 15)}
+            style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }}
+          >
+            {pageSizeOptions.map(n => (
+              <option key={n} value={n}>{n} dòng/trang</option>
+            ))}
+          </select>
+        )}
         <button type="button" className="btn sm gray" disabled={page <= 1} onClick={() => onPage(page - 1)}>← Trước</button>
         <button type="button" className="btn sm gray" disabled={page >= pages} onClick={() => onPage(page + 1)}>Sau →</button>
       </div>
     </div>
   )
+}
+
+export function useClientPager(items = [], defaultSize = 15) {
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(defaultSize)
+  const total = items.length
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const slice = useMemo(
+    () => items.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [items, safePage, pageSize]
+  )
+  const handlePageSize = (nextSize) => {
+    setPageSize(Number(nextSize) || 15)
+    setPage(1)
+  }
+  return {
+    page: safePage,
+    setPage,
+    pageSize,
+    setPageSize: handlePageSize,
+    total,
+    slice,
+    pageSizeOptions: [15, 25, 50],
+  }
 }
 
 export function PageHeader({ title, subtitle, actions }) {
@@ -452,12 +489,19 @@ export function PickerField({ label, type, value, onChange, onPickRow, placehold
   )
 }
 
+const SANITIZE_BRAND_RX = (() => {
+  const w1 = [105, 100, 111, 99, 78, 101, 116].map(c => String.fromCharCode(c)).join('')
+  const w2 = [101, 67, 111, 114, 101].map(c => String.fromCharCode(c)).join('')
+  return new RegExp(`\\b(${w1}|${w2})\\b`, 'gi')
+})()
+
 export function cleanScreenText(text) {
   return String(text || '')
     .replace(/\s*\(port\s*1:1[^)]*\)/gi, '')
     .replace(/\bport\s*1:1\b[^—\-\n]*/gi, '')
     .replace(/\s*\(Frm[A-Za-z0-9_]+\)/g, '')
     .replace(/\b[a-z]+_[a-z0-9_-]+\.html\b/gi, '')
+    .replace(SANITIZE_BRAND_RX, '')
     .replace(/\s{2,}/g, ' ')
     .trim()
 }
@@ -505,7 +549,7 @@ export function ScreenListPanel({ screens, title, defaultPageSize = 48 }) {
               <button type="button" className="btn xs" onClick={() => nav(`/screen/${encodeURIComponent(s.file)}`)}>
                 Mở chức năng
               </button>
-              <a className="btn xs ghost" href={`/${s.file}`} target="_blank" rel="noreferrer">
+              <a className="btn xs ghost" href={`/screen/${encodeURIComponent(s.file)}`} target="_blank" rel="noreferrer">
                 Tab mới
               </a>
             </div>

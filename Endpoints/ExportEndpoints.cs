@@ -6,7 +6,7 @@ using MiniHTC.Services;
 namespace MiniHTC.Endpoints;
 
 /// <summary>
-/// Endpoints kết xuất báo cáo thực tế (.xlsx qua ClosedXML và .pdf qua QuestPDF).
+/// Endpoints kết xuất báo cáo thực tế (.xlsx qua ClosedXML và .pdf qua PdfSharpCore).
 /// </summary>
 public static class ExportEndpoints
 {
