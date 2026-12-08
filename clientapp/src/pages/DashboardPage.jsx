@@ -75,7 +75,11 @@ export default function DashboardPage() {
     loadAll()
     const onAuthChanged = () => { loadAll() }
     window.addEventListener('minihtc:auth-changed', onAuthChanged)
-    return () => window.removeEventListener('minihtc:auth-changed', onAuthChanged)
+    window.addEventListener('minihtc:copilot-confirmed', onAuthChanged)
+    return () => {
+      window.removeEventListener('minihtc:auth-changed', onAuthChanged)
+      window.removeEventListener('minihtc:copilot-confirmed', onAuthChanged)
+    }
   }, [loadAll])
 
   const modCounts = {

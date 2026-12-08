@@ -5,11 +5,13 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { ensureToken, fetchSession, getAuthUser } from './api'
+import { ensureToken, fetchSession, getAuthUser, getStoredToken } from './api'
 import { SCREENS_CATALOG } from './data/screensCatalog'
 import { TOP_MODULES, resolveActiveTopModule } from './data/navigationConfig'
 import { AuthModal, cleanScreenText } from './components/UiKit'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
+import './vinacore-ui/styles/vinacore-responsive.css'
+import { VinaCopilotDrawer } from './vinacore-ui'
 import DashboardPage from './pages/DashboardPage'
 import SalesModulePage from './pages/SalesModulePage'
 import WarehouseModulePage from './pages/WarehouseModulePage'
@@ -418,6 +420,28 @@ function Shell() {
       />
 
       {showAuth && <AuthModal onClose={() => setShowAuth(false)} onSuccess={() => { setUser(getAuthUser()); setShowAuth(false) }} />}
+
+      <VinaCopilotDrawer
+        key={user?.sub || user?.role || 'guest'}
+        botName="HtcErpCopilot"
+        roleLabel={user?.role || 'Guest'}
+        authToken={getStoredToken() || null}
+        welcomeMessage={
+          user
+            ? `Xin chào ${user.name} (Vai trò: ${user.role}). Tôi có thể tổng hợp KPI điều hành, tra 493 mã lỗi, tìm ${SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn hình & 315 mẫu Excel/PDF, xem danh sách chờ duyệt hoặc phê duyệt SO / Bảo lãnh.`
+            : `Xin chào! Tôi là HtcErpCopilot. Bạn có thể tra 493 mã lỗi và tìm ${SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn hình & 315 mẫu Excel/PDF ngay, hoặc đăng nhập để xem KPI điều hành và phê duyệt SO / Bảo lãnh.`
+        }
+        suggestedPrompts={[
+          'Tổng hợp chỉ số KPI điều hành SO, tồn kho VIN, bảo lãnh, RO',
+          'Tra mã lỗi DMSSer_ROWarrantyReport_Approve_Check_InvalidPartPrice',
+          'Tìm màn hình hoặc mẫu Excel bảo lãnh',
+          'Danh sách đơn SO và bảo lãnh đang chờ duyệt',
+          'Duyệt đơn SO-2601-005',
+        ]}
+        onActionConfirmed={() => {
+          window.dispatchEvent(new CustomEvent('minihtc:copilot-confirmed'))
+        }}
+      />
     </div>
   )
 }

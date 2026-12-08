@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { getApiKey, getAuthUser, loginWithPassword, logoutSession, lookups, setApiKey } from '../api'
+import { submitVinaConsent, validateVinaConsentState, VinaConsentCheckbox } from '../vinacore-ui'
 
 export function useQueryTab(defaultTab, validTabs = null) {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -566,16 +567,58 @@ export function ScreenListPanel({ screens, title, defaultPageSize = 48 }) {
 
 export function AuthModal({ onClose, onSuccess }) {
   const user = getAuthUser()
+  const [authTab, setAuthTab] = useState('login')
   const [email, setEmail] = useState(user?.email || '')
   const [password, setPassword] = useState('')
+  const [fullName, setFullName] = useState(user?.name || '')
+  const [phone, setPhone] = useState('')
+  const [role, setRole] = useState('Sales')
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [apiKey, setKey] = useState(getApiKey())
+  const [consentTier1, setConsentTier1] = useState(true)
+  const [consentTier2, setConsentTier2] = useState(true)
+  const [regTier1, setRegTier1] = useState(false)
+  const [regTier2, setRegTier2] = useState(false)
+  const [consentAttempted, setConsentAttempted] = useState(false)
+  const [profileTier1, setProfileTier1] = useState(true)
+  const [profileTier2, setProfileTier2] = useState(false)
+  const [consentStatusText, setConsentStatusText] = useState('')
   const [msg, setMsg] = useState(null)
+
+  useEffect(() => {
+    if (!user) return
+    const q = new URLSearchParams()
+    if (user.sub) q.set('userId', user.sub)
+    if (user.email) q.set('email', user.email)
+    fetch(`/api/v1/consent/me?${q.toString()}`, { credentials: 'same-origin' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (!data) return
+        setProfileTier1(Boolean(data.hasAcceptedTier1))
+        setProfileTier2(Boolean(data.hasAcceptedTier2))
+        if (data.hasAcceptedTier1) {
+          setConsentStatusText(
+            data.hasAcceptedTier2
+              ? `Đã đồng thuận Mức 1 & Mức 2 (v${data.policyVersion || '2026.1'})`
+              : `Đã đồng thuận Mức 1 (v${data.policyVersion || '2026.1'}), chưa bật Mức 2`
+          )
+        } else {
+          setConsentStatusText('Chưa lưu bản ghi đồng thuận NĐ 13/2023 cho tài khoản này.')
+        }
+      })
+      .catch(() => {})
+  }, [user?.sub, user?.email])
 
   const handleLogin = async (e) => {
     e.preventDefault()
+    setConsentAttempted(true)
+    const consentCheck = validateVinaConsentState(consentTier1)
+    if (!consentCheck.valid) {
+      setMsg({ ok: false, text: consentCheck.message })
+      return
+    }
     const cleanEmail = email.trim()
     if (!cleanEmail || !password) {
       setMsg({ ok: false, text: 'Vui lòng nhập đầy đủ email và mật khẩu.' })
@@ -586,10 +629,101 @@ export function AuthModal({ onClose, onSuccess }) {
     try {
       setApiKey(apiKey)
       await loginWithPassword(cleanEmail, password)
+      submitVinaConsent('', {
+        email: cleanEmail,
+        fullName: cleanEmail.split('@')[0],
+        systemCode: 'MiniHTC',
+        consentProfileAndLogin: consentTier1,
+        consentPreferencesAndAiHistory: consentTier2,
+      }).catch(() => {})
       setMsg({ ok: true, text: 'Đăng nhập thành công!' })
       onSuccess?.()
     } catch (err) {
       setMsg({ ok: false, text: err?.message || 'Email hoặc mật khẩu không đúng.' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleSavePrivacyConsent = async (e) => {
+    e.preventDefault()
+    setConsentAttempted(true)
+    const consentCheck = validateVinaConsentState(regTier1)
+    if (!consentCheck.valid) {
+      setMsg({ ok: false, text: consentCheck.message })
+      return
+    }
+    setLoading(true)
+    setMsg(null)
+    try {
+      await submitVinaConsent('', {
+        userId: email.trim().toLowerCase(),
+        email: email.trim(),
+        fullName: fullName.trim(),
+        phone: phone.trim() || null,
+        role,
+        systemCode: 'MiniHTC',
+        consentProfileAndLogin: regTier1,
+        consentPreferencesAndAiHistory: regTier2,
+      })
+      setMsg({ ok: true, text: 'Đã ghi nhận đồng thuận NĐ 13/2023/NĐ-CP thành công! Bạn có thể tiếp tục đăng nhập.' })
+    } catch (err) {
+      setMsg({ ok: false, text: err?.message || 'Không thể lưu đồng thuận dữ liệu cá nhân.' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleUpdateLoggedInConsent = async () => {
+    const check = validateVinaConsentState(profileTier1)
+    if (!check.valid) {
+      setMsg({ ok: false, text: check.message })
+      return
+    }
+    setLoading(true)
+    setMsg(null)
+    try {
+      const saved = await submitVinaConsent('', {
+        userId: user.sub,
+        email: user.email || `${user.sub}@minihtc.local`,
+        fullName: user.name || user.sub,
+        role: user.role || 'User',
+        systemCode: 'MiniHTC',
+        consentProfileAndLogin: profileTier1,
+        consentPreferencesAndAiHistory: profileTier2,
+      })
+      setConsentStatusText(
+        saved.consentPreferencesAndAiHistory
+          ? `Đã cập nhật đồng thuận Mức 1 & Mức 2 (v${saved.policyVersion})`
+          : `Đã cập nhật đồng thuận Mức 1 (v${saved.policyVersion})`
+      )
+      setMsg({ ok: true, text: 'Đã cập nhật tùy chọn đồng thuận NĐ 13/2023.' })
+    } catch (err) {
+      setMsg({ ok: false, text: err?.message || 'Không thể cập nhật đồng thuận.' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleRevokeTier2 = async () => {
+    setLoading(true)
+    setMsg(null)
+    try {
+      const res = await fetch('/api/v1/consent/revoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ userId: user.sub, email: user.email || null, revokeTier2Only: true }),
+      })
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}))
+        throw new Error(j?.message || 'Chưa có bản ghi đồng thuận để thu hồi Mức 2.')
+      }
+      setProfileTier2(false)
+      setConsentStatusText('Đã thu hồi Mức 2 (lịch sử AI & tùy chọn giao diện). Mức 1 giữ nguyên.')
+      setMsg({ ok: true, text: 'Đã thu hồi đồng thuận Mức 2 theo NĐ 13/2023.' })
+    } catch (err) {
+      setMsg({ ok: false, text: err?.message || 'Không thể thu hồi đồng thuận.' })
     } finally {
       setLoading(false)
     }
@@ -609,7 +743,7 @@ export function AuthModal({ onClose, onSuccess }) {
   }
 
   return (
-    <Modal title={user ? 'Tài khoản & Phiên làm việc (MiniHTC)' : 'Đăng nhập MiniHTC'} onClose={onClose}>
+    <Modal title={user ? 'Tài khoản & Đồng thuận NĐ 13/2023 (MiniHTC)' : 'Đăng nhập & Đồng thuận NĐ 13/2023 (MiniHTC)'} onClose={onClose}>
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
       {user ? (
         <div>
@@ -620,6 +754,38 @@ export function AuthModal({ onClose, onSuccess }) {
                 {user.email && <div className="muted" style={{ fontSize: 12.5 }}>{user.email}</div>}
               </div>
               <span className="pill ok">{user.role || 'user'}</span>
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6, color: '#0f172a' }}>
+              Quyền riêng tư & Dữ liệu cá nhân (NĐ 13/2023/NĐ-CP)
+            </div>
+            {consentStatusText && (
+              <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{consentStatusText}</div>
+            )}
+            <VinaConsentCheckbox
+              consentProfileAndLogin={profileTier1}
+              consentPreferencesAndAiHistory={profileTier2}
+              onChangeTier1={setProfileTier1}
+              onChangeTier2={setProfileTier2}
+              disabled={loading}
+            />
+            <div className="row" style={{ marginTop: 8 }}>
+              <button type="button" className="btn sm" disabled={loading || !profileTier1} onClick={handleUpdateLoggedInConsent}>
+                Lưu tùy chọn NĐ 13/2023
+              </button>
+              <button type="button" className="btn sm ghost" disabled={loading} onClick={handleRevokeTier2}>
+                Thu hồi Mức 2
+              </button>
+              <a
+                className="btn sm gray"
+                href={`/api/v1/consent/export?download=1${user.sub ? `&userId=${encodeURIComponent(user.sub)}` : ''}${user.email ? `&email=${encodeURIComponent(user.email)}` : ''}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Tải dữ liệu (.json)
+              </a>
             </div>
           </div>
 
@@ -651,81 +817,183 @@ export function AuthModal({ onClose, onSuccess }) {
           </div>
         </div>
       ) : (
-        <form onSubmit={handleLogin}>
-          <div style={{ marginBottom: 12 }}>
-            <label htmlFor="htc-login-email">Email đăng nhập *</label>
-            <input
-              id="htc-login-email"
-              type="email"
-              autoComplete="username"
-              autoFocus
-              required
-              disabled={loading}
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              placeholder="admin@minisso.dev"
-              style={{ width: '100%' }}
-            />
-          </div>
-          <div style={{ marginBottom: 12 }}>
-            <label htmlFor="htc-login-password">Mật khẩu *</label>
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <input
-                id="htc-login-password"
-                type={showPass ? 'text' : 'password'}
-                autoComplete="current-password"
-                required
-                disabled={loading}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="Nhập mật khẩu…"
-                style={{ width: '100%', paddingRight: 44 }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPass(s => !s)}
-                aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                title={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                style={{
-                  position: 'absolute', right: 6, background: 'transparent', border: 'none',
-                  cursor: 'pointer', padding: '4px 6px', fontSize: 12, color: '#64748b'
-                }}
-              >
-                {showPass ? 'Ẩn' : 'Hiện'}
-              </button>
-            </div>
-          </div>
-
-          <div style={{ marginBottom: 14 }}>
+        <div>
+          <div className="tabs" style={{ marginBottom: 12 }}>
             <button
               type="button"
-              className="btn xs ghost"
-              onClick={() => setShowAdvanced(v => !v)}
+              className={`tab-btn ${authTab === 'login' ? 'active' : ''}`}
+              onClick={() => { setAuthTab('login'); setMsg(null); setConsentAttempted(false) }}
             >
-              {showAdvanced ? '▾ Ẩn Nâng cao' : '▸ Nâng cao (API Key đơn vị)'}
+              Đăng nhập (MiniSSO)
             </button>
-            {showAdvanced && (
-              <div style={{ marginTop: 10, padding: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border, #e2e8f0)' }}>
-                <label>X-Api-Key (Mã đơn vị)</label>
-                <input
-                  value={apiKey}
-                  onChange={e => setKey(e.target.value)}
-                  placeholder="demo-htc"
-                  style={{ width: '100%', marginTop: 4 }}
-                />
-              </div>
-            )}
+            <button
+              type="button"
+              className={`tab-btn ${authTab === 'consent' ? 'active' : ''}`}
+              onClick={() => { setAuthTab('consent'); setMsg(null); setConsentAttempted(false) }}
+            >
+              Đồng thuận NĐ 13/2023
+            </button>
           </div>
 
-          <div className="row">
-            <span className="muted" style={{ fontSize: 11.5 }}>Xác thực qua cookie phiên HttpOnly</span>
-            <span className="sp" />
-            <button type="button" className="btn gray" disabled={loading} onClick={onClose}>Đóng</button>
-            <button type="submit" className="btn" disabled={loading}>
-              {loading ? 'Đang xác thực…' : 'Đăng nhập'}
-            </button>
-          </div>
-        </form>
+          {authTab === 'login' ? (
+            <form onSubmit={handleLogin}>
+              <div style={{ marginBottom: 12 }}>
+                <label htmlFor="htc-login-email">Email đăng nhập *</label>
+                <input
+                  id="htc-login-email"
+                  type="email"
+                  autoComplete="username"
+                  autoFocus
+                  required
+                  disabled={loading}
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder="admin@minisso.dev"
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div style={{ marginBottom: 12 }}>
+                <label htmlFor="htc-login-password">Mật khẩu *</label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <input
+                    id="htc-login-password"
+                    type={showPass ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    required
+                    disabled={loading}
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    placeholder="Nhập mật khẩu…"
+                    style={{ width: '100%', paddingRight: 44 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass(s => !s)}
+                    aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    title={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    style={{
+                      position: 'absolute', right: 6, background: 'transparent', border: 'none',
+                      cursor: 'pointer', padding: '4px 6px', fontSize: 12, color: '#64748b'
+                    }}
+                  >
+                    {showPass ? 'Ẩn' : 'Hiện'}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 12 }}>
+                <VinaConsentCheckbox
+                  consentProfileAndLogin={consentTier1}
+                  consentPreferencesAndAiHistory={consentTier2}
+                  onChangeTier1={(v) => { setConsentTier1(v); if (v) setConsentAttempted(false) }}
+                  onChangeTier2={setConsentTier2}
+                  showError={consentAttempted}
+                  disabled={loading}
+                />
+              </div>
+
+              <div style={{ marginBottom: 14 }}>
+                <button
+                  type="button"
+                  className="btn xs ghost"
+                  onClick={() => setShowAdvanced(v => !v)}
+                >
+                  {showAdvanced ? '▾ Ẩn Nâng cao' : '▸ Nâng cao (API Key đơn vị)'}
+                </button>
+                {showAdvanced && (
+                  <div style={{ marginTop: 10, padding: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border, #e2e8f0)' }}>
+                    <label>X-Api-Key (Mã đơn vị)</label>
+                    <input
+                      value={apiKey}
+                      onChange={e => setKey(e.target.value)}
+                      placeholder="demo-htc"
+                      style={{ width: '100%', marginTop: 4 }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="row">
+                <span className="muted" style={{ fontSize: 11.5 }}>Xác thực qua cookie phiên HttpOnly</span>
+                <span className="sp" />
+                <button type="button" className="btn gray" disabled={loading} onClick={onClose}>Đóng</button>
+                <button type="submit" className="btn" disabled={loading || !consentTier1}>
+                  {loading ? 'Đang xác thực…' : 'Đăng nhập'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleSavePrivacyConsent}>
+              <div className="form-grid">
+                <div>
+                  <label htmlFor="htc-consent-name">Họ và tên *</label>
+                  <input
+                    id="htc-consent-name"
+                    required
+                    disabled={loading}
+                    value={fullName}
+                    onChange={e => setFullName(e.target.value)}
+                    placeholder="Nguyễn Văn An"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="htc-consent-email">Email công việc *</label>
+                  <input
+                    id="htc-consent-email"
+                    type="email"
+                    required
+                    disabled={loading}
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    placeholder="an.nv@hyundai-htc.vn"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="htc-consent-phone">Số điện thoại</label>
+                  <input
+                    id="htc-consent-phone"
+                    disabled={loading}
+                    value={phone}
+                    onChange={e => setPhone(e.target.value)}
+                    placeholder="0903xxxxxx"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="htc-consent-role">Vai trò nghiệp vụ</label>
+                  <select id="htc-consent-role" disabled={loading} value={role} onChange={e => setRole(e.target.value)}>
+                    <option value="Executive">Ban Điều hành (Executive)</option>
+                    <option value="Sales">Kinh doanh & Phân phối (Sales)</option>
+                    <option value="Warehouse">Kho xe & Điều vận (Warehouse)</option>
+                    <option value="ServiceAdvisor">Cố vấn Dịch vụ (ServiceAdvisor)</option>
+                    <option value="Warranty">Bảo hành (Warranty)</option>
+                    <option value="Finance">Tài chính & Bảo lãnh (Finance)</option>
+                    <option value="Admin">Quản trị hệ thống (Admin)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 14 }}>
+                <VinaConsentCheckbox
+                  consentProfileAndLogin={regTier1}
+                  consentPreferencesAndAiHistory={regTier2}
+                  onChangeTier1={(v) => { setRegTier1(v); if (v) setConsentAttempted(false) }}
+                  onChangeTier2={setRegTier2}
+                  showError={consentAttempted}
+                  disabled={loading}
+                />
+              </div>
+
+              <div className="row">
+                <span className="muted" style={{ fontSize: 11.5 }}>Lưu bất biến theo NĐ 13/2023/NĐ-CP</span>
+                <span className="sp" />
+                <button type="button" className="btn gray" disabled={loading} onClick={onClose}>Đóng</button>
+                <button type="submit" className="btn" disabled={loading || !regTier1}>
+                  {loading ? 'Đang lưu…' : 'Xác nhận Đồng thuận'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
       )}
     </Modal>
   )

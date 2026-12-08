@@ -9,6 +9,9 @@ using MiniHTC.Models;
 using MiniHTC.Modules.Closure;
 using MiniHTC.Services;
 using Serilog;
+using VinaCore.Core.Consent;
+using VinaCore.Core.Copilot;
+using VinaCore.Core.Data;
 
 JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
 HtcLowMemPdfWriter.EnsureFontResolver();
@@ -21,6 +24,7 @@ builder.WebHost.UseUrls($"http://0.0.0.0:{Environment.GetEnvironmentVariable("PO
 
 var conn = DbUtil.ResolveConnection(builder.Configuration);
 var usePostgres = DbUtil.IsPostgres(conn);
+var platformConn = usePostgres ? VinaDbUtil.ToNpgsql(conn) : conn;
 builder.Services.AddDbContext<AppDbContext>(o =>
 {
     if (usePostgres) o.UseNpgsql(DbUtil.ToNpgsql(conn));
@@ -29,6 +33,7 @@ builder.Services.AddDbContext<AppDbContext>(o =>
 builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddScoped<IClosureParityService, ClosureParityService>();
 builder.Services.AddScoped<HtcParityStoreService>();
+builder.Services.AddHtcErpPlatform(platformConn, builder.Configuration);
 builder.Services.AddControllers();
 
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
@@ -127525,6 +127530,8 @@ app.MapGet("/api/reports/dms40-estimate-delivery-plan", async (
 }).RequireAuthorization();
 
 app.MapAuthEndpoints(ssoAuthority);
+app.MapVinaConsentEndpoints();
+app.MapVinaCopilotEndpoints("/api/v1/copilot", HtcCopilotActorResolver.Resolve);
 app.MapOperationsEndpoints();
 app.MapModuleReports();
 app.MapWarrantyModuleEndpoints();
@@ -130749,4 +130756,6 @@ record RptDuBaoDatHang5THTMVDetailCreateDto(string? SpecCode, string? ModelCode,
 record RptDuBaoDatHang5THTMVCreateDto(string? RptDBDH5TCode, string? FlagIsMonth, List<RptDuBaoDatHang5THTMVDetailCreateDto> Details);
 record RptDuBaoDatHang5THTMVPlanDto(string SpecCode, decimal QtyChoose, decimal QtyPlanMonthN, decimal QtyPlanMonthN1, decimal QtyPlanMonthN2, decimal QtyPlanMonthN3, decimal QtyPlanMonthN4);
 record GoiYDatHangDealerDto(string DealerCode, string ModelCode, string? SpecCode, decimal Qty);   // #5909
+
+public partial class Program;
 
