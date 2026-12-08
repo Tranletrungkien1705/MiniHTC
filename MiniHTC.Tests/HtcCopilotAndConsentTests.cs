@@ -512,6 +512,9 @@ public sealed class HtcCopilotAndConsentTests
         Assert.Contains("PendingConfirmation", outcomes);
         Assert.Contains("ConfirmedAndExecuted", outcomes);
         Assert.Contains("CancelledByUser", outcomes);
-        Assert.Contains("BlockedByOwnerMismatch", outcomes);
+        Assert.Contains("BLOCKED_SECURITY_GUARD", outcomes);
+        Assert.Contains(auditLogs.EnumerateArray(), e =>
+            e.GetProperty("outcome").GetString() == "BLOCKED_SECURITY_GUARD" &&
+            (e.GetProperty("payloadJson").GetString()?.Contains("CONFIRM_OWNER_MISMATCH") ?? false));
     }
 }

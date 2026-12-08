@@ -1,11 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// SPA build ra thẳng ../wwwroot để ASP.NET serve tĩnh (100% Pure React SPA, emptyOutDir=false giữ JSON schemas & parity-meta.json).
+// SPA build ra tháº³ng ../wwwroot Ä‘á»ƒ ASP.NET serve tÄ©nh (100% Pure React SPA, emptyOutDir=false giá»¯ JSON schemas & parity-meta.json).
 export default defineConfig({
   plugins: [react()],
   base: '/',
   build: {
+    sourcemap: false,
     outDir: '../wwwroot',
     emptyOutDir: false,
     assetsDir: 'assets'

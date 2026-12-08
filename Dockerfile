@@ -1,5 +1,5 @@
-# MiniHTC — build-from-source tối ưu cho Render Free (DOTNET_PROCESSOR_COUNT=1 chống Roslyn OOM 64-core)
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+# MiniHTC â€” build-from-source tá»‘i Æ°u cho Render Free (DOTNET_PROCESSOR_COUNT=1 chá»‘ng Roslyn OOM 64-core)
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 ENV DOTNET_PROCESSOR_COUNT=1 \
     DOTNET_GCServer=0 \
@@ -15,7 +15,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libfontconfig1 fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/publish ./
-# Tối ưu cho Render Free (512 MB RAM, inotify limit thấp): Workstation GC + giới hạn heap 256 MB + không nạp native SkiaSharp
+# Tá»‘i Æ°u cho Render Free (512 MB RAM, inotify limit tháº¥p): Workstation GC + giá»›i háº¡n heap 256 MB + khĂ´ng náº¡p native SkiaSharp
 ENV DOTNET_PROCESSOR_COUNT=1 \
     DOTNET_GCServer=0 \
     DOTNET_GCHeapHardLimit=0x10000000 \
