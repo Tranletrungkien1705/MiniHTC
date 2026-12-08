@@ -1,11 +1,71 @@
 /**
- * navigationConfig.js — Cấu trúc điều hướng 2 tầng cho MiniHTC Enterprise ERP.
- * Tầng 1: 6 phân hệ chính trên thanh Topbar (#002c5f).
- * Tầng 2: Sidebar trái nền sáng (#ffffff) chỉ hiển thị các nhóm & màn hình thuộc phân hệ đang chọn.
+ * navigationConfig.js — Cấu trúc điều hướng 2 tầng & Sidebar 4 Tầng Quy trình cho MiniHTC Enterprise ERP.
+ * - Topbar (#002c5f): 6 phân hệ chính giúp chuyển nhanh theo phòng ban.
+ * - Sidebar trái (#ffffff): 4 Tầng Quy trình đầu–cuối rõ nét (B1→B8, Phê duyệt & Ngoại lệ, Báo cáo, Master & 650 màn hình đối chiếu).
  */
 import { SCREENS_CATALOG } from './screensCatalog'
 
 const modCount = (mod) => SCREENS_CATALOG.filter(s => s.mod === mod).length
+export const PARITY_650_COUNT = SCREENS_CATALOG.filter(s => String(s.file || '').startsWith('parity/')).length
+
+export const PROCESS_SIDEBAR_TIERS = [
+  {
+    id: 'tier-pipeline',
+    title: '1. Luồng Nghiệp vụ Chính (B1 → B8)',
+    defaultOpen: true,
+    items: [
+      { to: '/', label: 'Bảng điều khiển (B1 → B8)', icon: 'dashboard', badge: 'B1–B8' },
+      { to: '/mod/warehouse?tab=tonkho', label: 'B1 · Kế hoạch & Nhập khẩu xe', icon: 'warehouse' },
+      { to: '/mod/sales?tab=so', label: 'B2 · Đơn đặt hàng Đại lý (SO)', icon: 'order' },
+      { to: '/mod/finance?tab=grt', label: 'B3 · Bảo lãnh NH & Tài chính', icon: 'shield' },
+      { to: '/mod/warehouse?tab=mapvin', label: 'B4 · Phân bổ & Ghép số VIN', icon: 'qr' },
+      { to: '/mod/sales?tab=do', label: 'B5 · Lệnh xuất xe (DO) & Vận tải', icon: 'car' },
+      { to: '/mod/finance?tab=vat', label: 'B6 · Hóa đơn VAT & Bán lẻ', icon: 'finance' },
+      { to: '/mod/service?tab=ro', label: 'B7 · Xưởng Dịch vụ (RO) & PT', icon: 'wrench' },
+      { to: '/mod/warranty?tab=claims', label: 'B8 · Bảo hành, Recall & BI', icon: 'check' },
+    ],
+  },
+  {
+    id: 'tier-approvals',
+    title: '2. Phê duyệt & Ngoại lệ Tài chính / Bảo hành',
+    defaultOpen: true,
+    items: [
+      { to: '/mod/sales?tab=dc', label: 'Hợp đồng Đại lý (DC) & Bán lẻ', icon: 'file' },
+      { to: '/mod/finance?tab=pm', label: 'Thanh toán NH (BankPM)', icon: 'finance' },
+      { to: '/mod/finance?tab=mort', label: 'Thế chấp & Giải chấp NH', icon: 'layers' },
+      { to: '/screen/approvedo.html', label: 'Xác nhận Lệnh xuất xe (DO)', icon: 'check' },
+      { to: '/mod/closure?tab=finance', label: 'Đối chiếu Sổ phụ · HĐ Chờ', icon: 'file' },
+      { to: '/mod/warranty?tab=reports', label: 'Báo cáo Bảo hành Hãng', icon: 'shield' },
+      { to: '/mod/closure?tab=errws', label: '493 Mã lỗi & 52 WebServices', icon: 'settings', badge: 493 },
+    ],
+  },
+  {
+    id: 'tier-reports',
+    title: '3. Trung tâm Báo cáo & Xuất Excel/PDF',
+    defaultOpen: true,
+    items: [
+      { to: '/mod/reports?tab=all', label: 'Trung tâm Báo cáo BI', icon: 'chart', badge: modCount('reports') },
+      { to: '/mod/reports?tab=rpt284', label: 'Kho 284 Mẫu In PDF (.rpt)', icon: 'printer', badge: 284 },
+      { to: '/mod/reports?tab=xls315', label: 'Kho 315 Mẫu Excel & PDF', icon: 'file', badge: 315 },
+      { to: '/mod/reports?tab=sales', label: 'BC Bán hàng · Kho · Tài chính', icon: 'order' },
+      { to: '/mod/closure?tab=serviceprint', label: 'BC Dịch vụ & Mẫu in PT', icon: 'wrench' },
+      { to: '/mod/closure?tab=reports', label: 'BC TTCCK · NPP · Email TĐ', icon: 'check' },
+    ],
+  },
+  {
+    id: 'tier-master',
+    title: '4. Danh mục Master & Hệ thống (650 màn hình đối chiếu)',
+    defaultOpen: true,
+    items: [
+      { to: '/mod/master?tab=parity650', label: `${PARITY_650_COUNT} Màn hình Đối chiếu 1:1`, icon: 'layers', badge: PARITY_650_COUNT },
+      { to: '/mod/master?tab=dealers', label: 'Đại lý · KV · Kho · Ngân hàng', icon: 'users' },
+      { to: '/mod/master?tab=vehicles', label: 'Model · Spec · Màu & 40+ DM', icon: 'car' },
+      { to: '/mod/master?tab=all_masters', label: '180 Bảng Master 1:1', icon: 'layers', badge: modCount('master') },
+      { to: '/mod/operations?tab=ops', label: 'Vận hành · Phân quyền · Nền tảng', icon: 'settings', badge: modCount('operations') + modCount('system') + modCount('baseline') },
+      { to: '/mod/closure?tab=catalog', label: 'Đối chiếu 100% TCMotor & HTC', icon: 'check', badge: modCount('closure') },
+    ],
+  },
+]
 
 export const TOP_MODULES = [
   {

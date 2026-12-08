@@ -5,6 +5,19 @@ import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 
 const MST_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'master')
+const PARITY_650_SCREENS = SCREENS_CATALOG.filter(s => String(s.file || '').startsWith('parity/'))
+
+const PARITY_MOD_FILTERS = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'master', label: 'Master' },
+  { id: 'reports', label: 'Báo cáo' },
+  { id: 'service', label: 'Dịch vụ' },
+  { id: 'sales', label: 'Bán hàng' },
+  { id: 'finance', label: 'Tài chính' },
+  { id: 'system', label: 'Hệ thống' },
+  { id: 'warehouse', label: 'Kho xe' },
+  { id: 'warranty', label: 'Bảo hành' },
+]
 
 const MASTER_CATS = [
   { id: 'all', label: 'Tất cả' },
@@ -18,11 +31,15 @@ const MASTER_CATS = [
 
 export default function MasterModulePage() {
   const nav = useNavigate()
-  const [tab, setTab] = useQueryTab('dealers', ['dealers', 'areas', 'storages', 'banks', 'vehicles', 'generic', 'all_masters', 'screens'])
+  const [tab, setTab] = useQueryTab('dealers', ['dealers', 'areas', 'storages', 'banks', 'vehicles', 'generic', 'all_masters', 'parity650', 'screens'])
   const [mstCat, setMstCat] = useState('all')
   const [mstQ, setMstQ] = useState('')
   const [mstPage, setMstPage] = useState(1)
   const [mstPageSize, setMstPageSize] = useState(15)
+  const [parityMod, setParityMod] = useState('all')
+  const [parityQ, setParityQ] = useState('')
+  const [parityPage, setParityPage] = useState(1)
+  const [parityPageSize, setParityPageSize] = useState(15)
   const [mstExportBusy, setMstExportBusy] = useState('')
   const [msg, setMsg] = useState(null)
   const [masterDetail, setMasterDetail] = useState(null)
@@ -217,6 +234,20 @@ export default function MasterModulePage() {
     })
   }, [mstCat, mstQ])
 
+  const filteredParity650 = useMemo(() => {
+    const kw = parityQ.trim().toLowerCase()
+    return PARITY_650_SCREENS.filter(s => {
+      if (parityMod !== 'all' && s.mod !== parityMod) return false
+      if (!kw) return true
+      return (
+        s.title.toLowerCase().includes(kw) ||
+        s.file.toLowerCase().includes(kw) ||
+        (s.table || '').toLowerCase().includes(kw) ||
+        (s.badge || '').toLowerCase().includes(kw)
+      )
+    })
+  }, [parityMod, parityQ])
+
   const dealersPager = useClientPager(dealers, 15)
   const areasPager = useClientPager(areas, 15)
   const storagesPager = useClientPager(storages, 15)
@@ -227,10 +258,27 @@ export default function MasterModulePage() {
   const catPager = useClientPager(catRows, 15)
 
   const masterSlice = filteredMasterScreens.slice((mstPage - 1) * mstPageSize, mstPage * mstPageSize)
+  const paritySlice = filteredParity650.slice((parityPage - 1) * parityPageSize, parityPage * parityPageSize)
 
   const buildMasterExportPayload = () => {
     if (tab === 'dealers') {
+      if (tab === 'parity650') {
       return {
+        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
+        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
+        sheetName: 'ManHinhDoiChieu650',
+        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
+        rows: filteredParity650.map((s, idx) => [
+          String(idx + 1),
+          s.mod || 'master',
+          cleanScreenText(s.title) || s.title,
+          s.table || 'ParitySchema',
+          String(s.cols || '—'),
+          s.file,
+        ]),
+      }
+    }
+    return {
         title: 'Danh mục Đại lý (Mst_Dealer)',
         subtitle: `Tổng số ${dealers.length} đại lý`,
         sheetName: 'DaiLy',
@@ -239,7 +287,23 @@ export default function MasterModulePage() {
       }
     }
     if (tab === 'areas') {
+      if (tab === 'parity650') {
       return {
+        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
+        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
+        sheetName: 'ManHinhDoiChieu650',
+        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
+        rows: filteredParity650.map((s, idx) => [
+          String(idx + 1),
+          s.mod || 'master',
+          cleanScreenText(s.title) || s.title,
+          s.table || 'ParitySchema',
+          String(s.cols || '—'),
+          s.file,
+        ]),
+      }
+    }
+    return {
         title: 'Danh mục Khu vực (Mst_Area)',
         subtitle: `Tổng số ${areas.length} khu vực`,
         sheetName: 'KhuVuc',
@@ -248,7 +312,23 @@ export default function MasterModulePage() {
       }
     }
     if (tab === 'storages') {
+      if (tab === 'parity650') {
       return {
+        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
+        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
+        sheetName: 'ManHinhDoiChieu650',
+        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
+        rows: filteredParity650.map((s, idx) => [
+          String(idx + 1),
+          s.mod || 'master',
+          cleanScreenText(s.title) || s.title,
+          s.table || 'ParitySchema',
+          String(s.cols || '—'),
+          s.file,
+        ]),
+      }
+    }
+    return {
         title: 'Danh mục Kho xe (Mst_Storage)',
         subtitle: `Tổng số ${storages.length} kho xe`,
         sheetName: 'KhoXe',
@@ -257,7 +337,23 @@ export default function MasterModulePage() {
       }
     }
     if (tab === 'banks') {
+      if (tab === 'parity650') {
       return {
+        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
+        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
+        sheetName: 'ManHinhDoiChieu650',
+        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
+        rows: filteredParity650.map((s, idx) => [
+          String(idx + 1),
+          s.mod || 'master',
+          cleanScreenText(s.title) || s.title,
+          s.table || 'ParitySchema',
+          String(s.cols || '—'),
+          s.file,
+        ]),
+      }
+    }
+    return {
         title: 'Danh mục Ngân hàng (Mst_Bank)',
         subtitle: `Tổng số ${banks.length} ngân hàng`,
         sheetName: 'NganHang',
@@ -266,7 +362,23 @@ export default function MasterModulePage() {
       }
     }
     if (tab === 'vehicles') {
+      if (tab === 'parity650') {
       return {
+        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
+        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
+        sheetName: 'ManHinhDoiChieu650',
+        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
+        rows: filteredParity650.map((s, idx) => [
+          String(idx + 1),
+          s.mod || 'master',
+          cleanScreenText(s.title) || s.title,
+          s.table || 'ParitySchema',
+          String(s.cols || '—'),
+          s.file,
+        ]),
+      }
+    }
+    return {
         title: 'Danh mục Model · Phiên bản Spec · Màu xe',
         subtitle: `${models.length} Model · ${specs.length} Spec · ${colors.length} Màu`,
         sheetName: 'ModelSpecMau',
@@ -275,12 +387,44 @@ export default function MasterModulePage() {
       }
     }
     if (tab === 'generic') {
+      if (tab === 'parity650') {
       return {
+        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
+        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
+        sheetName: 'ManHinhDoiChieu650',
+        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
+        rows: filteredParity650.map((s, idx) => [
+          String(idx + 1),
+          s.mod || 'master',
+          cleanScreenText(s.title) || s.title,
+          s.table || 'ParitySchema',
+          String(s.cols || '—'),
+          s.file,
+        ]),
+      }
+    }
+    return {
         title: `Danh mục Hệ thống: ${selCat}`,
         subtitle: `Tổng số ${catRows.length} mục`,
         sheetName: `DM_${selCat}`,
         columns: ['Mã', 'Tên hiển thị', 'Mã cha', 'Trạng thái'],
         rows: catRows.map(r => [r.code || '', r.name || '', r.parentCode || '—', r.status || '1']),
+      }
+    }
+    if (tab === 'parity650') {
+      return {
+        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
+        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
+        sheetName: 'ManHinhDoiChieu650',
+        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
+        rows: filteredParity650.map((s, idx) => [
+          String(idx + 1),
+          s.mod || 'master',
+          cleanScreenText(s.title) || s.title,
+          s.table || 'ParitySchema',
+          String(s.cols || '—'),
+          s.file,
+        ]),
       }
     }
     return {
@@ -341,6 +485,7 @@ export default function MasterModulePage() {
           { key: 'vehicles', label: 'Model · Spec · Màu' },
           { key: 'generic', label: 'Danh mục chung (40+)' },
           { key: 'all_masters', label: `Tất cả Danh mục Master (${MST_SCREENS.length} bảng 1:1)`, count: MST_SCREENS.length },
+          { key: 'parity650', label: `${PARITY_650_SCREENS.length} màn hình đối chiếu`, count: PARITY_650_SCREENS.length },
           { key: 'screens', label: 'Danh mục màn Master', count: MST_SCREENS.length },
         ]}
       />
@@ -681,6 +826,82 @@ export default function MasterModulePage() {
             pageSizeOptions={[15, 25, 50]}
             onPageSize={(sz) => { setMstPageSize(sz); setMstPage(1) }}
             onPage={setMstPage}
+          />
+        </div>
+      )}
+
+      {tab === 'parity650' && (
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h3 className="card-title">Danh mục {PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1 ({filteredParity650.length} / {PARITY_650_SCREENS.length})</h3>
+              <div className="muted" style={{ fontSize: 12 }}>Toàn bộ 650 màn hình đối chiếu schema 1:1 với đầy đủ cột nghiệp vụ, CRUD trực tiếp và xuất Excel / PDF.</div>
+            </div>
+            <div className="row">
+              <button type="button" className="btn sm success" disabled={Boolean(mstExportBusy)} onClick={() => exportMasterCatalog('xlsx')}>
+                {mstExportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
+              </button>
+              <button type="button" className="btn sm ghost" disabled={Boolean(mstExportBusy)} onClick={() => exportMasterCatalog('pdf')}>
+                {mstExportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
+              </button>
+            </div>
+          </div>
+
+          <div className="toolbar" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <input
+              style={{ width: 320 }}
+              placeholder="Tìm tên màn hình đối chiếu, tên bảng, phân hệ..."
+              value={parityQ}
+              onChange={e => { setParityQ(e.target.value); setParityPage(1) }}
+            />
+            <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+              {PARITY_MOD_FILTERS.map(f => {
+                const cnt = f.id === 'all'
+                  ? PARITY_650_SCREENS.length
+                  : PARITY_650_SCREENS.filter(s => s.mod === f.id).length
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className={`btn xs ${parityMod === f.id ? '' : 'ghost'}`}
+                    onClick={() => { setParityMod(f.id); setParityPage(1) }}
+                  >
+                    {f.label} ({cnt})
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="screen-grid">
+            {paritySlice.map(s => (
+              <div key={s.file} className="screen-card">
+                <div className="stitle">{cleanScreenText(s.title) || s.title}</div>
+                <div className="row" style={{ marginTop: 4, gap: 6, flexWrap: 'wrap' }}>
+                  <span className="pill">{s.mod}</span>
+                  {s.table && <span className="pill ok">{s.table}</span>}
+                  {s.cols && <span className="muted" style={{ fontSize: 11 }}>{s.cols} cột</span>}
+                </div>
+                <div className="sfile">{s.file}</div>
+                <div className="row" style={{ marginTop: 8 }}>
+                  <button type="button" className="btn xs" onClick={() => nav(`/screen/${encodeURIComponent(s.file)}`)}>
+                    Mở màn 1:1
+                  </button>
+                  <a className="btn xs ghost" href={`/screen/${encodeURIComponent(s.file)}`} target="_blank" rel="noreferrer">
+                    Tab mới
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+          {filteredParity650.length === 0 && <div className="muted center" style={{ padding: 20 }}>Không tìm thấy màn hình đối chiếu phù hợp.</div>}
+          <Pager
+            page={parityPage}
+            pageSize={parityPageSize}
+            total={filteredParity650.length}
+            pageSizeOptions={[15, 25, 50]}
+            onPageSize={(sz) => { setParityPageSize(sz); setParityPage(1) }}
+            onPage={setParityPage}
           />
         </div>
       )}

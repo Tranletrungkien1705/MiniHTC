@@ -4,12 +4,13 @@
  * Biểu đồ cột quy mô chứng từ, Biểu đồ Donut tỷ trọng trạng thái xử lý và chứng từ mới nhất.
  * Gọi đơn 1 endpoint tổng hợp (/api/dashboard/summary) chỉ sau khi đã xác thực để tránh lỗi 401.
  */
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, downloadExportFile, fmtDate, fmtMoney, fmtNum, isAuthenticated } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { Flash, PageHeader, StatusBadge } from '../components/UiKit'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
+import { VinaWorkflowMap } from '../vinacore-ui'
 
 const EMPTY_STATS = {
   dealers: 0, areas: 0, storages: 0, banks: 0,
@@ -42,6 +43,9 @@ export default function DashboardPage() {
   const [exportBusy, setExportBusy] = useState('')
   const [err, setErr] = useState('')
   const [stats, setStats] = useState(EMPTY_STATS)
+  const [activeStepId, setActiveStepId] = useState(() => {
+    try { return sessionStorage.getItem('minihtc_active_step') || 'b1' } catch { return 'b1' }
+  })
 
   const loadAll = useCallback(async () => {
     const ok = await isAuthenticated()
@@ -97,6 +101,114 @@ export default function DashboardPage() {
 
   const exec = stats.executiveMetrics || EMPTY_STATS.executiveMetrics
 
+  const workflowSteps = useMemo(() => [
+    {
+      id: 'b1',
+      stepNo: 1,
+      phase: 'input',
+      title: 'Kế hoạch & Nhập khẩu xe (CKD/CBU)',
+      subtitle: `${fmtNum(stats.availVins)} VIN khả dụng · ${fmtNum(stats.tonKhoTotal)} xe tồn kho`,
+      role: 'Kế hoạch',
+      count: stats.mapCars,
+      countLabel: 'VIN',
+      route: '/mod/warehouse?tab=tonkho',
+    },
+    {
+      id: 'b2',
+      stepNo: 2,
+      phase: 'input',
+      title: 'Đơn đặt hàng Đại lý (SO)',
+      subtitle: `${fmtNum(exec.soPending)} chờ duyệt C1 · ${fmtNum(stats.dealerContracts)} HĐ đại lý`,
+      role: 'Bán hàng',
+      count: stats.salesOrders,
+      countLabel: 'SO',
+      pendingCount: exec.soPending,
+      status: exec.soPending > 0 ? 'warn' : undefined,
+      route: '/mod/sales?tab=so',
+    },
+    {
+      id: 'b3',
+      stepNo: 3,
+      phase: 'approve',
+      title: 'Bảo lãnh NH & Nghĩa vụ Tài chính',
+      subtitle: `${fmtNum(stats.bankPms)} phiếu TT · ${fmtNum(stats.bankMortages)} thế chấp · ${fmtNum(exec.grtExpiring30Days)} BL ≤30N`,
+      role: 'Tài chính',
+      count: stats.bankGrts,
+      countLabel: 'BL',
+      pendingCount: exec.grtExpiring30Days,
+      status: exec.grtExpiring30Days > 0 ? 'warn' : undefined,
+      route: '/mod/finance?tab=grt',
+    },
+    {
+      id: 'b4',
+      stepNo: 4,
+      phase: 'process',
+      title: 'Phân bổ & Ghép số VIN',
+      subtitle: `${fmtNum(stats.availVins)} VIN sẵn ghép · ${fmtNum(stats.mapCars)} hồ sơ VIN`,
+      role: 'Điều phối',
+      count: stats.availVins,
+      countLabel: 'VIN',
+      route: '/mod/warehouse?tab=mapvin',
+    },
+    {
+      id: 'b5',
+      stepNo: 5,
+      phase: 'process',
+      title: 'Lệnh xuất xe (DO) & Vận chuyển',
+      subtitle: `${fmtNum(exec.doPending)} DO chờ xuất · ${fmtNum(exec.doCompleted)} hoàn tất`,
+      role: 'Kho vận',
+      count: stats.deliveryOrders,
+      countLabel: 'DO',
+      pendingCount: exec.doPending,
+      status: exec.doPending > 0 ? 'warn' : undefined,
+      route: '/mod/sales?tab=do',
+    },
+    {
+      id: 'b6',
+      stepNo: 6,
+      phase: 'finance',
+      title: 'Hóa đơn VAT & Giao xe bán lẻ',
+      subtitle: `${fmtNum(exec.vatPublishedCount)} VAT phát hành · ${fmtNum(stats.deals)} Deal bán lẻ`,
+      role: 'Kế toán',
+      count: stats.vatInvoices,
+      countLabel: 'HĐ',
+      route: '/mod/finance?tab=vat',
+    },
+    {
+      id: 'b7',
+      stepNo: 7,
+      phase: 'process',
+      title: 'Xưởng Dịch vụ (RO) & Phụ tùng',
+      subtitle: `${fmtNum(exec.roActiveCount)} RO đang sửa · ${fmtNum(stats.stockIns)} phiếu nhập PT`,
+      role: 'Dịch vụ',
+      count: stats.repairOrders,
+      countLabel: 'RO',
+      pendingCount: exec.roActiveCount,
+      status: exec.roActiveCount > 0 ? 'warn' : undefined,
+      route: '/mod/service?tab=ro',
+    },
+    {
+      id: 'b8',
+      stepNo: 8,
+      phase: 'done',
+      title: 'Bảo hành, Recall & Báo cáo BI',
+      subtitle: `${fmtNum(exec.wclaimPendingCount)} BH chờ duyệt · ${fmtNum(stats.warrantyReports)} BC hãng · ${modCounts.reports} mẫu BI`,
+      role: 'Quản lý',
+      count: stats.wclaims,
+      countLabel: 'BH',
+      pendingCount: exec.wclaimPendingCount,
+      status: exec.wclaimPendingCount > 0 ? 'warn' : undefined,
+      route: '/mod/warranty?tab=claims',
+    },
+  ], [stats, exec, modCounts.reports])
+
+  const handleSelectWorkflowStep = useCallback((step) => {
+    if (!step) return
+    setActiveStepId(step.id)
+    try { sessionStorage.setItem('minihtc_active_step', step.id) } catch {}
+    if (step.route) nav(step.route)
+  }, [nav])
+
   const barData = [
     { label: 'Đơn SO', value: stats.salesOrders, color: '#002c5f' },
     { label: 'HĐ ĐL', value: stats.dealerContracts, color: '#1d4ed8' },
@@ -150,6 +262,14 @@ export default function DashboardPage() {
         }
       />
       {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
+
+      <VinaWorkflowMap
+        title="Quy trình ERP Ô tô Hyundai Đầu – Cuối (B1 → B8)"
+        subtitle="Hiểu toàn bộ chuỗi Nhập khẩu → Đặt hàng → Bảo lãnh → MapVIN → Xuất xe → VAT → Xưởng RO → Bảo hành trong 2 giây. Bấm bất kỳ bước nào để mở đúng màn hình."
+        steps={workflowSteps}
+        activeStepId={activeStepId}
+        onSelectStep={handleSelectWorkflowStep}
+      />
 
       {!authed && (
         <div className="guard-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>

@@ -119,7 +119,7 @@ body {
 
 /* ── Clean Light White Collapsible Left Sub-Sidebar ──────────────────────── */
 .htc-sidebar {
-  width: 248px; min-width: 248px; background: #ffffff; border-right: 1px solid var(--border);
+  width: 268px; min-width: 268px; background: #ffffff; border-right: 1px solid var(--border);
   display: flex; flex-direction: column; position: sticky; top: 56px; height: calc(100vh - 56px);
   transition: width .18s ease, min-width .18s ease; z-index: 20;
 }
@@ -161,19 +161,20 @@ body {
 .htc-subnav::-webkit-scrollbar { width: 5px; }
 .htc-subnav::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 99px; }
 
-.htc-acc-group { margin-bottom: 8px; }
+.htc-acc-group { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
+.htc-acc-group:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
 .htc-acc-head {
-  width: 100%; background: transparent; border: none; padding: 7px 8px 5px;
-  display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  font-family: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: 0.045em; color: var(--text-muted); cursor: pointer; border-radius: 6px;
+  width: 100%; background: transparent; border: none; padding: 7px 8px 6px;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; text-align: left;
+  font-family: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase; line-height: 1.35;
+  letter-spacing: 0.04em; color: var(--brand); cursor: pointer; border-radius: 6px;
 }
-.htc-acc-head:hover { background: #f8fafc; color: var(--brand); }
-.htc-acc-body { padding-top: 2px; }
+.htc-acc-head:hover { background: #f8fafc; color: var(--brand-hover); }
+.htc-acc-body { padding-top: 2px; display: flex; flex-direction: column; gap: 1px; }
 
 .htc-sublink {
-  display: flex; align-items: center; gap: 9px; padding: 8px 10px; margin: 2px 0;
-  border-radius: 8px; color: #334155; text-decoration: none; font-size: 12.8px; font-weight: 500;
+  display: flex; align-items: center; gap: 9px; padding: 7px 10px; margin: 1px 0;
+  border-radius: 8px; color: #334155; text-decoration: none; font-size: 12.6px; font-weight: 500;
   transition: background .12s, color .12s;
 }
 .htc-sublink svg { flex-shrink: 0; color: #64748b; }

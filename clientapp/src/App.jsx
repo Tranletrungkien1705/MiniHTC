@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ensureToken, fetchSession, getAuthUser, getStoredToken } from './api'
 import { SCREENS_CATALOG } from './data/screensCatalog'
-import { TOP_MODULES, resolveActiveTopModule } from './data/navigationConfig'
+import { PARITY_650_COUNT, PROCESS_SIDEBAR_TIERS, TOP_MODULES, resolveActiveTopModule } from './data/navigationConfig'
 import { AuthModal, cleanScreenText } from './components/UiKit'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import './vinacore-ui/styles/vinacore-responsive.css'
@@ -75,9 +75,7 @@ function isLinkActive(to, pathname, search) {
 
 function buildInitialOpenGroups() {
   const map = {}
-  for (const mod of TOP_MODULES) {
-    for (const g of mod.groups) map[g.id] = g.defaultOpen !== false
-  }
+  for (const g of PROCESS_SIDEBAR_TIERS) map[g.id] = g.defaultOpen !== false
   return map
 }
 
@@ -132,33 +130,29 @@ function Shell() {
   )
   const pageTitle = cleanScreenText(activeScreenMeta?.title) || ROUTE_TITLES[loc.pathname] || 'MiniHTC Enterprise ERP'
 
-  const moduleScreens = useMemo(() => {
-    const allowed = new Set(activeModule.catalogMods || [])
-    return SCREENS_CATALOG.filter(s => allowed.has(s.mod))
-  }, [activeModule])
-
   const filteredMenuGroups = useMemo(() => {
     const q = navQuery.trim().toLowerCase()
-    if (!q) return activeModule.groups
-    return activeModule.groups
+    if (!q) return PROCESS_SIDEBAR_TIERS
+    return PROCESS_SIDEBAR_TIERS
       .map(g => ({
         ...g,
         items: g.items.filter(it => it.label.toLowerCase().includes(q) || it.to.toLowerCase().includes(q)),
       }))
       .filter(g => g.items.length > 0)
-  }, [activeModule, navQuery])
+  }, [navQuery])
 
   const matchedModuleScreens = useMemo(() => {
     const q = navQuery.trim().toLowerCase()
     if (!q) return []
-    return moduleScreens
+    return SCREENS_CATALOG
       .filter(s =>
         s.title.toLowerCase().includes(q) ||
         s.file.toLowerCase().includes(q) ||
+        (s.table || '').toLowerCase().includes(q) ||
         s.badge.toLowerCase().includes(q)
       )
       .slice(0, 30)
-  }, [moduleScreens, navQuery])
+  }, [navQuery])
 
   const paletteItems = useMemo(() => {
     const modItems = Object.entries(ROUTE_TITLES).map(([path, label]) => ({
@@ -266,8 +260,8 @@ function Shell() {
         )}
         <aside className={`htc-sidebar ${collapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
           <div className="htc-sidebar-head">
-            <span className="htc-sidebar-title" title={activeModule.sidebarTitle}>
-              {activeModule.sidebarTitle}
+            <span className="htc-sidebar-title" title="4 Tầng Quy trình ERP">
+              4 Tầng Quy trình ERP
             </span>
             <button
               type="button"
@@ -285,8 +279,8 @@ function Shell() {
               <input
                 value={navQuery}
                 onChange={e => setNavQuery(e.target.value)}
-                placeholder={`Lọc nhanh trong ${activeModule.label}...`}
-                aria-label="Lọc màn hình trong phân hệ"
+                placeholder="Lọc nhanh B1→B8, 650 màn..."
+                aria-label="Lọc nhanh quy trình và màn hình"
               />
               {navQuery && (
                 <button
@@ -300,7 +294,7 @@ function Shell() {
               )}
             </div>
             <div className="htc-search-meta">
-              <span>{moduleScreens.length} màn phân hệ</span>
+              <span>{PARITY_650_COUNT} màn đối chiếu</span>
               <button
                 type="button"
                 onClick={() => setCmdOpen(true)}
