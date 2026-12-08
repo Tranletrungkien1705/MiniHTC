@@ -119,6 +119,84 @@ public static class ExportEndpoints
             return Results.File(bytes, XlsxContentType, $"{slug}.xlsx");
         });
 
+        // ===== Kho 315 mẫu Excel (.xls/.xlsx) tham chiếu trong 2010.HTC & 2021.1.TCMotor =====
+        var xlsGroup = app.MapGroup("/api/v1/legacy-xls").AllowAnonymous();
+
+        xlsGroup.MapGet("/catalog", (string? q, string? module, string? project, int? page, int? pageSize) =>
+        {
+            IEnumerable<LegacyXlsTemplate> query = LegacyXlsTemplateCatalog.All;
+            if (!string.IsNullOrWhiteSpace(module))
+            {
+                var mod = module.Trim();
+                query = query.Where(x => string.Equals(x.Module, mod, StringComparison.OrdinalIgnoreCase));
+            }
+            if (!string.IsNullOrWhiteSpace(project))
+            {
+                var proj = project.Trim();
+                query = query.Where(x => x.Project.Contains(proj, StringComparison.OrdinalIgnoreCase));
+            }
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var kw = q.Trim();
+                query = query.Where(x =>
+                    x.Code.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    x.FileName.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    x.Title.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    x.SourceForm.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    x.Module.Contains(kw, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var filtered = query.ToList();
+            var safePageSize = pageSize is > 0 ? Math.Clamp(pageSize.Value, 1, 500) : filtered.Count;
+            var safePage = Math.Max(1, page ?? 1);
+            var paged = (page.HasValue || pageSize.HasValue)
+                ? filtered.Skip((safePage - 1) * safePageSize).Take(safePageSize).ToList()
+                : filtered;
+
+            var moduleCounts = LegacyXlsTemplateCatalog.All
+                .GroupBy(x => x.Module)
+                .ToDictionary(g => g.Key, g => g.Count());
+            var projectCounts = new Dictionary<string, int>
+            {
+                ["2010.HTC"] = LegacyXlsTemplateCatalog.All.Count(x => x.Project.Contains("2010.HTC", StringComparison.Ordinal)),
+                ["2021.1.TCMotor"] = LegacyXlsTemplateCatalog.All.Count(x => x.Project.Contains("2021.1.TCMotor", StringComparison.Ordinal)),
+            };
+
+            return Results.Ok(new
+            {
+                total = LegacyXlsTemplateCatalog.All.Count,
+                count = filtered.Count,
+                page = safePage,
+                pageSize = safePageSize,
+                modules = LegacyXlsTemplateCatalog.Modules,
+                moduleCounts,
+                projectCounts,
+                items = paged
+            });
+        });
+
+        xlsGroup.MapGet("/{code}.xlsx", async (string code, string? project, AppDbContext db, ITenantContext t, CancellationToken ct) =>
+        {
+            var tpl = LegacyXlsTemplateCatalog.Find(code, project);
+            if (tpl is null)
+                return Results.NotFound(new { error = $"Không tìm thấy mẫu Excel '{code}' trong danh mục 315 mẫu." });
+
+            var bytes = await HtcExportService.BuildXlsTemplateXlsxAsync(db, t.OrgId, tpl, ct);
+            var slug = HtcExportService.SanitizeFileSlug(tpl.Code, "MauExcel");
+            return Results.File(bytes, XlsxContentType, $"{slug}.xlsx");
+        });
+
+        xlsGroup.MapGet("/{code}.pdf", async (string code, string? project, AppDbContext db, ITenantContext t, CancellationToken ct) =>
+        {
+            var tpl = LegacyXlsTemplateCatalog.Find(code, project);
+            if (tpl is null)
+                return Results.NotFound(new { error = $"Không tìm thấy mẫu Excel '{code}' trong danh mục 315 mẫu." });
+
+            var bytes = await HtcExportService.BuildXlsTemplatePdfAsync(db, t.OrgId, tpl, ct);
+            var slug = HtcExportService.SanitizeFileSlug(tpl.Code, "MauExcel");
+            return Results.File(bytes, PdfContentType, $"{slug}.pdf");
+        });
+
         return app;
     }
 }

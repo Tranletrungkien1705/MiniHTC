@@ -3071,23 +3071,33 @@ public static class SalesModuleWave6Endpoints
             var cars = ids.Count == 0
                 ? new List<TranspDlvConfirmCar>()
                 : await db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.TranspDlvConfirmId)).ToListAsync();
+            var checks = ids.Count == 0
+                ? new List<DlvMinutesCheckItem>()
+                : await db.DlvMinutesCheckItems.AsNoTracking().Where(c => c.OrgId == t.OrgId && ids.Contains(c.TranspDlvConfirmId)).ToListAsync();
             var transporters = (await db.Transporters.Where(x => x.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(x => x.TransporterCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First().TransporterName ?? "", StringComparer.OrdinalIgnoreCase);
 
+            string? FStat(List<DlvMinutesCheckItem> list, string grp, string code) =>
+                list.FirstOrDefault(x => string.Equals(x.ItemGroup, grp, StringComparison.OrdinalIgnoreCase) && string.Equals(x.ItemCode, code, StringComparison.OrdinalIgnoreCase))?.FStatus ?? "OK";
+
             var items = heads.Select((h, idx) =>
             {
                 var hCars = cars.Where(c => c.TranspDlvConfirmId == h.Id).ToList();
+                var hChecks = checks.Where(c => c.TranspDlvConfirmId == h.Id).ToList();
+                var firstVin = hCars.FirstOrDefault()?.VIN ?? "";
                 return new
                 {
                     index = idx + 1,
                     h.DlvMinutesNo,
+                    DlvMnNo = h.DlvMinutesNo,
                     h.DealerCode,
                     h.TransporterCode,
                     transporterName = transporters.GetValueOrDefault(h.TransporterCode, ""),
                     h.TranspReqNo,
                     h.TranspReqType,
                     h.DeliveryOrderNo,
+                    h.RefOrdNo,
                     h.FDlvMnStatus,
                     h.TDlvMnStatus,
                     h.FStorageCode,
@@ -3100,16 +3110,54 @@ public static class SalesModuleWave6Endpoints
                     h.TPlateNo,
                     h.TDriverId,
                     h.TDriverName,
+                    h.TFVCode,
+                    h.TPVCode,
                     h.TFValSys,
                     h.TFValReal,
                     h.TPValSys,
                     h.TPValReal,
+                    h.FRemark,
+                    h.TRemark,
                     h.TFRemark,
                     h.FApprovedDate,
                     h.FApprovedBy,
                     h.TApprovedDate,
                     h.TApprovedBy,
                     h.CreatedAt,
+                    CreatedDate = h.CreatedAt,
+                    VIN = firstVin,
+                    CarId = firstVin,
+                    FStatus_DA_CDGuaranty = FStat(hChecks, "DA", "CDGuaranty"),
+                    FStatus_DA_GuarantyBooklet = FStat(hChecks, "DA", "GuarantyBooklet"),
+                    FStatus_DA_OriginalCertificate = FStat(hChecks, "DA", "OriginalCertificate"),
+                    FStatus_DA_OriginalInvoice = FStat(hChecks, "DA", "OriginalInvoice"),
+                    FStatus_DA_StampedInvoice = FStat(hChecks, "DA", "StampedInvoice"),
+                    FStatus_DA_UserManual = FStat(hChecks, "DA", "UserManual"),
+                    FStatus_IS_AirCondition = FStat(hChecks, "IS", "AirCondition"),
+                    FStatus_IS_CigarLighter = FStat(hChecks, "IS", "CigarLighter"),
+                    FStatus_IS_FloorPanel = FStat(hChecks, "IS", "FloorPanel"),
+                    FStatus_IS_InstrumentPanel = FStat(hChecks, "IS", "InstrumentPanel"),
+                    FStatus_IS_Mirror = FStat(hChecks, "IS", "Mirror"),
+                    FStatus_IS_RadioCD = FStat(hChecks, "IS", "RadioCD"),
+                    FStatus_IS_RoofLamps = FStat(hChecks, "IS", "RoofLamps"),
+                    FStatus_IS_RoofMat = FStat(hChecks, "IS", "RoofMat"),
+                    FStatus_IS_Seats = FStat(hChecks, "IS", "Seats"),
+                    FStatus_IS_Sunvisor = FStat(hChecks, "IS", "Sunvisor"),
+                    FStatus_IS_Switchs = FStat(hChecks, "IS", "Switchs"),
+                    FStatus_IS_TrimPanel = FStat(hChecks, "IS", "TrimPanel"),
+                    FStatus_OS_Antenna = FStat(hChecks, "OS", "Antenna"),
+                    FStatus_OS_Chassis = FStat(hChecks, "OS", "Chassis"),
+                    FStatus_OS_Glass = FStat(hChecks, "OS", "Glass"),
+                    FStatus_OS_LightSystem = FStat(hChecks, "OS", "LightSystem"),
+                    FStatus_OS_Logo = FStat(hChecks, "OS", "Logo"),
+                    FStatus_OS_Mirrors = FStat(hChecks, "OS", "Mirrors"),
+                    FStatus_OS_Moulding = FStat(hChecks, "OS", "Moulding"),
+                    FStatus_OS_Paint = FStat(hChecks, "OS", "Paint"),
+                    FStatus_OS_Wipers = FStat(hChecks, "OS", "Wipers"),
+                    FStatus_SP_KeyEnvelope = FStat(hChecks, "SP", "KeyEnvelope"),
+                    FStatus_SP_SpareWheel = FStat(hChecks, "SP", "SpareWheel"),
+                    FStatus_SP_ToolBag = FStat(hChecks, "SP", "ToolBag"),
+                    FStatus_SP_WheelCover = FStat(hChecks, "SP", "WheelCover"),
                     carCount = hCars.Count,
                     vins = string.Join(", ", hCars.Select(c => c.VIN))
                 };

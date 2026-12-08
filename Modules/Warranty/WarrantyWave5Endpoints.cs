@@ -556,6 +556,76 @@ public static class WarrantyWave5Endpoints
         if (!DbUtil.ShouldDeferSeed(app.Configuration, app.Environment))
             EnsureWave5SchemaAndSeed(app);
 
+        // =========================================================================
+        // FrmHTCSearchWarrantyRegistrationDate — Tra cứu Ngày Đăng ký Bảo hành
+        // =========================================================================
+        app.MapGet("/api/warranty/search-warranty-registration-date", async (
+            AppDbContext db, ITenantContext t,
+            string? dealerCode, string? plateNo, string? frameNo,
+            string? isHyundai, string? fullHistory, int? page, int? pageSize) =>
+        {
+            var isFull = !string.IsNullOrWhiteSpace(fullHistory)
+                && (fullHistory == "1" || fullHistory.Equals("true", StringComparison.OrdinalIgnoreCase));
+            var curPage = Math.Max(1, page ?? 1);
+            var size = Math.Clamp(pageSize ?? 30, 1, 200);
+
+            var q = db.ServiceCars.AsNoTracking().Where(c => c.OrgId == t.OrgId);
+            if (!string.IsNullOrWhiteSpace(dealerCode))
+            {
+                var dc = dealerCode.Trim().ToUpperInvariant();
+                q = q.Where(c => c.DealerCode != null && c.DealerCode.ToUpper() == dc);
+            }
+            if (!string.IsNullOrWhiteSpace(plateNo))
+            {
+                var p = LikePat(plateNo);
+                q = q.Where(c => c.PlateNo != null && EF.Functions.Like(c.PlateNo, p, "\\"));
+            }
+            if (!string.IsNullOrWhiteSpace(frameNo))
+            {
+                var f = LikePat(frameNo);
+                q = q.Where(c => EF.Functions.Like(c.FrameNo, f, "\\"));
+            }
+            if (!string.IsNullOrWhiteSpace(isHyundai) && (isHyundai == "1" || isHyundai.Equals("true", StringComparison.OrdinalIgnoreCase) || isHyundai.Equals("Hyundai", StringComparison.OrdinalIgnoreCase)))
+            {
+                q = q.Where(c => c.TradeMark == null || c.TradeMark == "" || c.TradeMark.ToUpper() == "HYUNDAI");
+            }
+
+            var total = await q.CountAsync();
+            var rows = await q.OrderByDescending(c => c.WarrantyRegistrationDate ?? c.CreatedAt)
+                .Skip((curPage - 1) * size).Take(size).ToListAsync();
+
+            var dealerMap = (await db.Dealers.AsNoTracking().Where(d => d.OrgId == t.OrgId).ToListAsync())
+                .GroupBy(d => d.DealerCode, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().DealerName ?? "", StringComparer.OrdinalIgnoreCase);
+
+            var items = rows.Select(c => new
+            {
+                dealerCode = c.DealerCode ?? "",
+                dealer_Name = !string.IsNullOrWhiteSpace(c.DealerCode) ? dealerMap.GetValueOrDefault(c.DealerCode!, "") : "",
+                plateNo = c.PlateNo ?? "",
+                tradeMarkCode = string.IsNullOrWhiteSpace(c.TradeMark) ? "Hyundai" : c.TradeMark,
+                modelName = c.ModelCode ?? "",
+                frameNo = c.FrameNo,
+                engineNo = c.EngineNo ?? "",
+                productYear = c.ProductYear,
+                colorCode = c.ColorCode ?? "",
+                warrantyRegistrationDate = c.WarrantyRegistrationDate?.ToString("yyyy-MM-dd"),
+                dateBuyCar = c.DateBuyCar ?? "",
+                logLUDateTime = (c.LogLUDateTime ?? c.CreatedDate ?? c.CreatedAt).ToString("yyyy-MM-dd HH:mm")
+            }).ToList();
+
+            return Results.Ok(new
+            {
+                fullHistory = isFull,
+                total,
+                page = curPage,
+                pageSize = size,
+                totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)size)),
+                count = items.Count,
+                items
+            });
+        }).RequireAuthorization();
+
         var war = app.MapGroup("/api/war").RequireAuthorization();
 
         // =========================================================================

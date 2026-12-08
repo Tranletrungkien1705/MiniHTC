@@ -465,10 +465,28 @@ public static partial class HtcExportService
         var v => v
     };
 
-    public static async Task<byte[]> BuildRptTemplatePdfAsync(
-        AppDbContext db, Guid orgId, LegacyRptTemplate tpl, CancellationToken ct)
+    public static Task<byte[]> BuildRptTemplatePdfAsync(
+        AppDbContext db, Guid orgId, LegacyRptTemplate tpl, CancellationToken ct) =>
+        BuildTemplatePdfCoreAsync(db, orgId, tpl.Code, tpl.FileName, tpl.Project, tpl.Title, tpl.Module, tpl.DataKind, "Crystal Report", ct);
+
+    public static Task<byte[]> BuildRptTemplateXlsxAsync(
+        AppDbContext db, Guid orgId, LegacyRptTemplate tpl, CancellationToken ct) =>
+        BuildTemplateXlsxCoreAsync(db, orgId, tpl.Code, tpl.FileName, tpl.Project, tpl.Title, tpl.Module, tpl.DataKind, ct);
+
+    public static Task<byte[]> BuildXlsTemplatePdfAsync(
+        AppDbContext db, Guid orgId, LegacyXlsTemplate tpl, CancellationToken ct) =>
+        BuildTemplatePdfCoreAsync(db, orgId, tpl.Code, tpl.FileName, tpl.Project, tpl.Title, tpl.Module, tpl.DataKind, $"Excel Mẫu ({tpl.SourceForm})", ct);
+
+    public static Task<byte[]> BuildXlsTemplateXlsxAsync(
+        AppDbContext db, Guid orgId, LegacyXlsTemplate tpl, CancellationToken ct) =>
+        BuildTemplateXlsxCoreAsync(db, orgId, tpl.Code, tpl.FileName, tpl.Project, tpl.Title, tpl.Module, tpl.DataKind, ct);
+
+    private static async Task<byte[]> BuildTemplatePdfCoreAsync(
+        AppDbContext db, Guid orgId,
+        string code, string fileName, string project, string title, string module, RptDataKind dataKind,
+        string kindLabel, CancellationToken ct)
     {
-        var ds = await BuildRptDatasetAsync(db, orgId, tpl, ct);
+        var ds = await BuildRptDatasetAsync(db, orgId, code, fileName, project, title, module, dataKind, ct);
         var cappedRows = ds.Rows.Count > 200 ? ds.Rows.Take(200).ToList() : ds.Rows;
         var colList = ds.Columns.ToList();
         var rowList = cappedRows.Select(r => r.ToList()).ToList();
@@ -477,21 +495,21 @@ public static partial class HtcExportService
         var exportedAt = DateTime.Now.ToString("dd/MM/yyyy HH:mm", ViCulture);
 
         using var pdf = new HtcLowMemPdfWriter(
-            "HỆ THỐNG QUẢN TRỊ DOANH NGHIỆP Ô TÔ — MẪU IN NGHIỆP VỤ",
-            tpl.Title.ToUpper(ViCulture),
-            $"Mã mẫu: {tpl.FileName}  |  Phân hệ: {tpl.Module}  |  Nguồn chuẩn: {tpl.Project}",
+            $"HỆ THỐNG QUẢN TRỊ DOANH NGHIỆP Ô TÔ — {kindLabel.ToUpper(ViCulture)}",
+            title.ToUpper(ViCulture),
+            $"Mã mẫu: {fileName}  |  Phân hệ: {module}  |  Nguồn chuẩn: {project}",
             new[]
             {
                 $"Ngày in: {exportedAt}",
                 $"Số dòng dữ liệu: {ds.Rows.Count.ToString("N0", ViCulture)}",
-                $"Mã biểu mẫu: {tpl.Code}"
+                $"Mã biểu mẫu: {code}"
             },
-            $"Mẫu in {tpl.FileName} ({tpl.Project}) — Hệ thống Quản trị Doanh nghiệp Ô tô",
+            $"Mẫu in {fileName} ({project}) — Hệ thống Quản trị Doanh nghiệp Ô tô",
             isLandscape);
 
         if (ds.SummaryPairs.Count > 0)
         {
-            pdf.AddKpiRow(ds.SummaryPairs.Select(p => (p.Label, p.Value, tpl.Module)).ToList());
+            pdf.AddKpiRow(ds.SummaryPairs.Select(p => (p.Label, p.Value, module)).ToList());
         }
 
         pdf.AddTable(ds.Columns, weights, cappedRows.Select(r => (IReadOnlyList<string>)r).ToList());
@@ -510,26 +528,28 @@ public static partial class HtcExportService
         return pdf.Finish();
     }
 
-    public static async Task<byte[]> BuildRptTemplateXlsxAsync(
-        AppDbContext db, Guid orgId, LegacyRptTemplate tpl, CancellationToken ct)
+    private static async Task<byte[]> BuildTemplateXlsxCoreAsync(
+        AppDbContext db, Guid orgId,
+        string code, string fileName, string project, string title, string module, RptDataKind dataKind,
+        CancellationToken ct)
     {
-        var ds = await BuildRptDatasetAsync(db, orgId, tpl, ct);
+        var ds = await BuildRptDatasetAsync(db, orgId, code, fileName, project, title, module, dataKind, ct);
 
         using var wb = new XLWorkbook();
-        wb.Properties.Title = tpl.Title;
-        wb.Properties.Subject = $"{tpl.FileName} ({tpl.Project})";
+        wb.Properties.Title = title;
+        wb.Properties.Subject = $"{fileName} ({project})";
         wb.Properties.Author = "HTC Enterprise ERP";
 
-        var dataSheetName = SanitizeSheetName(tpl.Code, "DuLieu");
+        var dataSheetName = SanitizeSheetName(code, "DuLieu");
         WriteStyledSheet(wb, dataSheetName, ds.Columns, ds.Rows.Select(r => r.ToList()).ToList());
 
         var metaRows = new List<List<string>>
         {
-            new() { "Mã mẫu gốc (.rpt)", tpl.FileName },
-            new() { "Mã định danh", tpl.Code },
-            new() { "Tên mẫu báo cáo", tpl.Title },
-            new() { "Phân hệ nghiệp vụ", tpl.Module },
-            new() { "Hệ thống nguồn", tpl.Project },
+            new() { "Mã mẫu gốc", fileName },
+            new() { "Mã định danh", code },
+            new() { "Tên mẫu báo cáo", title },
+            new() { "Phân hệ nghiệp vụ", module },
+            new() { "Hệ thống nguồn", project },
             new() { "Số dòng dữ liệu", ds.Rows.Count.ToString("N0", ViCulture) },
             new() { "Tổng hợp", ds.TotalsSummary ?? "—" },
             new() { "Thời điểm kết xuất", DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss", ViCulture) },
@@ -552,20 +572,20 @@ public static partial class HtcExportService
     );
 
     private static async Task<RptDataset> BuildRptDatasetAsync(
-        AppDbContext db, Guid orgId, LegacyRptTemplate tpl, CancellationToken ct)
+        AppDbContext db, Guid orgId, string code, string fileName, string project, string title, string module, RptDataKind dataKind, CancellationToken ct)
     {
         try
         {
-            return await BuildRptDatasetCoreAsync(db, orgId, tpl, ct);
+            return await BuildRptDatasetCoreAsync(db, orgId, dataKind, ct);
         }
         catch
         {
-            return await BuildFallbackRptDatasetAsync(db, tpl, ct);
+            return await BuildFallbackRptDatasetAsync(db, code, fileName, project, title, module, ct);
         }
     }
 
     private static async Task<RptDataset> BuildFallbackRptDatasetAsync(
-        AppDbContext db, LegacyRptTemplate tpl, CancellationToken ct)
+        AppDbContext db, string code, string fileName, string project, string title, string module, CancellationToken ct)
     {
         try
         {
@@ -599,11 +619,11 @@ public static partial class HtcExportService
                     rows,
                     new()
                     {
-                        ("Mẫu biểu mẫu", tpl.Code),
-                        ("Phân hệ", tpl.Module),
+                        ("Mẫu biểu mẫu", code),
+                        ("Phân hệ", module),
                         ("Bản ghi dự phòng", rows.Count.ToString("N0", ViCulture)),
                     },
-                    $"Dữ liệu tổng hợp từ HtcParityRecords cho mẫu {tpl.FileName}");
+                    $"Dữ liệu tổng hợp từ HtcParityRecords cho mẫu {fileName}");
             }
         }
         catch { }
@@ -612,20 +632,20 @@ public static partial class HtcExportService
             new[] { "STT", "Mã mẫu", "Tên mẫu báo cáo", "Phân hệ", "Trạng thái" },
             new List<string[]>
             {
-                new[] { "1", tpl.Code, tpl.Title, tpl.Module, "Sẵn sàng kết xuất" }
+                new[] { "1", code, title, module, "Sẵn sàng kết xuất" }
             },
             new()
             {
-                ("Mã mẫu", tpl.Code),
-                ("Phân hệ", tpl.Module),
+                ("Mã mẫu", code),
+                ("Phân hệ", module),
             },
-            $"Biểu mẫu {tpl.FileName} ({tpl.Project})");
+            $"Biểu mẫu {fileName} ({project})");
     }
 
     private static async Task<RptDataset> BuildRptDatasetCoreAsync(
-        AppDbContext db, Guid orgId, LegacyRptTemplate tpl, CancellationToken ct)
+        AppDbContext db, Guid orgId, RptDataKind dataKind, CancellationToken ct)
     {
-        switch (tpl.DataKind)
+        switch (dataKind)
         {
             case RptDataKind.SalesOrders:
             {

@@ -47751,10 +47751,40 @@ app.MapGet("/api/dochandovers", async (AppDbContext db, ITenantContext t, string
         var ids = db.DocHandoverMinuteCars.Where(c => c.OrgId == t.OrgId && c.VIN.Contains(v)).Select(c => c.DocHandoverMinuteId);
         q = q.Where(x => ids.Contains(x.Id));
     }
-    var items = await q.OrderByDescending(x => x.Id).Take(500).Select(x => new {
-        x.Id, x.BBBGNo, x.DealerCode, x.DealerName, x.CreatedDate, x.CreatedBy, x.Remark,
-        cars = db.DocHandoverMinuteCars.Count(c => c.OrgId == t.OrgId && c.DocHandoverMinuteId == x.Id)
-    }).ToListAsync();
+    var rawMinutes = await q.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var minIds = rawMinutes.Select(x => x.Id).ToList();
+    var minCars = minIds.Count == 0
+        ? new List<DocHandoverMinuteCar>()
+        : await db.DocHandoverMinuteCars.Where(c => c.OrgId == t.OrgId && minIds.Contains(c.DocHandoverMinuteId)).ToListAsync();
+    var items = rawMinutes.Select(x =>
+    {
+        var carsForMin = minCars.Where(c => c.DocHandoverMinuteId == x.Id).ToList();
+        var fc = carsForMin.FirstOrDefault();
+        return new
+        {
+            x.Id, x.BBBGNo, DlvProfileMnNo = x.BBBGNo,
+            x.DealerCode, x.DealerName, x.CreatedDate, CreateDateTime = x.CreatedDate, x.CreatedBy, x.Remark,
+            DlvProFileMnStatus = "A",
+            MortageEndDate = x.CreatedDate.ToString("yyyy-MM-dd"),
+            DlvProfileMnSignStatus = "A2",
+            DlvProfileMnSignDate = x.CreatedDate.ToString("yyyy-MM-dd"),
+            DlvProfileMnSignBy = x.CreatedBy ?? "system",
+            DlvProfileMnFileSigned = $"signed/{x.BBBGNo}.pdf",
+            DlvProfileMnFileNameSigned = $"{x.BBBGNo}_signed.pdf",
+            DraftSignStatus = "A1",
+            DraftSignDate = x.CreatedDate.ToString("yyyy-MM-dd"),
+            DraftSignBy = x.CreatedBy ?? "system",
+            DraftFileSigned = $"draft/{x.BBBGNo}_draft.pdf",
+            DraftFileNameSigned = $"{x.BBBGNo}_draft.pdf",
+            vin = fc?.VIN ?? "",
+            modelProductionCode = fc?.ModelProductionCode ?? "",
+            specDescription = fc?.SpecDescription ?? "",
+            engineNo = fc?.EngineNo ?? "",
+            cqNo = fc?.CQNo ?? "",
+            coNo = fc?.CONo ?? "",
+            cars = carsForMin.Count
+        };
+    }).ToList();
     return Results.Ok(new { count = items.Count, items });
 }).RequireAuthorization();
 

@@ -13,11 +13,12 @@ const GROUPS = [
   { key: 'finance', label: 'Tài chính, Bảo lãnh & Hóa đơn', test: f => /guarantee|bank|payment|mortgage|vat|invoice|debit|loan|revenue/i.test(f) },
   { key: 'service', label: 'Dịch vụ, Phụ tùng & Bảo hành', test: f => /service|ro|part|repair|warranty|maintain|csi|claim/i.test(f) },
   { key: 'rpt284', label: 'Kho 284 Mẫu In PDF (Crystal .rpt → PdfSharpCore)' },
+  { key: 'xls315', label: 'Kho 315 Mẫu Excel & PDF (.xls → .xlsx/.pdf)' },
 ]
 
 export default function ReportsHubPage() {
   const nav = useNavigate()
-  const [group, setGroup] = useQueryTab('all', ['all', 'sales', 'warehouse', 'finance', 'service', 'rpt284'])
+  const [group, setGroup] = useQueryTab('all', ['all', 'sales', 'warehouse', 'finance', 'service', 'rpt284', 'xls315'])
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
@@ -36,9 +37,21 @@ export default function ReportsHubPage() {
   const [rptPageSize, setRptPageSize] = useState(15)
   const [rptBusyKey, setRptBusyKey] = useState('')
 
+  // Kho 315 mẫu Excel (.xls/.xlsx -> ClosedXML & PdfSharpCore)
+  const [xlsItems, setXlsItems] = useState([])
+  const [xlsMeta, setXlsMeta] = useState({ total: 315, modules: [], moduleCounts: {}, projectCounts: {} })
+  const [xlsLoading, setXlsLoading] = useState(false)
+  const [xlsQ, setXlsQ] = useState('')
+  const [xlsModule, setXlsModule] = useState('')
+  const [xlsProject, setXlsProject] = useState('')
+  const [xlsPage, setXlsPage] = useState(1)
+  const [xlsPageSize, setXlsPageSize] = useState(15)
+  const [xlsBusyKey, setXlsBusyKey] = useState('')
+
   useEffect(() => {
     let alive = true
     setRptLoading(true)
+    setXlsLoading(true)
     fetch('/api/export/rpt-templates', {
       credentials: 'same-origin',
       headers: { 'X-Api-Key': getApiKey() },
@@ -56,11 +69,29 @@ export default function ReportsHubPage() {
       })
       .catch(() => {})
       .finally(() => { if (alive) setRptLoading(false) })
+
+    fetch('/api/v1/legacy-xls/catalog', {
+      credentials: 'same-origin',
+      headers: { 'X-Api-Key': getApiKey() },
+    })
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then(d => {
+        if (!alive) return
+        setXlsItems(Array.isArray(d?.items) ? d.items : [])
+        setXlsMeta({
+          total: d?.total ?? 315,
+          modules: Array.isArray(d?.modules) ? d.modules : [],
+          moduleCounts: d?.moduleCounts || {},
+          projectCounts: d?.projectCounts || {},
+        })
+      })
+      .catch(() => {})
+      .finally(() => { if (alive) setXlsLoading(false) })
     return () => { alive = false }
   }, [])
 
   const filtered = useMemo(() => {
-    if (group === 'rpt284') return []
+    if (group === 'rpt284' || group === 'xls315') return []
     const grp = GROUPS.find(g => g.key === group)
     const kw = q.trim().toLowerCase()
     return RPT_SCREENS.filter(s => {
@@ -87,11 +118,46 @@ export default function ReportsHubPage() {
 
   const rptSlice = rptFiltered.slice((rptPage - 1) * rptPageSize, rptPage * rptPageSize)
 
+  const xlsFiltered = useMemo(() => {
+    const kw = xlsQ.trim().toLowerCase()
+    return xlsItems.filter(item => {
+      if (xlsModule && item.module !== xlsModule) return false
+      if (xlsProject && !(item.project || '').includes(xlsProject)) return false
+      if (kw) {
+        const hay = `${item.code} ${item.fileName} ${item.title} ${item.sourceForm || ''} ${item.module} ${item.project}`.toLowerCase()
+        if (!hay.includes(kw)) return false
+      }
+      return true
+    })
+  }, [xlsItems, xlsQ, xlsModule, xlsProject])
+
+  const xlsSlice = xlsFiltered.slice((xlsPage - 1) * xlsPageSize, xlsPage * xlsPageSize)
+
   const handleExport = async (kind) => {
     setExportBusy(kind)
     setExportMsg(null)
     try {
-      if (group === 'rpt284') {
+      if (group === 'xls315') {
+        const payload = {
+          title: 'Danh mục 315 Mẫu Xuất Excel & PDF (.xls → ClosedXML / PdfSharpCore)',
+          subtitle: `Đang lọc ${xlsFiltered.length} / ${xlsMeta.total} mẫu Excel kế thừa`,
+          sheetName: 'Kho315MauExcel',
+          columns: ['STT', 'Mã Code', 'Tệp mẫu (.xls/.xlsx)', 'Tiêu đề nghiệp vụ', 'Phân hệ', 'Form nguồn', 'Dự án'],
+          rows: xlsFiltered.map((it, idx) => [
+            String(idx + 1),
+            it.code,
+            it.fileName,
+            it.title,
+            it.module,
+            it.sourceForm || '—',
+            it.project,
+          ]),
+          landscape: true,
+        }
+        if (kind === 'xlsx') await exportTableXlsx(payload)
+        else await exportTablePdf(payload)
+        setExportMsg({ ok: true, text: `Đã xuất danh mục 315 mẫu Excel (${xlsFiltered.length} dòng).` })
+      } else if (group === 'rpt284') {
         const payload = {
           title: 'Danh mục 284 Mẫu In Crystal Report (.rpt → PdfSharpCore)',
           subtitle: `Đang lọc ${rptFiltered.length} / ${rptMeta.total} mẫu in`,
@@ -149,6 +215,22 @@ export default function ReportsHubPage() {
     }
   }
 
+  const handleDownloadXls = async (item, ext) => {
+    const busyId = `${item.id}:${ext}`
+    setXlsBusyKey(busyId)
+    setExportMsg(null)
+    try {
+      const qsProj = `?project=${encodeURIComponent(item.project)}`
+      const url = `/api/v1/legacy-xls/${encodeURIComponent(item.code)}.${ext}${qsProj}`
+      await downloadExportFile(url, `${item.code}.${ext}`)
+      setExportMsg({ ok: true, text: `Đã kết xuất ${ext.toUpperCase()} thật cho mẫu "${item.fileName}" (${item.project}) từ dữ liệu DB.` })
+    } catch (e) {
+      setExportMsg({ ok: false, text: e.message || `Không thể xuất ${ext.toUpperCase()} cho mẫu ${item.code}.` })
+    } finally {
+      setXlsBusyKey('')
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -173,7 +255,7 @@ export default function ReportsHubPage() {
             key={g.key}
             type="button"
             className={`tab-btn ${group === g.key ? 'active' : ''}`}
-            onClick={() => { setGroup(g.key); setPage(1); setRptPage(1) }}
+            onClick={() => { setGroup(g.key); setPage(1); setRptPage(1); setXlsPage(1) }}
           >
             {g.label}
             {g.key === 'rpt284' && (
@@ -181,11 +263,124 @@ export default function ReportsHubPage() {
                 {rptItems.length || rptMeta.total}
               </span>
             )}
+            {g.key === 'xls315' && (
+              <span className="badge success" style={{ marginLeft: 6 }}>
+                {xlsItems.length || xlsMeta.total}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
-      {group === 'rpt284' ? (
+      {group === 'xls315' ? (
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h3 className="card-title">Kho 315 Mẫu Xuất Excel &amp; PDF (.xls/.xlsx → ClosedXML &amp; PdfSharpCore)</h3>
+              <div className="muted">
+                Đăng ký đầy đủ 315 biểu mẫu Excel từ <b>2010.HTC</b> &amp; <b>2021.1.TCMotor</b>, kết xuất trực tiếp định dạng <b>.xlsx</b> &amp; <b>.pdf</b> Unicode tiếng Việt từ dữ liệu DB thật
+              </div>
+            </div>
+            <div className="row">
+              <span className="pill ok">2010.HTC: {xlsMeta.projectCounts?.['2010.HTC'] ?? 0}</span>
+              <span className="pill info">2021.1.TCMotor: {xlsMeta.projectCounts?.['2021.1.TCMotor'] ?? 0}</span>
+            </div>
+          </div>
+
+          <div className="toolbar">
+            <input
+              style={{ flex: 1, minWidth: 240 }}
+              placeholder="Tìm theo mã code, tên file .xls/.xlsx, form nguồn hoặc tiêu đề..."
+              value={xlsQ}
+              onChange={e => { setXlsQ(e.target.value); setXlsPage(1) }}
+            />
+            <select
+              style={{ width: 220 }}
+              value={xlsModule}
+              onChange={e => { setXlsModule(e.target.value); setXlsPage(1) }}
+            >
+              <option value="">Tất cả phân hệ ({xlsItems.length || 315})</option>
+              {(xlsMeta.modules || []).map(m => (
+                <option key={m} value={m}>
+                  {m} ({xlsMeta.moduleCounts?.[m] ?? 0})
+                </option>
+              ))}
+            </select>
+            <select
+              style={{ width: 190 }}
+              value={xlsProject}
+              onChange={e => { setXlsProject(e.target.value); setXlsPage(1) }}
+            >
+              <option value="">Tất cả dự án (315)</option>
+              <option value="2010.HTC">2010.HTC</option>
+              <option value="2021.1.TCMotor">2021.1.TCMotor</option>
+            </select>
+            <span className="pill">Hiển thị {xlsFiltered.length} / {xlsItems.length || xlsMeta.total} mẫu</span>
+          </div>
+
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style={{ width: 52 }}>STT</th>
+                  <th>File mẫu nguồn</th>
+                  <th>Tên biểu mẫu nghiệp vụ</th>
+                  <th>Phân hệ</th>
+                  <th>Form nguồn</th>
+                  <th>Dự án</th>
+                  <th style={{ width: 230 }}>Tải Excel / PDF</th>
+                </tr>
+              </thead>
+              <tbody>
+                {xlsSlice.map((item, idx) => {
+                  const pdfBusy = xlsBusyKey === `${item.id}:pdf`
+                  const xlsxBusy = xlsBusyKey === `${item.id}:xlsx`
+                  return (
+                    <tr key={`${item.id}-${item.code}`}>
+                      <td className="mono">{(xlsPage - 1) * xlsPageSize + idx + 1}</td>
+                      <td className="mono"><b>{item.fileName}</b><div className="muted" style={{ fontSize: 11 }}>{item.code}</div></td>
+                      <td>{item.title}</td>
+                      <td><span className="badge secondary">{item.module}</span></td>
+                      <td className="mono" style={{ fontSize: 12 }}>{item.sourceForm || '—'}</td>
+                      <td>
+                        <span className={`badge ${item.project === '2010.HTC' ? 'primary' : 'info'}`}>
+                          {item.project}
+                        </span>
+                      </td>
+                      <td className="row">
+                        <button
+                          type="button"
+                          className="btn xs success"
+                          disabled={Boolean(xlsBusyKey)}
+                          onClick={() => handleDownloadXls(item, 'xlsx')}
+                        >
+                          {xlsxBusy ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn xs ghost"
+                          disabled={Boolean(xlsBusyKey)}
+                          onClick={() => handleDownloadXls(item, 'pdf')}
+                        >
+                          {pdfBusy ? 'Đang tạo...' : 'In / Tải PDF'}
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+                {!xlsLoading && xlsFiltered.length === 0 && (
+                  <tr><td colSpan={7} className="muted center">Không có mẫu Excel nào phù hợp bộ lọc.</td></tr>
+                )}
+                {xlsLoading && xlsItems.length === 0 && (
+                  <tr><td colSpan={7} className="muted center">Đang tải danh mục 315 mẫu Excel...</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <Pager page={xlsPage} pageSize={xlsPageSize} pageSizeOptions={[15, 25, 50]} onPageSize={n => { setXlsPageSize(n); setXlsPage(1) }} total={xlsFiltered.length} onPage={setXlsPage} />
+        </div>
+      ) : group === 'rpt284' ? (
         <div className="card">
           <div className="card-header">
             <div>

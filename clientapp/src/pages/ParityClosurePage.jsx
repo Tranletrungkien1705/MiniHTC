@@ -4,7 +4,7 @@
  * Báo cáo quản trị bổ sung, Mẫu in dịch vụ/phụ tùng, và Danh mục màn hình nghiệp vụ.
  */
 import React, { useEffect, useState } from 'react'
-import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, fmtNum, isAuthenticated, todayIso } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, fmtNum, getApiKey, isAuthenticated, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 import { Icon } from '../components/EnterprisePrimitives'
@@ -48,7 +48,7 @@ const TAB_MAP_BY_CODE = {
  */
 export default function ParityClosurePage({ initialScreen = '' }) {
   const cleanCode = initialScreen.replace(/\.html$/i, '').toLowerCase()
-  const [tab, setTab] = useQueryTab(TAB_MAP_BY_CODE[cleanCode] || 'finance', ['finance', 'sales', 'reports', 'serviceprint', 'email', 'catalog'])
+  const [tab, setTab] = useQueryTab(TAB_MAP_BY_CODE[cleanCode] || 'finance', ['finance', 'sales', 'reports', 'serviceprint', 'email', 'errws', 'catalog'])
   const [msg, setMsg] = useState(null)
   const [exportBusy, setExportBusy] = useState('')
   const [closureDetail, setClosureDetail] = useState(null)
@@ -89,6 +89,19 @@ export default function ParityClosurePage({ initialScreen = '' }) {
   // 5. Mẫu Email
   const [emails, setEmails] = useState([])
   const [emlForm, setEmlForm] = useState({ templateCode: '', templateName: '', subject: '', body: '', emailType: '2' })
+
+  // 6. 493 Mã lỗi & 52/49 WebService Parity
+  const [errWsSub, setErrWsSub] = useState('err')
+  const [errCodes, setErrCodes] = useState([])
+  const [errMeta, setErrMeta] = useState({ total: 493, modules: [], moduleCounts: {} })
+  const [errQ, setErrQ] = useState('')
+  const [errMod, setErrMod] = useState('')
+  const [wsList, setWsList] = useState([])
+  const [wsMeta, setWsMeta] = useState({ totalTsvRows: 52, uniqueCount: 49, mustCloseCount: 3, nonTabletCount: 38, tabletCount: 11 })
+  const [wsQ, setWsQ] = useState('')
+  const [wsGroup, setWsGroup] = useState('')
+  const [wsTestModal, setWsTestModal] = useState(null)
+  const [wsBusyRoute, setWsBusyRoute] = useState('')
 
   const loadFinance = async () => {
     if (!(await isAuthenticated())) return
@@ -151,6 +164,26 @@ export default function ParityClosurePage({ initialScreen = '' }) {
     try { setEmails((await api.closureEmailTemplates({})).items) } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
+  const loadErrAndWs = async () => {
+    try {
+      const hdrs = { 'X-Api-Key': getApiKey() }
+      const [er, wr] = await Promise.all([
+        fetch('/api/v1/error-codes', { credentials: 'same-origin', headers: hdrs }).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))),
+        fetch('/api/v1/ws/catalog', { credentials: 'same-origin', headers: hdrs }).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))),
+      ])
+      setErrCodes(Array.isArray(er?.items) ? er.items : [])
+      setErrMeta({ total: er?.total ?? 493, modules: er?.modules || [], moduleCounts: er?.moduleCounts || {} })
+      setWsList(Array.isArray(wr?.items) ? wr.items : [])
+      setWsMeta({
+        totalTsvRows: wr?.totalTsvRows ?? 52,
+        uniqueCount: wr?.uniqueCount ?? 49,
+        mustCloseCount: wr?.mustCloseCount ?? 3,
+        nonTabletCount: wr?.nonTabletCount ?? 38,
+        tabletCount: wr?.tabletCount ?? 11,
+      })
+    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+
   useEffect(() => {
     const run = () => {
       if (tab === 'finance') loadFinance()
@@ -158,14 +191,37 @@ export default function ParityClosurePage({ initialScreen = '' }) {
       else if (tab === 'reports') loadReport(rptType)
       else if (tab === 'serviceprint') loadServicePrint(printKind)
       else if (tab === 'email') loadEmails()
+      else if (tab === 'errws') loadErrAndWs()
     }
     run()
     window.addEventListener('minihtc:auth-changed', run)
     return () => window.removeEventListener('minihtc:auth-changed', run)
   }, [tab])
 
+  const errFiltered = React.useMemo(() => {
+    const kw = errQ.trim().toLowerCase()
+    return errCodes.filter(x => {
+      if (errMod && x.module !== errMod) return false
+      if (kw && !`${x.code} ${x.messageVi} ${x.module}`.toLowerCase().includes(kw)) return false
+      return true
+    })
+  }, [errCodes, errQ, errMod])
+
+  const wsFiltered = React.useMemo(() => {
+    const kw = wsQ.trim().toLowerCase()
+    return wsList.filter(x => {
+      if (wsGroup === 'THAT_SU_THIEU' && x.gapGroup !== 'THAT_SU_THIEU') return false
+      if (wsGroup === 'KHONG_DAUVET' && x.gapGroup === 'TABLET') return false
+      if (wsGroup === 'TABLET' && x.gapGroup !== 'TABLET') return false
+      if (kw && !`${x.methodName} ${x.module} ${x.sourceFile} ${x.route} ${x.descriptionVi}`.toLowerCase().includes(kw)) return false
+      return true
+    })
+  }, [wsList, wsQ, wsGroup])
+
   const rptPager = useClientPager(rptData.items || [], 15)
   const spPager = useClientPager(printDoc.items || [], 15)
+  const errPager = useClientPager(errFiltered, 15)
+  const wsPager = useClientPager(wsFiltered, 15)
 
   const handleExport = async (kind) => {
     setExportBusy(kind)
@@ -215,6 +271,26 @@ export default function ParityClosurePage({ initialScreen = '' }) {
           sheetName: 'MauEmail',
           columns: ['Mã mẫu', 'Tên mẫu', 'Tiêu đề', 'Trạng thái'],
           rows: emails.map(e => [e.templateCode || '', e.templateName || '', e.subject || '', e.flagActive || '1']),
+        }
+      } else if (tab === 'errws') {
+        if (errWsSub === 'ws') {
+          payload = {
+            title: 'Danh mục 49 WebMethod Đối chiếu REST Parity (52 dòng Audit)',
+            subtitle: `Đang lọc ${wsFiltered.length} / ${wsList.length || 49} WebMethod`,
+            sheetName: 'WebServiceParity',
+            columns: ['STT', 'WebMethod', 'Tệp nguồn', 'Nhóm', 'Phân hệ', 'HTTP', 'Endpoint REST', 'Mô tả'],
+            rows: wsFiltered.map((w, i) => [String(i + 1), w.methodName, w.sourceFile, w.gapGroup, w.module, w.httpMethod, w.route, w.descriptionVi]),
+            landscape: true,
+          }
+        } else {
+          payload = {
+            title: 'Danh mục 493 Mã lỗi Nghiệp vụ Chuẩn hóa',
+            subtitle: `Đang lọc ${errFiltered.length} / ${errMeta.total} mã lỗi`,
+            sheetName: 'DanhMuc493MaLoi',
+            columns: ['STT', 'Mã lỗi', 'Phân hệ', 'Thông báo tiếng Việt', 'HTTP', 'Tham chiếu nguồn'],
+            rows: errFiltered.map((e, i) => [String(i + 1), e.code, e.module, e.messageVi, String(e.suggestedHttpStatus), String(e.sourceRefCount)]),
+            landscape: true,
+          }
         }
       } else {
         payload = {
@@ -320,6 +396,42 @@ export default function ParityClosurePage({ initialScreen = '' }) {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
+  const testWsEndpoint = async (item) => {
+    if (item.httpMethod !== 'GET') {
+      setWsTestModal({
+        title: `${item.methodName} (${item.httpMethod})`,
+        route: item.route,
+        status: 'Endpoint POST sẵn sàng',
+        payloadText: JSON.stringify({
+          endpoint: item.route,
+          method: item.httpMethod,
+          sourceFile: item.sourceFile,
+          description: item.descriptionVi,
+          note: 'Endpoint POST cập nhật dữ liệu thật xuống DB khi gửi JSON body hợp lệ.'
+        }, null, 2),
+      })
+      return
+    }
+    setWsBusyRoute(item.route)
+    try {
+      const res = await fetch(item.route, {
+        credentials: 'same-origin',
+        headers: { 'X-Api-Key': getApiKey() },
+      })
+      const json = await res.json().catch(() => null)
+      setWsTestModal({
+        title: `${item.methodName} (HTTP ${res.status})`,
+        route: item.route,
+        status: res.ok ? `Thành công (${json?.count ?? json?.items?.length ?? 0} bản ghi)` : `Lỗi HTTP ${res.status}`,
+        payloadText: JSON.stringify(json, null, 2),
+      })
+    } catch (e) {
+      setMsg({ ok: false, text: e.message })
+    } finally {
+      setWsBusyRoute('')
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -348,6 +460,7 @@ export default function ParityClosurePage({ initialScreen = '' }) {
           { key: 'reports', label: 'Báo cáo TTCCK · NPP · Hồ sơ' },
           { key: 'serviceprint', label: 'Mẫu in Dịch vụ & Phụ tùng' },
           { key: 'email', label: 'Mẫu Email Tự động', count: emails.length },
+          { key: 'errws', label: 'Mã lỗi & WebService Parity', count: errMeta.total },
           { key: 'catalog', label: 'Danh mục Màn hình Đối chiếu', count: CLOSURE_SCREENS.length },
         ]}
       />
@@ -640,8 +753,150 @@ export default function ParityClosurePage({ initialScreen = '' }) {
         </div>
       )}
 
+      {tab === 'errws' && (
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h3 className="card-title">Tra cứu 493 Mã lỗi Nghiệp vụ &amp; 49/52 WebService Parity</h3>
+              <div className="muted">
+                Đối chiếu đầy đủ <b>{errMeta.total} mã lỗi</b> và <b>{wsMeta.uniqueCount} WebMethod</b> duy nhất (phủ <b>{wsMeta.totalTsvRows} dòng Audit</b> từ WSCarSv, WSCarSvTab &amp; WSHTC)
+              </div>
+            </div>
+            <div className="row">
+              <button type="button" className={`btn sm ${errWsSub === 'err' ? '' : 'ghost'}`} onClick={() => setErrWsSub('err')}>
+                493 Mã lỗi ({errFiltered.length})
+              </button>
+              <button type="button" className={`btn sm ${errWsSub === 'ws' ? '' : 'ghost'}`} onClick={() => setErrWsSub('ws')}>
+                52/49 WebServices ({wsFiltered.length})
+              </button>
+            </div>
+          </div>
+
+          {errWsSub === 'err' ? (
+            <>
+              <div className="toolbar">
+                <input
+                  style={{ flex: 1, minWidth: 240 }}
+                  placeholder="Tìm theo mã lỗi, nội dung thông báo hoặc phân hệ..."
+                  value={errQ}
+                  onChange={e => { setErrQ(e.target.value); errPager.setPage(1) }}
+                />
+                <select style={{ width: 240 }} value={errMod} onChange={e => { setErrMod(e.target.value); errPager.setPage(1) }}>
+                  <option value="">Tất cả phân hệ ({errMeta.total})</option>
+                  {(errMeta.modules || []).map(m => (
+                    <option key={m} value={m}>{m} ({errMeta.moduleCounts?.[m] ?? 0})</option>
+                  ))}
+                </select>
+                <span className="pill">Hiển thị {errFiltered.length} / {errMeta.total} mã</span>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style={{ width: 52 }}>STT</th>
+                      <th>Mã lỗi hệ thống</th>
+                      <th>Phân hệ</th>
+                      <th>Thông báo tiếng Việt</th>
+                      <th style={{ width: 70 }}>HTTP</th>
+                      <th style={{ width: 90 }}>Tham chiếu</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {errPager.slice.map((item, idx) => (
+                      <tr key={item.id}>
+                        <td className="mono">{(errPager.page - 1) * errPager.pageSize + idx + 1}</td>
+                        <td className="mono"><b>{item.code}</b></td>
+                        <td><span className="badge secondary">{item.module}</span></td>
+                        <td>{item.messageVi}</td>
+                        <td className="mono center"><span className="badge info">{item.suggestedHttpStatus}</span></td>
+                        <td className="mono right">{item.sourceRefCount}</td>
+                      </tr>
+                    ))}
+                    {errFiltered.length === 0 && <tr><td colSpan={6} className="muted center">Không tìm thấy mã lỗi phù hợp.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <Pager page={errPager.page} pageSize={errPager.pageSize} total={errPager.total} pageSizeOptions={[15, 25, 50]} onPageSize={n => { errPager.setPageSize(n); errPager.setPage(1) }} onPage={errPager.setPage} />
+            </>
+          ) : (
+            <>
+              <div className="toolbar">
+                <input
+                  style={{ flex: 1, minWidth: 240 }}
+                  placeholder="Tìm theo tên WebMethod, tệp nguồn, route API hoặc mô tả..."
+                  value={wsQ}
+                  onChange={e => { setWsQ(e.target.value); wsPager.setPage(1) }}
+                />
+                <select style={{ width: 250 }} value={wsGroup} onChange={e => { setWsGroup(e.target.value); wsPager.setPage(1) }}>
+                  <option value="">Tất cả nhóm Audit (49 / 52 dòng)</option>
+                  <option value="THAT_SU_THIEU">3 hàm thực sự thiếu (THAT_SU_THIEU)</option>
+                  <option value="KHONG_DAUVET">38 hàm WSCarSv/WSHTC (KHONG_DAUVET)</option>
+                  <option value="TABLET">11 hàm Tablet (WSCarSvTab)</option>
+                </select>
+                <span className="pill">Hiển thị {wsFiltered.length} / {wsList.length || 49} WebMethod</span>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style={{ width: 52 }}>STT</th>
+                      <th>WebMethod</th>
+                      <th>Nhóm</th>
+                      <th>Phân hệ</th>
+                      <th>REST Endpoint</th>
+                      <th>Mô tả nghiệp vụ</th>
+                      <th style={{ width: 130 }}>Kiểm thử</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {wsPager.slice.map((item, idx) => (
+                      <tr key={item.id}>
+                        <td className="mono">{(wsPager.page - 1) * wsPager.pageSize + idx + 1}</td>
+                        <td className="mono"><b>{item.methodName}</b><div className="muted" style={{ fontSize: 11 }}>{item.sourceFile}</div></td>
+                        <td><span className={`badge ${item.gapGroup === 'THAT_SU_THIEU' ? 'danger' : item.gapGroup === 'TABLET' ? 'info' : 'primary'}`}>{item.gapGroup}</span></td>
+                        <td><span className="badge secondary">{item.module}</span></td>
+                        <td className="mono" style={{ fontSize: 12 }}><b>{item.httpMethod}</b> {item.route}</td>
+                        <td>{item.descriptionVi}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className={`btn xs ${item.httpMethod === 'GET' ? '' : 'ghost'}`}
+                            disabled={wsBusyRoute === item.route}
+                            onClick={() => testWsEndpoint(item)}
+                          >
+                            {wsBusyRoute === item.route ? 'Đang gọi...' : (item.httpMethod === 'GET' ? 'Chạy thử API' : 'Xem Endpoint')}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {wsFiltered.length === 0 && <tr><td colSpan={7} className="muted center">Không có WebMethod phù hợp.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <Pager page={wsPager.page} pageSize={wsPager.pageSize} total={wsPager.total} pageSizeOptions={[15, 25, 50]} onPageSize={n => { wsPager.setPageSize(n); wsPager.setPage(1) }} onPage={wsPager.setPage} />
+            </>
+          )}
+        </div>
+      )}
+
       {tab === 'catalog' && (
         <ScreenListPanel screens={CLOSURE_SCREENS} title="Danh mục Màn hình Nghiệp vụ Mở rộng" />
+      )}
+
+      {wsTestModal && (
+        <Modal
+          title={wsTestModal.title}
+          onClose={() => setWsTestModal(null)}
+          footer={<button type="button" className="btn sm" onClick={() => setWsTestModal(null)}>Đóng</button>}
+        >
+          <div style={{ marginBottom: 8 }}>
+            <span className="badge info" style={{ marginRight: 8 }}>{wsTestModal.route}</span>
+            <span className="pill ok">{wsTestModal.status}</span>
+          </div>
+          <pre style={{ maxHeight: 360, overflow: 'auto', fontSize: 12, background: '#0f172a', color: '#e2e8f0', padding: 12, borderRadius: 8 }}>
+            {wsTestModal.payloadText}
+          </pre>
+        </Modal>
       )}
 
       {closureDetail && (

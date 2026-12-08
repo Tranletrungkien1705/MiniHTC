@@ -1294,6 +1294,9 @@ public static class SalesModuleEndpoints
             var headers = await qy.OrderByDescending(m => m.Id).Take(300).ToListAsync();
             var ids = headers.Select(h => h.Id).ToList();
             var cars = await db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.TranspDlvConfirmId)).ToListAsync();
+            var checks = ids.Count == 0
+                ? new List<DlvMinutesCheckItem>()
+                : await db.DlvMinutesCheckItems.AsNoTracking().Where(c => c.OrgId == t.OrgId && ids.Contains(c.TranspDlvConfirmId)).ToListAsync();
             var vinList = cars.Select(c => c.VIN).Distinct().ToList();
             var carVins = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vinList.Contains(v.VIN)).ToListAsync())
                 .GroupBy(v => v.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -1302,6 +1305,9 @@ public static class SalesModuleEndpoints
 
             var vinFilter = string.IsNullOrWhiteSpace(vin) ? null : vin.Trim().ToUpperInvariant();
             var modelFilter = string.IsNullOrWhiteSpace(modelCode) ? null : modelCode.Trim().ToUpperInvariant();
+
+            string? TStat(List<DlvMinutesCheckItem> list, string grp, string code) =>
+                list.FirstOrDefault(x => string.Equals(x.ItemGroup, grp, StringComparison.OrdinalIgnoreCase) && string.Equals(x.ItemCode, code, StringComparison.OrdinalIgnoreCase))?.TStatus ?? "OK";
 
             var items = headers.Select(m =>
             {
@@ -1322,38 +1328,85 @@ public static class SalesModuleEndpoints
                         c.DriverCode, c.DlvStartDate, c.DlvEndDate
                     };
                 }).ToList();
-
-                return new { Header = m, Cars = mCars };
+                var mChecks = checks.Where(x => x.TranspDlvConfirmId == m.Id).ToList();
+                return new { Header = m, Cars = mCars, Checks = mChecks };
             })
             .Where(x => vinFilter == null || x.Cars.Any(c => c.VIN.ToUpperInvariant().Contains(vinFilter)))
             .Where(x => modelFilter == null || x.Cars.Any(c => c.ModelCode.ToUpperInvariant().Contains(modelFilter)))
-            .Select(x => new
+            .Select(x =>
             {
-                x.Header.DlvMinutesNo,
-                x.Header.TransporterCode,
-                TransporterName = transporterMap.TryGetValue(x.Header.TransporterCode, out var tn) ? tn : "",
-                x.Header.DealerCode,
-                x.Header.TranspReqNo,
-                x.Header.TranspReqType,
-                x.Header.FDlvMnStatus,
-                x.Header.TDlvMnStatus,
-                x.Header.FApprovedDate,
-                x.Header.TApprovedDate,
-                x.Header.DlvStartDate,
-                x.Header.DlvEndDate,
-                x.Header.FStorageCode,
-                x.Header.TStorageCode,
-                x.Header.FProvinceCode,
-                x.Header.TProvinceCode,
-                x.Header.TPlateNo,
-                x.Header.TDriverId,
-                x.Header.TDriverName,
-                x.Header.TRemark,
-                x.Header.FGPSDvStatus,
-                x.Header.TGPSDvStatus,
-                x.Header.CreatedAt,
-                vinSummary = string.Join(", ", x.Cars.Select(c => c.VIN)),
-                cars = x.Cars
+                var firstCar = x.Cars.FirstOrDefault();
+                return new
+                {
+                    x.Header.DlvMinutesNo,
+                    DlvMnNo = x.Header.DlvMinutesNo,
+                    x.Header.TransporterCode,
+                    TransporterName = transporterMap.TryGetValue(x.Header.TransporterCode, out var tn) ? tn : "",
+                    x.Header.DealerCode,
+                    x.Header.TranspReqNo,
+                    x.Header.TranspReqType,
+                    x.Header.FDlvMnStatus,
+                    x.Header.TDlvMnStatus,
+                    x.Header.FApprovedDate,
+                    x.Header.TApprovedDate,
+                    x.Header.DlvStartDate,
+                    x.Header.DlvEndDate,
+                    x.Header.FStorageCode,
+                    x.Header.TStorageCode,
+                    FProvinceCode = firstCar?.FProvinceCode ?? x.Header.FProvinceCode,
+                    TProvinceCode = firstCar?.TProvinceCode ?? x.Header.TProvinceCode,
+                    FDistrictCode = firstCar?.FDistrictCode ?? x.Header.FDistrictCode,
+                    TDistrictCode = firstCar?.TDistrictCode ?? x.Header.TDistrictCode,
+                    x.Header.TPlateNo,
+                    x.Header.TDriverId,
+                    x.Header.TDriverName,
+                    x.Header.FRemark,
+                    x.Header.TRemark,
+                    x.Header.FGPSDvStatus,
+                    x.Header.TGPSDvStatus,
+                    x.Header.CreatedAt,
+                    CreatedDate = x.Header.CreatedAt,
+                    VIN = firstCar?.VIN ?? "",
+                    CarId = firstCar?.CarId ?? "",
+                    ModelCode = firstCar?.ModelCode ?? "",
+                    SpecCode = firstCar?.SpecCode ?? "",
+                    ActualSpec = firstCar?.ActualSpec ?? "",
+                    ColorCode = firstCar?.ColorCode ?? "",
+                    EngineNo = firstCar?.EngineNo ?? "",
+                    TStatus_DA_CDGuaranty = TStat(x.Checks, "DA", "CDGuaranty"),
+                    TStatus_DA_GuarantyBooklet = TStat(x.Checks, "DA", "GuarantyBooklet"),
+                    TStatus_DA_OriginalCertificate = TStat(x.Checks, "DA", "OriginalCertificate"),
+                    TStatus_DA_OriginalInvoice = TStat(x.Checks, "DA", "OriginalInvoice"),
+                    TStatus_DA_StampedInvoice = TStat(x.Checks, "DA", "StampedInvoice"),
+                    TStatus_DA_UserManual = TStat(x.Checks, "DA", "UserManual"),
+                    TStatus_IS_AirCondition = TStat(x.Checks, "IS", "AirCondition"),
+                    TStatus_IS_CigarLighter = TStat(x.Checks, "IS", "CigarLighter"),
+                    TStatus_IS_FloorPanel = TStat(x.Checks, "IS", "FloorPanel"),
+                    TStatus_IS_InstrumentPanel = TStat(x.Checks, "IS", "InstrumentPanel"),
+                    TStatus_IS_Mirror = TStat(x.Checks, "IS", "Mirror"),
+                    TStatus_IS_RadioCD = TStat(x.Checks, "IS", "RadioCD"),
+                    TStatus_IS_RoofLamps = TStat(x.Checks, "IS", "RoofLamps"),
+                    TStatus_IS_RoofMat = TStat(x.Checks, "IS", "RoofMat"),
+                    TStatus_IS_Seats = TStat(x.Checks, "IS", "Seats"),
+                    TStatus_IS_Sunvisor = TStat(x.Checks, "IS", "Sunvisor"),
+                    TStatus_IS_Switchs = TStat(x.Checks, "IS", "Switchs"),
+                    TStatus_IS_TrimPanel = TStat(x.Checks, "IS", "TrimPanel"),
+                    TStatus_OS_Antenna = TStat(x.Checks, "OS", "Antenna"),
+                    TStatus_OS_Chassis = TStat(x.Checks, "OS", "Chassis"),
+                    TStatus_OS_Glass = TStat(x.Checks, "OS", "Glass"),
+                    TStatus_OS_LightSystem = TStat(x.Checks, "OS", "LightSystem"),
+                    TStatus_OS_Logo = TStat(x.Checks, "OS", "Logo"),
+                    TStatus_OS_Mirrors = TStat(x.Checks, "OS", "Mirrors"),
+                    TStatus_OS_Moulding = TStat(x.Checks, "OS", "Moulding"),
+                    TStatus_OS_Paint = TStat(x.Checks, "OS", "Paint"),
+                    TStatus_OS_Wipers = TStat(x.Checks, "OS", "Wipers"),
+                    TStatus_SP_KeyEnvelope = TStat(x.Checks, "SP", "KeyEnvelope"),
+                    TStatus_SP_SpareWheel = TStat(x.Checks, "SP", "SpareWheel"),
+                    TStatus_SP_ToolBag = TStat(x.Checks, "SP", "ToolBag"),
+                    TStatus_SP_WheelCover = TStat(x.Checks, "SP", "WheelCover"),
+                    vinSummary = string.Join(", ", x.Cars.Select(c => c.VIN)),
+                    cars = x.Cars
+                };
             }).ToList();
 
             return Results.Ok(new { dataWH = dataWH ?? false, count = items.Count, items });

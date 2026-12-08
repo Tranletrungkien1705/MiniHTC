@@ -56,7 +56,7 @@ body {
 .tnum { font-variant-numeric: tabular-nums; }
 
 /* ── 2-Level Enterprise App Shell ────────────────────────────────────────── */
-.htc-shell { display: flex; flex-direction: column; min-height: 100vh; width: 100%; background: var(--bg); }
+.htc-shell { display: flex; flex-direction: column; min-height: 100vh; width: 100%; max-width: 100%; overflow-x: clip; background: var(--bg); }
 
 .htc-topbar {
   height: 56px; background: var(--brand); color: #fff;
@@ -64,6 +64,14 @@ body {
   padding: 0 18px; position: sticky; top: 0; z-index: 40;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
 }
+.htc-hamburger {
+  display: none; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.12);
+  color: #fff; font-size: 18px; line-height: 1; cursor: pointer; flex-shrink: 0;
+}
+.htc-hamburger:hover { background: rgba(255,255,255,0.22); }
+.mobile-nav-backdrop { display: none; }
 .htc-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; flex-shrink: 0; }
 .htc-brand-mark {
   width: 34px; height: 34px; border-radius: 9px; background: rgba(255,255,255,0.16);
@@ -107,7 +115,7 @@ body {
 .htc-user-dot.on { background: #34d399; }
 .htc-user-dot.off { background: #fbbf24; }
 
-.htc-body { display: flex; flex: 1; min-height: calc(100vh - 56px); min-width: 0; }
+.htc-body { display: flex; flex: 1; min-height: calc(100vh - 56px); min-width: 0; max-width: 100%; }
 
 /* ── Clean Light White Collapsible Left Sub-Sidebar ──────────────────────── */
 .htc-sidebar {
@@ -206,7 +214,7 @@ body {
 }
 
 /* ── Main Workspace ──────────────────────────────────────────────────────── */
-.htc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.htc-main { flex: 1; min-width: 0; max-width: 100%; display: flex; flex-direction: column; }
 .htc-subbar {
   background: #fff; border-bottom: 1px solid var(--border); padding: 9px 24px;
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
@@ -270,7 +278,7 @@ input[readonly] { background: #f1f5f9; color: #475569; }
 input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--brand); cursor: pointer; }
 
 /* ── Enterprise Data Grid ────────────────────────────────────────────────── */
-.table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; }
+.table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; }
 table { width: 100%; border-collapse: collapse; font-size: 12.8px; }
 thead th { position: sticky; top: 0; background: #f8fafc; color: #334155; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 tbody td { padding: 9px 11px; border-bottom: 1px solid #f1f5f9; color: var(--text); vertical-align: middle; }
@@ -369,6 +377,78 @@ tbody tr.selected-row { background: var(--brand-soft); }
 .screen-card .stitle { font-weight: 700; font-size: 13.4px; color: var(--text); }
 .screen-card .sfile { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 11.2px; color: var(--accent); }
 .screen-card .sbadge { font-size: 11.3px; color: var(--text-muted); line-height: 1.4; }
+
+@media (max-width: 1024px) {
+  .htc-hamburger { display: inline-flex; }
+  .mobile-nav-backdrop {
+    display: block; position: fixed; inset: 0;
+    background: rgba(15, 23, 42, 0.5); z-index: 1190;
+  }
+  .htc-sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; height: 100dvh;
+    width: min(290px, 84vw); min-width: 0; z-index: 1200;
+    transform: translateX(-100%); transition: transform 0.22s ease;
+    box-shadow: var(--shadow-lg);
+  }
+  .htc-sidebar.collapsed { width: min(290px, 84vw); min-width: 0; }
+  .htc-sidebar.mobile-open { transform: translateX(0); }
+  .htc-collapse-btn { display: none; }
+}
+
+@media (max-width: 768px) {
+  .htc-topbar { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 10px; gap: 6px; }
+  .htc-brand-sub, .htc-kbd { display: none; }
+  .htc-top-right { gap: 5px; margin-left: auto; }
+  .htc-top-btn { padding: 6px 8px; min-height: 36px; font-size: 12px; }
+  .htc-top-tabs {
+    order: 3; flex: 1 1 100%; width: 100%; height: 38px;
+    padding: 0 2px; border-top: 1px solid rgba(255,255,255,0.14);
+  }
+  .htc-top-tab { padding: 0 10px; font-size: 12.2px; }
+
+  .htc-subbar { padding: 8px 12px; gap: 6px; }
+  .htc-subbar > *, .card-header > * { min-width: 0; max-width: 100%; }
+  .content-body, .content { padding: 12px; max-width: 100%; overflow-x: clip; }
+  .content-body.full-bleed, .content.full-bleed { padding: 8px 10px; }
+  .card { padding: 12px; max-width: 100%; }
+  .card-header { gap: 8px; }
+
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .charts-grid, .split-2, .form-grid, .dl, .kanban-board, .screen-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .charts-grid svg, .chart-svg { width: 100%; max-width: 100%; height: auto; }
+
+  .tabs { width: 100%; max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab-btn { white-space: nowrap; flex-shrink: 0; padding: 7px 12px; min-height: 36px; }
+
+  .toolbar, .filter-bar, .row, .screen-bar { max-width: 100%; gap: 6px; }
+  .toolbar > input, .toolbar > select, .filter-bar > .f-item {
+    min-width: 0 !important; max-width: 100% !important; flex: 1 1 100%;
+  }
+
+  .btn { min-height: 38px; }
+  .btn.sm { min-height: 36px; }
+  .btn.xs { min-height: 32px; }
+
+  input, select, textarea { font-size: 16px; }
+  .pager { flex-wrap: wrap; gap: 8px; }
+
+  .modal-bg { padding: 12px; }
+  .modal, .modal.wide, .modal.xl, .cmd-modal {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: 90dvh;
+    margin: 0;
+  }
+  .modal-head, .modal-body, .modal-foot { padding: 12px 14px; }
+  .modal-foot { flex-wrap: wrap; }
+}
+
+@media (max-width: 480px) {
+  .kpi-grid { grid-template-columns: minmax(0, 1fr); }
+}
 
 @media print {
   .htc-topbar, .htc-sidebar, .htc-subbar, .no-print { display: none !important; }

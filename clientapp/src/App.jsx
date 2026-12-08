@@ -84,10 +84,15 @@ function Shell() {
   const nav = useNavigate()
   const [navQuery, setNavQuery] = useState('')
   const [collapsed, setCollapsed] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [openGroups, setOpenGroups] = useState(buildInitialOpenGroups)
   const [user, setUser] = useState(() => getAuthUser())
   const [showAuth, setShowAuth] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
+
+  useEffect(() => {
+    setMobileNavOpen(false)
+  }, [loc.pathname, loc.search])
 
   useEffect(() => {
     fetchSession().then((s) => {
@@ -175,13 +180,24 @@ function Shell() {
 
   const handleSelectTopModule = (mod) => {
     setNavQuery('')
+    setMobileNavOpen(false)
     nav(mod.defaultRoute)
   }
 
   return (
     <div className="htc-shell">
       <header className="htc-topbar">
-        <Link to="/" className="htc-brand" onClick={() => setNavQuery('')}>
+        <button
+          type="button"
+          className="htc-hamburger"
+          onClick={() => setMobileNavOpen(o => !o)}
+          aria-label="Mở menu"
+          aria-expanded={mobileNavOpen}
+        >
+          ☰
+        </button>
+
+        <Link to="/" className="htc-brand" onClick={() => { setNavQuery(''); setMobileNavOpen(false) }}>
           <div className="htc-brand-mark">HTC</div>
           <div>
             <div className="htc-brand-name">MiniHTC</div>
@@ -239,7 +255,14 @@ function Shell() {
       </header>
 
       <div className="htc-body">
-        <aside className={`htc-sidebar ${collapsed ? 'collapsed' : ''}`}>
+        {mobileNavOpen && (
+          <div
+            className="mobile-nav-backdrop"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+        <aside className={`htc-sidebar ${collapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
           <div className="htc-sidebar-head">
             <span className="htc-sidebar-title" title={activeModule.sidebarTitle}>
               {activeModule.sidebarTitle}
@@ -310,6 +333,7 @@ function Shell() {
                             to={it.to}
                             title={it.label}
                             className={`htc-sublink ${active ? 'active' : ''}`}
+                            onClick={() => setMobileNavOpen(false)}
                           >
                             <Icon name={it.icon} size={15} />
                             <span className="htc-sublink-text">{it.label}</span>
@@ -337,6 +361,7 @@ function Shell() {
                         key={s.file}
                         to={target}
                         className={`htc-screen-hit ${active ? 'active' : ''}`}
+                        onClick={() => setMobileNavOpen(false)}
                       >
                         <span>{cleanScreenText(s.title) || s.title}</span>
                         <small>{MOD_GROUP_LABELS[s.mod] || s.mod}</small>

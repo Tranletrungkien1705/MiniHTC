@@ -62,7 +62,8 @@
       "JobTitle",
       "PrincipleContractDate",
       "PrincipleContractNo",
-      "Representative"
+      "Representative",
+      "PrincipleContractDesc"
     ],
     "gridColumns": [
       "BankInfo",
@@ -70,7 +71,8 @@
       "JobTitle",
       "PrincipleContractDate",
       "PrincipleContractNo",
-      "Representative"
+      "Representative",
+      "PrincipleContractDesc"
     ]
   },
   {
@@ -89,9 +91,11 @@
       "ProvinceName"
     ],
     "gridColumns": [
-      "AreaCode",
+      "DistrictCode",
+      "DistrictName",
       "FlagActive",
       "ProvinceCode",
+      "AreaCode",
       "ProvinceName"
     ]
   },
@@ -658,12 +662,19 @@
       "AreaRootCode",
       "Area_Code",
       "Area_Name",
-      "Level"
+      "Level",
+      "Status",
+      "IndexCaption",
+      "StatusCaption"
     ],
     "gridColumns": [
       "AreaRootCode",
       "Area_Code",
-      "Area_Name"
+      "Area_Name",
+      "Level",
+      "Status",
+      "IndexCaption",
+      "StatusCaption"
     ]
   },
   {
@@ -1146,14 +1157,53 @@
       "WorkOrderNo"
     ],
     "gridColumns": [
+      "BankCode",
+      "BankName",
       "ModelCode",
+      "Spec_Code",
+      "Spec_Desc",
+      "CreatedDate",
+      "Color_Code",
+      "GuaranteeNo",
+      "DateStart",
       "BillNo",
+      "CCDateExpected",
+      "CODate",
+      "CODateExpected",
+      "CONo",
+      "CQEndDate",
+      "CQEndDateExpected",
+      "CQExpectedDate",
+      "CQNo",
+      "CQStartDate",
+      "CustomsClearanceDate",
       "DRExpectedDate",
       "DRFullDocDate",
+      "DocumentsStatus",
       "EngineNo",
+      "FlagRepair",
+      "HMCOrderNo",
+      "HMCUnitOrderNo",
+      "InvoiceFactoryDate",
+      "InvoiceNoFactory",
+      "KeyNo",
+      "LogDateTimeStatusMortageEnd",
+      "MortageBankCode",
       "MortageEndDate",
+      "MortageStartDate",
+      "PackingListNo",
+      "ProductionMonth",
+      "Remark",
+      "RepairRemark",
+      "SpecCode",
       "StatusMortageEnd",
-      "VIN"
+      "StorageCodeCurrent",
+      "StorageCodeInit",
+      "StoreDate",
+      "StoreDateExpected",
+      "VIN",
+      "VINListNo",
+      "WorkOrderNo"
     ]
   },
   {
@@ -1279,10 +1329,40 @@
     "moduleLabel": "Báo cáo Quản trị",
     "tableName": "Bank",
     "columns": [
-      "BankCode"
+      "BankCode",
+      "DEALMONTH",
+      "BANKCODEPARENT",
+      "BANKNAME",
+      "BANKBUCODE",
+      "BANKBUPATTERN",
+      "FLAGACTIVE",
+      "PHONENO",
+      "FAXNO",
+      "ADDRESS",
+      "FLAGPAYMENTBANK",
+      "FLAGMORTAGEBANK",
+      "FLAGMONITORBANK",
+      "PICEMAIL",
+      "BENBANKCODE",
+      "NUMBEROFGUARANTEEEXT"
     ],
     "gridColumns": [
-      "BankCode"
+      "BankCode",
+      "DEALMONTH",
+      "BANKCODEPARENT",
+      "BANKNAME",
+      "BANKBUCODE",
+      "BANKBUPATTERN",
+      "FLAGACTIVE",
+      "PHONENO",
+      "FAXNO",
+      "ADDRESS",
+      "FLAGPAYMENTBANK",
+      "FLAGMORTAGEBANK",
+      "FLAGMONITORBANK",
+      "PICEMAIL",
+      "BENBANKCODE",
+      "NUMBEROFGUARANTEEEXT"
     ]
   },
   {
@@ -1352,13 +1432,67 @@
       "BankCode",
       "BankName",
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "DEALMONTH",
+      "BANKPERCENT",
+      "DEALDATE",
+      "DELIVERYDATE",
+      "DELIVERYMONTH",
+      "SALESTYPE",
+      "PAYMENTMETHOD",
+      "AREANAMEDEALER",
+      "PROVINCENAME",
+      "MODELCODE",
+      "SPECDESCRIPTION",
+      "COYEAR",
+      "UNITPRICE",
+      "MP_BUYER_PROVINCENAME",
+      "MD_BUYER_DISTRICTNAME",
+      "DLSDC_BUYER_DATEOFBIRTH",
+      "MP_DRIVER_PROVINCENAME",
+      "MD_DRIVER_DISTRICTNAME",
+      "DLSDC_DRIVER_DATEOFBIRTH",
+      "VIN",
+      "UNITPERCENT",
+      "CARQTY",
+      "PROVINCECODE",
+      "MP_BUYER_PROVINCECODE",
+      "MD_BUYER_DISTRICTCODE",
+      "MP_DRIVER_PROVINCECODE",
+      "MD_DRIVER_DISTRICTCODE"
     ],
     "gridColumns": [
       "BankCode",
       "BankName",
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "DEALMONTH",
+      "BANKPERCENT",
+      "DEALDATE",
+      "DELIVERYDATE",
+      "DELIVERYMONTH",
+      "SALESTYPE",
+      "PAYMENTMETHOD",
+      "AREANAMEDEALER",
+      "PROVINCENAME",
+      "MODELCODE",
+      "SPECDESCRIPTION",
+      "COYEAR",
+      "UNITPRICE",
+      "MP_BUYER_PROVINCENAME",
+      "MD_BUYER_DISTRICTNAME",
+      "DLSDC_BUYER_DATEOFBIRTH",
+      "MP_DRIVER_PROVINCENAME",
+      "MD_DRIVER_DISTRICTNAME",
+      "DLSDC_DRIVER_DATEOFBIRTH",
+      "VIN",
+      "UNITPERCENT",
+      "CARQTY",
+      "PROVINCECODE",
+      "MP_BUYER_PROVINCECODE",
+      "MD_BUYER_DISTRICTCODE",
+      "MP_DRIVER_PROVINCECODE",
+      "MD_DRIVER_DISTRICTCODE"
     ]
   },
   {
@@ -1611,10 +1745,18 @@
       "UpdDTime"
     ],
     "gridColumns": [
+      "Address",
+      "CusAccountBank",
+      "CustomerBaseCode",
       "CustomerCode",
-      "DealNo",
-      "UpdBy",
-      "UpdDTime"
+      "DateOfBirth",
+      "DistrictCode",
+      "Email",
+      "FullName",
+      "FullNameEN",
+      "Gender",
+      "IDCardNo",
+      "IDCardType"
     ]
   },
   {
@@ -1684,10 +1826,17 @@
       "Model_Name"
     ],
     "gridColumns": [
+      "FlagActive",
       "MonthPlan",
       "PlanType",
+      "TimesPlan",
+      "Version",
+      "DealerCode",
+      "DealerName",
       "AreaNameDealer",
-      "HTCStaffInCharge"
+      "HTCStaffInCharge",
+      "Model_Code",
+      "Model_Name"
     ]
   },
   {
@@ -1764,7 +1913,14 @@
       "Model_Name"
     ],
     "gridColumns": [
-      "Model_Code"
+      "Area_Code",
+      "Area_Name",
+      "Level",
+      "DealerCode",
+      "DealerName",
+      "FlagActive",
+      "Model_Code",
+      "Model_Name"
     ]
   },
   {
@@ -1777,10 +1933,22 @@
     "columns": [
       "DealerCode",
       "DealerName",
-      "FlagActive"
+      "FlagActive",
+      "QTYMAPGPSONWAY",
+      "QTYMAPGPSANDNOMAPINSTOCK",
+      "QTYMAPGPSINSTOCK",
+      "QTYUNMAPGPSINSTOCK",
+      "QTYUNMAPGPSNOINFORM"
     ],
     "gridColumns": [
-      "DealerCode"
+      "DealerCode",
+      "DealerName",
+      "FlagActive",
+      "QTYMAPGPSONWAY",
+      "QTYMAPGPSANDNOMAPINSTOCK",
+      "QTYMAPGPSINSTOCK",
+      "QTYUNMAPGPSINSTOCK",
+      "QTYUNMAPGPSNOINFORM"
     ]
   },
   {
@@ -1837,7 +2005,12 @@
       "Model_Code"
     ],
     "gridColumns": [
-      "Spec_Desc"
+      "Area_Code",
+      "Spec_Code",
+      "Spec_Desc",
+      "DealerCode",
+      "DealerName",
+      "Model_Code"
     ]
   },
   {
@@ -1850,12 +2023,30 @@
     "columns": [
       "Area_Code",
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "Z_CAR_BO_FROM",
+      "Z_CAR_DEALERINSTOCK_FROM",
+      "Z_CAR_BO_TO",
+      "Z_CAR_DEALERINSTOCK_TO",
+      "Z_CAR_CANCEL",
+      "Z_CAR_ORDER_APPROVE",
+      "Z_CAR_RECEIVED",
+      "Z_CAR_ORDER_REQUEST",
+      "Z_CAR_SOLD"
     ],
     "gridColumns": [
       "Area_Code",
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "Z_CAR_BO_FROM",
+      "Z_CAR_DEALERINSTOCK_FROM",
+      "Z_CAR_BO_TO",
+      "Z_CAR_DEALERINSTOCK_TO",
+      "Z_CAR_CANCEL",
+      "Z_CAR_ORDER_APPROVE",
+      "Z_CAR_RECEIVED",
+      "Z_CAR_ORDER_REQUEST",
+      "Z_CAR_SOLD"
     ]
   },
   {
@@ -1873,7 +2064,11 @@
       "Model_Code"
     ],
     "gridColumns": [
-      "Spec_Desc"
+      "Spec_Code",
+      "Spec_Desc",
+      "DealerCode",
+      "DealerName",
+      "Model_Code"
     ]
   },
   {
@@ -1884,10 +2079,94 @@
     "moduleLabel": "Bán hàng & Phân phối",
     "tableName": "Car",
     "columns": [
-      "CarID"
+      "CarID",
+      "WORKORDERNOTEMP",
+      "UNITPRICEINIT",
+      "UNITPRICEACTUAL",
+      "DOCUMENTSSTATUS",
+      "PAYMENTSTATUS",
+      "DELIVERYSTATUS",
+      "MAPVINRANKING",
+      "FLAGALLOWCHANGEVIN",
+      "FLAGACTIVE",
+      "CREATEDDATE",
+      "CREATEDBY",
+      "SPECCODE",
+      "MODELCODE",
+      "COLORCODE",
+      "DEALERCODE",
+      "DUTYCOMPLETEDAMOUNT",
+      "DUTYCOMPLETEDDATE",
+      "DUTYCOMPLETED_PERCENT",
+      "TotalDayDutyCompleteToNow",
+      "CPLDSTORAGECODE",
+      "TTCSTATUS",
+      "CPTCSTATUS",
+      "MAPVINDATE",
+      "SELLSTATUS",
+      "CARCANCELTYPE",
+      "CARCANCELDATE",
+      "DLRCTRNO",
+      "FLAGMAPVIN",
+      "FLAGEARLYCANCEL",
+      "FLAGISHTC",
+      "FLAGCARDELIVERYORDER",
+      "VIN",
+      "FLAGTESTCAR",
+      "FLAGPMTDELAYDONE",
+      "COLORNAME",
+      "DUTYCOMPLETED_PERCENT_AF",
+      "CONTRACTTYPE",
+      "SOCODE",
+      "DMSCTDC_DCPTYPE",
+      "DCPT_DCPTYPENAME",
+      "DATEEXPIREDPMTGRT",
+      "DATEEXPIREDPMTCL"
     ],
     "gridColumns": [
-      "CarID"
+      "CarID",
+      "WORKORDERNOTEMP",
+      "UNITPRICEINIT",
+      "UNITPRICEACTUAL",
+      "DOCUMENTSSTATUS",
+      "PAYMENTSTATUS",
+      "DELIVERYSTATUS",
+      "MAPVINRANKING",
+      "FLAGALLOWCHANGEVIN",
+      "FLAGACTIVE",
+      "CREATEDDATE",
+      "CREATEDBY",
+      "SPECCODE",
+      "MODELCODE",
+      "COLORCODE",
+      "DEALERCODE",
+      "DUTYCOMPLETEDAMOUNT",
+      "DUTYCOMPLETEDDATE",
+      "DUTYCOMPLETED_PERCENT",
+      "TotalDayDutyCompleteToNow",
+      "CPLDSTORAGECODE",
+      "TTCSTATUS",
+      "CPTCSTATUS",
+      "MAPVINDATE",
+      "SELLSTATUS",
+      "CARCANCELTYPE",
+      "CARCANCELDATE",
+      "DLRCTRNO",
+      "FLAGMAPVIN",
+      "FLAGEARLYCANCEL",
+      "FLAGISHTC",
+      "FLAGCARDELIVERYORDER",
+      "VIN",
+      "FLAGTESTCAR",
+      "FLAGPMTDELAYDONE",
+      "COLORNAME",
+      "DUTYCOMPLETED_PERCENT_AF",
+      "CONTRACTTYPE",
+      "SOCODE",
+      "DMSCTDC_DCPTYPE",
+      "DCPT_DCPTYPENAME",
+      "DATEEXPIREDPMTGRT",
+      "DATEEXPIREDPMTCL"
     ]
   },
   {
@@ -1960,8 +2239,18 @@
       "Index"
     ],
     "gridColumns": [
-      "Check",
-      "Index"
+      "DRDtlStatus",
+      "CreatedDate",
+      "TypeCRR",
+      "BankCodeMonitor",
+      "MMSDocReqIdx",
+      "OrderNoMnfPlMMS",
+      "CODate",
+      "CONo",
+      "CQNo",
+      "DeclarationNo",
+      "EngineNo",
+      "ModelCode"
     ]
   },
   {
@@ -1994,8 +2283,18 @@
       "Index"
     ],
     "gridColumns": [
-      "Check",
-      "Index"
+      "DealerCode",
+      "Spec_Code",
+      "DRDtlStatus",
+      "TypeCRR",
+      "BankCode",
+      "BankCodeMonitor",
+      "GuaranteeNo",
+      "MMSDocReqIdx",
+      "TransportMinutesNo",
+      "TransportMinutesStatus",
+      "CONo",
+      "CQNo"
     ]
   },
   {
@@ -2056,11 +2355,23 @@
     "tableName": "CarCancelType",
     "columns": [
       "CarCancelType",
-      "CarCancelTypeName"
+      "CarCancelTypeName",
+      "Status",
+      "FlagActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
       "CarCancelType",
-      "CarCancelTypeName"
+      "CarCancelTypeName",
+      "Status",
+      "FlagActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -2074,13 +2385,27 @@
       "DealerCode",
       "Spec_Code",
       "Spec_Desc",
-      "DealerName"
+      "DealerName",
+      "SUM1_15",
+      "SUM16_30",
+      "SUM31_60",
+      "SUM61_180",
+      "SUM181_360",
+      "SUM361",
+      "TOTALCAR"
     ],
     "gridColumns": [
+      "DealerCode",
       "Spec_Code",
       "Spec_Desc",
-      "DealerCode",
-      "DealerName"
+      "DealerName",
+      "SUM1_15",
+      "SUM16_30",
+      "SUM31_60",
+      "SUM61_180",
+      "SUM181_360",
+      "SUM361",
+      "TOTALCAR"
     ]
   },
   {
@@ -2092,11 +2417,25 @@
     "tableName": "Car",
     "columns": [
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "SUM1_15",
+      "SUM16_30",
+      "SUM31_60",
+      "SUM61_180",
+      "SUM181_360",
+      "SUM361",
+      "TOTALCAR"
     ],
     "gridColumns": [
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "SUM1_15",
+      "SUM16_30",
+      "SUM31_60",
+      "SUM61_180",
+      "SUM181_360",
+      "SUM361",
+      "TOTALCAR"
     ]
   },
   {
@@ -2108,11 +2447,25 @@
     "tableName": "CarSpec",
     "columns": [
       "Spec_Code",
-      "Spec_Desc"
+      "Spec_Desc",
+      "SUM1_15",
+      "SUM16_30",
+      "SUM31_60",
+      "SUM61_180",
+      "SUM181_360",
+      "SUM361",
+      "TOTALCAR"
     ],
     "gridColumns": [
       "Spec_Code",
-      "Spec_Desc"
+      "Spec_Desc",
+      "SUM1_15",
+      "SUM16_30",
+      "SUM31_60",
+      "SUM61_180",
+      "SUM181_360",
+      "SUM361",
+      "TOTALCAR"
     ]
   },
   {
@@ -2125,12 +2478,20 @@
     "columns": [
       "CertificateCode",
       "CertificateName",
-      "SMType"
+      "SMType",
+      "FLAGACTIVE",
+      "LOGLUDATE",
+      "LOGLUBY",
+      "DEPARTMENTCODE"
     ],
     "gridColumns": [
       "CertificateCode",
       "CertificateName",
-      "SMType"
+      "SMType",
+      "FLAGACTIVE",
+      "LOGLUDATE",
+      "LOGLUBY",
+      "DEPARTMENTCODE"
     ]
   },
   {
@@ -2172,13 +2533,21 @@
       "Area_Code",
       "Area_Name",
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "AREACODE",
+      "AREANAME",
+      "AREAROOTCODE",
+      "LEVEL"
     ],
     "gridColumns": [
       "Area_Code",
       "Area_Name",
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "AREACODE",
+      "AREANAME",
+      "AREAROOTCODE",
+      "LEVEL"
     ]
   },
   {
@@ -2276,11 +2645,19 @@
       "Check"
     ],
     "gridColumns": [
+      "CfgATMVIpCode",
+      "CreateDTime",
+      "EffDateStart",
+      "ModelCode",
+      "DCPType",
+      "FlagActive",
       "FlagActive_Check",
+      "FlagIsExistGuarantee",
       "FlagIsExistGuarantee_Check",
       "ValPmtDepositPercentFrom",
       "ValPmtDepositPercentTo",
-      "DCPTypeName"
+      "DCPTypeName",
+      "Check"
     ]
   },
   {
@@ -2363,11 +2740,22 @@
     "columns": [
       "Area_Name",
       "ContractUpdateType",
-      "ContractUpdateTypeName"
+      "ContractUpdateTypeName",
+      "Status",
+      "AREACODE",
+      "AREANAME",
+      "AREAROOTCODE",
+      "LEVEL"
     ],
     "gridColumns": [
+      "Area_Name",
       "ContractUpdateType",
-      "ContractUpdateTypeName"
+      "ContractUpdateTypeName",
+      "Status",
+      "AREACODE",
+      "AREANAME",
+      "AREAROOTCODE",
+      "LEVEL"
     ]
   },
   {
@@ -2408,12 +2796,16 @@
     "columns": [
       "CustomerBaseCode",
       "CustomerBaseName",
-      "FlagActive"
+      "FlagActive",
+      "LOGLUDATE",
+      "LOGLUBY"
     ],
     "gridColumns": [
       "CustomerBaseCode",
       "CustomerBaseName",
-      "FlagActive"
+      "FlagActive",
+      "LOGLUDATE",
+      "LOGLUBY"
     ]
   },
   {
@@ -2624,9 +3016,18 @@
       "Index"
     ],
     "gridColumns": [
-      "DealerCode",
-      "Check",
-      "Index"
+      "CarID",
+      "DlrCtrNo",
+      "FlagActive",
+      "UnitPriceActual",
+      "OCN_Code",
+      "Spec_Code",
+      "Spec_Desc",
+      "Color_Code",
+      "Color_Ext_Name",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Name",
+      "Color_Int_Name_Vn"
     ]
   },
   {
@@ -2722,26 +3123,87 @@
       "Index"
     ],
     "gridColumns": [
+      "CarID",
       "Spec_Code",
       "Spec_Desc",
       "Color_Code",
+      "Color_Ext_Name_Vn",
+      "FlagActive",
+      "CompanyAddress",
+      "DealerCode",
+      "DealerName",
+      "Delivery_Address",
+      "Model_Code",
+      "Model_Name",
+      "Status_Code",
+      "Status_Name",
+      "PaymentName",
+      "PaymentType",
+      "LoaiThung",
       "CarId",
       "CreatedDate",
-      "DealerCode",
       "DlvEndDate",
       "DlvMnNo",
       "DlvStartDate",
       "FApprovedDate",
       "FDlvMnStatus",
+      "FGPSDvStatus",
+      "FRemark",
+      "FStatus_IS_Filter",
+      "FStatus_IS_KeyAndRemote",
       "FStorageCode",
       "TDlvMnStatus",
+      "TDriverId",
+      "TDriverName",
+      "TPlateNo",
+      "TRemark",
+      "TStatus_DA_CDGuaranty",
+      "TStatus_DA_GuarantyBooklet",
+      "TStatus_DA_OriginalCertificate",
+      "TStatus_DA_OriginalInvoice",
+      "TStatus_DA_StampedInvoice",
+      "TStatus_DA_UserManual",
+      "TStatus_IA_Km",
+      "TStatus_IA_Remark",
+      "TStatus_IS_AirCondition",
+      "TStatus_IS_CigarLighter",
+      "TStatus_IS_FloorPanel",
+      "TStatus_IS_InstrumentPanel",
+      "TStatus_IS_Mirror",
+      "TStatus_IS_RadioCD",
+      "TStatus_IS_RoofLamps",
+      "TStatus_IS_RoofMat",
+      "TStatus_IS_Seats",
+      "TStatus_IS_Sunvisor",
+      "TStatus_IS_Switchs",
+      "TStatus_IS_TrimPanel",
+      "TStatus_OS_Antenna",
+      "TStatus_OS_CementDust",
+      "TStatus_OS_Chassis",
+      "TStatus_OS_Glass",
+      "TStatus_OS_LightSystem",
+      "TStatus_OS_Logo",
+      "TStatus_OS_Mirrors",
+      "TStatus_OS_Moulding",
+      "TStatus_OS_Paint",
+      "TStatus_OS_Wipers",
+      "TStatus_SP_KeyEnvelope",
+      "TStatus_SP_SpareWheel",
+      "TStatus_SP_ToolBag",
+      "TStatus_SP_WheelCover",
       "TStorageCode",
       "TranspReqNo",
+      "TranspReqType",
       "TransporterCode",
       "VIN",
+      "StorageAddress",
+      "StorageCode",
+      "StorageName",
       "TransporterName",
       "ActualSpec",
       "EngineNo",
+      "SerialNo",
+      "mcc_ColorName",
       "Check",
       "Index"
     ]
@@ -2817,8 +3279,18 @@
       "Index"
     ],
     "gridColumns": [
-      "Check",
-      "Index"
+      "Area_Code",
+      "Area_Name",
+      "CarID",
+      "CreatedDate",
+      "DeliveryStatus",
+      "DutyCompletePercent",
+      "UnitPriceActual",
+      "UnitPriceInit",
+      "OCN_Code",
+      "OCN_Desc",
+      "Spec_Code",
+      "Spec_Desc"
     ]
   },
   {
@@ -2830,11 +3302,17 @@
     "tableName": "DealerType",
     "columns": [
       "Dealer_Type_Code",
-      "Dealer_Type_Name"
+      "Dealer_Type_Name",
+      "Status",
+      "IndexCaption",
+      "StatusCaption"
     ],
     "gridColumns": [
       "Dealer_Type_Code",
-      "Dealer_Type_Name"
+      "Dealer_Type_Name",
+      "Status",
+      "IndexCaption",
+      "StatusCaption"
     ]
   },
   {
@@ -2855,8 +3333,14 @@
       "Model_Code"
     ],
     "gridColumns": [
+      "Area_Code",
+      "Area_Name",
+      "Level",
+      "Spec_Code",
       "Spec_Desc",
-      "DealerName"
+      "DealerCode",
+      "DealerName",
+      "Model_Code"
     ]
   },
   {
@@ -2869,10 +3353,34 @@
     "columns": [
       "Area_Code",
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "Z_CAR_DLV_INMONTH",
+      "Z_CAR_DLV_INYEAR",
+      "Z_CAR_DEALERINSTOCK",
+      "Z_CAR_BO_MAPVIN",
+      "Z_CAR_BO_FREEN2",
+      "Z_CAR_BO_FREEN1",
+      "Z_CAR_BO_FREEN",
+      "Z_CAR_BO",
+      "Z_CAR_DLSINSTOCKANDBO",
+      "FIELD_DP_DELIVERED_AND_MAPPED",
+      "FIELD_DP_YTD_AND_BO"
     ],
     "gridColumns": [
-      "DealerName"
+      "Area_Code",
+      "DealerCode",
+      "DealerName",
+      "Z_CAR_DLV_INMONTH",
+      "Z_CAR_DLV_INYEAR",
+      "Z_CAR_DEALERINSTOCK",
+      "Z_CAR_BO_MAPVIN",
+      "Z_CAR_BO_FREEN2",
+      "Z_CAR_BO_FREEN1",
+      "Z_CAR_BO_FREEN",
+      "Z_CAR_BO",
+      "Z_CAR_DLSINSTOCKANDBO",
+      "FIELD_DP_DELIVERED_AND_MAPPED",
+      "FIELD_DP_YTD_AND_BO"
     ]
   },
   {
@@ -2892,7 +3400,13 @@
       "Model_Code"
     ],
     "gridColumns": [
-      "Spec_Desc"
+      "Area_Code",
+      "Area_Name",
+      "Spec_Code",
+      "Spec_Desc",
+      "DealerCode",
+      "DealerName",
+      "Model_Code"
     ]
   },
   {
@@ -2930,10 +3444,18 @@
       "EngineNo"
     ],
     "gridColumns": [
-      "BrandName",
-      "CarType",
-      "EngineNo",
-      "VIN"
+      "So_Type",
+      "Spec_Code",
+      "Spec_Desc",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Name_Vn",
+      "CompanyAddress",
+      "CompanyName",
+      "DealerCode",
+      "FlagActive",
+      "TaxCode",
+      "InvoiceIDCode",
+      "InvoiceIDType"
     ]
   },
   {
@@ -2965,10 +3487,18 @@
       "EngineNo"
     ],
     "gridColumns": [
+      "So_Type",
+      "Spec_Code",
+      "Spec_Desc",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Name_Vn",
+      "FlagActive",
+      "InvoiceIDCode",
+      "InvoiceIDType",
       "BrandName",
       "CarType",
-      "EngineNo",
-      "VIN"
+      "CustomsClearanceDate",
+      "InvoiceNoFactory"
     ]
   },
   {
@@ -2989,8 +3519,10 @@
     "gridColumns": [
       "DistrictCode",
       "DistrictName",
+      "FlagActive",
       "ProvinceCode",
-      "FlagActive"
+      "AreaCode",
+      "ProvinceName"
     ]
   },
   {
@@ -3129,21 +3661,56 @@
       "Index"
     ],
     "gridColumns": [
+      "StatusCode",
+      "StatusName",
+      "BankName",
+      "CarID",
       "FlagEarlyCancel",
+      "MODEL_CODE",
+      "MODEL_NAME",
       "Assembly_Status",
+      "Model_Code",
+      "Spec_Code",
       "Spec_Desc",
-      "CaNo",
+      "CancelBy",
+      "CancelDTime",
+      "CreateBy",
       "CreateDTime",
       "DealerCode",
+      "DlrApprBy",
+      "DlrApprDTime",
+      "DlrCtrNo",
+      "DlrCtrStatus",
+      "DlrSignStatuss",
+      "FileName",
+      "FilePath",
+      "FlagDlrCtrAdjust",
+      "HTCAppr1By",
+      "HTCAppr1DTime",
+      "HTCAppr2By",
+      "HTCAppr2DTime",
+      "HTCSignStatus",
+      "RejectBy",
+      "RejectDTime",
+      "Remark",
+      "TotalAmount",
+      "CarId",
+      "OriginNo",
+      "ProductionYear",
+      "UnitPrice",
+      "CaNo",
+      "DlrAppr1By",
+      "DlrAppr1DTime",
+      "DlrAppr2By",
       "DlrAppr2DTime",
       "DlrSignStatus",
       "FileNameFnExp",
       "FileNamePmtDc",
+      "FilePathFnExp",
+      "FilePathPmtDc",
       "FnExpPercent",
       "FnExpStatus",
       "FnTotalAmount_Total",
-      "HTCAppr2DTime",
-      "HTCSignStatus",
       "PDAmount_Total",
       "PmtDsTCGPercent",
       "TermFrom",
@@ -3152,12 +3719,12 @@
       "TermTo",
       "ApprovedDate",
       "CarCancelDate",
-      "CarId",
       "DateEnd",
       "DateStart",
       "DepositDutyEndDate",
       "FnDepositAmount",
       "FnDepositCountDate",
+      "FnExpStatusDtl",
       "FnGrtAmount",
       "FnGrtCountDate",
       "FnTotalAmount",
@@ -3167,9 +3734,29 @@
       "TotalCompletedDate",
       "UnitPriceActual",
       "VIN",
+      "CompanyAddress",
+      "CompanyName",
+      "CtrNoSigner",
+      "CtrNoSignerPosition",
+      "DealerFaxNo",
       "DealerName",
-      "Model_Code",
+      "DealerPhoneNo",
+      "TaxCode",
+      "DealerContractNoUser",
+      "CaIsSuer",
+      "CaSubject",
+      "FlagActive",
+      "Delivery_Order_No",
+      "BankCodeMonitor",
+      "GrtValue",
+      "AccountNo",
+      "NumberOfSeats",
+      "GrtClaimNo",
       "SO_Code",
+      "Approved_Date",
+      "TransportMinutesNo",
+      "TransportMinutesStatus",
+      "EngineNo",
       "Check",
       "Index"
     ]
@@ -3376,8 +3963,15 @@
     ],
     "gridColumns": [
       "CarID",
+      "Spec_Desc",
       "Color_Code",
       "VIN_Color_Vn_Combined",
+      "Delivery_End_Date",
+      "Delivery_Order_No",
+      "BankCode",
+      "GuaranteeNo",
+      "DlrCtrNo",
+      "EngineNo",
       "VIN"
     ]
   },
@@ -3548,7 +4142,85 @@
       "Index"
     ],
     "gridColumns": [
+      "Area_Code",
+      "Area_Name",
+      "CarID",
+      "CreatedDate",
+      "DeliveryStatus",
+      "DutyCompleteDate",
+      "DutyCompletePercent",
+      "UnitPriceActual",
+      "UnitPriceInit",
+      "OCN_Code",
+      "OCN_Desc",
+      "Spec_Code",
+      "Spec_Desc",
+      "Std_Code",
+      "Std_Desc",
+      "Color_Code",
+      "Color_Ext_Code",
+      "Color_Ext_Name",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Code",
+      "Color_Int_Name",
+      "Color_Int_Name_Vn",
+      "VIN_Color_Code",
+      "VIN_Color_Ext_Name",
+      "VIN_Color_Ext_Name_Vn",
+      "VIN_Color_Int_Name",
+      "VIN_Color_Int_Name_Vn",
+      "VIN_Color_Vn_Combined",
+      "DealerCode",
+      "DealerContractNoUser",
+      "Delivery_Order_No",
+      "DeliveryOutDate",
+      "Delivery_End_Date",
+      "BankCode",
+      "BankGuaranteeNo",
+      "GuaranteeNo",
+      "GuaranteeStatus",
       "OSODGrtEndDate",
+      "InvoiceNo",
+      "ContractNo",
+      "LCNo",
+      "Model_Code",
+      "Model_Name",
+      "Model_Production_Code",
+      "PaymentStatus",
+      "AmountTotal",
+      "Shipping_Date_End",
+      "Shipping_Date_Start",
+      "Map_VIN_Date",
+      "CarCancelRemark",
+      "Order_Month",
+      "Production_Month",
+      "SO_Code",
+      "SO_Status",
+      "SO_Type",
+      "Approved_Date",
+      "RearrangeStatus",
+      "Declaration_No",
+      "Port_Code",
+      "TaxPaymentDate",
+      "TransportMinutesNo",
+      "TransportMinutesDtlStatus",
+      "CODate",
+      "CQEndDate",
+      "CQStartDate",
+      "CustomsClearanceDate",
+      "DRExpectedDate",
+      "DRFullDocDate",
+      "DlrCtrNo",
+      "DocDeliveryReqDate",
+      "DocumentsStatus",
+      "EngineNo",
+      "FlagDealerContractDMS40",
+      "KeyNo",
+      "MortageEndDate",
+      "PackingListNo",
+      "StorageCodeCurrent",
+      "StoreDate",
+      "VIN",
       "Check",
       "Index"
     ]
@@ -3724,11 +4396,25 @@
     "tableName": "Dealer",
     "columns": [
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "BANKCODEMONITOR",
+      "BANKNAME_GS",
+      "BANKCODE",
+      "BANKNAME_BL",
+      "COUNTCARID",
+      "GUARANTEEVALUE",
+      "GUARANTEEVALUENOPAYMENT"
     ],
     "gridColumns": [
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "BANKCODEMONITOR",
+      "BANKNAME_GS",
+      "BANKCODE",
+      "BANKNAME_BL",
+      "COUNTCARID",
+      "GUARANTEEVALUE",
+      "GUARANTEEVALUENOPAYMENT"
     ]
   },
   {
@@ -3850,13 +4536,15 @@
       "DealerCode",
       "DealerName",
       "Model_Code",
-      "Model_Name"
+      "Model_Name",
+      "TT_CARID"
     ],
     "gridColumns": [
       "DealerCode",
       "DealerName",
       "Model_Code",
-      "Model_Name"
+      "Model_Name",
+      "TT_CARID"
     ]
   },
   {
@@ -3868,11 +4556,25 @@
     "tableName": "Dealer",
     "columns": [
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "TT_DATE",
+      "TT_MONTH",
+      "TT_YEAR",
+      "TT_STOCK",
+      "FieldName",
+      "ZoneName",
+      "ZoneCode"
     ],
     "gridColumns": [
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "TT_DATE",
+      "TT_MONTH",
+      "TT_YEAR",
+      "TT_STOCK",
+      "FieldName",
+      "ZoneName",
+      "ZoneCode"
     ]
   },
   {
@@ -3886,13 +4588,15 @@
       "DealerCode",
       "DealerName",
       "Model_Code",
-      "Model_Name"
+      "Model_Name",
+      "TOTAL"
     ],
     "gridColumns": [
       "DealerCode",
       "DealerName",
       "Model_Code",
-      "Model_Name"
+      "Model_Name",
+      "TOTAL"
     ]
   },
   {
@@ -4052,22 +4756,81 @@
       "EngineNo",
       "SerialNo",
       "Check",
-      "Index"
+      "Index",
+      "FGPSDvStatus",
+      "FStatus_IS_Filter",
+      "FStatus_IS_KeyAndRemote",
+      "FStatus_OS_CementDust"
     ],
     "gridColumns": [
+      "CarID",
       "Spec_Code",
       "Spec_Desc",
       "Color_Code",
+      "Color_Ext_Name_Vn",
+      "FlagActive",
+      "CompanyAddress",
+      "DealerCode",
+      "DealerName",
+      "Delivery_Address",
+      "Model_Code",
+      "Model_Name",
+      "DistrictNameFrom",
+      "DistrictNameTo",
+      "ProvinceNameFrom",
+      "ProvinceNameTo",
+      "DriverFullName",
+      "DriverId",
+      "TransporterCode",
+      "Status_Code",
+      "Status_Name",
+      "PaymentName",
+      "PaymentType",
+      "LoaiThung",
       "CarId",
       "CreatedDate",
-      "DealerCode",
       "DlvEndDate",
       "DlvMnNo",
       "DlvStartDate",
       "ExpectedDlvEndDate",
       "FApprovedDate",
       "FDlvMnStatus",
+      "FRemark",
+      "FStatus_DA_CDGuaranty",
+      "FStatus_DA_GuarantyBooklet",
+      "FStatus_DA_OriginalCertificate",
+      "FStatus_DA_OriginalInvoice",
+      "FStatus_DA_StampedInvoice",
+      "FStatus_DA_UserManual",
+      "FStatus_IA_Km",
+      "FStatus_IA_Remark",
+      "FStatus_IS_AirCondition",
+      "FStatus_IS_CigarLighter",
+      "FStatus_IS_FloorPanel",
+      "FStatus_IS_InstrumentPanel",
+      "FStatus_IS_Mirror",
+      "FStatus_IS_RadioCD",
+      "FStatus_IS_RoofLamps",
+      "FStatus_IS_RoofMat",
+      "FStatus_IS_Seats",
+      "FStatus_IS_Sunvisor",
+      "FStatus_IS_Switchs",
+      "FStatus_IS_TrimPanel",
+      "FStatus_OS_Antenna",
+      "FStatus_OS_Chassis",
+      "FStatus_OS_Glass",
+      "FStatus_OS_LightSystem",
+      "FStatus_OS_Logo",
+      "FStatus_OS_Mirrors",
+      "FStatus_OS_Moulding",
+      "FStatus_OS_Paint",
+      "FStatus_OS_Wipers",
+      "FStatus_SP_KeyEnvelope",
+      "FStatus_SP_SpareWheel",
+      "FStatus_SP_ToolBag",
+      "FStatus_SP_WheelCover",
       "FStorageCode",
+      "PlateNo",
       "RefOrdNo",
       "TDlvMnStatus",
       "TFRemark",
@@ -4077,17 +4840,27 @@
       "TPVCode",
       "TPValReal",
       "TPValSys",
+      "TRemark",
       "TStorageCode",
       "TranspReqNo",
       "TranspReqType",
-      "TransporterCode",
       "VIN",
+      "StorageAddress",
+      "StorageCode",
+      "StorageName",
+      "Address",
+      "FaxNo",
+      "PhoneNo",
       "TransporterName",
       "ActualSpec",
       "EngineNo",
       "SerialNo",
       "Check",
-      "Index"
+      "Index",
+      "FGPSDvStatus",
+      "FStatus_IS_Filter",
+      "FStatus_IS_KeyAndRemote",
+      "FStatus_OS_CementDust"
     ]
   },
   {
@@ -4461,10 +5234,13 @@
       "StorageName"
     ],
     "gridColumns": [
+      "CreatedBy",
       "CreatedDate",
       "FlagActive",
       "InvoiceIDCode",
-      "InvoiceIDType"
+      "InvoiceIDType",
+      "StorageAddress",
+      "StorageName"
     ]
   },
   {
@@ -4484,10 +5260,13 @@
       "StorageName"
     ],
     "gridColumns": [
+      "CreatedBy",
       "CreatedDate",
       "FlagActive",
       "InvoiceIDCode",
-      "InvoiceIDType"
+      "InvoiceIDType",
+      "StorageAddress",
+      "StorageName"
     ]
   },
   {
@@ -4500,12 +5279,20 @@
     "columns": [
       "FlagActive",
       "JobCode",
-      "JobName"
+      "JobName",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
       "FlagActive",
       "JobCode",
-      "JobName"
+      "JobName",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -4518,12 +5305,58 @@
     "columns": [
       "Spec_Desc",
       "SO_Type",
-      "SO_TypeName"
+      "SO_TypeName",
+      "SPECCODE",
+      "ROOTSPEC",
+      "MODELCODE",
+      "STDOPTCODE",
+      "GRADECODE",
+      "OCNCODE",
+      "SPECDESCRIPTION",
+      "FLAGACTIVE",
+      "ASSEMBLYSTATUS",
+      "FLAGINVOICEFACTORY",
+      "FLAGAMBULANCE",
+      "NUMBEROFSEATS",
+      "QUOTADATE",
+      "ORIGINNO",
+      "FLAGDEPOSITPMT",
+      "SPECDESCRIPTIONSX",
+      "SPECGROUPCODE",
+      "LOAITHUNG",
+      "TENLOAITHUNG",
+      "REMARK",
+      "MCS_REMARK",
+      "CRTTYPECODE",
+      "CRTPRODUCTNAME"
     ],
     "gridColumns": [
       "Spec_Desc",
       "SO_Type",
-      "SO_TypeName"
+      "SO_TypeName",
+      "SPECCODE",
+      "ROOTSPEC",
+      "MODELCODE",
+      "STDOPTCODE",
+      "GRADECODE",
+      "OCNCODE",
+      "SPECDESCRIPTION",
+      "FLAGACTIVE",
+      "ASSEMBLYSTATUS",
+      "FLAGINVOICEFACTORY",
+      "FLAGAMBULANCE",
+      "NUMBEROFSEATS",
+      "QUOTADATE",
+      "ORIGINNO",
+      "FLAGDEPOSITPMT",
+      "SPECDESCRIPTIONSX",
+      "SPECGROUPCODE",
+      "LOAITHUNG",
+      "TENLOAITHUNG",
+      "REMARK",
+      "MCS_REMARK",
+      "CRTTYPECODE",
+      "CRTPRODUCTNAME"
     ]
   },
   {
@@ -4641,10 +5474,18 @@
     "moduleLabel": "Hệ thống & Phân quyền",
     "tableName": "_RptMinimumSurvival",
     "columns": [
-      "QtyRemain"
+      "QtyRemain",
+      "CusName",
+      "PlateNo",
+      "ModelName",
+      "DEALERCODE"
     ],
     "gridColumns": [
-      "QtyRemain"
+      "QtyRemain",
+      "CusName",
+      "PlateNo",
+      "ModelName",
+      "DEALERCODE"
     ]
   },
   {
@@ -4710,13 +5551,17 @@
       "Group_Code",
       "Group_Name",
       "User_Code",
-      "User_Name"
+      "User_Name",
+      "Col_Edit_Status",
+      "Dealer_Code"
     ],
     "gridColumns": [
       "Group_Code",
       "Group_Name",
       "User_Code",
-      "User_Name"
+      "User_Name",
+      "Col_Edit_Status",
+      "Dealer_Code"
     ]
   },
   {
@@ -4727,10 +5572,18 @@
     "moduleLabel": "Danh mục Dữ liệu lõi",
     "tableName": "Mst_MapVINSupplyDistributionSum",
     "columns": [
-      "FlagActive"
+      "FlagActive",
+      "LOGLUDATETIME",
+      "LOGLUBY",
+      "SPDBSCODE",
+      "SPDBSNAME"
     ],
     "gridColumns": [
-      "FlagActive"
+      "FlagActive",
+      "LOGLUDATETIME",
+      "LOGLUBY",
+      "SPDBSCODE",
+      "SPDBSNAME"
     ]
   },
   {
@@ -4741,10 +5594,30 @@
     "moduleLabel": "Hệ thống & Phân quyền",
     "tableName": "Common",
     "columns": [
-      "Check"
+      "Check",
+      "FieldName",
+      "STATUS",
+      "MYIDXSEQ",
+      "LOGLUDATETIME",
+      "LOGLUBY",
+      "CREATEDTIME",
+      "REMARK",
+      "ISACTIVE",
+      "FLAGACTIVE",
+      "AMOUNT"
     ],
     "gridColumns": [
-      "Check"
+      "Check",
+      "FieldName",
+      "STATUS",
+      "MYIDXSEQ",
+      "LOGLUDATETIME",
+      "LOGLUBY",
+      "CREATEDTIME",
+      "REMARK",
+      "ISACTIVE",
+      "FLAGACTIVE",
+      "AMOUNT"
     ]
   },
   {
@@ -4783,13 +5656,15 @@
       "FilePath",
       "FilePathDtl",
       "RptMonth",
-      "RptName"
+      "RptName",
+      "AUTOID"
     ],
     "gridColumns": [
       "FilePath",
       "FilePathDtl",
       "RptMonth",
-      "RptName"
+      "RptName",
+      "AUTOID"
     ]
   },
   {
@@ -4971,12 +5846,22 @@
       "Index"
     ],
     "gridColumns": [
+      "BankName",
+      "Color_Code",
+      "ContractUpdateType",
+      "ContractUpdateTypeName",
+      "DealerCode",
+      "DealerName",
+      "Address",
+      "CustomerCode",
+      "FullName",
+      "PhoneNo",
+      "DistrictName",
+      "CreatedDate",
       "ApprovedDate",
       "ContractCNo",
       "ContractCancelStatus",
-      "CreatedDate",
-      "DealerCode",
-      "DealerName",
+      "Remark",
       "ma_AreaName",
       "md_HTCStaffInCharge",
       "ColorCode",
@@ -4985,7 +5870,6 @@
       "DlrContractNo",
       "DlvExpectedDate",
       "ModelCode",
-      "Remark",
       "SpecCode",
       "mcctd_CtrCTDName",
       "mcm_ModelName",
@@ -4996,7 +5880,17 @@
       "MCS_SpecDesc",
       "Qty",
       "QtyRemain",
+      "Model_Code",
+      "Model_Name",
       "CtrCTDName",
+      "CtrCTDNo",
+      "FlagActive",
+      "SMCode",
+      "SMName",
+      "SMStatus",
+      "SMType",
+      "ProvinceName",
+      "mcc_ColorName",
       "Check",
       "Index"
     ]
@@ -5159,15 +6053,33 @@
       "CabinInvoiceNo",
       "HandOverBankCode",
       "Check",
-      "Index"
+      "Index",
+      "CBDate",
+      "CBNo",
+      "DateDeliveryCBInvoice",
+      "InspectionDate",
+      "TypeCB"
     ],
     "gridColumns": [
+      "CarID",
+      "DealerCode",
+      "UnitPriceActual",
       "DRListCode",
       "TypeCRR",
+      "DealerName",
       "DeliveryOutDate",
       "BankGuaranteeNo",
+      "GuaranteeNo",
+      "CarId",
+      "DateExpired",
+      "DateStart",
+      "FlagDtlDiscount",
+      "GrtValue",
+      "InvoiceNo",
       "Model_Code",
       "PLType",
+      "Declaration_No",
+      "TaxPaymentDate",
       "ClearanceFormDate",
       "ClearanceFormNo",
       "FGFormNo",
@@ -5177,11 +6089,20 @@
       "CODate",
       "CONo",
       "CQEndDate",
+      "CQExpectedDate",
       "CQNo",
+      "CQStartDate",
+      "ColorCode",
+      "CustomsClearanceDate",
       "DRExpectedDate",
       "DRFullDocDate",
       "DocDeliveryReqDate",
+      "DocumentsStatus",
+      "EngineNo",
       "FlagDocReq",
+      "FlagRepair",
+      "HMCOrderNo",
+      "HMCUnitOrderNo",
       "InvoiceFactoryDate",
       "InvoiceFactorySearch",
       "InvoiceNoFactory",
@@ -5189,12 +6110,24 @@
       "InvoiceSpecName",
       "InvoiceTransferredDate",
       "InvoiceTransferredSearch",
+      "KeyNo",
+      "ModelCode",
       "MortageBankCode",
       "MortageEndDate",
       "MortageStartDate",
+      "PackingListNo",
+      "ProductionMonth",
       "RedeemDate",
+      "Remark",
+      "RepairRemark",
+      "SpecCode",
       "StatusMortageEnd",
+      "StorageCodeCurrent",
+      "StorageCodeInit",
+      "StoreDate",
       "VIN",
+      "VINListNo",
+      "WorkOrderNo",
       "CabinCONo",
       "CabinCertificateDate",
       "CabinCertificateNo",
@@ -5202,7 +6135,12 @@
       "CabinInvoiceNo",
       "HandOverBankCode",
       "Check",
-      "Index"
+      "Index",
+      "CBDate",
+      "CBNo",
+      "DateDeliveryCBInvoice",
+      "InspectionDate",
+      "TypeCB"
     ]
   },
   {
@@ -5474,12 +6412,20 @@
     "columns": [
       "DepartmentCode",
       "DepartmentName",
-      "DerpartmentDesc"
+      "DerpartmentDesc",
+      "DEPARTMENTDESC",
+      "FLAGACTIVE",
+      "LOGLUDATE",
+      "LOGLUBY"
     ],
     "gridColumns": [
       "DepartmentCode",
       "DepartmentName",
-      "DerpartmentDesc"
+      "DerpartmentDesc",
+      "DEPARTMENTDESC",
+      "FLAGACTIVE",
+      "LOGLUDATE",
+      "LOGLUBY"
     ]
   },
   {
@@ -5573,33 +6519,86 @@
       "Check"
     ],
     "gridColumns": [
+      "BankCode",
+      "BankName",
       "MODEL_CODE",
       "MODEL_NAME",
       "Assembly_Status",
+      "CrtProductName",
+      "CrtTypeCode",
+      "SpecGroupCode",
       "Spec_Code",
       "Spec_Desc",
+      "TenLoaiThung",
       "Color_Code",
+      "Color_Ext_Code",
+      "Color_Ext_Name",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Name",
+      "Color_Int_Name_Vn",
       "BankCodeMD",
+      "CancelBy",
+      "CancelDTime",
       "ContractDate",
+      "CreateBy",
       "CreateDTime",
+      "DCPType",
       "DCPTypeName",
       "DealerCode",
+      "DlrApprBy",
       "DlrApprDTime",
       "DlrCtrNo",
       "DlrCtrNoParent",
       "DlrCtrStatus",
       "DlrSignStatus",
       "FileName",
+      "FilePath",
       "FlagDlrCtrAdjust",
+      "HTCAppr1By",
+      "HTCAppr1DTime",
+      "HTCAppr2By",
       "HTCAppr2DTime",
       "HTCSignStatus",
+      "RejectBy",
+      "RejectDTime",
+      "Remark",
+      "TotalAmount",
       "CarId",
+      "ContractType",
+      "DlrCtrStatusDtl",
+      "OriginNo",
       "ProductionYear",
       "UnitPrice",
+      "UnitPriceActual",
       "CancelMinutesNo",
+      "CompanyAddress",
+      "CompanyName",
+      "CtrNoSigner",
+      "CtrNoSignerPosition",
+      "DealerFaxNo",
+      "DealerPhoneNo",
+      "TaxCode",
+      "FlagActive",
+      "FlagBankGrt",
+      "Quantity",
+      "SeatNum",
+      "Source",
+      "TotalMoney",
+      "CaIsSuer",
+      "CaSubject",
+      "Model_Code",
+      "Model_Name",
+      "Model_Production_Code",
       "NumberOfSeats",
       "OriginName",
+      "BankInfo",
+      "JobTitle",
+      "PrincipleContractDate",
+      "PrincipleContractDesc",
+      "PrincipleContractNo",
+      "Representative",
       "SO_Code",
+      "TypePayment",
       "Check"
     ]
   },
@@ -5693,32 +6692,84 @@
       "Check"
     ],
     "gridColumns": [
+      "BankCode",
+      "BankName",
+      "FlagActive",
       "MODEL_CODE",
       "MODEL_NAME",
       "Assembly_Status",
+      "CrtProductName",
+      "CrtTypeCode",
+      "SpecGroupCode",
       "Spec_Code",
       "Spec_Desc",
+      "TenLoaiThung",
       "Color_Code",
+      "Color_Ext_Code",
+      "Color_Ext_Name",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Name",
+      "Color_Int_Name_Vn",
       "BankCodeMD",
+      "CancelBy",
+      "CancelDTime",
       "ContractDate",
+      "CreateBy",
       "CreateDTime",
+      "DCPType",
       "DCPTypeName",
       "DealerCode",
+      "DlrApprBy",
       "DlrApprDTime",
       "DlrCtrNo",
       "DlrCtrNoParent",
       "DlrCtrStatus",
       "DlrSignStatus",
       "FileName",
+      "FilePath",
       "FlagDlrCtrAdjust",
+      "HTCAppr1By",
+      "HTCAppr1DTime",
+      "HTCAppr2By",
       "HTCAppr2DTime",
       "HTCSignStatus",
+      "RejectBy",
+      "RejectDTime",
+      "Remark",
+      "TotalAmount",
       "CarId",
+      "ContractType",
+      "DlrCtrStatusDtl",
+      "OriginNo",
       "ProductionYear",
       "UnitPrice",
+      "UnitPriceActual",
       "CancelMinutesNo",
+      "CompanyAddress",
+      "CompanyName",
+      "CtrNoSigner",
+      "CtrNoSignerPosition",
+      "DealerFaxNo",
+      "DealerName",
+      "DealerPhoneNo",
+      "TaxCode",
+      "Quantity",
+      "SeatNum",
+      "Source",
+      "TotalMoney",
+      "CaIsSuer",
+      "CaSubject",
+      "Model_Code",
+      "Model_Name",
+      "Model_Production_Code",
       "NumberOfSeats",
       "OriginName",
+      "BankInfo",
+      "JobTitle",
+      "PrincipleContractDate",
+      "PrincipleContractDesc",
+      "PrincipleContractNo",
+      "Representative",
       "SO_Code",
       "Check"
     ]
@@ -5832,19 +6883,44 @@
       "BankInfo",
       "PrincipleContractDate",
       "PrincipleContractNo",
-      "Check"
+      "Check",
+      "PrincipleContractDesc",
+      "JobTitle",
+      "Representative"
     ],
     "gridColumns": [
+      "HTCAppr2DTime",
       "CancelMinutesNo",
       "CancelMinutesStatus",
       "CreateDTime",
+      "DealerCode",
       "DlrApprDTime",
       "DlrCtrNo",
       "DlrSignCcMnStatus",
       "FileName",
-      "HTCAppr2DTime",
+      "FilePath",
       "HTCSignCcMnStatus",
-      "Check"
+      "Remark",
+      "CompanyAddress",
+      "CompanyName",
+      "CtrNoSigner",
+      "CtrNoSignerPosition",
+      "DealerFaxNo",
+      "DealerName",
+      "DealerPhoneNo",
+      "TaxCode",
+      "CaIsSuer",
+      "CaSubject",
+      "FlagActive",
+      "Status_Code",
+      "Status_Name",
+      "BankInfo",
+      "PrincipleContractDate",
+      "PrincipleContractNo",
+      "Check",
+      "PrincipleContractDesc",
+      "JobTitle",
+      "Representative"
     ]
   },
   {
@@ -6047,25 +7123,34 @@
       "Index"
     ],
     "gridColumns": [
+      "BankCode",
+      "BankName",
+      "CarID",
       "DutyCompletePercent",
       "UnitPriceActual",
+      "CancelBy",
+      "CancelDate",
       "CarId",
       "DRDtlStatus",
+      "DRListCode",
       "Description",
       "EngineNo",
       "ModelCode",
       "ReceivedDateInvoice",
+      "Remark",
       "SoCode",
       "VIN",
+      "ApprovedBy1",
+      "ApprovedBy2",
       "ApprovedDate1",
       "ApprovedDate2",
       "CreatedBy",
       "CreatedDate",
-      "DRListCode",
       "DRListStatus",
       "LetterRepresentationDate",
       "LetterRepresentationNo",
       "TypeCRR",
+      "Color_Code",
       "VIN_Color_Code",
       "VIN_Color_Vn_Combined",
       "AmountNeg",
@@ -6073,13 +7158,23 @@
       "ColorCode",
       "ColorNameVN",
       "DealerCodeInvoice",
-      "Remark",
       "DealerCode",
       "Delivery_Order_No",
+      "DeliveryOutDate",
+      "Delivery_End_Date",
       "BankGuaranteeNo",
+      "GuaranteeNo",
       "DateStart",
+      "Model_Code",
+      "Model_Name",
+      "SO_Code",
+      "Approved_Date",
+      "Status_Code",
+      "Status_Name",
       "Declaration_No",
       "Open_Date",
+      "ApprovedDate",
+      "TransportMinutesNo",
       "HTCInvoiceDate",
       "HTCInvoiceNo",
       "BillNo",
@@ -6089,6 +7184,7 @@
       "DRFullDocDate",
       "DocumentsStatus",
       "MortageEndDate",
+      "MortageStartDate",
       "StatusMortageEnd",
       "Check",
       "Index"
@@ -6171,13 +7267,21 @@
       "Index"
     ],
     "gridColumns": [
-      "DutyCompletePercent",
       "BankCode",
+      "BankName",
+      "FlagActive",
+      "CarID",
+      "DutyCompletePercent",
+      "UnitPriceActual",
       "CDODDeliveryEndDate",
+      "CancelBy",
+      "CancelDate",
       "CarId",
       "DRDtlStatus",
+      "DRListCode",
       "DealerCodeRecieve",
       "DealerNameRecieve",
+      "Description",
       "EngineNo",
       "FlagMortageEndDate",
       "HTCInvoiceDate",
@@ -6185,6 +7289,7 @@
       "InvoiceNoFactory",
       "LoanSupportDateEnd",
       "ModelCode",
+      "Remark",
       "SoCode",
       "TCGInvoiceNo",
       "TransportMinutesNo",
@@ -6192,12 +7297,12 @@
       "ApprovedDate1",
       "ApprovedDate2",
       "CreatedDate",
-      "DRListCode",
       "DRListStatus",
       "LetterRepresentationDate",
       "LetterRepresentationNo",
       "LoanSupportDay",
       "TypeCRR",
+      "Color_Code",
       "VIN_Color_Code",
       "VIN_Color_Vn_Combined",
       "AmountNeg",
@@ -6205,13 +7310,20 @@
       "ColorCode",
       "ColorNameVN",
       "DealerCodeInvoice",
-      "Remark",
       "DealerCode",
+      "DealerName",
       "Delivery_Order_No",
       "BankGuaranteeNo",
+      "GuaranteeNo",
       "DateStart",
+      "Model_Code",
+      "Model_Name",
+      "SO_Code",
+      "Status_Code",
+      "Status_Name",
       "Declaration_No",
       "Open_Date",
+      "ApprovedDate",
       "BillNo",
       "CODate",
       "CustomsClearanceDate",
@@ -6282,17 +7394,26 @@
       "Index"
     ],
     "gridColumns": [
+      "BankCode",
+      "BankName",
+      "CarID",
       "DutyCompletePercent",
+      "UnitPriceActual",
+      "CancelBy",
+      "CancelDate",
       "CarId",
       "DRDtlStatus",
+      "DRListCode",
+      "Description",
       "EngineNo",
       "ModelCode",
+      "Remark",
       "SoCode",
       "VIN",
       "ApprovedDate2",
       "CreatedDate",
-      "DRListCode",
       "DRListStatus",
+      "Color_Code",
       "VIN_Color_Code",
       "VIN_Color_Vn_Combined",
       "AmountNeg",
@@ -6300,13 +7421,20 @@
       "ColorCode",
       "ColorNameVN",
       "DealerCodeInvoice",
-      "Remark",
       "DealerCode",
       "Delivery_Order_No",
       "BankGuaranteeNo",
+      "GuaranteeNo",
       "DateStart",
+      "Model_Code",
+      "Model_Name",
+      "SO_Code",
+      "Status_Code",
+      "Status_Name",
       "Declaration_No",
       "Open_Date",
+      "ApprovedDate",
+      "TransportMinutesNo",
       "CODate",
       "DRExpectedDate",
       "DRFullDocDate",
@@ -6383,19 +7511,31 @@
       "Index"
     ],
     "gridColumns": [
+      "BankCode",
+      "BankName",
+      "CarID",
       "DutyCompletePercent",
+      "UnitPriceActual",
+      "ApprovedDate1",
+      "ApprovedDate2",
+      "CancelBy",
+      "CancelDate",
       "CarId",
       "DRDtlStatus",
+      "DRListCode",
       "Description",
       "EngineNo",
       "ModelCode",
+      "Remark",
       "SoCode",
       "VIN",
-      "ApprovedDate2",
+      "ApprovedBy1",
+      "ApprovedBy2",
       "CreatedBy",
       "CreatedDate",
-      "DRListCode",
       "DRListStatus",
+      "TypeCRR",
+      "Color_Code",
       "VIN_Color_Code",
       "VIN_Color_Vn_Combined",
       "AmountNeg",
@@ -6403,11 +7543,29 @@
       "ColorCode",
       "ColorNameVN",
       "DealerCodeInvoice",
-      "Remark",
       "DealerCode",
       "Delivery_Order_No",
+      "DeliveryOutDate",
+      "Delivery_End_Date",
       "BankGuaranteeNo",
+      "GuaranteeNo",
+      "DateStart",
+      "Model_Code",
+      "Model_Name",
+      "SO_Code",
+      "Approved_Date",
+      "Status_Code",
+      "Status_Name",
+      "Declaration_No",
+      "Open_Date",
+      "ApprovedDate",
+      "TransportMinutesNo",
+      "CODate",
+      "DRExpectedDate",
+      "DRFullDocDate",
+      "DocumentsStatus",
       "MortageEndDate",
+      "MortageStartDate",
       "Check",
       "Index"
     ]
@@ -7203,27 +8361,47 @@
     ],
     "gridColumns": [
       "BankName",
+      "Spec_Code",
+      "Flag_Active",
+      "OCN_Code",
       "Spec_Desc",
+      "IDCardType",
+      "IDCardTypeName",
       "Color_Code",
+      "Color_Ext_Name",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Name",
+      "Color_Int_Name_Vn",
+      "ContractUpdateType",
+      "ContractUpdateTypeName",
+      "DealerCode",
+      "DealerName",
       "Address",
       "AreaNameDealer",
       "DateOfBirth",
       "FullName",
       "HTCStaffInCharge",
       "IDCardNo",
-      "IDCardType",
       "LastestFormDateTime",
       "PhoneNo",
       "md_DistrictName",
       "md_T_DistrictName",
       "mp_T_ProvinceName",
+      "ApproveBy",
       "ApproveDTime",
+      "BankCode",
+      "ContractDate",
       "CreatedDate",
-      "DealerCode",
+      "CustomerCode",
+      "DealerCodeBuyer",
       "DlrContractNo",
       "DlrContractNoUser",
+      "DlrCtrStatus",
       "DlrCtrStatusText",
+      "FlagDealFinish",
       "PmtType",
+      "SMCode",
+      "SalesType",
       "ColorCode",
       "CtrCarId",
       "DlvExpectedDate",
@@ -7233,18 +8411,27 @@
       "SpecCode",
       "mcctd_CtrCTDName",
       "ContractUpdateTypeCancel",
+      "ContractUpdateTypeNameCancel",
+      "ModelName",
       "Qty",
       "QtyCancel",
       "QtyDelivery",
+      "QtyUpdate",
+      "SpecDes",
       "TotalPrice",
       "UnitPrice",
       "Model_Code",
       "Model_Name",
+      "FlagActive",
       "SMName",
+      "SMStatus",
+      "SMType",
       "ProvinceName",
       "SalesGroupTypeName",
       "SalesTypeNameVN",
-      "Spec_Code",
+      "FlagPmtDelayDone",
+      "SO_Type",
+      "SO_TypeName",
       "Check",
       "Index"
     ]
@@ -7438,9 +8625,13 @@
       "SPDBSName"
     ],
     "gridColumns": [
+      "DealerCode",
+      "BankCode",
       "FlagActive",
       "LogLUBy",
-      "LogLUDatetime"
+      "LogLUDatetime",
+      "SPDBSCode",
+      "SPDBSName"
     ]
   },
   {
@@ -7452,11 +8643,21 @@
     "tableName": "Mst_Marriage",
     "columns": [
       "Description",
-      "MarriageCode"
+      "MarriageCode",
+      "FLAGACTIVE",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
       "Description",
-      "MarriageCode"
+      "MarriageCode",
+      "FLAGACTIVE",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -7468,11 +8669,21 @@
     "tableName": "Mst_Position",
     "columns": [
       "PositionCode",
-      "PositionDesc"
+      "PositionDesc",
+      "FLAGACTIVE",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
       "PositionCode",
-      "PositionDesc"
+      "PositionDesc",
+      "FLAGACTIVE",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -7484,11 +8695,23 @@
     "tableName": "Mst_Qualification",
     "columns": [
       "QualificationCode",
-      "QualificationName"
+      "QualificationName",
+      "REMARK",
+      "FLAGACTIVE",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
       "QualificationCode",
-      "QualificationName"
+      "QualificationName",
+      "REMARK",
+      "FLAGACTIVE",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -7501,12 +8724,20 @@
     "columns": [
       "CostTypeCode",
       "CostTypeName",
-      "FlagActive"
+      "FlagActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
       "CostTypeCode",
       "CostTypeName",
-      "FlagActive"
+      "FlagActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -7611,8 +8842,18 @@
       "TrainingDtlCode"
     ],
     "gridColumns": [
+      "LogLUDateTime",
+      "SMCode",
+      "SMHyundaiCode",
+      "SMName",
+      "TrainingCode",
       "TrainingName",
-      "TrainingUserCode"
+      "TrainingUserCode",
+      "FlagActive",
+      "FormalityTraining",
+      "OrganizeDate",
+      "Place",
+      "ResultIn"
     ]
   },
   {
@@ -7674,8 +8915,18 @@
       "TrainingDtlCode"
     ],
     "gridColumns": [
+      "LogLUDateTime",
+      "SMCode",
+      "SMHyundaiCode",
+      "SMName",
+      "TrainingCode",
       "TrainingName",
-      "TrainingUserCode"
+      "TrainingUserCode",
+      "FormalityTraining",
+      "OrganizeDate",
+      "Place",
+      "ResultIn",
+      "ResultOut"
     ]
   },
   {
@@ -7729,7 +8980,15 @@
     ],
     "gridColumns": [
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "FlagActive",
+      "Description",
+      "Trainer",
+      "TrainerName",
+      "TrainingCode",
+      "TrainingDepartment",
+      "TrainingName",
+      "TrainingUserCode"
     ]
   },
   {
@@ -7742,12 +9001,20 @@
     "columns": [
       "FlagActive",
       "ZoneCode",
-      "ZoneName"
+      "ZoneName",
+      "Status",
+      "REMARK",
+      "LOGLUDTIME",
+      "LOGLUBY"
     ],
     "gridColumns": [
       "FlagActive",
       "ZoneCode",
-      "ZoneName"
+      "ZoneName",
+      "Status",
+      "REMARK",
+      "LOGLUDTIME",
+      "LOGLUBY"
     ]
   },
   {
@@ -7832,13 +9099,15 @@
       "FlagActive",
       "InsCompanyCode",
       "InsCompanyName",
-      "Remark"
+      "Remark",
+      "Status"
     ],
     "gridColumns": [
+      "FlagActive",
       "InsCompanyCode",
       "InsCompanyName",
       "Remark",
-      "FlagActive"
+      "Status"
     ]
   },
   {
@@ -8023,7 +9292,16 @@
     "gridColumns": [
       "Model_Code",
       "Model_Name",
-      "Check"
+      "DepositDutyEndDays",
+      "DepositPercent",
+      "EffectiveDateFrom",
+      "EffectiveDateTo",
+      "GuaranteeDays",
+      "GuaranteeEndDays",
+      "GuaranteePercent",
+      "ModelCode",
+      "ModelName",
+      "PMTermNo"
     ]
   },
   {
@@ -8810,11 +10088,29 @@
     "tableName": "Bank",
     "columns": [
       "BankName",
-      "MortageBankCode"
+      "MortageBankCode",
+      "GIATRIDAUKY",
+      "GIATRITANG",
+      "GIATRIGIAM",
+      "GIATRICUOIKY",
+      "SOLUONGDAUKY",
+      "SOLUONGTANG",
+      "SOLUONGGIAM",
+      "SOLUONGCUOIKY",
+      "AC_"
     ],
     "gridColumns": [
       "BankName",
-      "MortageBankCode"
+      "MortageBankCode",
+      "GIATRIDAUKY",
+      "GIATRITANG",
+      "GIATRIGIAM",
+      "GIATRICUOIKY",
+      "SOLUONGDAUKY",
+      "SOLUONGTANG",
+      "SOLUONGGIAM",
+      "SOLUONGCUOIKY",
+      "AC_"
     ]
   },
   {
@@ -8899,11 +10195,21 @@
     "tableName": "PaymentType",
     "columns": [
       "PaymentName",
-      "PaymentType"
+      "PaymentType",
+      "Status",
+      "PMT",
+      "PMC",
+      "PMA",
+      "PAYMENTTYPENAME"
     ],
     "gridColumns": [
       "PaymentName",
-      "PaymentType"
+      "PaymentType",
+      "Status",
+      "PMT",
+      "PMC",
+      "PMA",
+      "PAYMENTTYPENAME"
     ]
   },
   {
@@ -8927,6 +10233,13 @@
       "VIN"
     ],
     "gridColumns": [
+      "Spec_Desc",
+      "Color_Ext_Code",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Code",
+      "Color_Int_Name_Vn",
+      "DealerCode",
+      "DealerName",
       "Model_Code",
       "SO_Code",
       "LoaiThung",
@@ -8943,12 +10256,56 @@
     "columns": [
       "DealerCode",
       "DealerName",
-      "VIN"
+      "VIN",
+      "HTCSTAFFINCHARGE",
+      "OSOSOCODE",
+      "OSODAPPROVEDDATE",
+      "SPECDESCRIPTION",
+      "PAYMENT_DEPOSIT_PERCENT",
+      "GRT_PERCENT",
+      "TOTAL",
+      "AREANAME",
+      "MODELCODE",
+      "MODELNAME",
+      "SPECCODE",
+      "CVCOLOREXTCODE",
+      "CVCOLOREXTNAMEVN",
+      "CVCOLORINTNAMEVN",
+      "CVCOLORINTCODE",
+      "CARID",
+      "OSODAPPROVEDMONTH",
+      "UNITPRICEACTUAL",
+      "DEPOSITDUTYENDDATE",
+      "PMGDGUARANTEEVALUE",
+      "DUTYCOMPLETEDPERCENT_RANGE",
+      "PMPDAMOUNTTOTAL_DEPOSIT"
     ],
     "gridColumns": [
       "DealerCode",
       "DealerName",
-      "VIN"
+      "VIN",
+      "HTCSTAFFINCHARGE",
+      "OSOSOCODE",
+      "OSODAPPROVEDDATE",
+      "SPECDESCRIPTION",
+      "PAYMENT_DEPOSIT_PERCENT",
+      "GRT_PERCENT",
+      "TOTAL",
+      "AREANAME",
+      "MODELCODE",
+      "MODELNAME",
+      "SPECCODE",
+      "CVCOLOREXTCODE",
+      "CVCOLOREXTNAMEVN",
+      "CVCOLORINTNAMEVN",
+      "CVCOLORINTCODE",
+      "CARID",
+      "OSODAPPROVEDMONTH",
+      "UNITPRICEACTUAL",
+      "DEPOSITDUTYENDDATE",
+      "PMGDGUARANTEEVALUE",
+      "DUTYCOMPLETEDPERCENT_RANGE",
+      "PMPDAMOUNTTOTAL_DEPOSIT"
     ]
   },
   {
@@ -8969,7 +10326,11 @@
       "VIN"
     ],
     "gridColumns": [
+      "Spec_Desc",
       "DRListCode",
+      "DealerCode",
+      "DealerName",
+      "BankGuaranteeNo",
       "SO_Code",
       "Declaration_No",
       "VIN"
@@ -9028,8 +10389,11 @@
       "VIN"
     ],
     "gridColumns": [
+      "UnitPriceActual",
+      "Spec_Desc",
       "HTCStaffInCharge",
-      "ProvinceName"
+      "ProvinceName",
+      "VIN"
     ]
   },
   {
@@ -9074,8 +10438,11 @@
       "LoaiThung"
     ],
     "gridColumns": [
+      "Spec_Desc",
+      "Color_Ext_Name_Vn",
       "DealerCode",
       "DealerName",
+      "Model_Code",
       "LoaiThung"
     ]
   },
@@ -9248,9 +10615,17 @@
     ],
     "gridColumns": [
       "CarID",
-      "Model_Code",
-      "ProductionYearActual",
-      "VIN"
+      "FlagCarDeliveryOrder",
+      "FlagMapVIN",
+      "UnitPriceActual",
+      "Spec_Desc",
+      "Color_Ext_Code",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Code",
+      "Color_Int_Name_Vn",
+      "DealerCode",
+      "DealerName",
+      "DeliveryOutDate"
     ]
   },
   {
@@ -9305,6 +10680,7 @@
       "Spec_Desc",
       "Color_Ext_Name_Vn",
       "StorageCodeTo",
+      "LoaiThung",
       "VIN"
     ]
   },
@@ -9413,12 +10789,64 @@
     "columns": [
       "CompanyName",
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "TONGDOANHTHU_01",
+      "TONGDOANHTHU_02",
+      "TONGDOANHTHU_03",
+      "TONGDOANHTHU_04",
+      "TONGDOANHTHU_05",
+      "TONGDOANHTHU_06",
+      "TONGDOANHTHU_07",
+      "TONGDOANHTHU_08",
+      "TONGDOANHTHU_09",
+      "TONGDOANHTHU_10",
+      "TONGDOANHTHU_11",
+      "TONGDOANHTHU_12",
+      "TONGDOANHTHU",
+      "SOLUONG_01",
+      "SOLUONG_02",
+      "SOLUONG_03",
+      "SOLUONG_04",
+      "SOLUONG_05",
+      "SOLUONG_06",
+      "SOLUONG_07",
+      "SOLUONG_08",
+      "SOLUONG_09",
+      "SOLUONG_10",
+      "SOLUONG_11",
+      "SOLUONG_12",
+      "SOLUONG"
     ],
     "gridColumns": [
       "CompanyName",
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "TONGDOANHTHU_01",
+      "TONGDOANHTHU_02",
+      "TONGDOANHTHU_03",
+      "TONGDOANHTHU_04",
+      "TONGDOANHTHU_05",
+      "TONGDOANHTHU_06",
+      "TONGDOANHTHU_07",
+      "TONGDOANHTHU_08",
+      "TONGDOANHTHU_09",
+      "TONGDOANHTHU_10",
+      "TONGDOANHTHU_11",
+      "TONGDOANHTHU_12",
+      "TONGDOANHTHU",
+      "SOLUONG_01",
+      "SOLUONG_02",
+      "SOLUONG_03",
+      "SOLUONG_04",
+      "SOLUONG_05",
+      "SOLUONG_06",
+      "SOLUONG_07",
+      "SOLUONG_08",
+      "SOLUONG_09",
+      "SOLUONG_10",
+      "SOLUONG_11",
+      "SOLUONG_12",
+      "SOLUONG"
     ]
   },
   {
@@ -9438,6 +10866,7 @@
     "gridColumns": [
       "Assembly_Status",
       "Spec_Desc",
+      "Model_Code",
       "ActualSpec",
       "ModelCode"
     ]
@@ -9557,6 +10986,7 @@
       "Check"
     ],
     "gridColumns": [
+      "CarID",
       "Spec_Desc",
       "Color_Code",
       "Color_Ext_Code",
@@ -9564,21 +10994,38 @@
       "Color_Int_Code",
       "Color_Int_Name",
       "ContractNo",
+      "Model_Code",
+      "Model_Name",
       "Production_Month",
       "Packing_List_No",
+      "Port_Code",
+      "Shipping_Date_End",
+      "Shipping_Date_End_Expected",
+      "Shipping_Date_Start",
+      "Declaration_No",
+      "Open_Date",
+      "TaxPaymentDate",
       "CCDateExpected",
+      "CODate",
       "CODateExpected",
+      "CQEndDate",
       "CQEndDateExpected",
       "CQExpectedDate",
+      "CQStartDate",
+      "CustomsClearanceDate",
       "DocDeliveryReqDate",
       "EngineNo",
       "ModelCode",
+      "ProductionMonth",
+      "Remark",
       "StorageCodeCurrent",
       "StorageCodeInit",
+      "StoreDate",
       "StoreDateExpected",
       "VIN",
       "VINYear",
-      "WorkOrderNo"
+      "WorkOrderNo",
+      "Check"
     ]
   },
   {
@@ -9656,7 +11103,17 @@
     ],
     "gridColumns": [
       "CarID",
-      "VIN"
+      "UnitPriceActual",
+      "Model_Code",
+      "Spec_Code",
+      "BankGuaranteeNo",
+      "DealerCode",
+      "GrtValue",
+      "Model_Name",
+      "SO_Code",
+      "CODate",
+      "CQEndDate",
+      "CQStartDate"
     ]
   },
   {
@@ -9729,8 +11186,18 @@
       "VIN"
     ],
     "gridColumns": [
-      "LoaiThung",
-      "VIN"
+      "Spec_Desc",
+      "Color_Code",
+      "Color_Ext_Name_Vn",
+      "Model_Code",
+      "Model_Name",
+      "Shipping_Date_End",
+      "Shipping_Date_Start",
+      "TaxPaymentDate",
+      "CODate",
+      "CQEndDate",
+      "CQStartDate",
+      "CustomsClearanceDate"
     ]
   },
   {
@@ -9750,6 +11217,9 @@
       "TransporterName"
     ],
     "gridColumns": [
+      "Model_Name",
+      "DealerCode",
+      "ExpectedDate",
       "ModelCode",
       "StorageCode",
       "VIN",
@@ -9773,6 +11243,9 @@
       "TransporterName"
     ],
     "gridColumns": [
+      "Model_Name",
+      "DealerCode",
+      "ExpectedDate",
       "ModelCode",
       "StorageCode",
       "VIN",
@@ -9843,11 +11316,23 @@
     "tableName": "Plant",
     "columns": [
       "PlantCode",
-      "PlantName"
+      "PlantName",
+      "Status",
+      "FlagActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
       "PlantCode",
-      "PlantName"
+      "PlantName",
+      "Status",
+      "FlagActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -9930,7 +11415,10 @@
     ],
     "gridColumns": [
       "DlsFileName",
-      "DlsFilePath"
+      "DlsFilePath",
+      "DlsFileType",
+      "FileAttachment",
+      "FileNameAttachment"
     ]
   },
   {
@@ -9950,7 +11438,13 @@
       "Remark"
     ],
     "gridColumns": [
-      "GPSFileName"
+      "FileIndex",
+      "GPSClaimNo",
+      "GPSFileContent",
+      "GPSFileName",
+      "GPSFilePath",
+      "GPSFileType",
+      "Remark"
     ]
   },
   {
@@ -9962,11 +11456,37 @@
     "tableName": "Bank",
     "columns": [
       "BankCode",
-      "BankName"
+      "BankName",
+      "BANKCODEPARENT",
+      "BANKBUCODE",
+      "BANKBUPATTERN",
+      "FLAGACTIVE",
+      "PHONENO",
+      "FAXNO",
+      "ADDRESS",
+      "FLAGPAYMENTBANK",
+      "FLAGMORTAGEBANK",
+      "FLAGMONITORBANK",
+      "PICEMAIL",
+      "BENBANKCODE",
+      "NUMBEROFGUARANTEEEXT"
     ],
     "gridColumns": [
       "BankCode",
-      "BankName"
+      "BankName",
+      "BANKCODEPARENT",
+      "BANKBUCODE",
+      "BANKBUPATTERN",
+      "FLAGACTIVE",
+      "PHONENO",
+      "FAXNO",
+      "ADDRESS",
+      "FLAGPAYMENTBANK",
+      "FLAGMORTAGEBANK",
+      "FLAGMONITORBANK",
+      "PICEMAIL",
+      "BENBANKCODE",
+      "NUMBEROFGUARANTEEEXT"
     ]
   },
   {
@@ -9987,7 +11507,14 @@
       "GrtFileRemark"
     ],
     "gridColumns": [
-      "FileNameRoot"
+      "DlsFilePath",
+      "FileIndex",
+      "FileNameRoot",
+      "FilePath",
+      "FileSizeInBytes",
+      "GrtFileName",
+      "GrtFilePath",
+      "GrtFileRemark"
     ]
   },
   {
@@ -10056,12 +11583,38 @@
     "columns": [
       "Model_Code",
       "Model_Name",
-      "Check"
+      "Check",
+      "MODELCODE",
+      "MODELPRODUCTIONCODE",
+      "MODELNAME",
+      "FLAGBUSINESSPLAN",
+      "FLAGACTIVE",
+      "QUOTADATE",
+      "FLAGDONGTHUNG",
+      "MODELID",
+      "DEALERCODE",
+      "TRADEMARKCODE",
+      "PRODUCTIONCODE",
+      "ISACTIVE",
+      "MCMSTD_MODELNAME"
     ],
     "gridColumns": [
       "Model_Code",
       "Model_Name",
-      "Check"
+      "Check",
+      "MODELCODE",
+      "MODELPRODUCTIONCODE",
+      "MODELNAME",
+      "FLAGBUSINESSPLAN",
+      "FLAGACTIVE",
+      "QUOTADATE",
+      "FLAGDONGTHUNG",
+      "MODELID",
+      "DEALERCODE",
+      "TRADEMARKCODE",
+      "PRODUCTIONCODE",
+      "ISACTIVE",
+      "MCMSTD_MODELNAME"
     ]
   },
   {
@@ -10095,11 +11648,17 @@
     "tableName": "PortType",
     "columns": [
       "PortTypeCode",
-      "PortTypeName"
+      "PortTypeName",
+      "Status",
+      "IndexCaption",
+      "StatusCaption"
     ],
     "gridColumns": [
       "PortTypeCode",
-      "PortTypeName"
+      "PortTypeName",
+      "Status",
+      "IndexCaption",
+      "StatusCaption"
     ]
   },
   {
@@ -10110,10 +11669,18 @@
     "moduleLabel": "Bán hàng & Phân phối",
     "tableName": "Vin",
     "columns": [
-      "VIN"
+      "VIN",
+      "Default",
+      "WorkOffline",
+      "ServerName",
+      "Network"
     ],
     "gridColumns": [
-      "VIN"
+      "VIN",
+      "Default",
+      "WorkOffline",
+      "ServerName",
+      "Network"
     ]
   },
   {
@@ -10500,7 +12067,63 @@
       "Index"
     ],
     "gridColumns": [
+      "BankCode",
+      "BankName",
+      "Spec_Desc",
+      "DlrCtrNo",
+      "DealerCode",
+      "DealerName",
+      "Model_Code",
+      "Model_Name",
+      "GrtFee",
+      "GrtLatePmtDate",
+      "GrtTerm",
+      "AmountLCUP",
+      "AmountLCUT",
+      "BankAccountLCUT",
+      "BankCodeLCUT",
+      "BankDateEnd",
+      "BankDateStart",
+      "BankLCNo",
+      "BankTotalAmount",
+      "DateEnd",
+      "DateLCUPValue",
+      "DateLCUTValue",
+      "DateStart",
+      "DateTTCLCUPValue",
+      "DateTTCLCUTValue",
+      "GrtLCType",
+      "PaymentNo",
+      "ProportionLCUP",
+      "ProportionLCUT",
+      "RQ_BankingTransNo",
+      "TotalAmount",
+      "ValidBank",
+      "CarId",
+      "DisbursementInterestRate",
+      "DisbursementTerm",
+      "DisbursementAmount",
+      "DisbursementType",
+      "DisbursermentDate",
+      "InterestRate",
+      "LCNo",
+      "LDNo",
+      "LoanPeriod",
+      "LoanPeriodDate",
+      "PaymentType",
+      "Remark",
+      "TotalAmountDisbursement",
+      "Amount",
+      "AmountDisbursement",
+      "AmountPmt",
+      "BankGuaranteeNo",
+      "DateExpired",
+      "DateOpen",
+      "BkTransBankStatus",
+      "BkTransStatus",
       "TrangThaiBS",
+      "SO_Code",
+      "VIN",
       "Check",
       "Index"
     ]
@@ -10644,29 +12267,50 @@
       "Status"
     ],
     "gridColumns": [
+      "MODEL_CODE",
+      "Model_Code",
+      "Spec_Code",
+      "Spec_Desc",
+      "Color_Code",
+      "Color_En_Combined",
+      "Color_Ext_Name",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Name",
+      "Color_Int_Name_Vn",
+      "Color_Vn_Combined",
+      "FlagActive",
+      "LotNo",
+      "SpecCode",
+      "OrdType",
+      "OrdTypeName",
       "ApprDTime",
       "ApprDate",
+      "CreateBy",
       "CreateDTime",
+      "LUBy",
+      "LUDTime",
       "OrdCategoryType",
       "OrdMonth",
-      "OrdType",
       "OrderNo",
       "OrderStatus",
       "Remark",
       "ColorCode",
-      "LotNo",
       "MV_T_QTYMNF",
+      "MnfPlIdx",
+      "ModelCode",
       "QtyDeliveryMonthN0",
       "QtyMapLot",
+      "QtyMnfMonthN0",
       "QtyMonthN0",
       "QtyMonthN1",
       "QtyMonthN2",
       "QtyMonthN3",
       "QtyOrdMonthN0",
       "QtyRemain",
-      "SpecCode",
       "SpecDescription",
       "VIN_Color_Vn_Combined",
+      "Status_Code",
+      "Status_Name",
       "Check",
       "Status"
     ]
@@ -10929,10 +12573,25 @@
       "Area_Code",
       "Area_Name",
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "TondauChuaGiao",
+      "PHATSINHTRONGKY",
+      "GiaoXeTrongKy",
+      "SoLuongHuy",
+      "TonCuoiChuaGiao",
+      "DUTYCOMPLETEDPERCENT_100X"
     ],
     "gridColumns": [
-      "DealerName"
+      "Area_Code",
+      "Area_Name",
+      "DealerCode",
+      "DealerName",
+      "TondauChuaGiao",
+      "PHATSINHTRONGKY",
+      "GiaoXeTrongKy",
+      "SoLuongHuy",
+      "TonCuoiChuaGiao",
+      "DUTYCOMPLETEDPERCENT_100X"
     ]
   },
   {
@@ -10952,8 +12611,12 @@
       "Model_Code"
     ],
     "gridColumns": [
+      "Area_Code",
+      "Area_Name",
       "Spec_Code",
       "Spec_Desc",
+      "DealerCode",
+      "DealerName",
       "Model_Code"
     ]
   },
@@ -11042,15 +12705,39 @@
       "TotalDealer"
     ],
     "gridColumns": [
-      "AreaName",
-      "ColorExtNameVN",
+      "Area_Code",
+      "Area_Name",
+      "Level",
       "DealerCode",
+      "DealerName",
+      "FlagActive",
       "HTCStaffInCharge",
+      "AreaName",
+      "BOChuaXuatKho",
+      "BODangMapVIN",
+      "BUYDEALER",
+      "ColorExtNameVN",
+      "INSTOCK",
       "ModelCode",
+      "ONWAY",
+      "QtyAvailMap",
+      "QtyCarContract",
+      "QtyCarDealer",
+      "QtyMatchByMonth",
+      "QtyMatchDlCtr",
+      "QtyPlanDelivery",
+      "QtyPlanMap",
       "RptGroup",
       "RptQty",
       "RptStatus",
-      "SpecDescription"
+      "SpecDescription",
+      "Stock0014",
+      "Stock1530",
+      "Stock3160",
+      "Stock6190",
+      "StockGrt90",
+      "TotalContract",
+      "TotalDealer"
     ]
   },
   {
@@ -11608,7 +13295,15 @@
       "SpecCode"
     ],
     "gridColumns": [
-      "Model_Name"
+      "Spec_Code",
+      "Spec_Desc",
+      "Color_Code",
+      "Model_Code",
+      "Model_Name",
+      "ActualSpec",
+      "ColorCode",
+      "ModelCode",
+      "SpecCode"
     ]
   },
   {
@@ -11733,9 +13428,12 @@
       "QtyQuota"
     ],
     "gridColumns": [
+      "Spec_Code",
       "Spec_Desc",
-      "Model_Code",
       "DealerCode",
+      "DealerName",
+      "Model_Code",
+      "Model_Name",
       "QtyQuota"
     ]
   },
@@ -11759,9 +13457,16 @@
       "TotalQtySMOtherNone"
     ],
     "gridColumns": [
+      "CertificateCode",
+      "SMType",
+      "AreaCode",
       "AreaName",
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "HRMonth",
+      "Rate",
+      "TotalQtySM",
+      "TotalQtySMOtherNone"
     ]
   },
   {
@@ -11775,11 +13480,21 @@
       "DealerCode",
       "DealerName",
       "Model_Code",
-      "Model_Name"
+      "Model_Name",
+      "TONGTOTAL",
+      "TONGAVG",
+      "TONGTILE",
+      "gridColDealerName"
     ],
     "gridColumns": [
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "Model_Code",
+      "Model_Name",
+      "TONGTOTAL",
+      "TONGAVG",
+      "TONGTILE",
+      "gridColDealerName"
     ]
   },
   {
@@ -11799,6 +13514,7 @@
     "gridColumns": [
       "GPSDvNo",
       "MD_DealerCode",
+      "StorageCode",
       "UnMapDateTime",
       "VIN"
     ]
@@ -11812,11 +13528,119 @@
     "tableName": "Dealer",
     "columns": [
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "LASTESTUPDDATETIME",
+      "AREACODE",
+      "DEALERTYPE",
+      "PROVINCECODE",
+      "BUCODE",
+      "BUPATTERN",
+      "FLAGDIRECT",
+      "FLAGACTIVE",
+      "DEALERSCALE",
+      "DEALERPHONENO",
+      "DEALERFAXNO",
+      "COMPANYNAME",
+      "COMPANYADDRESS",
+      "SHOWROOMADDRESS",
+      "GARAGEADDRESS",
+      "GARAGEPHONENO",
+      "GARAGEFAXNO",
+      "DIRECTORNAME",
+      "DIRECTORPHONENO",
+      "DIRECTOREMAIL",
+      "SALESMANAGERNAME",
+      "SALESMANAGERPHONENO",
+      "SALESMANAGEREMAIL",
+      "GARAGEMANAGERNAME",
+      "GARAGEMANAGERPHONENO",
+      "GARAGEMANAGEREMAIL",
+      "TAXCODE",
+      "CONTACTNAME",
+      "REMARK",
+      "DEALERADDRESS01",
+      "DEALERADDRESS02",
+      "DEALERADDRESS03",
+      "DEALERADDRESS04",
+      "DEALERADDRESS05",
+      "FLAGTCG",
+      "MD_DEALERNAME",
+      "SIGNER",
+      "SIGNERPOSITION",
+      "CTRNOSIGNER",
+      "CTRNOSIGNERPOSITION",
+      "HTCSTAFFINCHARGE",
+      "FLAGAUTOLXX",
+      "FLAGAUTOMAPVIN",
+      "FLAGAUTOSOAPPR",
+      "FLAGORDTCG",
+      "FLAGHQ",
+      "AREANAME",
+      "PROVINCENAME",
+      "FLAGDOITAC",
+      "TCKTEMAIL",
+      "DEALERSTATUS",
+      "PHONENO",
+      "FLAGDEALERHTC",
+      "WARRANTYSTAFFINCHARGE"
     ],
     "gridColumns": [
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "LASTESTUPDDATETIME",
+      "AREACODE",
+      "DEALERTYPE",
+      "PROVINCECODE",
+      "BUCODE",
+      "BUPATTERN",
+      "FLAGDIRECT",
+      "FLAGACTIVE",
+      "DEALERSCALE",
+      "DEALERPHONENO",
+      "DEALERFAXNO",
+      "COMPANYNAME",
+      "COMPANYADDRESS",
+      "SHOWROOMADDRESS",
+      "GARAGEADDRESS",
+      "GARAGEPHONENO",
+      "GARAGEFAXNO",
+      "DIRECTORNAME",
+      "DIRECTORPHONENO",
+      "DIRECTOREMAIL",
+      "SALESMANAGERNAME",
+      "SALESMANAGERPHONENO",
+      "SALESMANAGEREMAIL",
+      "GARAGEMANAGERNAME",
+      "GARAGEMANAGERPHONENO",
+      "GARAGEMANAGEREMAIL",
+      "TAXCODE",
+      "CONTACTNAME",
+      "REMARK",
+      "DEALERADDRESS01",
+      "DEALERADDRESS02",
+      "DEALERADDRESS03",
+      "DEALERADDRESS04",
+      "DEALERADDRESS05",
+      "FLAGTCG",
+      "MD_DEALERNAME",
+      "SIGNER",
+      "SIGNERPOSITION",
+      "CTRNOSIGNER",
+      "CTRNOSIGNERPOSITION",
+      "HTCSTAFFINCHARGE",
+      "FLAGAUTOLXX",
+      "FLAGAUTOMAPVIN",
+      "FLAGAUTOSOAPPR",
+      "FLAGORDTCG",
+      "FLAGHQ",
+      "AREANAME",
+      "PROVINCENAME",
+      "FLAGDOITAC",
+      "TCKTEMAIL",
+      "DEALERSTATUS",
+      "PHONENO",
+      "FLAGDEALERHTC",
+      "WARRANTYSTAFFINCHARGE"
     ]
   },
   {
@@ -11926,11 +13750,23 @@
     "tableName": "SGroupType",
     "columns": [
       "SalesGroupType",
-      "SalesGroupTypeName"
+      "SalesGroupTypeName",
+      "Status",
+      "FlagActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
       "SalesGroupType",
-      "SalesGroupTypeName"
+      "SalesGroupTypeName",
+      "Status",
+      "FlagActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -11942,11 +13778,21 @@
     "tableName": "SoType",
     "columns": [
       "SO_Type",
-      "SO_TypeName"
+      "SO_TypeName",
+      "Status",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
       "SO_Type",
-      "SO_TypeName"
+      "SO_TypeName",
+      "Status",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -12227,11 +14073,98 @@
       "StoreDate",
       "VIN",
       "Check",
-      "Index"
+      "Index",
+      "COYear",
+      "FlagDealerContractDMS40",
+      "FlagisHTCView",
+      "VINYear"
     ],
     "gridColumns": [
+      "Area_Code",
+      "Area_Name",
+      "CarID",
+      "ContractType",
+      "CreatedDate",
+      "DateExpiredPmtCL",
+      "DateExpiredPmtGrt",
+      "DeliveryStatus",
+      "DlrCtrNo",
+      "DutyCompleteDate",
+      "DutyCompletePercent",
+      "UnitPriceActual",
+      "UnitPriceInit",
+      "dcpt_DCPTypeName",
+      "OCN_Code",
+      "OCN_Desc",
+      "Spec_Code",
+      "Spec_Desc",
+      "Std_Code",
+      "Std_Desc",
+      "OrderPolicyName",
+      "ReceivedDateInvoice",
+      "Color_Code",
+      "Color_Ext_Code",
+      "Color_Ext_Name",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Code",
+      "Color_Int_Name",
+      "Color_Int_Name_Vn",
+      "VIN_Color_Code",
+      "VIN_Color_Vn_Combined",
+      "DealerCode",
+      "DealerContractNo",
+      "DealerContractNoUser",
+      "DeliveryOutDate",
+      "BankGuaranteeNo",
+      "InvoiceNo",
+      "ContractNo",
+      "LCNo",
+      "Model_Code",
+      "Model_Name",
+      "Model_Production_Code",
+      "MsDateTime",
+      "PaymentStatus",
+      "AmountTotal",
+      "Shipping_Date_End",
+      "Shipping_Date_Start",
+      "Map_VIN_Date",
+      "CarCancelRemark",
+      "Order_Month",
+      "Production_Month",
+      "SO_Code",
+      "SO_Status",
+      "SO_Type",
+      "TypePayment",
+      "Approved_Date",
+      "RearrangeStatus",
+      "Declaration_No",
+      "Port_Code",
+      "TaxPaymentDate",
+      "HTCInvoiceDate",
+      "HTCInvoiceNo",
+      "CODate",
+      "CQEndDate",
+      "CQStartDate",
+      "CVInvoiceFactoryDate",
+      "CVInvoiceNoFactory",
+      "CustomsClearanceDate",
+      "DRExpectedDate",
+      "DRFullDocDate",
+      "DocDeliveryReqDate",
+      "DocumentsStatus",
+      "EngineNo",
+      "KeyNo",
+      "MortageEndDate",
+      "PackingListNo",
+      "StorageCodeCurrent",
+      "StoreDate",
+      "VIN",
       "Check",
-      "Index"
+      "Index",
+      "COYear",
+      "FlagDealerContractDMS40",
+      "FlagisHTCView",
+      "VINYear"
     ]
   },
   {
@@ -12297,9 +14230,17 @@
     ],
     "gridColumns": [
       "CarID",
+      "Spec_Code",
+      "Unit_Price",
       "Spec_Desc",
-      "Model_Name",
-      "VIN"
+      "Color_Code",
+      "Color_Ext_Name",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Name",
+      "Color_Int_Name_Vn",
+      "Model_Code",
+      "DealerCode",
+      "DealerName"
     ]
   },
   {
@@ -12563,13 +14504,15 @@
       "BankName",
       "DealNo",
       "PmtType",
-      "Check"
+      "Check",
+      "Status"
     ],
     "gridColumns": [
       "BankName",
       "DealNo",
       "PmtType",
-      "Check"
+      "Check",
+      "Status"
     ]
   },
   {
@@ -12698,8 +14641,11 @@
       "Check"
     ],
     "gridColumns": [
+      "FLAGACTIVE",
       "MODEL_CODE",
       "MODEL_NAME",
+      "Model_Code",
+      "Model_Name",
       "Check"
     ]
   },
@@ -12753,19 +14699,41 @@
     ],
     "gridColumns": [
       "Spec_Desc",
+      "IDCardType",
+      "IDCardTypeName",
       "Color_Code",
+      "DealerCode",
+      "DealerName",
+      "Address",
+      "CustomerCode",
+      "DateOfBirth",
+      "FullName",
+      "IDCardNo",
+      "PhoneNo",
+      "CreatedDate",
       "DlrContractNo",
+      "DlrContractNoUser",
       "ColorCode",
       "CtrCarId",
       "DlvExpectedDate",
+      "FlagCancel",
+      "FlagDelivery",
       "ModelCode",
       "SpecCode",
+      "mcc_ColorNameEN",
+      "mcc_ColorNameVN",
+      "mcm_ModelName",
+      "mcs_SpecDescription",
       "Qty",
       "QtyCancel",
       "QtyDelivery",
       "QtyRemain",
       "Model_Code",
       "Model_Name",
+      "FlagActive",
+      "SMCode",
+      "SMName",
+      "SMType",
       "Spec_Code",
       "Check",
       "Index"
@@ -13396,11 +15364,32 @@
     "columns": [
       "MODEL_CODE",
       "MODEL_NAME",
-      "Check"
+      "Check",
+      "Status",
+      "ModelCode",
+      "ModelProductionCode",
+      "ModelType",
+      "ModelName",
+      "SegmentType",
+      "FlagActive",
+      "LogLudTime",
+      "LogLuBy",
+      "CarType"
     ],
     "gridColumns": [
+      "MODEL_CODE",
       "MODEL_NAME",
-      "Check"
+      "Check",
+      "Status",
+      "ModelCode",
+      "ModelProductionCode",
+      "ModelType",
+      "ModelName",
+      "SegmentType",
+      "FlagActive",
+      "LogLudTime",
+      "LogLuBy",
+      "CarType"
     ]
   },
   {
@@ -13530,7 +15519,12 @@
     ],
     "gridColumns": [
       "GPSBoxNo",
-      "GPSDvNo"
+      "GPSDvNo",
+      "GPSMapVINDateTime",
+      "StorageCode",
+      "VIN",
+      "VINAddress",
+      "Check"
     ]
   },
   {
@@ -14028,13 +16022,15 @@
       "Effective_Date",
       "So_Type",
       "Spec_Code",
-      "Unit_Price"
+      "Unit_Price",
+      "Status"
     ],
     "gridColumns": [
       "Effective_Date",
       "So_Type",
+      "Spec_Code",
       "Unit_Price",
-      "Spec_Code"
+      "Status"
     ]
   },
   {
@@ -14126,11 +16122,39 @@
       "BankCode",
       "BankName",
       "FlagMortageBank",
-      "MortageBankCode"
+      "MortageBankCode",
+      "SLTUOIHOSO",
+      "GTTUOIHOSO",
+      "GTTUOIHOSO_0_90",
+      "SLTUOIHOSO_0_90",
+      "GTTUOIHOSO_91_180",
+      "SLTUOIHOSO_91_180",
+      "GTTUOIHOSO_181_270",
+      "SLTUOIHOSO_181_270",
+      "GTTUOIHOSO_271_360",
+      "SLTUOIHOSO_271_360",
+      "GTTUOIHOSO_360",
+      "SLTUOIHOSO_360",
+      "AC_"
     ],
     "gridColumns": [
+      "BankCode",
       "BankName",
-      "MortageBankCode"
+      "FlagMortageBank",
+      "MortageBankCode",
+      "SLTUOIHOSO",
+      "GTTUOIHOSO",
+      "GTTUOIHOSO_0_90",
+      "SLTUOIHOSO_0_90",
+      "GTTUOIHOSO_91_180",
+      "SLTUOIHOSO_91_180",
+      "GTTUOIHOSO_181_270",
+      "SLTUOIHOSO_181_270",
+      "GTTUOIHOSO_271_360",
+      "SLTUOIHOSO_271_360",
+      "GTTUOIHOSO_360",
+      "SLTUOIHOSO_360",
+      "AC_"
     ]
   },
   {
@@ -14187,6 +16211,12 @@
       "Total_NotMapVin_91_180"
     ],
     "gridColumns": [
+      "MODEL_CODE",
+      "MODEL_NAME",
+      "Spec_Desc",
+      "Color_Vn_Combined",
+      "Model_Code",
+      "Model_Name",
       "PBDK_0_14",
       "PBDK_15_30",
       "PBDK_181_360",
@@ -14200,6 +16230,8 @@
       "TON_361",
       "TON_91_180",
       "Total",
+      "TotalDiffDate",
+      "TotalDiffDateHtc",
       "TotalPbdk",
       "TotalTon",
       "Total_LXXNotXKho",
@@ -14242,6 +16274,11 @@
       "DealerName"
     ],
     "gridColumns": [
+      "Spec_Code",
+      "Spec_Desc",
+      "Color_Code",
+      "Color_Ext_Name_Vn",
+      "Model_Code",
       "DealerCode",
       "DealerName"
     ]
@@ -14256,12 +16293,16 @@
     "columns": [
       "Color_Code",
       "Color_Vn_Combined",
-      "ModelCode"
+      "ModelCode",
+      "TOTAL",
+      "FieldName"
     ],
     "gridColumns": [
       "Color_Code",
       "Color_Vn_Combined",
-      "ModelCode"
+      "ModelCode",
+      "TOTAL",
+      "FieldName"
     ]
   },
   {
@@ -14281,10 +16322,13 @@
       "WorkOrderNo"
     ],
     "gridColumns": [
+      "ContractNo",
       "Spec_Code",
+      "Spec_Desc",
       "Color_Code",
       "Color_Vn_Combined",
-      "Model_Code"
+      "Model_Code",
+      "WorkOrderNo"
     ]
   },
   {
@@ -14492,7 +16536,11 @@
     "gridColumns": [
       "FlagActive",
       "PlateNo",
-      "TransporterCode"
+      "TransporterCode",
+      "ProvinceCode",
+      "StorageAddress",
+      "StorageCode",
+      "StorageName"
     ]
   },
   {
@@ -14560,12 +16608,46 @@
     "columns": [
       "MapStatus",
       "VIN",
-      "VINUNMAP"
+      "VINUNMAP",
+      "STORAGECODE",
+      "GPSDVNO",
+      "GPSBOXNO",
+      "VINREAL",
+      "REFNO_TYPE",
+      "REFNO_PK",
+      "BLOCKSTATUS",
+      "INSTATUS",
+      "REMARK",
+      "ADDRESS",
+      "MD_DEALERCODE",
+      "MD_DEALERNAME",
+      "VINADDRESS",
+      "GPSMAPVINDATETIME",
+      "CREATEDATETIME",
+      "UNMAPDATETIME",
+      "GPSADDRESS"
     ],
     "gridColumns": [
       "MapStatus",
       "VIN",
-      "VINUNMAP"
+      "VINUNMAP",
+      "STORAGECODE",
+      "GPSDVNO",
+      "GPSBOXNO",
+      "VINREAL",
+      "REFNO_TYPE",
+      "REFNO_PK",
+      "BLOCKSTATUS",
+      "INSTATUS",
+      "REMARK",
+      "ADDRESS",
+      "MD_DEALERCODE",
+      "MD_DEALERNAME",
+      "VINADDRESS",
+      "GPSMAPVINDATETIME",
+      "CREATEDATETIME",
+      "UNMAPDATETIME",
+      "GPSADDRESS"
     ]
   },
   {
@@ -14796,7 +16878,8 @@
       "GPSDvNo",
       "GPSMapVinDateTime",
       "GPSUnMapVinDateTime",
-      "VIN"
+      "VIN",
+      "Check"
     ]
   },
   {
@@ -14865,15 +16948,33 @@
       "MapVINRanking",
       "SpecCode",
       "TotalDayDutyCompleteToNow",
+      "UnitPriceActual",
       "Work_Order_No_Temp",
+      "Grade_Code",
+      "OCN_Code",
       "Spec_Desc",
+      "Std_Opt_Code",
+      "Color_Ext_Name",
+      "Color_Ext_Name_Vn",
+      "Color_Int_Name",
+      "Color_Int_Name_Vn",
       "Packing_List_No",
+      "Shipping_Date_End",
+      "Shipping_Date_Start",
       "CarCancelRemark",
+      "Production_Month",
+      "SO_Code",
+      "Approved_Date",
+      "SO_Type",
+      "SO_TypeName",
+      "RearCBStatus",
+      "TaxPaymentDate",
       "ActualSpec",
       "DocDeliveryReqDate",
       "EngineNo",
       "FlagRepair",
       "LoaiThung",
+      "PackingListNo",
       "ProductionMonth",
       "RepairRemark",
       "SerialNo",
@@ -14965,11 +17066,35 @@
     "tableName": "Dealer",
     "columns": [
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "TONGSOVIN",
+      "SOVINCHAMTRONGDINHMUC",
+      "AREANAMEDEALER",
+      "HTCSTAFFINCHARGE",
+      "DAYS_RANGEBBBG_1_2",
+      "DAYS_RANGEBBBG_3_6",
+      "DAYS_RANGEBBBG_7_10",
+      "DAYS_RANGEBBBG_11_15",
+      "DAYS_RANGEBBBG_15",
+      "TONGCHAMBBBG",
+      "TONGSONGAYCHAMTHEODAILY",
+      "DATERPT"
     ],
     "gridColumns": [
       "DealerCode",
-      "DealerName"
+      "DealerName",
+      "TONGSOVIN",
+      "SOVINCHAMTRONGDINHMUC",
+      "AREANAMEDEALER",
+      "HTCSTAFFINCHARGE",
+      "DAYS_RANGEBBBG_1_2",
+      "DAYS_RANGEBBBG_3_6",
+      "DAYS_RANGEBBBG_7_10",
+      "DAYS_RANGEBBBG_11_15",
+      "DAYS_RANGEBBBG_15",
+      "TONGCHAMBBBG",
+      "TONGSONGAYCHAMTHEODAILY",
+      "DATERPT"
     ]
   },
   {
@@ -15010,12 +17135,20 @@
     "columns": [
       "DRDtlStatus",
       "HTCInvoiceNo",
-      "TCGInvoiceNo"
+      "TCGInvoiceNo",
+      "TEXTREPORT",
+      "SOLUONG",
+      "GIATRI",
+      "AC_"
     ],
     "gridColumns": [
       "DRDtlStatus",
       "HTCInvoiceNo",
-      "TCGInvoiceNo"
+      "TCGInvoiceNo",
+      "TEXTREPORT",
+      "SOLUONG",
+      "GIATRI",
+      "AC_"
     ]
   },
   {
@@ -15269,12 +17402,18 @@
     "columns": [
       "CusFactor",
       "CusTypeID",
-      "CusTypeName"
+      "CusTypeName",
+      "FIELD_CUSTYPENAME",
+      "FIELD_FACTOR",
+      "FIELD_CUSTYPEID"
     ],
     "gridColumns": [
       "CusFactor",
       "CusTypeID",
-      "CusTypeName"
+      "CusTypeName",
+      "FIELD_CUSTYPENAME",
+      "FIELD_FACTOR",
+      "FIELD_CUSTYPEID"
     ]
   },
   {
@@ -15296,7 +17435,9 @@
       "EngineerID",
       "EngineerName",
       "EngineerNo",
-      "Note"
+      "Note",
+      "GroupRID",
+      "GroupRName"
     ]
   },
   {
@@ -15939,11 +18080,49 @@
     "tableName": "SerROServiceItems",
     "columns": [
       "ExpenseType",
-      "ROType"
+      "ROType",
+      "Value",
+      "SERID",
+      "TYPEID",
+      "FACTOR",
+      "PRICE",
+      "ACTMANHOUR",
+      "VAT",
+      "NOTE",
+      "ROID",
+      "EXPENSETYPEVALUE",
+      "WARRANTYSTATUS",
+      "WARRANTYSTATUSVALUE",
+      "INSURANCEPRICE",
+      "ITEMID",
+      "REMARK",
+      "FLAGACCRUAL",
+      "STATUS",
+      "FLAGWARRANTY",
+      "FLAGWARRANTYEDIT"
     ],
     "gridColumns": [
       "ExpenseType",
-      "ROType"
+      "ROType",
+      "Value",
+      "SERID",
+      "TYPEID",
+      "FACTOR",
+      "PRICE",
+      "ACTMANHOUR",
+      "VAT",
+      "NOTE",
+      "ROID",
+      "EXPENSETYPEVALUE",
+      "WARRANTYSTATUS",
+      "WARRANTYSTATUSVALUE",
+      "INSURANCEPRICE",
+      "ITEMID",
+      "REMARK",
+      "FLAGACCRUAL",
+      "STATUS",
+      "FLAGWARRANTY",
+      "FLAGWARRANTYEDIT"
     ]
   },
   {
@@ -16066,7 +18245,12 @@
       "Model_Name"
     ],
     "gridColumns": [
-      "DealerCode"
+      "Spec_Desc",
+      "DealerCode",
+      "DealerName",
+      "FlagActive",
+      "Model_Code",
+      "Model_Name"
     ]
   },
   {
@@ -16084,7 +18268,11 @@
       "Model_Code"
     ],
     "gridColumns": [
-      "DealerCode"
+      "Spec_Desc",
+      "DealerCode",
+      "DealerName",
+      "FlagActive",
+      "Model_Code"
     ]
   },
   {
@@ -16704,12 +18892,26 @@
     "columns": [
       "ContactDate",
       "Remark",
-      "StatusText"
+      "StatusText",
+      "Status",
+      "CAREBTHID",
+      "CUSID",
+      "DEALERCODE",
+      "CREATEDDATE",
+      "CARID",
+      "DATEBTH"
     ],
     "gridColumns": [
       "ContactDate",
       "Remark",
-      "StatusText"
+      "StatusText",
+      "Status",
+      "CAREBTHID",
+      "CUSID",
+      "DEALERCODE",
+      "CREATEDDATE",
+      "CARID",
+      "DATEBTH"
     ]
   },
   {
@@ -16784,13 +18986,15 @@
       "ApointDate",
       "ContactDate",
       "Remark",
-      "StatusText"
+      "StatusText",
+      "Status"
     ],
     "gridColumns": [
       "ApointDate",
       "ContactDate",
       "Remark",
-      "StatusText"
+      "StatusText",
+      "Status"
     ]
   },
   {
@@ -17069,7 +19273,18 @@
       "Tel"
     ],
     "gridColumns": [
-      "ModelName"
+      "ModelName",
+      "ColorCode",
+      "EngineNo",
+      "FrameNo",
+      "ModelID",
+      "PlateNo",
+      "Address",
+      "CusID",
+      "CusName",
+      "Fax",
+      "Mobile",
+      "TaxCode"
     ]
   },
   {
@@ -17083,13 +19298,15 @@
       "CusFactor",
       "CusPersonType",
       "CusTypeID",
-      "CusTypeName"
+      "CusTypeName",
+      "DEALERCODE"
     ],
     "gridColumns": [
       "CusFactor",
       "CusPersonType",
       "CusTypeID",
-      "CusTypeName"
+      "CusTypeName",
+      "DEALERCODE"
     ]
   },
   {
@@ -17103,13 +19320,15 @@
       "CusFactor",
       "CusPersonType",
       "CusTypeID",
-      "CusTypeName"
+      "CusTypeName",
+      "DEALERCODE"
     ],
     "gridColumns": [
       "CusFactor",
       "CusPersonType",
       "CusTypeID",
-      "CusTypeName"
+      "CusTypeName",
+      "DEALERCODE"
     ]
   },
   {
@@ -17152,10 +19371,18 @@
       "SerID"
     ],
     "gridColumns": [
+      "EngineerID",
       "EngineerName",
+      "EngineerNo",
       "GroupRName",
-      "ExpenseTypeValue",
-      "ItemID"
+      "GroupRID",
+      "GroupRNo",
+      "ModelName",
+      "ColorCode",
+      "EngineNo",
+      "FrameNo",
+      "PlateNo",
+      "TradeMarkCode"
     ]
   },
   {
@@ -17485,7 +19712,9 @@
       "TempBody",
       "TempFileAttachment",
       "TempIDEmail",
-      "TempSubject"
+      "TempSubject",
+      "TempTypeEmail",
+      "TextType"
     ]
   },
   {
@@ -17566,13 +19795,25 @@
       "GroupRID",
       "GroupRName",
       "GroupRNo",
-      "Note"
+      "Note",
+      "DealerCode",
+      "IsActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
       "GroupRID",
       "GroupRName",
       "GroupRNo",
-      "Note"
+      "Note",
+      "DealerCode",
+      "IsActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -17606,11 +19847,75 @@
     "tableName": "SerCar",
     "columns": [
       "FrameNo",
-      "WarrantyRegistrationDate"
+      "WarrantyRegistrationDate",
+      "DEALERCODE",
+      "NOTE",
+      "MODELID",
+      "PLATENO",
+      "ENGINENO",
+      "PRODUCTYEAR",
+      "COLORCODE",
+      "LOGLUDATETIME",
+      "DATEBUYCAR",
+      "LOGLUBY",
+      "CURRENTKM",
+      "CUSID",
+      "TRADEMARKCODE",
+      "SALESCARID",
+      "INSSTARTDATE",
+      "INSNO",
+      "INSFINISHEDDATE",
+      "INSCONTRACTNO",
+      "CARID",
+      "ISACTIVE",
+      "MEMBERCARID",
+      "INSNAME",
+      "INSPHONE",
+      "INSADDRESS",
+      "INSTAXCODE",
+      "SERIALNO",
+      "BATTERYNO",
+      "WARRANTYEXPIRESDATE",
+      "CUSCONFIRMEDWARRANTYDATE",
+      "CURRENTSERVICEDATE",
+      "WARRANTYKM",
+      "PLATECOLORCODE"
     ],
     "gridColumns": [
       "FrameNo",
-      "WarrantyRegistrationDate"
+      "WarrantyRegistrationDate",
+      "DEALERCODE",
+      "NOTE",
+      "MODELID",
+      "PLATENO",
+      "ENGINENO",
+      "PRODUCTYEAR",
+      "COLORCODE",
+      "LOGLUDATETIME",
+      "DATEBUYCAR",
+      "LOGLUBY",
+      "CURRENTKM",
+      "CUSID",
+      "TRADEMARKCODE",
+      "SALESCARID",
+      "INSSTARTDATE",
+      "INSNO",
+      "INSFINISHEDDATE",
+      "INSCONTRACTNO",
+      "CARID",
+      "ISACTIVE",
+      "MEMBERCARID",
+      "INSNAME",
+      "INSPHONE",
+      "INSADDRESS",
+      "INSTAXCODE",
+      "SERIALNO",
+      "BATTERYNO",
+      "WARRANTYEXPIRESDATE",
+      "CUSCONFIRMEDWARRANTYDATE",
+      "CURRENTSERVICEDATE",
+      "WARRANTYKM",
+      "PLATECOLORCODE"
     ]
   },
   {
@@ -17812,6 +20117,10 @@
       "CheckInDate"
     ],
     "gridColumns": [
+      "InsEngName",
+      "InsNo",
+      "InsVieName",
+      "PaymentID",
       "CarID",
       "PlateNo",
       "CusID",
@@ -18273,12 +20582,15 @@
       "Dealer_Code",
       "Dealer_Name",
       "FlagDealerHTC",
-      "Check"
+      "Check",
+      "Status"
     ],
     "gridColumns": [
       "Dealer_Code",
       "Dealer_Name",
-      "Check"
+      "FlagDealerHTC",
+      "Check",
+      "Status"
     ]
   },
   {
@@ -18292,12 +20604,15 @@
       "Dealer_Code",
       "Dealer_Name",
       "FlagDealerHTC",
-      "Check"
+      "Check",
+      "Status"
     ],
     "gridColumns": [
       "Dealer_Code",
       "Dealer_Name",
-      "Check"
+      "FlagDealerHTC",
+      "Check",
+      "Status"
     ]
   },
   {
@@ -18931,12 +21246,18 @@
     "columns": [
       "Check",
       "FlagActive",
-      "Status"
+      "Status",
+      "WRTRENECATECODE",
+      "WRTRENECATENAME",
+      "ROW_"
     ],
     "gridColumns": [
       "Check",
       "FlagActive",
-      "Status"
+      "Status",
+      "WRTRENECATECODE",
+      "WRTRENECATENAME",
+      "ROW_"
     ]
   },
   {
@@ -18948,11 +21269,31 @@
     "tableName": "Common",
     "columns": [
       "FlagActive",
-      "Index"
+      "Index",
+      "ROWPTCODE",
+      "ROWPTNAME",
+      "STATUS",
+      "MYIDXSEQ",
+      "LOGLUDATETIME",
+      "LOGLUBY",
+      "CREATEDTIME",
+      "REMARK",
+      "ISACTIVE",
+      "AMOUNT"
     ],
     "gridColumns": [
       "FlagActive",
-      "Index"
+      "Index",
+      "ROWPTCODE",
+      "ROWPTNAME",
+      "STATUS",
+      "MYIDXSEQ",
+      "LOGLUDATETIME",
+      "LOGLUBY",
+      "CREATEDTIME",
+      "REMARK",
+      "ISACTIVE",
+      "AMOUNT"
     ]
   },
   {
@@ -19177,7 +21518,14 @@
     ],
     "gridColumns": [
       "Cost",
+      "EngName",
+      "Model",
+      "PartCode",
+      "Price",
+      "Unit",
       "VAT",
+      "VieName",
+      "PartID",
       "Check"
     ]
   },
@@ -19207,7 +21555,17 @@
     ],
     "gridColumns": [
       "Cost",
-      "Check"
+      "EngName",
+      "Location",
+      "MinQuantity",
+      "Model",
+      "Note",
+      "PartCode",
+      "PartID",
+      "PartTypeID",
+      "Price",
+      "Quantity",
+      "Unit"
     ]
   },
   {
@@ -19220,11 +21578,20 @@
     "columns": [
       "ParamCode",
       "ParamType",
-      "ParamValue"
+      "ParamValue",
+      "DealerCode",
+      "Description",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
       "ParamCode",
-      "ParamValue"
+      "ParamType",
+      "ParamValue",
+      "DealerCode",
+      "Description",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -19283,8 +21650,17 @@
     ],
     "gridColumns": [
       "Cost",
-      "LocationCode",
-      "LocationID"
+      "EngName",
+      "Location",
+      "MinQuantity",
+      "Model",
+      "Note",
+      "PartCode",
+      "PartID",
+      "PartTypeID",
+      "Price",
+      "PriceEffect",
+      "Quantity"
     ]
   },
   {
@@ -19368,7 +21744,18 @@
       "TypeName"
     ],
     "gridColumns": [
-      "Cost"
+      "Cost",
+      "EngName",
+      "FreqUsed",
+      "Location",
+      "MinQuantity",
+      "Model",
+      "Note",
+      "PartCode",
+      "PartGroupID",
+      "PartID",
+      "PartTypeID",
+      "PriceEffect"
     ]
   },
   {
@@ -19490,7 +21877,18 @@
       "TypeName"
     ],
     "gridColumns": [
-      "Cost"
+      "Cost",
+      "EngName",
+      "FreqUsed",
+      "Location",
+      "MinQuantity",
+      "Model",
+      "Note",
+      "PartCode",
+      "PartGroupID",
+      "PartID",
+      "PartTypeID",
+      "Price"
     ]
   },
   {
@@ -19504,13 +21902,15 @@
       "DealerCode",
       "IsActive",
       "PartTypeID",
-      "TypeName"
+      "TypeName",
+      "TYPECODETST"
     ],
     "gridColumns": [
       "DealerCode",
       "IsActive",
       "PartTypeID",
-      "TypeName"
+      "TypeName",
+      "TYPECODETST"
     ]
   },
   {
@@ -19522,11 +21922,17 @@
     "tableName": "SerMSTPartType",
     "columns": [
       "PartTypeID",
-      "TypeName"
+      "TypeName",
+      "DEALERCODE",
+      "ISACTIVE",
+      "TYPECODETST"
     ],
     "gridColumns": [
       "PartTypeID",
-      "TypeName"
+      "TypeName",
+      "DEALERCODE",
+      "ISACTIVE",
+      "TYPECODETST"
     ]
   },
   {
@@ -19544,6 +21950,10 @@
       "LoaiThung"
     ],
     "gridColumns": [
+      "Spec_Desc",
+      "Color_Code",
+      "Color_Ext_Name_Vn",
+      "Model_Code",
       "LoaiThung"
     ]
   },
@@ -19818,10 +22228,16 @@
       "Check"
     ],
     "gridColumns": [
+      "DealerCode",
+      "DealerName",
+      "CaIsSuer",
+      "CaSubject",
+      "FlagActive",
       "CTDCDDealerContractNoUser",
       "CarId",
       "ClaimAmount",
       "DlrCtrNo",
+      "VATHTCI_HTCINVOICEDATE",
       "VATHTCI_HTCINVOICENO",
       "cc_DealerCode",
       "cc_SOCode",
@@ -19829,9 +22245,11 @@
       "cdreql_TypeCRR",
       "ctmn_CreatedDate",
       "ctmn_TransportMinutesNo",
+      "cv_CBNo",
       "cv_CONo",
       "cv_CQNo",
       "cv_DRFullDocDate",
+      "cv_DeclarationNo",
       "cv_DocumentsStatus",
       "cv_EngineNo",
       "cv_ModelCode",
@@ -19839,22 +22257,45 @@
       "cv_VIN",
       "mb_BankCodeParent",
       "mb_BankGuaranteeName",
+      "mb_BankName",
+      "mbdpm_BankNameHO",
+      "mcm_ModelProductionCode",
       "mcp_SpecDescription",
+      "mcp_SpecDescriptionSX",
+      "md_DealerName",
+      "pg_BankGuaranteeNo",
+      "pg_DateOpen",
+      "pg_TermActual",
       "pmtg_BankGuaranteeNo",
       "pmtg_DateOpen",
       "pmtg_GuaranteeType",
       "pmtg_TermActual",
       "CreateDateTime",
-      "DealerCode",
       "DlvProFileMnStatus",
+      "DlvProfileMnFileNameSigned",
       "DlvProfileMnFileSigned",
       "DlvProfileMnNo",
       "DlvProfileMnSignBy",
       "DlvProfileMnSignDate",
+      "DlvProfileMnSignStatus",
+      "DraftFileNameSigned",
       "DraftFileSigned",
       "DraftSignBy",
       "DraftSignDate",
       "MortageEndDate",
+      "DateOpen",
+      "DateEnd",
+      "DateStart",
+      "GrtValue",
+      "QtyInvoiceOriginal",
+      "QtyTransportMnCopy",
+      "QtyTransportMnOriginal",
+      "vathtci_HTCInvoiceDate",
+      "vathtci_HTCInvoiceNo",
+      "vathtci_OS_HDDT_InvoiceCode",
+      "LCNo",
+      "PaymentEndDate",
+      "VIN",
       "Check"
     ]
   },
@@ -20521,6 +22962,9 @@
       "VieName"
     ],
     "gridColumns": [
+      "Dealer_Code",
+      "Dealer_Name",
+      "FlagDealerHTC",
       "PartCode",
       "Unit",
       "VieName"
@@ -20537,13 +22981,19 @@
       "PartCode",
       "PartID",
       "Unit",
-      "VieName"
+      "VieName",
+      "MINQUANTITY",
+      "INSTOCKQUANTITY",
+      "MINQTY"
     ],
     "gridColumns": [
       "PartCode",
       "PartID",
       "Unit",
-      "VieName"
+      "VieName",
+      "MINQUANTITY",
+      "INSTOCKQUANTITY",
+      "MINQTY"
     ]
   },
   {
@@ -20556,12 +23006,24 @@
     "columns": [
       "PartCode",
       "Unit",
-      "VieName"
+      "VieName",
+      "SLC",
+      "TGC",
+      "LOCATION",
+      "PROFIT",
+      "type_id",
+      "type_name"
     ],
     "gridColumns": [
       "PartCode",
       "Unit",
-      "VieName"
+      "VieName",
+      "SLC",
+      "TGC",
+      "LOCATION",
+      "PROFIT",
+      "type_id",
+      "type_name"
     ]
   },
   {
@@ -20574,12 +23036,20 @@
     "columns": [
       "PartCode",
       "Unit",
-      "VieName"
+      "VieName",
+      "SLC",
+      "TGC",
+      "LOCATION",
+      "AMOUNTFINAL"
     ],
     "gridColumns": [
       "PartCode",
       "Unit",
-      "VieName"
+      "VieName",
+      "SLC",
+      "TGC",
+      "LOCATION",
+      "AMOUNTFINAL"
     ]
   },
   {
@@ -20592,12 +23062,30 @@
     "columns": [
       "PartCode",
       "Unit",
-      "VieName"
+      "VieName",
+      "SLC",
+      "TGC",
+      "LOCATION",
+      "SOLANNHAP",
+      "SOLANXUAT",
+      "INQUANTITY",
+      "OUTQUANTITY",
+      "type_id",
+      "type_name"
     ],
     "gridColumns": [
       "PartCode",
       "Unit",
-      "VieName"
+      "VieName",
+      "SLC",
+      "TGC",
+      "LOCATION",
+      "SOLANNHAP",
+      "SOLANXUAT",
+      "INQUANTITY",
+      "OUTQUANTITY",
+      "type_id",
+      "type_name"
     ]
   },
   {
@@ -20610,12 +23098,28 @@
     "columns": [
       "PartCode",
       "Unit",
-      "VieName"
+      "VieName",
+      "SLC",
+      "TGC",
+      "LOCATION",
+      "COUNTPRICE",
+      "MAXPRICE",
+      "MINPRICE",
+      "type_id",
+      "type_name"
     ],
     "gridColumns": [
       "PartCode",
       "Unit",
-      "VieName"
+      "VieName",
+      "SLC",
+      "TGC",
+      "LOCATION",
+      "COUNTPRICE",
+      "MAXPRICE",
+      "MINPRICE",
+      "type_id",
+      "type_name"
     ]
   },
   {
@@ -20628,12 +23132,22 @@
     "columns": [
       "ActualDeliveryDate",
       "CheckInDate",
-      "RONo"
+      "RONo",
+      "SERNAME",
+      "SERPRICE",
+      "ENGINEERNAME",
+      "PAIDCREATEDDATE",
+      "PRICEAFTERVAT"
     ],
     "gridColumns": [
       "ActualDeliveryDate",
       "CheckInDate",
-      "RONo"
+      "RONo",
+      "SERNAME",
+      "SERPRICE",
+      "ENGINEERNAME",
+      "PAIDCREATEDDATE",
+      "PRICEAFTERVAT"
     ]
   },
   {
@@ -20811,12 +23325,26 @@
     "columns": [
       "PartCode",
       "Unit",
-      "VieName"
+      "VieName",
+      "SLC",
+      "TGC",
+      "LOCATION",
+      "MODEL",
+      "TYPENAME",
+      "STOCKINDATE",
+      "AGEOFEXIST"
     ],
     "gridColumns": [
       "PartCode",
       "Unit",
-      "VieName"
+      "VieName",
+      "SLC",
+      "TGC",
+      "LOCATION",
+      "MODEL",
+      "TYPENAME",
+      "STOCKINDATE",
+      "AGEOFEXIST"
     ]
   },
   {
@@ -20835,6 +23363,9 @@
       "VieName"
     ],
     "gridColumns": [
+      "Dealer_Code",
+      "Dealer_Name",
+      "FlagDealerHTC",
       "PartCode",
       "Unit",
       "VieName"
@@ -20850,11 +23381,22 @@
     "columns": [
       "Address",
       "InsVieName",
-      "GroupName"
+      "GroupName",
+      "TELEPHONE",
+      "TGC",
+      "TGD",
+      "PSG",
+      "PST"
     ],
     "gridColumns": [
       "Address",
-      "InsVieName"
+      "InsVieName",
+      "GroupName",
+      "TELEPHONE",
+      "TGC",
+      "TGD",
+      "PSG",
+      "PST"
     ]
   },
   {
@@ -20867,11 +23409,22 @@
     "columns": [
       "Address",
       "InsVieName",
-      "GroupName"
+      "GroupName",
+      "TELEPHONE",
+      "TGC",
+      "TGD",
+      "PSG",
+      "PST"
     ],
     "gridColumns": [
       "Address",
-      "InsVieName"
+      "InsVieName",
+      "GroupName",
+      "TELEPHONE",
+      "TGC",
+      "TGD",
+      "PSG",
+      "PST"
     ]
   },
   {
@@ -20882,10 +23435,20 @@
     "moduleLabel": "Báo cáo Quản trị",
     "tableName": "SerCustomer",
     "columns": [
-      "GroupName"
+      "GroupName",
+      "ITEMNAME",
+      "ADDRESS",
+      "PHONE",
+      "REMARK",
+      "DEBITAMOUNT"
     ],
     "gridColumns": [
-      "GroupName"
+      "GroupName",
+      "ITEMNAME",
+      "ADDRESS",
+      "PHONE",
+      "REMARK",
+      "DEBITAMOUNT"
     ]
   },
   {
@@ -20926,11 +23489,22 @@
     "columns": [
       "StockInDate",
       "StockInNo",
-      "SupplierName"
+      "SupplierName",
+      "REMARK",
+      "AMOUNT",
+      "DATEIN",
+      "VATAMOUNT",
+      "SUMAMOUNT"
     ],
     "gridColumns": [
+      "StockInDate",
       "StockInNo",
-      "SupplierName"
+      "SupplierName",
+      "REMARK",
+      "AMOUNT",
+      "DATEIN",
+      "VATAMOUNT",
+      "SUMAMOUNT"
     ]
   },
   {
@@ -20969,12 +23543,16 @@
     "columns": [
       "StockOutNo",
       "StockOutTime",
-      "StockOutType"
+      "StockOutType",
+      "NOTE",
+      "AMOUNT"
     ],
     "gridColumns": [
       "StockOutNo",
       "StockOutTime",
-      "StockOutType"
+      "StockOutType",
+      "NOTE",
+      "AMOUNT"
     ]
   },
   {
@@ -20993,6 +23571,8 @@
       "VieName"
     ],
     "gridColumns": [
+      "Dealer_Code",
+      "Dealer_Name",
       "PartCode",
       "Quantity",
       "Unit",
@@ -21009,12 +23589,26 @@
     "columns": [
       "Dealer_Code",
       "Dealer_Name",
-      "ModelName"
+      "ModelName",
+      "DEALERCODE",
+      "DEALERNAME",
+      "DELIVERYENDDATE",
+      "MODELCODE",
+      "MODEL_CARSV",
+      "STOREDATE",
+      "VIN"
     ],
     "gridColumns": [
       "Dealer_Code",
       "Dealer_Name",
-      "ModelName"
+      "ModelName",
+      "DEALERCODE",
+      "DEALERNAME",
+      "DELIVERYENDDATE",
+      "MODELCODE",
+      "MODEL_CARSV",
+      "STOREDATE",
+      "VIN"
     ]
   },
   {
@@ -21144,13 +23738,15 @@
       "Cpn_Address",
       "Dealer_Code",
       "Dealer_Name",
-      "Phone_No"
+      "Phone_No",
+      "TOTALINSTOCKQUANTITY"
     ],
     "gridColumns": [
       "Cpn_Address",
       "Dealer_Code",
       "Dealer_Name",
-      "Phone_No"
+      "Phone_No",
+      "TOTALINSTOCKQUANTITY"
     ]
   },
   {
@@ -21164,13 +23760,15 @@
       "Cpn_Address",
       "Dealer_Code",
       "Dealer_Name",
-      "Phone_No"
+      "Phone_No",
+      "TOTALINSTOCKQUANTITY"
     ],
     "gridColumns": [
       "Cpn_Address",
       "Dealer_Code",
       "Dealer_Name",
-      "Phone_No"
+      "Phone_No",
+      "TOTALINSTOCKQUANTITY"
     ]
   },
   {
@@ -21191,6 +23789,8 @@
     "gridColumns": [
       "Dealer_Code",
       "Dealer_Name",
+      "BOMCode",
+      "BOMDesc",
       "PartCode",
       "Unit"
     ]
@@ -21243,13 +23843,51 @@
       "LogLUDateTime",
       "Remark",
       "WRTRENECATENAME",
-      "WRTRENEDATE"
+      "WRTRENEDATE",
+      "FullName",
+      "PhoneNo",
+      "IDCardNo",
+      "ProvinceName",
+      "DistrictName",
+      "Address",
+      "PlateNo",
+      "VIN",
+      "EngineNo",
+      "TradeMarkCode",
+      "ModelName",
+      "ColorName",
+      "DeliveryDate",
+      "WarrantyExpiresDate",
+      "CusConfirmedWarrantyDate",
+      "BatteryNo",
+      "SerialNo",
+      "WarrantyKM",
+      "ROW_"
     ],
     "gridColumns": [
       "LogLUDateTime",
       "Remark",
       "WRTRENECATENAME",
-      "WRTRENEDATE"
+      "WRTRENEDATE",
+      "FullName",
+      "PhoneNo",
+      "IDCardNo",
+      "ProvinceName",
+      "DistrictName",
+      "Address",
+      "PlateNo",
+      "VIN",
+      "EngineNo",
+      "TradeMarkCode",
+      "ModelName",
+      "ColorName",
+      "DeliveryDate",
+      "WarrantyExpiresDate",
+      "CusConfirmedWarrantyDate",
+      "BatteryNo",
+      "SerialNo",
+      "WarrantyKM",
+      "ROW_"
     ]
   },
   {
@@ -21262,12 +23900,36 @@
     "columns": [
       "ModelName",
       "PlateNo",
-      "CusName"
+      "CusName",
+      "MODELCODE",
+      "MODELPRODUCTIONCODE",
+      "FLAGBUSINESSPLAN",
+      "FLAGACTIVE",
+      "QUOTADATE",
+      "FLAGDONGTHUNG",
+      "MODELID",
+      "DEALERCODE",
+      "TRADEMARKCODE",
+      "PRODUCTIONCODE",
+      "ISACTIVE",
+      "MCMSTD_MODELNAME"
     ],
     "gridColumns": [
       "ModelName",
       "PlateNo",
-      "CusName"
+      "CusName",
+      "MODELCODE",
+      "MODELPRODUCTIONCODE",
+      "FLAGBUSINESSPLAN",
+      "FLAGACTIVE",
+      "QUOTADATE",
+      "FLAGDONGTHUNG",
+      "MODELID",
+      "DEALERCODE",
+      "TRADEMARKCODE",
+      "PRODUCTIONCODE",
+      "ISACTIVE",
+      "MCMSTD_MODELNAME"
     ]
   },
   {
@@ -21531,9 +24193,18 @@
       "VIN"
     ],
     "gridColumns": [
-      "FullVIN",
-      "PartCode",
-      "PercentDiscount"
+      "CamMarketingDesc",
+      "CamMarketingName",
+      "CamMarketingNo",
+      "ConditionDealer",
+      "ConditionPlateNo",
+      "ConditionVIN",
+      "CreateDTime",
+      "EffDateEnd",
+      "EffDateStart",
+      "WarrantyDateEnd",
+      "WarrantyDateStart",
+      "DealerCode"
     ]
   },
   {
@@ -21556,12 +24227,14 @@
     ],
     "gridColumns": [
       "CamMarketingDesc",
+      "CamMarketingDescSub",
       "CamMarketingName",
       "CamMarketingNo",
       "CamMarketingStatus",
       "CreateDTime",
       "EffDateEnd",
-      "EffDateStart"
+      "EffDateStart",
+      "Check"
     ]
   },
   {
@@ -21592,9 +24265,18 @@
       "VIN"
     ],
     "gridColumns": [
-      "FullVIN",
-      "PartCode",
-      "PercentDiscount"
+      "CamMarketingDesc",
+      "CamMarketingName",
+      "CamMarketingNo",
+      "CamMarketingStatus",
+      "ConditionDealer",
+      "ConditionPlateNo",
+      "ConditionVIN",
+      "CreateDTime",
+      "EffDateEnd",
+      "EffDateStart",
+      "WarrantyDateEnd",
+      "WarrantyDateStart"
     ]
   },
   {
@@ -21617,12 +24299,14 @@
     ],
     "gridColumns": [
       "CamMarketingDesc",
+      "CamMarketingDescSub",
       "CamMarketingName",
       "CamMarketingNo",
       "CamMarketingStatus",
       "CreateDTime",
       "EffDateEnd",
-      "EffDateStart"
+      "EffDateStart",
+      "Check"
     ]
   },
   {
@@ -21882,9 +24566,18 @@
       "Check"
     ],
     "gridColumns": [
-      "ImageName",
-      "ImagePath",
-      "OrderComplainImageType"
+      "OrderComplainImageName",
+      "OrderComplainImageType",
+      "OrderComplainType",
+      "OrderComplainTypeName",
+      "AssembleBy",
+      "AssembleDateTime",
+      "CreateDTime",
+      "CreateDate",
+      "DMSOrderComplainStatus",
+      "DMSOrderComplainStatusName",
+      "DealerCode",
+      "DeliveryBy"
     ]
   },
   {
@@ -22096,12 +24789,15 @@
       "ModelCode",
       "ModelName",
       "FilePath",
-      "ReceptionFAudType"
+      "ReceptionFAudType",
+      "FLAGACTIVE"
     ],
     "gridColumns": [
-      "FilePath",
       "ModelCode",
-      "ReceptionFAudType"
+      "ModelName",
+      "FilePath",
+      "ReceptionFAudType",
+      "FLAGACTIVE"
     ]
   },
   {
@@ -22177,8 +24873,16 @@
       "TrademarkNameModel"
     ],
     "gridColumns": [
+      "ColorCode",
+      "PlateNo",
+      "ActualDeliveryDate",
+      "Assistant",
       "CheckInDate",
-      "ROID"
+      "CusRequest",
+      "PlanedDeliveryDate",
+      "ROID",
+      "RONo",
+      "TrademarkNameModel"
     ]
   },
   {
@@ -22261,8 +24965,16 @@
     "gridColumns": [
       "CusTypeID",
       "CusTypeName",
+      "Cost",
+      "DealerCode",
       "FlagWarranty",
-      "Factor"
+      "Model",
+      "Note",
+      "Price",
+      "SerCode",
+      "SerID",
+      "SerName",
+      "StdManHour"
     ]
   },
   {
@@ -22328,10 +25040,24 @@
     "moduleLabel": "Danh mục Dữ liệu lõi",
     "tableName": "SerMSTServiceType",
     "columns": [
-      "TypeName"
+      "TypeName",
+      "TYPEID",
+      "DEALERCODE",
+      "FlagActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
-      "TypeName"
+      "TypeName",
+      "TYPEID",
+      "DEALERCODE",
+      "FlagActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -22343,11 +25069,23 @@
     "tableName": "SerMSTServiceType",
     "columns": [
       "TypeID",
-      "TypeName"
+      "TypeName",
+      "DEALERCODE",
+      "FlagActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ],
     "gridColumns": [
       "TypeID",
-      "TypeName"
+      "TypeName",
+      "DEALERCODE",
+      "FlagActive",
+      "CreatedDate",
+      "CreatedBy",
+      "LogLUDateTime",
+      "LogLUBy"
     ]
   },
   {
@@ -22450,7 +25188,8 @@
       "DealerDateExpired",
       "Remark",
       "VIN",
-      "WarrantyDate"
+      "WarrantyDate",
+      "Check"
     ]
   },
   {
@@ -22557,8 +25296,10 @@
       "Check"
     ],
     "gridColumns": [
+      "ModelName",
       "BatchId",
       "BatchType",
+      "ContentsTemplate",
       "CreatedBy",
       "CreatedDTime",
       "EffectDTime",
@@ -22570,11 +25311,25 @@
       "MySumCostActual",
       "MySumCostIn",
       "SendType",
+      "A10Value",
       "A11Value",
+      "A12Value",
+      "A13Value",
+      "A14Value",
+      "A15Value",
       "BranchName",
       "Contents",
       "CustomerPhoneNo",
-      "SendStatus"
+      "SendStatus",
+      "CarID",
+      "PlateNo",
+      "TradeMarkCode",
+      "Address",
+      "CusID",
+      "CusName",
+      "DOB",
+      "Mobile",
+      "Check"
     ]
   },
   {
@@ -22596,7 +25351,9 @@
       "EffectDate",
       "TelCoCode",
       "UnitPrice",
-      "BatchType"
+      "BatchType",
+      "Flag_Active",
+      "User_Password"
     ]
   },
   {
@@ -22642,6 +25399,8 @@
       "TrademarkNameModel"
     ],
     "gridColumns": [
+      "ParamCode",
+      "ParamValue",
       "PlateNo",
       "PlanedDeliveryDate",
       "TrademarkNameModel"
@@ -22662,6 +25421,8 @@
       "TrademarkNameModel"
     ],
     "gridColumns": [
+      "ParamCode",
+      "ParamValue",
       "PlateNo",
       "PlanedDeliveryDate",
       "TrademarkNameModel"
@@ -23149,12 +25910,63 @@
       "EngName",
       "PartCode",
       "PartID",
-      "VieName"
+      "VieName",
+      "TOTALQTYSTOUTT1",
+      "TOTALQTYSTOUTT2",
+      "TOTALQTYSTOUTT3",
+      "TOTALQTYSTOUTT4",
+      "TOTALQTYSTOUTT5",
+      "TOTALQTYSTOUTT6",
+      "MAD",
+      "COLUMNF",
+      "ICC",
+      "ICC1",
+      "TARGETT",
+      "TOTALQTYSTOUTMAX",
+      "MAXFPOINT",
+      "OC",
+      "LT",
+      "SS1",
+      "SS2",
+      "MIP",
+      "SUMPENDINGDELIVERYQTY",
+      "CUSDEBT",
+      "INSTOCKQTY",
+      "SOQ",
+      "PRICE",
+      "TONKHOTHEOGIANY",
+      "STATUS"
     ],
     "gridColumns": [
+      "EngName",
       "PartCode",
       "PartID",
-      "VieName"
+      "VieName",
+      "TOTALQTYSTOUTT1",
+      "TOTALQTYSTOUTT2",
+      "TOTALQTYSTOUTT3",
+      "TOTALQTYSTOUTT4",
+      "TOTALQTYSTOUTT5",
+      "TOTALQTYSTOUTT6",
+      "MAD",
+      "COLUMNF",
+      "ICC",
+      "ICC1",
+      "TARGETT",
+      "TOTALQTYSTOUTMAX",
+      "MAXFPOINT",
+      "OC",
+      "LT",
+      "SS1",
+      "SS2",
+      "MIP",
+      "SUMPENDINGDELIVERYQTY",
+      "CUSDEBT",
+      "INSTOCKQTY",
+      "SOQ",
+      "PRICE",
+      "TONKHOTHEOGIANY",
+      "STATUS"
     ]
   },
   {
@@ -23177,8 +25989,16 @@
       "TrademarkNameModel"
     ],
     "gridColumns": [
+      "ColorCode",
+      "PlateNo",
+      "PartID",
+      "Assistant",
       "CheckInDate",
-      "ROID"
+      "CusRequest",
+      "PlanedDeliveryDate",
+      "ROID",
+      "RONo",
+      "TrademarkNameModel"
     ]
   },
   {
@@ -23192,13 +26012,15 @@
       "DealerCode",
       "IsActive",
       "TradeMarkCode",
-      "TradeMarkName"
+      "TradeMarkName",
+      "LOGO"
     ],
     "gridColumns": [
       "DealerCode",
       "IsActive",
       "TradeMarkCode",
-      "TradeMarkName"
+      "TradeMarkName",
+      "LOGO"
     ]
   },
   {
@@ -23210,11 +26032,17 @@
     "tableName": "SerMstTradeMark",
     "columns": [
       "TradeMarkCode",
-      "TradeMarkName"
+      "TradeMarkName",
+      "DEALERCODE",
+      "ISACTIVE",
+      "LOGO"
     ],
     "gridColumns": [
       "TradeMarkCode",
-      "TradeMarkName"
+      "TradeMarkName",
+      "DEALERCODE",
+      "ISACTIVE",
+      "LOGO"
     ]
   },
   {
@@ -23845,7 +26673,10 @@
     ],
     "gridColumns": [
       "Packing_List_No",
-      "Shipping_Date_End"
+      "Shipping_Date_End",
+      "PortCode",
+      "PortName",
+      "ContractNo"
     ]
   },
   {
@@ -23960,8 +26791,17 @@
     ],
     "gridColumns": [
       "Cost",
+      "EngName",
+      "Location",
+      "MinQuantity",
+      "Model",
+      "Note",
+      "PartCode",
+      "PartID",
+      "PartTypeID",
+      "Price",
       "Quantity",
-      "RONo"
+      "Unit"
     ]
   },
   {
@@ -24060,6 +26900,42 @@
       "ROReStockRequisition",
       "StatusName",
       "StkReqID"
+    ]
+  },
+  {
+    "screenCode": "frmhtcsearchwarrantyregistrationdate",
+    "exactStem": "FrmHTCSearchWarrantyRegistrationDate",
+    "title": "Tra cứu Ngày Đăng ký Bảo hành (FrmHTCSearchWarrantyRegistrationDate)",
+    "module": "warranty",
+    "moduleLabel": "Bảo hành & CSKH",
+    "tableName": "Ser_Car",
+    "columns": [
+      "DealerCode",
+      "Dealer_Name",
+      "PlateNo",
+      "TradeMarkCode",
+      "ModelName",
+      "FrameNo",
+      "EngineNo",
+      "ProductYear",
+      "ColorCode",
+      "WarrantyRegistrationDate",
+      "DateBuyCar",
+      "LogLUDateTime"
+    ],
+    "gridColumns": [
+      "DealerCode",
+      "Dealer_Name",
+      "PlateNo",
+      "TradeMarkCode",
+      "ModelName",
+      "FrameNo",
+      "EngineNo",
+      "ProductYear",
+      "ColorCode",
+      "WarrantyRegistrationDate",
+      "DateBuyCar",
+      "LogLUDateTime"
     ]
   }
 ]
