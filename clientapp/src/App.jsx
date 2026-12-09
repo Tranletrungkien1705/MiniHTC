@@ -1,17 +1,28 @@
 /**
- * App.jsx — Khung ứng dụng 2 tầng cho MiniHTC Enterprise ERP.
- * - Tầng 1: Topbar thương hiệu Hyundai Deep Navy (#002c5f) gồm 6 phân hệ chính, Ctrl+K và liên kết Portal.
- * - Tầng 2: Sidebar trái nền sáng (#ffffff) thu gọn được, chỉ hiển thị nhóm & màn hình của phân hệ đang chọn.
+ * App.jsx — Khung ứng dụng Single-Sidebar cho MiniHTC Enterprise ERP.
+ * - Topbar thương hiệu Hyundai Deep Navy (#002c5f): Menu di động, thương hiệu, breadcrumb ngữ cảnh, cặp xuất Excel/PDF theo màn hình, Ctrl+K và MiniSSO.
+ * - Sidebar trái nền sáng (#ffffff) thu gọn được + Mobile Slide-Over Drawer, giữ đúng 1 hệ thống điều hướng thống nhất.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { ensureToken, fetchSession, getAuthUser, getStoredToken } from './api'
+import {
+  DEFAULT_SESSION_META,
+  exportTablePdf,
+  exportTableXlsx,
+  extractTableFromDocument,
+  fetchSession,
+  getAuthUser,
+  getSessionState,
+  getStoredToken,
+  logoutSession,
+  startSsoLogin,
+} from './api'
 import { SCREENS_CATALOG } from './data/screensCatalog'
-import { PARITY_650_COUNT, PROCESS_SIDEBAR_TIERS, TOP_MODULES, resolveActiveTopModule } from './data/navigationConfig'
-import { AuthModal, cleanScreenText } from './components/UiKit'
+import { PARITY_650_COUNT, PROCESS_SIDEBAR_TIERS, resolveActiveTopModule } from './data/navigationConfig'
+import { AuthModal, Flash, cleanScreenText } from './components/UiKit'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import './vinacore-ui/styles/vinacore-responsive.css'
-import { VinaCopilotDrawer } from './vinacore-ui'
+import { VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui'
 import DashboardPage from './pages/DashboardPage'
 import SalesModulePage from './pages/SalesModulePage'
 import WarehouseModulePage from './pages/WarehouseModulePage'
@@ -82,24 +93,61 @@ function buildInitialOpenGroups() {
 function Shell() {
   const loc = useLocation()
   const nav = useNavigate()
+  const { exportConfig } = useVinaPageExportContext()
   const [navQuery, setNavQuery] = useState('')
   const [collapsed, setCollapsed] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [openGroups, setOpenGroups] = useState(buildInitialOpenGroups)
+  const [session, setSession] = useState(() => getSessionState())
   const [user, setUser] = useState(() => getAuthUser())
   const [showAuth, setShowAuth] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
+  const [ssoError, setSsoError] = useState('')
+  const [exportBusy, setExportBusy] = useState('')
+  const [shellFlash, setShellFlash] = useState(null)
 
   useEffect(() => {
     setMobileNavOpen(false)
+    setShellFlash(null)
   }, [loc.pathname, loc.search])
 
   useEffect(() => {
+    const winParams = new URLSearchParams(window.location.search)
+    const winErr = winParams.get('sso_error')
+    const hashParams = new URLSearchParams(loc.search)
+    const hashErr = hashParams.get('sso_error')
+    const errVal = winErr || hashErr
+    if (errVal) {
+      setSsoError(errVal)
+      if (winErr) {
+        winParams.delete('sso_error')
+        const qsStr = winParams.toString()
+        const cleanUrl = `${window.location.pathname}${qsStr ? '?' + qsStr : ''}${window.location.hash}`
+        window.history.replaceState({}, '', cleanUrl)
+      }
+      if (hashErr) {
+        hashParams.delete('sso_error')
+        const qsStr = hashParams.toString()
+        nav(`${loc.pathname}${qsStr ? '?' + qsStr : ''}`, { replace: true })
+      }
+    }
+  }, [loc.pathname, loc.search, nav])
+
+  useEffect(() => {
+    let alive = true
     fetchSession().then((s) => {
-      if (s?.authenticated) setUser(getAuthUser())
-      else ensureToken(false).then(() => setUser(getAuthUser()))
+      if (!alive) return
+      setSession(s || { ...DEFAULT_SESSION_META })
+      setUser(getAuthUser())
     })
-    const onChange = () => setUser(getAuthUser())
+    const onAuthChange = () => {
+      setSession(getSessionState())
+      setUser(getAuthUser())
+    }
+    const onSessionUpdated = (e) => {
+      setSession(e?.detail || getSessionState())
+      setUser(getAuthUser())
+    }
     const onReq = () => setShowAuth(true)
     const onKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -107,13 +155,17 @@ function Shell() {
         setCmdOpen(o => !o)
       } else if (e.key === 'Escape') {
         setCmdOpen(false)
+        setMobileNavOpen(false)
       }
     }
-    window.addEventListener('minihtc:auth-changed', onChange)
+    window.addEventListener('minihtc:auth-changed', onAuthChange)
+    window.addEventListener('minihtc:session-updated', onSessionUpdated)
     window.addEventListener('minihtc:auth-required', onReq)
     window.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener('minihtc:auth-changed', onChange)
+      alive = false
+      window.removeEventListener('minihtc:auth-changed', onAuthChange)
+      window.removeEventListener('minihtc:session-updated', onSessionUpdated)
       window.removeEventListener('minihtc:auth-required', onReq)
       window.removeEventListener('keydown', onKey)
     }
@@ -174,48 +226,111 @@ function Shell() {
     setOpenGroups(prev => ({ ...prev, [id]: !prev[id] }))
   }
 
-  const handleSelectTopModule = (mod) => {
-    setNavQuery('')
-    setMobileNavOpen(false)
-    nav(mod.defaultRoute)
+  const activeExportTitle = exportConfig?.title || pageTitle
+  const isAuthed = Boolean(session?.authenticated || user)
+  const tenantPrefix = (session?.tenant || user?.tenant) ? `[${session?.tenant || user?.tenant}] ` : ''
+  const displayName = user?.name || session?.name || session?.email || 'Tài khoản'
+
+  const handleTopExport = async (kind) => {
+    if (exportBusy) return
+    setExportBusy(kind)
+    setShellFlash(null)
+    try {
+      const handler = kind === 'xlsx' ? exportConfig?.onExportExcel : exportConfig?.onExportPdf
+      if (handler) {
+        await handler()
+        setShellFlash({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} cho "${activeExportTitle}".` })
+      } else {
+        const extracted = extractTableFromDocument(document, activeExportTitle)
+        if (!extracted) {
+          throw new Error(`Màn hình "${activeExportTitle}" đang tải dữ liệu để kết xuất. Vui lòng thử lại sau giây lát.`)
+        }
+        const payload = {
+          title: extracted.title || activeExportTitle,
+          subtitle: `Phân hệ: ${activeModule.label} — Tổng ${extracted.rows.length} dòng`,
+          sheetName: 'DuLieuManHinh',
+          columns: extracted.columns,
+          rows: extracted.rows,
+          landscape: (extracted.columns?.length || 0) > 6,
+        }
+        if (kind === 'xlsx') await exportTableXlsx(payload)
+        else await exportTablePdf(payload)
+        setShellFlash({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} cho "${payload.title}".` })
+      }
+    } catch (e) {
+      setShellFlash({ ok: false, text: e?.message || 'Không thể kết xuất tệp từ màn hình hiện tại.' })
+    } finally {
+      setExportBusy('')
+    }
+  }
+
+  const handleSsoLogout = async () => {
+    try {
+      const res = await logoutSession()
+      setSession(getSessionState())
+      setUser(null)
+      if (res?.ssoLogoutUrl) {
+        window.location.assign(res.ssoLogoutUrl)
+        return
+      }
+      setShellFlash({ ok: true, text: 'Đã đăng xuất khỏi phiên MiniSSO.' })
+    } catch (e) {
+      setShellFlash({ ok: false, text: e?.message || 'Không thể đăng xuất.' })
+    }
   }
 
   return (
     <div className="htc-shell">
       <header className="htc-topbar">
-        <button
-          type="button"
-          className="htc-hamburger"
-          onClick={() => setMobileNavOpen(o => !o)}
-          aria-label="Mở menu"
-          aria-expanded={mobileNavOpen}
-        >
-          ☰
-        </button>
+        <div className="htc-topbar-left">
+          <button
+            type="button"
+            className="htc-hamburger"
+            onClick={() => setMobileNavOpen(o => !o)}
+            aria-label="Mở menu điều hướng"
+            aria-expanded={mobileNavOpen}
+          >
+            ☰
+          </button>
 
-        <Link to="/" className="htc-brand" onClick={() => { setNavQuery(''); setMobileNavOpen(false) }}>
-          <div className="htc-brand-mark">HTC</div>
-          <div>
-            <div className="htc-brand-name">MiniHTC</div>
-            <div className="htc-brand-sub">Enterprise ERP</div>
-          </div>
-        </Link>
+          <Link to="/" className="htc-brand" onClick={() => { setNavQuery(''); setMobileNavOpen(false) }}>
+            <div className="htc-brand-mark">HTC</div>
+            <div>
+              <div className="htc-brand-name">MiniHTC</div>
+              <div className="htc-brand-sub">Enterprise ERP</div>
+            </div>
+          </Link>
+        </div>
 
-        <nav className="htc-top-tabs" aria-label="Phân hệ chính">
-          {TOP_MODULES.map(mod => (
-            <button
-              key={mod.id}
-              type="button"
-              className={`htc-top-tab ${activeModule.id === mod.id ? 'active' : ''}`}
-              onClick={() => handleSelectTopModule(mod)}
-            >
-              <Icon name={mod.icon} size={15} />
-              <span>{mod.label}</span>
-            </button>
-          ))}
-        </nav>
+        <div className="htc-top-context" aria-label="Vị trí màn hình hiện tại">
+          <span className="htc-top-crumb-group">{activeModule.label}</span>
+          <span className="htc-top-crumb-sep">/</span>
+          <strong className="htc-top-crumb-page" title={pageTitle}>{pageTitle}</strong>
+        </div>
 
         <div className="htc-top-right">
+          <button
+            type="button"
+            className="htc-top-btn export-xlsx"
+            disabled={Boolean(exportBusy)}
+            onClick={() => handleTopExport('xlsx')}
+            title={`Xuất Excel (.xlsx) · ${activeExportTitle}`}
+          >
+            <Icon name="file" size={14} />
+            <span>{exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="htc-top-btn export-pdf"
+            disabled={Boolean(exportBusy)}
+            onClick={() => handleTopExport('pdf')}
+            title={`In / Tải PDF · ${activeExportTitle}`}
+          >
+            <Icon name="printer" size={14} />
+            <span>{exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}</span>
+          </button>
+
           <button
             type="button"
             className="htc-top-btn"
@@ -223,30 +338,30 @@ function Shell() {
             title="Tìm nhanh toàn bộ màn hình (Ctrl+K)"
           >
             <Icon name="search" size={14} />
-            <span>Tìm nhanh</span>
+            <span className="htc-top-hide-sm">Tìm nhanh</span>
             <span className="htc-kbd">Ctrl+K</span>
           </button>
 
           <button
             type="button"
-            className="htc-top-btn"
-            onClick={() => setShowAuth(true)}
-            title="Phiên xác thực JWT"
+            className={`htc-top-btn ${isAuthed ? '' : 'primary-sso'}`}
+            onClick={() => (isAuthed ? setShowAuth(true) : startSsoLogin(session?.ssoLoginUrl))}
+            title={isAuthed ? 'Thông tin tài khoản & Tổ chức (MiniSSO)' : 'Đăng nhập tập trung qua MiniSSO (OAuth2/OIDC)'}
           >
-            <span className={`htc-user-dot ${user ? 'on' : 'off'}`} />
-            <span>{user ? user.name : 'Đăng nhập'}</span>
+            <span className={`htc-user-dot ${isAuthed ? 'on' : 'off'}`} />
+            <span>{isAuthed ? `${tenantPrefix}${displayName}` : 'Đăng nhập MiniSSO'}</span>
           </button>
 
-          <a
-            className="htc-top-btn"
-            href="https://minisso.onrender.com/portal"
-            target="_blank"
-            rel="noreferrer"
-            title="Mở Cổng dịch vụ Khách hàng"
-          >
-            <span>Portal</span>
-            <Icon name="external" size={13} />
-          </a>
+          {isAuthed && (
+            <button
+              type="button"
+              className="htc-top-btn"
+              onClick={handleSsoLogout}
+              title="Đăng xuất khỏi phiên MiniSSO"
+            >
+              <span>Đăng xuất</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -271,6 +386,14 @@ function Shell() {
               aria-label="Thu gọn thanh điều hướng"
             >
               <Icon name="panelLeft" size={15} />
+            </button>
+            <button
+              type="button"
+              className="htc-sidebar-close"
+              onClick={() => setMobileNavOpen(false)}
+              aria-label="Đóng menu"
+            >
+              ✕
             </button>
           </div>
 
@@ -375,32 +498,34 @@ function Shell() {
           </nav>
 
           <div className="htc-sidebar-foot">
-            <span>{SCREENS_CATALOG.length.toLocaleString('vi-VN')} chức năng</span>
-            <button
-              type="button"
-              className="btn xs ghost"
-              onClick={() => setCmdOpen(true)}
+            <a
+              href={session?.ssoPortalUrl || 'https://minisso.onrender.com/portal'}
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: 'var(--brand)', fontWeight: 700, textDecoration: 'none' }}
             >
-              Ctrl+K
-            </button>
+              ← Cổng VinaCore
+            </a>
+            <span>{SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn</span>
           </div>
         </aside>
 
         <div className="htc-main">
-          <div className="htc-subbar">
-            <div className="breadcrumb">
-              <span>MiniHTC</span>
-              <span>/</span>
-              <span>{activeModule.label}</span>
-              <span>/</span>
-              <strong>{pageTitle}</strong>
-            </div>
-            <div className="row">
-              <span className="pill">{activeModule.label}</span>
-            </div>
-          </div>
-
           <main className={`content-body ${isScreenView ? 'full-bleed' : ''}`}>
+            {ssoError && (
+              <div className="flash err">
+                <span>Lỗi đăng nhập MiniSSO: {ssoError}</span>
+                <div className="row">
+                  <button type="button" className="btn xs" onClick={() => startSsoLogin(session?.ssoLoginUrl)}>
+                    Thử đăng nhập lại qua MiniSSO
+                  </button>
+                  <button type="button" className="btn xs gray" onClick={() => setSsoError('')}>
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            )}
+            {shellFlash && <Flash msg={shellFlash} onClose={() => setShellFlash(null)} />}
             <Outlet />
           </main>
         </div>
@@ -413,17 +538,28 @@ function Shell() {
         onNavigate={p => nav(p)}
       />
 
-      {showAuth && <AuthModal onClose={() => setShowAuth(false)} onSuccess={() => { setUser(getAuthUser()); setShowAuth(false) }} />}
+      {showAuth && (
+        <AuthModal
+          session={session}
+          onClose={() => setShowAuth(false)}
+          onSuccess={() => {
+            setSession(getSessionState())
+            setUser(getAuthUser())
+            setShowAuth(false)
+          }}
+        />
+      )}
 
       <VinaCopilotDrawer
-        key={user?.sub || user?.role || 'guest'}
+        key={`${session?.tenant || 'default'}-${user?.sub || user?.role || 'guest'}`}
         botName="HtcErpCopilot"
         roleLabel={user?.role || 'Guest'}
         authToken={getStoredToken() || null}
+        ssoLoginUrl={session?.ssoLoginUrl || '/api/auth/sso/login'}
         welcomeMessage={
           user
             ? `Xin chào ${user.name} (Vai trò: ${user.role}). Tôi có thể tổng hợp KPI điều hành, tra 493 mã lỗi, tìm ${SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn hình & 315 mẫu Excel/PDF, xem danh sách chờ duyệt hoặc phê duyệt SO / Bảo lãnh.`
-            : `Xin chào! Tôi là HtcErpCopilot. Bạn có thể tra 493 mã lỗi và tìm ${SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn hình & 315 mẫu Excel/PDF ngay, hoặc đăng nhập để xem KPI điều hành và phê duyệt SO / Bảo lãnh.`
+            : `Xin chào! Tôi là HtcErpCopilot. Bạn có thể tra 493 mã lỗi và tìm ${SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn hình & 315 mẫu Excel/PDF ngay, hoặc đăng nhập MiniSSO để xem KPI điều hành và phê duyệt SO / Bảo lãnh.`
         }
         suggestedPrompts={[
           'Tổng hợp chỉ số KPI điều hành SO, tồn kho VIN, bảo lãnh, RO',
@@ -454,21 +590,23 @@ function LegacyHtmlCatchAll() {
  */
 export default function App() {
   return (
-    <Routes>
-      <Route element={<Shell />}>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/mod/sales" element={<SalesModulePage />} />
-        <Route path="/mod/warehouse" element={<WarehouseModulePage />} />
-        <Route path="/mod/finance" element={<FinanceModulePage />} />
-        <Route path="/mod/service" element={<ServiceModulePage />} />
-        <Route path="/mod/warranty" element={<WarrantyModulePage />} />
-        <Route path="/mod/master" element={<MasterModulePage />} />
-        <Route path="/mod/reports" element={<ReportsHubPage />} />
-        <Route path="/mod/operations" element={<OperationsPage />} />
-        <Route path="/mod/closure" element={<ParityClosurePage />} />
-        <Route path="/screen/*" element={<ScreenViewerPage />} />
-        <Route path="*" element={<LegacyHtmlCatchAll />} />
-      </Route>
-    </Routes>
+    <VinaPageExportProvider>
+      <Routes>
+        <Route element={<Shell />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/mod/sales" element={<SalesModulePage />} />
+          <Route path="/mod/warehouse" element={<WarehouseModulePage />} />
+          <Route path="/mod/finance" element={<FinanceModulePage />} />
+          <Route path="/mod/service" element={<ServiceModulePage />} />
+          <Route path="/mod/warranty" element={<WarrantyModulePage />} />
+          <Route path="/mod/master" element={<MasterModulePage />} />
+          <Route path="/mod/reports" element={<ReportsHubPage />} />
+          <Route path="/mod/operations" element={<OperationsPage />} />
+          <Route path="/mod/closure" element={<ParityClosurePage />} />
+          <Route path="/screen/*" element={<ScreenViewerPage />} />
+          <Route path="*" element={<LegacyHtmlCatchAll />} />
+        </Route>
+      </Routes>
+    </VinaPageExportProvider>
   )
 }

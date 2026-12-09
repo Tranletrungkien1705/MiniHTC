@@ -1,15 +1,15 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, isAuthenticated } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 import { Icon, StatusTimeline, WorkflowStepper } from '../components/EnterprisePrimitives'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const WAR_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'warranty')
 
 export default function WarrantyModulePage() {
   const [tab, setTab] = useQueryTab('claims', ['claims', 'reports', 'screens'])
   const [msg, setMsg] = useState(null)
-  const [exportBusy, setExportBusy] = useState('')
 
   const [claims, setClaims] = useState([])
   const [claimDetail, setClaimDetail] = useState(null)
@@ -63,61 +63,45 @@ export default function WarrantyModulePage() {
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
-  const handleExport = async (kind) => {
-    setExportBusy(kind)
-    setMsg(null)
-    try {
-      let payload
-      if (tab === 'claims') {
-        payload = {
-          title: 'Danh sách Yêu cầu Bảo hành Xe',
-          subtitle: `Tổng số ${claims.length} yêu cầu bảo hành`,
-          sheetName: 'YeuCauBaoHanh',
-          columns: ['Số Claim', 'VIN', 'Đại lý', 'Mã lỗi', 'Tiền PT', 'Tiền công', 'Tổng cộng', 'Trạng thái'],
-          rows: claims.map(c => [c.claimNo || '', c.vin || '', c.dealerCode || '—', c.errorCode || '—', fmtMoney(c.partsCost), fmtMoney(c.laborCost), fmtMoney(c.total), c.status || '']),
-        }
-      } else if (tab === 'reports') {
-        payload = {
-          title: 'Báo cáo Bảo hành Hãng HTC',
-          subtitle: `Tổng số ${reports.length} báo cáo bảo hành`,
-          sheetName: 'BaoCaoBaoHanh',
-          columns: ['Số BC', 'Đại lý', 'VIN', 'Ngày gửi', 'Tổng tiền', 'Trạng thái'],
-          rows: reports.map(r => [String(r.warrantyReportNo || r.claimNo || r.id || ''), r.dealerCode || '—', r.vin || '—', fmtDate(r.createdDate || r.reportDate), fmtMoney(r.totalAmount || r.total), r.status || r.claimStatus || '']),
-        }
-      } else {
-        payload = {
-          title: 'Danh mục Màn hình Bảo hành & CSKH',
-          subtitle: `Tổng số ${WAR_SCREENS.length} màn hình`,
-          sheetName: 'ManHinhBaoHanh',
-          columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
-          rows: WAR_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
-        }
+  const buildWarrantyExportPayload = useCallback(() => {
+    if (tab === 'claims') {
+      return {
+        title: 'Danh sách Yêu cầu Bảo hành Xe',
+        subtitle: `Tổng số ${claims.length} yêu cầu bảo hành`,
+        sheetName: 'YeuCauBaoHanh',
+        columns: ['Số Claim', 'VIN', 'Đại lý', 'Mã lỗi', 'Tiền PT', 'Tiền công', 'Tổng cộng', 'Trạng thái'],
+        rows: claims.map(c => [c.claimNo || '', c.vin || '', c.dealerCode || '—', c.errorCode || '—', fmtMoney(c.partsCost), fmtMoney(c.laborCost), fmtMoney(c.total), c.status || '']),
       }
-      if (kind === 'xlsx') await exportTableXlsx(payload)
-      else await exportTablePdf(payload)
-      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
-    } catch (e) {
-      setMsg({ ok: false, text: e.message || 'Không thể kết xuất dữ liệu.' })
-    } finally {
-      setExportBusy('')
     }
-  }
+    if (tab === 'reports') {
+      return {
+        title: 'Báo cáo Bảo hành Hãng HTC',
+        subtitle: `Tổng số ${reports.length} báo cáo bảo hành`,
+        sheetName: 'BaoCaoBaoHanh',
+        columns: ['Số BC', 'Đại lý', 'VIN', 'Ngày gửi', 'Tổng tiền', 'Trạng thái'],
+        rows: reports.map(r => [String(r.warrantyReportNo || r.claimNo || r.id || ''), r.dealerCode || '—', r.vin || '—', fmtDate(r.createdDate || r.reportDate), fmtMoney(r.totalAmount || r.total), r.status || r.claimStatus || '']),
+      }
+    }
+    return {
+      title: 'Danh mục Màn hình Bảo hành & CSKH',
+      subtitle: `Tổng số ${WAR_SCREENS.length} màn hình`,
+      sheetName: 'ManHinhBaoHanh',
+      columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
+      rows: WAR_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
+    }
+  }, [tab, claims, reports])
+
+  useVinaPageExport({
+    title: tab === 'claims' ? 'Yêu cầu Bảo hành Xe' : tab === 'reports' ? 'Báo cáo Bảo hành Hãng HTC' : 'Danh mục Màn hình Bảo hành',
+    onExportExcel: () => exportTableXlsx(buildWarrantyExportPayload()),
+    onExportPdf: () => exportTablePdf(buildWarrantyExportPayload()),
+  }, [buildWarrantyExportPayload, tab])
 
   return (
     <div>
       <PageHeader
         title="Bảo hành & Chăm sóc Khách hàng"
         subtitle="Quản lý yêu cầu bảo hành xe, thẩm định chi phí phụ tùng / nhân công và báo cáo bảo hành hãng"
-        actions={
-          <div className="row">
-            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
-              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-            </button>
-            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
-              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
-            </button>
-          </div>
-        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 

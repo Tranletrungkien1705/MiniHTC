@@ -1,15 +1,15 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, getAuthUser, isAuthenticated, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, PopupPickerModal, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 import { Icon, StatusTimeline, WorkflowStepper } from '../components/EnterprisePrimitives'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const SALES_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'sales')
 
 export default function SalesModulePage() {
   const [tab, setTab] = useQueryTab('so', ['so', 'dc', 'do', 'deal', 'screens'])
   const [msg, setMsg] = useState(null)
-  const [exportBusy, setExportBusy] = useState('')
 
   // 1. Sales Orders
   const [soList, setSoList] = useState([])
@@ -290,7 +290,7 @@ export default function SalesModulePage() {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
-  const buildSalesExportPayload = () => {
+  const buildSalesExportPayload = useCallback(() => {
     if (tab === 'so') {
       return {
         title: 'Danh sách Đơn đặt hàng Đại lý (SOR)',
@@ -334,37 +334,19 @@ export default function SalesModulePage() {
       columns: ['STT', 'Tên màn hình', 'Mã tệp'],
       rows: SALES_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
     }
-  }
+  }, [tab, soList, dcList, doList, deals])
 
-  const handleExport = async (kind) => {
-    setExportBusy(kind)
-    try {
-      const payload = buildSalesExportPayload()
-      if (kind === 'xlsx') await exportTableXlsx(payload)
-      else await exportTablePdf(payload)
-      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
-    } catch (err) {
-      setMsg({ ok: false, text: err.message || 'Không thể kết xuất dữ liệu.' })
-    } finally {
-      setExportBusy('')
-    }
-  }
+  useVinaPageExport({
+    title: tab === 'so' ? 'Đơn đặt hàng Đại lý (SOR)' : tab === 'dc' ? 'Hợp đồng đại lý (DC)' : tab === 'do' ? 'Lệnh xuất xe (DO)' : tab === 'deal' ? 'Giao dịch bán lẻ' : 'Danh mục Màn hình Bán hàng',
+    onExportExcel: () => exportTableXlsx(buildSalesExportPayload()),
+    onExportPdf: () => exportTablePdf(buildSalesExportPayload()),
+  }, [buildSalesExportPayload, tab])
 
   return (
     <div>
       <PageHeader
         title="Bán hàng & Phân phối Đại lý"
         subtitle="Quản lý Đơn đặt hàng (SOR), Hợp đồng đại lý (DC), Lệnh xuất xe (DO) và Giao dịch bán lẻ"
-        actions={
-          <div className="row">
-            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
-              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-            </button>
-            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
-              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'Tải PDF'}
-            </button>
-          </div>
-        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 

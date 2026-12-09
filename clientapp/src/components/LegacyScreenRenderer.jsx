@@ -4,6 +4,7 @@ import { exportTablePdf, exportTableXlsx, fmtDate, isAuthenticated, rawApiFetch 
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import legacyRedirects from '../data/legacyRedirects.json'
 import { cleanScreenText, Flash, Modal, Pager, StatusBadge, getPropCI, useClientPager } from './UiKit'
+import { useVinaPageExport, useVinaPageExportContext } from '../vinacore-ui'
 
 let schemasCache = null
 let schemasPromise = null
@@ -169,12 +170,11 @@ function toSpaHref(href) {
   return h
 }
 
-function KanbanLegacyView({ schema, title, onExportMsg }) {
+function KanbanLegacyView({ schema, title }) {
   const nav = useNavigate()
   const [board, setBoard] = useState({ total: 0, columns: [] })
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
-  const [exportBusy, setExportBusy] = useState('')
 
   const loadBoard = useCallback(async () => {
     const ok = await isAuthenticated()
@@ -199,31 +199,27 @@ function KanbanLegacyView({ schema, title, onExportMsg }) {
 
   const STAGE_NAMES = { HRO: 'Mới tạo', INGA: 'Đang sửa', RPRD: 'Sửa xong', CEND: 'Kiểm tra cuối', PAID: 'Đã TT', FNS: 'Đã giao xe' }
 
-  const handleExport = async (kind) => {
-    setExportBusy(kind)
-    try {
-      const rows = []
-      for (const col of board.columns) {
-        for (const r of (col.items || [])) {
-          rows.push([STAGE_NAMES[col.status] || col.status, r.rONo || r.roNo || '', r.licensePlate || '', r.cusName || '—', fmtDate(r.planedDeliveryDate)])
-        }
+  const buildKanbanPayload = useCallback(() => {
+    const rows = []
+    for (const col of board.columns) {
+      for (const r of (col.items || [])) {
+        rows.push([STAGE_NAMES[col.status] || col.status, r.rONo || r.roNo || '', r.licensePlate || '', r.cusName || '—', fmtDate(r.planedDeliveryDate)])
       }
-      const payload = {
-        title,
-        subtitle: `Tổng số ${board.total} lệnh sửa chữa trên bảng Kanban`,
-        sheetName: 'TienDoXuong',
-        columns: ['Trạng thái', 'Số RO', 'Biển số', 'Khách hàng', 'Dự kiến giao'],
-        rows: rows.length > 0 ? rows : [['—', '—', '—', '—', '—']],
-      }
-      if (kind === 'xlsx') await exportTableXlsx(payload)
-      else await exportTablePdf(payload)
-      onExportMsg?.({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel' : 'PDF'} bảng tiến độ xưởng.` })
-    } catch (e) {
-      onExportMsg?.({ ok: false, text: e.message })
-    } finally {
-      setExportBusy('')
     }
-  }
+    return {
+      title,
+      subtitle: `Tổng số ${board.total} lệnh sửa chữa trên bảng Kanban`,
+      sheetName: 'TienDoXuong',
+      columns: ['Trạng thái', 'Số RO', 'Biển số', 'Khách hàng', 'Dự kiến giao'],
+      rows: rows.length > 0 ? rows : [['—', '—', '—', '—', '—']],
+    }
+  }, [board, title])
+
+  useVinaPageExport({
+    title,
+    onExportExcel: () => exportTableXlsx(buildKanbanPayload()),
+    onExportPdf: () => exportTablePdf(buildKanbanPayload()),
+  }, [buildKanbanPayload, title])
 
   return (
     <div>
@@ -234,8 +230,6 @@ function KanbanLegacyView({ schema, title, onExportMsg }) {
           <span className="pill ok">Tổng RO: {board.total}</span>
         </div>
         <div className="row">
-          <button type="button" className="btn xs success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>Xuất Excel (.xlsx)</button>
-          <button type="button" className="btn xs ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>In / Tải PDF</button>
           <button type="button" className="btn xs" onClick={loadBoard}>{loading ? 'Đang tải...' : 'Làm mới'}</button>
         </div>
       </div>
@@ -287,7 +281,6 @@ export default function LegacyScreenRenderer({ fileName }) {
   const [usingParity, setUsingParity] = useState(false)
   const [msg, setMsg] = useState(null)
   const [infoNotice, setInfoNotice] = useState('')
-  const [exportBusy, setExportBusy] = useState('')
   const [detailRow, setDetailRow] = useState(null)
   const [createModal, setCreateModal] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -405,6 +398,69 @@ export default function LegacyScreenRenderer({ fileName }) {
   }, [rows, searchQ])
 
   const pager = useClientPager(filteredRows, 15)
+  const { setExportConfig } = useVinaPageExportContext()
+  const title = cleanScreenText(schema?.title || catalogMeta?.title || fileName) || 'Màn hình nghiệp vụ'
+
+  const buildLegacyExportPayload = useCallback(() => {
+    if (schema?.kind === 'info' || schema?.kind === 'menu') {
+      const links = schema.links || []
+      return {
+        title,
+        subtitle: `Tổng số ${links.length} chức năng liên kết`,
+        sheetName: (schema.parityCode || 'ScreenLinks').slice(0, 30),
+        columns: ['STT', 'Tên chức năng', 'Đường dẫn'],
+        rows: links.length > 0
+          ? links.map((lk, idx) => [String(idx + 1), cleanScreenText(lk.label) || lk.href || '—', toSpaHref(lk.href)])
+          : [['—', title, '—']],
+      }
+    }
+    if (schema?.kind === 'auth_form') {
+      const fieldsDef = schema.fields || []
+      return {
+        title,
+        subtitle: 'Biểu mẫu nhập liệu hệ thống',
+        sheetName: (schema.parityCode || 'BieuMau').slice(0, 30),
+        columns: ['Trường thông tin', 'Giá trị'],
+        rows: fieldsDef.length > 0
+          ? fieldsDef.map(f => {
+              const k = f.field || f.id
+              const val = f.type === 'password' ? '••••••' : (filterVals[k] ?? '—')
+              return [f.label || k, String(val || '—')]
+            })
+          : [['Màn hình', title]],
+      }
+    }
+    const exportCols = columns.filter(c => c.key !== '__index__')
+    const colHeaders = exportCols.length > 0 ? exportCols.map(c => c.label) : ['Hạng mục', 'Giá trị']
+    const exportRows = filteredRows.map(r =>
+      exportCols.length > 0
+        ? exportCols.map(c => {
+            const v = getPropCI(r, c.key)
+            return v === null || v === undefined ? '' : String(v)
+          })
+        : [resolveRowIdentifier(r, schema) || '—', JSON.stringify(r)]
+    )
+    return {
+      title,
+      subtitle: `Tổng số ${filteredRows.length} bản ghi`,
+      sheetName: (schema?.parityCode || 'Screen').slice(0, 30),
+      columns: colHeaders,
+      rows: exportRows.length > 0 ? exportRows : [colHeaders.map(() => '—')],
+      landscape: colHeaders.length > 6,
+    }
+  }, [schema, title, columns, filteredRows, filterVals])
+
+  useEffect(() => {
+    if (redirectTarget || !schemaReady || !schema || schema.kind === 'kanban') {
+      return undefined
+    }
+    setExportConfig({
+      title,
+      onExportExcel: () => exportTableXlsx(buildLegacyExportPayload()),
+      onExportPdf: () => exportTablePdf(buildLegacyExportPayload()),
+    })
+    return () => setExportConfig(null)
+  }, [redirectTarget, schemaReady, schema, title, buildLegacyExportPayload, setExportConfig])
 
   if (redirectTarget) {
     return <Navigate to={`/screen/${encodeURIComponent(redirectTarget)}`} replace />
@@ -418,13 +474,11 @@ export default function LegacyScreenRenderer({ fileName }) {
     )
   }
 
-  const title = cleanScreenText(schema.title || catalogMeta?.title || fileName) || 'Màn hình nghiệp vụ'
-
   if (schema.kind === 'kanban') {
     return (
       <>
         {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
-        <KanbanLegacyView schema={schema} title={title} onExportMsg={setMsg} />
+        <KanbanLegacyView schema={schema} title={title} />
       </>
     )
   }
@@ -574,38 +628,6 @@ export default function LegacyScreenRenderer({ fileName }) {
     }
   }
 
-  const handleExport = async (kind) => {
-    setExportBusy(kind)
-    setMsg(null)
-    try {
-      const exportCols = columns.filter(c => c.key !== '__index__')
-      const colHeaders = exportCols.length > 0 ? exportCols.map(c => c.label) : ['Hạng mục', 'Giá trị']
-      const exportRows = filteredRows.map(r =>
-        exportCols.length > 0
-          ? exportCols.map(c => {
-              const v = getPropCI(r, c.key)
-              return v === null || v === undefined ? '' : String(v)
-            })
-          : [resolveRowIdentifier(r, schema) || '—', JSON.stringify(r)]
-      )
-      const payload = {
-        title,
-        subtitle: `Tổng số ${filteredRows.length} bản ghi`,
-        sheetName: (schema.parityCode || 'Screen').slice(0, 30),
-        columns: colHeaders,
-        rows: exportRows.length > 0 ? exportRows : [colHeaders.map(() => '—')],
-        landscape: colHeaders.length > 6,
-      }
-      if (kind === 'xlsx') await exportTableXlsx(payload)
-      else await exportTablePdf(payload)
-      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} cho "${title}".` })
-    } catch (e) {
-      setMsg({ ok: false, text: e.message || 'Không thể kết xuất tệp.' })
-    } finally {
-      setExportBusy('')
-    }
-  }
-
   if (schema.kind === 'auth_form') {
     const fieldsDef = schema.fields || []
     return (
@@ -614,10 +636,6 @@ export default function LegacyScreenRenderer({ fileName }) {
           <div className="row">
             <button type="button" className="btn xs gray" onClick={() => nav(-1)}>← Quay lại</button>
             <b style={{ fontSize: 15, color: 'var(--brand)' }}>{title}</b>
-          </div>
-          <div className="row">
-            <button type="button" className="btn xs success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>Xuất Excel (.xlsx)</button>
-            <button type="button" className="btn xs ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>In / Tải PDF</button>
           </div>
         </div>
         {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
@@ -666,12 +684,6 @@ export default function LegacyScreenRenderer({ fileName }) {
           {(schema.createEndpoint || usingParity || schema.kind === 'crud') && (
             <button type="button" className="btn xs" onClick={() => openCreateModal(null)}>+ Thêm mới</button>
           )}
-          <button type="button" className="btn xs success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
-            {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-          </button>
-          <button type="button" className="btn xs ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
-            {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
-          </button>
           <button type="button" className="btn xs gray" onClick={() => loadData(schema, filterVals)}>
             {loading ? 'Đang tải...' : 'Làm mới'}
           </button>

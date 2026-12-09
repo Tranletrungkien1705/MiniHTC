@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { downloadExportFile, exportTablePdf, exportTableXlsx, getApiKey } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, useQueryTab } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const RPT_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'reports')
 
@@ -23,7 +24,6 @@ export default function ReportsHubPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [reportPreview, setReportPreview] = useState(null)
-  const [exportBusy, setExportBusy] = useState('')
   const [exportMsg, setExportMsg] = useState(null)
 
   // Kho 284 mẫu Crystal Report (.rpt -> PdfSharpCore & ClosedXML)
@@ -133,71 +133,60 @@ export default function ReportsHubPage() {
 
   const xlsSlice = xlsFiltered.slice((xlsPage - 1) * xlsPageSize, xlsPage * xlsPageSize)
 
-  const handleExport = async (kind) => {
-    setExportBusy(kind)
-    setExportMsg(null)
-    try {
-      if (group === 'xls315') {
-        const payload = {
-          title: 'Danh mục 315 Mẫu Xuất Excel & PDF (.xls → ClosedXML / PdfSharpCore)',
-          subtitle: `Đang lọc ${xlsFiltered.length} / ${xlsMeta.total} mẫu Excel kế thừa`,
-          sheetName: 'Kho315MauExcel',
-          columns: ['STT', 'Mã Code', 'Tệp mẫu (.xls/.xlsx)', 'Tiêu đề nghiệp vụ', 'Phân hệ', 'Form nguồn', 'Dự án'],
-          rows: xlsFiltered.map((it, idx) => [
-            String(idx + 1),
-            it.code,
-            it.fileName,
-            it.title,
-            it.module,
-            it.sourceForm || '—',
-            it.project,
-          ]),
-          landscape: true,
-        }
-        if (kind === 'xlsx') await exportTableXlsx(payload)
-        else await exportTablePdf(payload)
-        setExportMsg({ ok: true, text: `Đã xuất danh mục 315 mẫu Excel (${xlsFiltered.length} dòng).` })
-      } else if (group === 'rpt284') {
-        const payload = {
-          title: 'Danh mục 284 Mẫu In Crystal Report (.rpt → PdfSharpCore)',
-          subtitle: `Đang lọc ${rptFiltered.length} / ${rptMeta.total} mẫu in`,
-          sheetName: 'Kho284MauIn',
-          columns: ['STT', 'Mã mẫu (.rpt)', 'Tên mẫu báo cáo', 'Phân hệ', 'Nguồn'],
-          rows: rptFiltered.map((it, idx) => [
-            String(idx + 1),
-            it.fileName,
-            it.title,
-            it.module,
-            it.project,
-          ]),
-        }
-        if (kind === 'xlsx') await exportTableXlsx(payload)
-        else await exportTablePdf(payload)
-        setExportMsg({ ok: true, text: `Đã xuất danh mục mẫu in (${rptFiltered.length} dòng).` })
-      } else {
-        const grpLabel = GROUPS.find(g => g.key === group)?.label || 'Tất cả Báo cáo'
-        const payload = {
-          title: `Danh mục Báo cáo Quản trị — ${grpLabel}`,
-          subtitle: `Tổng số ${filtered.length} báo cáo đang hiển thị`,
-          sheetName: 'DanhMucBaoCao',
-          columns: ['STT', 'Tên báo cáo', 'Nhóm nghiệp vụ', 'Mã màn hình'],
-          rows: filtered.map((s, idx) => [
-            String(idx + 1),
-            cleanScreenText(s.title) || s.title,
-            GROUPS.find(g => g.test && g.test(s.file + ' ' + s.title))?.label || 'Báo cáo Quản trị',
-            s.file,
-          ]),
-        }
-        if (kind === 'xlsx') await exportTableXlsx(payload)
-        else await exportTablePdf(payload)
-        setExportMsg({ ok: true, text: `Đã xuất danh mục báo cáo (${filtered.length} dòng).` })
+  const buildReportsExportPayload = useCallback(() => {
+    if (group === 'xls315') {
+      return {
+        title: 'Danh mục 315 Mẫu Xuất Excel & PDF (.xls → ClosedXML / PdfSharpCore)',
+        subtitle: `Đang lọc ${xlsFiltered.length} / ${xlsMeta.total} mẫu Excel kế thừa`,
+        sheetName: 'Kho315MauExcel',
+        columns: ['STT', 'Mã Code', 'Tệp mẫu (.xls/.xlsx)', 'Tiêu đề nghiệp vụ', 'Phân hệ', 'Form nguồn', 'Dự án'],
+        rows: xlsFiltered.map((it, idx) => [
+          String(idx + 1),
+          it.code,
+          it.fileName,
+          it.title,
+          it.module,
+          it.sourceForm || '—',
+          it.project,
+        ]),
+        landscape: true,
       }
-    } catch (e) {
-      setExportMsg({ ok: false, text: e.message || 'Không thể kết xuất tệp.' })
-    } finally {
-      setExportBusy('')
     }
-  }
+    if (group === 'rpt284') {
+      return {
+        title: 'Danh mục 284 Mẫu In Crystal Report (.rpt → PdfSharpCore)',
+        subtitle: `Đang lọc ${rptFiltered.length} / ${rptMeta.total} mẫu in`,
+        sheetName: 'Kho284MauIn',
+        columns: ['STT', 'Mã mẫu (.rpt)', 'Tên mẫu báo cáo', 'Phân hệ', 'Nguồn'],
+        rows: rptFiltered.map((it, idx) => [
+          String(idx + 1),
+          it.fileName,
+          it.title,
+          it.module,
+          it.project,
+        ]),
+      }
+    }
+    const grpLabel = GROUPS.find(g => g.key === group)?.label || 'Tất cả Báo cáo'
+    return {
+      title: `Danh mục Báo cáo Quản trị — ${grpLabel}`,
+      subtitle: `Tổng số ${filtered.length} báo cáo đang hiển thị`,
+      sheetName: 'DanhMucBaoCao',
+      columns: ['STT', 'Tên báo cáo', 'Nhóm nghiệp vụ', 'Mã màn hình'],
+      rows: filtered.map((s, idx) => [
+        String(idx + 1),
+        cleanScreenText(s.title) || s.title,
+        GROUPS.find(g => g.test && g.test(s.file + ' ' + s.title))?.label || 'Báo cáo Quản trị',
+        s.file,
+      ]),
+    }
+  }, [group, xlsFiltered, xlsMeta.total, rptFiltered, rptMeta.total, filtered])
+
+  useVinaPageExport({
+    title: group === 'xls315' ? 'Kho 315 Mẫu Excel & PDF' : group === 'rpt284' ? 'Kho 284 Mẫu In PDF' : `Báo cáo Quản trị (${GROUPS.find(g => g.key === group)?.label || 'Tất cả'})`,
+    onExportExcel: () => exportTableXlsx(buildReportsExportPayload()),
+    onExportPdf: () => exportTablePdf(buildReportsExportPayload()),
+  }, [buildReportsExportPayload, group])
 
   const handleDownloadRpt = async (item, ext) => {
     const busyId = `${item.id}:${ext}`
@@ -236,16 +225,6 @@ export default function ReportsHubPage() {
       <PageHeader
         title="Trung tâm Báo cáo Quản trị"
         subtitle="Tổng hợp hệ thống báo cáo điều hành Bán hàng, Kho xe, Tài chính - Bảo lãnh, Dịch vụ - Bảo hành & Kho 284 mẫu in PDF"
-        actions={
-          <div className="row">
-            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
-              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-            </button>
-            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
-              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'Tải PDF'}
-            </button>
-          </div>
-        }
       />
       {exportMsg && <Flash msg={exportMsg} onClose={() => setExportMsg(null)} />}
 

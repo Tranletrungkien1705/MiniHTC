@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, isAuthenticated } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 import { Icon, StatusTimeline, WorkflowStepper } from '../components/EnterprisePrimitives'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const SER_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'service')
 const RO_FLOW = ['HRO', 'INGA', 'RPRD', 'CEND', 'PAID', 'FNS']
@@ -18,7 +19,6 @@ const RO_STEP_NAMES = {
 export default function ServiceModulePage() {
   const [tab, setTab] = useQueryTab('ro', ['ro', 'parts', 'screens'])
   const [msg, setMsg] = useState(null)
-  const [exportBusy, setExportBusy] = useState('')
 
   // 1. Repair Orders
   const [ros, setRos] = useState([])
@@ -117,61 +117,49 @@ export default function ServiceModulePage() {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
-  const handleExport = async (kind) => {
-    setExportBusy(kind)
-    setMsg(null)
-    try {
-      let payload
-      if (tab === 'ro') {
-        payload = {
-          title: 'Danh sách Lệnh sửa chữa Xưởng (RO)',
-          subtitle: `Tổng số ${ros.length} lệnh sửa chữa`,
-          sheetName: 'LenhSuaChua_RO',
-          columns: ['Số RO', 'Biển số', 'Khách hàng', 'Số CV', 'Số PT', 'Tổng tiền', 'Trạng thái'],
-          rows: ros.map(r => [r.roNo || r.rONo || r.RONo || '', r.licensePlate || '', r.cusName || '—', String(r.services ?? 0), String(r.parts ?? 0), fmtMoney(r.total), r.status || '']),
-        }
-      } else if (tab === 'parts') {
-        payload = {
-          title: 'Phiếu nhập kho & Đơn đặt hàng Phụ tùng',
-          subtitle: `${stockIns.length} phiếu nhập kho · ${orderParts.length} đơn đặt phụ tùng`,
-          sheetName: 'KhoPhuTung',
-          columns: ['Số phiếu nhập', 'Đại lý', 'Nhà cung cấp', 'Ngày nhập', 'Tổng tiền'],
-          rows: stockIns.map(x => [x.stockInNo || '—', x.dealerCode || '—', x.supplierCode || '—', fmtDate(x.stockInDate || x.createdDate), fmtMoney(x.totalAmount || x.amount)]),
-        }
-      } else {
-        payload = {
-          title: 'Danh mục Màn hình Dịch vụ Xưởng',
-          subtitle: `Tổng số ${SER_SCREENS.length} màn hình`,
-          sheetName: 'ManHinhDichVu',
-          columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
-          rows: SER_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
-        }
+  const buildServiceExportPayload = useCallback(() => {
+    if (tab === 'ro') {
+      return {
+        title: 'Danh sách Lệnh sửa chữa Xưởng (RO)',
+        subtitle: `Tổng số ${ros.length} lệnh sửa chữa`,
+        sheetName: 'LenhSuaChua_RO',
+        columns: ['Số RO', 'Biển số', 'Khách hàng', 'Số CV', 'Số PT', 'Tổng tiền', 'Trạng thái'],
+        rows: ros.map(r => [r.roNo || r.rONo || r.RONo || '', r.licensePlate || '', r.cusName || '—', String(r.services ?? 0), String(r.parts ?? 0), fmtMoney(r.total), r.status || '']),
       }
-      if (kind === 'xlsx') await exportTableXlsx(payload)
-      else await exportTablePdf(payload)
-      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
-    } catch (e) {
-      setMsg({ ok: false, text: e.message || 'Không thể kết xuất dữ liệu.' })
-    } finally {
-      setExportBusy('')
     }
-  }
+    if (tab === 'parts') {
+      const partRows = [
+        ...stockIns.map(x => ['Phiếu nhập kho', x.stockInNo || '—', x.dealerCode || '—', x.supplierCode || '—', fmtDate(x.stockInDate || x.createdDate), fmtMoney(x.totalAmount || x.amount), x.status || '—']),
+        ...orderParts.map(o => ['Đơn đặt PT', o.orderNo || o.orderPartNo || '—', o.dealerCode || '—', o.supplierCode || 'HTC', fmtDate(o.orderDate || o.createdDate), fmtMoney(o.totalAmount || o.amount), o.status || '—']),
+      ]
+      return {
+        title: 'Phiếu nhập kho & Đơn đặt hàng Phụ tùng',
+        subtitle: `${stockIns.length} phiếu nhập kho · ${orderParts.length} đơn đặt phụ tùng`,
+        sheetName: 'KhoPhuTung',
+        columns: ['Loại chứng từ', 'Số chứng từ', 'Đại lý', 'Nhà cung cấp', 'Ngày chứng từ', 'Tổng tiền', 'Trạng thái'],
+        rows: partRows,
+      }
+    }
+    return {
+      title: 'Danh mục Màn hình Dịch vụ Xưởng',
+      subtitle: `Tổng số ${SER_SCREENS.length} màn hình`,
+      sheetName: 'ManHinhDichVu',
+      columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
+      rows: SER_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
+    }
+  }, [tab, ros, stockIns, orderParts])
+
+  useVinaPageExport({
+    title: tab === 'ro' ? 'Lệnh sửa chữa Xưởng (RO)' : tab === 'parts' ? 'Kho phụ tùng & Đặt hàng PT' : 'Danh mục Màn hình Dịch vụ',
+    onExportExcel: () => exportTableXlsx(buildServiceExportPayload()),
+    onExportPdf: () => exportTablePdf(buildServiceExportPayload()),
+  }, [buildServiceExportPayload, tab])
 
   return (
     <div>
       <PageHeader
         title="Dịch vụ Xưởng & Phụ tùng"
         subtitle="Tiếp nhận xe, quản lý Lệnh sửa chữa (RO), Công việc, Phụ tùng và Kho phụ tùng xưởng"
-        actions={
-          <div className="row">
-            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
-              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-            </button>
-            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
-              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
-            </button>
-          </div>
-        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 

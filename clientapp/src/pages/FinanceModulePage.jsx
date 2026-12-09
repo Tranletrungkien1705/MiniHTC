@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { addDaysIso, api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, isAuthenticated, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, Pager, PageHeader, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 import { Icon, StatusTimeline, WorkflowStepper } from '../components/EnterprisePrimitives'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const FIN_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'finance')
 
@@ -19,7 +20,6 @@ function daysUntil(dateVal) {
 export default function FinanceModulePage() {
   const [tab, setTab] = useQueryTab('pm', ['pm', 'grt', 'mort', 'vat', 'screens'])
   const [msg, setMsg] = useState(null)
-  const [exportBusy, setExportBusy] = useState('')
 
   // 1. BankPM
   const [pms, setPms] = useState([])
@@ -259,7 +259,7 @@ export default function FinanceModulePage() {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
-  const buildFinanceExportPayload = () => {
+  const buildFinanceExportPayload = useCallback(() => {
     if (tab === 'pm') {
       return {
         title: 'Danh sách Phiếu Thanh toán Ngân hàng (BankPM)',
@@ -303,37 +303,19 @@ export default function FinanceModulePage() {
       columns: ['STT', 'Tên màn hình', 'Mã tệp'],
       rows: FIN_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
     }
-  }
+  }, [tab, pms, grts, morts, vats])
 
-  const handleExport = async (kind) => {
-    setExportBusy(kind)
-    try {
-      const payload = buildFinanceExportPayload()
-      if (kind === 'xlsx') await exportTableXlsx(payload)
-      else await exportTablePdf(payload)
-      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
-    } catch (err) {
-      setMsg({ ok: false, text: err.message || 'Không thể kết xuất dữ liệu.' })
-    } finally {
-      setExportBusy('')
-    }
-  }
+  useVinaPageExport({
+    title: tab === 'pm' ? 'Thanh toán Ngân hàng (BankPM)' : tab === 'grt' ? 'Bảo lãnh Ngân hàng (BankGrt)' : tab === 'mort' ? 'Thế chấp & Giải chấp Xe' : tab === 'vat' ? 'Hóa đơn VAT HTC' : 'Danh mục Màn hình Tài chính',
+    onExportExcel: () => exportTableXlsx(buildFinanceExportPayload()),
+    onExportPdf: () => exportTablePdf(buildFinanceExportPayload()),
+  }, [buildFinanceExportPayload, tab])
 
   return (
     <div>
       <PageHeader
         title="Tài chính & Bảo lãnh Ngân hàng"
         subtitle="Phiếu thanh toán, Bảo lãnh ngân hàng, Thế chấp / Giải chấp và Hóa đơn VAT"
-        actions={
-          <div className="row">
-            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
-              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-            </button>
-            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
-              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'Tải PDF'}
-            </button>
-          </div>
-        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 

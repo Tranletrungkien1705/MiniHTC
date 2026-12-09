@@ -6,11 +6,11 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, downloadExportFile, fmtDate, fmtMoney, fmtNum, isAuthenticated } from '../api'
+import { api, downloadExportFile, fmtDate, fmtMoney, fmtNum, isAuthenticated, startSsoLogin } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { Flash, PageHeader, StatusBadge } from '../components/UiKit'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
-import { VinaWorkflowMap } from '../vinacore-ui'
+import { VinaWorkflowMap, useVinaPageExport } from '../vinacore-ui'
 
 const EMPTY_STATS = {
   dealers: 0, areas: 0, storages: 0, banks: 0,
@@ -40,7 +40,6 @@ export default function DashboardPage() {
   const nav = useNavigate()
   const [loading, setLoading] = useState(false)
   const [authed, setAuthed] = useState(false)
-  const [exportBusy, setExportBusy] = useState('')
   const [err, setErr] = useState('')
   const [stats, setStats] = useState(EMPTY_STATS)
   const [activeStepId, setActiveStepId] = useState(() => {
@@ -227,21 +226,11 @@ export default function DashboardPage() {
     { label: 'Từ chối / Đã hủy', value: stats.statusBreakdown.rejected, color: '#dc2626' },
   ]
 
-  const handleOverviewExport = async (kind) => {
-    setExportBusy(kind)
-    setErr('')
-    try {
-      if (kind === 'xlsx') {
-        await downloadExportFile('/api/export/overview.xlsx', 'BaoCao_TongHop_VanHanh.xlsx')
-      } else {
-        await downloadExportFile('/api/export/overview.pdf', 'BaoCao_TongHop_VanHanh.pdf')
-      }
-    } catch (e) {
-      setErr(e.message || 'Không thể kết xuất báo cáo tổng hợp.')
-    } finally {
-      setExportBusy('')
-    }
-  }
+  useVinaPageExport({
+    title: 'Bảng điều khiển Điều hành Doanh nghiệp',
+    onExportExcel: () => downloadExportFile('/api/export/overview.xlsx', 'BaoCao_TongHop_VanHanh.xlsx'),
+    onExportPdf: () => downloadExportFile('/api/export/overview.pdf', 'BaoCao_TongHop_VanHanh.pdf'),
+  }, [])
 
   return (
     <div>
@@ -250,12 +239,6 @@ export default function DashboardPage() {
         subtitle={`Số liệu trực tuyến từ 7 phân hệ cốt lõi, Vận hành & Nghiệp vụ đối chiếu (${SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn hình chuẩn hóa)`}
         actions={
           <div className="row">
-            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleOverviewExport('xlsx')}>
-              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-            </button>
-            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleOverviewExport('pdf')}>
-              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
-            </button>
             <button type="button" className="btn sm ghost" onClick={() => nav('/mod/closure')}>Nghiệp vụ Đối chiếu 100%</button>
             <button type="button" className="btn sm" onClick={loadAll}>{loading ? 'Đang đồng bộ...' : 'Làm mới số liệu'}</button>
           </div>
@@ -273,14 +256,32 @@ export default function DashboardPage() {
 
       {!authed && (
         <div className="guard-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <span>Vui lòng đăng nhập tài khoản để đồng bộ số liệu giao dịch trực tuyến từ cơ sở dữ liệu.</span>
-          <button
-            type="button"
-            className="btn sm"
-            onClick={() => window.dispatchEvent(new CustomEvent('minihtc:auth-required'))}
-          >
-            Đăng nhập ngay
-          </button>
+          <span>Vui lòng đăng nhập tập trung qua MiniSSO để đồng bộ số liệu giao dịch trực tuyến từ cơ sở dữ liệu.</span>
+          <div className="row">
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => startSsoLogin()}
+            >
+              Đăng nhập tập trung qua MiniSSO
+            </button>
+            <button
+              type="button"
+              className="btn sm ghost"
+              onClick={() => window.dispatchEvent(new CustomEvent('minihtc:auth-required'))}
+            >
+              Tài khoản nội bộ / API Key
+            </button>
+            <a
+              href="https://minisso.onrender.com/register"
+              target="_blank"
+              rel="noreferrer"
+              className="btn sm ghost"
+              style={{ textDecoration: 'none' }}
+            >
+              Đăng ký tài khoản mới
+            </a>
+          </div>
         </div>
       )}
 

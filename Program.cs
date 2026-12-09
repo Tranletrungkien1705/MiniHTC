@@ -9,6 +9,7 @@ using MiniHTC.Models;
 using MiniHTC.Modules.Closure;
 using MiniHTC.Services;
 using Serilog;
+using VinaCore.Core.Auth;
 using VinaCore.Core.Consent;
 using VinaCore.Core.Copilot;
 using VinaCore.Core.Data;
@@ -134,7 +135,8 @@ app.MapGet("/api/whoami", (ClaimsPrincipal u) => Results.Ok(new
 {
     app = "minihtc",
     sub = u.FindFirst("sub")?.Value, name = u.Identity?.Name ?? u.FindFirst("name")?.Value,
-    email = u.FindFirst("email")?.Value, roles = u.FindAll("role").Select(c => c.Value)
+    email = u.FindFirst("email")?.Value, tenant = u.FindFirst("tenant")?.Value,
+    roles = u.FindAll("role").Select(c => c.Value)
 })).RequireAuthorization();
 
 // Same-origin helper cho React SPA lấy JWT từ local SSO stub (tránh lỗi CORS 127.0.0.1:8199 -> 8140)
@@ -127530,6 +127532,12 @@ app.MapGet("/api/reports/dms40-estimate-delivery-plan", async (
 }).RequireAuthorization();
 
 app.MapAuthEndpoints(ssoAuthority);
+app.MapVinaSsoAuthEndpoints(o =>
+{
+    o.Authority = ssoAuthority;
+    o.LegacyPasswordClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "service-secret-demo";
+    o.EnableLegacyPasswordLoginApi = false;
+});
 app.MapVinaConsentEndpoints();
 app.MapVinaCopilotEndpoints("/api/v1/copilot", HtcCopilotActorResolver.Resolve);
 app.MapOperationsEndpoints();

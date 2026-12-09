@@ -3,11 +3,12 @@
  * Phủ đầy đủ biểu mẫu Tài chính bổ sung, Chính sách đặt hàng, Dự kiến đặt hàng 12T,
  * Báo cáo quản trị bổ sung, Mẫu in dịch vụ/phụ tùng, và Danh mục màn hình nghiệp vụ.
  */
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, fmtNum, getApiKey, isAuthenticated, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 import { Icon } from '../components/EnterprisePrimitives'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const CLOSURE_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'closure')
 
@@ -50,7 +51,6 @@ export default function ParityClosurePage({ initialScreen = '' }) {
   const cleanCode = initialScreen.replace(/\.html$/i, '').toLowerCase()
   const [tab, setTab] = useQueryTab(TAB_MAP_BY_CODE[cleanCode] || 'finance', ['finance', 'sales', 'reports', 'serviceprint', 'email', 'errws', 'catalog'])
   const [msg, setMsg] = useState(null)
-  const [exportBusy, setExportBusy] = useState('')
   const [closureDetail, setClosureDetail] = useState(null)
 
   useEffect(() => {
@@ -223,93 +223,97 @@ export default function ParityClosurePage({ initialScreen = '' }) {
   const errPager = useClientPager(errFiltered, 15)
   const wsPager = useClientPager(wsFiltered, 15)
 
-  const handleExport = async (kind) => {
-    setExportBusy(kind)
-    setMsg(null)
-    try {
-      let payload
-      if (tab === 'finance') {
-        payload = {
-          title: 'Nghiệp vụ Tài chính Mở rộng (Sổ phụ duyệt A)',
-          subtitle: `Tổng ${stmtList.length} sổ phụ · ${pendingVat.length} VAT chờ · ${mortRels.length} Đề nghị giải chấp`,
-          sheetName: 'TaiChinhMoRong',
-          columns: ['Số sổ phụ', 'Đại lý', 'Ngân hàng', 'Số tiền', 'Trạng thái'],
-          rows: stmtList.map(s => [s.statementNo || '', s.dealerCode || '', s.bankCode || '', fmtMoney(s.amount), s.status || '']),
-        }
-      } else if (tab === 'sales') {
-        payload = {
-          title: 'Hợp đồng Nguyên tắc & Dự kiến Đặt hàng 12T',
-          subtitle: `Tổng ${pcList.length} HĐNT · ${forecasts.length} Dự kiến đặt hàng`,
-          sheetName: 'BanHangMoRong',
-          columns: ['Số HĐNT', 'Đại lý', 'Người ĐD', 'Ký ĐL'],
-          rows: pcList.map(c => [c.principleContractNo || '', c.dealerCode || '', c.representative || '', c.dealerSignStatus || '']),
-        }
-      } else if (tab === 'reports') {
-        const items = rptData.items || []
-        const cols = items[0] ? Object.keys(items[0]) : ['Kết quả']
-        payload = {
-          title: `Báo cáo Đối chiếu (${rptType.toUpperCase()})`,
-          subtitle: rptData.summary || `Tổng ${items.length} bản ghi`,
-          sheetName: 'BaoCaoDoiChieu',
-          columns: cols,
-          rows: items.map(r => cols.map(k => (r[k] === null || r[k] === undefined ? '—' : String(r[k])))),
-          landscape: cols.length > 6,
-        }
-      } else if (tab === 'serviceprint') {
-        const items = printDoc.items || []
-        payload = {
-          title: `Mẫu in Dịch vụ & Phụ tùng (${printKind})`,
-          subtitle: `Tổng giá trị: ${fmtMoney(printDoc.grandTotal)}`,
-          sheetName: 'MauInDichVu',
-          columns: ['Số chứng từ', 'Đại lý', 'Biển số', 'Khách hàng', 'Tiền công', 'Phụ tùng', 'Tổng tiền', 'Trạng thái'],
-          rows: items.map(r => [r.documentNo || '', r.dealerCode || '', r.licensePlate || '', r.cusName || '', fmtMoney(r.serviceAmount), fmtMoney(r.partAmount), fmtMoney(r.totalAmount), r.status || '']),
-        }
-      } else if (tab === 'email') {
-        payload = {
-          title: 'Danh sách Mẫu Email Tự động',
-          subtitle: `Tổng ${emails.length} mẫu email`,
-          sheetName: 'MauEmail',
-          columns: ['Mã mẫu', 'Tên mẫu', 'Tiêu đề', 'Trạng thái'],
-          rows: emails.map(e => [e.templateCode || '', e.templateName || '', e.subject || '', e.flagActive || '1']),
-        }
-      } else if (tab === 'errws') {
-        if (errWsSub === 'ws') {
-          payload = {
-            title: 'Danh mục 49 WebMethod Đối chiếu REST Parity (52 dòng Audit)',
-            subtitle: `Đang lọc ${wsFiltered.length} / ${wsList.length || 49} WebMethod`,
-            sheetName: 'WebServiceParity',
-            columns: ['STT', 'WebMethod', 'Tệp nguồn', 'Nhóm', 'Phân hệ', 'HTTP', 'Endpoint REST', 'Mô tả'],
-            rows: wsFiltered.map((w, i) => [String(i + 1), w.methodName, w.sourceFile, w.gapGroup, w.module, w.httpMethod, w.route, w.descriptionVi]),
-            landscape: true,
-          }
-        } else {
-          payload = {
-            title: 'Danh mục 493 Mã lỗi Nghiệp vụ Chuẩn hóa',
-            subtitle: `Đang lọc ${errFiltered.length} / ${errMeta.total} mã lỗi`,
-            sheetName: 'DanhMuc493MaLoi',
-            columns: ['STT', 'Mã lỗi', 'Phân hệ', 'Thông báo tiếng Việt', 'HTTP', 'Tham chiếu nguồn'],
-            rows: errFiltered.map((e, i) => [String(i + 1), e.code, e.module, e.messageVi, String(e.suggestedHttpStatus), String(e.sourceRefCount)]),
-            landscape: true,
-          }
-        }
-      } else {
-        payload = {
-          title: 'Danh mục Màn hình Đối chiếu 100%',
-          subtitle: `Tổng ${CLOSURE_SCREENS.length} màn hình`,
-          sheetName: 'ManHinhDoiChieu',
-          columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
-          rows: CLOSURE_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
+  const buildClosureExportPayload = useCallback(() => {
+    if (tab === 'finance') {
+      return {
+        title: 'Nghiệp vụ Tài chính Mở rộng (Sổ phụ duyệt A)',
+        subtitle: `Tổng ${stmtList.length} sổ phụ · ${pendingVat.length} VAT chờ · ${mortRels.length} Đề nghị giải chấp`,
+        sheetName: 'TaiChinhMoRong',
+        columns: ['Số sổ phụ', 'Đại lý', 'Ngân hàng', 'Số tiền', 'Trạng thái'],
+        rows: stmtList.map(s => [s.statementNo || '', s.dealerCode || '', s.bankCode || '', fmtMoney(s.amount), s.status || '']),
+      }
+    }
+    if (tab === 'sales') {
+      return {
+        title: 'Hợp đồng Nguyên tắc & Dự kiến Đặt hàng 12T',
+        subtitle: `Tổng ${pcList.length} HĐNT · ${forecasts.length} Dự kiến đặt hàng`,
+        sheetName: 'BanHangMoRong',
+        columns: ['Số HĐNT', 'Đại lý', 'Người ĐD', 'Ký ĐL'],
+        rows: pcList.map(c => [c.principleContractNo || '', c.dealerCode || '', c.representative || '', c.dealerSignStatus || '']),
+      }
+    }
+    if (tab === 'reports') {
+      const items = rptData.items || []
+      const cols = items[0] ? Object.keys(items[0]) : ['Kết quả']
+      return {
+        title: `Báo cáo Đối chiếu (${rptType.toUpperCase()})`,
+        subtitle: rptData.summary || `Tổng ${items.length} bản ghi`,
+        sheetName: 'BaoCaoDoiChieu',
+        columns: cols,
+        rows: items.map(r => cols.map(k => (r[k] === null || r[k] === undefined ? '—' : String(r[k])))),
+        landscape: cols.length > 6,
+      }
+    }
+    if (tab === 'serviceprint') {
+      const items = printDoc.items || []
+      return {
+        title: `Mẫu in Dịch vụ & Phụ tùng (${printKind})`,
+        subtitle: `Tổng giá trị: ${fmtMoney(printDoc.grandTotal)}`,
+        sheetName: 'MauInDichVu',
+        columns: ['Số chứng từ', 'Đại lý', 'Biển số', 'Khách hàng', 'Tiền công', 'Phụ tùng', 'Tổng tiền', 'Trạng thái'],
+        rows: items.map(r => [r.documentNo || '', r.dealerCode || '', r.licensePlate || '', r.cusName || '', fmtMoney(r.serviceAmount), fmtMoney(r.partAmount), fmtMoney(r.totalAmount), r.status || '']),
+      }
+    }
+    if (tab === 'email') {
+      return {
+        title: 'Danh sách Mẫu Email Tự động',
+        subtitle: `Tổng ${emails.length} mẫu email`,
+        sheetName: 'MauEmail',
+        columns: ['Mã mẫu', 'Tên mẫu', 'Tiêu đề', 'Trạng thái'],
+        rows: emails.map(e => [e.templateCode || '', e.templateName || '', e.subject || '', e.flagActive || '1']),
+      }
+    }
+    if (tab === 'errws') {
+      if (errWsSub === 'ws') {
+        return {
+          title: 'Danh mục 49 WebMethod Đối chiếu REST Parity (52 dòng Audit)',
+          subtitle: `Đang lọc ${wsFiltered.length} / ${wsList.length || 49} WebMethod`,
+          sheetName: 'WebServiceParity',
+          columns: ['STT', 'WebMethod', 'Tệp nguồn', 'Nhóm', 'Phân hệ', 'HTTP', 'Endpoint REST', 'Mô tả'],
+          rows: wsFiltered.map((w, i) => [String(i + 1), w.methodName, w.sourceFile, w.gapGroup, w.module, w.httpMethod, w.route, w.descriptionVi]),
+          landscape: true,
         }
       }
-      if (kind === 'xlsx') await exportTableXlsx(payload)
-      else await exportTablePdf(payload)
-      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
-    } catch (e) {
-      setMsg({ ok: false, text: e.message || 'Không thể kết xuất dữ liệu.' })
-    } finally {
-      setExportBusy('')
+      return {
+        title: 'Danh mục 493 Mã lỗi Nghiệp vụ Chuẩn hóa',
+        subtitle: `Đang lọc ${errFiltered.length} / ${errMeta.total} mã lỗi`,
+        sheetName: 'DanhMuc493MaLoi',
+        columns: ['STT', 'Mã lỗi', 'Phân hệ', 'Thông báo tiếng Việt', 'HTTP', 'Tham chiếu nguồn'],
+        rows: errFiltered.map((e, i) => [String(i + 1), e.code, e.module, e.messageVi, String(e.suggestedHttpStatus), String(e.sourceRefCount)]),
+        landscape: true,
+      }
     }
-  }
+    return {
+      title: 'Danh mục Màn hình Đối chiếu 100%',
+      subtitle: `Tổng ${CLOSURE_SCREENS.length} màn hình`,
+      sheetName: 'ManHinhDoiChieu',
+      columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
+      rows: CLOSURE_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
+    }
+  }, [tab, stmtList, pendingVat.length, mortRels.length, pcList, forecasts.length, rptData, rptType, printDoc, printKind, emails, errWsSub, wsFiltered, wsList.length, errFiltered, errMeta.total])
+
+  useVinaPageExport({
+    title:
+      tab === 'finance' ? 'Tài chính Mở rộng & Giải chấp' :
+      tab === 'sales' ? 'HĐ Nguyên tắc & Dự kiến Đặt hàng' :
+      tab === 'reports' ? `Báo cáo Đối chiếu (${rptType.toUpperCase()})` :
+      tab === 'serviceprint' ? `Mẫu in Dịch vụ (${printKind})` :
+      tab === 'email' ? 'Mẫu Email Tự động' :
+      tab === 'errws' ? (errWsSub === 'ws' ? 'Danh mục 49 WebMethod Parity' : 'Danh mục 493 Mã lỗi Nghiệp vụ') :
+      'Danh mục Màn hình Đối chiếu 100%',
+    onExportExcel: () => exportTableXlsx(buildClosureExportPayload()),
+    onExportPdf: () => exportTablePdf(buildClosureExportPayload()),
+  }, [buildClosureExportPayload, tab, rptType, printKind, errWsSub])
 
   const saveStmt = async (e) => {
     e.preventDefault()
@@ -439,12 +443,6 @@ export default function ParityClosurePage({ initialScreen = '' }) {
         subtitle="Không gian làm việc cho các biểu mẫu tài chính nâng cao, chính sách đặt hàng, báo cáo quản trị và chứng từ in"
         actions={
           <div className="row">
-            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
-              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-            </button>
-            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
-              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
-            </button>
             <button type="button" className="btn sm ghost no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In chứng từ</button>
           </div>
         }

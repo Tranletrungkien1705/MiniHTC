@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { getApiKey, getAuthUser, loginWithPassword, logoutSession, lookups, setApiKey } from '../api'
+import { getApiKey, getAuthUser, getSessionState, loginWithPassword, logoutSession, lookups, setApiKey, startSsoLogin } from '../api'
 import { submitVinaConsent, validateVinaConsentState, VinaConsentCheckbox } from '../vinacore-ui'
 
 export function useQueryTab(defaultTab, validTabs = null) {
@@ -71,9 +71,17 @@ export function StatusBadge({ value }) {
 }
 
 export function Modal({ title, onClose, size = '', top = false, footer, children }) {
+  const downOnBackdrop = useRef(false)
   return (
-    <div className={`modal-bg ${top ? 'top' : ''}`} onClick={onClose}>
-      <div className={`modal ${size}`} onClick={e => e.stopPropagation()}>
+    <div
+      className={`modal-bg ${top ? 'top' : ''}`}
+      onMouseDown={e => { downOnBackdrop.current = e.target === e.currentTarget }}
+      onClick={e => {
+        if (downOnBackdrop.current && e.target === e.currentTarget) onClose?.()
+        downOnBackdrop.current = false
+      }}
+    >
+      <div className={`modal ${size}`} role="dialog" aria-modal="true">
         <div className="modal-head">
           <h2>{title}</h2>
           <button type="button" className="btn gray sm" onClick={onClose}>Đóng</button>
@@ -565,8 +573,9 @@ export function ScreenListPanel({ screens, title, defaultPageSize = 48 }) {
   )
 }
 
-export function AuthModal({ onClose, onSuccess }) {
+export function AuthModal({ onClose, onSuccess, session: sessionProp = null }) {
   const user = getAuthUser()
+  const session = sessionProp || getSessionState()
   const [authTab, setAuthTab] = useState('login')
   const [email, setEmail] = useState(user?.email || '')
   const [password, setPassword] = useState('')
@@ -574,11 +583,10 @@ export function AuthModal({ onClose, onSuccess }) {
   const [phone, setPhone] = useState('')
   const [role, setRole] = useState('Sales')
   const [showPass, setShowPass] = useState(false)
+  const [showPasswordLogin, setShowPasswordLogin] = useState(false)
   const [loading, setLoading] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [apiKey, setKey] = useState(getApiKey())
-  const [consentTier1, setConsentTier1] = useState(true)
-  const [consentTier2, setConsentTier2] = useState(true)
   const [regTier1, setRegTier1] = useState(false)
   const [regTier2, setRegTier2] = useState(false)
   const [consentAttempted, setConsentAttempted] = useState(false)
@@ -586,6 +594,10 @@ export function AuthModal({ onClose, onSuccess }) {
   const [profileTier2, setProfileTier2] = useState(false)
   const [consentStatusText, setConsentStatusText] = useState('')
   const [msg, setMsg] = useState(null)
+
+  const ssoLoginUrl = session?.ssoLoginUrl || '/api/auth/sso/login'
+  const ssoRegisterUrl = session?.ssoRegisterUrl || 'https://minisso.onrender.com/register'
+  const ssoAuthority = session?.ssoAuthority || 'https://minisso.onrender.com'
 
   useEffect(() => {
     if (!user) return
@@ -613,12 +625,6 @@ export function AuthModal({ onClose, onSuccess }) {
 
   const handleLogin = async (e) => {
     e.preventDefault()
-    setConsentAttempted(true)
-    const consentCheck = validateVinaConsentState(consentTier1)
-    if (!consentCheck.valid) {
-      setMsg({ ok: false, text: consentCheck.message })
-      return
-    }
     const cleanEmail = email.trim()
     if (!cleanEmail || !password) {
       setMsg({ ok: false, text: 'Vui lòng nhập đầy đủ email và mật khẩu.' })
@@ -629,13 +635,6 @@ export function AuthModal({ onClose, onSuccess }) {
     try {
       setApiKey(apiKey)
       await loginWithPassword(cleanEmail, password)
-      submitVinaConsent('', {
-        email: cleanEmail,
-        fullName: cleanEmail.split('@')[0],
-        systemCode: 'MiniHTC',
-        consentProfileAndLogin: consentTier1,
-        consentPreferencesAndAiHistory: consentTier2,
-      }).catch(() => {})
       setMsg({ ok: true, text: 'Đăng nhập thành công!' })
       onSuccess?.()
     } catch (err) {
@@ -666,7 +665,7 @@ export function AuthModal({ onClose, onSuccess }) {
         consentProfileAndLogin: regTier1,
         consentPreferencesAndAiHistory: regTier2,
       })
-      setMsg({ ok: true, text: 'Đã ghi nhận đồng thuận NĐ 13/2023/NĐ-CP thành công! Bạn có thể tiếp tục đăng nhập.' })
+      setMsg({ ok: true, text: 'Đã ghi nhận đồng thuận NĐ 13/2023/NĐ-CP! Bấm "Đăng ký tài khoản MiniSSO" hoặc "Đăng nhập tập trung qua MiniSSO" để hoàn tất.' })
     } catch (err) {
       setMsg({ ok: false, text: err?.message || 'Không thể lưu đồng thuận dữ liệu cá nhân.' })
     } finally {
@@ -731,9 +730,13 @@ export function AuthModal({ onClose, onSuccess }) {
 
   const handleLogout = async () => {
     setLoading(true)
-    await logoutSession()
+    const res = await logoutSession()
     setPassword('')
     setLoading(false)
+    if (res?.ssoLogoutUrl) {
+      window.location.assign(res.ssoLogoutUrl)
+      return
+    }
     setMsg({ ok: true, text: 'Đã đăng xuất khỏi phiên làm việc.' })
   }
 
@@ -743,23 +746,32 @@ export function AuthModal({ onClose, onSuccess }) {
   }
 
   return (
-    <Modal title={user ? 'Tài khoản & Đồng thuận NĐ 13/2023 (MiniHTC)' : 'Đăng nhập & Đồng thuận NĐ 13/2023 (MiniHTC)'} onClose={onClose}>
+    <Modal title={user ? 'Tài khoản & Tổ chức (MiniSSO Tập trung)' : 'Đăng nhập Tập trung MiniSSO (MiniHTC)'} onClose={onClose}>
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
       {user ? (
         <div>
-          <div className="card" style={{ background: '#f0fdf4', borderColor: '#bbf7d0', marginBottom: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>{user.name}</div>
-                {user.email && <div className="muted" style={{ fontSize: 12.5 }}>{user.email}</div>}
-              </div>
-              <span className="pill ok">{user.role || 'user'}</span>
+          <div className="dl" style={{ marginBottom: 14 }}>
+            <div className="dl-item">
+              <span className="k">Tổ chức (Tenant)</span>
+              <span className="v"><b>{session?.tenant || user.tenant || 'VinaCore'}</b></span>
+            </div>
+            <div className="dl-item">
+              <span className="k">Người dùng</span>
+              <span className="v">{user.name}</span>
+            </div>
+            <div className="dl-item">
+              <span className="k">Email</span>
+              <span className="v">{user.email || '—'}</span>
+            </div>
+            <div className="dl-item">
+              <span className="k">Vai trò</span>
+              <span className="v mono">{user.role || 'user'}</span>
             </div>
           </div>
 
           <div style={{ marginBottom: 14 }}>
             <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6, color: '#0f172a' }}>
-              Quyền riêng tư & Dữ liệu cá nhân (NĐ 13/2023/NĐ-CP)
+              Quyền riêng tư &amp; Dữ liệu cá nhân (NĐ 13/2023/NĐ-CP)
             </div>
             {consentStatusText && (
               <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{consentStatusText}</div>
@@ -785,6 +797,14 @@ export function AuthModal({ onClose, onSuccess }) {
                 rel="noopener noreferrer"
               >
                 Tải dữ liệu (.json)
+              </a>
+              <a
+                className="btn sm ghost"
+                href={`${ssoAuthority}/privacy-consent`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Quản trị trên MiniSSO
               </a>
             </div>
           </div>
@@ -812,13 +832,13 @@ export function AuthModal({ onClose, onSuccess }) {
             <span className="sp" />
             <button type="button" className="btn gray" onClick={onClose}>Đóng</button>
             <button type="button" className="btn danger" disabled={loading} onClick={handleLogout}>
-              {loading ? 'Đang xử lý…' : 'Đăng xuất'}
+              {loading ? 'Đang xử lý…' : 'Đăng xuất SSO'}
             </button>
           </div>
         </div>
       ) : (
         <div>
-          <div className="tabs" style={{ marginBottom: 12 }}>
+          <div className="tabs" style={{ marginBottom: 14 }}>
             <button
               type="button"
               className={`tab-btn ${authTab === 'login' ? 'active' : ''}`}
@@ -828,102 +848,140 @@ export function AuthModal({ onClose, onSuccess }) {
             </button>
             <button
               type="button"
-              className={`tab-btn ${authTab === 'consent' ? 'active' : ''}`}
-              onClick={() => { setAuthTab('consent'); setMsg(null); setConsentAttempted(false) }}
+              className={`tab-btn ${authTab === 'register' ? 'active' : ''}`}
+              onClick={() => { setAuthTab('register'); setMsg(null); setConsentAttempted(false) }}
             >
-              Đồng thuận NĐ 13/2023
+              Đăng ký
             </button>
           </div>
 
           {authTab === 'login' ? (
-            <form onSubmit={handleLogin}>
-              <div style={{ marginBottom: 12 }}>
-                <label htmlFor="htc-login-email">Email đăng nhập *</label>
-                <input
-                  id="htc-login-email"
-                  type="email"
-                  autoComplete="username"
-                  autoFocus
-                  required
-                  disabled={loading}
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  placeholder="admin@minisso.dev"
-                  style={{ width: '100%' }}
-                />
-              </div>
-              <div style={{ marginBottom: 12 }}>
-                <label htmlFor="htc-login-password">Mật khẩu *</label>
-                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                  <input
-                    id="htc-login-password"
-                    type={showPass ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    required
-                    disabled={loading}
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    placeholder="Nhập mật khẩu…"
-                    style={{ width: '100%', paddingRight: 44 }}
-                  />
+            <div>
+              <div className="card" style={{ background: '#f8fafc', borderColor: '#bfdbfe', textAlign: 'center', padding: 18, marginBottom: 14 }}>
+                <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--brand)', marginBottom: 6 }}>
+                  Đăng nhập một lần với MiniSSO Tập trung
+                </div>
+                <p className="muted" style={{ margin: '0 0 14px', lineHeight: 1.5 }}>
+                  Sử dụng tài khoản &amp; Tổ chức dùng chung trên toàn hệ sinh thái VinaCore (OAuth2 + PKCE S256).
+                </p>
+                <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
                   <button
                     type="button"
-                    onClick={() => setShowPass(s => !s)}
-                    aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    title={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    style={{
-                      position: 'absolute', right: 6, background: 'transparent', border: 'none',
-                      cursor: 'pointer', padding: '4px 6px', fontSize: 12, color: '#64748b'
-                    }}
+                    className="btn"
+                    onClick={() => startSsoLogin(ssoLoginUrl)}
                   >
-                    {showPass ? 'Ẩn' : 'Hiện'}
+                    Đăng nhập tập trung qua MiniSSO
                   </button>
+                  <a
+                    href={ssoRegisterUrl}
+                    className="btn ghost"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    Đăng ký tài khoản mới
+                  </a>
                 </div>
               </div>
 
-              <div style={{ marginBottom: 12 }}>
-                <VinaConsentCheckbox
-                  consentProfileAndLogin={consentTier1}
-                  consentPreferencesAndAiHistory={consentTier2}
-                  onChangeTier1={(v) => { setConsentTier1(v); if (v) setConsentAttempted(false) }}
-                  onChangeTier2={setConsentTier2}
-                  showError={consentAttempted}
-                  disabled={loading}
-                />
-              </div>
-
-              <div style={{ marginBottom: 14 }}>
+              <div style={{ marginBottom: 10 }}>
                 <button
                   type="button"
                   className="btn xs ghost"
-                  onClick={() => setShowAdvanced(v => !v)}
+                  onClick={() => setShowPasswordLogin(v => !v)}
                 >
-                  {showAdvanced ? '▾ Ẩn Nâng cao' : '▸ Nâng cao (API Key đơn vị)'}
+                  {showPasswordLogin ? '▾ Ẩn đăng nhập Email / Mật khẩu' : '▸ Đăng nhập bằng Email / Mật khẩu'}
                 </button>
-                {showAdvanced && (
-                  <div style={{ marginTop: 10, padding: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border, #e2e8f0)' }}>
-                    <label>X-Api-Key (Mã đơn vị)</label>
-                    <input
-                      value={apiKey}
-                      onChange={e => setKey(e.target.value)}
-                      placeholder="demo-htc"
-                      style={{ width: '100%', marginTop: 4 }}
-                    />
-                  </div>
-                )}
               </div>
 
-              <div className="row">
-                <span className="muted" style={{ fontSize: 11.5 }}>Xác thực qua cookie phiên HttpOnly</span>
+              {showPasswordLogin && (
+                <form onSubmit={handleLogin}>
+                  <div style={{ marginBottom: 12 }}>
+                    <label htmlFor="htc-login-email">Email đăng nhập *</label>
+                    <input
+                      id="htc-login-email"
+                      type="email"
+                      autoComplete="username"
+                      required
+                      disabled={loading}
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
+                      placeholder="admin@minisso.dev"
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                  <div style={{ marginBottom: 12 }}>
+                    <label htmlFor="htc-login-password">Mật khẩu *</label>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                      <input
+                        id="htc-login-password"
+                        type={showPass ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        required
+                        disabled={loading}
+                        value={password}
+                        onChange={e => setPassword(e.target.value)}
+                        placeholder="Nhập mật khẩu…"
+                        style={{ width: '100%', paddingRight: 44 }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPass(s => !s)}
+                        aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                        title={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                        style={{
+                          position: 'absolute', right: 6, background: 'transparent', border: 'none',
+                          cursor: 'pointer', padding: '4px 6px', fontSize: 12, color: '#64748b'
+                        }}
+                      >
+                        {showPass ? 'Ẩn' : 'Hiện'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style={{ marginBottom: 14 }}>
+                    <button
+                      type="button"
+                      className="btn xs ghost"
+                      onClick={() => setShowAdvanced(v => !v)}
+                    >
+                      {showAdvanced ? '▾ Ẩn Nâng cao' : '▸ Nâng cao (API Key đơn vị)'}
+                    </button>
+                    {showAdvanced && (
+                      <div style={{ marginTop: 10, padding: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border, #e2e8f0)' }}>
+                        <label>X-Api-Key (Mã đơn vị)</label>
+                        <input
+                          value={apiKey}
+                          onChange={e => setKey(e.target.value)}
+                          placeholder="demo-htc"
+                          style={{ width: '100%', marginTop: 4 }}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="row">
+                    <span className="muted" style={{ fontSize: 11.5 }}>Xác thực qua cookie phiên HttpOnly</span>
+                    <span className="sp" />
+                    <button type="submit" className="btn" disabled={loading}>
+                      {loading ? 'Đang xác thực…' : 'Đăng nhập'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="row" style={{ marginTop: 10 }}>
                 <span className="sp" />
                 <button type="button" className="btn gray" disabled={loading} onClick={onClose}>Đóng</button>
-                <button type="submit" className="btn" disabled={loading || !consentTier1}>
-                  {loading ? 'Đang xác thực…' : 'Đăng nhập'}
-                </button>
               </div>
-            </form>
+            </div>
           ) : (
             <form onSubmit={handleSavePrivacyConsent}>
+              <div className="guard-box ok" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 0 }}>
+                <span>Đăng ký tài khoản tập trung mới trên cổng định danh <strong>MiniSSO</strong> (bao gồm đồng thuận NĐ 13/2023):</span>
+                <a href={ssoRegisterUrl} className="btn sm" style={{ textDecoration: 'none' }}>
+                  Đăng ký trên MiniSSO →
+                </a>
+              </div>
+
               <div className="form-grid">
                 <div>
                   <label htmlFor="htc-consent-name">Họ và tên *</label>
@@ -962,11 +1020,11 @@ export function AuthModal({ onClose, onSuccess }) {
                   <label htmlFor="htc-consent-role">Vai trò nghiệp vụ</label>
                   <select id="htc-consent-role" disabled={loading} value={role} onChange={e => setRole(e.target.value)}>
                     <option value="Executive">Ban Điều hành (Executive)</option>
-                    <option value="Sales">Kinh doanh & Phân phối (Sales)</option>
-                    <option value="Warehouse">Kho xe & Điều vận (Warehouse)</option>
+                    <option value="Sales">Kinh doanh &amp; Phân phối (Sales)</option>
+                    <option value="Warehouse">Kho xe &amp; Điều vận (Warehouse)</option>
                     <option value="ServiceAdvisor">Cố vấn Dịch vụ (ServiceAdvisor)</option>
                     <option value="Warranty">Bảo hành (Warranty)</option>
-                    <option value="Finance">Tài chính & Bảo lãnh (Finance)</option>
+                    <option value="Finance">Tài chính &amp; Bảo lãnh (Finance)</option>
                     <option value="Admin">Quản trị hệ thống (Admin)</option>
                   </select>
                 </div>

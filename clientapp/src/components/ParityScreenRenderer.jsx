@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { exportTablePdf, exportTableXlsx, rawApiFetch } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, Pager, StatusBadge, getPropCI } from './UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 let parityMetaCache = null
 let parityMetaPromise = null
@@ -81,7 +82,6 @@ export default function ParityScreenRenderer({ fileName }) {
   const [searchInput, setSearchInput] = useState('')
   const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState(null)
-  const [exportBusy, setExportBusy] = useState('')
   const [formModal, setFormModal] = useState(null) // { mode: 'create'|'edit', id?: number, values: {} }
   const [saving, setSaving] = useState(false)
   const [delTarget, setDelTarget] = useState(null)
@@ -187,42 +187,37 @@ export default function ParityScreenRenderer({ fileName }) {
     }
   }
 
-  const handleExport = async (kind) => {
-    setExportBusy(kind)
-    setMsg(null)
-    try {
-      let exportItems = items
-      if (total > items.length) {
-        const sp = new URLSearchParams({ q, page: '1', pageSize: '200' })
-        const allRes = await rawApiFetch(`/api/parity/${encodeURIComponent(screenCode)}?${sp.toString()}`)
-        if (Array.isArray(allRes?.items) && allRes.items.length > 0) {
-          exportItems = allRes.items
-        }
+  const buildParityExportPayload = useCallback(async () => {
+    let exportItems = items
+    if (total > items.length) {
+      const sp = new URLSearchParams({ q, page: '1', pageSize: '200' })
+      const allRes = await rawApiFetch(`/api/parity/${encodeURIComponent(screenCode)}?${sp.toString()}`)
+      if (Array.isArray(allRes?.items) && allRes.items.length > 0) {
+        exportItems = allRes.items
       }
-      const exportCols = columns.slice(0, 50)
-      const rows = exportItems.map(item =>
-        exportCols.map(c => {
-          const v = getPropCI(item?.data, c)
-          return v === null || v === undefined ? '' : String(v)
-        })
-      )
-      const payload = {
-        title,
-        subtitle: `Bảng dữ liệu: ${tableName} — Tổng ${total} bản ghi`,
-        sheetName: screenCode,
-        columns: exportCols,
-        rows: rows.length > 0 ? rows : [exportCols.map(() => '—')],
-        landscape: exportCols.length > 6,
-      }
-      if (kind === 'xlsx') await exportTableXlsx(payload)
-      else await exportTablePdf(payload)
-      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} cho "${title}".` })
-    } catch (err) {
-      setMsg({ ok: false, text: err.message || 'Không thể xuất tệp.' })
-    } finally {
-      setExportBusy('')
     }
-  }
+    const exportCols = columns.slice(0, 50)
+    const rows = exportItems.map(item =>
+      exportCols.map(c => {
+        const v = getPropCI(item?.data, c)
+        return v === null || v === undefined ? '' : String(v)
+      })
+    )
+    return {
+      title,
+      subtitle: `Bảng dữ liệu: ${tableName} — Tổng ${total} bản ghi`,
+      sheetName: screenCode,
+      columns: exportCols,
+      rows: rows.length > 0 ? rows : [exportCols.map(() => '—')],
+      landscape: exportCols.length > 6,
+    }
+  }, [items, total, q, screenCode, columns, title, tableName])
+
+  useVinaPageExport({
+    title,
+    onExportExcel: async () => exportTableXlsx(await buildParityExportPayload()),
+    onExportPdf: async () => exportTablePdf(await buildParityExportPayload()),
+  }, [buildParityExportPayload, title])
 
   return (
     <div>
@@ -240,12 +235,6 @@ export default function ParityScreenRenderer({ fileName }) {
         </div>
         <div className="row">
           <button type="button" className="btn xs" onClick={openCreate}>+ Thêm mới</button>
-          <button type="button" className="btn xs success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
-            {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-          </button>
-          <button type="button" className="btn xs ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
-            {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
-          </button>
           <button type="button" className="btn xs gray" onClick={() => loadData(page, pageSize, q)}>Làm mới</button>
         </div>
       </div>

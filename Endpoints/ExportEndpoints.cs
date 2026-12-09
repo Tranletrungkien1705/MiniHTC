@@ -15,47 +15,52 @@ public static class ExportEndpoints
 
     public static WebApplication MapExportEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/export").AllowAnonymous();
-
-        group.MapPost("/table.xlsx", (TableExportRequest req) =>
+        foreach (var prefix in new[] { "/api/export", "/api/v1/export" })
         {
-            var err = HtcExportService.ValidateTableRequest(req);
-            if (err is not null)
-                return Results.BadRequest(new { error = err });
+            var group = app.MapGroup(prefix).AllowAnonymous();
 
-            var bytes = HtcExportService.BuildTableXlsx(req);
-            var slug = HtcExportService.SanitizeFileSlug(req.Title, "BaoCao_DuLieu");
-            var fileName = $"{slug}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
-            return Results.File(bytes, XlsxContentType, fileName);
-        });
+            group.MapPost("/table.xlsx", (TableExportRequest req) =>
+            {
+                var err = HtcExportService.ValidateTableRequest(req);
+                if (err is not null)
+                    return Results.BadRequest(new { error = err });
 
-        group.MapPost("/table.pdf", (TableExportRequest req) =>
-        {
-            var err = HtcExportService.ValidateTableRequest(req);
-            if (err is not null)
-                return Results.BadRequest(new { error = err });
+                var bytes = HtcExportService.BuildTableXlsx(req);
+                var slug = HtcExportService.SanitizeFileSlug(req.Title, "BaoCao_DuLieu");
+                var fileName = $"{slug}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+                return Results.File(bytes, XlsxContentType, fileName);
+            });
 
-            var bytes = HtcExportService.BuildTablePdf(req);
-            var slug = HtcExportService.SanitizeFileSlug(req.Title, "BaoCao_DuLieu");
-            var fileName = $"{slug}_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
-            return Results.File(bytes, PdfContentType, fileName);
-        });
+            group.MapPost("/table.pdf", (TableExportRequest req) =>
+            {
+                var err = HtcExportService.ValidateTableRequest(req);
+                if (err is not null)
+                    return Results.BadRequest(new { error = err });
 
-        group.MapGet("/overview.xlsx", async (AppDbContext db, ITenantContext t, CancellationToken ct) =>
-        {
-            var bytes = await HtcExportService.BuildOverviewXlsxAsync(db, t.OrgId, ct);
-            var fileName = $"BaoCao_TongHop_VanHanh_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
-            return Results.File(bytes, XlsxContentType, fileName);
-        });
+                var bytes = HtcExportService.BuildTablePdf(req);
+                var slug = HtcExportService.SanitizeFileSlug(req.Title, "BaoCao_DuLieu");
+                var fileName = $"{slug}_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+                return Results.File(bytes, PdfContentType, fileName);
+            });
 
-        group.MapGet("/overview.pdf", async (AppDbContext db, ITenantContext t, CancellationToken ct) =>
-        {
-            var bytes = await HtcExportService.BuildOverviewPdfAsync(db, t.OrgId, ct);
-            var fileName = $"BaoCao_TongHop_VanHanh_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
-            return Results.File(bytes, PdfContentType, fileName);
-        });
+            group.MapGet("/overview.xlsx", async (AppDbContext db, ITenantContext t, CancellationToken ct) =>
+            {
+                var bytes = await HtcExportService.BuildOverviewXlsxAsync(db, t.OrgId, ct);
+                var fileName = $"BaoCao_TongHop_VanHanh_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+                return Results.File(bytes, XlsxContentType, fileName);
+            });
 
-        group.MapGet("/rpt-templates", (string? q, string? module, string? project) =>
+            group.MapGet("/overview.pdf", async (AppDbContext db, ITenantContext t, CancellationToken ct) =>
+            {
+                var bytes = await HtcExportService.BuildOverviewPdfAsync(db, t.OrgId, ct);
+                var fileName = $"BaoCao_TongHop_VanHanh_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+                return Results.File(bytes, PdfContentType, fileName);
+            });
+        }
+
+        var rptGroup = app.MapGroup("/api/export").AllowAnonymous();
+
+        rptGroup.MapGet("/rpt-templates", (string? q, string? module, string? project) =>
         {
             IEnumerable<LegacyRptTemplate> query = LegacyRptCatalog.All;
             if (!string.IsNullOrWhiteSpace(module))
@@ -97,7 +102,7 @@ public static class ExportEndpoints
             });
         });
 
-        group.MapGet("/rpt/{code}.pdf", async (string code, string? project, AppDbContext db, ITenantContext t, CancellationToken ct) =>
+        rptGroup.MapGet("/rpt/{code}.pdf", async (string code, string? project, AppDbContext db, ITenantContext t, CancellationToken ct) =>
         {
             var tpl = LegacyRptCatalog.Find(code, project);
             if (tpl is null)
@@ -108,7 +113,7 @@ public static class ExportEndpoints
             return Results.File(bytes, PdfContentType, $"{slug}.pdf");
         });
 
-        group.MapGet("/rpt/{code}.xlsx", async (string code, string? project, AppDbContext db, ITenantContext t, CancellationToken ct) =>
+        rptGroup.MapGet("/rpt/{code}.xlsx", async (string code, string? project, AppDbContext db, ITenantContext t, CancellationToken ct) =>
         {
             var tpl = LegacyRptCatalog.Find(code, project);
             if (tpl is null)

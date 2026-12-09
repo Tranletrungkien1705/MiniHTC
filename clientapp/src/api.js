@@ -1,7 +1,28 @@
 const TOKEN_KEY = 'minihtc_token'
 const APIKEY_KEY = 'minihtc_apikey'
 const DEFAULT_API_KEY = 'demo-htc'
+export const DEFAULT_SESSION_META = {
+  authenticated: false,
+  name: null,
+  email: null,
+  tenant: null,
+  roles: [],
+  ssoAuthority: 'https://minisso.onrender.com',
+  ssoLoginUrl: '/api/auth/sso/login',
+  ssoRegisterUrl: 'https://minisso.onrender.com/register',
+  ssoPortalUrl: 'https://minisso.onrender.com/portal',
+}
 let cachedSession = null
+
+export function getSessionState() {
+  return cachedSession ? { ...DEFAULT_SESSION_META, ...cachedSession } : { ...DEFAULT_SESSION_META }
+}
+
+export function startSsoLogin(ssoLoginUrl = null) {
+  const base = ssoLoginUrl || cachedSession?.ssoLoginUrl || '/api/auth/sso/login'
+  const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`
+  window.location.assign(`${base}?returnTo=${encodeURIComponent(returnTo)}`)
+}
 
 function decodeJwtPayload(tok) {
   try {
@@ -60,13 +81,14 @@ export async function fetchSession() {
   try {
     const r = await fetch('/api/auth/session', { credentials: 'same-origin' })
     if (r.ok) {
-      const s = await r.json()
-      cachedSession = s?.authenticated ? s : null
+      const s = { ...DEFAULT_SESSION_META, ...(await r.json()) }
+      cachedSession = s
+      window.dispatchEvent(new CustomEvent('minihtc:session-updated', { detail: s }))
       return s
     }
   } catch {}
-  cachedSession = null
-  return { authenticated: false, name: null, email: null, roles: [] }
+  cachedSession = { ...DEFAULT_SESSION_META }
+  return cachedSession
 }
 
 export async function loginWithPassword(email, password) {
@@ -89,12 +111,16 @@ export async function loginWithPassword(email, password) {
 }
 
 export async function logoutSession() {
+  let data = { ok: true, ssoLogoutUrl: null }
   try {
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+    const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+    const parsed = await res.json().catch(() => null)
+    if (parsed && typeof parsed === 'object') data = parsed
   } catch {}
-  cachedSession = null
+  cachedSession = { ...DEFAULT_SESSION_META, ssoAuthority: cachedSession?.ssoAuthority || DEFAULT_SESSION_META.ssoAuthority, ssoLoginUrl: cachedSession?.ssoLoginUrl || DEFAULT_SESSION_META.ssoLoginUrl, ssoRegisterUrl: cachedSession?.ssoRegisterUrl || DEFAULT_SESSION_META.ssoRegisterUrl, ssoPortalUrl: cachedSession?.ssoPortalUrl || DEFAULT_SESSION_META.ssoPortalUrl }
   localStorage.removeItem(TOKEN_KEY)
   window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
+  return data
 }
 
 export function getAuthUser() {
@@ -103,6 +129,7 @@ export function getAuthUser() {
       sub: cachedSession.email || cachedSession.name || 'user',
       name: cachedSession.name || cachedSession.email || 'Người dùng',
       email: cachedSession.email || '',
+      tenant: cachedSession.tenant || 'VinaCore',
       role: Array.isArray(cachedSession.roles) ? cachedSession.roles.join(', ') : (cachedSession.roles || 'user'),
       iss: 'MiniSSO',
       exp: null,
@@ -115,6 +142,7 @@ export function getAuthUser() {
     sub: p.sub || 'user',
     name: p.name || p.sub || 'Người dùng',
     email: p.email || '',
+    tenant: p.tenant || 'VinaCore',
     role: Array.isArray(p.role) ? p.role.join(', ') : (p.role || 'user'),
     iss: p.iss || '',
     exp: p.exp ? new Date(p.exp * 1000) : null,
@@ -123,7 +151,7 @@ export function getAuthUser() {
 
 let inflightTokenPromise = null
 
-export async function ensureToken(forceRefresh = false) {
+export async function ensureToken(forceRefresh = false, { promptOnMissing = false } = {}) {
   if (!forceRefresh) {
     if (cachedSession?.authenticated) return '__cookie__'
     const existing = getStoredToken()
@@ -132,36 +160,15 @@ export async function ensureToken(forceRefresh = false) {
   if (inflightTokenPromise && !forceRefresh) return inflightTokenPromise
 
   inflightTokenPromise = (async () => {
-    // 1. Kiểm tra phiên cookie HttpOnly hiện có
-    if (!forceRefresh) {
-      const sess = await fetchSession()
-      if (sess?.authenticated) {
-        window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
-        return '__cookie__'
-      }
+    const sess = await fetchSession()
+    if (sess?.authenticated) {
+      window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
+      return '__cookie__'
     }
 
-    const isLocal = window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
-    // 2. Chỉ dùng SSO stub cục bộ nếu đang chạy localhost với stub 8140
-    if (isLocal) {
-      try {
-        const ctrl = new AbortController()
-        const timer = setTimeout(() => ctrl.abort(), 3000)
-        const r = await fetch('/api/auth/sso-token', { signal: ctrl.signal, credentials: 'same-origin' })
-        clearTimeout(timer)
-        if (r.ok) {
-          const j = await r.json()
-          const tok = (j?.access_token || '').trim()
-          if (tok) {
-            localStorage.setItem(TOKEN_KEY, tok)
-            window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
-            return tok
-          }
-        }
-      } catch {}
+    if (promptOnMissing) {
+      window.dispatchEvent(new CustomEvent('minihtc:auth-required'))
     }
-
-    window.dispatchEvent(new CustomEvent('minihtc:auth-required'))
     return ''
   })()
 
@@ -580,14 +587,25 @@ export async function downloadExportFile(url, fallbackName, opts = {}) {
   return fileName
 }
 
+function toExportSlug(input, fallback = 'BaoCao') {
+  const ascii = String(input || '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+  return ascii ? ascii.slice(0, 60) : fallback
+}
+
 export async function exportTableXlsx(payload) {
-  const slug = String(payload?.title || 'BaoCao').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'BaoCao'
-  return downloadExportFile('/api/export/table.xlsx', `${slug}.xlsx`, { method: 'POST', body: payload })
+  const slug = toExportSlug(payload?.title, 'BaoCao')
+  return downloadExportFile('/api/v1/export/table.xlsx', `${slug}.xlsx`, { method: 'POST', body: payload })
 }
 
 export async function exportTablePdf(payload) {
-  const slug = String(payload?.title || 'BaoCao').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'BaoCao'
-  return downloadExportFile('/api/export/table.pdf', `${slug}.pdf`, { method: 'POST', body: payload })
+  const slug = toExportSlug(payload?.title, 'BaoCao')
+  return downloadExportFile('/api/v1/export/table.pdf', `${slug}.pdf`, { method: 'POST', body: payload })
 }
 
 function readCellText(cell) {

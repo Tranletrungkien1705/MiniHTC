@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtNum, isAuthenticated, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const WH_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'warehouse')
 
@@ -10,7 +11,6 @@ export default function WarehouseModulePage() {
   const nav = useNavigate()
   const [tab, setTab] = useQueryTab('tonkho', ['tonkho', 'mapvin', 'xuatkho', 'screens'])
   const [msg, setMsg] = useState(null)
-  const [exportBusy, setExportBusy] = useState('')
 
   // 1. TonKho
   const [tkFilter, setTkFilter] = useState({ tDate: todayIso(), modelCode: '', specCode: '' })
@@ -85,71 +85,56 @@ export default function WarehouseModulePage() {
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
-  const handleExport = async (kind) => {
-    setExportBusy(kind)
-    setMsg(null)
-    try {
-      let payload
-      if (tab === 'tonkho') {
-        const items = tkData.items || []
-        payload = {
-          title: 'Báo cáo Tồn kho Xe phân tuổi',
-          subtitle: `Tính đến ${tkFilter.tDate} — Tổng ${items.length} xe`,
-          sheetName: 'TonKhoPhanTuoi',
-          columns: ['VIN', 'Model', 'Spec', 'Màu', 'Kho', 'Ngày nhập', 'Tuổi tồn (ngày)'],
-          rows: items.map(r => [r.vin || r.carId || '—', r.modelCode || '—', r.specCode || '—', r.colorCode || '—', r.storageCode || r.storageCodeCurrent || '—', fmtDate(r.inputDate || r.stockInDate), String(r.ageDays ?? r.tonKhoDays ?? '—')]),
-        }
-      } else if (tab === 'mapvin') {
-        payload = {
-          title: 'Danh sách Xe đặt hàng & VIN khả dụng MapVIN',
-          subtitle: `${cars.length} xe đặt hàng · ${vins.length} VIN khả dụng`,
-          sheetName: 'MapVIN',
-          columns: ['Mã xe', 'Đại lý', 'Model', 'Spec', 'Màu', 'VIN hiện tại'],
-          rows: cars.map(c => [c.carId || '', c.dealerCode || '', c.modelCode || '', c.specCode || '', c.colorCode || '', c.vin || '—']),
-        }
-      } else if (tab === 'xuatkho') {
-        const items = xkData.items || []
-        payload = {
-          title: 'Báo cáo Xuất nhập kho Xe Pivot',
-          subtitle: `Tổng ${items.length} bản ghi xuất kho`,
-          sheetName: 'XuatKhoXe',
-          columns: ['Số DO', 'VIN', 'Đại lý', 'Model', 'Spec', 'Ngày xuất'],
-          rows: items.map(r => [r.doNo || r.deliveryOrderNo || '—', r.vin || r.carId || '—', r.dealerCode || '—', r.modelCode || '—', r.specCode || '—', fmtDate(r.dlvOutDate || r.approvedDate2)]),
-        }
-      } else {
-        payload = {
-          title: 'Danh mục Màn hình Kho xe & Nhập khẩu',
-          subtitle: `Tổng số ${WH_SCREENS.length} màn hình`,
-          sheetName: 'ManHinhKhoXe',
-          columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
-          rows: WH_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
-        }
+  const buildWarehouseExportPayload = useCallback(() => {
+    if (tab === 'tonkho') {
+      const items = tkData.items || []
+      return {
+        title: 'Báo cáo Tồn kho Xe phân tuổi',
+        subtitle: `Tính đến ${tkFilter.tDate} — Tổng ${items.length} xe`,
+        sheetName: 'TonKhoPhanTuoi',
+        columns: ['VIN', 'Model', 'Spec', 'Màu', 'Kho', 'Ngày nhập', 'Tuổi tồn (ngày)'],
+        rows: items.map(r => [r.vin || r.carId || '—', r.modelCode || '—', r.specCode || '—', r.colorCode || '—', r.storageCode || r.storageCodeCurrent || '—', fmtDate(r.inputDate || r.stockInDate), String(r.ageDays ?? r.tonKhoDays ?? '—')]),
       }
-      if (kind === 'xlsx') await exportTableXlsx(payload)
-      else await exportTablePdf(payload)
-      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
-    } catch (e) {
-      setMsg({ ok: false, text: e.message || 'Không thể kết xuất dữ liệu.' })
-    } finally {
-      setExportBusy('')
     }
-  }
+    if (tab === 'mapvin') {
+      return {
+        title: 'Danh sách Xe đặt hàng & VIN khả dụng MapVIN',
+        subtitle: `${cars.length} xe đặt hàng · ${vins.length} VIN khả dụng`,
+        sheetName: 'MapVIN',
+        columns: ['Mã xe', 'Đại lý', 'Model', 'Spec', 'Màu', 'VIN hiện tại'],
+        rows: cars.map(c => [c.carId || '', c.dealerCode || '', c.modelCode || '', c.specCode || '', c.colorCode || '', c.vin || '—']),
+      }
+    }
+    if (tab === 'xuatkho') {
+      const items = xkData.items || []
+      return {
+        title: 'Báo cáo Xuất nhập kho Xe Pivot',
+        subtitle: `Tổng ${items.length} bản ghi xuất kho`,
+        sheetName: 'XuatKhoXe',
+        columns: ['Số DO', 'VIN', 'Đại lý', 'Model', 'Spec', 'Ngày xuất'],
+        rows: items.map(r => [r.doNo || r.deliveryOrderNo || '—', r.vin || r.carId || '—', r.dealerCode || '—', r.modelCode || '—', r.specCode || '—', fmtDate(r.dlvOutDate || r.approvedDate2)]),
+      }
+    }
+    return {
+      title: 'Danh mục Màn hình Kho xe & Nhập khẩu',
+      subtitle: `Tổng số ${WH_SCREENS.length} màn hình`,
+      sheetName: 'ManHinhKhoXe',
+      columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
+      rows: WH_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
+    }
+  }, [tab, tkData, tkFilter.tDate, cars, vins.length, xkData])
+
+  useVinaPageExport({
+    title: tab === 'tonkho' ? 'Tồn kho xe phân tuổi' : tab === 'mapvin' ? 'MapVIN thủ công' : tab === 'xuatkho' ? 'Xuất nhập kho Pivot' : 'Danh mục Màn hình Kho xe',
+    onExportExcel: () => exportTableXlsx(buildWarehouseExportPayload()),
+    onExportPdf: () => exportTablePdf(buildWarehouseExportPayload()),
+  }, [buildWarehouseExportPayload, tab])
 
   return (
     <div>
       <PageHeader
         title="Kho xe & Nhập khẩu"
         subtitle="Tồn kho phân tuổi, Ghép VIN thủ công (MapVIN) và Theo dõi Xuất nhập kho"
-        actions={
-          <div className="row">
-            <button type="button" className="btn sm success" disabled={Boolean(exportBusy)} onClick={() => handleExport('xlsx')}>
-              {exportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-            </button>
-            <button type="button" className="btn sm ghost" disabled={Boolean(exportBusy)} onClick={() => handleExport('pdf')}>
-              {exportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
-            </button>
-          </div>
-        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 

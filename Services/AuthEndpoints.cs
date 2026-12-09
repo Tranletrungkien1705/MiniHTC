@@ -1,11 +1,10 @@
-using System.Security.Claims;
 using System.Text.Json;
 
 namespace MiniHTC.Services;
 
 public sealed record AuthLoginDto(string? Email, string? Password);
 
-/// <summary>Endpoint xác thực Email + Mật khẩu qua MiniSSO dùng cookie phiên HttpOnly vc_access_token.</summary>
+/// <summary>Endpoint xác thực Email + Mật khẩu qua MiniSSO dùng cookie phiên HttpOnly vc_access_token (/api/auth/session, /api/auth/logout, /api/auth/sso/login và /auth/callback được MapVinaSsoAuthEndpoints phục vụ thống nhất).</summary>
 public static class AuthEndpoints
 {
     public static void MapAuthEndpoints(this WebApplication app, string ssoAuthority)
@@ -94,29 +93,6 @@ public static class AuthEndpoints
 
                 return Results.Ok(new { access_token = accessToken, token_type = "Bearer", email });
             }
-        }).AllowAnonymous();
-
-        app.MapPost("/api/auth/logout", (HttpContext ctx) =>
-        {
-            ctx.Response.Cookies.Delete("vc_access_token", new CookieOptions
-            {
-                HttpOnly = true,
-                SameSite = SameSiteMode.Lax,
-                Secure = ctx.Request.IsHttps,
-                Path = "/"
-            });
-            return Results.Ok(new { ok = true });
-        }).AllowAnonymous();
-
-        app.MapGet("/api/auth/session", (ClaimsPrincipal u) =>
-        {
-            var authenticated = u.Identity?.IsAuthenticated == true;
-            if (!authenticated)
-                return Results.Ok(new { authenticated = false, name = (string?)null, email = (string?)null, roles = Array.Empty<string>() });
-            var name = u.Identity?.Name ?? u.FindFirst("name")?.Value ?? u.FindFirst("sub")?.Value;
-            var email = u.FindFirst("email")?.Value;
-            var roles = u.FindAll("role").Select(c => c.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            return Results.Ok(new { authenticated = true, name, email, roles });
         }).AllowAnonymous();
     }
 }

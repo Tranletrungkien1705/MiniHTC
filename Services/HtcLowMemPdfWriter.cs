@@ -113,7 +113,15 @@ public sealed class HtcLowMemPdfWriter : IDisposable
         lock (FontLock)
         {
             if (_fontResolverInitialized) return;
-            GlobalFontSettings.FontResolver = new SystemTrueTypeFontResolver();
+            try
+            {
+                // PdfSharpCore 1.3.65+ lazy-inits GlobalFontSettings.FontResolver on read; assign directly inside try/catch.
+                GlobalFontSettings.FontResolver = new SystemTrueTypeFontResolver();
+            }
+            catch (InvalidOperationException)
+            {
+                // Font resolver đã được đăng ký trước đó bởi host hoặc VinaCore.Core.
+            }
             _fontResolverInitialized = true;
         }
     }

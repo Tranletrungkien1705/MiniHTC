@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, exportTablePdf, exportTableXlsx, isAuthenticated } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const MST_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'master')
 const PARITY_650_SCREENS = SCREENS_CATALOG.filter(s => String(s.file || '').startsWith('parity/'))
@@ -40,7 +41,6 @@ export default function MasterModulePage() {
   const [parityQ, setParityQ] = useState('')
   const [parityPage, setParityPage] = useState(1)
   const [parityPageSize, setParityPageSize] = useState(15)
-  const [mstExportBusy, setMstExportBusy] = useState('')
   const [msg, setMsg] = useState(null)
   const [masterDetail, setMasterDetail] = useState(null)
   const [tabCounts, setTabCounts] = useState({ dealers: 0, areas: 0, storages: 0, banks: 0 })
@@ -260,25 +260,9 @@ export default function MasterModulePage() {
   const masterSlice = filteredMasterScreens.slice((mstPage - 1) * mstPageSize, mstPage * mstPageSize)
   const paritySlice = filteredParity650.slice((parityPage - 1) * parityPageSize, parityPage * parityPageSize)
 
-  const buildMasterExportPayload = () => {
+  const buildMasterExportPayload = useCallback(() => {
     if (tab === 'dealers') {
-      if (tab === 'parity650') {
       return {
-        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
-        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
-        sheetName: 'ManHinhDoiChieu650',
-        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
-        rows: filteredParity650.map((s, idx) => [
-          String(idx + 1),
-          s.mod || 'master',
-          cleanScreenText(s.title) || s.title,
-          s.table || 'ParitySchema',
-          String(s.cols || '—'),
-          s.file,
-        ]),
-      }
-    }
-    return {
         title: 'Danh mục Đại lý (Mst_Dealer)',
         subtitle: `Tổng số ${dealers.length} đại lý`,
         sheetName: 'DaiLy',
@@ -287,23 +271,7 @@ export default function MasterModulePage() {
       }
     }
     if (tab === 'areas') {
-      if (tab === 'parity650') {
       return {
-        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
-        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
-        sheetName: 'ManHinhDoiChieu650',
-        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
-        rows: filteredParity650.map((s, idx) => [
-          String(idx + 1),
-          s.mod || 'master',
-          cleanScreenText(s.title) || s.title,
-          s.table || 'ParitySchema',
-          String(s.cols || '—'),
-          s.file,
-        ]),
-      }
-    }
-    return {
         title: 'Danh mục Khu vực (Mst_Area)',
         subtitle: `Tổng số ${areas.length} khu vực`,
         sheetName: 'KhuVuc',
@@ -312,23 +280,7 @@ export default function MasterModulePage() {
       }
     }
     if (tab === 'storages') {
-      if (tab === 'parity650') {
       return {
-        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
-        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
-        sheetName: 'ManHinhDoiChieu650',
-        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
-        rows: filteredParity650.map((s, idx) => [
-          String(idx + 1),
-          s.mod || 'master',
-          cleanScreenText(s.title) || s.title,
-          s.table || 'ParitySchema',
-          String(s.cols || '—'),
-          s.file,
-        ]),
-      }
-    }
-    return {
         title: 'Danh mục Kho xe (Mst_Storage)',
         subtitle: `Tổng số ${storages.length} kho xe`,
         sheetName: 'KhoXe',
@@ -337,23 +289,7 @@ export default function MasterModulePage() {
       }
     }
     if (tab === 'banks') {
-      if (tab === 'parity650') {
       return {
-        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
-        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
-        sheetName: 'ManHinhDoiChieu650',
-        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
-        rows: filteredParity650.map((s, idx) => [
-          String(idx + 1),
-          s.mod || 'master',
-          cleanScreenText(s.title) || s.title,
-          s.table || 'ParitySchema',
-          String(s.cols || '—'),
-          s.file,
-        ]),
-      }
-    }
-    return {
         title: 'Danh mục Ngân hàng (Mst_Bank)',
         subtitle: `Tổng số ${banks.length} ngân hàng`,
         sheetName: 'NganHang',
@@ -362,48 +298,21 @@ export default function MasterModulePage() {
       }
     }
     if (tab === 'vehicles') {
-      if (tab === 'parity650') {
+      const combined = [
+        ...models.map(m => ['Model', m.modelCode || '', m.modelProductionCode || '—', m.modelName || '—', m.flagActive || '1']),
+        ...specs.map(s => ['Spec', s.specCode || '', s.modelCode || '—', s.specDesc || '—', s.assemblyStatus || '—']),
+        ...colors.map(c => ['Màu', c.colorCode || '', c.modelCode || '—', c.colorName || c.colorVNName || '—', c.flagActive || '1']),
+      ]
       return {
-        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
-        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
-        sheetName: 'ManHinhDoiChieu650',
-        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
-        rows: filteredParity650.map((s, idx) => [
-          String(idx + 1),
-          s.mod || 'master',
-          cleanScreenText(s.title) || s.title,
-          s.table || 'ParitySchema',
-          String(s.cols || '—'),
-          s.file,
-        ]),
-      }
-    }
-    return {
         title: 'Danh mục Model · Phiên bản Spec · Màu xe',
         subtitle: `${models.length} Model · ${specs.length} Spec · ${colors.length} Màu`,
         sheetName: 'ModelSpecMau',
-        columns: ['Mã Spec', 'Model', 'Mô tả phiên bản', 'Lắp ráp'],
-        rows: specs.map(s => [s.specCode || '', s.modelCode || '', s.specDesc || '—', s.assemblyStatus || '—']),
+        columns: ['Nhóm', 'Mã', 'Model / Tham chiếu', 'Tên / Mô tả', 'Trạng thái / Lắp ráp'],
+        rows: combined,
       }
     }
     if (tab === 'generic') {
-      if (tab === 'parity650') {
       return {
-        title: `Danh mục ${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1`,
-        subtitle: `Đang lọc ${filteredParity650.length} / ${PARITY_650_SCREENS.length} màn hình đối chiếu schema`,
-        sheetName: 'ManHinhDoiChieu650',
-        columns: ['STT', 'Phân hệ', 'Tên màn hình', 'Bảng dữ liệu', 'Số cột', 'Đường dẫn'],
-        rows: filteredParity650.map((s, idx) => [
-          String(idx + 1),
-          s.mod || 'master',
-          cleanScreenText(s.title) || s.title,
-          s.table || 'ParitySchema',
-          String(s.cols || '—'),
-          s.file,
-        ]),
-      }
-    }
-    return {
         title: `Danh mục Hệ thống: ${selCat}`,
         subtitle: `Tổng số ${catRows.length} mục`,
         sheetName: `DM_${selCat}`,
@@ -440,37 +349,27 @@ export default function MasterModulePage() {
         s.file,
       ]),
     }
-  }
+  }, [tab, dealers, areas, storages, banks, models, specs, colors, selCat, catRows, filteredParity650, filteredMasterScreens])
 
-  const exportMasterCatalog = async (kind) => {
-    setMstExportBusy(kind)
-    try {
-      const payload = buildMasterExportPayload()
-      if (kind === 'xlsx') await exportTableXlsx(payload)
-      else await exportTablePdf(payload)
-      setMsg({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'}: ${payload.title}.` })
-    } catch (e) {
-      setMsg({ ok: false, text: e.message || 'Không thể kết xuất danh mục.' })
-    } finally {
-      setMstExportBusy('')
-    }
-  }
+  useVinaPageExport({
+    title:
+      tab === 'dealers' ? 'Danh mục Đại lý (Mst_Dealer)' :
+      tab === 'areas' ? 'Danh mục Khu vực (Mst_Area)' :
+      tab === 'storages' ? 'Danh mục Kho xe (Mst_Storage)' :
+      tab === 'banks' ? 'Danh mục Ngân hàng (Mst_Bank)' :
+      tab === 'vehicles' ? 'Danh mục Model · Spec · Màu xe' :
+      tab === 'generic' ? `Danh mục Hệ thống: ${selCat}` :
+      tab === 'parity650' ? `${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1` :
+      `Danh mục ${MST_SCREENS.length} Bảng Master 1:1`,
+    onExportExcel: () => exportTableXlsx(buildMasterExportPayload()),
+    onExportPdf: () => exportTablePdf(buildMasterExportPayload()),
+  }, [buildMasterExportPayload, tab, selCat])
 
   return (
     <div>
       <PageHeader
         title="Danh mục Dữ liệu lõi (Master Data)"
         subtitle={`Quản trị Đại lý, Khu vực, Kho xe, Ngân hàng, Model / Spec / Màu và ${MST_SCREENS.length} bảng Master 1:1`}
-        actions={
-          <div className="row">
-            <button type="button" className="btn sm success" disabled={Boolean(mstExportBusy)} onClick={() => exportMasterCatalog('xlsx')}>
-              {mstExportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-            </button>
-            <button type="button" className="btn sm ghost" disabled={Boolean(mstExportBusy)} onClick={() => exportMasterCatalog('pdf')}>
-              {mstExportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
-            </button>
-          </div>
-        }
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
@@ -766,15 +665,7 @@ export default function MasterModulePage() {
           <div className="card-header">
             <div>
               <h3 className="card-title">Tất cả Danh mục Master 1:1 ({filteredMasterScreens.length} / {MST_SCREENS.length} bảng)</h3>
-              <div className="muted" style={{ fontSize: 12 }}>Mở từng bảng Master với đầy đủ cột nghiệp vụ, CRUD lưu DB thực tế và kết xuất Excel / PDF.</div>
-            </div>
-            <div className="row">
-              <button type="button" className="btn sm success" disabled={Boolean(mstExportBusy)} onClick={() => exportMasterCatalog('xlsx')}>
-                {mstExportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-              </button>
-              <button type="button" className="btn sm ghost" disabled={Boolean(mstExportBusy)} onClick={() => exportMasterCatalog('pdf')}>
-                {mstExportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
-              </button>
+              <div className="muted" style={{ fontSize: 12 }}>Mở từng bảng Master với đầy đủ cột nghiệp vụ, CRUD lưu DB thực tế và kết xuất Excel / PDF trên thanh công cụ.</div>
             </div>
           </div>
 
@@ -835,15 +726,7 @@ export default function MasterModulePage() {
           <div className="card-header">
             <div>
               <h3 className="card-title">Danh mục {PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1 ({filteredParity650.length} / {PARITY_650_SCREENS.length})</h3>
-              <div className="muted" style={{ fontSize: 12 }}>Toàn bộ 650 màn hình đối chiếu schema 1:1 với đầy đủ cột nghiệp vụ, CRUD trực tiếp và xuất Excel / PDF.</div>
-            </div>
-            <div className="row">
-              <button type="button" className="btn sm success" disabled={Boolean(mstExportBusy)} onClick={() => exportMasterCatalog('xlsx')}>
-                {mstExportBusy === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
-              </button>
-              <button type="button" className="btn sm ghost" disabled={Boolean(mstExportBusy)} onClick={() => exportMasterCatalog('pdf')}>
-                {mstExportBusy === 'pdf' ? 'Đang tạo PDF...' : 'In / Tải PDF'}
-              </button>
+              <div className="muted" style={{ fontSize: 12 }}>Toàn bộ 650 màn hình đối chiếu schema 1:1 với đầy đủ cột nghiệp vụ, CRUD trực tiếp và xuất Excel / PDF trên thanh công cụ.</div>
             </div>
           </div>
 

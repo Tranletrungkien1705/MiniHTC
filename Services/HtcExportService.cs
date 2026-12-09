@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ public sealed record TableExportRequest(
     string? Subtitle,
     string? SheetName,
     List<string>? Columns,
-    List<List<string?>>? Rows,
+    List<List<JsonElement>>? Rows,
     bool? Landscape = null
 );
 
@@ -361,7 +362,7 @@ public static partial class HtcExportService
         return list;
     }
 
-    private static List<List<string>> NormalizeRows(List<List<string?>>? rows, int colCount)
+    private static List<List<string>> NormalizeRows(List<List<JsonElement>>? rows, int colCount)
     {
         var result = new List<List<string>>();
         if (rows is null) return result;
@@ -372,13 +373,22 @@ public static partial class HtcExportService
             var row = new List<string>(colCount);
             for (int c = 0; c < colCount; c++)
             {
-                var val = src is not null && c < src.Count ? (src[c] ?? string.Empty).Trim() : string.Empty;
+                var val = src is not null && c < src.Count ? JsonCellToString(src[c]).Trim() : string.Empty;
                 row.Add(val);
             }
             result.Add(row);
         }
         return result;
     }
+
+    private static string JsonCellToString(JsonElement el) => el.ValueKind switch
+    {
+        JsonValueKind.String => el.GetString() ?? string.Empty,
+        JsonValueKind.Null or JsonValueKind.Undefined => string.Empty,
+        JsonValueKind.True => "Có",
+        JsonValueKind.False => "Không",
+        _ => el.ToString()
+    };
 
     private static float[] ComputeColumnWeights(IReadOnlyList<string> cols, IReadOnlyList<List<string>> rows)
     {
