@@ -22,7 +22,7 @@ export const PROCESS_SIDEBAR_TIERS = [
       { to: '/mod/sales?tab=do', label: 'B5 · Lệnh xuất xe (DO) & Vận tải', icon: 'car' },
       { to: '/mod/finance?tab=vat', label: 'B6 · Hóa đơn VAT & Bán lẻ', icon: 'finance' },
       { to: '/mod/service?tab=ro', label: 'B7 · Xưởng Dịch vụ (RO) & PT', icon: 'wrench' },
-      { to: '/mod/warranty?tab=claims', label: 'B8 · Bảo hành, Recall & BI', icon: 'check' },
+      { to: '/mod/warranty?tab=claims', label: 'B8 · Bảo hành, Thu hồi lỗi & Báo cáo', icon: 'check' },
     ],
   },
   {
@@ -36,7 +36,7 @@ export const PROCESS_SIDEBAR_TIERS = [
       { to: '/screen/approvedo.html', label: 'Xác nhận Lệnh xuất xe (DO)', icon: 'check' },
       { to: '/mod/closure?tab=finance', label: 'Đối chiếu Sổ phụ · HĐ Chờ', icon: 'file' },
       { to: '/mod/warranty?tab=reports', label: 'Báo cáo Bảo hành Hãng', icon: 'shield' },
-      { to: '/mod/closure?tab=errws', label: '493 Mã lỗi & 52 WebServices', icon: 'settings', badge: 493 },
+      { to: '/mod/closure?tab=errws', label: '493 Mã lỗi & 52 Dịch vụ đồng bộ', icon: 'settings', badge: 493 },
     ],
   },
   {
@@ -54,13 +54,13 @@ export const PROCESS_SIDEBAR_TIERS = [
   },
   {
     id: 'tier-master',
-    title: '4. Danh mục Master & Hệ thống (650 màn hình đối chiếu)',
+    title: '4. Danh mục chuẩn & Hệ thống (650 màn hình đối chiếu)',
     defaultOpen: true,
     items: [
       { to: '/mod/master?tab=parity650', label: `${PARITY_650_COUNT} Màn hình Đối chiếu 1:1`, icon: 'layers', badge: PARITY_650_COUNT },
       { to: '/mod/master?tab=dealers', label: 'Đại lý · KV · Kho · Ngân hàng', icon: 'users' },
-      { to: '/mod/master?tab=vehicles', label: 'Model · Spec · Màu & 40+ DM', icon: 'car' },
-      { to: '/mod/master?tab=all_masters', label: '180 Bảng Master 1:1', icon: 'layers', badge: modCount('master') },
+      { to: '/mod/master?tab=vehicles', label: 'Dòng xe · Phiên bản · Màu & 40+ DM', icon: 'car' },
+      { to: '/mod/master?tab=all_masters', label: '180 Bảng Danh mục chuẩn 1:1', icon: 'layers', badge: modCount('master') },
       { to: '/mod/operations?tab=ops', label: 'Vận hành · Phân quyền · Nền tảng', icon: 'settings', badge: modCount('operations') + modCount('system') + modCount('baseline') },
       { to: '/mod/closure?tab=catalog', label: 'Đối chiếu 100% TCMotor & HTC', icon: 'check', badge: modCount('closure') },
     ],

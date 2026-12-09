@@ -17,7 +17,7 @@ public static class ExportEndpoints
     {
         foreach (var prefix in new[] { "/api/export", "/api/v1/export" })
         {
-            var group = app.MapGroup(prefix).AllowAnonymous();
+            var group = app.MapGroup(prefix).RequireAuthorization();
 
             group.MapPost("/table.xlsx", (TableExportRequest req) =>
             {
@@ -58,7 +58,7 @@ public static class ExportEndpoints
             });
         }
 
-        var rptGroup = app.MapGroup("/api/export").AllowAnonymous();
+        var rptGroup = app.MapGroup("/api/export").RequireAuthorization();
 
         rptGroup.MapGet("/rpt-templates", (string? q, string? module, string? project) =>
         {
@@ -125,7 +125,7 @@ public static class ExportEndpoints
         });
 
         // ===== Kho 315 mẫu Excel (.xls/.xlsx) tham chiếu trong 2010.HTC & 2021.1.TCMotor =====
-        var xlsGroup = app.MapGroup("/api/v1/legacy-xls").AllowAnonymous();
+        var xlsGroup = app.MapGroup("/api/v1/legacy-xls").RequireAuthorization();
 
         xlsGroup.MapGet("/catalog", (string? q, string? module, string? project, int? page, int? pageSize) =>
         {

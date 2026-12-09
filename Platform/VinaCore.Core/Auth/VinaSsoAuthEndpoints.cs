@@ -20,7 +20,7 @@ public sealed class VinaSsoAuthOptions
     public string LegacyPasswordClientId { get; set; } = "fleet-service";
 
     public string LegacyPasswordClientSecret { get; set; } =
-        Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "service-secret-demo";
+        Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? string.Empty;
 
     public string Scope { get; set; } = "openid profile email roles tenant api";
 

@@ -18,7 +18,7 @@ public static class FullParityEndpoints
 {
     public static WebApplication MapFullParityEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/parity").AllowAnonymous();
+        var group = app.MapGroup("/api/parity").RequireAuthorization();
 
         group.MapGet("/{screenCode}", async (
             string screenCode,
@@ -73,7 +73,7 @@ public static class FullParityEndpoints
         });
 
         // Alias cho testcarregister.html (khắc phục dead link /api/testcarregisters trong UI_DEAD_LINKS.tsv)
-        var tcr = app.MapGroup("/api/testcarregisters").AllowAnonymous();
+        var tcr = app.MapGroup("/api/testcarregisters").RequireAuthorization();
 
         tcr.MapGet("/", async (AppDbContext db, ITenantContext t, string? dealer, string? status) =>
         {

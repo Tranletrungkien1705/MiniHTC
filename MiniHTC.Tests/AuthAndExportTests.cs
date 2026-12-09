@@ -72,16 +72,25 @@ public sealed class AuthAndExportTests
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(cn));
         builder.Services.AddScoped<ITenantContext, TenantContext>();
+        builder.Services.AddScoped<HtcParityStoreService>();
         builder.Services.AddHttpClient();
+        builder.Services.AddControllers(o => o.Filters.Add(new Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter()))
+            .AddApplicationPart(typeof(MiniHTC.Controllers.LegacyWsParityController).Assembly);
         builder.Services.AddAuthentication("TestScheme")
             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("TestScheme", _ => { });
-        builder.Services.AddAuthorization();
+        builder.Services.AddAuthorization(o =>
+        {
+            o.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .Build();
+        });
 
         await using var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
 
         const string authority = "https://minisso.onrender.com";
+        app.MapGet("/healthz", () => "ok").AllowAnonymous();
         app.MapAuthEndpoints(authority);
         app.MapVinaSsoAuthEndpoints(o =>
         {
@@ -90,6 +99,8 @@ public sealed class AuthAndExportTests
             o.EnableLegacyPasswordLoginApi = false;
         });
         app.MapExportEndpoints();
+        app.MapFullParityEndpoints();
+        app.MapControllers();
 
         await app.StartAsync();
         var baseUri = new Uri(app.Urls.First());
@@ -138,7 +149,17 @@ public sealed class AuthAndExportTests
         var emptyLoginRes = await noRedirectClient.PostAsJsonAsync("/api/auth/login", new { email = "", password = "" });
         Assert.Equal(HttpStatusCode.BadRequest, emptyLoginRes.StatusCode);
 
-        // 6. Export endpoints under /api/v1/export/table.xlsx & table.pdf handle mixed JSON types + Vietnamese diacritics
+        // 6. Anonymous requests to export, parity, and legacy WS controller MUST be rejected with 401
+        Assert.Equal(HttpStatusCode.OK, (await noRedirectClient.GetAsync("/healthz")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await noRedirectClient.PostAsJsonAsync("/api/v1/export/table.xlsx", new { title = "test" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await noRedirectClient.GetAsync("/api/parity/FrmDealer")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await noRedirectClient.GetAsync("/api/testcarregisters")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await noRedirectClient.GetAsync("/api/v1/ws/catalog")).StatusCode);
+
+        // 7. Authenticated export endpoints under /api/v1/export/table.xlsx & table.pdf handle mixed JSON types + Vietnamese diacritics
+        using var authedClient = new HttpClient { BaseAddress = baseUri };
+        authedClient.DefaultRequestHeaders.Add("X-Test-User", "ops-vi");
+
         var exportPayload = new
         {
             title = "Báo cáo Đại lý Hyundai Thành Công — Đã duyệt",
@@ -153,7 +174,7 @@ public sealed class AuthAndExportTests
             landscape = false
         };
 
-        var xlsxRes = await noRedirectClient.PostAsJsonAsync("/api/v1/export/table.xlsx", exportPayload);
+        var xlsxRes = await authedClient.PostAsJsonAsync("/api/v1/export/table.xlsx", exportPayload);
         Assert.Equal(HttpStatusCode.OK, xlsxRes.StatusCode);
         var xlsxBytes = await xlsxRes.Content.ReadAsByteArrayAsync();
         Assert.True(xlsxBytes.Length > 100);
@@ -165,7 +186,7 @@ public sealed class AuthAndExportTests
             Assert.Contains("DL-HN01", ws.RowsUsed().SelectMany(r => r.CellsUsed()).Select(c => c.GetString()));
         }
 
-        var pdfRes = await noRedirectClient.PostAsJsonAsync("/api/v1/export/table.pdf", exportPayload);
+        var pdfRes = await authedClient.PostAsJsonAsync("/api/v1/export/table.pdf", exportPayload);
         Assert.Equal(HttpStatusCode.OK, pdfRes.StatusCode);
         var pdfBytes = await pdfRes.Content.ReadAsByteArrayAsync();
         Assert.True(pdfBytes.Length > 200);

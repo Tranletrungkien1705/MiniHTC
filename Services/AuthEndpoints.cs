@@ -9,7 +9,7 @@ public static class AuthEndpoints
 {
     public static void MapAuthEndpoints(this WebApplication app, string ssoAuthority)
     {
-        var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "service-secret-demo";
+        var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? string.Empty;
 
         app.MapPost("/api/auth/login", async (AuthLoginDto dto, HttpContext ctx, IHttpClientFactory hf) =>
         {

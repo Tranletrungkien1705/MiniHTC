@@ -61,7 +61,7 @@ public sealed record WsRoStatusDto(long? RoId, string? RoNo, string Status);
 /// và API tra cứu đầy đủ 493 mã lỗi nghiệp vụ kế thừa.
 /// </summary>
 [ApiController]
-[AllowAnonymous]
+[Authorize]
 [Route("api/v1")]
 public sealed class LegacyWsParityController : ControllerBase
 {

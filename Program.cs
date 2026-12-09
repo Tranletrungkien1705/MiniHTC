@@ -1,7 +1,9 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MiniHTC.Data;
@@ -35,7 +37,10 @@ builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddScoped<IClosureParityService, ClosureParityService>();
 builder.Services.AddScoped<HtcParityStoreService>();
 builder.Services.AddHtcErpPlatform(platformConn, builder.Configuration);
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add(new AuthorizeFilter());
+});
 
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 builder.Services.AddHttpClient();
@@ -63,7 +68,29 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         }
     };
 });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("VinaCoreCors", policy =>
+    {
+        policy.SetIsOriginAllowed(origin =>
+        {
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
+            var host = uri.Host;
+            return host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+                || host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)
+                || (uri.Scheme == Uri.UriSchemeHttps && host.EndsWith(".onrender.com", StringComparison.OrdinalIgnoreCase));
+        })
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials();
+    });
+});
 builder.Services.AddFleetObs();
 // Tin X-Forwarded-Proto/Host từ reverse proxy (Render terminate TLS) để ctx.Request.IsHttps đúng khi gắn cờ Secure cho cookie vc_access_token.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -128,6 +155,7 @@ else
 
 app.UseFleetObs();
 FleetObs.ReportLicense(ssoAuthority, "minihtc");
+app.UseCors("VinaCoreCors");
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -182,7 +210,8 @@ app.Use(async (ctx, next) =>
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.MapGet("/healthz", () => "ok");
+app.MapGet("/healthz", () => "ok").AllowAnonymous();
+app.MapGet("/health", () => Results.Ok(new { status = "ok", app = "minihtc" })).AllowAnonymous();
 
 // ===== Màn "Quản lý Khu vực" (port 1:1 FrmArea) — CRUD Mst_Area =====
 app.MapGet("/api/areas", async (AppDbContext db, ITenantContext t, string? q) =>
@@ -127535,7 +127564,7 @@ app.MapAuthEndpoints(ssoAuthority);
 app.MapVinaSsoAuthEndpoints(o =>
 {
     o.Authority = ssoAuthority;
-    o.LegacyPasswordClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "service-secret-demo";
+    o.LegacyPasswordClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? string.Empty;
     o.EnableLegacyPasswordLoginApi = false;
 });
 app.MapVinaConsentEndpoints();
@@ -127552,10 +127581,10 @@ app.MapExportEndpoints();
 app.MapFullParityEndpoints();
 app.MapDashboardSummaryEndpoints();
 app.MapControllers();
-app.MapFallbackToFile("/screen/{**slug}", "index.html");
-app.MapFallbackToFile("/parity/{slug}.html", "index.html");
-app.MapFallbackToFile("/{slug}.html", "index.html");
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("/screen/{**slug}", "index.html").AllowAnonymous();
+app.MapFallbackToFile("/parity/{slug}.html", "index.html").AllowAnonymous();
+app.MapFallbackToFile("/{slug}.html", "index.html").AllowAnonymous();
+app.MapFallbackToFile("index.html").AllowAnonymous();
 app.Run();
 
 record AreaDto(string AreaCode, string AreaName, string? AreaRootCode, string? Status, string? AreaBUPattern = null, DateTime? CreatedDate = null, string? CreatedBy = null);
