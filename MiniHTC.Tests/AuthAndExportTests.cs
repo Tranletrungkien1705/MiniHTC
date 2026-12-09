@@ -206,7 +206,7 @@ public sealed class AuthAndExportTests
         Assert.DoesNotContain("vc-top-tabs", appJsx);
         Assert.Contains("VinaPageExportProvider", appJsx);
         Assert.Contains("ssoLoginUrl", appJsx);
-        Assert.Contains("Đăng nhập MiniSSO", appJsx);
+        Assert.Contains("MiniSSO", appJsx);
 
         var styles = File.ReadAllText(Path.Combine(clientSrc, "styles.css"));
         Assert.DoesNotContain(".htc-top-tabs", styles);

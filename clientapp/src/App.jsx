@@ -7,9 +7,6 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   DEFAULT_SESSION_META,
-  exportTablePdf,
-  exportTableXlsx,
-  extractTableFromDocument,
   fetchSession,
   getAuthUser,
   getSessionState,
@@ -95,14 +92,15 @@ function Shell() {
   const nav = useNavigate()
   const { exportConfig } = useVinaPageExportContext()
   const [navQuery, setNavQuery] = useState('')
-  const [collapsed, setCollapsed] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sessionChecked, setSessionChecked] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [openGroups, setOpenGroups] = useState(buildInitialOpenGroups)
   const [session, setSession] = useState(() => getSessionState())
   const [user, setUser] = useState(() => getAuthUser())
   const [showAuth, setShowAuth] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
-  const [ssoError, setSsoError] = useState('')
+  const [ssoError, setSsoError] = useState(() => new URLSearchParams(window.location.search).get('sso_error') || '')
   const [exportBusy, setExportBusy] = useState('')
   const [shellFlash, setShellFlash] = useState(null)
 
@@ -139,6 +137,11 @@ function Shell() {
       if (!alive) return
       setSession(s || { ...DEFAULT_SESSION_META })
       setUser(getAuthUser())
+      setSessionChecked(true)
+    }).catch(() => {
+      if (!alive) return
+      setSession({ ...DEFAULT_SESSION_META })
+      setSessionChecked(true)
     })
     const onAuthChange = () => {
       setSession(getSessionState())
@@ -148,7 +151,10 @@ function Shell() {
       setSession(e?.detail || getSessionState())
       setUser(getAuthUser())
     }
-    const onReq = () => setShowAuth(true)
+    const onReq = () => {
+      setSession(getSessionState())
+      setUser(getAuthUser())
+    }
     const onKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
@@ -240,22 +246,6 @@ function Shell() {
       if (handler) {
         await handler()
         setShellFlash({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} cho "${activeExportTitle}".` })
-      } else {
-        const extracted = extractTableFromDocument(document, activeExportTitle)
-        if (!extracted) {
-          throw new Error(`Màn hình "${activeExportTitle}" đang tải dữ liệu để kết xuất. Vui lòng thử lại sau giây lát.`)
-        }
-        const payload = {
-          title: extracted.title || activeExportTitle,
-          subtitle: `Phân hệ: ${activeModule.label} — Tổng ${extracted.rows.length} dòng`,
-          sheetName: 'DuLieuManHinh',
-          columns: extracted.columns,
-          rows: extracted.rows,
-          landscape: (extracted.columns?.length || 0) > 6,
-        }
-        if (kind === 'xlsx') await exportTableXlsx(payload)
-        else await exportTablePdf(payload)
-        setShellFlash({ ok: true, text: `Đã xuất ${kind === 'xlsx' ? 'Excel (.xlsx)' : 'PDF (.pdf)'} cho "${payload.title}".` })
       }
     } catch (e) {
       setShellFlash({ ok: false, text: e?.message || 'Không thể kết xuất tệp từ màn hình hiện tại.' })
@@ -279,10 +269,67 @@ function Shell() {
     }
   }
 
+  const ssoLoginTarget = () =>
+    `${session?.ssoLoginUrl || '/api/auth/sso/login'}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`
+
+  useEffect(() => {
+    if (sessionChecked && !isAuthed && !ssoError) {
+      window.location.assign(ssoLoginTarget())
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionChecked, isAuthed, ssoError])
+
+  useEffect(() => {
+    const activeGroup = PROCESS_SIDEBAR_TIERS.find(g => g.items.some(it => isLinkActive(it.to, loc.pathname, loc.search)))
+    if (activeGroup) setOpenGroups(prev => (prev[activeGroup.id] ? prev : { ...prev, [activeGroup.id]: true }))
+  }, [loc.pathname, loc.search])
+
+  const EXPORT_ROUTES = ['/mod/sales', '/mod/warehouse', '/mod/finance', '/mod/service', '/mod/warranty', '/mod/master', '/mod/reports']
+  const isExportRoute = isScreenView || EXPORT_ROUTES.includes(loc.pathname)
+  const canExportExcel = isExportRoute && typeof exportConfig?.onExportExcel === 'function'
+  const canExportPdf = isExportRoute && typeof exportConfig?.onExportPdf === 'function'
+  const showPageExport = canExportExcel || canExportPdf
+
+  if (!sessionChecked || (!isAuthed && !ssoError)) {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', fontSize: 15, padding: 24, textAlign: 'center' }}>
+        Đang đồng bộ phiên đăng nhập tập trung MiniSSO...
+      </div>
+    )
+  }
+
+  if (!isAuthed) {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', padding: 24 }}>
+        <div className="card" style={{ maxWidth: 420, width: '100%', textAlign: 'center', marginBottom: 0 }}>
+          <h2 className="card-title" style={{ marginBottom: 8 }}>MiniHTC Enterprise ERP</h2>
+          <div className="flash err" style={{ justifyContent: 'center' }}>Lỗi đăng nhập MiniSSO: {ssoError}</div>
+          <button type="button" className="btn" onClick={() => startSsoLogin(session?.ssoLoginUrl)}>
+            Đăng nhập tập trung qua MiniSSO
+          </button>
+          <div style={{ marginTop: 12 }}>
+            <a href="https://minisso.onrender.com/register" style={{ color: 'var(--brand)', fontWeight: 600 }}>
+              Đăng ký tài khoản mới
+            </a>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="htc-shell">
       <header className="htc-topbar">
         <div className="htc-topbar-left">
+          <button
+            type="button"
+            className="htc-collapse-top"
+            onClick={() => setSidebarCollapsed(c => !c)}
+            aria-label={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+            title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+          >
+            {sidebarCollapsed ? '☰' : '⇄'}
+          </button>
           <button
             type="button"
             className="htc-hamburger"
@@ -309,28 +356,6 @@ function Shell() {
         </div>
 
         <div className="htc-top-right">
-          <button
-            type="button"
-            className="htc-top-btn export-xlsx"
-            disabled={Boolean(exportBusy)}
-            onClick={() => handleTopExport('xlsx')}
-            title={`Xuất Excel (.xlsx) · ${activeExportTitle}`}
-          >
-            <Icon name="file" size={14} />
-            <span>{exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
-          </button>
-
-          <button
-            type="button"
-            className="htc-top-btn export-pdf"
-            disabled={Boolean(exportBusy)}
-            onClick={() => handleTopExport('pdf')}
-            title={`In / Tải PDF · ${activeExportTitle}`}
-          >
-            <Icon name="printer" size={14} />
-            <span>{exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}</span>
-          </button>
-
           <button
             type="button"
             className="htc-top-btn"
@@ -373,7 +398,7 @@ function Shell() {
             aria-hidden="true"
           />
         )}
-        <aside className={`htc-sidebar ${collapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
+        <aside className={`htc-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
           <div className="htc-sidebar-head">
             <span className="htc-sidebar-title" title="4 Tầng Quy trình ERP">
               4 Tầng Quy trình ERP
@@ -381,8 +406,8 @@ function Shell() {
             <button
               type="button"
               className="htc-collapse-btn"
-              onClick={() => setCollapsed(c => !c)}
-              title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+              onClick={() => setSidebarCollapsed(c => !c)}
+              title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
               aria-label="Thu gọn thanh điều hướng"
             >
               <Icon name="panelLeft" size={15} />
@@ -440,9 +465,9 @@ function Shell() {
                     aria-expanded={isOpen}
                   >
                     <span>{group.title}</span>
-                    <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={13} />
+                    <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                   </button>
-                  {(isOpen || collapsed) && (
+                  {isOpen && (
                     <div className="htc-acc-body">
                       {group.items.map(it => {
                         const active = isLinkActive(it.to, loc.pathname, loc.search)
@@ -466,7 +491,7 @@ function Shell() {
               )
             })}
 
-            {!collapsed && navQuery.trim() && (
+            {navQuery.trim() && (
               <div className="htc-acc-group" style={{ marginTop: 8 }}>
                 <div className="htc-acc-head" style={{ cursor: 'default' }}>
                   <span>Màn hình khớp ({matchedModuleScreens.length}{matchedModuleScreens.length === 30 ? '+' : ''})</span>
@@ -522,6 +547,37 @@ function Shell() {
                   <button type="button" className="btn xs gray" onClick={() => setSsoError('')}>
                     Đóng
                   </button>
+                </div>
+              </div>
+            )}
+            {showPageExport && (
+              <div className="htc-subbar page-export-bar">
+                <div className="breadcrumb"><strong>{activeExportTitle}</strong></div>
+                <div className="row">
+                  {canExportExcel && (
+                    <button
+                      type="button"
+                      className="btn sm success"
+                      disabled={Boolean(exportBusy)}
+                      onClick={() => handleTopExport('xlsx')}
+                      title={`Xuất Excel (.xlsx) · ${activeExportTitle}`}
+                    >
+                      <Icon name="file" size={14} />
+                      <span>{exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
+                    </button>
+                  )}
+                  {canExportPdf && (
+                    <button
+                      type="button"
+                      className="btn sm ghost"
+                      disabled={Boolean(exportBusy)}
+                      onClick={() => handleTopExport('pdf')}
+                      title={`In / Tải PDF · ${activeExportTitle}`}
+                    >
+                      <Icon name="printer" size={14} />
+                      <span>{exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}

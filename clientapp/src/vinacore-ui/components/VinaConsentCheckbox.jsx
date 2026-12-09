@@ -117,7 +117,7 @@ export function VinaConsentCheckbox({
             downOnBackdrop.current = false;
           }}
         >
-          <div className="vc-modal">
+          <div className="vc-modal" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
               <h3 style={{ margin: 0, fontSize: '17px', color: '#0f172a' }}>
                 Chính sách Bảo vệ Dữ liệu Cá nhân (v{policyVersion})
@@ -125,7 +125,11 @@ export function VinaConsentCheckbox({
               <button
                 type="button"
                 className="vc-btn"
-                onClick={() => setPolicyModalOpen(false)}
+                onMouseDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget; }}
+          onClick={(e) => {
+            if (downOnBackdrop.current && e.target === e.currentTarget) setPolicyModalOpen(false);
+            downOnBackdrop.current = false;
+          }}
                 aria-label="Đóng chính sách"
               >
                 Đóng
