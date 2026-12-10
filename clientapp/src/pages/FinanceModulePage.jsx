@@ -24,6 +24,8 @@ export default function FinanceModulePage() {
   // 1. BankPM
   const [pms, setPms] = useState([])
   const [pmDetail, setPmDetail] = useState(null)
+  const [pmAccountingNo, setPmAccountingNo] = useState('')
+  const [pmEndDate, setPmEndDate] = useState('')
   const [pmFilter, setPmFilter] = useState({ dealer: '', pmNo: '', status: '' })
   const [pmForm, setPmForm] = useState({
     dealerCode: '', bankPaymentNo: '', bankCodeSend: '', bankCodeReceive: '', funds: 'VONDAILY',
@@ -88,13 +90,15 @@ export default function FinanceModulePage() {
   const openPmDetail = async (p) => {
     try {
       const d = await api.bankPmCars(p.paymentNo)
+      setPmAccountingNo(p.accountingRecordNo || '')
+      setPmEndDate(p.paymentEndDate ? String(p.paymentEndDate).slice(0, 10) : todayIso())
       setPmDetail({ header: p, cars: d.cars || d.items || [] })
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
-  const doPmAct = async (paymentNo, act, refreshDetail = false) => {
+  const doPmAct = async (paymentNo, act, refreshDetail = false, body = {}) => {
     try {
-      await api.bankPmAction(paymentNo, act, {})
+      await api.bankPmAction(paymentNo, act, body)
       setMsg({ ok: true, text: `Đã cập nhật phiếu thanh toán ${paymentNo}` })
       const items = await loadPms()
       if (refreshDetail) {
@@ -386,7 +390,7 @@ export default function FinanceModulePage() {
                       <td className="row" onClick={e => e.stopPropagation()}>
                         <button type="button" className="btn xs ghost" onClick={() => openPmDetail(p)}>Chi tiết</button>
                         {p.paymentStatus === 'P' && <button type="button" className="btn xs success" onClick={() => doPmAct(p.paymentNo, 'approve')}>Duyệt</button>}
-                        {p.paymentStatus === 'A' && p.pmtBakingStatus !== '1' && <button type="button" className="btn xs" onClick={() => doPmAct(p.paymentNo, 'confirm')}>Xác nhận</button>}
+                        {p.paymentStatus === 'A' && p.pmtBakingStatus !== '1' && <button type="button" className="btn xs" onClick={() => openPmDetail(p)}>Xác nhận</button>}
                       </td>
                     </tr>
                   ))}
@@ -411,8 +415,36 @@ export default function FinanceModulePage() {
                     </div>
                   )}
                   {pmDetail.header?.paymentStatus === 'A' && pmDetail.header?.pmtBakingStatus !== '1' && (
-                    <div className="row" style={{ marginRight: 'auto' }}>
-                      <button type="button" className="btn sm success" onClick={() => doPmAct(pmDetail.header.paymentNo, 'confirm', true)}>Xác nhận đẩy Ngân hàng</button>
+                    <div className="row" style={{ marginRight: 'auto', flexWrap: 'wrap', gap: 6 }}>
+                      <input
+                        type="text"
+                        placeholder="Số CT kế toán (>=5 ký tự) *"
+                        value={pmAccountingNo}
+                        onChange={e => setPmAccountingNo(e.target.value)}
+                        style={{ width: 190 }}
+                      />
+                      <input
+                        type="date"
+                        value={pmEndDate}
+                        onChange={e => setPmEndDate(e.target.value)}
+                        style={{ width: 145 }}
+                      />
+                      <button
+                        type="button"
+                        className="btn sm success"
+                        onClick={() => {
+                          if (pmAccountingNo.trim().length < 5) {
+                            setMsg({ ok: false, text: 'Số chứng từ kế toán phải có tối thiểu 5 ký tự.' })
+                            return
+                          }
+                          doPmAct(pmDetail.header.paymentNo, 'confirm', true, {
+                            accountingRecordNo: pmAccountingNo.trim(),
+                            paymentEndDate: pmEndDate || null
+                          })
+                        }}
+                      >
+                        Xác nhận đẩy Ngân hàng
+                      </button>
                     </div>
                   )}
                   <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Phiếu TT</button>
