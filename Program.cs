@@ -156,6 +156,8 @@ else
 app.UseFleetObs();
 FleetObs.ReportLicense(ssoAuthority, "minihtc");
 app.UseCors("VinaCoreCors");
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -208,8 +210,6 @@ app.Use(async (ctx, next) =>
     await next();
 });
 
-app.UseDefaultFiles();
-app.UseStaticFiles();
 app.MapGet("/healthz", () => "ok").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok(new { status = "ok", app = "minihtc" })).AllowAnonymous();
 
