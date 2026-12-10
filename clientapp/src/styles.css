@@ -58,50 +58,49 @@ body {
 .htc-shell { display: flex; flex-direction: column; min-height: 100vh; width: 100%; max-width: 100%; overflow-x: clip; background: var(--bg); }
 
 .htc-topbar {
-  min-height: 56px; background: var(--brand); color: #fff;
+  min-height: 56px; background: #ffffff; color: #0e223d; border-bottom: 1px solid #e2e8f0;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 6px 18px; position: sticky; top: 0; z-index: 40;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
 }
 .htc-topbar-left { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .htc-hamburger {
   display: none; align-items: center; justify-content: center;
   width: 40px; height: 40px; border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.12);
-  color: #fff; font-size: 18px; line-height: 1; cursor: pointer; flex-shrink: 0;
+  border: 1px solid #e2e8f0; background: #f8fafc;
+  color: #0e223d; font-size: 18px; line-height: 1; cursor: pointer; flex-shrink: 0;
 }
-.htc-hamburger:hover { background: rgba(255,255,255,0.22); }
+.htc-hamburger:hover { background: #eef2f6; }
 .mobile-nav-backdrop { display: none; }
-.htc-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; flex-shrink: 0; }
+.htc-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #0e223d; flex-shrink: 0; }
 .htc-brand-mark {
-  width: 34px; height: 34px; border-radius: 9px; background: rgba(255,255,255,0.16);
-  border: 1px solid rgba(255,255,255,0.28); display: grid; place-items: center;
+  width: 34px; height: 34px; border-radius: 9px; background: #00703c;
+  border: 1px solid #00703c; display: grid; place-items: center;
   font-weight: 800; font-size: 13.5px; letter-spacing: 0.03em; color: #fff;
 }
 .htc-brand-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
-.htc-brand-sub { font-size: 10.5px; color: rgba(255,255,255,0.78); font-weight: 500; white-space: nowrap; }
+.htc-brand-sub { font-size: 10.5px; color: #475569; font-weight: 500; white-space: nowrap; }
 
 .htc-top-context {
   display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0;
   padding: 0 8px; overflow: hidden;
 }
 .htc-top-crumb-group {
-  font-size: 12px; color: rgba(255,255,255,0.74); white-space: nowrap; flex-shrink: 0;
+  font-size: 12px; color: #64748b; white-space: nowrap; flex-shrink: 0;
 }
-.htc-top-crumb-sep { color: rgba(255,255,255,0.42); flex-shrink: 0; }
+.htc-top-crumb-sep { color: #94a3b8; flex-shrink: 0; }
 .htc-top-crumb-page {
-  font-size: 13px; font-weight: 700; color: #fff;
+  font-size: 13px; font-weight: 700; color: #0e223d;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
 
 .htc-top-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
 .htc-top-btn {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
-  border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.12);
-  color: #fff; font-family: inherit; font-size: 12.2px; font-weight: 600; cursor: pointer;
+  border-radius: 8px; border: 1px solid #e2e8f0; background: #f8fafc;
+  color: #0e223d; font-family: inherit; font-size: 12.2px; font-weight: 600; cursor: pointer;
   text-decoration: none; transition: background .14s, opacity .14s; white-space: nowrap;
 }
-.htc-top-btn:hover:not(:disabled) { background: rgba(255,255,255,0.22); }
+.htc-top-btn:hover:not(:disabled) { background: #eef2f6; }
 .htc-top-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .htc-top-btn.export-xlsx {
   background: rgba(5, 150, 105, 0.9); border-color: rgba(167, 243, 208, 0.45);
@@ -111,12 +110,12 @@ body {
   background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.36);
 }
 .htc-top-btn.primary-sso {
-  background: #ffffff; color: var(--brand); border-color: #ffffff; font-weight: 700;
+  background: #00703c; color: #fff; border-color: #00703c; font-weight: 700;
 }
-.htc-top-btn.primary-sso:hover:not(:disabled) { background: #eff6ff; color: var(--brand-hover); }
+.htc-top-btn.primary-sso:hover:not(:disabled) { background: #005c32; color: #fff; }
 .htc-kbd {
   font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 1px 5px;
-  border-radius: 4px; background: rgba(0,0,0,0.25); color: #fff;
+  border-radius: 4px; background: #e2e8f0; color: #0e223d;
 }
 .htc-user-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 .htc-user-dot.on { background: #34d399; }
@@ -136,10 +135,10 @@ body {
 .htc-collapse-top {
   display: inline-flex; align-items: center; justify-content: center;
   width: 40px; height: 40px; border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.12);
-  color: #fff; font-size: 18px; line-height: 1; cursor: pointer; flex-shrink: 0;
+  border: 1px solid #e2e8f0; background: #f8fafc;
+  color: #0e223d; font-size: 18px; line-height: 1; cursor: pointer; flex-shrink: 0;
 }
-.htc-collapse-top:hover { background: rgba(255,255,255,0.22); }
+.htc-collapse-top:hover { background: #eef2f6; }
 .htc-acc-head { align-items: center; }
 .htc-sidebar-head {
   padding: 12px 12px 11px 14px; border-bottom: 1px solid #f1f5f9;
@@ -429,7 +428,7 @@ tbody tr.selected-row { background: var(--brand-soft); }
 @media (max-width: 768px) {
   .htc-topbar { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 10px; gap: 6px; }
   .htc-brand-sub, .htc-kbd, .htc-top-hide-sm { display: none; }
-  .htc-top-context { order: 3; flex: 1 1 100%; padding: 4px 2px 0; border-top: 1px solid rgba(255,255,255,0.14); }
+  .htc-top-context { order: 3; flex: 1 1 100%; padding: 4px 2px 0; border-top: 1px solid #e2e8f0; }
   .htc-top-right { gap: 5px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
   .htc-top-btn { padding: 5px 8px; min-height: 34px; font-size: 11.5px; }
 

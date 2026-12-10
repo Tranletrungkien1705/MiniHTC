@@ -19,7 +19,7 @@ import { PARITY_650_COUNT, PROCESS_SIDEBAR_TIERS, resolveActiveTopModule } from 
 import { AuthModal, Flash, cleanScreenText } from './components/UiKit'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import './vinacore-ui/styles/vinacore-responsive.css'
-import { VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui'
+import { VinaAppRail, VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui'
 import DashboardPage from './pages/DashboardPage'
 import SalesModulePage from './pages/SalesModulePage'
 import WarehouseModulePage from './pages/WarehouseModulePage'
@@ -318,7 +318,9 @@ function Shell() {
   }
 
   return (
-    <div className="htc-shell">
+    <div style={{ display: 'flex', minHeight: '100vh', width: '100%' }}>
+    <VinaAppRail activeKey="DMS" />
+    <div className="htc-shell" style={{ flex: 1, minWidth: 0 }}>
       <header className="htc-topbar">
         <div className="htc-topbar-left">
           <button
@@ -628,6 +630,7 @@ function Shell() {
           window.dispatchEvent(new CustomEvent('minihtc:copilot-confirmed'))
         }}
       />
+    </div>
     </div>
   )
 }

@@ -932,7 +932,7 @@ export function AuthModal({ onClose, onSuccess, session: sessionProp = null }) {
                           cursor: 'pointer', padding: '4px 6px', fontSize: 12, color: '#64748b'
                         }}
                       >
-                        {showPass ? 'Ẩn' : 'Hiện'}
+                        {showPass ? '🙈' : '👁'}
                       </button>
                     </div>
                   </div>
