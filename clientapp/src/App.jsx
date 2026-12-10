@@ -19,7 +19,7 @@ import { PARITY_650_COUNT, PROCESS_SIDEBAR_TIERS, resolveActiveTopModule } from 
 import { AuthModal, Flash, cleanScreenText } from './components/UiKit'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import './vinacore-ui/styles/vinacore-responsive.css'
-import { VinaAppRail, VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui'
+import { VinaAppRail, VinaLanguageSwitcher, VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui'
 import DashboardPage from './pages/DashboardPage'
 import SalesModulePage from './pages/SalesModulePage'
 import WarehouseModulePage from './pages/WarehouseModulePage'
@@ -353,6 +353,7 @@ function Shell() {
         </div>
 
         <div className="htc-top-right">
+          <VinaLanguageSwitcher />
           <button
             type="button"
             className="htc-top-btn"
