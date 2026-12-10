@@ -35,14 +35,14 @@ import ScreenViewerPage from './pages/ScreenViewerPage'
 const ROUTE_TITLES = {
   '/': 'Bảng điều khiển Điều hành',
   '/mod/sales': 'Phân hệ Bán hàng & Phân phối',
-  '/mod/warehouse': 'Kho xe · MapVIN · Xuất nhập tồn',
+  '/mod/warehouse': 'Kho xe · Gắn số khung · Xuất nhập tồn',
   '/mod/finance': 'Tài chính · Bảo lãnh · Thế chấp · VAT',
   '/mod/service': 'Dịch vụ Xưởng & Kho phụ tùng',
   '/mod/warranty': 'Quản lý Bảo hành & CSKH',
   '/mod/master': 'Danh mục Dữ liệu lõi (Master Data)',
   '/mod/reports': 'Trung tâm Báo cáo Quản trị',
   '/mod/operations': 'Vận hành Hệ thống & Phân quyền',
-  '/mod/closure': 'Nghiệp vụ Đối chiếu 100% (TCMotor & HTC)',
+  '/mod/closure': 'Đối chiếu dữ liệu hệ thống cũ',
 }
 
 const DEFAULT_ROUTE_TABS = {
@@ -83,7 +83,7 @@ function isLinkActive(to, pathname, search) {
 
 function buildInitialOpenGroups() {
   const map = {}
-  for (const g of PROCESS_SIDEBAR_TIERS) map[g.id] = g.defaultOpen !== false
+  for (const g of PROCESS_SIDEBAR_TIERS) map[g.id] = false // luôn đóng khi mới vào
   return map
 }
 
@@ -279,11 +279,6 @@ function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionChecked, isAuthed, ssoError])
 
-  useEffect(() => {
-    const activeGroup = PROCESS_SIDEBAR_TIERS.find(g => g.items.some(it => isLinkActive(it.to, loc.pathname, loc.search)))
-    if (activeGroup) setOpenGroups(prev => (prev[activeGroup.id] ? prev : { ...prev, [activeGroup.id]: true }))
-  }, [loc.pathname, loc.search])
-
   const EXPORT_ROUTES = ['/mod/sales', '/mod/warehouse', '/mod/finance', '/mod/service', '/mod/warranty', '/mod/master', '/mod/reports']
   const isExportRoute = isScreenView || EXPORT_ROUTES.includes(loc.pathname)
   const canExportExcel = isExportRoute && typeof exportConfig?.onExportExcel === 'function'
@@ -373,7 +368,7 @@ function Shell() {
             type="button"
             className={`htc-top-btn ${isAuthed ? '' : 'primary-sso'}`}
             onClick={() => (isAuthed ? setShowAuth(true) : startSsoLogin(session?.ssoLoginUrl))}
-            title={isAuthed ? 'Thông tin tài khoản & Tổ chức (MiniSSO)' : 'Đăng nhập tập trung qua MiniSSO (OAuth2/OIDC)'}
+            title={isAuthed ? 'Thông tin tài khoản & Tổ chức (MiniSSO)' : 'Đăng nhập tập trung '}
           >
             <span className={`htc-user-dot ${isAuthed ? 'on' : 'off'}`} />
             <span>{isAuthed ? `${tenantPrefix}${displayName}` : 'Đăng nhập MiniSSO'}</span>
@@ -457,7 +452,7 @@ function Shell() {
 
           <nav className="htc-subnav" aria-label="Điều hướng phân hệ">
             {filteredMenuGroups.map(group => {
-              const isOpen = navQuery.trim() ? true : (openGroups[group.id] !== false)
+              const isOpen = navQuery.trim() ? true : !!openGroups[group.id]
               return (
                 <div key={group.id} className="htc-acc-group">
                   <button

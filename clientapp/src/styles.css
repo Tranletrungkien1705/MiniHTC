@@ -187,8 +187,8 @@ body {
 .htc-acc-group { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
 .htc-acc-group:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
 .htc-acc-head {
-  width: 100%; background: transparent; border: none; padding: 7px 8px 6px;
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; text-align: left;
+  width: 100%; min-height: 38px; background: transparent; border: none; padding: 7px 8px 6px;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left;
   font-family: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase; line-height: 1.35;
   letter-spacing: 0.04em; color: var(--brand); cursor: pointer; border-radius: 6px;
 }
