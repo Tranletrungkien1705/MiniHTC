@@ -16997,7 +16997,7 @@
     "file": "dochandover.html",
     "kind": "crud",
     "title": "Biên bản bàn giao hồ sơ",
-    "subtitle": "Xe (mỗi dòng, tab: VIN | Model | Số máy | Số ĐK(CQ) | Số NG(CO) | Tờ khai | Số BL | HĐ HTCV | SL gốc HĐ | SL gốc VC | SL sao y VC | Mô tả Spec | Số CB | Tên NH | NH Hội sở | Số HĐ ĐL | Số BBVC)",
+    "subtitle": "Quản lý Biên bản Bàn giao Hồ sơ xe (FrmQuanLyBienBanBGHS — DlvProfileMinutesDtl đầy đủ 72 cột)",
     "filters": [
       {
         "id": "qNo",
@@ -17362,6 +17362,81 @@
             "label": "MortageEndDate",
             "key": "MortageEndDate",
             "isNum": false
+          },
+          {
+            "label": "Tên đại lý",
+            "key": "DealerName",
+            "isNum": false
+          },
+          {
+            "label": "Đơn vị cấp CTS",
+            "key": "CaIsSuer",
+            "isNum": false
+          },
+          {
+            "label": "Chủ thể CTS",
+            "key": "CaSubject",
+            "isNum": false
+          },
+          {
+            "label": "Hiệu lực",
+            "key": "FlagActive",
+            "isNum": false
+          },
+          {
+            "label": "Ngày mở bảo lãnh",
+            "key": "DateOpen",
+            "isNum": false
+          },
+          {
+            "label": "Ngày hết hạn",
+            "key": "DateEnd",
+            "isNum": false
+          },
+          {
+            "label": "Ngày bắt đầu",
+            "key": "DateStart",
+            "isNum": false
+          },
+          {
+            "label": "Giá trị bảo lãnh",
+            "key": "GrtValue",
+            "isNum": true
+          },
+          {
+            "label": "SL Hóa đơn gốc",
+            "key": "QtyInvoiceOriginal",
+            "isNum": true
+          },
+          {
+            "label": "SL BB vận chuyển bản sao",
+            "key": "QtyTransportMnCopy",
+            "isNum": true
+          },
+          {
+            "label": "SL BB vận chuyển bản gốc",
+            "key": "QtyTransportMnOriginal",
+            "isNum": true
+          },
+          {
+            "label": "Mã HĐĐT HTC",
+            "key": "vathtci_OS_HDDT_InvoiceCode",
+            "isNum": false
+          },
+          {
+            "label": "Số L/C",
+            "key": "LCNo",
+            "isNum": false
+          },
+          {
+            "label": "Hạn thanh toán",
+            "key": "PaymentEndDate",
+            "isNum": false
+          },
+          {
+            "label": "Chọn",
+            "key": "Check",
+            "isNum": false
           }
         ]
       }
@@ -17383,7 +17458,7 @@
       "createdDate",
       "createdBy"
     ],
-    "parityCode": "dochandover"
+    "parityCode": "frmquanlybienbanbghs"
   },
   "docreq.html": {
     "file": "docreq.html",
@@ -96680,7 +96755,7 @@
       "vinSummary"
     ],
     "idField": "dlvMinutesNo",
-    "parityCode": "sales_dealer_mng_dlv_minutes"
+    "parityCode": "frmdealermngdlvminutes"
   },
   "sales_dealer_search_car_cdr.html": {
     "file": "sales_dealer_search_car_cdr.html",
@@ -162379,7 +162454,7 @@
     "kind": "report",
     "title": "Tra cứu Ngày Đăng ký Bảo hành (FrmHTCSearchWarrantyRegistrationDate)",
     "subtitle": "Tra cứu thông tin xe & ngày đăng ký bảo hành toàn mạng lưới đại lý (2021.1.TCMotor)",
-    "listEndpoint": "/api/warranty/search-warranty-registration-date",
+    "listEndpoint": "/api/v1/warranty/registration-date-search",
     "parityCode": "frmhtcsearchwarrantyregistrationdate",
     "filters": [
       {
@@ -162585,7 +162660,8 @@
           }
         ]
       }
-    ]
+    ],
+    "exportEndpoint": "/api/v1/warranty/registration-date-export.xlsx"
   },
   "frmprinciplecontract.html": {
     "file": "frmprinciplecontract.html",

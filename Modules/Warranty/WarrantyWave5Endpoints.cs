@@ -1,10 +1,22 @@
+using System.Globalization;
 using System.Security.Claims;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using MiniHTC.Data;
 using MiniHTC.Models;
 
 namespace MiniHTC.Services;
+
+public sealed record WarrantyRegistrationDateUpdateDto(
+    string? Vin,
+    string? FrameNo,
+    string? PlateNo,
+    string? DealerCode,
+    string? WarrantyRegistrationDate,
+    string? DateBuyCar,
+    string? Reason
+);
 
 /// <summary>
 /// Module Bảo hành / Email CSKH / SMS CSKH / Tra cứu KH / Chiến dịch / Báo cáo Bảo hành &amp; Pivot Khách thăm Wave 5
@@ -625,6 +637,213 @@ public static class WarrantyWave5Endpoints
                 items
             });
         }).RequireAuthorization();
+
+        // =========================================================================
+        // API v1 chuẩn cho FrmHTCSearchWarrantyRegistrationDate & FrmUpdateGrtDate
+        // =========================================================================
+        static IQueryable<ServiceCar> BuildWarrantyRegDateQuery(
+            AppDbContext db, Guid orgId,
+            string? vin, string? frameNo, string? plateNo, string? dealerCode,
+            string? fromDate, string? toDate, string? isHyundai)
+        {
+            var q = db.ServiceCars.AsNoTracking().Where(c => c.OrgId == orgId);
+            var effectiveVin = !string.IsNullOrWhiteSpace(vin) ? vin : frameNo;
+            if (!string.IsNullOrWhiteSpace(effectiveVin))
+            {
+                var f = LikePat(effectiveVin);
+                q = q.Where(c => EF.Functions.Like(c.FrameNo, f, "\\"));
+            }
+            if (!string.IsNullOrWhiteSpace(plateNo))
+            {
+                var p = LikePat(plateNo);
+                q = q.Where(c => c.PlateNo != null && EF.Functions.Like(c.PlateNo, p, "\\"));
+            }
+            if (!string.IsNullOrWhiteSpace(dealerCode))
+            {
+                var dc = dealerCode.Trim().ToUpperInvariant();
+                q = q.Where(c => c.DealerCode != null && c.DealerCode.ToUpper() == dc);
+            }
+            if (!string.IsNullOrWhiteSpace(fromDate)
+                && DateTime.TryParse(fromDate.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var fromDt))
+            {
+                var start = fromDt.Date;
+                q = q.Where(c => c.WarrantyRegistrationDate != null && c.WarrantyRegistrationDate >= start);
+            }
+            if (!string.IsNullOrWhiteSpace(toDate)
+                && DateTime.TryParse(toDate.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var toDt))
+            {
+                var endExclusive = toDt.Date.AddDays(1);
+                q = q.Where(c => c.WarrantyRegistrationDate != null && c.WarrantyRegistrationDate < endExclusive);
+            }
+            if (!string.IsNullOrWhiteSpace(isHyundai) && (isHyundai == "1" || isHyundai.Equals("true", StringComparison.OrdinalIgnoreCase) || isHyundai.Equals("Hyundai", StringComparison.OrdinalIgnoreCase)))
+            {
+                q = q.Where(c => c.TradeMark == null || c.TradeMark == "" || c.TradeMark.ToUpper() == "HYUNDAI");
+            }
+            return q;
+        }
+
+        var v1War = app.MapGroup("/api/v1/warranty").RequireAuthorization();
+
+        v1War.MapGet("/registration-date-search", async (
+            AppDbContext db, ITenantContext t,
+            string? vin, string? frameNo, string? plateNo, string? dealerCode,
+            string? fromDate, string? toDate, string? isHyundai, int? page, int? pageSize) =>
+        {
+            var curPage = Math.Max(1, page ?? 1);
+            var size = Math.Clamp(pageSize ?? 25, 1, 200);
+            var q = BuildWarrantyRegDateQuery(db, t.OrgId, vin, frameNo, plateNo, dealerCode, fromDate, toDate, isHyundai);
+
+            var total = await q.CountAsync();
+            var rows = await q.OrderByDescending(c => c.WarrantyRegistrationDate ?? c.CreatedAt)
+                .Skip((curPage - 1) * size).Take(size).ToListAsync();
+
+            var dealerMap = (await db.Dealers.AsNoTracking().Where(d => d.OrgId == t.OrgId).ToListAsync())
+                .GroupBy(d => d.DealerCode, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().DealerName ?? "", StringComparer.OrdinalIgnoreCase);
+
+            var items = rows.Select(c =>
+            {
+                var dName = !string.IsNullOrWhiteSpace(c.DealerCode) ? dealerMap.GetValueOrDefault(c.DealerCode!, "") : "";
+                return new
+                {
+                    id = c.Id,
+                    vin = c.FrameNo,
+                    frameNo = c.FrameNo,
+                    plateNo = c.PlateNo ?? "",
+                    dealerCode = c.DealerCode ?? "",
+                    dealerName = dName,
+                    dealer_Name = dName,
+                    tradeMarkCode = string.IsNullOrWhiteSpace(c.TradeMark) ? "Hyundai" : c.TradeMark,
+                    modelCode = c.ModelCode ?? "",
+                    modelName = c.ModelCode ?? "",
+                    engineNo = c.EngineNo ?? "",
+                    productYear = c.ProductYear,
+                    colorCode = c.ColorCode ?? "",
+                    warrantyRegistrationDate = c.WarrantyRegistrationDate?.ToString("yyyy-MM-dd"),
+                    dateBuyCar = c.DateBuyCar ?? "",
+                    logLUDateTime = (c.LogLUDateTime ?? c.CreatedDate ?? c.CreatedAt).ToString("yyyy-MM-dd HH:mm"),
+                    logLUBy = c.LogLUBy ?? c.CreatedBy ?? ""
+                };
+            }).ToList();
+
+            return Results.Ok(new
+            {
+                screen = "FrmHTCSearchWarrantyRegistrationDate",
+                total,
+                page = curPage,
+                pageSize = size,
+                totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)size)),
+                count = items.Count,
+                items
+            });
+        });
+
+        v1War.MapPost("/registration-date-update", async (
+            WarrantyRegistrationDateUpdateDto dto,
+            AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            var vinKey = (!string.IsNullOrWhiteSpace(dto.Vin) ? dto.Vin : dto.FrameNo)?.Trim();
+            if (string.IsNullOrWhiteSpace(vinKey) && string.IsNullOrWhiteSpace(dto.PlateNo))
+                return Results.BadRequest(new { error = "Vui lòng nhập Số khung (VIN) hoặc Biển số xe." });
+
+            if (string.IsNullOrWhiteSpace(dto.WarrantyRegistrationDate)
+                || !DateTime.TryParse(dto.WarrantyRegistrationDate.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var newRegDate))
+            {
+                return Results.BadRequest(new { error = "Ngày đăng ký bảo hành không hợp lệ (định dạng yyyy-MM-dd)." });
+            }
+
+            ServiceCar? car = null;
+            if (!string.IsNullOrWhiteSpace(vinKey))
+            {
+                var upperVin = vinKey.ToUpperInvariant();
+                car = await db.ServiceCars.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.FrameNo.ToUpper() == upperVin);
+            }
+            if (car is null && !string.IsNullOrWhiteSpace(dto.PlateNo))
+            {
+                var upperPlate = dto.PlateNo.Trim().ToUpperInvariant();
+                car = await db.ServiceCars.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.PlateNo != null && c.PlateNo.ToUpper() == upperPlate);
+            }
+            if (car is null)
+                return Results.NotFound(new { error = $"Không tìm thấy xe có VIN '{vinKey ?? dto.PlateNo}' trong hệ thống bảo hành." });
+
+            var prevDate = car.WarrantyRegistrationDate?.ToString("yyyy-MM-dd");
+            var actor = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
+            car.WarrantyRegistrationDate = newRegDate.Date;
+            if (!string.IsNullOrWhiteSpace(dto.DateBuyCar))
+                car.DateBuyCar = dto.DateBuyCar.Trim();
+            if (!string.IsNullOrWhiteSpace(dto.DealerCode))
+                car.DealerCode = dto.DealerCode.Trim().ToUpperInvariant();
+            car.LogLUDateTime = DateTime.UtcNow;
+            car.LogLUBy = actor;
+
+            await db.SaveChangesAsync();
+
+            return Results.Ok(new
+            {
+                ok = true,
+                screen = "FrmUpdateGrtDate",
+                id = car.Id,
+                vin = car.FrameNo,
+                frameNo = car.FrameNo,
+                plateNo = car.PlateNo ?? "",
+                dealerCode = car.DealerCode ?? "",
+                previousWarrantyRegistrationDate = prevDate,
+                warrantyRegistrationDate = car.WarrantyRegistrationDate?.ToString("yyyy-MM-dd"),
+                dateBuyCar = car.DateBuyCar ?? "",
+                updatedBy = actor,
+                updatedAt = car.LogLUDateTime?.ToString("yyyy-MM-dd HH:mm"),
+                reason = dto.Reason?.Trim() ?? ""
+            });
+        });
+
+        v1War.MapGet("/registration-date-export.xlsx", async (
+            AppDbContext db, ITenantContext t,
+            string? vin, string? frameNo, string? plateNo, string? dealerCode,
+            string? fromDate, string? toDate, string? isHyundai) =>
+        {
+            var q = BuildWarrantyRegDateQuery(db, t.OrgId, vin, frameNo, plateNo, dealerCode, fromDate, toDate, isHyundai);
+            var rows = await q.OrderByDescending(c => c.WarrantyRegistrationDate ?? c.CreatedAt)
+                .Take(5000).ToListAsync();
+
+            var dealerMap = (await db.Dealers.AsNoTracking().Where(d => d.OrgId == t.OrgId).ToListAsync())
+                .GroupBy(d => d.DealerCode, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().DealerName ?? "", StringComparer.OrdinalIgnoreCase);
+
+            var columns = new List<string>
+            {
+                "STT", "Mã Đại lý", "Tên Đại lý", "Biển số", "Thương hiệu", "Model",
+                "Số khung (VIN)", "Số máy", "Năm SX", "Mã màu",
+                "Ngày ĐK Bảo hành", "Ngày mua xe", "Cập nhật gần nhất"
+            };
+            var tableRows = rows.Select((c, idx) => new List<JsonElement>
+            {
+                JsonSerializer.SerializeToElement(idx + 1),
+                JsonSerializer.SerializeToElement(c.DealerCode ?? ""),
+                JsonSerializer.SerializeToElement(!string.IsNullOrWhiteSpace(c.DealerCode) ? dealerMap.GetValueOrDefault(c.DealerCode!, "") : ""),
+                JsonSerializer.SerializeToElement(c.PlateNo ?? ""),
+                JsonSerializer.SerializeToElement(string.IsNullOrWhiteSpace(c.TradeMark) ? "Hyundai" : c.TradeMark),
+                JsonSerializer.SerializeToElement(c.ModelCode ?? ""),
+                JsonSerializer.SerializeToElement(c.FrameNo),
+                JsonSerializer.SerializeToElement(c.EngineNo ?? ""),
+                JsonSerializer.SerializeToElement(c.ProductYear?.ToString() ?? ""),
+                JsonSerializer.SerializeToElement(c.ColorCode ?? ""),
+                JsonSerializer.SerializeToElement(c.WarrantyRegistrationDate?.ToString("yyyy-MM-dd") ?? ""),
+                JsonSerializer.SerializeToElement(c.DateBuyCar ?? ""),
+                JsonSerializer.SerializeToElement((c.LogLUDateTime ?? c.CreatedDate ?? c.CreatedAt).ToString("yyyy-MM-dd HH:mm"))
+            }).ToList();
+
+            var req = new TableExportRequest(
+                "Tra cứu & Cập nhật Ngày đăng ký Bảo hành (FrmHTCSearchWarrantyRegistrationDate)",
+                $"Tổng số {rows.Count} xe",
+                "NgayDKBaoHanh",
+                columns,
+                tableRows,
+                Landscape: true);
+
+            var bytes = HtcExportService.BuildTableXlsx(req);
+            var fileName = $"TraCuu_NgayDangKyBaoHanh_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+            return Results.File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+        });
 
         var war = app.MapGroup("/api/war").RequireAuthorization();
 

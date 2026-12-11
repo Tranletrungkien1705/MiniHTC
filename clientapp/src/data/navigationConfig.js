@@ -36,6 +36,7 @@ export const PROCESS_SIDEBAR_TIERS = [
       { to: '/screen/approvedo.html', label: 'Xác nhận Lệnh xuất xe', icon: 'check' },
       { to: '/mod/closure?tab=finance', label: 'Đối chiếu sao kê & hóa đơn chờ', icon: 'file' },
       { to: '/mod/warranty?tab=reports', label: 'Báo cáo Bảo hành Hãng', icon: 'shield' },
+      { to: '/mod/warranty?tab=regdate', label: 'Tra cứu & Cập nhật Ngày ĐK Bảo hành', icon: 'check', badge: '691/691' },
       { to: '/mod/closure?tab=errws', label: 'Mã lỗi & dịch vụ đồng bộ', icon: 'settings', badge: 493 },
     ],
   },
@@ -183,6 +184,7 @@ export const TOP_MODULES = [
         defaultOpen: true,
         items: [
           { to: '/mod/warranty?tab=claims', label: 'Yêu cầu Bảo hành', icon: 'shield' },
+          { to: '/mod/warranty?tab=regdate', label: 'Tra cứu & Cập nhật Ngày ĐK BH', icon: 'check' },
           { to: '/mod/warranty?tab=reports', label: 'Báo cáo Bảo hành HTC', icon: 'chart' },
           { to: '/mod/closure?tab=serviceprint', label: 'Mẫu in Dịch vụ & PT', icon: 'printer' },
           { to: '/mod/warranty?tab=screens', label: 'Danh mục màn Bảo hành', icon: 'file', badge: modCount('warranty') },

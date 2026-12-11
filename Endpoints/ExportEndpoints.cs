@@ -202,6 +202,86 @@ public static class ExportEndpoints
             return Results.File(bytes, PdfContentType, $"{slug}.pdf");
         });
 
+        // ===== Chuẩn API /api/v1/reports/legacy-xls (Catalog + Export .xlsx + Preview A4 PDF) =====
+        var reportsXlsGroup = app.MapGroup("/api/v1/reports/legacy-xls").RequireAuthorization();
+
+        reportsXlsGroup.MapGet("/", (string? q, string? module, string? project, int? page, int? pageSize) =>
+        {
+            IEnumerable<LegacyXlsReportSpec> query = LegacyXlsReportCatalog.All;
+            if (!string.IsNullOrWhiteSpace(module))
+            {
+                var mod = module.Trim();
+                query = query.Where(x => string.Equals(x.Module, mod, StringComparison.OrdinalIgnoreCase));
+            }
+            if (!string.IsNullOrWhiteSpace(project))
+            {
+                var proj = project.Trim();
+                query = query.Where(x => x.Project.Contains(proj, StringComparison.OrdinalIgnoreCase));
+            }
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var kw = q.Trim();
+                query = query.Where(x =>
+                    x.Code.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    x.FileName.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    x.Title.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    x.SourceForm.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    x.Module.Contains(kw, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var filtered = query.ToList();
+            var safePageSize = pageSize is > 0 ? Math.Clamp(pageSize.Value, 1, 500) : filtered.Count;
+            var safePage = Math.Max(1, page ?? 1);
+            var paged = (page.HasValue || pageSize.HasValue)
+                ? filtered.Skip((safePage - 1) * safePageSize).Take(safePageSize).ToList()
+                : filtered;
+
+            var moduleCounts = LegacyXlsReportCatalog.All
+                .GroupBy(x => x.Module)
+                .ToDictionary(g => g.Key, g => g.Count());
+            var projectCounts = new Dictionary<string, int>
+            {
+                ["2010.HTC"] = LegacyXlsReportCatalog.All.Count(x => x.Project.Contains("2010.HTC", StringComparison.Ordinal)),
+                ["2021.1.TCMotor"] = LegacyXlsReportCatalog.All.Count(x => x.Project.Contains("2021.1.TCMotor", StringComparison.Ordinal)),
+            };
+
+            return Results.Ok(new
+            {
+                total = LegacyXlsReportCatalog.All.Count,
+                count = filtered.Count,
+                page = safePage,
+                pageSize = safePageSize,
+                modules = LegacyXlsReportCatalog.Modules,
+                moduleCounts,
+                projectCounts,
+                items = paged
+            });
+        });
+
+        reportsXlsGroup.MapGet("/{code}/export.xlsx", async (string code, string? project, AppDbContext db, ITenantContext t, CancellationToken ct) =>
+        {
+            var spec = LegacyXlsReportCatalog.Find(code, project);
+            if (spec is null)
+                return Results.NotFound(new { error = $"Không tìm thấy báo cáo Excel '{code}' trong danh mục." });
+
+            var tpl = LegacyXlsTemplateCatalog.Find(spec.Code, spec.Project) ?? LegacyXlsTemplateCatalog.Find(spec.Code)!;
+            var bytes = await HtcExportService.BuildXlsTemplateXlsxAsync(db, t.OrgId, tpl, ct);
+            var slug = HtcExportService.SanitizeFileSlug(spec.Code, "BaoCaoExcel");
+            return Results.File(bytes, XlsxContentType, $"{slug}.xlsx");
+        });
+
+        reportsXlsGroup.MapGet("/{code}/preview-pdf", async (string code, string? project, AppDbContext db, ITenantContext t, CancellationToken ct) =>
+        {
+            var spec = LegacyXlsReportCatalog.Find(code, project);
+            if (spec is null)
+                return Results.NotFound(new { error = $"Không tìm thấy báo cáo Excel '{code}' trong danh mục." });
+
+            var tpl = LegacyXlsTemplateCatalog.Find(spec.Code, spec.Project) ?? LegacyXlsTemplateCatalog.Find(spec.Code)!;
+            var bytes = await HtcExportService.BuildXlsTemplatePdfAsync(db, t.OrgId, tpl, ct);
+            var slug = HtcExportService.SanitizeFileSlug(spec.Code, "BaoCaoExcel");
+            return Results.File(bytes, PdfContentType, $"{slug}.pdf");
+        });
+
         return app;
     }
 }

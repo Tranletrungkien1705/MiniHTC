@@ -70,7 +70,7 @@ export default function ReportsHubPage() {
       .catch(() => {})
       .finally(() => { if (alive) setRptLoading(false) })
 
-    fetch('/api/v1/legacy-xls/catalog', {
+    fetch('/api/v1/reports/legacy-xls', {
       credentials: 'same-origin',
       headers: { 'X-Api-Key': getApiKey() },
     })
@@ -210,7 +210,8 @@ export default function ReportsHubPage() {
     setExportMsg(null)
     try {
       const qsProj = `?project=${encodeURIComponent(item.project)}`
-      const url = `/api/v1/legacy-xls/${encodeURIComponent(item.code)}.${ext}${qsProj}`
+      const suffix = ext === 'pdf' ? 'preview-pdf' : 'export.xlsx'
+      const url = `/api/v1/reports/legacy-xls/${encodeURIComponent(item.code)}/${suffix}${qsProj}`
       await downloadExportFile(url, `${item.code}.${ext}`)
       setExportMsg({ ok: true, text: `Đã kết xuất ${ext.toUpperCase()} thật cho mẫu "${item.fileName}" (${item.project}) từ dữ liệu DB.` })
     } catch (e) {

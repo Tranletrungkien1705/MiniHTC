@@ -504,6 +504,9 @@ export const api = {
   wclaimCreate: (b) => apiFetch('/api/wclaims', { method: 'POST', body: b }),
   wclaimAction: (no, act) => apiFetch(`/api/wclaims/${encodeURIComponent(no)}/${act}`, { method: 'POST' }),
   warrantyReportsHtc: (f) => apiFetch('/api/mod-service/warranty-reports-htc' + qs(f)).then(extractList),
+  warrantyRegDateSearch: (f) => apiFetch('/api/v1/warranty/registration-date-search' + qs(f)),
+  warrantyRegDateUpdate: (b) => apiFetch('/api/v1/warranty/registration-date-update', { method: 'POST', body: b }),
+  warrantyRegDateExportUrl: (f) => '/api/v1/warranty/registration-date-export.xlsx' + qs(f),
 
   // Closure 100% (2021.1.TCMotor & 2010.HTC)
   closureStatementPms: (f) => apiFetch('/api/closure/statement-payment-a' + qs(f)).then(extractList),

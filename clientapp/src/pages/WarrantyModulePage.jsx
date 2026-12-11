@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, isAuthenticated } from '../api'
+import { api, downloadExportFile, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, isAuthenticated } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 import { Icon, StatusTimeline, WorkflowStepper } from '../components/EnterprisePrimitives'
@@ -8,7 +8,7 @@ import { useVinaPageExport } from '../vinacore-ui'
 const WAR_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'warranty')
 
 export default function WarrantyModulePage() {
-  const [tab, setTab] = useQueryTab('claims', ['claims', 'reports', 'screens'])
+  const [tab, setTab] = useQueryTab('claims', ['claims', 'regdate', 'reports', 'screens'])
   const [msg, setMsg] = useState(null)
 
   const [claims, setClaims] = useState([])
@@ -16,6 +16,16 @@ export default function WarrantyModulePage() {
   const [cForm, setCForm] = useState({ vin: '', dealerCode: '', errorCode: 'ERR-01', partsCost: 500000, laborCost: 200000 })
   const [reports, setReports] = useState([])
   const [reportDetail, setReportDetail] = useState(null)
+
+  // FrmHTCSearchWarrantyRegistrationDate + FrmUpdateGrtDate
+  const [regFilter, setRegFilter] = useState({ vin: '', plateNo: '', dealerCode: '', fromDate: '', toDate: '' })
+  const [regRows, setRegRows] = useState([])
+  const [regTotal, setRegTotal] = useState(0)
+  const [regPage, setRegPage] = useState(1)
+  const [regPageSize, setRegPageSize] = useState(15)
+  const [regLoading, setRegLoading] = useState(false)
+  const [regEdit, setRegEdit] = useState(null)
+  const [regSaving, setRegSaving] = useState(false)
 
   const loadClaims = async () => {
     if (!(await isAuthenticated())) return []
@@ -27,16 +37,32 @@ export default function WarrantyModulePage() {
     try { const r = await api.warrantyReportsHtc({}); setReports(r.items); return r.items }
     catch (e) { setMsg({ ok: false, text: e.message }); return [] }
   }
+  const loadRegDates = async (overrideFilter = regFilter, p = regPage, ps = regPageSize) => {
+    if (!(await isAuthenticated())) return []
+    setRegLoading(true)
+    try {
+      const r = await api.warrantyRegDateSearch({ ...overrideFilter, page: p, pageSize: ps })
+      setRegRows(Array.isArray(r?.items) ? r.items : [])
+      setRegTotal(r?.total ?? (Array.isArray(r?.items) ? r.items.length : 0))
+      return r?.items || []
+    } catch (e) {
+      setMsg({ ok: false, text: e.message })
+      return []
+    } finally {
+      setRegLoading(false)
+    }
+  }
 
   useEffect(() => {
     const run = () => {
       if (tab === 'claims') loadClaims()
       else if (tab === 'reports') loadReports()
+      else if (tab === 'regdate') loadRegDates(regFilter, regPage, regPageSize)
     }
     run()
     window.addEventListener('minihtc:auth-changed', run)
     return () => window.removeEventListener('minihtc:auth-changed', run)
-  }, [tab])
+  }, [tab, regPage, regPageSize])
 
   const claimsPager = useClientPager(claims, 15)
   const reportsPager = useClientPager(reports, 15)
@@ -63,7 +89,68 @@ export default function WarrantyModulePage() {
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
+  const handleSearchRegDate = (e) => {
+    e.preventDefault()
+    setRegPage(1)
+    loadRegDates(regFilter, 1, regPageSize)
+  }
+
+  const handleSaveRegDate = async () => {
+    if (!regEdit) return
+    setRegSaving(true)
+    try {
+      const res = await api.warrantyRegDateUpdate({
+        vin: regEdit.vin || regEdit.frameNo,
+        plateNo: regEdit.plateNo,
+        dealerCode: regEdit.dealerCode,
+        warrantyRegistrationDate: regEdit.warrantyRegistrationDate,
+        dateBuyCar: regEdit.dateBuyCar,
+        reason: regEdit.reason || 'Cập nhật ngày ĐK bảo hành (FrmUpdateGrtDate)'
+      })
+      setMsg({ ok: true, text: `Đã cập nhật Ngày ĐK Bảo hành xe ${res.vin} → ${res.warrantyRegistrationDate}` })
+      setRegEdit(null)
+      loadRegDates(regFilter, regPage, regPageSize)
+    } catch (err) {
+      setMsg({ ok: false, text: err.message })
+    } finally {
+      setRegSaving(false)
+    }
+  }
+
+  const handleExportRegDateXlsx = async () => {
+    try {
+      const url = api.warrantyRegDateExportUrl(regFilter)
+      await downloadExportFile(url, 'TraCuu_NgayDangKyBaoHanh.xlsx')
+      setMsg({ ok: true, text: 'Đã xuất tệp Excel (.xlsx) danh sách Ngày đăng ký Bảo hành.' })
+    } catch (err) {
+      setMsg({ ok: false, text: err.message })
+    }
+  }
+
   const buildWarrantyExportPayload = useCallback(() => {
+    if (tab === 'regdate') {
+      return {
+        title: 'Tra cứu & Cập nhật Ngày đăng ký Bảo hành (FrmHTCSearchWarrantyRegistrationDate)',
+        subtitle: `Tổng số ${regTotal} xe theo điều kiện lọc`,
+        sheetName: 'NgayDKBaoHanh',
+        columns: ['Đại lý', 'Tên Đại lý', 'Biển số', 'Thương hiệu', 'Model', 'Số khung (VIN)', 'Số máy', 'Năm SX', 'Mã màu', 'Ngày ĐK BH', 'Ngày mua xe', 'Cập nhật'],
+        rows: regRows.map(r => [
+          r.dealerCode || '',
+          r.dealerName || r.dealer_Name || '',
+          r.plateNo || '',
+          r.tradeMarkCode || 'Hyundai',
+          r.modelName || r.modelCode || '',
+          r.vin || r.frameNo || '',
+          r.engineNo || '',
+          r.productYear != null ? String(r.productYear) : '',
+          r.colorCode || '',
+          r.warrantyRegistrationDate || '—',
+          r.dateBuyCar || '',
+          r.logLUDateTime || '',
+        ]),
+        landscape: true,
+      }
+    }
     if (tab === 'claims') {
       return {
         title: 'Danh sách Yêu cầu Bảo hành Xe',
@@ -89,19 +176,25 @@ export default function WarrantyModulePage() {
       columns: ['STT', 'Tên màn hình', 'Mã chức năng'],
       rows: WAR_SCREENS.map((s, i) => [String(i + 1), cleanScreenText(s.title) || s.title, s.file]),
     }
-  }, [tab, claims, reports])
+  }, [tab, claims, reports, regRows, regTotal])
 
   useVinaPageExport({
-    title: tab === 'claims' ? 'Yêu cầu Bảo hành Xe' : tab === 'reports' ? 'Báo cáo Bảo hành Hãng HTC' : 'Danh mục Màn hình Bảo hành',
-    onExportExcel: () => exportTableXlsx(buildWarrantyExportPayload()),
+    title: tab === 'regdate'
+      ? 'Tra cứu & Cập nhật Ngày đăng ký Bảo hành (FrmHTCSearchWarrantyRegistrationDate)'
+      : tab === 'claims'
+        ? 'Yêu cầu Bảo hành Xe'
+        : tab === 'reports'
+          ? 'Báo cáo Bảo hành Hãng HTC'
+          : 'Danh mục Màn hình Bảo hành',
+    onExportExcel: () => (tab === 'regdate' ? handleExportRegDateXlsx() : exportTableXlsx(buildWarrantyExportPayload())),
     onExportPdf: () => exportTablePdf(buildWarrantyExportPayload()),
-  }, [buildWarrantyExportPayload, tab])
+  }, [buildWarrantyExportPayload, tab, regFilter])
 
   return (
     <div>
       <PageHeader
         title="Bảo hành & Chăm sóc Khách hàng"
-        subtitle="Quản lý yêu cầu bảo hành xe, thẩm định chi phí phụ tùng / nhân công và báo cáo bảo hành hãng"
+        subtitle="Quản lý yêu cầu bảo hành xe, tra cứu & cập nhật ngày đăng ký bảo hành (FrmHTCSearchWarrantyRegistrationDate) và báo cáo bảo hành hãng"
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
@@ -110,10 +203,139 @@ export default function WarrantyModulePage() {
         onChange={setTab}
         tabs={[
           { key: 'claims', label: 'Yêu cầu Bảo hành', count: claims.length },
+          { key: 'regdate', label: 'Tra cứu & Cập nhật Ngày ĐK BH', count: regTotal },
           { key: 'reports', label: 'Báo cáo Bảo hành HTC', count: reports.length },
           { key: 'screens', label: 'Danh mục màn Bảo hành', count: WAR_SCREENS.length },
         ]}
       />
+
+      {tab === 'regdate' && (
+        <>
+          <form className="card" onSubmit={handleSearchRegDate}>
+            <div className="card-header" style={{ paddingBottom: 8, marginBottom: 10 }}>
+              <div>
+                <h3 className="card-title">Tra cứu &amp; Cập nhật Ngày đăng ký Bảo hành (FrmHTCSearchWarrantyRegistrationDate)</h3>
+                <div className="muted">Tra cứu theo VIN / Biển số / Đại lý / Khoảng ngày đăng ký · Cập nhật ngày ĐK Bảo hành (FrmUpdateGrtDate) &amp; xuất Excel/PDF</div>
+              </div>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn sm" onClick={handleExportRegDateXlsx}>Xuất Excel (.xlsx)</button>
+                <button type="button" className="btn sm ghost" onClick={() => exportTablePdf(buildWarrantyExportPayload())}>In / Tải PDF</button>
+              </div>
+            </div>
+            <div className="form-grid">
+              <div><label>Số khung (VIN)</label><input placeholder="VD: RLUTESTVIN..." value={regFilter.vin} onChange={e => setRegFilter({ ...regFilter, vin: e.target.value })} /></div>
+              <div><label>Biển số xe</label><input placeholder="VD: 30K-512.10" value={regFilter.plateNo} onChange={e => setRegFilter({ ...regFilter, plateNo: e.target.value })} /></div>
+              <PickerField label="Mã Đại lý" type="dealer" value={regFilter.dealerCode} onChange={v => setRegFilter({ ...regFilter, dealerCode: v })} />
+              <div><label>Từ ngày ĐK BH</label><input type="date" value={regFilter.fromDate} onChange={e => setRegFilter({ ...regFilter, fromDate: e.target.value })} /></div>
+              <div><label>Đến ngày ĐK BH</label><input type="date" value={regFilter.toDate} onChange={e => setRegFilter({ ...regFilter, toDate: e.target.value })} /></div>
+            </div>
+            <div className="row" style={{ gap: 8 }}>
+              <button type="submit" className="btn" disabled={regLoading}>{regLoading ? 'Đang tra cứu...' : 'Tra cứu'}</button>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  const empty = { vin: '', plateNo: '', dealerCode: '', fromDate: '', toDate: '' }
+                  setRegFilter(empty)
+                  setRegPage(1)
+                  loadRegDates(empty, 1, regPageSize)
+                }}
+              >Xóa lọc</button>
+            </div>
+          </form>
+
+          <div className="card">
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Đại lý</th>
+                    <th>Tên Đại lý</th>
+                    <th>Biển số</th>
+                    <th>Thương hiệu</th>
+                    <th>Model</th>
+                    <th>Số khung (VIN)</th>
+                    <th>Số máy</th>
+                    <th>Năm SX</th>
+                    <th>Mã màu</th>
+                    <th>Ngày ĐK Bảo hành</th>
+                    <th>Ngày mua xe</th>
+                    <th>Cập nhật</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {regRows.map((r, idx) => (
+                    <tr key={r.vin || r.frameNo || idx}>
+                      <td className="mono"><b>{r.dealerCode || '—'}</b></td>
+                      <td>{r.dealerName || r.dealer_Name || '—'}</td>
+                      <td className="mono">{r.plateNo || '—'}</td>
+                      <td>{r.tradeMarkCode || 'Hyundai'}</td>
+                      <td>{r.modelName || r.modelCode || '—'}</td>
+                      <td className="mono"><b>{r.vin || r.frameNo}</b></td>
+                      <td className="mono">{r.engineNo || '—'}</td>
+                      <td className="center">{r.productYear || '—'}</td>
+                      <td>{r.colorCode || '—'}</td>
+                      <td><span className="badge primary">{r.warrantyRegistrationDate || 'Chưa ĐK'}</span></td>
+                      <td>{r.dateBuyCar || '—'}</td>
+                      <td className="muted" style={{ fontSize: 12 }}>{r.logLUDateTime || '—'}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn xs"
+                          onClick={() => setRegEdit({
+                            vin: r.vin || r.frameNo,
+                            plateNo: r.plateNo || '',
+                            dealerCode: r.dealerCode || '',
+                            warrantyRegistrationDate: r.warrantyRegistrationDate || new Date().toISOString().slice(0, 10),
+                            dateBuyCar: r.dateBuyCar || '',
+                            reason: ''
+                          })}
+                        >Cập nhật ngày ĐK</button>
+                      </td>
+                    </tr>
+                  ))}
+                  {!regLoading && regRows.length === 0 && (
+                    <tr><td colSpan={13} className="muted center">Không tìm thấy xe phù hợp điều kiện tra cứu.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <Pager
+              page={regPage}
+              pageSize={regPageSize}
+              total={regTotal}
+              pageSizeOptions={[15, 25, 50]}
+              onPageSize={ps => { setRegPageSize(ps); setRegPage(1) }}
+              onPage={setRegPage}
+            />
+          </div>
+
+          {regEdit && (
+            <Modal
+              title={`Cập nhật Ngày Đăng ký Bảo hành (FrmUpdateGrtDate) — ${regEdit.vin}`}
+              onClose={() => setRegEdit(null)}
+              footer={
+                <>
+                  <button type="button" className="btn ghost sm" onClick={() => setRegEdit(null)}>Hủy</button>
+                  <button type="button" className="btn sm" onClick={handleSaveRegDate} disabled={regSaving}>
+                    {regSaving ? 'Đang lưu...' : 'Lưu Ngày ĐK Bảo hành'}
+                  </button>
+                </>
+              }
+            >
+              <div className="form-grid">
+                <div><label>Số khung (VIN)</label><input value={regEdit.vin} disabled /></div>
+                <div><label>Biển số xe</label><input value={regEdit.plateNo} disabled /></div>
+                <div><label>Mã Đại lý</label><input value={regEdit.dealerCode} onChange={e => setRegEdit({ ...regEdit, dealerCode: e.target.value })} /></div>
+                <div><label>Ngày ĐK Bảo hành mới *</label><input type="date" value={regEdit.warrantyRegistrationDate} onChange={e => setRegEdit({ ...regEdit, warrantyRegistrationDate: e.target.value })} required /></div>
+                <div><label>Ngày mua xe</label><input type="date" value={regEdit.dateBuyCar} onChange={e => setRegEdit({ ...regEdit, dateBuyCar: e.target.value })} /></div>
+                <div><label>Lý do điều chỉnh</label><input placeholder="VD: Điều chỉnh theo hóa đơn VAT" value={regEdit.reason} onChange={e => setRegEdit({ ...regEdit, reason: e.target.value })} /></div>
+              </div>
+            </Modal>
+          )}
+        </>
+      )}
 
       {tab === 'claims' && (
         <>

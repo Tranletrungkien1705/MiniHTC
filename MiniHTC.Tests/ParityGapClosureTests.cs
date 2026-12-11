@@ -411,6 +411,83 @@ public sealed class ParityGapClosureTests
     }
 
     [Fact]
+    public async Task WarrantyV1_RegistrationDate_Search_Update_And_ExportXlsx_ShouldWorkEndToEnd()
+    {
+        await using var host = await MiniHtcTestHost.CreateAsync(mapWarrantyWave5: true);
+
+        // 1. GET /api/v1/warranty/registration-date-search with date range & VIN filter
+        var searchRes = await host.Client.GetAsync(
+            "/api/v1/warranty/registration-date-search?vin=RLUTESTVIN0000001&plateNo=30K-512.10&dealerCode=DL-HN01&fromDate=2025-01-01&toDate=2025-12-31");
+        Assert.Equal(HttpStatusCode.OK, searchRes.StatusCode);
+        using var searchDoc = JsonDocument.Parse(await searchRes.Content.ReadAsStringAsync());
+        Assert.Equal(1, searchDoc.RootElement.GetProperty("total").GetInt32());
+        Assert.Equal("2025-03-15", searchDoc.RootElement.GetProperty("items")[0].GetProperty("warrantyRegistrationDate").GetString());
+
+        // 2. POST /api/v1/warranty/registration-date-update (FrmUpdateGrtDate)
+        var updRes = await host.Client.PostAsJsonAsync("/api/v1/warranty/registration-date-update", new
+        {
+            vin = "RLUTESTVIN0000001",
+            warrantyRegistrationDate = "2025-06-20",
+            dateBuyCar = "2025-06-18",
+            reason = "Cập nhật theo biên bản giao xe"
+        });
+        Assert.Equal(HttpStatusCode.OK, updRes.StatusCode);
+        using var updDoc = JsonDocument.Parse(await updRes.Content.ReadAsStringAsync());
+        Assert.True(updDoc.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal("2025-03-15", updDoc.RootElement.GetProperty("previousWarrantyRegistrationDate").GetString());
+        Assert.Equal("2025-06-20", updDoc.RootElement.GetProperty("warrantyRegistrationDate").GetString());
+
+        // Verify persisted in DB via search
+        var verifyRes = await host.Client.GetAsync(
+            "/api/v1/warranty/registration-date-search?vin=RLUTESTVIN0000001&fromDate=2025-06-01&toDate=2025-06-30");
+        Assert.Equal(HttpStatusCode.OK, verifyRes.StatusCode);
+        using var verifyDoc = JsonDocument.Parse(await verifyRes.Content.ReadAsStringAsync());
+        Assert.Equal(1, verifyDoc.RootElement.GetProperty("total").GetInt32());
+        Assert.Equal("2025-06-20", verifyDoc.RootElement.GetProperty("items")[0].GetProperty("warrantyRegistrationDate").GetString());
+
+        // 3. GET /api/v1/warranty/registration-date-export.xlsx
+        var xlsxRes = await host.Client.GetAsync("/api/v1/warranty/registration-date-export.xlsx?dealerCode=DL-HN01");
+        Assert.Equal(HttpStatusCode.OK, xlsxRes.StatusCode);
+        var xlsxBytes = await xlsxRes.Content.ReadAsByteArrayAsync();
+        Assert.True(xlsxBytes.Length > 100);
+        Assert.Equal((byte)'P', xlsxBytes[0]);
+        Assert.Equal((byte)'K', xlsxBytes[1]);
+        using var wb = new XLWorkbook(new MemoryStream(xlsxBytes));
+        Assert.Equal("NgayDKBaoHanh", wb.Worksheet(1).Name);
+    }
+
+    [Fact]
+    public async Task ReportsLegacyXls_Catalog_ExportXlsx_And_PreviewPdf_ShouldCoverAll255PlusReports()
+    {
+        Assert.True(LegacyXlsReportCatalog.All.Count >= 255);
+        foreach (var mustCode in new[] { "BBGN_NoiGiao", "BaoCaoBLDenHanThanhToan", "Bao_cao_Pivot_back_order", "BOM_vat_tu_toi_thieu", "Bank_BankStatement" })
+        {
+            var spec = LegacyXlsReportCatalog.Find(mustCode);
+            Assert.NotNull(spec);
+            Assert.True(spec!.Columns.Count >= 7);
+        }
+
+        await using var host = await MiniHtcTestHost.CreateAsync();
+
+        var catRes = await host.Client.GetAsync("/api/v1/reports/legacy-xls?page=1&pageSize=20");
+        Assert.Equal(HttpStatusCode.OK, catRes.StatusCode);
+        using var catDoc = JsonDocument.Parse(await catRes.Content.ReadAsStringAsync());
+        Assert.True(catDoc.RootElement.GetProperty("total").GetInt32() >= 255);
+        Assert.True(catDoc.RootElement.GetProperty("items")[0].GetProperty("columns").GetArrayLength() >= 7);
+
+        var xlsxRes = await host.Client.GetAsync("/api/v1/reports/legacy-xls/BBGN_NoiGiao/export.xlsx");
+        Assert.Equal(HttpStatusCode.OK, xlsxRes.StatusCode);
+        var xlsxBytes = await xlsxRes.Content.ReadAsByteArrayAsync();
+        Assert.Equal((byte)'P', xlsxBytes[0]);
+        Assert.Equal((byte)'K', xlsxBytes[1]);
+
+        var pdfRes = await host.Client.GetAsync("/api/v1/reports/legacy-xls/Bank_BankStatement/preview-pdf");
+        Assert.Equal(HttpStatusCode.OK, pdfRes.StatusCode);
+        var pdfBytes = await pdfRes.Content.ReadAsByteArrayAsync();
+        Assert.StartsWith("%PDF-", Encoding.ASCII.GetString(pdfBytes, 0, 5));
+    }
+
+    [Fact]
     public void SpaAndSchemas_ShouldBePureReactWithZeroStubsAndZeroBrandLeaks()
     {
         var root = FindRepoRoot();
@@ -453,11 +530,22 @@ public sealed class ParityGapClosureTests
                 $"Screen {s.GetProperty("screenCode").GetString()} has <=4 gridColumns");
         }
 
-        // 3. legacy-schemas.json: war_htc_search_reg_date.html present & zero 0-col screens
+        // 3. legacy-schemas.json: war_htc_search_reg_date.html, DlvMinutes (53+ cols), BGHS (14+ cols) & zero 0-col screens
         var schemasPath = Path.Combine(wwwroot, "legacy-schemas.json");
         using var schemasDoc = JsonDocument.Parse(File.ReadAllText(schemasPath));
         Assert.True(schemasDoc.RootElement.TryGetProperty("war_htc_search_reg_date.html", out var warNode));
         Assert.True(warNode.GetProperty("tables")[0].GetProperty("columns").GetArrayLength() >= 12);
+        Assert.True(schemasDoc.RootElement.TryGetProperty("sales_dealer_mng_dlv_minutes.html", out var dlvNode));
+        Assert.True(dlvNode.GetProperty("tables")[0].GetProperty("columns").GetArrayLength() >= 53);
+        Assert.True(schemasDoc.RootElement.TryGetProperty("dochandover.html", out var bghsNode));
+        Assert.True(bghsNode.GetProperty("tables")[0].GetProperty("columns").GetArrayLength() >= 60);
+
+        Assert.Contains(screens, s =>
+            s.GetProperty("screenCode").GetString() == "frmdealermngdlvminutes"
+            && s.GetProperty("columns").GetArrayLength() >= 53);
+        Assert.Contains(screens, s =>
+            s.GetProperty("screenCode").GetString() == "frmquanlybienbanbghs"
+            && s.GetProperty("columns").GetArrayLength() >= 14);
 
         foreach (var prop in schemasDoc.RootElement.EnumerateObject())
         {
