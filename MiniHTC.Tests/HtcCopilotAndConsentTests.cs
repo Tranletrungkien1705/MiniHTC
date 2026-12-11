@@ -292,7 +292,7 @@ public sealed class HtcCopilotAndConsentTests
         var badRes = await host.BaseClient.PostAsJsonAsync("/api/v1/consent/accept", new
         {
             userId = "htc-u1",
-            email = "sales@minihtc.vn",
+            email = "sales@vinacore.vn",
             fullName = "Nguyễn Văn Sales",
             role = "Sales",
             systemCode = "MiniHTC",
@@ -306,7 +306,7 @@ public sealed class HtcCopilotAndConsentTests
         var okRes = await host.BaseClient.PostAsJsonAsync("/api/v1/consent/accept", new
         {
             userId = "htc-u1",
-            email = "sales@minihtc.vn",
+            email = "sales@vinacore.vn",
             fullName = "Nguyễn Văn Sales",
             phone = "0903123456",
             role = "Sales",
@@ -324,7 +324,7 @@ public sealed class HtcCopilotAndConsentTests
 
         var exportRes = await host.BaseClient.GetAsync("/api/v1/consent/export?userId=htc-u1");
         Assert.Equal(HttpStatusCode.OK, exportRes.StatusCode);
-        Assert.Contains("sales@minihtc.vn", await exportRes.Content.ReadAsStringAsync());
+        Assert.Contains("sales@vinacore.vn", await exportRes.Content.ReadAsStringAsync());
 
         var revokeRes = await host.BaseClient.PostAsJsonAsync("/api/v1/consent/revoke", new
         {

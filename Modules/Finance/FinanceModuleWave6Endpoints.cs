@@ -2037,7 +2037,7 @@ public static class FinanceModuleWave6Endpoints
                     (DeliveryOrderNo, DealerCode, DeliveryAddress, TransportCompanyName, TransportCompanyPhoneNo,
                      DeliveryOrderStatus, CreatedDate, CreatedBy, ApprovedDate1, ApprovedDate2, LogLUDateTime, LogLUBy)
                     VALUES
-                    ('DO-SEED-2026-001', 'VN049', 'Km 10 Ngọc Hồi, Thanh Trì, Hà Nội', 'Vận tải Thành Công', '02438611223',
+                    ('DO-SEED-2026-001', 'VN049', 'Km 10 Ngọc Hồi, Thanh Trì, Hà Nội', 'Vận tải VinaCore Logistics', '02438611223',
                      'A', @now, 'system', @now, @now, @now, 'system')",
                     ("@now", now));
                 await ExecAsync(conn, @"INSERT INTO Fin_Bank_DeliveryOrderDetail

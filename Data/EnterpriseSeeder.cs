@@ -398,7 +398,7 @@ public static class EnterpriseSeeder
                     DealerCode = dealerPool[i - 1],
                     DealerName = $"Đại lý {dealerPool[i - 1]}",
                     Status = doStatuses[i - 1],
-                    TransportCompanyName = i % 2 == 0 ? "Vận tải Thành Công Logistics" : "Vận tải Bắc Nam HTC",
+                    TransportCompanyName = i % 2 == 0 ? "Vận tải VinaCore Logistics" : "Vận tải Bắc Nam HTC",
                     CreatedBy = "kien",
                     CreatedAt = now.AddDays(-10 + i),
                     Approved1At = doStatuses[i - 1] is "A1" or "A2" ? now.AddDays(-4) : null,

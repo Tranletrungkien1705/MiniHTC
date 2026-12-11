@@ -20685,7 +20685,7 @@
         "id": "iTrans",
         "label": "Đơn vị vận tải",
         "type": "text",
-        "placeholder": "Vận tải Thành Công",
+        "placeholder": "Vận tải VinaCore Logistics",
         "defaultValue": "",
         "field": "TransporterName"
       },

@@ -13,7 +13,7 @@ using MiniHTC.Models;
 namespace MiniHTC.Services;
 
 /// <summary>
-/// MiniHTC Mod-Master Wave 5 FINAL — port 1:1 15 màn danh mục / cấu hình Master còn lại từ 2010.HTC &amp; 2021.1.TCMotor.
+/// MiniHTC Mod-Master Wave 5 FINAL — port 1:1 15 màn danh mục / cấu hình Master còn lại từ 2010.HTC &amp; 2021.1.VinaCoreDMS.
 /// Đăng ký từ <see cref="MasterModuleEndpoints.MapMasterModuleEndpoints"/> để giữ 0 dòng chạm Program.cs.
 /// </summary>
 public static class MasterModuleWave5Endpoints

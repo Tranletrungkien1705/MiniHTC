@@ -10,7 +10,7 @@ using MiniHTC.Models;
 namespace MiniHTC.Services;
 
 /// <summary>
-/// MiniHTC Mod-Master Wave 4 — port 1:1 12 màn danh mục Master / Cấu hình / Mô hình xe từ 2010.HTC & 2021.1.TCMotor.
+/// MiniHTC Mod-Master Wave 4 — port 1:1 12 màn danh mục Master / Cấu hình / Mô hình xe từ 2010.HTC & 2021.1.VinaCoreDMS.
 /// Đăng ký từ <see cref="MasterModuleEndpoints.MapMasterModuleEndpoints"/> để giữ 0 dòng chạm Program.cs.
 /// </summary>
 public static class MasterModuleWave4Endpoints

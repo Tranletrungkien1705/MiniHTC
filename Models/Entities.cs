@@ -3521,7 +3521,7 @@ public sealed class ServiceQuotation
     public bool HasInsuranceItem { get; set; }         // có dòng bảo hiểm không → điều kiện hiện ô khấu trừ
 }
 
-/// <summary>Dòng công (labor) trong báo giá sửa chữa — port 1:1 FrmQuotation grid CV, TCMotor.</summary>
+/// <summary>Dòng công (labor) trong báo giá sửa chữa — port 1:1 FrmQuotation grid CV, VinaCore DMS.</summary>
 public sealed class ServiceQuotationLabor
 {
     public long Id { get; set; }
@@ -3540,7 +3540,7 @@ public sealed class ServiceQuotationLabor
     public decimal InsurancePrice { get; set; }    // TblSerROServiceItems.InsurancePrice — phần bảo hiểm chi trả
 }
 
-/// <summary>Dòng phụ tùng trong báo giá sửa chữa — port 1:1 FrmQuotation grid PT, TCMotor.</summary>
+/// <summary>Dòng phụ tùng trong báo giá sửa chữa — port 1:1 FrmQuotation grid PT, VinaCore DMS.</summary>
 public sealed class ServiceQuotationPart
 {
     public long Id { get; set; }
@@ -3590,7 +3590,7 @@ public sealed class ServicePackage
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
 }
 
-/// <summary>Dòng công dịch vụ trong gói — port 1:1 FrmServicePackageCreate grid CV, TCMotor.</summary>
+/// <summary>Dòng công dịch vụ trong gói — port 1:1 FrmServicePackageCreate grid CV, VinaCore DMS.</summary>
 public sealed class ServicePackageService
 {
     public long Id { get; set; }
@@ -3617,7 +3617,7 @@ public sealed class ServicePackageService
     public string? LogLUBy { get; set; }
 }
 
-/// <summary>Dòng phụ tùng trong gói dịch vụ — port 1:1 FrmServicePackageCreate grid PT, TCMotor.</summary>
+/// <summary>Dòng phụ tùng trong gói dịch vụ — port 1:1 FrmServicePackageCreate grid PT, VinaCore DMS.</summary>
 public sealed class ServicePackagePart
 {
     public long Id { get; set; }
@@ -7181,7 +7181,7 @@ public sealed class CampaignMarketing
     public string? LogLUBy { get; set; }
 }
 
-/// <summary>Phụ tùng khuyến mãi trong chiến dịch marketing (dòng) — port 1:1 grid gridCPart, TCMotor.</summary>
+/// <summary>Phụ tùng khuyến mãi trong chiến dịch marketing (dòng) — port 1:1 grid gridCPart, VinaCore DMS.</summary>
 public sealed class CampaignMarketingPart
 {
     /// <summary>#392 §12 Trạng thái LAN từ chiến dịch cha khi duyệt (`CamMarketingPartStatus`).</summary>
@@ -16933,7 +16933,7 @@ public sealed class ServiceCampaign
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
 
-/// <summary>Phụ tùng giảm giá trong chiến dịch (detail: mã PT + % giảm) — port 1:1 FrmSer_CampaignMarketing grid, TCMotor.</summary>
+/// <summary>Phụ tùng giảm giá trong chiến dịch (detail: mã PT + % giảm) — port 1:1 FrmSer_CampaignMarketing grid, VinaCore DMS.</summary>
 public sealed class ServiceCampaignPart
 {
     public long Id { get; set; }
@@ -17719,7 +17719,7 @@ public sealed class ServiceStockOut
     public string? TruckNo { get; set; }
 }
 
-/// <summary>Dòng phiếu xuất kho phụ tùng (detail) — port 1:1 FrmSerInventoryAccStockOut01 grid, TCMotor.</summary>
+/// <summary>Dòng phiếu xuất kho phụ tùng (detail) — port 1:1 FrmSerInventoryAccStockOut01 grid, VinaCore DMS.</summary>
 public sealed class ServiceStockOutLine
 {
     public long Id { get; set; }
@@ -17786,7 +17786,7 @@ public sealed class ServiceStockIn
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
 
-/// <summary>Dòng phiếu nhập kho phụ tùng (detail) — port 1:1 FrmSerInventoryAccStockIn grid, TCMotor.</summary>
+/// <summary>Dòng phiếu nhập kho phụ tùng (detail) — port 1:1 FrmSerInventoryAccStockIn grid, VinaCore DMS.</summary>
 public sealed class ServiceStockInLine
 {
     public long Id { get; set; }
@@ -18794,7 +18794,7 @@ public sealed class PartQuote
     public DateTime? CreatedDate { get; set; }
 }
 
-/// <summary>Dòng báo giá phụ tùng (detail) — port 1:1 FrmPartQuotation grid, TCMotor.</summary>
+/// <summary>Dòng báo giá phụ tùng (detail) — port 1:1 FrmPartQuotation grid, VinaCore DMS.</summary>
 public sealed class PartQuoteLine
 {
     public long Id { get; set; }
@@ -18979,7 +18979,7 @@ public sealed class CustomerGroup
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
 
-/// <summary>Khách hàng thành viên nhóm (detail) — port 1:1 FrmCustomerGroupCreate grid, TCMotor.</summary>
+/// <summary>Khách hàng thành viên nhóm (detail) — port 1:1 FrmCustomerGroupCreate grid, VinaCore DMS.</summary>
 public sealed class CustomerGroupMember
 {
     public long Id { get; set; }

@@ -39,7 +39,7 @@ public sealed class AuthAndExportTests
                 {
                     new Claim("sub", "u-1"),
                     new Claim("name", displayName),
-                    new Claim("email", "ops@minihtc.vn"),
+                    new Claim("email", "ops@vinacore.vn"),
                     new Claim("tenant", "HTC-Main"),
                     new Claim("role", "Admin"),
                 };

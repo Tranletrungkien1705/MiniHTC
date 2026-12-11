@@ -1003,7 +1003,7 @@ export function AuthModal({ onClose, onSuccess, session: sessionProp = null }) {
                     disabled={loading}
                     value={email}
                     onChange={e => setEmail(e.target.value)}
-                    placeholder="an.nv@hyundai-htc.vn"
+                    placeholder="an.nv@vinacore.vn"
                   />
                 </div>
                 <div>
