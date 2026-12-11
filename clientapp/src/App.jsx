@@ -303,7 +303,7 @@ function Shell() {
             Đăng nhập tập trung qua MiniSSO
           </button>
           <div style={{ marginTop: 12 }}>
-            <a href="https://minisso.onrender.com/register" style={{ color: 'var(--brand)', fontWeight: 600 }}>
+            <a href="https://minisso-pw2f.onrender.com/register" style={{ color: 'var(--brand)', fontWeight: 600 }}>
               Đăng ký tài khoản mới
             </a>
           </div>
@@ -522,7 +522,7 @@ function Shell() {
 
           <div className="htc-sidebar-foot">
             <a
-              href={session?.ssoPortalUrl || 'https://minisso.onrender.com/portal'}
+              href={session?.ssoPortalUrl || 'https://minisso-pw2f.onrender.com/portal'}
               target="_blank"
               rel="noreferrer"
               style={{ color: 'var(--brand)', fontWeight: 700, textDecoration: 'none' }}

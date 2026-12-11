@@ -89,7 +89,7 @@ public sealed class AuthAndExportTests
         app.UseAuthentication();
         app.UseAuthorization();
 
-        const string authority = "https://minisso.onrender.com";
+        const string authority = "https://minisso-pw2f.onrender.com";
         app.MapGet("/healthz", () => "ok").AllowAnonymous();
         app.MapAuthEndpoints(authority);
         app.MapVinaSsoAuthEndpoints(o =>
@@ -238,7 +238,7 @@ public sealed class AuthAndExportTests
         Assert.True(loginTabStart > 0 && registerTabStart > loginTabStart);
         var loginTabSlice = uiKit[loginTabStart..registerTabStart];
         Assert.DoesNotContain("VinaConsentCheckbox", loginTabSlice);
-        Assert.Contains("https://minisso.onrender.com/register", uiKit);
+        Assert.Contains("https://minisso-pw2f.onrender.com/register", uiKit);
 
         var registerSlice = uiKit[registerTabStart..];
         Assert.Contains("VinaConsentCheckbox", registerSlice);

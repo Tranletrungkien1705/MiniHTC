@@ -7,10 +7,10 @@ export const DEFAULT_SESSION_META = {
   email: null,
   tenant: null,
   roles: [],
-  ssoAuthority: 'https://minisso.onrender.com',
+  ssoAuthority: 'https://minisso-pw2f.onrender.com',
   ssoLoginUrl: '/api/auth/sso/login',
-  ssoRegisterUrl: 'https://minisso.onrender.com/register',
-  ssoPortalUrl: 'https://minisso.onrender.com/portal',
+  ssoRegisterUrl: 'https://minisso-pw2f.onrender.com/register',
+  ssoPortalUrl: 'https://minisso-pw2f.onrender.com/portal',
 }
 let cachedSession = null
 

@@ -596,8 +596,8 @@ export function AuthModal({ onClose, onSuccess, session: sessionProp = null }) {
   const [msg, setMsg] = useState(null)
 
   const ssoLoginUrl = session?.ssoLoginUrl || '/api/auth/sso/login'
-  const ssoRegisterUrl = session?.ssoRegisterUrl || 'https://minisso.onrender.com/register'
-  const ssoAuthority = session?.ssoAuthority || 'https://minisso.onrender.com'
+  const ssoRegisterUrl = session?.ssoRegisterUrl || 'https://minisso-pw2f.onrender.com/register'
+  const ssoAuthority = session?.ssoAuthority || 'https://minisso-pw2f.onrender.com'
 
   useEffect(() => {
     if (!user) return

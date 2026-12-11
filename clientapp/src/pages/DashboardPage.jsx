@@ -273,7 +273,7 @@ export default function DashboardPage() {
               Tài khoản nội bộ / API Key
             </button>
             <a
-              href="https://minisso.onrender.com/register"
+              href="https://minisso-pw2f.onrender.com/register"
               target="_blank"
               rel="noreferrer"
               className="btn sm ghost"
