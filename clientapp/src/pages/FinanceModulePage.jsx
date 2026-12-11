@@ -129,7 +129,7 @@ export default function FinanceModulePage() {
           return
         }
         if (actTerm < 3) {
-          setMsg({ ok: false, text: `Guardrail: Kỳ hạn thực tế (TermActual) phải >= 3 ngày (đang là ${actTerm}).` })
+          setMsg({ ok: false, text: `Guardrail: Kỳ hạn thực tế phải >= 3 ngày (đang là ${actTerm}).` })
           return
         }
       }
@@ -266,7 +266,7 @@ export default function FinanceModulePage() {
   const buildFinanceExportPayload = useCallback(() => {
     if (tab === 'pm') {
       return {
-        title: 'Danh sách Phiếu Thanh toán Ngân hàng (BankPM)',
+        title: 'Danh sách Phiếu Thanh toán Ngân hàng',
         subtitle: `Tổng số ${pms.length} phiếu thanh toán`,
         sheetName: 'ThanhToanNH',
         columns: ['Số PM', 'Đại lý', 'NH nhận', 'Tổng tiền', 'Trạng thái', 'Ngày tạo'],
@@ -275,7 +275,7 @@ export default function FinanceModulePage() {
     }
     if (tab === 'grt') {
       return {
-        title: 'Danh sách Thư Bảo lãnh Ngân hàng (BankGrt)',
+        title: 'Danh sách Thư Bảo lãnh Ngân hàng',
         subtitle: `Tổng số ${grts.length} thư bảo lãnh`,
         sheetName: 'BaoLanhNH',
         columns: ['Số BL', 'Số BL NH', 'Đại lý', 'Ngân hàng', 'Loại', 'Tổng tiền', 'Trạng thái'],
@@ -310,7 +310,7 @@ export default function FinanceModulePage() {
   }, [tab, pms, grts, morts, vats])
 
   useVinaPageExport({
-    title: tab === 'pm' ? 'Thanh toán Ngân hàng (BankPM)' : tab === 'grt' ? 'Bảo lãnh Ngân hàng (BankGrt)' : tab === 'mort' ? 'Thế chấp & Giải chấp Xe' : tab === 'vat' ? 'Hóa đơn VAT HTC' : 'Danh mục Màn hình Tài chính',
+    title: tab === 'pm' ? 'Thanh toán Ngân hàng' : tab === 'grt' ? 'Bảo lãnh Ngân hàng' : tab === 'mort' ? 'Thế chấp & Giải chấp Xe' : tab === 'vat' ? 'Hóa đơn VAT HTC' : 'Danh mục Màn hình Tài chính',
     onExportExcel: () => exportTableXlsx(buildFinanceExportPayload()),
     onExportPdf: () => exportTablePdf(buildFinanceExportPayload()),
   }, [buildFinanceExportPayload, tab])
@@ -327,8 +327,8 @@ export default function FinanceModulePage() {
         active={tab}
         onChange={setTab}
         tabs={[
-          { key: 'pm', label: 'Thanh toán NH (BankPM)', count: pms.length },
-          { key: 'grt', label: 'Bảo lãnh NH (BankGrt)', count: grts.length },
+          { key: 'pm', label: 'Thanh toán NH', count: pms.length },
+          { key: 'grt', label: 'Bảo lãnh NH', count: grts.length },
           { key: 'mort', label: 'Thế chấp & Giải chấp', count: morts.length },
           { key: 'vat', label: 'Hóa đơn VAT HTC', count: vats.length },
           { key: 'screens', label: 'Danh mục màn Tài chính', count: FIN_SCREENS.length },
@@ -339,7 +339,7 @@ export default function FinanceModulePage() {
         <>
           <form className="card" onSubmit={createPm}>
             <div className="section-h">
-              <span>Lập Phiếu thanh toán Ngân hàng (Pmt_Payment)</span>
+              <span>Lập Phiếu thanh toán Ngân hàng</span>
               <button type="button" className="btn xs ghost" onClick={() => setPmForm(p => ({ ...p, cars: [...p.cars, { vin: '', modelCode: '', dlrCtrNo: '', unitPriceActual: 650000000, amountCurrent: 650000000, percentCurrent: 100, guaranteeNo: '' }] }))}>+ Thêm VIN</button>
             </div>
             <div className="form-grid">
@@ -351,7 +351,7 @@ export default function FinanceModulePage() {
             </div>
             <div className="table-wrap" style={{ marginBottom: 10 }}>
               <table>
-                <thead><tr><th>VIN *</th><th>Số HĐ ĐL (DlrCtrNo) *</th><th>Model</th><th>Số tiền TT</th><th>Số BL</th><th></th></tr></thead>
+                <thead><tr><th>VIN *</th><th>Số HĐ ĐL *</th><th>Model</th><th>Số tiền TT</th><th>Số BL</th><th></th></tr></thead>
                 <tbody>
                   {pmForm.cars.map((c, idx) => (
                     <tr key={idx}>
@@ -489,7 +489,7 @@ export default function FinanceModulePage() {
         <>
           <form className="card" onSubmit={createGrt}>
             <div className="section-h">
-              <span>Đăng ký Thư bảo lãnh Ngân hàng (Pmt_Guarantee)</span>
+              <span>Đăng ký Thư bảo lãnh Ngân hàng</span>
               <button type="button" className="btn xs ghost" onClick={() => setGrtForm(p => ({ ...p, cars: [...p.cars, { vin: '', grtValue: 500000000, grtPercent: 80, discountValue: 0, discountPercent: 0 }] }))}>+ Thêm VIN</button>
             </div>
             <div className="form-grid">
@@ -641,7 +641,7 @@ export default function FinanceModulePage() {
                         <input type="number" min="1" value={grtTermActual} onChange={e => setGrtTermActual(Number(e.target.value) || 0)} />
                       </div>
                       <div>
-                        <label>Kỳ cảnh báo dẫn xuất (TermWarning)</label>
+                        <label>Kỳ cảnh báo dẫn xuất</label>
                         <input readOnly value={`${derivedWarning} ngày (TermActual - 3)`} />
                       </div>
                       <div>
@@ -768,7 +768,7 @@ export default function FinanceModulePage() {
               />
               <div className="dl">
                 <div className="dl-item"><span className="k">Số khung VIN</span><span className="v mono">{mortDetail.vin}</span></div>
-                <div className="dl-item"><span className="k">Mã xe (CarId)</span><span className="v mono">{mortDetail.carId || '—'}</span></div>
+                <div className="dl-item"><span className="k">Mã xe</span><span className="v mono">{mortDetail.carId || '—'}</span></div>
                 <div className="dl-item"><span className="k">Số đơn SO</span><span className="v mono">{mortDetail.soCode || '—'}</span></div>
                 <div className="dl-item"><span className="k">Đại lý</span><span className="v">{mortDetail.dealerCode || '—'}</span></div>
                 <div className="dl-item"><span className="k">Model xe</span><span className="v">{mortDetail.modelCode || '—'}</span></div>

@@ -9,7 +9,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "approvedo.html",
     "mod": "baseline",
-    "title": "Xác nhận lệnh xuất xe (FrmApproveDO)",
+    "title": "Xác nhận lệnh xuất xe",
     "badge": "port 1:1 FrmApproveDO.cs — Car_DeliveryOrder / Car_DeliveryOrderDetail"
   },
   {
@@ -21,7 +21,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "automapvin-storagerate.html",
     "mod": "baseline",
-    "title": "Tỷ lệ phân bổ kho Map VIN tự động (FrmAuto_MapVIN_StorageRate)",
+    "title": "Tỷ lệ phân bổ kho Map VIN tự động",
     "badge": "port 1:1 FrmAuto_MapVIN_StorageRate.cs — Auto_MapVIN_StorageRate"
   },
   {
@@ -45,13 +45,13 @@ export const SCREENS_CATALOG = [
   {
     "file": "bank-changepassword.html",
     "mod": "baseline",
-    "title": "Đổi mật khẩu BankClient (FrmChangePassword)",
+    "title": "Đổi mật khẩu BankClient",
     "badge": "port 1:1 FrmChangePassword.cs — Sys_User"
   },
   {
     "file": "bank-login.html",
     "mod": "baseline",
-    "title": "Đăng nhập BankClient (FrmBankLogin)",
+    "title": "Đăng nhập BankClient",
     "badge": "port 1:1 FrmBankLogin.cs — Sys_User / Mst_Bank"
   },
   {
@@ -117,7 +117,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "banktrans-viewinvoice.html",
     "mod": "baseline",
-    "title": "Xem hóa đơn / PLHĐ phiếu thanh toán (Frm_DeNghiGDNganHang_ViewInvoice)",
+    "title": "Xem hóa đơn / PLHĐ phiếu thanh toán",
     "badge": "port 1:1 Frm_DeNghiGDNganHang_ViewInvoice.cs — Pmt_Payment / VAT_HTCInvoice / DMS40_CT_DealerContrac"
   },
   {
@@ -183,13 +183,13 @@ export const SCREENS_CATALOG = [
   {
     "file": "carcolor.html",
     "mod": "baseline",
-    "title": "Danh mục màu xe (FrmColor)",
+    "title": "Danh mục màu xe",
     "badge": "port 1:1 FrmColor.cs — Mst_CarColor / Mst_CarColorSpec"
   },
   {
     "file": "carcolorchange.html",
     "mod": "baseline",
-    "title": "Đổi màu xe (FrmChange_CarColor)",
+    "title": "Đổi màu xe",
     "badge": "port 1:1 FrmChange_CarColor.cs — Rpt_CarColorChangeHistory / Car_Car"
   },
   {
@@ -321,7 +321,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "certificate.html",
     "mod": "baseline",
-    "title": "Danh mục chứng chỉ nhân viên (FrmCertificate)",
+    "title": "Danh mục chứng chỉ nhân viên",
     "badge": "port 1:1 FrmCertificate.cs — Mst_SalesManTypeCertificate"
   },
   {
@@ -339,7 +339,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "config-mapvin-carcarinput.html",
     "mod": "baseline",
-    "title": "Thiết lập điều kiện đầu vào Map VIN (FrmConfig_MapVINCarCarInput)",
+    "title": "Thiết lập điều kiện đầu vào Map VIN",
     "badge": "port 1:1 FrmConfig_MapVINCarCarInput.cs — Config_MapVINCarCarInput / Config_MapVINCarCarInputDtl"
   },
   {
@@ -591,7 +591,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "district.html",
     "mod": "baseline",
-    "title": "Danh mục Quận / Huyện (FrmDistrict)",
+    "title": "Danh mục Quận / Huyện",
     "badge": "port 1:1 FrmDistrict.cs — Mst_District"
   },
   {
@@ -1089,7 +1089,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "fin_new_fnexp_calc.html",
     "mod": "finance",
-    "title": "Tính Chi Phí Tài Chính & Chiết Khấu Thanh Toán (FnExp)",
+    "title": "Tính Chi Phí Tài Chính & Chiết Khấu Thanh Toán",
     "badge": "port 1:1 FrmDMS40_2019_NewDMS40_FnExp_Calc_FnExp_PmDc.cs — DMS40_FnExp_Calc_FnExp_PmDc"
   },
   {
@@ -1311,13 +1311,13 @@ export const SCREENS_CATALOG = [
   {
     "file": "googlemaps-webbrowser.html",
     "mod": "baseline",
-    "title": "Quản lý vị trí xe Veloca WebBrowser (FrmGoogleMapsWebBrowser)",
+    "title": "Quản lý vị trí xe Veloca WebBrowser",
     "badge": "port 1:1 FrmGoogleMapsWebBrowser.cs — Veloca GPS Portal / Sto_StoBalanceGPS"
   },
   {
     "file": "googlemaps.html",
     "mod": "baseline",
-    "title": "Quản lý vị trí kho & bản đồ GPS (FrmGoogleMaps)",
+    "title": "Quản lý vị trí kho & bản đồ GPS",
     "badge": "port 1:1 FrmGoogleMaps.cs — GPS_DlvMinutesAddress / GpsCallLog"
   },
   {
@@ -1593,7 +1593,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "mininvbalance-add.html",
     "mod": "baseline",
-    "title": "Thêm định mức tồn kho tối thiểu (Frm_St_MinInvBalance_Add)",
+    "title": "Thêm định mức tồn kho tối thiểu",
     "badge": "port 1:1 Frm_St_MinInvBalance_Add.cs — St_MinInvBalance / St_MinInvBalanceSpec / St_MinInvBalanceDea"
   },
   {
@@ -1911,13 +1911,13 @@ export const SCREENS_CATALOG = [
   {
     "file": "mst_salesordertype.html",
     "mod": "master",
-    "title": "Danh mục Loại đơn bán (SalesOrderType)",
+    "title": "Danh mục Loại đơn bán",
     "badge": "port 1:1 FrmSalesOrderType.cs — Mst_SoType"
   },
   {
     "file": "mst_salestype.html",
     "mod": "master",
-    "title": "Danh mục Loại bán lẻ (SalesType)",
+    "title": "Danh mục Loại bán lẻ",
     "badge": "port 1:1 FrmSalesType.cs — Mst_DSalesType"
   },
   {
@@ -2025,43 +2025,43 @@ export const SCREENS_CATALOG = [
   {
     "file": "ops_auth_group.html",
     "mod": "operations",
-    "title": "Quản lý Nhóm người dùng (FrmMngGroup)",
+    "title": "Quản lý Nhóm người dùng",
     "badge": "port 1:1 FrmMngGroup.cs — Sys_Group"
   },
   {
     "file": "ops_auth_map_group_object.html",
     "mod": "operations",
-    "title": "Phân quyền chức năng nhóm (FrmMapGrpObj)",
+    "title": "Phân quyền chức năng nhóm",
     "badge": "port 1:1 FrmMapGrpObj.cs — Map_SysGroup_SysObject"
   },
   {
     "file": "ops_auth_map_group_user.html",
     "mod": "operations",
-    "title": "Phân nhóm Người dùng (FrmMapGrpUser)",
+    "title": "Phân nhóm Người dùng",
     "badge": "port 1:1 FrmMapGrpUser.cs — Map_SysGroup_SysUser"
   },
   {
     "file": "ops_auth_user.html",
     "mod": "operations",
-    "title": "Quản lý Người dùng (FrmMngUser)",
+    "title": "Quản lý Người dùng",
     "badge": "port 1:1 FrmMngUser.cs — Sys_User"
   },
   {
     "file": "ops_bank_portal_menu.html",
     "mod": "operations",
-    "title": "Portal MDI Ngân hàng (FrmBankMain)",
+    "title": "Portal MDI Ngân hàng",
     "badge": "port 1:1 FrmBankMain.cs — Sys_Object / Mst_Bank / Pmt_Guarantee"
   },
   {
     "file": "ops_base64_tool.html",
     "mod": "operations",
-    "title": "Mã hóa / Giải mã cấu hình Base64 & SMT (FrmBase64)",
+    "title": "Mã hóa / Giải mã cấu hình Base64 & SMT",
     "badge": "port 1:1 FrmBase64.cs — SysConfig"
   },
   {
     "file": "ops_common_autofill.html",
     "mod": "operations",
-    "title": "Điền giá trị hàng loạt (FrmAutoFill)",
+    "title": "Điền giá trị hàng loạt",
     "badge": "port 1:1 FrmAutoFill.cs / FrmAutoFillNew.cs — SysConfig / Sys_SessionHist"
   },
   {
@@ -2073,13 +2073,13 @@ export const SCREENS_CATALOG = [
   {
     "file": "ops_deal_file_attach.html",
     "mod": "operations",
-    "title": "Chứng từ & Ảnh hóa đơn HĐ bán lẻ (FrmPopFileAttach)",
+    "title": "Chứng từ & Ảnh hóa đơn HĐ bán lẻ",
     "badge": "port 1:1 FrmPopFileAttach.cs — Dealer_DealAttachFile"
   },
   {
     "file": "ops_department.html",
     "mod": "operations",
-    "title": "Quản lý Phòng ban (FrmMngDepartment)",
+    "title": "Quản lý Phòng ban",
     "badge": "port 1:1 FrmMngDepartment.cs — Mst_Department"
   },
   {
@@ -2091,157 +2091,157 @@ export const SCREENS_CATALOG = [
   {
     "file": "ops_dms40_autofill.html",
     "mod": "operations",
-    "title": "Điền giá trị nhanh DMS40 (FrmDMS40_AutoFill)",
+    "title": "Điền giá trị nhanh DMS40",
     "badge": "port 1:1 FrmDMS40_AutoFill.cs — Configs"
   },
   {
     "file": "ops_dms40_job_auto.html",
     "mod": "operations",
-    "title": "Bảng chạy Auto Job DMS 4.0 (FrmDMS40_2019_JobAuto)",
+    "title": "Bảng chạy Auto Job DMS 4.0",
     "badge": "port 1:1 FrmDMS40_2019_JobAuto.cs — Mst_SettingRunJob / SysConfig / DLS_LogCarSv"
   },
   {
     "file": "ops_dms40_search_car_fnexp.html",
     "mod": "operations",
-    "title": "Tìm xe DMS40 tính CPTC & CKTT (FrmDMS40_2019_SearchCar_FnExp_PmDc)",
+    "title": "Tìm xe DMS40 tính CPTC & CKTT",
     "badge": "port 1:1 FrmDMS40_2019_SearchCar_FnExp_PmDc.cs — CarCarGet_ForDMS40FnExpWH"
   },
   {
     "file": "ops_dms40_search_car_tm.html",
     "mod": "operations",
-    "title": "Tìm xe đa điều kiện BBBG DMS40 (FrmDMS40_2019_SearchCar_TM)",
+    "title": "Tìm xe đa điều kiện BBBG DMS40",
     "badge": "port 1:1 FrmDMS40_2019_SearchCar_TM.cs — Car_Car_GetForTransprt / Configs"
   },
   {
     "file": "ops_email_set_autosend.html",
     "mod": "operations",
-    "title": "Đặt lịch Gửi Email tự động (FrmSendEmailSetAutoSend)",
+    "title": "Đặt lịch Gửi Email tự động",
     "badge": "port 1:1 V20 FrmSendEmailSetAutoSend.cs — Email_AutoConfig"
   },
   {
     "file": "ops_excel_import_util.html",
     "mod": "operations",
-    "title": "Tiện ích Import Excel/CSV (FrmImportExcel)",
+    "title": "Tiện ích Import Excel/CSV",
     "badge": "port 1:1 V20 FrmImportExcel.cs — ExcelUtil"
   },
   {
     "file": "ops_gps_claim_attach.html",
     "mod": "operations",
-    "title": "Ảnh đính kèm Khiếu nại GPS (FrmPopupAttachFile)",
+    "title": "Ảnh đính kèm Khiếu nại GPS",
     "badge": "port 1:1 StoFGPS/FrmPopupAttachFile.cs — GPSF_GPSClaimAttachFile"
   },
   {
     "file": "ops_gps_portal_account.html",
     "mod": "operations",
-    "title": "Cổng tài khoản HTCGPS Website (AccountController)",
+    "title": "Cổng tài khoản HTCGPS Website",
     "badge": "port 1:1 TERP.HTCGPS.Website/Controllers/AccountController.cs — Sys_User / Sys_SessionHist"
   },
   {
     "file": "ops_history_gxdk.html",
     "mod": "operations",
-    "title": "Lịch sử Thời gian GXDK (FrmHistoryGXDK)",
+    "title": "Lịch sử Thời gian GXDK",
     "badge": "port 1:1 V20 FrmHistoryGXDK.cs — Ser_Ro_PlanedDeliveryDate_His"
   },
   {
     "file": "ops_htc_changepassword.html",
     "mod": "operations",
-    "title": "Đổi mật khẩu HTC Client (FrmChangePassword)",
+    "title": "Đổi mật khẩu HTC Client",
     "badge": "port 1:1 TERP.HTCClient/FrmChangePassword.cs — Sys_User"
   },
   {
     "file": "ops_htc_login.html",
     "mod": "operations",
-    "title": "Đăng nhập HTC Client (FrmLogin)",
+    "title": "Đăng nhập HTC Client",
     "badge": "port 1:1 FrmLogin.cs — Sys_User / Sys_SessionHist"
   },
   {
     "file": "ops_ins_changepassword.html",
     "mod": "operations",
-    "title": "Đổi mật khẩu Cổng Bảo hiểm (FrmChangePassword)",
+    "title": "Đổi mật khẩu Cổng Bảo hiểm",
     "badge": "port 1:1 TERP.InsClient/FrmChangePassword.cs — Sys_User / Mst_InsuranceCompany"
   },
   {
     "file": "ops_ins_login.html",
     "mod": "operations",
-    "title": "Đăng nhập Bảo hiểm (FrmInsLogin)",
+    "title": "Đăng nhập Bảo hiểm",
     "badge": "port 1:1 FrmInsLogin.cs — Sys_User / Mst_InsuranceCompany / Sys_SessionHist"
   },
   {
     "file": "ops_ins_portal_menu.html",
     "mod": "operations",
-    "title": "Portal MDI Bảo hiểm (FrmInsMain)",
+    "title": "Portal MDI Bảo hiểm",
     "badge": "port 1:1 FrmInsMain.cs — Mst_InsuranceCompany / Ins_InsuranceReq"
   },
   {
     "file": "ops_job_setting.html",
     "mod": "operations",
-    "title": "Cấu hình Job tự động (FrmJobDuyetDonHangDuKien)",
+    "title": "Cấu hình Job tự động",
     "badge": "port 1:1 FrmJobDuyetDonHangDuKien.cs — Mst_SettingRunJob"
   },
   {
     "file": "ops_log_carsv.html",
     "mod": "operations",
-    "title": "Tra cứu Log đồng bộ CarService (FrmSearchDLS_LogCarSv)",
+    "title": "Tra cứu Log đồng bộ CarService",
     "badge": "port 1:1 FrmSearchDLS_LogCarSv.cs — DLS_LogCarSv"
   },
   {
     "file": "ops_mng_config_mapvin.html",
     "mod": "operations",
-    "title": "Quản lý cấu hình đầu vào MapVIN (FrmMngConfig_MapVINCarCarInput)",
+    "title": "Quản lý cấu hình đầu vào MapVIN",
     "badge": "port 1:1 FrmMngConfig_MapVINCarCarInput.cs — Config_MapVINCarCarInput"
   },
   {
     "file": "ops_part_share_dealer.html",
     "mod": "operations",
-    "title": "Chia sẻ Phụ tùng giữa Đại lý (FrmShareDealer)",
+    "title": "Chia sẻ Phụ tùng giữa Đại lý",
     "badge": "port 1:1 V20 FrmShareDealer.cs — SP_SharePart"
   },
   {
     "file": "ops_popup_bank_bill_template.html",
     "mod": "operations",
-    "title": "Chọn mẫu Ngân hàng in hối phiếu (FrmPopupChonMauNHInHoiPhieu)",
+    "title": "Chọn mẫu Ngân hàng in hối phiếu",
     "badge": "port 1:1 FrmPopupChonMauNHInHoiPhieu.cs — Configs"
   },
   {
     "file": "ops_popup_file_bl.html",
     "mod": "operations",
-    "title": "Popup File đính kèm Bảo lãnh (FrmPopUpFile_BL)",
+    "title": "Popup File đính kèm Bảo lãnh",
     "badge": "port 1:1 FrmPopUpFile_BL.cs — Pmt_GuaranteeAttachFile / Pmt_GuaranteeAttachFileHis"
   },
   {
     "file": "ops_popup_part_oo.html",
     "mod": "operations",
-    "title": "Popup Đơn đặt hàng phụ tùng chậm về (FrmPopUpOO)",
+    "title": "Popup Đơn đặt hàng phụ tùng chậm về",
     "badge": "port 1:1 V20 FrmPopUpOO.cs — Ser_Part_Order / Ser_Part_OrderDetail"
   },
   {
     "file": "ops_popup_selected_invoice.html",
     "mod": "operations",
-    "title": "Popup Chọn xuất Excel Hóa đơn (FrmPopupSelectedInvoice)",
+    "title": "Popup Chọn xuất Excel Hóa đơn",
     "badge": "port 1:1 2010.HTC FrmPopupSelectedInvoice.cs — Car_VinMaster"
   },
   {
     "file": "ops_popup_selected_model.html",
     "mod": "operations",
-    "title": "Popup Chọn nhiều Model (FrmPopupSelectedModel)",
+    "title": "Popup Chọn nhiều Model",
     "badge": "port 1:1 2010.HTC FrmPopupSelectedModel.cs — Mst_CarModel"
   },
   {
     "file": "ops_popup_transfer_type.html",
     "mod": "operations",
-    "title": "Popup chọn Loại chuyển tiền (FrmPopupLoaiTien)",
+    "title": "Popup chọn Loại chuyển tiền",
     "badge": "port 1:1 FrmPopupLoaiTien.cs — Configs / RQ_BankingTransactions"
   },
   {
     "file": "ops_popup_update_deal.html",
     "mod": "operations",
-    "title": "Popup Sửa nhanh Giao dịch bán lẻ (FrmUpdateDeal)",
+    "title": "Popup Sửa nhanh Giao dịch bán lẻ",
     "badge": "port 1:1 2010.HTC FrmUpdateDeal.cs — Dls_Deal"
   },
   {
     "file": "ops_portal_menu_auth.html",
     "mod": "operations",
-    "title": "Ma trận phân quyền Menu Portal (FrmMain)",
+    "title": "Ma trận phân quyền Menu Portal",
     "badge": "port 1:1 FrmMain.cs SetMenuAuth — Sys_Object / Map_SysGroup_SysUser / Map_SysGroup_SysObject"
   },
   {
@@ -2259,139 +2259,139 @@ export const SCREENS_CATALOG = [
   {
     "file": "ops_reg_tool.html",
     "mod": "operations",
-    "title": "Công cụ đăng ký cấu hình Client (FrmRegTool)",
+    "title": "Công cụ đăng ký cấu hình Client",
     "badge": "port 1:1 FrmRegTool.cs — TERP.RegTool / SysConfig"
   },
   {
     "file": "ops_ro_attachment_migrate.html",
     "mod": "operations",
-    "title": "Chuẩn hóa Đường dẫn Ảnh đính kèm RO (FrmUpdateImage)",
+    "title": "Chuẩn hóa Đường dẫn Ảnh đính kèm RO",
     "badge": "port 1:1 V20 FrmUpdateImage.cs — Ser_ROAttachment"
   },
   {
     "file": "ops_ro_status_confirm.html",
     "mod": "operations",
-    "title": "Popup Xác nhận Cập nhật Trạng thái RO (FrmMessageBoxUpdateStatusRO)",
+    "title": "Popup Xác nhận Cập nhật Trạng thái RO",
     "badge": "port 1:1 V20 FrmMessageBoxUpdateStatusRO.cs — Ser_RO"
   },
   {
     "file": "ops_search_car.html",
     "mod": "operations",
-    "title": "Tìm kiếm xe tổng hợp (FrmSearchCar)",
+    "title": "Tìm kiếm xe tổng hợp",
     "badge": "port 1:1 Common/FrmSearchCar.cs — Car_Car / Car_VIN"
   },
   {
     "file": "ops_search_car_for_dealer.html",
     "mod": "operations",
-    "title": "Tìm xe bán sang Đại lý (FrmSearchCarForDealer)",
+    "title": "Tìm xe bán sang Đại lý",
     "badge": "port 1:1 FrmSearchCarForDealer.cs — DealerSalesDealGet_Car / Car_VIN.ActualSpec"
   },
   {
     "file": "ops_search_car_for_pdi.html",
     "mod": "operations",
-    "title": "Tìm xe lập Yêu cầu PDI đại lý (FrmSearchCarForPDI)",
+    "title": "Tìm xe lập Yêu cầu PDI đại lý",
     "badge": "port 1:1 FrmSearchCarForPDI.cs — SearchCarToPDI / Dlr_PDIRequestDtl"
   },
   {
     "file": "ops_search_car_payrediscount.html",
     "mod": "operations",
-    "title": "Tìm xe Chiết khấu thanh toán (FrmSearchCar_PayReDiscount)",
+    "title": "Tìm xe Chiết khấu thanh toán",
     "badge": "port 1:1 FrmSearchCar_PayReDiscount.cs — Car_VIN / DLS_DealDetail"
   },
   {
     "file": "ops_search_car_vin_contract.html",
     "mod": "operations",
-    "title": "Tìm xe SO cho Hợp đồng đại lý DMS40 (FrmSearchCarVin)",
+    "title": "Tìm xe SO cho Hợp đồng đại lý DMS40",
     "badge": "port 1:1 FrmSearchCarVin.cs — CarCarGet_ForDMS40CTDealerContract"
   },
   {
     "file": "ops_search_customer.html",
     "mod": "operations",
-    "title": "Tìm kiếm Khách hàng đại lý (FrmSearchCustomer)",
+    "title": "Tìm kiếm Khách hàng đại lý",
     "badge": "port 1:1 FrmSearchCustomer.cs — Dealer_Customer / Mst_Province"
   },
   {
     "file": "ops_search_guarantee.html",
     "mod": "operations",
-    "title": "Tra cứu Bảo lãnh/LC Ngân hàng (FrmSearchGuarantee)",
+    "title": "Tra cứu Bảo lãnh/LC Ngân hàng",
     "badge": "port 1:1 FrmSearchGuarantee.cs — Pmt_Guarantee_GetForRQ_BankingTrans"
   },
   {
     "file": "ops_search_model.html",
     "mod": "operations",
-    "title": "Chọn nhiều Model xe (FrmSearchModel)",
+    "title": "Chọn nhiều Model xe",
     "badge": "port 1:1 FrmSearchModel.cs — Mst_CarModelStd / SysConfig"
   },
   {
     "file": "ops_search_update_dlv_startdate.html",
     "mod": "operations",
-    "title": "Tìm xe cập nhật Ngày bắt đầu giao BBGN (FrmSearchForUpdateDlvStartDate)",
+    "title": "Tìm xe cập nhật Ngày bắt đầu giao BBGN",
     "badge": "port 1:1 2010.HTC FrmSearchForUpdateDlvStartDate.cs — Sto_DlvMinutes"
   },
   {
     "file": "ops_search_vin.html",
     "mod": "operations",
-    "title": "Tìm VIN tổng quát (FrmSearchVin)",
+    "title": "Tìm VIN tổng quát",
     "badge": "port 1:1 FrmSearchVin.cs — Car_VIN_Get / Car_Car / Mst_CarModel / Mst_CarSpec / Mst_CarColor"
   },
   {
     "file": "ops_search_vin_cbreq.html",
     "mod": "operations",
-    "title": "Tìm VIN cho Yêu cầu đóng thùng (FrmSearchVinForCBreq)",
+    "title": "Tìm VIN cho Yêu cầu đóng thùng",
     "badge": "port 1:1 FrmSearchVinForCBreq.cs — Car_VIN_Get / Sto_CBReqDetail / Sto_RearrangeCBDetail"
   },
   {
     "file": "ops_search_vin_htcinvoice.html",
     "mod": "operations",
-    "title": "Tìm VIN cho Hóa đơn HTC (FrmSearchVinForHTCInvoice)",
+    "title": "Tìm VIN cho Hóa đơn HTC",
     "badge": "port 1:1 FrmSearchVinForHTCInvoice.cs — Car_DocReq / VAT_TCGInvoice / Mst_InvoiceSetup"
   },
   {
     "file": "ops_search_vin_insreq.html",
     "mod": "operations",
-    "title": "Tìm VIN cho Đề nghị Bảo hiểm (FrmSearchVinForInsuranceReq)",
+    "title": "Tìm VIN cho Đề nghị Bảo hiểm",
     "badge": "port 1:1 FrmSearchVinForInsuranceReq.cs — Car_VIN_Get_ForInsranceReq"
   },
   {
     "file": "ops_search_vin_pl.html",
     "mod": "operations",
-    "title": "Tìm VIN cho Packing List (FrmSearchVinForPL)",
+    "title": "Tìm VIN cho Packing List",
     "badge": "port 1:1 FrmSearchVinForPL.cs — PDI_VIN_Get / StoragePdiVin"
   },
   {
     "file": "ops_search_vin_rd_invoice.html",
     "mod": "operations",
-    "title": "Tìm VIN Đề nghị giao Hóa đơn thu hồi (FrmSearchVinForRDInvoice)",
+    "title": "Tìm VIN Đề nghị giao Hóa đơn thu hồi",
     "badge": "port 1:1 2010.HTC FrmSearchVinForRDInvoice.cs — Car_VIN / BankGuarantee"
   },
   {
     "file": "ops_search_vin_rearcb_trans.html",
     "mod": "operations",
-    "title": "Tìm VIN điều chuyển đóng thùng (FrmSearchVinRearCBTransReqDT)",
+    "title": "Tìm VIN điều chuyển đóng thùng",
     "badge": "port 1:1 FrmSearchVinRearCBTransReqDT.cs — Car_VIN_Get_RearCBTransReqDT"
   },
   {
     "file": "ops_search_vin_reartrans.html",
     "mod": "operations",
-    "title": "Tìm VIN yêu cầu điều chuyển kho (FrmSearchVinRearTransReq)",
+    "title": "Tìm VIN yêu cầu điều chuyển kho",
     "badge": "port 1:1 FrmSearchVinRearTransReq.cs — Car_VIN_Get_RearTransReq"
   },
   {
     "file": "ops_search_vin_redeem.html",
     "mod": "operations",
-    "title": "Tìm VIN Giải chấp (FrmSearchVinForRedeem)",
+    "title": "Tìm VIN Giải chấp",
     "badge": "port 1:1 FrmSearchVinForRedeem.cs — SearchVinForRedeem / Car_VIN / Pmt_Guarantee"
   },
   {
     "file": "ops_search_vin_tcginvoice.html",
     "mod": "operations",
-    "title": "Tìm VIN cho Hóa đơn TCG (FrmSearchVinForTCGInvoice)",
+    "title": "Tìm VIN cho Hóa đơn TCG",
     "badge": "port 1:1 FrmSearchVinForTCGInvoice.cs — VAT_TCGInvoice / Car_DocReq / Mst_InvoiceSetup"
   },
   {
     "file": "ops_service_autofill_multi.html",
     "mod": "operations",
-    "title": "Điền giá trị đa trường Dịch vụ (FrmAutoFillMulti)",
+    "title": "Điền giá trị đa trường Dịch vụ",
     "badge": "port 1:1 V20 FrmAutoFillMulti.cs — Configs"
   },
   {
@@ -2403,13 +2403,13 @@ export const SCREENS_CATALOG = [
   {
     "file": "ops_service_login.html",
     "mod": "operations",
-    "title": "Đăng nhập HTCServiceClient (FrmLogin)",
+    "title": "Đăng nhập HTCServiceClient",
     "badge": "port 1:1 TERP.HTCServiceClient/Views/FrmLogin.cs — Sys_User / Mst_Dealer / Sys_SessionHist"
   },
   {
     "file": "ops_service_param.html",
     "mod": "operations",
-    "title": "Tham số dịch vụ (FrmParam)",
+    "title": "Tham số dịch vụ",
     "badge": "port 1:1 V20/TERP.HTCServiceClient/FrmParam.cs — Mst_Param"
   },
   {
@@ -2421,49 +2421,49 @@ export const SCREENS_CATALOG = [
   {
     "file": "ops_service_ws_url.html",
     "mod": "operations",
-    "title": "Địa chỉ WebService Dịch vụ (FrmWsUrl)",
+    "title": "Địa chỉ WebService Dịch vụ",
     "badge": "port 1:1 TERP.HTCServiceClient/Views/FrmWsUrl.cs — SysConfig"
   },
   {
     "file": "ops_show_popup_model.html",
     "mod": "operations",
-    "title": "Popup chọn Model hoạt động (FrmShowPopupModel)",
+    "title": "Popup chọn Model hoạt động",
     "badge": "port 1:1 FrmShowPopupModel.cs — Mst_CarModelStd / Configs"
   },
   {
     "file": "ops_support_dlr_contract_salestype.html",
     "mod": "operations",
-    "title": "Cập nhật Kiểu bán lẻ Hợp đồng ĐL (FrmSupportDlr_Contract_UpdateSalesType)",
+    "title": "Cập nhật Kiểu bán lẻ Hợp đồng ĐL",
     "badge": "port 1:1 2010.HTC FrmSupportDlr_Contract_UpdateSalesType.cs — Dlr_Contract"
   },
   {
     "file": "ops_transp_changepassword.html",
     "mod": "operations",
-    "title": "Đổi mật khẩu Cổng Vận tải (FrmChangePassword)",
+    "title": "Đổi mật khẩu Cổng Vận tải",
     "badge": "port 1:1 TERP.TranspClient/FrmChangePassword.cs — Sys_User / Mst_Transporter"
   },
   {
     "file": "ops_transp_login.html",
     "mod": "operations",
-    "title": "Đăng nhập Vận tải (FrmTranspLogin)",
+    "title": "Đăng nhập Vận tải",
     "badge": "port 1:1 FrmTranspLogin.cs — Sys_User / Mst_Transporter / Sys_SessionHist"
   },
   {
     "file": "ops_transp_portal_menu.html",
     "mod": "operations",
-    "title": "Portal MDI Đơn vị Vận tải (FrmTranspMain)",
+    "title": "Portal MDI Đơn vị Vận tải",
     "badge": "port 1:1 FrmTranspMain.cs — Mst_Transporter / Car_TransportReq / Sto_DlvMinutes / Sto_TranspPlan"
   },
   {
     "file": "ops_update_support.html",
     "mod": "operations",
-    "title": "Công cụ Admin cập nhật Deal (FrmUpdateSupport)",
+    "title": "Công cụ Admin cập nhật Deal",
     "badge": "port 1:1 FrmUpdateSupport.cs — Dealer_Deal / Dealer_Deal_Detail"
   },
   {
     "file": "ops_ws_url.html",
     "mod": "operations",
-    "title": "Cấu hình địa chỉ WebService (FrmWsUrl)",
+    "title": "Cấu hình địa chỉ WebService",
     "badge": "port 1:1 FrmWsUrl.cs — SysConfig"
   },
   {
@@ -2475,7 +2475,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "optionupdatepmt.html",
     "mod": "baseline",
-    "title": "Tùy chọn cập nhật thanh toán (Frm_OptionUpdatePmt)",
+    "title": "Tùy chọn cập nhật thanh toán",
     "badge": "port 1:1 Frm_OptionUpdatePmt.cs — Pmt_Payment"
   },
   {
@@ -3135,7 +3135,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "rpt_pivot_mnf_pl_order.html",
     "mod": "reports",
-    "title": "Quản lý đặt hàng & trả hàng nhà máy (MnfPlOrder)",
+    "title": "Quản lý đặt hàng & trả hàng nhà máy",
     "badge": "port 1:1 FrmBCPivotQLDatHangTraHang.cs — MnfPlOrders / MnfPlOrderDtls / StoragePdiVins"
   },
   {
@@ -3147,7 +3147,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "rpt_pivot_moi.html",
     "mod": "reports",
-    "title": "Báo cáo tổng hợp tồn kho & giao hàng (PivotMoi)",
+    "title": "Báo cáo tổng hợp tồn kho & giao hàng",
     "badge": "port 1:1 FrmPivotMoi.cs — CarVinMaster / DeliveryOrderCar / DealerDeal"
   },
   {
@@ -4017,115 +4017,115 @@ export const SCREENS_CATALOG = [
   {
     "file": "ser_assignment_work_engineer_list.html",
     "mod": "service",
-    "title": "Cập nhật danh sách kỹ thuật viên (FrmSer_AssignmentWorkEngineerList)",
+    "title": "Cập nhật danh sách kỹ thuật viên",
     "badge": "port 1:1 FrmSer_AssignmentWorkEngineerList.cs — Ser_Engineer / Ser_GroupRepair / Ser_AssignmentWorkE"
   },
   {
     "file": "ser_campaign_marketing_dealer_detail.html",
     "mod": "service",
-    "title": "Chi tiết chiến dịch Đại lý (FrmSer_CampaignMarketingDealerDetail)",
+    "title": "Chi tiết chiến dịch Đại lý",
     "badge": "port 1:1 FrmSer_CampaignMarketingDealerDetail.cs — Ser_CampaignMarketing (Approved = A"
   },
   {
     "file": "ser_campaign_marketing_dealer_mng.html",
     "mod": "service",
-    "title": "Chiến dịch marketing Đại lý (FrmSer_CampaignMarketingDealerMng)",
+    "title": "Chiến dịch marketing Đại lý",
     "badge": "port 1:1 FrmSer_CampaignMarketingDealerMng.cs — Chỉ hiển thị chiến dịch đã duyệt (Status = A"
   },
   {
     "file": "ser_campaign_marketing_detail.html",
     "mod": "service",
-    "title": "Chi tiết chiến dịch marketing (FrmSer_CampaignMarketingDetail)",
+    "title": "Chi tiết chiến dịch marketing",
     "badge": "port 1:1 FrmSer_CampaignMarketingDetail.cs — Ser_CampaignMarketing / VIN / PlateNo / Dealer / FullVI"
   },
   {
     "file": "ser_campaign_marketing_mng.html",
     "mod": "service",
-    "title": "Quản lý chiến dịch marketing dịch vụ (FrmSer_CampaignMarketingMng)",
+    "title": "Quản lý chiến dịch marketing dịch vụ",
     "badge": "port 1:1 FrmSer_CampaignMarketingMng.cs — Ser_CampaignMarketing"
   },
   {
     "file": "ser_chart_warranty_area.html",
     "mod": "service",
-    "title": "Thống kê bảo hành theo khu vực (FrmChartWarrantyArea)",
+    "title": "Thống kê bảo hành theo khu vực",
     "badge": "port 1:1 FrmChartWarrantyArea.cs — Ser_ROWarrantyReport / Mst_VINModelOrginal (Rpt_DMSSer_Chart_Thon"
   },
   {
     "file": "ser_chart_warranty_model.html",
     "mod": "service",
-    "title": "Thống kê bảo hành theo Model (FrmChartWarrantyModel)",
+    "title": "Thống kê bảo hành theo Model",
     "badge": "port 1:1 FrmChartWarrantyModel.cs — Ser_ROWarrantyReport / Mst_VINModelOrginal (Rpt_DMSSer_Chart_Tho"
   },
   {
     "file": "ser_chart_warranty_month.html",
     "mod": "service",
-    "title": "Thống kê bảo hành theo tháng (FrmChartWarrantyMonth)",
+    "title": "Thống kê bảo hành theo tháng",
     "badge": "port 1:1 FrmChartWarrantyMonth.cs — Ser_ROWarrantyReport (Rpt_DMSSer_Chart_ThongKeBaoHanh_ByMonth, t"
   },
   {
     "file": "ser_dealer_history_share_display.html",
     "mod": "service",
-    "title": "Chi tiết lịch sử sửa chữa xe chia sẻ (FrmDealerHistoryShareDisplay)",
+    "title": "Chi tiết lịch sử sửa chữa xe chia sẻ",
     "badge": "port 1:1 FrmDealerHistoryShareDisplay.cs — Ser_RO / Ser_ROServiceItems / Ser_ROServiceItemsEngineer "
   },
   {
     "file": "ser_group_repair_search.html",
     "mod": "service",
-    "title": "Quản lý tổ kỹ thuật (FrmGroupRepairSearch)",
+    "title": "Quản lý tổ kỹ thuật",
     "badge": "port 1:1 FrmGroupRepairSearch.cs + FrmGroupRepairCreate.cs — Ser_GroupRepair"
   },
   {
     "file": "ser_inv_report_list.html",
     "mod": "service",
-    "title": "Danh sách báo cáo kho phụ tùng (FrmInvReportListReport)",
+    "title": "Danh sách báo cáo kho phụ tùng",
     "badge": "port 1:1 FrmInvReportListReport.cs — Ser_Inv_StockIn / Ser_Inv_StockOut / Ser_Inv_PartInstance"
   },
   {
     "file": "ser_inventory_acc_stock_in.html",
     "mod": "service",
-    "title": "Kế toán nhập kho phụ tùng (FrmSerInventoryAccStockIn)",
+    "title": "Kế toán nhập kho phụ tùng",
     "badge": "port 1:1 FrmSerInventoryAccStockIn.cs — Ser_Inv_StockIn (Status = 3"
   },
   {
     "file": "ser_inventory_acc_stock_out_01.html",
     "mod": "service",
-    "title": "Kế toán xuất kho phụ tùng 01 (FrmSerInventoryAccStockOut01)",
+    "title": "Kế toán xuất kho phụ tùng 01",
     "badge": "port 1:1 FrmSerInventoryAccStockOut01.cs — Ser_Inv_StockOut (Status = 3"
   },
   {
     "file": "ser_list_dealer_update.html",
     "mod": "service",
-    "title": "Cập nhật danh sách đại lý chiến dịch Marketing (FrmListDealerUpdate)",
+    "title": "Cập nhật danh sách đại lý chiến dịch Marketing",
     "badge": "port 1:1 FrmListDealerUpdate.cs — Mst_Dealer & Ser_CampaignMarketingDealer"
   },
   {
     "file": "ser_mst_file_path_video_search.html",
     "mod": "service",
-    "title": "Quản lý Video tư vấn (FrmSerMstFilePathVideoSearch)",
+    "title": "Quản lý Video tư vấn",
     "badge": "port 1:1 FrmSerMstFilePathVideoSearch.cs — Ser_Mst_FilePathVideo"
   },
   {
     "file": "ser_mst_model_aud_image_search.html",
     "mod": "service",
-    "title": "Quản lý Ảnh trên phiếu TN-GX (FrmSerMstModelAudImageSearch)",
+    "title": "Quản lý Ảnh trên phiếu TN-GX",
     "badge": "port 1:1 FrmSerMstModelAudImageSearch.cs — Ser_Mst_ModelAudImage / Mst_CarModelStd / Ser_Mst_Recepti"
   },
   {
     "file": "ser_only_car_search_public.html",
     "mod": "service",
-    "title": "Tra cứu xe chia sẻ công khai (FrmOnlyCarSearchPublic)",
+    "title": "Tra cứu xe chia sẻ công khai",
     "badge": "port 1:1 FrmOnlyCarSearchPublic.cs — Ser_Car (SerCarGetPagingPublic"
   },
   {
     "file": "ser_order_complain_detail.html",
     "mod": "service",
-    "title": "Chi tiết khiếu nại đơn hàng NCC (FrmSer_OrderComplain_Detail)",
+    "title": "Chi tiết khiếu nại đơn hàng NCC",
     "badge": "port 1:1 FrmSer_OrderComplain_Detail.cs — Ser_OrderComplain / Ser_OrderComplainAttachFile"
   },
   {
     "file": "ser_order_complain_mng.html",
     "mod": "service",
-    "title": "Quản lý khiếu nại đơn phụ tùng (FrmSer_OrderComplainMng)",
+    "title": "Quản lý khiếu nại đơn phụ tùng",
     "badge": "port 1:1 FrmSer_OrderComplainMng.cs — Ser_OrderComplain / Mst_OrderComplainType"
   },
   {
@@ -4143,25 +4143,25 @@ export const SCREENS_CATALOG = [
   {
     "file": "ser_order_part_search_part.html",
     "mod": "service",
-    "title": "Tìm kiếm phụ tùng đặt hàng NCC (FrmSer_Order_Part_SearchPart)",
+    "title": "Tìm kiếm phụ tùng đặt hàng NCC",
     "badge": "port 1:1 FrmSer_Order_Part_SearchPart.cs — Ser_MST_Part / Ser_MST_PartType / TST_Mst_Part / Ser_Inv_"
   },
   {
     "file": "ser_param_inventory.html",
     "mod": "service",
-    "title": "Tham số phương pháp tính giá vốn (FrmParamInventory)",
+    "title": "Tham số phương pháp tính giá vốn",
     "badge": "port 1:1 FrmParamInventory.cs — Mst_Param (MCC / DateMCC"
   },
   {
     "file": "ser_part_inv_search.html",
     "mod": "service",
-    "title": "Tra cứu phụ tùng tồn kho (FrmPartInvSearch)",
+    "title": "Tra cứu phụ tùng tồn kho",
     "badge": "port 1:1 FrmPartInvSearch.cs — Ser_Mst_Part / Ser_Inv_StockBalance / Ser_Inv_PartPrice (InStockQuant"
   },
   {
     "file": "ser_part_search_info_htc.html",
     "mod": "service",
-    "title": "Tra cứu thông tin lệnh sửa chữa cấp HTC (FrmPartSearchInfo_HTC)",
+    "title": "Tra cứu thông tin lệnh sửa chữa cấp HTC",
     "badge": "port 1:1 FrmPartSearchInfo_HTC.cs — SerROGetStatus02 (lọc ngày vào xưởng, ngày giao xe thực tế, đại "
   },
   {
@@ -4173,157 +4173,157 @@ export const SCREENS_CATALOG = [
   {
     "file": "ser_report_count_cus_only_htc.html",
     "mod": "service",
-    "title": "Báo cáo dịch vụ bảo dưỡng/sửa chữa (FrmReportCountCus_OnlyHTC)",
+    "title": "Báo cáo dịch vụ bảo dưỡng/sửa chữa",
     "badge": "port 1:1 FrmReportCountCus_OnlyHTC.cs — Ser_Count_Customer_OnlyHTC (Ser_RO Status IN ('PAID','FNS'"
   },
   {
     "file": "ser_report_count_cus_to_htc.html",
     "mod": "service",
-    "title": "Báo cáo thống kê dịch vụ KH gửi HTC (FrmReportCountCus_ToHTC)",
+    "title": "Báo cáo thống kê dịch vụ KH gửi HTC",
     "badge": "port 1:1 FrmReportCountCus_ToHTC.cs — Ser_Count_Customer_ToHTC (Ser_RO Status IN ('PAID','FNS'"
   },
   {
     "file": "ser_report_in_out_stock_htc.html",
     "mod": "service",
-    "title": "Báo cáo Nhập - Xuất - Tồn HTC (FrmReportInOutStockHTC)",
+    "title": "Báo cáo Nhập - Xuất - Tồn HTC",
     "badge": "port 1:1 FrmReportInOutStockHTC.cs — Ser_InventoryReport_InOutBalance_HTC"
   },
   {
     "file": "ser_report_kpi.html",
     "mod": "service",
-    "title": "Nhập báo cáo KPI dịch vụ tháng (FrmReport_KPI)",
+    "title": "Nhập báo cáo KPI dịch vụ tháng",
     "badge": "port 1:1 FrmReport_KPI.cs — Rpt_KPI (34 chỉ tiêu nhân sự, khoang, lượt xe GJ/BP, doanh thu & giờ côn"
   },
   {
     "file": "ser_report_kpi_real_htc.html",
     "mod": "service",
-    "title": "Báo cáo KPI thực tế cấp HTC (FrmReport_KPI_RealHTC)",
+    "title": "Báo cáo KPI thực tế cấp HTC",
     "badge": "port 1:1 FrmReport_KPI_RealHTC.cs — Đối chiếu số liệu RO thực tế (RptKPIGetReal"
   },
   {
     "file": "ser_report_ro_statistic_part.html",
     "mod": "service",
-    "title": "Báo cáo hiệu quả doanh thu phụ tùng theo RO (FrmReportROStatistic_Part)",
+    "title": "Báo cáo hiệu quả doanh thu phụ tùng theo RO",
     "badge": "port 1:1 FrmReportROStatistic_Part.cs — Ser_RO_Statistic_Part (Ser_RO / Ser_ROPartItems"
   },
   {
     "file": "ser_report_warranty_xe_luu_kho.html",
     "mod": "service",
-    "title": "Báo cáo xe lưu kho Đại lý - HTC (FrmReportWarranty_XeLuuKho)",
+    "title": "Báo cáo xe lưu kho Đại lý - HTC",
     "badge": "port 1:1 FrmReportWarranty_XeLuuKho.cs — Rpt_DMSSer_XeLuuKho (Inv_CarWarranty / Mst_VINModelOrginal"
   },
   {
     "file": "ser_ro_search_info.html",
     "mod": "service",
-    "title": "Tra cứu thông tin lệnh sửa chữa (FrmROSearchInfo)",
+    "title": "Tra cứu thông tin lệnh sửa chữa",
     "badge": "port 1:1 FrmROSearchInfo.cs — SerROGetStatus02 / _WH (8 nhóm trạng thái + chi tiết công & phụ tùng"
   },
   {
     "file": "ser_rpt_car_warranty_info.html",
     "mod": "service",
-    "title": "Thông tin bảo hành xe (FrmRptCarWarrantyInformation)",
+    "title": "Thông tin bảo hành xe",
     "badge": "port 1:1 FrmRptCarWarrantyInformation.cs — Ser_Car / Inv_CarWarranty / Ser_MST_ROWarrantyRenewal"
   },
   {
     "file": "ser_rpt_inv_balance_group_by_part_htc.html",
     "mod": "service",
-    "title": "Tồn kho nhóm theo phụ tùng HTC (FrmRpt_InventoryBalance_GroupByPartHTC)",
+    "title": "Tồn kho nhóm theo phụ tùng HTC",
     "badge": "port 1:1 FrmRpt_InventoryBalance_GroupByPartHTC.cs — Rpt_InventoryBalance_GroupByPart"
   },
   {
     "file": "ser_rpt_inventory_min.html",
     "mod": "service",
-    "title": "Báo cáo tồn kho chạm mức tối thiểu (FrmRpt_InventoryBalance_StationInvQtyMin)",
+    "title": "Báo cáo tồn kho chạm mức tối thiểu",
     "badge": "port 1:1 FrmRpt_InventoryBalance_StationInvQtyMin.cs — Mst_BOM + Mst_BOMDtl + Ser_Inv_StockBalance"
   },
   {
     "file": "ser_service_history.html",
     "mod": "service",
-    "title": "Lịch sử dịch vụ xe (FrmServiceHistory)",
+    "title": "Lịch sử dịch vụ xe",
     "badge": "port 1:1 FrmServiceHistory.cs — Ser_RO / Ser_Car / Ser_Customer / Ser_ROPartItems (CanShowDetail the"
   },
   {
     "file": "ser_service_report_list.html",
     "mod": "service",
-    "title": "Danh sách báo cáo dịch vụ RO (FrmServiceReportListReport)",
+    "title": "Danh sách báo cáo dịch vụ RO",
     "badge": "port 1:1 FrmServiceReportListReport.cs — Ser_RO_Sumary / Statistic_Service / NotResponding / Revenue"
   },
   {
     "file": "ser_service_search.html",
     "mod": "service",
-    "title": "Tìm kiếm công việc dịch vụ (FrmServiceSearch)",
+    "title": "Tìm kiếm công việc dịch vụ",
     "badge": "port 1:1 FrmServiceSearch.cs — Ser_MST_Service (Phân trang 20/30/50 + Panel tạo/sửa nhanh"
   },
   {
     "file": "ser_service_status.html",
     "mod": "service",
-    "title": "Theo dõi trạng thái sửa chữa (FrmServiceStatus)",
+    "title": "Theo dõi trạng thái sửa chữa",
     "badge": "port 1:1 FrmServiceStatus.cs — Ser_RO / Ser_Customer / Ser_Car / Ser_Mst_Model (TOP 500 + 8 nhóm trạ"
   },
   {
     "file": "ser_service_type_modify.html",
     "mod": "service",
-    "title": "Cập nhật loại công việc (FrmServiceTypeModify)",
+    "title": "Cập nhật loại công việc",
     "badge": "port 1:1 FrmServiceTypeModify.cs — Ser_MST_ServiceType (Lưu cập nhật & Xóa có kiểm tra ràng buộc sử "
   },
   {
     "file": "ser_service_type_search.html",
     "mod": "service",
-    "title": "Tra cứu loại hình dịch vụ (FrmServiceTypeSearch)",
+    "title": "Tra cứu loại hình dịch vụ",
     "badge": "port 1:1 FrmServiceTypeSearch.cs — Ser_MST_ServiceType (Tra cứu + Tạo mới + Mở màn cập nhật"
   },
   {
     "file": "ser_services.html",
     "mod": "service",
-    "title": "Quản lý danh mục công việc dịch vụ (FrmServices)",
+    "title": "Quản lý danh mục công việc dịch vụ",
     "badge": "port 1:1 FrmServices.cs — Ser_MST_Service / Ser_Mst_CusServiceFactor / Ser_MST_ROWarrantyWork"
   },
   {
     "file": "ser_share_part_htc.html",
     "mod": "service",
-    "title": "Tra cứu phụ tùng chia sẻ HTC (FrmSharePartHTC)",
+    "title": "Tra cứu phụ tùng chia sẻ HTC",
     "badge": "port 1:1 FrmSharePartHTC.cs — SP_SharePart / SP_SharePart_Detail (SpSharePartGet"
   },
   {
     "file": "ser_status_service.html",
     "mod": "service",
-    "title": "Bảng tiến độ dịch vụ thời gian thực (FrmStatusService)",
+    "title": "Bảng tiến độ dịch vụ thời gian thực",
     "badge": "port 1:1 FrmStatusService.cs — Ser_RO_GetStatusList_ForStatusRealTime + cấu hình Mst_Param"
   },
   {
     "file": "ser_status_service_admin.html",
     "mod": "service",
-    "title": "Quản trị bảng hiển thị trạng thái dịch vụ (FrmStatusServiceAdmin)",
+    "title": "Quản trị bảng hiển thị trạng thái dịch vụ",
     "badge": "port 1:1 FrmStatusServiceAdmin.cs — Cấu hình Mst_Param + thanh tiến độ & giờ giao xe"
   },
   {
     "file": "ser_stock_out_order_ro_search.html",
     "mod": "service",
-    "title": "Tìm RO lập lệnh xuất kho phụ tùng (FrmStockOutOrder_SerROSearch)",
+    "title": "Tìm RO lập lệnh xuất kho phụ tùng",
     "badge": "port 1:1 FrmStockOutOrder_SerROSearch.cs — Ser_RO_GetForStockOutOrder (loại trừ CRE/W4P/REJ/NORE, cắ"
   },
   {
     "file": "ser_supplier_payment_mng.html",
     "mod": "service",
-    "title": "Quản lý thanh toán nhà cung cấp (FrmSer_SupplierPaymentMng)",
+    "title": "Quản lý thanh toán nhà cung cấp",
     "badge": "port 1:1 FrmSer_SupplierPaymentMng.cs — Ser_SupplierPayment / Ser_SupplierPaymentDtl / Ser_Mst_Suppl"
   },
   {
     "file": "ser_supplier_payment_part_search.html",
     "mod": "service",
-    "title": "Tìm kiếm phụ tùng thanh toán NCC (FrmSer_SupplierPayment_Part_Search)",
+    "title": "Tìm kiếm phụ tùng thanh toán NCC",
     "badge": "port 1:1 FrmSer_SupplierPayment_Part_Search.cs — Ser_Inv_StockIn (Status=3"
   },
   {
     "file": "ser_support_app.html",
     "mod": "service",
-    "title": "Hỗ trợ quản lý lịch hẹn dịch vụ (FrmSupport_Ser_App)",
+    "title": "Hỗ trợ quản lý lịch hẹn dịch vụ",
     "badge": "port 1:1 FrmSupport_Ser_App.cs — Support_Ser_App_Get + cập nhật trạng thái hàng loạt (1..5"
   },
   {
     "file": "ser_technical_library_detail.html",
     "mod": "service",
-    "title": "Chi tiết thư viện kỹ thuật (FrmSer_Technical_LibraryDetail)",
+    "title": "Chi tiết thư viện kỹ thuật",
     "badge": "port 1:1 FrmSer_Technical_LibraryDetail.cs — Ser_Technical_Library (14 trường thông tin sửa chữa / p"
   },
   {
@@ -5043,7 +5043,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "war_customercare_bth.html",
     "mod": "warranty",
-    "title": "CSKH nhắc sinh nhật (Ser_CustomerCareBth)",
+    "title": "CSKH nhắc sinh nhật",
     "badge": "port 1:1 FrmCustomerCareBth.cs + FrmCustomerCareBthUpdate.cs — Ser_CustomerCareBth"
   },
   {
@@ -5235,19 +5235,19 @@ export const SCREENS_CATALOG = [
   {
     "file": "warranty_report_htc_search.html",
     "mod": "service",
-    "title": "Tra cứu báo cáo bảo hành HTC (FrmWarrantyReportHTCSearch)",
+    "title": "Tra cứu báo cáo bảo hành HTC",
     "badge": "port 1:1 FrmWarrantyReportHTCSearch.cs — Ser_ROWarrantyReport / Ser_RO / Mst_Dealer"
   },
   {
     "file": "warranty_report_htc_view_ckd.html",
     "mod": "service",
-    "title": "Xem chi tiết báo cáo bảo hành CKD (FrmWarrantyReportHTCView_CKD)",
+    "title": "Xem chi tiết báo cáo bảo hành CKD",
     "badge": "port 1:1 FrmWarrantyReportHTCView_CKD.cs — Ser_ROWarrantyReport / Ser_ROWarrantyReportServiceItems /"
   },
   {
     "file": "warranty_report_htc_view_htmv.html",
     "mod": "service",
-    "title": "Xem chi tiết báo cáo bảo hành HTMV (FrmWarrantyReportHTCView_HTMV)",
+    "title": "Xem chi tiết báo cáo bảo hành HTMV",
     "badge": "port 1:1 FrmWarrantyReportHTCView_HTMV.cs — Ser_ROWarrantyReport / Ser_ROWarrantyReportServiceItems "
   },
   {
@@ -5319,7 +5319,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_auto_mapvin_storage_rate.html",
     "mod": "warehouse",
-    "title": "Tỷ lệ phân bổ Map VIN theo kho (Auto_MapVIN_StorageRate)",
+    "title": "Tỷ lệ phân bổ Map VIN theo kho",
     "badge": "port 1:1 FrmAuto_MapVIN_StorageRate.cs — Auto_MapVIN_StorageRate"
   },
   {
@@ -5409,7 +5409,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_config_mapvin_carinput.html",
     "mod": "warehouse",
-    "title": "Cấu hình Cầu Map VIN tự động (Config_MapVINCarCarInput)",
+    "title": "Cấu hình Cầu Map VIN tự động",
     "badge": "port 1:1 FrmMngConfig_MapVINCarCarInput.cs — Config_MapVINCarCarInput"
   },
   {
@@ -5427,7 +5427,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_mapvin_detail.html",
     "mod": "warehouse",
-    "title": "Chi tiết lượt chạy Map VIN tự động (Auto_MapVIN)",
+    "title": "Chi tiết lượt chạy Map VIN tự động",
     "badge": "port 1:1 FrmMapVINDetail.cs — Auto_MapVIN_Get"
   },
   {
@@ -5439,19 +5439,19 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_mst_atmv_new_spec.html",
     "mod": "warehouse",
-    "title": "Thiết lập Map VIN cho sản phẩm mới (Mst_ATMV_NewSpec)",
+    "title": "Thiết lập Map VIN cho sản phẩm mới",
     "badge": "port 1:1 FrmMstSetUpMapVinForNewProducts.cs — Mst_ATMV_NewSpec"
   },
   {
     "file": "wh_mst_kho_ao_mapvin.html",
     "mod": "warehouse",
-    "title": "Thiết lập chia kho ảo Map VIN (Mst_MapVINSupplyDistributionSum)",
+    "title": "Thiết lập chia kho ảo Map VIN",
     "badge": "port 1:1 FrmMst_Kho_Ao_MapVin.cs — Mst_MapVINSupplyDistributionSum"
   },
   {
     "file": "wh_new_car_retrieve.html",
     "mod": "warehouse",
-    "title": "Tạo & Duyệt Lệnh thu hồi xe (Sto_CarRetrieve)",
+    "title": "Tạo & Duyệt Lệnh thu hồi xe",
     "badge": "port 1:1 FrmNewCarRetrieve.cs — Sto_CarRetrieve"
   },
   {
@@ -5463,7 +5463,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_new_rearcbsc.html",
     "mod": "warehouse",
-    "title": "Tạo & Duyệt lệnh chuyển kho đóng thùng (Sto_RearrangeCB)",
+    "title": "Tạo & Duyệt lệnh chuyển kho đóng thùng",
     "badge": "port 1:1 FrmNewRearCBSC.cs — Sto_RearrangeCB"
   },
   {
@@ -5475,19 +5475,19 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_pivot_car_on_way.html",
     "mod": "warehouse",
-    "title": "Báo cáo xe trên đường (RptStatistic_HTCStockOutOnWay)",
+    "title": "Báo cáo xe trên đường",
     "badge": "port 1:1 FrmPivotCarOnWay.cs — RptStatistic_HTCStockOutOnWay"
   },
   {
     "file": "wh_pivot_pdi.html",
     "mod": "warehouse",
-    "title": "Báo cáo Pivot Kho xe sau PDI (PDI_VIN)",
+    "title": "Báo cáo Pivot Kho xe sau PDI",
     "badge": "port 1:1 FrmPivotPDI.cs — PDI_VIN_Get"
   },
   {
     "file": "wh_pivot_rearrange_cb.html",
     "mod": "warehouse",
-    "title": "Báo cáo Pivot tình trạng đóng thùng (Sto_RearrangeCB)",
+    "title": "Báo cáo Pivot tình trạng đóng thùng",
     "badge": "port 1:1 FrmPivotRearrangeCB.cs — RptPivot_RearrangeCB"
   },
   {
@@ -5505,7 +5505,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_pivot_transp_plan.html",
     "mod": "warehouse",
-    "title": "Báo cáo Pivot Kế hoạch vận tải (Sto_TranspPlan)",
+    "title": "Báo cáo Pivot Kế hoạch vận tải",
     "badge": "port 1:1 FrmPivotTranspPlan.cs — Rpt_PivotTransPlan_WH_New20181119"
   },
   {
@@ -5517,7 +5517,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_port_type.html",
     "mod": "warehouse",
-    "title": "Danh mục Loại cảng (Mst_PortType)",
+    "title": "Danh mục Loại cảng",
     "badge": "port 1:1 FrmPortType.cs — Mst_PortType"
   },
   {
@@ -5535,13 +5535,13 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_report_min_inventory.html",
     "mod": "warehouse",
-    "title": "Quản lý tồn kho tối thiểu (Mst_MinInventory)",
+    "title": "Quản lý tồn kho tối thiểu",
     "badge": "port 1:1 FrmReportMinInventory.cs — Mst_MinInventory"
   },
   {
     "file": "wh_rpt_giao_xe_sai_dd_dl.html",
     "mod": "warehouse",
-    "title": "BC Giao xe sai địa điểm đại lý đăng ký (StoFGPS)",
+    "title": "BC Giao xe sai địa điểm đại lý đăng ký",
     "badge": "port 1:1 FrmRptGiaoXeSaiDDDaiLyDangKy.cs — Rpt_CarDeliveryNotAddressDealerRegis"
   },
   {
@@ -5559,7 +5559,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_rpt_xe_chuyen_sai_vung.html",
     "mod": "warehouse",
-    "title": "BC Xe chuyển sai vùng thị trường chính (StoFGPS)",
+    "title": "BC Xe chuyển sai vùng thị trường chính",
     "badge": "port 1:1 FrmRptXeChuyenSaiVungTTChinh.cs — Rpt_CarChangeProvinceWhenDelivery"
   },
   {
@@ -5571,7 +5571,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_st_mininvbalance_add.html",
     "mod": "warehouse",
-    "title": "Thêm mới Định mức tồn tối thiểu (St_MinInvBalance_Add)",
+    "title": "Thêm mới Định mức tồn tối thiểu",
     "badge": "port 1:1 Frm_St_MinInvBalance_Add.cs — St_MinInvBalance"
   },
   {
@@ -5601,7 +5601,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_sto_balance_gps.html",
     "mod": "warehouse",
-    "title": "Tồn kho thiết bị GPS (Sto_StoBalanceGPS)",
+    "title": "Tồn kho thiết bị GPS",
     "badge": "port 1:1 FrmStoBalanceGPS.cs — Sto_StoBalanceGPS_Get"
   },
   {
@@ -5619,7 +5619,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_ton_pi_for_tsp_plan.html",
     "mod": "warehouse",
-    "title": "Danh sách tồn PI cho KH vận chuyển (RptStatistic_PIInStock_ForTrspPlan)",
+    "title": "Danh sách tồn PI cho KH vận chuyển",
     "badge": "port 1:1 FrmTonPIForTspPlan.cs — RptStatistic_PIInStock_ForTrspPlan"
   },
   {
@@ -5637,7 +5637,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_tonkho_htc.html",
     "mod": "warehouse",
-    "title": "Báo cáo tồn kho xe HTC (RptStockInHTC)",
+    "title": "Báo cáo tồn kho xe HTC",
     "badge": "port 1:1 FrmTonkhoHTC.cs — RptStockInHTC"
   },
   {
@@ -5649,19 +5649,19 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_transp_pivot_transp_plan.html",
     "mod": "warehouse",
-    "title": "Báo cáo kế hoạch vận tải (TranspClient)",
+    "title": "Báo cáo kế hoạch vận tải",
     "badge": "port 1:1 FrmTranspPivotTranspPlan.cs — Rpt_PivotTransPlan"
   },
   {
     "file": "wh_transporter_car.html",
     "mod": "warehouse",
-    "title": "Danh mục Xe vận chuyển (Mst_TransporterCar)",
+    "title": "Danh mục Xe vận chuyển",
     "badge": "port 1:1 FrmTransporterCar.cs — Mst_TransporterCar"
   },
   {
     "file": "wh_transporter_driver.html",
     "mod": "warehouse",
-    "title": "Danh mục Tài xế vận chuyển (Mst_TransporterDriver)",
+    "title": "Danh mục Tài xế vận chuyển",
     "badge": "port 1:1 FrmTransporterDriver.cs — Mst_TransporterDriver"
   },
   {
@@ -5673,7 +5673,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "wh_vin_history_map.html",
     "mod": "warehouse",
-    "title": "Lịch sử map VIN - GPS (Sto_StoTransactionGPS)",
+    "title": "Lịch sử map VIN - GPS",
     "badge": "port 1:1 FrmVinHistoryMap.cs — Rpt_StoTransactionGPS_MapAndUnMap"
   },
   {
@@ -5733,7 +5733,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frm_phhdcho.html",
     "mod": "closure",
-    "title": "Phát hành hóa đơn VAT chờ (Frm_PHHDCho)",
+    "title": "Phát hành hóa đơn VAT chờ",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/PrintVAT/Frm_PHHDCho.cs"
   },
   {
@@ -5751,7 +5751,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmbank_statementpaymenta.html",
     "mod": "closure",
-    "title": "Quản lý sổ phụ duyệt A (FrmBank_StatementPaymentA)",
+    "title": "Quản lý sổ phụ duyệt A",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Payment/FrmBank_StatementPaymentA.cs"
   },
   {
@@ -5793,7 +5793,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmchondaidien.html",
     "mod": "closure",
-    "title": "Chọn người đại diện ký DMS40 (FrmChonDaiDien)",
+    "title": "Chọn người đại diện ký DMS40",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/DMS40/FrmChonDaiDien.cs"
   },
   {
@@ -5829,25 +5829,25 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmdatattcck.html",
     "mod": "closure",
-    "title": "Báo cáo dữ liệu TT chậm chiết khấu (FrmDataTTCCK)",
+    "title": "Báo cáo dữ liệu TT chậm chiết khấu",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmDataTTCCK.cs"
   },
   {
     "file": "closure_frmdebitshow.html",
     "mod": "closure",
-    "title": "In phiếu công nợ dịch vụ (FrmDebitShow)",
+    "title": "In phiếu công nợ dịch vụ",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmDebitShow.cs"
   },
   {
     "file": "closure_frmduyetdngc.html",
     "mod": "closure",
-    "title": "Duyệt đề nghị giải chấp xe (FrmDuyetDNGC)",
+    "title": "Duyệt đề nghị giải chấp xe",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Purchase/FrmDuyetDNGC.cs"
   },
   {
     "file": "closure_frmemail_tempemaillist_menu.html",
     "mod": "closure",
-    "title": "Danh sách mẫu Email tự động (FrmEmail_TempEmailList_menu)",
+    "title": "Danh sách mẫu Email tự động",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Views/SendEmail/FrmEmail_TempEmailList_menu.cs"
   },
   {
@@ -5919,13 +5919,13 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frminvoiceshow.html",
     "mod": "closure",
-    "title": "In hóa đơn lệnh sửa chữa RO (FrmInvoiceShow)",
+    "title": "In hóa đơn lệnh sửa chữa RO",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmInvoiceShow.cs"
   },
   {
     "file": "closure_frminvreportshow.html",
     "mod": "closure",
-    "title": "In báo cáo xuất kho dịch vụ (FrmInvReportShow)",
+    "title": "In báo cáo xuất kho dịch vụ",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmInvReportShow.cs"
   },
   {
@@ -6081,7 +6081,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmpartshow.html",
     "mod": "closure",
-    "title": "In bảng kê phụ tùng (FrmPartShow)",
+    "title": "In bảng kê phụ tùng",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmPartShow.cs"
   },
   {
@@ -6105,19 +6105,19 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmpivottonkhonpp.html",
     "mod": "closure",
-    "title": "Báo cáo Pivot tồn kho NPP (FrmPivotTonkhoNPP)",
+    "title": "Báo cáo Pivot tồn kho NPP",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmPivotTonkhoNPP.cs"
   },
   {
     "file": "closure_frmpmreportbydealer.html",
     "mod": "closure",
-    "title": "Báo cáo thanh toán theo Đại lý (FrmPMReportByDealer)",
+    "title": "Báo cáo thanh toán theo Đại lý",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmPMReportByDealer.cs"
   },
   {
     "file": "closure_frmpmreportbymodel.html",
     "mod": "closure",
-    "title": "Báo cáo thanh toán theo Model (FrmPMReportByModel)",
+    "title": "Báo cáo thanh toán theo Model",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmPMReportByModel.cs"
   },
   {
@@ -6129,7 +6129,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmquyettoanbyorder.html",
     "mod": "closure",
-    "title": "In quyết toán theo đơn hàng (FrmQuyettoanByOrder)",
+    "title": "In quyết toán theo đơn hàng",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmQuyettoanByOrder.cs"
   },
   {
@@ -6171,7 +6171,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmsearchcarupdateorderpolicy.html",
     "mod": "closure",
-    "title": "Tìm xe cập nhật chính sách đầu kéo (FrmSearchCarUpdateOrderPolicy)",
+    "title": "Tìm xe cập nhật chính sách đầu kéo",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Purchase/FrmSearchCarUpdateOrderPolicy.cs"
   },
   {
@@ -6189,13 +6189,13 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmservicereportshow.html",
     "mod": "closure",
-    "title": "In báo cáo tổng hợp dịch vụ (FrmServiceReportShow)",
+    "title": "In báo cáo tổng hợp dịch vụ",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmServiceReportShow.cs"
   },
   {
     "file": "closure_frmshareinfodeliveryplan.html",
     "mod": "closure",
-    "title": "Chia sẻ thông tin kế hoạch giao xe (FrmShareInfoDeliveryPlan)",
+    "title": "Chia sẻ thông tin kế hoạch giao xe",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Report/FrmShareInfoDeliveryPlan.cs"
   },
   {
@@ -6231,7 +6231,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmstockinpaperreportshow.html",
     "mod": "closure",
-    "title": "In phiếu nhập kho phụ tùng (FrmStockInPaperReportShow)",
+    "title": "In phiếu nhập kho phụ tùng",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmStockInPaperReportShow.cs"
   },
   {
@@ -6267,7 +6267,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmstockoutpaperreportshow.html",
     "mod": "closure",
-    "title": "In phiếu xuất kho phụ tùng (FrmStockOutPaperReportShow)",
+    "title": "In phiếu xuất kho phụ tùng",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSCarSv/V20/TERP.HTCServiceClient/Report/FrmStockOutPaperReportShow.cs"
   },
   {
@@ -6285,7 +6285,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmtaodenghigiaichap.html",
     "mod": "closure",
-    "title": "Tạo đề nghị giải chấp xe (FrmTaoDeNghiGiaiChap)",
+    "title": "Tạo đề nghị giải chấp xe",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Purchase/FrmTaoDeNghiGiaiChap.cs"
   },
   {
@@ -6315,13 +6315,13 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmupdatehisorderpolicy.html",
     "mod": "closure",
-    "title": "Cập nhật lịch sử chính sách đầu kéo (FrmUpdateHisOrderPolicy)",
+    "title": "Cập nhật lịch sử chính sách đầu kéo",
     "badge": "100% Parity Closure — 2021.1.TCMotor/Dev/DMSales.Foton/TERP.HTCClient/Views/Sales/Purchase/FrmUpdateHisOrderPolicy.cs"
   },
   {
     "file": "closure_frmdatattcck_tckt.html",
     "mod": "closure",
-    "title": "Báo cáo dữ liệu TT chậm CK - TCKT (FrmDataTTCCK_TCKT)",
+    "title": "Báo cáo dữ liệu TT chậm CK - TCKT",
     "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Report/FrmDataTTCCK_TCKT.cs"
   },
   {
@@ -6339,7 +6339,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmmngprinciplecontractdealer.html",
     "mod": "closure",
-    "title": "Quản lý HĐ nguyên tắc phía Đại lý (FrmMngPrincipleContractDealer)",
+    "title": "Quản lý HĐ nguyên tắc phía Đại lý",
     "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.2025/TERP.HTCClient/Views/Sales/FrmMngPrincipleContractDealer.cs"
   },
   {
@@ -6411,25 +6411,25 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmtaobaocaodukiendathang.html",
     "mod": "closure",
-    "title": "Tạo báo cáo dự kiến đặt hàng 12T (FrmTaoBaoCaoDuKienDatHang)",
+    "title": "Tạo báo cáo dự kiến đặt hàng 12T",
     "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Report/FrmTaoBaoCaoDuKienDatHang.cs"
   },
   {
     "file": "closure_frmtaothanhtoanavn_addcar.html",
     "mod": "closure",
-    "title": "Thêm xe vào thanh toán AVN (FrmTaoThanhToanAVN_AddCar)",
+    "title": "Thêm xe vào thanh toán AVN",
     "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Sales/Purchase/FrmTaoThanhToanAVN_AddCar.cs"
   },
   {
     "file": "closure_frmtaothanhtoangps_addcar.html",
     "mod": "closure",
-    "title": "Thêm xe vào thanh toán GPS (FrmTaoThanhToanGPS_AddCar)",
+    "title": "Thêm xe vào thanh toán GPS",
     "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Sales/Purchase/FrmTaoThanhToanGPS_AddCar.cs"
   },
   {
     "file": "closure_frmtaothanhtoanvantaibaohiem_addcar.html",
     "mod": "closure",
-    "title": "Thêm xe vào TT Vận tải & BH (FrmTaoThanhToanVanTaiBaoHiem_AddCar)",
+    "title": "Thêm xe vào TT Vận tải & BH",
     "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Sales/Purchase/FrmTaoThanhToanVanTaiBaoHiem_AddCar.cs"
   },
   {
@@ -6447,7 +6447,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "closure_frmxuathoso.html",
     "mod": "closure",
-    "title": "Báo cáo xuất hồ sơ xe (FrmXuatHoSo)",
+    "title": "Báo cáo xuất hồ sơ xe",
     "badge": "100% Parity Closure — 2010.HTC/Dev/50.Source/ERP.V15.DataWH.Release.20220125/TERP.HTCClient/Views/Report/FrmXuatHoSo.cs"
   },
   {
@@ -6461,7 +6461,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmapvindetail.html",
     "mod": "warehouse",
-    "title": "Ghép nối VINDetail (FrmMapVINDetail)",
+    "title": "Ghép nối VINDetail",
     "badge": "port 1:1 FrmMapVINDetail — Auto_MapVIN",
     "table": "Auto_MapVIN",
     "cols": 5
@@ -6469,7 +6469,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprinciplecontract.html",
     "mod": "master",
-    "title": "Principle Hợp đồng (FrmPrincipleContract)",
+    "title": "Principle Hợp đồng",
     "badge": "port 1:1 FrmPrincipleContract — RptPrincipleContract",
     "table": "RptPrincipleContract",
     "cols": 7
@@ -6485,7 +6485,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsalesman.html",
     "mod": "master",
-    "title": "Sales Man (FrmSalesMan)",
+    "title": "Sales Man",
     "badge": "port 1:1 FrmSalesMan — Area",
     "table": "Area",
     "cols": 55
@@ -6493,7 +6493,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsalesreport.html",
     "mod": "reports",
-    "title": "Sales Báo cáo (FrmSalesReport)",
+    "title": "Sales Báo cáo",
     "badge": "port 1:1 FrmSalesReport — DOReport",
     "table": "DOReport",
     "cols": 37
@@ -6541,7 +6541,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frm_denghigdnganhang_viewinvoice.html",
     "mod": "finance",
-    "title": "De Nghi GDNgan Hang Xem chi tiết Hóa đơn (Frm_DeNghiGDNganHang_ViewInvoice)",
+    "title": "De Nghi GDNgan Hang Xem chi tiết Hóa đơn",
     "badge": "port 1:1 Frm_DeNghiGDNganHang_ViewInvoice — _DeNghiGDNganHang_ViewInvoice",
     "table": "_DeNghiGDNganHang_ViewInvoice",
     "cols": 8
@@ -6549,7 +6549,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frm_optionupdatepmt.html",
     "mod": "finance",
-    "title": "Option Cập nhật Thanh toán (Frm_OptionUpdatePmt)",
+    "title": "Option Cập nhật Thanh toán",
     "badge": "port 1:1 Frm_OptionUpdatePmt — _OptionUpdatePmt",
     "table": "_OptionUpdatePmt",
     "cols": 8
@@ -6557,7 +6557,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frm_st_mininvbalance_add.html",
     "mod": "master",
-    "title": "St Min Inv Số dư / Tồn Thêm mới (Frm_St_MinInvBalance_Add)",
+    "title": "St Min Inv Số dư / Tồn Thêm mới",
     "badge": "port 1:1 Frm_St_MinInvBalance_Add — CarSpec",
     "table": "CarSpec",
     "cols": 13
@@ -6565,7 +6565,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frm_st_mininvbalance_copy.html",
     "mod": "master",
-    "title": "St Min Inv Số dư / Tồn Copy (Frm_St_MinInvBalance_Copy)",
+    "title": "St Min Inv Số dư / Tồn Copy",
     "badge": "port 1:1 Frm_St_MinInvBalance_Copy — CarSpec",
     "table": "CarSpec",
     "cols": 17
@@ -6573,7 +6573,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frm_st_mininvbalance_update.html",
     "mod": "master",
-    "title": "St Min Inv Số dư / Tồn Cập nhật (Frm_St_MinInvBalance_Update)",
+    "title": "St Min Inv Số dư / Tồn Cập nhật",
     "badge": "port 1:1 Frm_St_MinInvBalance_Update — CarSpec",
     "table": "CarSpec",
     "cols": 17
@@ -6581,7 +6581,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmadjustquota.html",
     "mod": "master",
-    "title": "Adjust Hạn mức (Quota) (FrmAdjustQuota)",
+    "title": "Adjust Hạn mức (Quota)",
     "badge": "port 1:1 FrmAdjustQuota — AdjustQuota",
     "table": "AdjustQuota",
     "cols": 8
@@ -6589,7 +6589,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmapprovedo.html",
     "mod": "sales",
-    "title": "Phê duyệt Lệnh xuất xe (DO) (FrmApproveDO)",
+    "title": "Phê duyệt Lệnh xuất xe (DO)",
     "badge": "port 1:1 FrmApproveDO — Color",
     "table": "Color",
     "cols": 12
@@ -6597,7 +6597,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmarea.html",
     "mod": "master",
-    "title": "Khu vực (FrmArea)",
+    "title": "Khu vực",
     "badge": "port 1:1 FrmArea — Area",
     "table": "Area",
     "cols": 7
@@ -6605,7 +6605,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmauto_mapvin_storage_available.html",
     "mod": "master",
-    "title": "Auto Ghép nối Số khung VIN Kho xe Available (FrmAuto_MapVIN_Storage_Available)",
+    "title": "Auto Ghép nối Số khung VIN Kho xe Available",
     "badge": "port 1:1 FrmAuto_MapVIN_Storage_Available — _Auto_MapVIN_DistributionSumRate",
     "table": "_Auto_MapVIN_DistributionSumRate",
     "cols": 9
@@ -6613,7 +6613,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmauto_mapvin_storagerate.html",
     "mod": "master",
-    "title": "Auto Ghép nối Số khung VIN Kho xe Tỷ lệ (FrmAuto_MapVIN_StorageRate)",
+    "title": "Auto Ghép nối Số khung VIN Kho xe Tỷ lệ",
     "badge": "port 1:1 FrmAuto_MapVIN_StorageRate — _Auto_MapVIN_StorageRate",
     "table": "_Auto_MapVIN_StorageRate",
     "cols": 10
@@ -6621,7 +6621,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmautofill.html",
     "mod": "system",
-    "title": "Auto Fill (FrmAutoFill)",
+    "title": "Auto Fill",
     "badge": "port 1:1 FrmAutoFill — AutoFill",
     "table": "AutoFill",
     "cols": 8
@@ -6629,7 +6629,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmautofillnew.html",
     "mod": "system",
-    "title": "Auto Fill New (FrmAutoFillNew)",
+    "title": "Auto Fill New",
     "badge": "port 1:1 FrmAutoFillNew — AutoFillNew",
     "table": "AutoFillNew",
     "cols": 8
@@ -6637,7 +6637,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbank.html",
     "mod": "master",
-    "title": "Ngân hàng (FrmBank)",
+    "title": "Ngân hàng",
     "badge": "port 1:1 FrmBank — Bank",
     "table": "Bank",
     "cols": 19
@@ -6645,7 +6645,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbank_mngqldinhvixetaidaily.html",
     "mod": "finance",
-    "title": "Ngân hàng Quản lý QLDinh Vi Xe Tai Dai Ly (FrmBank_MngQLDinhViXeTaiDaiLy)",
+    "title": "Ngân hàng Quản lý QLDinh Vi Xe Tai Dai Ly",
     "badge": "port 1:1 FrmBank_MngQLDinhViXeTaiDaiLy — Bank_MngQLDinhViXeTaiDaiLy",
     "table": "Bank_MngQLDinhViXeTaiDaiLy",
     "cols": 8
@@ -6653,7 +6653,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbank_mngqldinhvixetrenduong.html",
     "mod": "finance",
-    "title": "Ngân hàng Quản lý QLDinh Vi Xe Tren Duong (FrmBank_MngQLDinhViXeTrenDuong)",
+    "title": "Ngân hàng Quản lý QLDinh Vi Xe Tren Duong",
     "badge": "port 1:1 FrmBank_MngQLDinhViXeTrenDuong — Bank_MngQLDinhViXeTrenDuong",
     "table": "Bank_MngQLDinhViXeTrenDuong",
     "cols": 8
@@ -6661,7 +6661,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbankbase.html",
     "mod": "finance",
-    "title": "Ngân hàng Base (FrmBankBase)",
+    "title": "Ngân hàng Base",
     "badge": "port 1:1 FrmBankBase — BankBase",
     "table": "BankBase",
     "cols": 8
@@ -6669,7 +6669,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbankloading.html",
     "mod": "finance",
-    "title": "Ngân hàng Loading (FrmBankLoading)",
+    "title": "Ngân hàng Loading",
     "badge": "port 1:1 FrmBankLoading — BankLoading",
     "table": "BankLoading",
     "cols": 8
@@ -6677,7 +6677,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbanklogin.html",
     "mod": "finance",
-    "title": "Ngân hàng Đăng nhập (FrmBankLogin)",
+    "title": "Ngân hàng Đăng nhập",
     "badge": "port 1:1 FrmBankLogin — BankLogin",
     "table": "BankLogin",
     "cols": 8
@@ -6685,7 +6685,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbankmain.html",
     "mod": "finance",
-    "title": "Ngân hàng Main (FrmBankMain)",
+    "title": "Ngân hàng Main",
     "badge": "port 1:1 FrmBankMain — BankMain",
     "table": "BankMain",
     "cols": 8
@@ -6693,7 +6693,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbaocaocongnochitietdaily.html",
     "mod": "reports",
-    "title": "Bao Cao Cong No Chi Tiet Dai Ly (FrmBaoCaoCongNoChiTietDaiLy)",
+    "title": "Bao Cao Cong No Chi Tiet Dai Ly",
     "badge": "port 1:1 FrmBaoCaoCongNoChiTietDaiLy — Car",
     "table": "Car",
     "cols": 51
@@ -6701,7 +6701,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbaocaogt.html",
     "mod": "reports",
-    "title": "Baocao GT (FrmBaocaoGT)",
+    "title": "Baocao GT",
     "badge": "port 1:1 FrmBaocaoGT — Bank",
     "table": "Bank",
     "cols": 47
@@ -6709,7 +6709,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbaocaomapvin.html",
     "mod": "reports",
-    "title": "Baocao Ghép nối Số khung VIN (FrmBaocaoMapVin)",
+    "title": "Baocao Ghép nối Số khung VIN",
     "badge": "port 1:1 FrmBaocaoMapVin — MapVIN",
     "table": "MapVIN",
     "cols": 24
@@ -6717,7 +6717,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbaocaothiphanbaolanh_chovaydaily.html",
     "mod": "reports",
-    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly (FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy)",
+    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly",
     "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy — ApproveStatus",
     "table": "ApproveStatus",
     "cols": 8
@@ -6725,7 +6725,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbaocaothiphanbaolanh_chovaydaily_bieudobl.html",
     "mod": "reports",
-    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly Bieu Lệnh xuất xe (DO) BL (FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoBL)",
+    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly Bieu Lệnh xuất xe (DO) BL",
     "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoBL — BaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoBL",
     "table": "BaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoBL",
     "cols": 8
@@ -6733,7 +6733,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbaocaothiphanbaolanh_chovaydaily_bieudovay.html",
     "mod": "reports",
-    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly Bieu Lệnh xuất xe (DO) Vay (FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoVay)",
+    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly Bieu Lệnh xuất xe (DO) Vay",
     "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_BieuDoVay — Bank",
     "table": "Bank",
     "cols": 16
@@ -6741,7 +6741,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbaocaothiphanbaolanh_chovaydaily_chitietbltheodaily.html",
     "mod": "reports",
-    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly Chi Tiet BLTheo Dai Ly (FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietBLTheoDaiLy)",
+    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly Chi Tiet BLTheo Dai Ly",
     "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietBLTheoDaiLy — BaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietBLTheoDaiLy",
     "table": "BaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietBLTheoDaiLy",
     "cols": 8
@@ -6749,7 +6749,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbaocaothiphanbaolanh_chovaydaily_chitietvaytheodaily.html",
     "mod": "reports",
-    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly Chi Tiet Vay Theo Dai Ly (FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietVayTheoDaiLy)",
+    "title": "Bao Cao Thi Phan Bao Lanh Cho Vay Dai Ly Chi Tiet Vay Theo Dai Ly",
     "badge": "port 1:1 FrmBaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietVayTheoDaiLy — BaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietVayTheoDaiLy",
     "table": "BaoCaoThiPhanBaoLanh_ChoVayDaiLy_ChiTietVayTheoDaiLy",
     "cols": 8
@@ -6757,7 +6757,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbaocaotilenganhangchovayenduser.html",
     "mod": "reports",
-    "title": "Bao Cao Ti Le Ngan Hang Cho Vay End Người dùng (FrmBaoCaoTiLeNganHangChoVayEndUser)",
+    "title": "Bao Cao Ti Le Ngan Hang Cho Vay End Người dùng",
     "badge": "port 1:1 FrmBaoCaoTiLeNganHangChoVayEndUser — Bank",
     "table": "Bank",
     "cols": 31
@@ -6765,7 +6765,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbase64.html",
     "mod": "system",
-    "title": "Base64 (FrmBase64)",
+    "title": "Base64",
     "badge": "port 1:1 FrmBase64 — Base64",
     "table": "Base64",
     "cols": 8
@@ -6773,7 +6773,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbc_lichsudoimaucarid.html",
     "mod": "reports",
-    "title": "Báo cáo Lich Su Doi Mau Xe ID (FrmBC_LichSuDoiMauCarID)",
+    "title": "Báo cáo Lich Su Doi Mau Xe ID",
     "badge": "port 1:1 FrmBC_LichSuDoiMauCarID — Rpt_CarColorChangeHistory",
     "table": "Rpt_CarColorChangeHistory",
     "cols": 13
@@ -6781,7 +6781,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbcchitieukinhdoanhkyvong.html",
     "mod": "reports",
-    "title": "BCChi Tieu Kinh Doanh Ky Vong (FrmBCChiTieuKinhDoanhKyVong)",
+    "title": "BCChi Tieu Kinh Doanh Ky Vong",
     "badge": "port 1:1 FrmBCChiTieuKinhDoanhKyVong — BCChiTieuKinhDoanhKyVong",
     "table": "BCChiTieuKinhDoanhKyVong",
     "cols": 8
@@ -6789,7 +6789,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbcchitieukinhdoanhkyvongdetail.html",
     "mod": "reports",
-    "title": "BCChi Tieu Kinh Doanh Ky Vong Chi tiết (FrmBCChiTieuKinhDoanhKyVongDetail)",
+    "title": "BCChi Tieu Kinh Doanh Ky Vong Chi tiết",
     "badge": "port 1:1 FrmBCChiTieuKinhDoanhKyVongDetail — BCChiTieuKinhDoanhKyVongDetail",
     "table": "BCChiTieuKinhDoanhKyVongDetail",
     "cols": 8
@@ -6797,7 +6797,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbcdubaodathanghtmv.html",
     "mod": "reports",
-    "title": "BCDu Bao Dat Hang HTMV (FrmBCDuBaoDatHangHTMV)",
+    "title": "BCDu Bao Dat Hang HTMV",
     "badge": "port 1:1 FrmBCDuBaoDatHangHTMV — BCDuBaoDatHangHTMV",
     "table": "BCDuBaoDatHangHTMV",
     "cols": 8
@@ -6805,7 +6805,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbcdubaodathanghtmvdetail.html",
     "mod": "reports",
-    "title": "BCDu Bao Dat Hang HTMVDetail (FrmBCDuBaoDatHangHTMVDetail)",
+    "title": "BCDu Bao Dat Hang HTMVDetail",
     "badge": "port 1:1 FrmBCDuBaoDatHangHTMVDetail — BCDuBaoDatHangHTMVDetail",
     "table": "BCDuBaoDatHangHTMVDetail",
     "cols": 8
@@ -6813,7 +6813,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbcpivotqldathangtrahang.html",
     "mod": "reports",
-    "title": "BCPivot QLDat Hang Tra Hang (FrmBCPivotQLDatHangTraHang)",
+    "title": "BCPivot QLDat Hang Tra Hang",
     "badge": "port 1:1 FrmBCPivotQLDatHangTraHang — MnfPl_OrderDtl",
     "table": "MnfPl_OrderDtl",
     "cols": 9
@@ -6821,7 +6821,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbcsupportdealersales.html",
     "mod": "reports",
-    "title": "BCSupport Đại lý Sales (FrmBCSupportDealerSales)",
+    "title": "BCSupport Đại lý Sales",
     "badge": "port 1:1 FrmBCSupportDealerSales — DealerCustomer",
     "table": "DealerCustomer",
     "cols": 32
@@ -6829,7 +6829,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbctheodoikiemtradathang.html",
     "mod": "reports",
-    "title": "BCTheo Doi Kiem Tra Dat Hang (FrmBCTheoDoiKiemTraDatHang)",
+    "title": "BCTheo Doi Kiem Tra Dat Hang",
     "badge": "port 1:1 FrmBCTheoDoiKiemTraDatHang — BPL_BusinessPlan",
     "table": "BPL_BusinessPlan",
     "cols": 21
@@ -6837,7 +6837,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbctonghopkhkinhdoanhdl.html",
     "mod": "reports",
-    "title": "BCTong Hop KHKinh Doanh DL (FrmBCTongHopKHKinhDoanhDL)",
+    "title": "BCTong Hop KHKinh Doanh DL",
     "badge": "port 1:1 FrmBCTongHopKHKinhDoanhDL — BPL_BusinessPlan",
     "table": "BPL_BusinessPlan",
     "cols": 11
@@ -6845,7 +6845,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbctonghopsolieubh_dh_sx_tk.html",
     "mod": "reports",
-    "title": "BCTong Hop Đơn đặt hàng (SO) Lieu BH DH SX TK (FrmBCTongHopSoLieuBH_DH_SX_TK)",
+    "title": "BCTong Hop Đơn đặt hàng (SO) Lieu BH DH SX TK",
     "badge": "port 1:1 FrmBCTongHopSoLieuBH_DH_SX_TK — BCTongHopSoLieuBH_DH_SX_TK",
     "table": "BCTongHopSoLieuBH_DH_SX_TK",
     "cols": 8
@@ -6853,7 +6853,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbctonghopsolieubh_dh_sx_tk_detail.html",
     "mod": "reports",
-    "title": "BCTong Hop Đơn đặt hàng (SO) Lieu BH DH SX TK Chi tiết (FrmBCTongHopSoLieuBH_DH_SX_TK_Detail)",
+    "title": "BCTong Hop Đơn đặt hàng (SO) Lieu BH DH SX TK Chi tiết",
     "badge": "port 1:1 FrmBCTongHopSoLieuBH_DH_SX_TK_Detail — BCTongHopSoLieuBH_DH_SX_TK_Detail",
     "table": "BCTongHopSoLieuBH_DH_SX_TK_Detail",
     "cols": 8
@@ -6861,7 +6861,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbctonghopxedaily.html",
     "mod": "reports",
-    "title": "BCTong Hop Xe Dai Ly (FrmBCTongHopXeDaiLy)",
+    "title": "BCTong Hop Xe Dai Ly",
     "badge": "port 1:1 FrmBCTongHopXeDaiLy — Area",
     "table": "Area",
     "cols": 8
@@ -6869,7 +6869,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbctonghopxedaily_gps.html",
     "mod": "reports",
-    "title": "BCTong Hop Xe Dai Ly Thiết bị GPS (FrmBCTongHopXeDaiLy_GPS)",
+    "title": "BCTong Hop Xe Dai Ly Thiết bị GPS",
     "badge": "port 1:1 FrmBCTongHopXeDaiLy_GPS — Dealer",
     "table": "Dealer",
     "cols": 8
@@ -6877,7 +6877,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbcxedudktaolxxnhungdangdcnb.html",
     "mod": "reports",
-    "title": "BCXe Du DKTao LXXNhung Dang DCNB (FrmBCXeDuDKTaoLXXNhungDangDCNB)",
+    "title": "BCXe Du DKTao LXXNhung Dang DCNB",
     "badge": "port 1:1 FrmBCXeDuDKTaoLXXNhungDangDCNB — Car",
     "table": "Car",
     "cols": 17
@@ -6885,7 +6885,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbusinessstatus.html",
     "mod": "reports",
-    "title": "Business Trạng thái (FrmBusinessStatus)",
+    "title": "Business Trạng thái",
     "badge": "port 1:1 FrmBusinessStatus — Area",
     "table": "Area",
     "cols": 6
@@ -6893,7 +6893,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbusinessstatusbydealer.html",
     "mod": "reports",
-    "title": "Business Trạng thái By Đại lý (FrmBusinessStatusByDealer)",
+    "title": "Business Trạng thái By Đại lý",
     "badge": "port 1:1 FrmBusinessStatusByDealer — Area",
     "table": "Area",
     "cols": 12
@@ -6901,7 +6901,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbusinessstatusbymodel.html",
     "mod": "reports",
-    "title": "Business Trạng thái By Dòng xe (Model) (FrmBusinessStatusByModel)",
+    "title": "Business Trạng thái By Dòng xe (Model)",
     "badge": "port 1:1 FrmBusinessStatusByModel — CarSpec",
     "table": "CarSpec",
     "cols": 5
@@ -6909,7 +6909,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcapnhattthuyxe.html",
     "mod": "sales",
-    "title": "Cap Nhat TTHuy Xe (FrmCapNhatTTHuyXe)",
+    "title": "Cap Nhat TTHuy Xe",
     "badge": "port 1:1 FrmCapNhatTTHuyXe — Car",
     "table": "Car",
     "cols": 43
@@ -6917,7 +6917,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcar_vin_get_forrdinvoice.html",
     "mod": "finance",
-    "title": "Xe Số khung VIN Get For RDInvoice (FrmCar_VIN_Get_ForRDInvoice)",
+    "title": "Xe Số khung VIN Get For RDInvoice",
     "badge": "port 1:1 FrmCar_VIN_Get_ForRDInvoice — CarSpec",
     "table": "CarSpec",
     "cols": 26
@@ -6925,7 +6925,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcar_vin_get_forreqmortgage.html",
     "mod": "finance",
-    "title": "Xe Số khung VIN Get For Đề nghị Thế chấp (FrmCar_VIN_Get_ForReqMortgage)",
+    "title": "Xe Số khung VIN Get For Đề nghị Thế chấp",
     "badge": "port 1:1 FrmCar_VIN_Get_ForReqMortgage — Car_DocReqDtl",
     "table": "Car_DocReqDtl",
     "cols": 17
@@ -6933,7 +6933,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcar_vin_get_forreqredeem.html",
     "mod": "warehouse",
-    "title": "Xe Số khung VIN Get For Đề nghị Giải chấp / Đổi điểm (FrmCar_VIN_Get_ForReqRedeem)",
+    "title": "Xe Số khung VIN Get For Đề nghị Giải chấp / Đổi điểm",
     "badge": "port 1:1 FrmCar_VIN_Get_ForReqRedeem — Car",
     "table": "Car",
     "cols": 20
@@ -6941,7 +6941,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcarcancel.html",
     "mod": "sales",
-    "title": "Xe Hủy bỏ (FrmCarCancel)",
+    "title": "Xe Hủy bỏ",
     "badge": "port 1:1 FrmCarCancel — Car",
     "table": "Car",
     "cols": 20
@@ -6949,7 +6949,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcarcanceltype.html",
     "mod": "master",
-    "title": "Xe Hủy bỏ Type (FrmCarCancelType)",
+    "title": "Xe Hủy bỏ Type",
     "badge": "port 1:1 FrmCarCancelType — CarCancelType",
     "table": "CarCancelType",
     "cols": 8
@@ -6957,7 +6957,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcardelioutbutnotduty.html",
     "mod": "reports",
-    "title": "Xe Deli Out But Not Duty (FrmCarDeliOutButNotDuty)",
+    "title": "Xe Deli Out But Not Duty",
     "badge": "port 1:1 FrmCarDeliOutButNotDuty — Car",
     "table": "Car",
     "cols": 11
@@ -6965,7 +6965,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcardelioutbutnotdutybydealer.html",
     "mod": "reports",
-    "title": "Xe Deli Out But Not Duty By Đại lý (FrmCarDeliOutButNotDutyByDealer)",
+    "title": "Xe Deli Out But Not Duty By Đại lý",
     "badge": "port 1:1 FrmCarDeliOutButNotDutyByDealer — Car",
     "table": "Car",
     "cols": 9
@@ -6973,7 +6973,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcardelioutbutnotdutybyspec.html",
     "mod": "reports",
-    "title": "Xe Deli Out But Not Duty By Phiên bản (Spec) (FrmCarDeliOutButNotDutyBySpec)",
+    "title": "Xe Deli Out But Not Duty By Phiên bản (Spec)",
     "badge": "port 1:1 FrmCarDeliOutButNotDutyBySpec — CarSpec",
     "table": "CarSpec",
     "cols": 9
@@ -6981,7 +6981,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcertificate.html",
     "mod": "master",
-    "title": "Chứng chỉ (FrmCertificate)",
+    "title": "Chứng chỉ",
     "badge": "port 1:1 FrmCertificate — Certificate",
     "table": "Certificate",
     "cols": 7
@@ -6989,7 +6989,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmchangepassword.html",
     "mod": "finance",
-    "title": "Thay đổi Mật khẩu (FrmChangePassword)",
+    "title": "Thay đổi Mật khẩu",
     "badge": "port 1:1 FrmChangePassword — ChangePassword",
     "table": "ChangePassword",
     "cols": 8
@@ -6997,7 +6997,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmchartretailcontract.html",
     "mod": "reports",
-    "title": "Chart Retail Hợp đồng (FrmChartRetailContract)",
+    "title": "Chart Retail Hợp đồng",
     "badge": "port 1:1 FrmChartRetailContract — Area",
     "table": "Area",
     "cols": 8
@@ -7005,7 +7005,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcolor.html",
     "mod": "master",
-    "title": "Màu xe (FrmColor)",
+    "title": "Màu xe",
     "badge": "port 1:1 FrmColor — CarSpec",
     "table": "CarSpec",
     "cols": 17
@@ -7013,7 +7013,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcommon.html",
     "mod": "system",
-    "title": "Common (FrmCommon)",
+    "title": "Common",
     "badge": "port 1:1 FrmCommon — Common",
     "table": "Common",
     "cols": 8
@@ -7021,7 +7021,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmconfig_mapvincarcarinput.html",
     "mod": "master",
-    "title": "Cấu hình Ghép nối VINCar Xe Input (FrmConfig_MapVINCarCarInput)",
+    "title": "Cấu hình Ghép nối VINCar Xe Input",
     "badge": "port 1:1 FrmConfig_MapVINCarCarInput — Config_MapVINCarCarInput",
     "table": "Config_MapVINCarCarInput",
     "cols": 13
@@ -7029,7 +7029,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcongno.html",
     "mod": "reports",
-    "title": "Congno (FrmCongno)",
+    "title": "Congno",
     "badge": "port 1:1 FrmCongno — Car",
     "table": "Car",
     "cols": 42
@@ -7037,7 +7037,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcontractcanceltype.html",
     "mod": "master",
-    "title": "Hợp đồng Hủy bỏ Type (FrmContractCancelType)",
+    "title": "Hợp đồng Hủy bỏ Type",
     "badge": "port 1:1 FrmContractCancelType — Area",
     "table": "Area",
     "cols": 8
@@ -7045,7 +7045,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcontractrreportfordealer.html",
     "mod": "reports",
-    "title": "Contractr Báo cáo For Đại lý (FrmContractrReportForDealer)",
+    "title": "Contractr Báo cáo For Đại lý",
     "badge": "port 1:1 FrmContractrReportForDealer — ContractrReportForDealer",
     "table": "ContractrReportForDealer",
     "cols": 8
@@ -7053,7 +7053,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomerbase.html",
     "mod": "master",
-    "title": "Khách hàng Base (FrmCustomerBase)",
+    "title": "Khách hàng Base",
     "badge": "port 1:1 FrmCustomerBase — CustomerBase",
     "table": "CustomerBase",
     "cols": 5
@@ -7061,7 +7061,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdatattcck.html",
     "mod": "reports",
-    "title": "Data TTCCK (FrmDataTTCCK)",
+    "title": "Data TTCCK",
     "badge": "port 1:1 FrmDataTTCCK — Car",
     "table": "Car",
     "cols": 60
@@ -7069,7 +7069,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdatattcck_tckt.html",
     "mod": "reports",
-    "title": "Data TTCCK TCKT (FrmDataTTCCK_TCKT)",
+    "title": "Data TTCCK TCKT",
     "badge": "port 1:1 FrmDataTTCCK_TCKT — Car",
     "table": "Car",
     "cols": 60
@@ -7077,7 +7077,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdealermngcar.html",
     "mod": "sales",
-    "title": "Đại lý Quản lý Xe (FrmDealerMngCar)",
+    "title": "Đại lý Quản lý Xe",
     "badge": "port 1:1 FrmDealerMngCar — Car",
     "table": "Car",
     "cols": 36
@@ -7085,7 +7085,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdealermngdlvminutes.html",
     "mod": "warehouse",
-    "title": "Đại lý Quản lý Giao xe Biên bản (FrmDealerMngDlvMinutes)",
+    "title": "Đại lý Quản lý Giao xe Biên bản",
     "badge": "port 1:1 FrmDealerMngDlvMinutes — Car",
     "table": "Car",
     "cols": 83
@@ -7093,7 +7093,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdealersearchcarcdr.html",
     "mod": "sales",
-    "title": "Đại lý Tra cứu Xe CDR (FrmDealerSearchCarCDR)",
+    "title": "Đại lý Tra cứu Xe CDR",
     "badge": "port 1:1 FrmDealerSearchCarCDR — Area",
     "table": "Area",
     "cols": 61
@@ -7101,7 +7101,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdealertype.html",
     "mod": "master",
-    "title": "Đại lý Type (FrmDealerType)",
+    "title": "Đại lý Type",
     "badge": "port 1:1 FrmDealerType — DealerType",
     "table": "DealerType",
     "cols": 5
@@ -7109,7 +7109,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdeliveredcar.html",
     "mod": "reports",
-    "title": "Delivered Xe (FrmDeliveredCar)",
+    "title": "Delivered Xe",
     "badge": "port 1:1 FrmDeliveredCar — Area",
     "table": "Area",
     "cols": 8
@@ -7117,7 +7117,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdeliveredcarbydealer.html",
     "mod": "reports",
-    "title": "Delivered Xe By Đại lý (FrmDeliveredCarByDealer)",
+    "title": "Delivered Xe By Đại lý",
     "badge": "port 1:1 FrmDeliveredCarByDealer — Area",
     "table": "Area",
     "cols": 14
@@ -7125,7 +7125,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdeliveredcarbymodel.html",
     "mod": "reports",
-    "title": "Delivered Xe By Dòng xe (Model) (FrmDeliveredCarByModel)",
+    "title": "Delivered Xe By Dòng xe (Model)",
     "badge": "port 1:1 FrmDeliveredCarByModel — Area",
     "table": "Area",
     "cols": 7
@@ -7133,7 +7133,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdetailhtcinvoice.html",
     "mod": "finance",
-    "title": "Chi tiết HTCInvoice (FrmDetailHTCInvoice)",
+    "title": "Chi tiết HTCInvoice",
     "badge": "port 1:1 FrmDetailHTCInvoice — CarPrice",
     "table": "CarPrice",
     "cols": 25
@@ -7141,7 +7141,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdetailtcginvoice.html",
     "mod": "finance",
-    "title": "Chi tiết TCGInvoice (FrmDetailTCGInvoice)",
+    "title": "Chi tiết TCGInvoice",
     "badge": "port 1:1 FrmDetailTCGInvoice — CarPrice",
     "table": "CarPrice",
     "cols": 19
@@ -7157,7 +7157,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdms40_2019_jobauto.html",
     "mod": "sales",
-    "title": "DMS 4.0 2019 Job Auto (FrmDMS40_2019_JobAuto)",
+    "title": "DMS 4.0 2019 Job Auto",
     "badge": "port 1:1 FrmDMS40_2019_JobAuto — DMS40_2019_JobAuto",
     "table": "DMS40_2019_JobAuto",
     "cols": 8
@@ -7165,7 +7165,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdms40_2019_mngdms40_fnexp_calc_fnexp_pmdc.html",
     "mod": "sales",
-    "title": "DMS 4.0 2019 Quản lý DMS 4.0 Fn Exp Calc Fn Exp Pm Dc (FrmDMS40_2019_MngDMS40_FnExp_Calc_FnExp_PmDc)",
+    "title": "DMS 4.0 2019 Quản lý DMS 4.0 Fn Exp Calc Fn Exp Pm Dc",
     "badge": "port 1:1 FrmDMS40_2019_MngDMS40_FnExp_Calc_FnExp_PmDc — ApproveStatus",
     "table": "ApproveStatus",
     "cols": 98
@@ -7173,7 +7173,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdms40_2019_mngtransportminutes.html",
     "mod": "warehouse",
-    "title": "DMS 4.0 2019 Quản lý Vận tải Biên bản (FrmDMS40_2019_MngTransportMinutes)",
+    "title": "DMS 4.0 2019 Quản lý Vận tải Biên bản",
     "badge": "port 1:1 FrmDMS40_2019_MngTransportMinutes — ApproveStatus",
     "table": "ApproveStatus",
     "cols": 63
@@ -7181,7 +7181,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdms40_2019_newdms40_fnexp_calc_fnexp_pmdc.html",
     "mod": "sales",
-    "title": "DMS 4.0 2019 New DMS 4.0 Fn Exp Calc Fn Exp Pm Dc (FrmDMS40_2019_NewDMS40_FnExp_Calc_FnExp_PmDc)",
+    "title": "DMS 4.0 2019 New DMS 4.0 Fn Exp Calc Fn Exp Pm Dc",
     "badge": "port 1:1 FrmDMS40_2019_NewDMS40_FnExp_Calc_FnExp_PmDc — Car",
     "table": "Car",
     "cols": 45
@@ -7189,7 +7189,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdms40_2019_newtransportminutes.html",
     "mod": "warehouse",
-    "title": "DMS 4.0 2019 New Vận tải Biên bản (FrmDMS40_2019_NewTransportMinutes)",
+    "title": "DMS 4.0 2019 New Vận tải Biên bản",
     "badge": "port 1:1 FrmDMS40_2019_NewTransportMinutes — Car",
     "table": "Car",
     "cols": 11
@@ -7197,7 +7197,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdms40_2019_searchcar_fnexp_pmdc.html",
     "mod": "sales",
-    "title": "DMS 4.0 2019 Tra cứu Xe Fn Exp Pm Dc (FrmDMS40_2019_SearchCar_FnExp_PmDc)",
+    "title": "DMS 4.0 2019 Tra cứu Xe Fn Exp Pm Dc",
     "badge": "port 1:1 FrmDMS40_2019_SearchCar_FnExp_PmDc — Car",
     "table": "Car",
     "cols": 40
@@ -7205,7 +7205,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdms40_2019_searchcar_tm.html",
     "mod": "sales",
-    "title": "DMS 4.0 2019 Tra cứu Xe TM (FrmDMS40_2019_SearchCar_TM)",
+    "title": "DMS 4.0 2019 Tra cứu Xe TM",
     "badge": "port 1:1 FrmDMS40_2019_SearchCar_TM — Area",
     "table": "Area",
     "cols": 81
@@ -7213,7 +7213,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdms40_autofill.html",
     "mod": "sales",
-    "title": "DMS 4.0 Auto Fill (FrmDMS40_AutoFill)",
+    "title": "DMS 4.0 Auto Fill",
     "badge": "port 1:1 FrmDMS40_AutoFill — DMS40_AutoFill",
     "table": "DMS40_AutoFill",
     "cols": 8
@@ -7221,7 +7221,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdms40_ct_dealercontract.html",
     "mod": "sales",
-    "title": "DMS 4.0 CT Đại lý Hợp đồng (FrmDMS40_CT_DealerContract)",
+    "title": "DMS 4.0 CT Đại lý Hợp đồng",
     "badge": "port 1:1 FrmDMS40_CT_DealerContract — Car",
     "table": "Car",
     "cols": 29
@@ -7229,7 +7229,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdms40_ct_dealercontracthtc.html",
     "mod": "sales",
-    "title": "DMS 4.0 CT Đại lý Hợp đồng HTC (FrmDMS40_CT_DealerContractHTC)",
+    "title": "DMS 4.0 CT Đại lý Hợp đồng HTC",
     "badge": "port 1:1 FrmDMS40_CT_DealerContractHTC — Car",
     "table": "Car",
     "cols": 24
@@ -7237,7 +7237,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdms40_dlrctr_cancelbankmd.html",
     "mod": "finance",
-    "title": "DMS 4.0 Đại lý Hợp đồng Hủy bỏ Ngân hàng MD (FrmDMS40_DlrCtr_CancelBankMD)",
+    "title": "DMS 4.0 Đại lý Hợp đồng Hủy bỏ Ngân hàng MD",
     "badge": "port 1:1 FrmDMS40_DlrCtr_CancelBankMD — DMS40_DlrCtr_CancelBankMD",
     "table": "DMS40_DlrCtr_CancelBankMD",
     "cols": 8
@@ -7245,7 +7245,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdukiendongtientt.html",
     "mod": "reports",
-    "title": "Du Kien Dong Tien TT (FrmDuKienDongTienTT)",
+    "title": "Du Kien Dong Tien TT",
     "badge": "port 1:1 FrmDuKienDongTienTT — Dealer",
     "table": "Dealer",
     "cols": 9
@@ -7253,7 +7253,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmebank_mbbank.html",
     "mod": "finance",
-    "title": "EBank MBBank (FrmEBank_MBBank)",
+    "title": "EBank MBBank",
     "badge": "port 1:1 FrmEBank_MBBank — EBank_MBBank",
     "table": "EBank_MBBank",
     "cols": 8
@@ -7261,7 +7261,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmebank_vietinbank.html",
     "mod": "finance",
-    "title": "EBank Vietin Ngân hàng (FrmEBank_VietinBank)",
+    "title": "EBank Vietin Ngân hàng",
     "badge": "port 1:1 FrmEBank_VietinBank — EBank_VietinBank",
     "table": "EBank_VietinBank",
     "cols": 8
@@ -7269,7 +7269,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmeditgrtenddate.html",
     "mod": "finance",
-    "title": "Chỉnh sửa Bảo lãnh End Date (FrmEditGrtEndDate)",
+    "title": "Chỉnh sửa Bảo lãnh End Date",
     "badge": "port 1:1 FrmEditGrtEndDate — Car",
     "table": "Car",
     "cols": 7
@@ -7277,7 +7277,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmerrormessage.html",
     "mod": "system",
-    "title": "Mã lỗi Message (FrmErrorMessage)",
+    "title": "Mã lỗi Message",
     "badge": "port 1:1 FrmErrorMessage — ErrorMessage",
     "table": "ErrorMessage",
     "cols": 8
@@ -7285,7 +7285,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmfivedealersalespivot.html",
     "mod": "reports",
-    "title": "Five Đại lý Sales Pivot (FrmFiveDealerSalesPivot)",
+    "title": "Five Đại lý Sales Pivot",
     "badge": "port 1:1 FrmFiveDealerSalesPivot — Dealer",
     "table": "Dealer",
     "cols": 5
@@ -7293,7 +7293,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmfivedealerstatus.html",
     "mod": "reports",
-    "title": "Five Đại lý Trạng thái (FrmFiveDealerStatus)",
+    "title": "Five Đại lý Trạng thái",
     "badge": "port 1:1 FrmFiveDealerStatus — Dealer",
     "table": "Dealer",
     "cols": 9
@@ -7301,7 +7301,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmfivedealerstockpivot.html",
     "mod": "reports",
-    "title": "Five Đại lý Tồn kho Pivot (FrmFiveDealerStockPivot)",
+    "title": "Five Đại lý Tồn kho Pivot",
     "badge": "port 1:1 FrmFiveDealerStockPivot — Dealer",
     "table": "Dealer",
     "cols": 5
@@ -7309,7 +7309,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmgooglemaps.html",
     "mod": "system",
-    "title": "Google Maps (FrmGoogleMaps)",
+    "title": "Google Maps",
     "badge": "port 1:1 FrmGoogleMaps — GoogleMaps",
     "table": "GoogleMaps",
     "cols": 8
@@ -7317,7 +7317,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmgooglemapswebbrowser.html",
     "mod": "system",
-    "title": "Google Maps Web Browser (FrmGoogleMapsWebBrowser)",
+    "title": "Google Maps Web Browser",
     "badge": "port 1:1 FrmGoogleMapsWebBrowser — GoogleMapsWebBrowser",
     "table": "GoogleMapsWebBrowser",
     "cols": 8
@@ -7325,7 +7325,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmhtcmngdlvminutes.html",
     "mod": "warehouse",
-    "title": "HTCMng Giao xe Biên bản (FrmHTCMngDlvMinutes)",
+    "title": "HTCMng Giao xe Biên bản",
     "badge": "port 1:1 FrmHTCMngDlvMinutes — Car",
     "table": "Car",
     "cols": 98
@@ -7333,7 +7333,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmhtcnewdlvminutes.html",
     "mod": "warehouse",
-    "title": "HTCNew Giao xe Biên bản (FrmHTCNewDlvMinutes)",
+    "title": "HTCNew Giao xe Biên bản",
     "badge": "port 1:1 FrmHTCNewDlvMinutes — Car",
     "table": "Car",
     "cols": 22
@@ -7341,7 +7341,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmimportetaindetail.html",
     "mod": "sales",
-    "title": "Nhập Excel ETAIn Chi tiết (FrmImportETAInDetail)",
+    "title": "Nhập Excel ETAIn Chi tiết",
     "badge": "port 1:1 FrmImportETAInDetail — CarSpec",
     "table": "CarSpec",
     "cols": 18
@@ -7349,7 +7349,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmimportnewhtcinvoice.html",
     "mod": "finance",
-    "title": "Nhập Excel New HTCInvoice (FrmImportNewHTCInvoice)",
+    "title": "Nhập Excel New HTCInvoice",
     "badge": "port 1:1 FrmImportNewHTCInvoice — Bank",
     "table": "Bank",
     "cols": 29
@@ -7357,7 +7357,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmimportnewtcginvoice.html",
     "mod": "finance",
-    "title": "Nhập Excel New TCGInvoice (FrmImportNewTCGInvoice)",
+    "title": "Nhập Excel New TCGInvoice",
     "badge": "port 1:1 FrmImportNewTCGInvoice — CarSpec",
     "table": "CarSpec",
     "cols": 14
@@ -7365,7 +7365,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmimportplantransport.html",
     "mod": "warehouse",
-    "title": "Nhập Excel Kế hoạch Vận tải (FrmImportPlanTransport)",
+    "title": "Nhập Excel Kế hoạch Vận tải",
     "badge": "port 1:1 FrmImportPlanTransport — Car",
     "table": "Car",
     "cols": 22
@@ -7373,7 +7373,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminsbase.html",
     "mod": "system",
-    "title": "Bảo hiểm Base (FrmInsBase)",
+    "title": "Bảo hiểm Base",
     "badge": "port 1:1 FrmInsBase — InsBase",
     "table": "InsBase",
     "cols": 8
@@ -7381,7 +7381,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminsloading.html",
     "mod": "system",
-    "title": "Bảo hiểm Loading (FrmInsLoading)",
+    "title": "Bảo hiểm Loading",
     "badge": "port 1:1 FrmInsLoading — InsLoading",
     "table": "InsLoading",
     "cols": 8
@@ -7389,7 +7389,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminslogin.html",
     "mod": "system",
-    "title": "Bảo hiểm Đăng nhập (FrmInsLogin)",
+    "title": "Bảo hiểm Đăng nhập",
     "badge": "port 1:1 FrmInsLogin — InsLogin",
     "table": "InsLogin",
     "cols": 8
@@ -7397,7 +7397,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminsmain.html",
     "mod": "system",
-    "title": "Bảo hiểm Main (FrmInsMain)",
+    "title": "Bảo hiểm Main",
     "badge": "port 1:1 FrmInsMain — InsMain",
     "table": "InsMain",
     "cols": 8
@@ -7405,7 +7405,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminvoiceid_htcld.html",
     "mod": "master",
-    "title": "Hóa đơn ID HTCLD (FrmInvoiceID_HTCLD)",
+    "title": "Hóa đơn ID HTCLD",
     "badge": "port 1:1 FrmInvoiceID_HTCLD — Mst_InvoiceID",
     "table": "Mst_InvoiceID",
     "cols": 7
@@ -7413,7 +7413,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminvoiceid_tcg.html",
     "mod": "master",
-    "title": "Hóa đơn ID TCG (FrmInvoiceID_TCG)",
+    "title": "Hóa đơn ID TCG",
     "badge": "port 1:1 FrmInvoiceID_TCG — Mst_InvoiceID",
     "table": "Mst_InvoiceID",
     "cols": 7
@@ -7421,7 +7421,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmjobduyetdonhangdukien.html",
     "mod": "master",
-    "title": "Job Duyet Don Hang Du Kien (FrmJobDuyetDonHangDuKien)",
+    "title": "Job Duyet Don Hang Du Kien",
     "badge": "port 1:1 FrmJobDuyetDonHangDuKien — Mst_SettingRunJob",
     "table": "Mst_SettingRunJob",
     "cols": 7
@@ -7429,7 +7429,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmkhsxtonghoptthanghoa.html",
     "mod": "reports",
-    "title": "KHSXTong Hop TTHang Hoa (FrmKHSXTongHopTTHangHoa)",
+    "title": "KHSXTong Hop TTHang Hoa",
     "badge": "port 1:1 FrmKHSXTongHopTTHangHoa — CarSpec",
     "table": "CarSpec",
     "cols": 26
@@ -7437,7 +7437,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmlenkehoach_banhang.html",
     "mod": "sales",
-    "title": "Len Ke Hoach Ban Hang (FrmLenKeHoach_BanHang)",
+    "title": "Len Ke Hoach Ban Hang",
     "badge": "port 1:1 FrmLenKeHoach_BanHang — Car",
     "table": "Car",
     "cols": 21
@@ -7445,7 +7445,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmloading.html",
     "mod": "system",
-    "title": "Loading (FrmLoading)",
+    "title": "Loading",
     "badge": "port 1:1 FrmLoading — Loading",
     "table": "Loading",
     "cols": 8
@@ -7453,7 +7453,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmlogin.html",
     "mod": "system",
-    "title": "Đăng nhập (FrmLogin)",
+    "title": "Đăng nhập",
     "badge": "port 1:1 FrmLogin — Login",
     "table": "Login",
     "cols": 8
@@ -7461,7 +7461,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmain.html",
     "mod": "system",
-    "title": "Main (FrmMain)",
+    "title": "Main",
     "badge": "port 1:1 FrmMain — _RptMinimumSurvival",
     "table": "_RptMinimumSurvival",
     "cols": 5
@@ -7469,7 +7469,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmaintenanceslipdetail.html",
     "mod": "system",
-    "title": "Maintenance Slip Chi tiết (FrmMaintenanceSlipDetail)",
+    "title": "Maintenance Slip Chi tiết",
     "badge": "port 1:1 FrmMaintenanceSlipDetail — MaintenanceSlipDetail",
     "table": "MaintenanceSlipDetail",
     "cols": 8
@@ -7477,7 +7477,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmapgrpobj.html",
     "mod": "system",
-    "title": "Ghép nối Grp Obj (FrmMapGrpObj)",
+    "title": "Ghép nối Grp Obj",
     "badge": "port 1:1 FrmMapGrpObj — FunctionObject",
     "table": "FunctionObject",
     "cols": 6
@@ -7485,7 +7485,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmapgrpuser.html",
     "mod": "system",
-    "title": "Ghép nối Grp Người dùng (FrmMapGrpUser)",
+    "title": "Ghép nối Grp Người dùng",
     "badge": "port 1:1 FrmMapGrpUser — Group",
     "table": "Group",
     "cols": 6
@@ -7493,7 +7493,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmapvintudong.html",
     "mod": "master",
-    "title": "Ghép nối VINTu Dong (FrmMapVINTuDong)",
+    "title": "Ghép nối VINTu Dong",
     "badge": "port 1:1 FrmMapVINTuDong — Mst_MapVINSupplyDistributionSum",
     "table": "Mst_MapVINSupplyDistributionSum",
     "cols": 5
@@ -7501,7 +7501,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmdibase.html",
     "mod": "system",
-    "title": "Mdi Base (FrmMdiBase)",
+    "title": "Mdi Base",
     "badge": "port 1:1 FrmMdiBase — Common",
     "table": "Common",
     "cols": 11
@@ -7509,7 +7509,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmng_device_car_upd.html",
     "mod": "sales",
-    "title": "Quản lý Device Xe Cập nhật (FrmMng_Device_Car_Upd)",
+    "title": "Quản lý Device Xe Cập nhật",
     "badge": "port 1:1 FrmMng_Device_Car_Upd — Mng_Device_Car",
     "table": "Mng_Device_Car",
     "cols": 7
@@ -7517,7 +7517,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmng_reportdata_month.html",
     "mod": "reports",
-    "title": "Quản lý Báo cáo Data Tháng (FrmMng_ReportData_Month)",
+    "title": "Quản lý Báo cáo Data Tháng",
     "badge": "port 1:1 FrmMng_ReportData_Month — Mng_ReportData_Month",
     "table": "Mng_ReportData_Month",
     "cols": 5
@@ -7525,7 +7525,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngbankdms40_ct_dealercontract.html",
     "mod": "finance",
-    "title": "Quản lý Ngân hàng DMS 4.0 CT Đại lý Hợp đồng (FrmMngBankDMS40_CT_DealerContract)",
+    "title": "Quản lý Ngân hàng DMS 4.0 CT Đại lý Hợp đồng",
     "badge": "port 1:1 FrmMngBankDMS40_CT_DealerContract — Bank",
     "table": "Bank",
     "cols": 49
@@ -7533,7 +7533,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngbankdms40_dlrctr_cancelbankmd.html",
     "mod": "finance",
-    "title": "Quản lý Ngân hàng DMS 4.0 Đại lý Hợp đồng Hủy bỏ Ngân hàng MD (FrmMngBankDMS40_DlrCtr_CancelBankMD)",
+    "title": "Quản lý Ngân hàng DMS 4.0 Đại lý Hợp đồng Hủy bỏ Ngân hàng MD",
     "badge": "port 1:1 FrmMngBankDMS40_DlrCtr_CancelBankMD — Bank",
     "table": "Bank",
     "cols": 15
@@ -7541,7 +7541,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngcancelretailcontract.html",
     "mod": "finance",
-    "title": "Quản lý Hủy bỏ Retail Hợp đồng (FrmMngCancelRetailContract)",
+    "title": "Quản lý Hủy bỏ Retail Hợp đồng",
     "badge": "port 1:1 FrmMngCancelRetailContract — Bank",
     "table": "Bank",
     "cols": 47
@@ -7549,7 +7549,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngcar.html",
     "mod": "sales",
-    "title": "Quản lý Xe (FrmMngCar)",
+    "title": "Quản lý Xe",
     "badge": "port 1:1 FrmMngCar — Car",
     "table": "Car",
     "cols": 40
@@ -7557,7 +7557,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngcarvinprofile.html",
     "mod": "sales",
-    "title": "Quản lý Xe Số khung VIN Profile (FrmMngCarVinProfile)",
+    "title": "Quản lý Xe Số khung VIN Profile",
     "badge": "port 1:1 FrmMngCarVinProfile — Car",
     "table": "Car",
     "cols": 80
@@ -7565,7 +7565,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngcustomer.html",
     "mod": "sales",
-    "title": "Quản lý Khách hàng (FrmMngCustomer)",
+    "title": "Quản lý Khách hàng",
     "badge": "port 1:1 FrmMngCustomer — CardType",
     "table": "CardType",
     "cols": 26
@@ -7573,7 +7573,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdc.html",
     "mod": "sales",
-    "title": "Quản lý DC (FrmMngDC)",
+    "title": "Quản lý DC",
     "badge": "port 1:1 FrmMngDC — MngDC",
     "table": "MngDC",
     "cols": 8
@@ -7581,7 +7581,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdeal.html",
     "mod": "sales",
-    "title": "Quản lý Giao dịch bán lẻ (FrmMngDeal)",
+    "title": "Quản lý Giao dịch bán lẻ",
     "badge": "port 1:1 FrmMngDeal — ApproveStatus",
     "table": "ApproveStatus",
     "cols": 92
@@ -7589,7 +7589,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdepartment.html",
     "mod": "master",
-    "title": "Quản lý Phòng ban (FrmMngDepartment)",
+    "title": "Quản lý Phòng ban",
     "badge": "port 1:1 FrmMngDepartment — Department",
     "table": "Department",
     "cols": 7
@@ -7597,7 +7597,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdms40_ct_dealercontractdealer.html",
     "mod": "finance",
-    "title": "Quản lý DMS 4.0 CT Đại lý Hợp đồng Đại lý (FrmMngDMS40_CT_DealerContractDealer)",
+    "title": "Quản lý DMS 4.0 CT Đại lý Hợp đồng Đại lý",
     "badge": "port 1:1 FrmMngDMS40_CT_DealerContractDealer — Bank",
     "table": "Bank",
     "cols": 81
@@ -7605,7 +7605,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdms40_ct_dealercontracthtc.html",
     "mod": "finance",
-    "title": "Quản lý DMS 4.0 CT Đại lý Hợp đồng HTC (FrmMngDMS40_CT_DealerContractHtc)",
+    "title": "Quản lý DMS 4.0 CT Đại lý Hợp đồng HTC",
     "badge": "port 1:1 FrmMngDMS40_CT_DealerContractHtc — Bank",
     "table": "Bank",
     "cols": 80
@@ -7613,7 +7613,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdms40_dlrctr_cancelbankmddealer.html",
     "mod": "finance",
-    "title": "Quản lý DMS 4.0 Đại lý Hợp đồng Hủy bỏ Ngân hàng MDDealer (FrmMngDMS40_DlrCtr_CancelBankMDDealer)",
+    "title": "Quản lý DMS 4.0 Đại lý Hợp đồng Hủy bỏ Ngân hàng MDDealer",
     "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelBankMDDealer — Bank",
     "table": "Bank",
     "cols": 14
@@ -7621,7 +7621,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdms40_dlrctr_cancelbankmdhtc.html",
     "mod": "finance",
-    "title": "Quản lý DMS 4.0 Đại lý Hợp đồng Hủy bỏ Ngân hàng MDHtc (FrmMngDMS40_DlrCtr_CancelBankMDHtc)",
+    "title": "Quản lý DMS 4.0 Đại lý Hợp đồng Hủy bỏ Ngân hàng MDHtc",
     "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelBankMDHtc — Bank",
     "table": "Bank",
     "cols": 16
@@ -7629,7 +7629,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdms40_dlrctr_cancelminutesdealer.html",
     "mod": "sales",
-    "title": "Quản lý DMS 4.0 Đại lý Hợp đồng Hủy bỏ Biên bản Đại lý (FrmMngDMS40_DlrCtr_CancelMinutesDealer)",
+    "title": "Quản lý DMS 4.0 Đại lý Hợp đồng Hủy bỏ Biên bản Đại lý",
     "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelMinutesDealer — DMS40_CT_DealerContract",
     "table": "DMS40_CT_DealerContract",
     "cols": 32
@@ -7637,7 +7637,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdms40_dlrctr_cancelminuteshtc.html",
     "mod": "sales",
-    "title": "Quản lý DMS 4.0 Đại lý Hợp đồng Hủy bỏ Biên bản HTC (FrmMngDMS40_DlrCtr_CancelMinutesHtc)",
+    "title": "Quản lý DMS 4.0 Đại lý Hợp đồng Hủy bỏ Biên bản HTC",
     "badge": "port 1:1 FrmMngDMS40_DlrCtr_CancelMinutesHtc — DMS40_DlrCtr_CancelMinutes",
     "table": "DMS40_DlrCtr_CancelMinutes",
     "cols": 19
@@ -7645,7 +7645,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdo.html",
     "mod": "sales",
-    "title": "Quản lý Lệnh xuất xe (DO) (FrmMngDO)",
+    "title": "Quản lý Lệnh xuất xe (DO)",
     "badge": "port 1:1 FrmMngDO — ApproveStatus",
     "table": "ApproveStatus",
     "cols": 41
@@ -7653,7 +7653,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdocreq.html",
     "mod": "finance",
-    "title": "Quản lý Hồ sơ / Chứng từ Đề nghị (FrmMngDocReq)",
+    "title": "Quản lý Hồ sơ / Chứng từ Đề nghị",
     "badge": "port 1:1 FrmMngDocReq — Bank",
     "table": "Bank",
     "cols": 65
@@ -7661,7 +7661,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdocreqdealer.html",
     "mod": "finance",
-    "title": "Quản lý Hồ sơ / Chứng từ Đề nghị Đại lý (FrmMngDocReqDealer)",
+    "title": "Quản lý Hồ sơ / Chứng từ Đề nghị Đại lý",
     "badge": "port 1:1 FrmMngDocReqDealer — Bank",
     "table": "Bank",
     "cols": 67
@@ -7669,7 +7669,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdocreqdealertcg.html",
     "mod": "finance",
-    "title": "Quản lý Hồ sơ / Chứng từ Đề nghị Đại lý TCG (FrmMngDocReqDealerTCG)",
+    "title": "Quản lý Hồ sơ / Chứng từ Đề nghị Đại lý TCG",
     "badge": "port 1:1 FrmMngDocReqDealerTCG — Bank",
     "table": "Bank",
     "cols": 48
@@ -7677,7 +7677,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdocreqtcg.html",
     "mod": "finance",
-    "title": "Quản lý Hồ sơ / Chứng từ Đề nghị TCG (FrmMngDocReqTCG)",
+    "title": "Quản lý Hồ sơ / Chứng từ Đề nghị TCG",
     "badge": "port 1:1 FrmMngDocReqTCG — Bank",
     "table": "Bank",
     "cols": 57
@@ -7685,7 +7685,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngdr.html",
     "mod": "sales",
-    "title": "Quản lý DR (FrmMngDR)",
+    "title": "Quản lý DR",
     "badge": "port 1:1 FrmMngDR — ColorVin",
     "table": "ColorVin",
     "cols": 23
@@ -7693,7 +7693,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmnggroup.html",
     "mod": "system",
-    "title": "Quản lý Nhóm quyền (FrmMngGroup)",
+    "title": "Quản lý Nhóm quyền",
     "badge": "port 1:1 FrmMngGroup — FunctionObject",
     "table": "FunctionObject",
     "cols": 11
@@ -7701,7 +7701,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmnggrtclaim.html",
     "mod": "finance",
-    "title": "Quản lý Bảo lãnh Đề nghị bảo hành / Bồi thường (FrmMngGrtClaim)",
+    "title": "Quản lý Bảo lãnh Đề nghị bảo hành / Bồi thường",
     "badge": "port 1:1 FrmMngGrtClaim — MngGrtClaim",
     "table": "MngGrtClaim",
     "cols": 8
@@ -7709,7 +7709,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmnghmcorder.html",
     "mod": "sales",
-    "title": "Quản lý HMCOrder (FrmMngHMCOrder)",
+    "title": "Quản lý HMCOrder",
     "badge": "port 1:1 FrmMngHMCOrder — CarSpec",
     "table": "CarSpec",
     "cols": 13
@@ -7717,7 +7717,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmnghtcinvoice.html",
     "mod": "finance",
-    "title": "Quản lý HTCInvoice (FrmMngHTCInvoice)",
+    "title": "Quản lý HTCInvoice",
     "badge": "port 1:1 FrmMngHTCInvoice — MngHTCInvoice",
     "table": "MngHTCInvoice",
     "cols": 8
@@ -7725,7 +7725,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngorderdealer.html",
     "mod": "sales",
-    "title": "Quản lý Đơn hàng Đại lý (FrmMngOrderDealer)",
+    "title": "Quản lý Đơn hàng Đại lý",
     "badge": "port 1:1 FrmMngOrderDealer — CarOCN",
     "table": "CarOCN",
     "cols": 27
@@ -7733,7 +7733,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngorderhtc.html",
     "mod": "sales",
-    "title": "Quản lý Đơn hàng HTC (FrmMngOrderHtc)",
+    "title": "Quản lý Đơn hàng HTC",
     "badge": "port 1:1 FrmMngOrderHtc — CarOCN",
     "table": "CarOCN",
     "cols": 36
@@ -7741,7 +7741,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngpi.html",
     "mod": "sales",
-    "title": "Quản lý Hóa đơn chiếu lệ (PI) (FrmMngPI)",
+    "title": "Quản lý Hóa đơn chiếu lệ (PI)",
     "badge": "port 1:1 FrmMngPI — Pi",
     "table": "Pi",
     "cols": 11
@@ -7749,7 +7749,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngpihmc.html",
     "mod": "sales",
-    "title": "Quản lý PIHMC (FrmMngPIHMC)",
+    "title": "Quản lý PIHMC",
     "badge": "port 1:1 FrmMngPIHMC — Pi",
     "table": "Pi",
     "cols": 13
@@ -7757,7 +7757,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngpl.html",
     "mod": "sales",
-    "title": "Quản lý PL (FrmMngPL)",
+    "title": "Quản lý PL",
     "badge": "port 1:1 FrmMngPL — Car",
     "table": "Car",
     "cols": 44
@@ -7765,7 +7765,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngpm_approveauto.html",
     "mod": "finance",
-    "title": "Quản lý PM Phê duyệt Auto (FrmMngPM_ApproveAuto)",
+    "title": "Quản lý PM Phê duyệt Auto",
     "badge": "port 1:1 FrmMngPM_ApproveAuto — MngPM_ApproveAuto",
     "table": "MngPM_ApproveAuto",
     "cols": 8
@@ -7773,7 +7773,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngpo.html",
     "mod": "sales",
-    "title": "Quản lý Đơn mua hàng (PO) (FrmMngPO)",
+    "title": "Quản lý Đơn mua hàng (PO)",
     "badge": "port 1:1 FrmMngPO — CarOCN",
     "table": "CarOCN",
     "cols": 13
@@ -7781,7 +7781,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngprinciplecontractdealer.html",
     "mod": "sales",
-    "title": "Quản lý Principle Hợp đồng Đại lý (FrmMngPrincipleContractDealer)",
+    "title": "Quản lý Principle Hợp đồng Đại lý",
     "badge": "port 1:1 FrmMngPrincipleContractDealer — DMS40_CT_DealerContract",
     "table": "DMS40_CT_DealerContract",
     "cols": 25
@@ -7789,7 +7789,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngprinciplecontracthtc.html",
     "mod": "sales",
-    "title": "Quản lý Principle Hợp đồng HTC (FrmMngPrincipleContractHtc)",
+    "title": "Quản lý Principle Hợp đồng HTC",
     "badge": "port 1:1 FrmMngPrincipleContractHtc — DMS40_CT_DealerContract",
     "table": "DMS40_CT_DealerContract",
     "cols": 27
@@ -7797,7 +7797,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngqldinhvixetaidaily.html",
     "mod": "system",
-    "title": "Quản lý QLDinh Vi Xe Tai Dai Ly (FrmMngQLDinhViXeTaiDaiLy)",
+    "title": "Quản lý QLDinh Vi Xe Tai Dai Ly",
     "badge": "port 1:1 FrmMngQLDinhViXeTaiDaiLy — MngQLDinhViXeTaiDaiLy",
     "table": "MngQLDinhViXeTaiDaiLy",
     "cols": 8
@@ -7805,7 +7805,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngqldinhvixetrenduong.html",
     "mod": "system",
-    "title": "Quản lý QLDinh Vi Xe Tren Duong (FrmMngQLDinhViXeTrenDuong)",
+    "title": "Quản lý QLDinh Vi Xe Tren Duong",
     "badge": "port 1:1 FrmMngQLDinhViXeTrenDuong — MngQLDinhViXeTrenDuong",
     "table": "MngQLDinhViXeTrenDuong",
     "cols": 8
@@ -7813,7 +7813,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngretailcontracthtc.html",
     "mod": "finance",
-    "title": "Quản lý Retail Hợp đồng HTC (FrmMngRetailContractHTC)",
+    "title": "Quản lý Retail Hợp đồng HTC",
     "badge": "port 1:1 FrmMngRetailContractHTC — Bank",
     "table": "Bank",
     "cols": 74
@@ -7821,7 +7821,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngsalesmanviolatehtc.html",
     "mod": "sales",
-    "title": "Quản lý Sales Man Violate HTC (FrmMngSalesManViolateHTC)",
+    "title": "Quản lý Sales Man Violate HTC",
     "badge": "port 1:1 FrmMngSalesManViolateHTC — ApproveStatus",
     "table": "ApproveStatus",
     "cols": 23
@@ -7829,7 +7829,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngsetupconditionfordoauto.html",
     "mod": "master",
-    "title": "Quản lý Thiết lập Condition For DOAuto (FrmMngSetupConditionForDOAuto)",
+    "title": "Quản lý Thiết lập Condition For DOAuto",
     "badge": "port 1:1 FrmMngSetupConditionForDOAuto — Mst_DOATCondition",
     "table": "Mst_DOATCondition",
     "cols": 5
@@ -7837,7 +7837,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngtcginvoice.html",
     "mod": "finance",
-    "title": "Quản lý TCGInvoice (FrmMngTCGInvoice)",
+    "title": "Quản lý TCGInvoice",
     "badge": "port 1:1 FrmMngTCGInvoice — MngTCGInvoice",
     "table": "MngTCGInvoice",
     "cols": 8
@@ -7845,7 +7845,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmngtkhq.html",
     "mod": "warehouse",
-    "title": "Quản lý Tờ khai hải quan (FrmMngTKHQ)",
+    "title": "Quản lý Tờ khai hải quan",
     "badge": "port 1:1 FrmMngTKHQ — Pl",
     "table": "Pl",
     "cols": 7
@@ -7853,7 +7853,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmnguser.html",
     "mod": "finance",
-    "title": "Quản lý Người dùng (FrmMngUser)",
+    "title": "Quản lý Người dùng",
     "badge": "port 1:1 FrmMngUser — Bank",
     "table": "Bank",
     "cols": 23
@@ -7861,7 +7861,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_kho_ao_mapvin.html",
     "mod": "master",
-    "title": "Danh mục Kho Ao Ghép nối Số khung VIN (FrmMst_Kho_Ao_MapVin)",
+    "title": "Danh mục Kho Ao Ghép nối Số khung VIN",
     "badge": "port 1:1 FrmMst_Kho_Ao_MapVin — Dealer",
     "table": "Dealer",
     "cols": 7
@@ -7869,7 +7869,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_marriage.html",
     "mod": "master",
-    "title": "Danh mục Tình trạng hôn nhân (FrmMst_Marriage)",
+    "title": "Danh mục Tình trạng hôn nhân",
     "badge": "port 1:1 FrmMst_Marriage — Mst_Marriage",
     "table": "Mst_Marriage",
     "cols": 7
@@ -7877,7 +7877,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_position.html",
     "mod": "master",
-    "title": "Danh mục Chức vụ (FrmMst_Position)",
+    "title": "Danh mục Chức vụ",
     "badge": "port 1:1 FrmMst_Position — Mst_Position",
     "table": "Mst_Position",
     "cols": 7
@@ -7885,7 +7885,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_qualification.html",
     "mod": "master",
-    "title": "Danh mục Trình độ (FrmMst_Qualification)",
+    "title": "Danh mục Trình độ",
     "badge": "port 1:1 FrmMst_Qualification — Mst_Qualification",
     "table": "Mst_Qualification",
     "cols": 8
@@ -7893,7 +7893,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_quanlyloaichiphi.html",
     "mod": "master",
-    "title": "Danh mục Quan Ly Loai Chi Phi (FrmMst_QuanLyLoaiChiPhi)",
+    "title": "Danh mục Quan Ly Loai Chi Phi",
     "badge": "port 1:1 FrmMst_QuanLyLoaiChiPhi — _Mst_CostType",
     "table": "_Mst_CostType",
     "cols": 7
@@ -7901,7 +7901,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_salesmancertificatemng.html",
     "mod": "master",
-    "title": "Danh mục Sales Man Chứng chỉ Quản lý (FrmMst_SalesManCertificateMng)",
+    "title": "Danh mục Sales Man Chứng chỉ Quản lý",
     "badge": "port 1:1 FrmMst_SalesManCertificateMng — Certificate",
     "table": "Certificate",
     "cols": 17
@@ -7909,7 +7909,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_salesmancertificateupdate.html",
     "mod": "master",
-    "title": "Danh mục Sales Man Chứng chỉ Cập nhật (FrmMst_SalesManCertificateUpdate)",
+    "title": "Danh mục Sales Man Chứng chỉ Cập nhật",
     "badge": "port 1:1 FrmMst_SalesManCertificateUpdate — Certificate",
     "table": "Certificate",
     "cols": 14
@@ -7917,7 +7917,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_trainingdtlcreate.html",
     "mod": "master",
-    "title": "Danh mục Đào tạo Dtl Tạo mới (FrmMst_TrainingDtlCreate)",
+    "title": "Danh mục Đào tạo Dtl Tạo mới",
     "badge": "port 1:1 FrmMst_TrainingDtlCreate — Mst_DlSalesMan",
     "table": "Mst_DlSalesMan",
     "cols": 14
@@ -7925,7 +7925,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_trainingdtlmng.html",
     "mod": "master",
-    "title": "Danh mục Đào tạo Dtl Quản lý (FrmMst_TrainingDtlMng)",
+    "title": "Danh mục Đào tạo Dtl Quản lý",
     "badge": "port 1:1 FrmMst_TrainingDtlMng — Mst_DlSalesMan",
     "table": "Mst_DlSalesMan",
     "cols": 14
@@ -7933,7 +7933,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_trainingdtlupdate.html",
     "mod": "master",
-    "title": "Danh mục Đào tạo Dtl Cập nhật (FrmMst_TrainingDtlUpdate)",
+    "title": "Danh mục Đào tạo Dtl Cập nhật",
     "badge": "port 1:1 FrmMst_TrainingDtlUpdate — Mst_DlSalesMan",
     "table": "Mst_DlSalesMan",
     "cols": 13
@@ -7941,7 +7941,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_trainingmng.html",
     "mod": "master",
-    "title": "Danh mục Đào tạo Quản lý (FrmMst_TrainingMng)",
+    "title": "Danh mục Đào tạo Quản lý",
     "badge": "port 1:1 FrmMst_TrainingMng — Dealer",
     "table": "Dealer",
     "cols": 10
@@ -7949,7 +7949,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_trainingupdate.html",
     "mod": "master",
-    "title": "Danh mục Đào tạo Cập nhật (FrmMst_TrainingUpdate)",
+    "title": "Danh mục Đào tạo Cập nhật",
     "badge": "port 1:1 FrmMst_TrainingUpdate — Dealer",
     "table": "Dealer",
     "cols": 10
@@ -7957,7 +7957,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_zone.html",
     "mod": "master",
-    "title": "Danh mục Vùng thị trường (FrmMst_Zone)",
+    "title": "Danh mục Vùng thị trường",
     "badge": "port 1:1 FrmMst_Zone — Mst_Zone",
     "table": "Mst_Zone",
     "cols": 7
@@ -7965,7 +7965,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmstcardrivertestdealer.html",
     "mod": "master",
-    "title": "Danh mục Xe Tài xế Xe lái thử Đại lý (FrmMstCarDriverTestDealer)",
+    "title": "Danh mục Xe Tài xế Xe lái thử Đại lý",
     "badge": "port 1:1 FrmMstCarDriverTestDealer — ApproveStatus",
     "table": "ApproveStatus",
     "cols": 42
@@ -7973,7 +7973,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmstinscompany.html",
     "mod": "master",
-    "title": "Danh mục Bảo hiểm Company (FrmMstInsCompany)",
+    "title": "Danh mục Bảo hiểm Company",
     "badge": "port 1:1 FrmMstInsCompany — Mst_InsuranceCompany",
     "table": "Mst_InsuranceCompany",
     "cols": 5
@@ -7981,7 +7981,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmstinstype.html",
     "mod": "master",
-    "title": "Danh mục Bảo hiểm Type (FrmMstInsType)",
+    "title": "Danh mục Bảo hiểm Type",
     "badge": "port 1:1 FrmMstInsType — Mst_InsuranceType",
     "table": "Mst_InsuranceType",
     "cols": 7
@@ -7989,7 +7989,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmstmapvinconsessionaryprogram.html",
     "mod": "master",
-    "title": "Danh mục Ghép nối Số khung VIN Consessionary Program (FrmMstMapVinConsessionaryProgram)",
+    "title": "Danh mục Ghép nối Số khung VIN Consessionary Program",
     "badge": "port 1:1 FrmMstMapVinConsessionaryProgram — CarSpec",
     "table": "CarSpec",
     "cols": 23
@@ -7997,7 +7997,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmstpolicy_mng.html",
     "mod": "master",
-    "title": "Danh mục Chính sách Quản lý (FrmMstPolicy_Mng)",
+    "title": "Danh mục Chính sách Quản lý",
     "badge": "port 1:1 FrmMstPolicy_Mng — CarSpec",
     "table": "CarSpec",
     "cols": 20
@@ -8005,7 +8005,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmstsetupmapvinfornewproducts.html",
     "mod": "master",
-    "title": "Danh mục Set Up Ghép nối Số khung VIN For New Products (FrmMstSetUpMapVinForNewProducts)",
+    "title": "Danh mục Set Up Ghép nối Số khung VIN For New Products",
     "badge": "port 1:1 FrmMstSetUpMapVinForNewProducts — CarSpec",
     "table": "CarSpec",
     "cols": 9
@@ -8013,7 +8013,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnew_dieu_khoan_thanhtoan.html",
     "mod": "master",
-    "title": "New Dieu Khoan Thanh Toan (FrmNew_Dieu_Khoan_ThanhToan)",
+    "title": "New Dieu Khoan Thanh Toan",
     "badge": "port 1:1 FrmNew_Dieu_Khoan_ThanhToan — Model",
     "table": "Model",
     "cols": 13
@@ -8021,7 +8021,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewcancelretailcontract.html",
     "mod": "sales",
-    "title": "New Hủy bỏ Retail Hợp đồng (FrmNewCancelRetailContract)",
+    "title": "New Hủy bỏ Retail Hợp đồng",
     "badge": "port 1:1 FrmNewCancelRetailContract — CarSpec",
     "table": "CarSpec",
     "cols": 36
@@ -8029,7 +8029,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewcarretrieve.html",
     "mod": "sales",
-    "title": "New Xe Retrieve (FrmNewCarRetrieve)",
+    "title": "New Xe Retrieve",
     "badge": "port 1:1 FrmNewCarRetrieve — Car",
     "table": "Car",
     "cols": 13
@@ -8037,7 +8037,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewdealfromretail.html",
     "mod": "sales",
-    "title": "New Giao dịch bán lẻ From Retail (FrmNewDealFromRetail)",
+    "title": "New Giao dịch bán lẻ From Retail",
     "badge": "port 1:1 FrmNewDealFromRetail — Car",
     "table": "Car",
     "cols": 24
@@ -8045,7 +8045,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewdlr_pdirequest2.html",
     "mod": "warehouse",
-    "title": "New Đại lý PDIRequest2 (FrmNewDlr_PDIRequest2)",
+    "title": "New Đại lý PDIRequest2",
     "badge": "port 1:1 FrmNewDlr_PDIRequest2 — CarSpec",
     "table": "CarSpec",
     "cols": 17
@@ -8053,7 +8053,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewdoauto.html",
     "mod": "sales",
-    "title": "New DOAuto (FrmNewDOAuto)",
+    "title": "New DOAuto",
     "badge": "port 1:1 FrmNewDOAuto — NewDOAuto",
     "table": "NewDOAuto",
     "cols": 8
@@ -8061,7 +8061,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewdocreqdealer.html",
     "mod": "finance",
-    "title": "New Hồ sơ / Chứng từ Đề nghị Đại lý (FrmNewDocReqDealer)",
+    "title": "New Hồ sơ / Chứng từ Đề nghị Đại lý",
     "badge": "port 1:1 FrmNewDocReqDealer — Bank",
     "table": "Bank",
     "cols": 36
@@ -8069,7 +8069,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewdocreqdealertcg.html",
     "mod": "sales",
-    "title": "New Hồ sơ / Chứng từ Đề nghị Đại lý TCG (FrmNewDocReqDealerTCG)",
+    "title": "New Hồ sơ / Chứng từ Đề nghị Đại lý TCG",
     "badge": "port 1:1 FrmNewDocReqDealerTCG — Car",
     "table": "Car",
     "cols": 33
@@ -8077,7 +8077,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewhtcinvoice.html",
     "mod": "finance",
-    "title": "New HTCInvoice (FrmNewHTCInvoice)",
+    "title": "New HTCInvoice",
     "badge": "port 1:1 FrmNewHTCInvoice — Bank",
     "table": "Bank",
     "cols": 66
@@ -8085,7 +8085,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewhtcspecialinvoice.html",
     "mod": "finance",
-    "title": "New HTCSpecial Hóa đơn (FrmNewHTCSpecialInvoice)",
+    "title": "New HTCSpecial Hóa đơn",
     "badge": "port 1:1 FrmNewHTCSpecialInvoice — Bank",
     "table": "Bank",
     "cols": 29
@@ -8093,7 +8093,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewpihmc.html",
     "mod": "sales",
-    "title": "New PIHMC (FrmNewPIHMC)",
+    "title": "New PIHMC",
     "badge": "port 1:1 FrmNewPIHMC — PiDetail",
     "table": "PiDetail",
     "cols": 10
@@ -8101,7 +8101,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewpo.html",
     "mod": "sales",
-    "title": "New Đơn mua hàng (PO) (FrmNewPO)",
+    "title": "New Đơn mua hàng (PO)",
     "badge": "port 1:1 FrmNewPO — CarOCN",
     "table": "CarOCN",
     "cols": 9
@@ -8109,7 +8109,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewrearcbsc.html",
     "mod": "sales",
-    "title": "New Rear CBSC (FrmNewRearCBSC)",
+    "title": "New Rear CBSC",
     "badge": "port 1:1 FrmNewRearCBSC — CarSpec",
     "table": "CarSpec",
     "cols": 21
@@ -8117,7 +8117,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewrearcbtranspreq.html",
     "mod": "warehouse",
-    "title": "New Rear CBTransp Đề nghị (FrmNewRearCBTranspReq)",
+    "title": "New Rear CBTransp Đề nghị",
     "badge": "port 1:1 FrmNewRearCBTranspReq — CarSpec",
     "table": "CarSpec",
     "cols": 20
@@ -8125,7 +8125,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewrearrangetranspreq.html",
     "mod": "warehouse",
-    "title": "New Rearrange Vận tải Đề nghị (FrmNewRearrangeTranspReq)",
+    "title": "New Rearrange Vận tải Đề nghị",
     "badge": "port 1:1 FrmNewRearrangeTranspReq — CarSpec",
     "table": "CarSpec",
     "cols": 19
@@ -8133,7 +8133,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewtcginvoice.html",
     "mod": "finance",
-    "title": "New TCGInvoice (FrmNewTCGInvoice)",
+    "title": "New TCGInvoice",
     "badge": "port 1:1 FrmNewTCGInvoice — Car",
     "table": "Car",
     "cols": 41
@@ -8141,7 +8141,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnhapxuatton.html",
     "mod": "reports",
-    "title": "Nhap Xuat Ton (FrmNhapXuatTon)",
+    "title": "Nhap Xuat Ton",
     "badge": "port 1:1 FrmNhapXuatTon — Bank",
     "table": "Bank",
     "cols": 11
@@ -8149,7 +8149,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmorderapprove.html",
     "mod": "sales",
-    "title": "Đơn hàng Phê duyệt (FrmOrderApprove)",
+    "title": "Đơn hàng Phê duyệt",
     "badge": "port 1:1 FrmOrderApprove — CarOCN",
     "table": "CarOCN",
     "cols": 18
@@ -8157,7 +8157,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmordersomodify.html",
     "mod": "sales",
-    "title": "Đơn hàng SOModify (FrmOrderSOModify)",
+    "title": "Đơn hàng SOModify",
     "badge": "port 1:1 FrmOrderSOModify — OrderSOModify",
     "table": "OrderSOModify",
     "cols": 8
@@ -8165,7 +8165,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpaymenttype.html",
     "mod": "master",
-    "title": "Thanh toán Type (FrmPaymentType)",
+    "title": "Thanh toán Type",
     "badge": "port 1:1 FrmPaymentType — PaymentType",
     "table": "PaymentType",
     "cols": 7
@@ -8173,7 +8173,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotbackorder.html",
     "mod": "reports",
-    "title": "Pivot Back Đơn hàng (FrmPivotBackOrder)",
+    "title": "Pivot Back Đơn hàng",
     "badge": "port 1:1 FrmPivotBackOrder — CarSpec",
     "table": "CarSpec",
     "cols": 11
@@ -8181,7 +8181,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotbcchamttc_baolanh.html",
     "mod": "reports",
-    "title": "Pivot BCCham TTC Bao Lanh (FrmPivotBCChamTTC_BaoLanh)",
+    "title": "Pivot BCCham TTC Bao Lanh",
     "badge": "port 1:1 FrmPivotBCChamTTC_BaoLanh — Dealer",
     "table": "Dealer",
     "cols": 25
@@ -8189,7 +8189,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotcardocreq.html",
     "mod": "reports",
-    "title": "Pivot Xe Hồ sơ / Chứng từ Đề nghị (FrmPivotCarDocReq)",
+    "title": "Pivot Xe Hồ sơ / Chứng từ Đề nghị",
     "badge": "port 1:1 FrmPivotCarDocReq — CarSpec",
     "table": "CarSpec",
     "cols": 8
@@ -8197,7 +8197,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotcaronway.html",
     "mod": "reports",
-    "title": "Pivot Xe On Way (FrmPivotCarOnWay)",
+    "title": "Pivot Xe On Way",
     "badge": "port 1:1 FrmPivotCarOnWay — Car",
     "table": "Car",
     "cols": 17
@@ -8205,7 +8205,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotcarverifiedctmcare.html",
     "mod": "reports",
-    "title": "Pivot Xe Verified Khách hàng Care (FrmPivotCarVerifiedCtmCare)",
+    "title": "Pivot Xe Verified Khách hàng Care",
     "badge": "port 1:1 FrmPivotCarVerifiedCtmCare — Car",
     "table": "Car",
     "cols": 5
@@ -8213,7 +8213,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotctmvisit.html",
     "mod": "reports",
-    "title": "Pivot Khách hàng Visit (FrmPivotCtmVisit)",
+    "title": "Pivot Khách hàng Visit",
     "badge": "port 1:1 FrmPivotCtmVisit — CarSpec",
     "table": "CarSpec",
     "cols": 8
@@ -8221,7 +8221,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotdeliveryplan.html",
     "mod": "reports",
-    "title": "Pivot Giao nhận xe Kế hoạch (FrmPivotDeliveryPlan)",
+    "title": "Pivot Giao nhận xe Kế hoạch",
     "badge": "port 1:1 FrmPivotDeliveryPlan — CarSpec",
     "table": "CarSpec",
     "cols": 6
@@ -8229,7 +8229,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotdrivertest.html",
     "mod": "reports",
-    "title": "Pivot Tài xế Xe lái thử (FrmPivotDriverTest)",
+    "title": "Pivot Tài xế Xe lái thử",
     "badge": "port 1:1 FrmPivotDriverTest — CarSpec",
     "table": "CarSpec",
     "cols": 18
@@ -8237,7 +8237,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotdukiencolxx.html",
     "mod": "reports",
-    "title": "Pivot Du Kien Co LXX (FrmPivotDuKienCoLXX)",
+    "title": "Pivot Du Kien Co LXX",
     "badge": "port 1:1 FrmPivotDuKienCoLXX — Car",
     "table": "Car",
     "cols": 12
@@ -8245,7 +8245,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotkhsx_rpt.html",
     "mod": "reports",
-    "title": "Pivot KHSX Báo cáo (FrmPivotKHSX_Rpt)",
+    "title": "Pivot KHSX Báo cáo",
     "badge": "port 1:1 FrmPivotKHSX_Rpt — CarSpec",
     "table": "CarSpec",
     "cols": 14
@@ -8253,7 +8253,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotmnfplan_mnfsummary.html",
     "mod": "reports",
-    "title": "Pivot Mnf Kế hoạch Mnf Tổng hợp (FrmPivotMnfPlan_MnfSummary)",
+    "title": "Pivot Mnf Kế hoạch Mnf Tổng hợp",
     "badge": "port 1:1 FrmPivotMnfPlan_MnfSummary — Rpt_MnfPlan_MnfSummary",
     "table": "Rpt_MnfPlan_MnfSummary",
     "cols": 11
@@ -8261,7 +8261,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotmoi.html",
     "mod": "reports",
-    "title": "Pivot Moi (FrmPivotMoi)",
+    "title": "Pivot Moi",
     "badge": "port 1:1 FrmPivotMoi — Car",
     "table": "Car",
     "cols": 18
@@ -8269,7 +8269,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotpdi.html",
     "mod": "reports",
-    "title": "Pivot Kiểm tra PDI (FrmPivotPDI)",
+    "title": "Pivot Kiểm tra PDI",
     "badge": "port 1:1 FrmPivotPDI — CarSpec",
     "table": "CarSpec",
     "cols": 11
@@ -8277,7 +8277,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotrearrangecb.html",
     "mod": "reports",
-    "title": "Pivot Rearrange CB (FrmPivotRearrangeCB)",
+    "title": "Pivot Rearrange CB",
     "badge": "port 1:1 FrmPivotRearrangeCB — CarSpec",
     "table": "CarSpec",
     "cols": 5
@@ -8285,7 +8285,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotretailcontract.html",
     "mod": "reports",
-    "title": "Pivot Retail Hợp đồng (FrmPivotRetailContract)",
+    "title": "Pivot Retail Hợp đồng",
     "badge": "port 1:1 FrmPivotRetailContract — Area",
     "table": "Area",
     "cols": 20
@@ -8293,7 +8293,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotretailcontractinstock.html",
     "mod": "reports",
-    "title": "Pivot Retail Hợp đồng Instock (FrmPivotRetailContractInstock)",
+    "title": "Pivot Retail Hợp đồng Instock",
     "badge": "port 1:1 FrmPivotRetailContractInstock — Area",
     "table": "Area",
     "cols": 23
@@ -8301,7 +8301,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotrevenuebydealer.html",
     "mod": "reports",
-    "title": "Pivot Doanh thu By Đại lý (FrmPivotRevenueByDealer)",
+    "title": "Pivot Doanh thu By Đại lý",
     "badge": "port 1:1 FrmPivotRevenueByDealer — Dealer",
     "table": "Dealer",
     "cols": 29
@@ -8309,7 +8309,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotrevenuebyspec.html",
     "mod": "reports",
-    "title": "Pivot Doanh thu By Phiên bản (Spec) (FrmPivotRevenueBySpec)",
+    "title": "Pivot Doanh thu By Phiên bản (Spec)",
     "badge": "port 1:1 FrmPivotRevenueBySpec — CarSpec",
     "table": "CarSpec",
     "cols": 5
@@ -8317,7 +8317,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotrptsalespolicy.html",
     "mod": "reports",
-    "title": "Pivot Báo cáo Sales Chính sách (FrmPivotRptSalesPolicy)",
+    "title": "Pivot Báo cáo Sales Chính sách",
     "badge": "port 1:1 FrmPivotRptSalesPolicy — Car",
     "table": "Car",
     "cols": 31
@@ -8325,7 +8325,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotshippingrpt.html",
     "mod": "reports",
-    "title": "Pivot Shipping Báo cáo (FrmPivotShippingRpt)",
+    "title": "Pivot Shipping Báo cáo",
     "badge": "port 1:1 FrmPivotShippingRpt — Car",
     "table": "Car",
     "cols": 40
@@ -8333,7 +8333,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotso.html",
     "mod": "sales",
-    "title": "Pivot Đơn đặt hàng (SO) (FrmPivotSo)",
+    "title": "Pivot Đơn đặt hàng (SO)",
     "badge": "port 1:1 FrmPivotSo — CarOCN",
     "table": "CarOCN",
     "cols": 23
@@ -8341,7 +8341,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotsumupcarstatusatdealer.html",
     "mod": "reports",
-    "title": "Pivot Tổng hợp Up Xe Trạng thái At Đại lý (FrmPivotSumUpCarStatusAtDealer)",
+    "title": "Pivot Tổng hợp Up Xe Trạng thái At Đại lý",
     "badge": "port 1:1 FrmPivotSumUpCarStatusAtDealer — Car",
     "table": "Car",
     "cols": 15
@@ -8349,7 +8349,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotsumupcarstatusatdealer_forsale.html",
     "mod": "reports",
-    "title": "Pivot Tổng hợp Up Xe Trạng thái At Đại lý For Sale (FrmPivotSumUpCarStatusAtDealer_ForSale)",
+    "title": "Pivot Tổng hợp Up Xe Trạng thái At Đại lý For Sale",
     "badge": "port 1:1 FrmPivotSumUpCarStatusAtDealer_ForSale — Car",
     "table": "Car",
     "cols": 22
@@ -8357,7 +8357,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivottonkho.html",
     "mod": "reports",
-    "title": "Pivot Tonkho (FrmPivotTonkho)",
+    "title": "Pivot Tonkho",
     "badge": "port 1:1 FrmPivotTonkho — CarSpec",
     "table": "CarSpec",
     "cols": 19
@@ -8365,7 +8365,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivottranspplan.html",
     "mod": "reports",
-    "title": "Pivot Vận tải Kế hoạch (FrmPivotTranspPlan)",
+    "title": "Pivot Vận tải Kế hoạch",
     "badge": "port 1:1 FrmPivotTranspPlan — Model",
     "table": "Model",
     "cols": 7
@@ -8373,7 +8373,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivottranspplanf.html",
     "mod": "reports",
-    "title": "Pivot Vận tải Kế hoạch F (FrmPivotTranspPlanF)",
+    "title": "Pivot Vận tải Kế hoạch F",
     "badge": "port 1:1 FrmPivotTranspPlanF — Model",
     "table": "Model",
     "cols": 7
@@ -8381,7 +8381,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivotxnk.html",
     "mod": "reports",
-    "title": "Pivot XNK (FrmPivotXNK)",
+    "title": "Pivot XNK",
     "badge": "port 1:1 FrmPivotXNK — Car",
     "table": "Car",
     "cols": 28
@@ -8389,7 +8389,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmplant.html",
     "mod": "master",
-    "title": "Plant (FrmPlant)",
+    "title": "Plant",
     "badge": "port 1:1 FrmPlant — Plant",
     "table": "Plant",
     "cols": 8
@@ -8397,7 +8397,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpmreportbydealer.html",
     "mod": "reports",
-    "title": "PMReport By Đại lý (FrmPMReportByDealer)",
+    "title": "PMReport By Đại lý",
     "badge": "port 1:1 FrmPMReportByDealer — CarReport",
     "table": "CarReport",
     "cols": 10
@@ -8405,7 +8405,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpmreportbymodel.html",
     "mod": "reports",
-    "title": "PMReport By Dòng xe (Model) (FrmPMReportByModel)",
+    "title": "PMReport By Dòng xe (Model)",
     "badge": "port 1:1 FrmPMReportByModel — CarReport",
     "table": "CarReport",
     "cols": 10
@@ -8413,7 +8413,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpopfileattach.html",
     "mod": "sales",
-    "title": "Pop Tệp tin Tệp đính kèm (FrmPopFileAttach)",
+    "title": "Pop Tệp tin Tệp đính kèm",
     "badge": "port 1:1 FrmPopFileAttach — DealerDealAttach",
     "table": "DealerDealAttach",
     "cols": 5
@@ -8421,7 +8421,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpopupattachfile.html",
     "mod": "system",
-    "title": "Chọn Tệp đính kèm Tệp tin (FrmPopupAttachFile)",
+    "title": "Chọn Tệp đính kèm Tệp tin",
     "badge": "port 1:1 FrmPopupAttachFile — GPSF_GPSClaimAttachFile",
     "table": "GPSF_GPSClaimAttachFile",
     "cols": 7
@@ -8429,7 +8429,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpopupchonmaunhinhoiphieu.html",
     "mod": "finance",
-    "title": "Chọn Chon Mau NHIn Hoi Phieu (FrmPopupChonMauNHInHoiPhieu)",
+    "title": "Chọn Chon Mau NHIn Hoi Phieu",
     "badge": "port 1:1 FrmPopupChonMauNHInHoiPhieu — Bank",
     "table": "Bank",
     "cols": 15
@@ -8437,7 +8437,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpopupfile_bl.html",
     "mod": "finance",
-    "title": "Pop Up Tệp tin BL (FrmPopUpFile_BL)",
+    "title": "Pop Up Tệp tin BL",
     "badge": "port 1:1 FrmPopUpFile_BL — DealerDealAttach",
     "table": "DealerDealAttach",
     "cols": 8
@@ -8445,7 +8445,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpopuploaitien.html",
     "mod": "finance",
-    "title": "Chọn Loai Tien (FrmPopupLoaiTien)",
+    "title": "Chọn Loai Tien",
     "badge": "port 1:1 FrmPopupLoaiTien — PopupLoaiTien",
     "table": "PopupLoaiTien",
     "cols": 8
@@ -8453,7 +8453,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpopupselectedinvoice.html",
     "mod": "finance",
-    "title": "Chọn Selected Hóa đơn (FrmPopupSelectedInvoice)",
+    "title": "Chọn Selected Hóa đơn",
     "badge": "port 1:1 FrmPopupSelectedInvoice — PopupSelectedInvoice",
     "table": "PopupSelectedInvoice",
     "cols": 8
@@ -8461,7 +8461,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpopupselectedmodel.html",
     "mod": "sales",
-    "title": "Chọn Selected Dòng xe (Model) (FrmPopupSelectedModel)",
+    "title": "Chọn Selected Dòng xe (Model)",
     "badge": "port 1:1 FrmPopupSelectedModel — Model",
     "table": "Model",
     "cols": 16
@@ -8469,7 +8469,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmport.html",
     "mod": "master",
-    "title": "Cảng nhập khẩu (FrmPort)",
+    "title": "Cảng nhập khẩu",
     "badge": "port 1:1 FrmPort — Port",
     "table": "Port",
     "cols": 5
@@ -8477,7 +8477,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmporttype.html",
     "mod": "master",
-    "title": "Cảng nhập khẩu Type (FrmPortType)",
+    "title": "Cảng nhập khẩu Type",
     "badge": "port 1:1 FrmPortType — PortType",
     "table": "PortType",
     "cols": 5
@@ -8485,7 +8485,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprintbarcode.html",
     "mod": "sales",
-    "title": "In biểu mẫu Bar Code (FrmPrintBarCode)",
+    "title": "In biểu mẫu Bar Code",
     "badge": "port 1:1 FrmPrintBarCode — Vin",
     "table": "Vin",
     "cols": 5
@@ -8493,7 +8493,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprintexportsupplies.html",
     "mod": "system",
-    "title": "In biểu mẫu Xuất dữ liệu Supplies (FrmPrintExportSupplies)",
+    "title": "In biểu mẫu Xuất dữ liệu Supplies",
     "badge": "port 1:1 FrmPrintExportSupplies — PrintExportSupplies",
     "table": "PrintExportSupplies",
     "cols": 8
@@ -8501,7 +8501,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprintrdinvoice.html",
     "mod": "finance",
-    "title": "In biểu mẫu RDInvoice (FrmPrintRDInvoice)",
+    "title": "In biểu mẫu RDInvoice",
     "badge": "port 1:1 FrmPrintRDInvoice — Bank",
     "table": "Bank",
     "cols": 27
@@ -8509,7 +8509,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprintrdinvoice_base.html",
     "mod": "finance",
-    "title": "In biểu mẫu RDInvoice Base (FrmPrintRDInvoice_Base)",
+    "title": "In biểu mẫu RDInvoice Base",
     "badge": "port 1:1 FrmPrintRDInvoice_Base — Bank",
     "table": "Bank",
     "cols": 25
@@ -8517,7 +8517,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprintredeem.html",
     "mod": "finance",
-    "title": "In biểu mẫu Giải chấp / Đổi điểm (FrmPrintRedeem)",
+    "title": "In biểu mẫu Giải chấp / Đổi điểm",
     "badge": "port 1:1 FrmPrintRedeem — Bank",
     "table": "Bank",
     "cols": 26
@@ -8525,7 +8525,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprintretailcontracthtc.html",
     "mod": "sales",
-    "title": "In biểu mẫu Retail Hợp đồng HTC (FrmPrintRetailContractHTC)",
+    "title": "In biểu mẫu Retail Hợp đồng HTC",
     "badge": "port 1:1 FrmPrintRetailContractHTC — Color",
     "table": "Color",
     "cols": 54
@@ -8533,7 +8533,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprogress.html",
     "mod": "system",
-    "title": "Progress (FrmProgress)",
+    "title": "Progress",
     "badge": "port 1:1 FrmProgress — Progress",
     "table": "Progress",
     "cols": 8
@@ -8541,7 +8541,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprosessing.html",
     "mod": "system",
-    "title": "Prosessing (FrmProsessing)",
+    "title": "Prosessing",
     "badge": "port 1:1 FrmProsessing — Prosessing",
     "table": "Prosessing",
     "cols": 8
@@ -8549,7 +8549,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmql_denghigdnganhang.html",
     "mod": "finance",
-    "title": "QL De Nghi GDNgan Hang (FrmQL_DeNghiGDNganHang)",
+    "title": "QL De Nghi GDNgan Hang",
     "badge": "port 1:1 FrmQL_DeNghiGDNganHang — Bank",
     "table": "Bank",
     "cols": 59
@@ -8557,7 +8557,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmqlcvangiahan_phathanhbl.html",
     "mod": "finance",
-    "title": "QLCVan Gia Han Phat Hanh BL (FrmQLCVanGiaHan_PhatHanhBL)",
+    "title": "QLCVan Gia Han Phat Hanh BL",
     "badge": "port 1:1 FrmQLCVanGiaHan_PhatHanhBL — Bank",
     "table": "Bank",
     "cols": 56
@@ -8565,7 +8565,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmqldathangsx.html",
     "mod": "sales",
-    "title": "QLDat Hang SX (FrmQLDatHangSX)",
+    "title": "QLDat Hang SX",
     "badge": "port 1:1 FrmQLDatHangSX — CarSpec",
     "table": "CarSpec",
     "cols": 46
@@ -8573,7 +8573,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmqltientrinhcapchungchi.html",
     "mod": "master",
-    "title": "QLTien Trinh Cap Chung Chi (FrmQLTienTrinhCapChungChi)",
+    "title": "QLTien Trinh Cap Chung Chi",
     "badge": "port 1:1 FrmQLTienTrinhCapChungChi — Certificate",
     "table": "Certificate",
     "cols": 9
@@ -8581,7 +8581,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmqltientrinhthamgiakhoadt.html",
     "mod": "master",
-    "title": "QLTien Trinh Tham Gia Khoa DT (FrmQLTienTrinhThamGiaKhoaDT)",
+    "title": "QLTien Trinh Tham Gia Khoa DT",
     "badge": "port 1:1 FrmQLTienTrinhThamGiaKhoaDT — Dealer",
     "table": "Dealer",
     "cols": 5
@@ -8589,7 +8589,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmquanlylscongtac.html",
     "mod": "master",
-    "title": "Quan Ly LSCong Tac (FrmQuanLyLSCongTac)",
+    "title": "Quan Ly LSCong Tac",
     "badge": "port 1:1 FrmQuanLyLSCongTac — Dealer",
     "table": "Dealer",
     "cols": 11
@@ -8597,7 +8597,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmquanlythanhtoanavn.html",
     "mod": "sales",
-    "title": "Quan Ly Thanh Toan Màn hình AVN (FrmQuanLyThanhToanAVN)",
+    "title": "Quan Ly Thanh Toan Màn hình AVN",
     "badge": "port 1:1 FrmQuanLyThanhToanAVN — QuanLyThanhToanAVN",
     "table": "QuanLyThanhToanAVN",
     "cols": 8
@@ -8605,7 +8605,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmregtool.html",
     "mod": "system",
-    "title": "Reg Tool (FrmRegTool)",
+    "title": "Reg Tool",
     "badge": "port 1:1 FrmRegTool — RegTool",
     "table": "RegTool",
     "cols": 8
@@ -8613,7 +8613,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreporthrsalesmanofmonth.html",
     "mod": "reports",
-    "title": "Báo cáo HRSales Man Of Tháng (FrmReportHRSalesManOfMonth)",
+    "title": "Báo cáo HRSales Man Of Tháng",
     "badge": "port 1:1 FrmReportHRSalesManOfMonth — Area",
     "table": "Area",
     "cols": 7
@@ -8621,7 +8621,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreporthrsalesmanofquarter.html",
     "mod": "reports",
-    "title": "Báo cáo HRSales Man Of Quarter (FrmReportHRSalesManOfQuarter)",
+    "title": "Báo cáo HRSales Man Of Quarter",
     "badge": "port 1:1 FrmReportHRSalesManOfQuarter — Area",
     "table": "Area",
     "cols": 7
@@ -8629,7 +8629,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreporthrsalesmanofyear.html",
     "mod": "reports",
-    "title": "Báo cáo HRSales Man Of Năm (FrmReportHRSalesManOfYear)",
+    "title": "Báo cáo HRSales Man Of Năm",
     "badge": "port 1:1 FrmReportHRSalesManOfYear — Area",
     "table": "Area",
     "cols": 7
@@ -8637,7 +8637,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportmininventory.html",
     "mod": "reports",
-    "title": "Báo cáo Min Tồn kho (FrmReportMinInventory)",
+    "title": "Báo cáo Min Tồn kho",
     "badge": "port 1:1 FrmReportMinInventory — CarSpec",
     "table": "CarSpec",
     "cols": 12
@@ -8645,7 +8645,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmretailbydealer.html",
     "mod": "reports",
-    "title": "Retail By Đại lý (FrmRetailByDealer)",
+    "title": "Retail By Đại lý",
     "badge": "port 1:1 FrmRetailByDealer — Area",
     "table": "Area",
     "cols": 10
@@ -8653,7 +8653,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmretailbyspec.html",
     "mod": "reports",
-    "title": "Retail By Phiên bản (Spec) (FrmRetailBySpec)",
+    "title": "Retail By Phiên bản (Spec)",
     "badge": "port 1:1 FrmRetailBySpec — Area",
     "table": "Area",
     "cols": 7
@@ -8661,7 +8661,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrpt_carallocationbyarea.html",
     "mod": "reports",
-    "title": "Báo cáo Xe Phân bổ By Khu vực (FrmRpt_CarAllocationByArea)",
+    "title": "Báo cáo Xe Phân bổ By Khu vực",
     "badge": "port 1:1 FrmRpt_CarAllocationByArea — Rpt_CarAllocationByArea",
     "table": "Rpt_CarAllocationByArea",
     "cols": 15
@@ -8669,7 +8669,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrpt_matchinvdealerandcontract.html",
     "mod": "reports",
-    "title": "Báo cáo Match Inv Đại lý And Hợp đồng (FrmRpt_MatchInvDealerAndContract)",
+    "title": "Báo cáo Match Inv Đại lý And Hợp đồng",
     "badge": "port 1:1 FrmRpt_MatchInvDealerAndContract — Area",
     "table": "Area",
     "cols": 33
@@ -8677,7 +8677,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrpt_pivot_planretail.html",
     "mod": "reports",
-    "title": "Báo cáo Pivot Kế hoạch Retail (FrmRpt_Pivot_PlanRetail)",
+    "title": "Báo cáo Pivot Kế hoạch Retail",
     "badge": "port 1:1 FrmRpt_Pivot_PlanRetail — Area",
     "table": "Area",
     "cols": 49
@@ -8685,7 +8685,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrpt_planretail.html",
     "mod": "reports",
-    "title": "Báo cáo Kế hoạch Retail (FrmRpt_PlanRetail)",
+    "title": "Báo cáo Kế hoạch Retail",
     "badge": "port 1:1 FrmRpt_PlanRetail — Area",
     "table": "Area",
     "cols": 49
@@ -8693,7 +8693,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrpt_planretaildtl.html",
     "mod": "reports",
-    "title": "Báo cáo Kế hoạch Retail Dtl (FrmRpt_PlanRetailDtl)",
+    "title": "Báo cáo Kế hoạch Retail Dtl",
     "badge": "port 1:1 FrmRpt_PlanRetailDtl — CarSpec",
     "table": "CarSpec",
     "cols": 31
@@ -8701,7 +8701,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptbaocaocanhbaoxebanle.html",
     "mod": "reports",
-    "title": "Báo cáo Bao Cao Canh Bao Xe Ban Le (FrmRptBaoCaoCanhBaoXeBanLe)",
+    "title": "Báo cáo Bao Cao Canh Bao Xe Ban Le",
     "badge": "port 1:1 FrmRptBaoCaoCanhBaoXeBanLe — Rpt_WarningDealRetail",
     "table": "Rpt_WarningDealRetail",
     "cols": 12
@@ -8709,7 +8709,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptbckhttdiadiemdailynhanxe.html",
     "mod": "reports",
-    "title": "Báo cáo BCKHTTDia Diem Dai Ly Nhan Xe (FrmRptBCKHTTDiaDiemDaiLyNhanXe)",
+    "title": "Báo cáo BCKHTTDia Diem Dai Ly Nhan Xe",
     "badge": "port 1:1 FrmRptBCKHTTDiaDiemDaiLyNhanXe — Dealer",
     "table": "Dealer",
     "cols": 18
@@ -8717,7 +8717,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptdathanghtmv5thangtieptheo.html",
     "mod": "reports",
-    "title": "Báo cáo Dat Hang HTMV5 Thang Tiep Theo (FrmRptDatHangHTMV5ThangTiepTheo)",
+    "title": "Báo cáo Dat Hang HTMV5 Thang Tiep Theo",
     "badge": "port 1:1 FrmRptDatHangHTMV5ThangTiepTheo — Rpt_DuBaoDatHang5THTMV",
     "table": "Rpt_DuBaoDatHang5THTMV",
     "cols": 9
@@ -8725,7 +8725,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptdathanghtmv5thangtieptheodetail.html",
     "mod": "reports",
-    "title": "Báo cáo Dat Hang HTMV5 Thang Tiep Theo Chi tiết (FrmRptDatHangHTMV5ThangTiepTheoDetail)",
+    "title": "Báo cáo Dat Hang HTMV5 Thang Tiep Theo Chi tiết",
     "badge": "port 1:1 FrmRptDatHangHTMV5ThangTiepTheoDetail — Rpt_DuBaoDatHang5THTMV",
     "table": "Rpt_DuBaoDatHang5THTMV",
     "cols": 28
@@ -8733,7 +8733,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptdms40_guaranteebank.html",
     "mod": "reports",
-    "title": "Báo cáo DMS 4.0 Bảo lãnh ngân hàng Ngân hàng (FrmRptDMS40_GuaranteeBank)",
+    "title": "Báo cáo DMS 4.0 Bảo lãnh ngân hàng Ngân hàng",
     "badge": "port 1:1 FrmRptDMS40_GuaranteeBank — Bank",
     "table": "Bank",
     "cols": 63
@@ -8741,7 +8741,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptestimatedeliveryplan.html",
     "mod": "reports",
-    "title": "Báo cáo Dự kiến Giao nhận xe Kế hoạch (FrmRptEstimateDeliveryPlan)",
+    "title": "Báo cáo Dự kiến Giao nhận xe Kế hoạch",
     "badge": "port 1:1 FrmRptEstimateDeliveryPlan — CarSpec",
     "table": "CarSpec",
     "cols": 10
@@ -8749,7 +8749,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptgiaoxesaidddailydangky.html",
     "mod": "reports",
-    "title": "Báo cáo Giao Xe Sai DDDai Ly Dang Ky (FrmRptGiaoXeSaiDDDaiLyDangKy)",
+    "title": "Báo cáo Giao Xe Sai DDDai Ly Dang Ky",
     "badge": "port 1:1 FrmRptGiaoXeSaiDDDaiLyDangKy — Dealer",
     "table": "Dealer",
     "cols": 11
@@ -8757,7 +8757,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptmaster.html",
     "mod": "reports",
-    "title": "Báo cáo Master (FrmRptMaster)",
+    "title": "Báo cáo Master",
     "badge": "port 1:1 FrmRptMaster — CarPrice",
     "table": "CarPrice",
     "cols": 9
@@ -8765,7 +8765,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptmasterdata.html",
     "mod": "reports",
-    "title": "Báo cáo Master Data (FrmRptMasterData)",
+    "title": "Báo cáo Master Data",
     "badge": "port 1:1 FrmRptMasterData — Area",
     "table": "Area",
     "cols": 15
@@ -8773,7 +8773,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptpenaltypmtdelay.html",
     "mod": "reports",
-    "title": "Báo cáo Penalty Thanh toán Delay (FrmRptPenaltyPmtDelay)",
+    "title": "Báo cáo Penalty Thanh toán Delay",
     "badge": "port 1:1 FrmRptPenaltyPmtDelay — Car",
     "table": "Car",
     "cols": 40
@@ -8781,7 +8781,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptquotafordealer.html",
     "mod": "reports",
-    "title": "Báo cáo Hạn mức (Quota) For Đại lý (FrmRptQuotaForDealer)",
+    "title": "Báo cáo Hạn mức (Quota) For Đại lý",
     "badge": "port 1:1 FrmRptQuotaForDealer — CarSpec",
     "table": "CarSpec",
     "cols": 7
@@ -8789,7 +8789,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptsmcertificate.html",
     "mod": "reports",
-    "title": "Báo cáo SMCertificate (FrmRptSMCertificate)",
+    "title": "Báo cáo SMCertificate",
     "badge": "port 1:1 FrmRptSMCertificate — Certificate",
     "table": "Certificate",
     "cols": 10
@@ -8797,7 +8797,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptstockandsalesdealer.html",
     "mod": "reports",
-    "title": "Báo cáo Tồn kho And Sales Đại lý (FrmRptStockAndSalesDealer)",
+    "title": "Báo cáo Tồn kho And Sales Đại lý",
     "badge": "port 1:1 FrmRptStockAndSalesDealer — Dealer",
     "table": "Dealer",
     "cols": 8
@@ -8805,7 +8805,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptthietbiunmapchuanhapkho.html",
     "mod": "reports",
-    "title": "Báo cáo Thiet Bi Un Ghép nối Chua Nhap Kho (FrmRptThietBiUnMapChuaNhapKho)",
+    "title": "Báo cáo Thiet Bi Un Ghép nối Chua Nhap Kho",
     "badge": "port 1:1 FrmRptThietBiUnMapChuaNhapKho — Rpt_GPSDvUnMapButNotInSto",
     "table": "Rpt_GPSDvUnMapButNotInSto",
     "cols": 5
@@ -8813,7 +8813,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptupdsalesmanbydealer.html",
     "mod": "reports",
-    "title": "Báo cáo Cập nhật Sales Man By Đại lý (FrmRptUpdSalesManByDealer)",
+    "title": "Báo cáo Cập nhật Sales Man By Đại lý",
     "badge": "port 1:1 FrmRptUpdSalesManByDealer — Dealer",
     "table": "Dealer",
     "cols": 56
@@ -8821,7 +8821,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptxechuyensaivungttchinh.html",
     "mod": "reports",
-    "title": "Báo cáo Xe Chuyen Sai Vung TTChinh (FrmRptXeChuyenSaiVungTTChinh)",
+    "title": "Báo cáo Xe Chuyen Sai Vung TTChinh",
     "badge": "port 1:1 FrmRptXeChuyenSaiVungTTChinh — Dealer",
     "table": "Dealer",
     "cols": 13
@@ -8829,7 +8829,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptxenhapkhovalapgps.html",
     "mod": "reports",
-    "title": "Báo cáo Xe Nhap Kho Va Lap Thiết bị GPS (FrmRptXeNhapKhoVaLapGPS)",
+    "title": "Báo cáo Xe Nhap Kho Va Lap Thiết bị GPS",
     "badge": "port 1:1 FrmRptXeNhapKhoVaLapGPS — Rpt_CarInStoAndMapGPS",
     "table": "Rpt_CarInStoAndMapGPS",
     "cols": 10
@@ -8837,7 +8837,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsalesbase.html",
     "mod": "sales",
-    "title": "Sales Base (FrmSalesBase)",
+    "title": "Sales Base",
     "badge": "port 1:1 FrmSalesBase — SalesBase",
     "table": "SalesBase",
     "cols": 8
@@ -8845,7 +8845,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsalesgrouptype.html",
     "mod": "master",
-    "title": "Sales Nhóm quyền Type (FrmSalesGroupType)",
+    "title": "Sales Nhóm quyền Type",
     "badge": "port 1:1 FrmSalesGroupType — SGroupType",
     "table": "SGroupType",
     "cols": 8
@@ -8853,7 +8853,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsalesordertype.html",
     "mod": "master",
-    "title": "Sales Đơn hàng Type (FrmSalesOrderType)",
+    "title": "Sales Đơn hàng Type",
     "badge": "port 1:1 FrmSalesOrderType — SoType",
     "table": "SoType",
     "cols": 4
@@ -8861,7 +8861,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsalesreportbydealer.html",
     "mod": "reports",
-    "title": "Sales Báo cáo By Đại lý (FrmSalesReportByDealer)",
+    "title": "Sales Báo cáo By Đại lý",
     "badge": "port 1:1 FrmSalesReportByDealer — DOReport",
     "table": "DOReport",
     "cols": 35
@@ -8869,7 +8869,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsalesreportbymodel.html",
     "mod": "reports",
-    "title": "Sales Báo cáo By Dòng xe (Model) (FrmSalesReportByModel)",
+    "title": "Sales Báo cáo By Dòng xe (Model)",
     "badge": "port 1:1 FrmSalesReportByModel — DOReport",
     "table": "DOReport",
     "cols": 35
@@ -8877,7 +8877,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsalestype.html",
     "mod": "master",
-    "title": "Sales Type (FrmSalesType)",
+    "title": "Sales Type",
     "badge": "port 1:1 FrmSalesType — SGroupType",
     "table": "SGroupType",
     "cols": 8
@@ -8885,7 +8885,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchcar.html",
     "mod": "system",
-    "title": "Tra cứu Xe (FrmSearchCar)",
+    "title": "Tra cứu Xe",
     "badge": "port 1:1 FrmSearchCar — Area",
     "table": "Area",
     "cols": 85
@@ -8893,7 +8893,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchcar_payrediscount.html",
     "mod": "finance",
-    "title": "Tra cứu Xe Pay Re Chiết khấu (FrmSearchCar_PayReDiscount)",
+    "title": "Tra cứu Xe Pay Re Chiết khấu",
     "badge": "port 1:1 FrmSearchCar_PayReDiscount — PRD_PaymentReqDiscount_VIN",
     "table": "PRD_PaymentReqDiscount_VIN",
     "cols": 12
@@ -8901,7 +8901,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchcarfordealer.html",
     "mod": "sales",
-    "title": "Tra cứu Xe For Đại lý (FrmSearchCarForDealer)",
+    "title": "Tra cứu Xe For Đại lý",
     "badge": "port 1:1 FrmSearchCarForDealer — Car",
     "table": "Car",
     "cols": 16
@@ -8909,7 +8909,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchcarforpdi.html",
     "mod": "warehouse",
-    "title": "Tra cứu Xe For Kiểm tra PDI (FrmSearchCarForPDI)",
+    "title": "Tra cứu Xe For Kiểm tra PDI",
     "badge": "port 1:1 FrmSearchCarForPDI — Car",
     "table": "Car",
     "cols": 15
@@ -8917,7 +8917,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchcarvin.html",
     "mod": "sales",
-    "title": "Tra cứu Xe Số khung VIN (FrmSearchCarVin)",
+    "title": "Tra cứu Xe Số khung VIN",
     "badge": "port 1:1 FrmSearchCarVin — Car",
     "table": "Car",
     "cols": 26
@@ -8925,7 +8925,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchcustomer.html",
     "mod": "sales",
-    "title": "Tra cứu Khách hàng (FrmSearchCustomer)",
+    "title": "Tra cứu Khách hàng",
     "badge": "port 1:1 FrmSearchCustomer — DealerCustomer",
     "table": "DealerCustomer",
     "cols": 12
@@ -8933,7 +8933,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchdls_logcarsv.html",
     "mod": "sales",
-    "title": "Tra cứu DLS Nhật ký Xe Sv (FrmSearchDLS_LogCarSv)",
+    "title": "Tra cứu DLS Nhật ký Xe Sv",
     "badge": "port 1:1 FrmSearchDLS_LogCarSv — CarPrice",
     "table": "CarPrice",
     "cols": 17
@@ -8941,7 +8941,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchforcardeliverydate_update.html",
     "mod": "warehouse",
-    "title": "Tra cứu For Xe Giao nhận xe Date Cập nhật (FrmSearchForCarDeliveryDate_Update)",
+    "title": "Tra cứu For Xe Giao nhận xe Date Cập nhật",
     "badge": "port 1:1 FrmSearchForCarDeliveryDate_Update — Car",
     "table": "Car",
     "cols": 7
@@ -8949,7 +8949,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchforcusinvoice_update.html",
     "mod": "finance",
-    "title": "Tra cứu For Khách hàng Hóa đơn Cập nhật (FrmSearchForCusInvoice_Update)",
+    "title": "Tra cứu For Khách hàng Hóa đơn Cập nhật",
     "badge": "port 1:1 FrmSearchForCusInvoice_Update — Car",
     "table": "Car",
     "cols": 6
@@ -8957,7 +8957,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchfordlr_contract_update.html",
     "mod": "finance",
-    "title": "Tra cứu For Đại lý Hợp đồng Cập nhật (FrmSearchForDlr_Contract_Update)",
+    "title": "Tra cứu For Đại lý Hợp đồng Cập nhật",
     "badge": "port 1:1 FrmSearchForDlr_Contract_Update — Bank",
     "table": "Bank",
     "cols": 6
@@ -8965,7 +8965,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchfordlr_contract_updatesmcode.html",
     "mod": "sales",
-    "title": "Tra cứu For Đại lý Hợp đồng Cập nhật SMCode (FrmSearchForDlr_Contract_UpdateSMCode)",
+    "title": "Tra cứu For Đại lý Hợp đồng Cập nhật SMCode",
     "badge": "port 1:1 FrmSearchForDlr_Contract_UpdateSMCode — Dlr_Contract",
     "table": "Dlr_Contract",
     "cols": 5
@@ -8973,7 +8973,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchfordls_deal_updatebankcode.html",
     "mod": "finance",
-    "title": "Tra cứu For DLS Giao dịch bán lẻ Cập nhật Ngân hàng Code (FrmSearchForDLS_Deal_UpdateBankCode)",
+    "title": "Tra cứu For DLS Giao dịch bán lẻ Cập nhật Ngân hàng Code",
     "badge": "port 1:1 FrmSearchForDLS_Deal_UpdateBankCode — DealerDeal",
     "table": "DealerDeal",
     "cols": 5
@@ -8981,7 +8981,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchforupdatedepartmentandsmtype.html",
     "mod": "master",
-    "title": "Tra cứu For Cập nhật Phòng ban And SMType (FrmSearchForUpdateDepartmentAndSMType)",
+    "title": "Tra cứu For Cập nhật Phòng ban And SMType",
     "badge": "port 1:1 FrmSearchForUpdateDepartmentAndSMType — Mst_DlSalesMan",
     "table": "Mst_DlSalesMan",
     "cols": 9
@@ -8989,7 +8989,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchforupdatedlvstartdate.html",
     "mod": "warehouse",
-    "title": "Tra cứu For Cập nhật Giao xe Start Date (FrmSearchForUpdateDlvStartDate)",
+    "title": "Tra cứu For Cập nhật Giao xe Start Date",
     "badge": "port 1:1 FrmSearchForUpdateDlvStartDate — Car",
     "table": "Car",
     "cols": 6
@@ -8997,7 +8997,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchforupdateprovinceanddistrict.html",
     "mod": "warehouse",
-    "title": "Tra cứu For Cập nhật Tỉnh / Thành phố And Quận / Huyện (FrmSearchForUpdateProvinceAndDistrict)",
+    "title": "Tra cứu For Cập nhật Tỉnh / Thành phố And Quận / Huyện",
     "badge": "port 1:1 FrmSearchForUpdateProvinceAndDistrict — Sto_DlvMinutes",
     "table": "Sto_DlvMinutes",
     "cols": 7
@@ -9005,7 +9005,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchguarantee.html",
     "mod": "finance",
-    "title": "Tra cứu Bảo lãnh ngân hàng (FrmSearchGuarantee)",
+    "title": "Tra cứu Bảo lãnh ngân hàng",
     "badge": "port 1:1 FrmSearchGuarantee — Bank",
     "table": "Bank",
     "cols": 12
@@ -9013,7 +9013,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchmodel.html",
     "mod": "master",
-    "title": "Tra cứu Dòng xe (Model) (FrmSearchModel)",
+    "title": "Tra cứu Dòng xe (Model)",
     "badge": "port 1:1 FrmSearchModel — CarModel",
     "table": "CarModel",
     "cols": 6
@@ -9021,7 +9021,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchretailcontract.html",
     "mod": "sales",
-    "title": "Tra cứu Retail Hợp đồng (FrmSearchRetailContract)",
+    "title": "Tra cứu Retail Hợp đồng",
     "badge": "port 1:1 FrmSearchRetailContract — CarSpec",
     "table": "CarSpec",
     "cols": 39
@@ -9029,7 +9029,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchsalesman.html",
     "mod": "sales",
-    "title": "Tra cứu Sales Man (FrmSearchSalesMan)",
+    "title": "Tra cứu Sales Man",
     "badge": "port 1:1 FrmSearchSalesMan — Certificate",
     "table": "Certificate",
     "cols": 33
@@ -9037,7 +9037,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchso.html",
     "mod": "sales",
-    "title": "Tra cứu Đơn đặt hàng (SO) (FrmSearchSO)",
+    "title": "Tra cứu Đơn đặt hàng (SO)",
     "badge": "port 1:1 FrmSearchSO — Ord_SalesOrder",
     "table": "Ord_SalesOrder",
     "cols": 10
@@ -9045,7 +9045,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchvin.html",
     "mod": "system",
-    "title": "Tra cứu Số khung VIN (FrmSearchVin)",
+    "title": "Tra cứu Số khung VIN",
     "badge": "port 1:1 FrmSearchVin — CarSpec",
     "table": "CarSpec",
     "cols": 20
@@ -9053,7 +9053,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchvinforcbreq.html",
     "mod": "system",
-    "title": "Tra cứu Số khung VIN For CBreq (FrmSearchVinForCBreq)",
+    "title": "Tra cứu Số khung VIN For CBreq",
     "badge": "port 1:1 FrmSearchVinForCBreq — CarSpec",
     "table": "CarSpec",
     "cols": 25
@@ -9061,7 +9061,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchvinforhtcinvoice.html",
     "mod": "finance",
-    "title": "Tra cứu Số khung VIN For HTCInvoice (FrmSearchVinForHTCInvoice)",
+    "title": "Tra cứu Số khung VIN For HTCInvoice",
     "badge": "port 1:1 FrmSearchVinForHTCInvoice — CarSpec",
     "table": "CarSpec",
     "cols": 29
@@ -9069,7 +9069,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchvinforinsurancereq.html",
     "mod": "service",
-    "title": "Tra cứu Số khung VIN For Bảo hiểm Đề nghị (FrmSearchVinForInsuranceReq)",
+    "title": "Tra cứu Số khung VIN For Bảo hiểm Đề nghị",
     "badge": "port 1:1 FrmSearchVinForInsuranceReq — CarSpec",
     "table": "CarSpec",
     "cols": 9
@@ -9077,7 +9077,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchvinforpl.html",
     "mod": "warehouse",
-    "title": "Tra cứu Số khung VIN For PL (FrmSearchVinForPL)",
+    "title": "Tra cứu Số khung VIN For PL",
     "badge": "port 1:1 FrmSearchVinForPL — PDI_VIN",
     "table": "PDI_VIN",
     "cols": 14
@@ -9085,7 +9085,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchvinforrdinvoice.html",
     "mod": "finance",
-    "title": "Tra cứu Số khung VIN For RDInvoice (FrmSearchVinForRDInvoice)",
+    "title": "Tra cứu Số khung VIN For RDInvoice",
     "badge": "port 1:1 FrmSearchVinForRDInvoice — Car",
     "table": "Car",
     "cols": 25
@@ -9093,7 +9093,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchvinforredeem.html",
     "mod": "finance",
-    "title": "Tra cứu Số khung VIN For Giải chấp / Đổi điểm (FrmSearchVinForRedeem)",
+    "title": "Tra cứu Số khung VIN For Giải chấp / Đổi điểm",
     "badge": "port 1:1 FrmSearchVinForRedeem — Bank",
     "table": "Bank",
     "cols": 26
@@ -9101,7 +9101,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchvinfortcginvoice.html",
     "mod": "finance",
-    "title": "Tra cứu Số khung VIN For TCGInvoice (FrmSearchVinForTCGInvoice)",
+    "title": "Tra cứu Số khung VIN For TCGInvoice",
     "badge": "port 1:1 FrmSearchVinForTCGInvoice — CarSpec",
     "table": "CarSpec",
     "cols": 26
@@ -9109,7 +9109,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchvinrearcbtransreqdt.html",
     "mod": "system",
-    "title": "Tra cứu Số khung VIN Rear CBTrans Đề nghị DT (FrmSearchVinRearCBTransReqDT)",
+    "title": "Tra cứu Số khung VIN Rear CBTrans Đề nghị DT",
     "badge": "port 1:1 FrmSearchVinRearCBTransReqDT — CarSpec",
     "table": "CarSpec",
     "cols": 12
@@ -9117,7 +9117,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchvinreartransreq.html",
     "mod": "system",
-    "title": "Tra cứu Số khung VIN Rear Giao dịch Đề nghị (FrmSearchVinRearTransReq)",
+    "title": "Tra cứu Số khung VIN Rear Giao dịch Đề nghị",
     "badge": "port 1:1 FrmSearchVinRearTransReq — CarSpec",
     "table": "CarSpec",
     "cols": 13
@@ -9125,7 +9125,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsetupmapvinfornewproducts.html",
     "mod": "master",
-    "title": "Set Up Ghép nối Số khung VIN For New Products (FrmSetUpMapVinForNewProducts)",
+    "title": "Set Up Ghép nối Số khung VIN For New Products",
     "badge": "port 1:1 FrmSetUpMapVinForNewProducts — CarSpec",
     "table": "CarSpec",
     "cols": 9
@@ -9133,7 +9133,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmshareinfodeliveryplan.html",
     "mod": "reports",
-    "title": "Share Thông tin Giao nhận xe Kế hoạch (FrmShareInfoDeliveryPlan)",
+    "title": "Share Thông tin Giao nhận xe Kế hoạch",
     "badge": "port 1:1 FrmShareInfoDeliveryPlan — Car",
     "table": "Car",
     "cols": 22
@@ -9141,7 +9141,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmshowpopupmodel.html",
     "mod": "master",
-    "title": "Show Cửa sổ chọn Dòng xe (Model) (FrmShowPopupModel)",
+    "title": "Show Cửa sổ chọn Dòng xe (Model)",
     "badge": "port 1:1 FrmShowPopupModel — CarModel",
     "table": "CarModel",
     "cols": 13
@@ -9149,7 +9149,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmshowreport.html",
     "mod": "reports",
-    "title": "Show Báo cáo (FrmShowReport)",
+    "title": "Show Báo cáo",
     "badge": "port 1:1 FrmShowReport — VAT_HTCInvoiceDetail",
     "table": "VAT_HTCInvoiceDetail",
     "cols": 5
@@ -9157,7 +9157,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmshowreportnew.html",
     "mod": "reports",
-    "title": "Show Báo cáo New (FrmShowReportNew)",
+    "title": "Show Báo cáo New",
     "badge": "port 1:1 FrmShowReportNew — ShowReportNew",
     "table": "ShowReportNew",
     "cols": 8
@@ -9165,7 +9165,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmst_mininvbalance_viewrpt.html",
     "mod": "master",
-    "title": "St Min Inv Số dư / Tồn Xem chi tiết Báo cáo (FrmSt_MinInvBalance_ViewRpt)",
+    "title": "St Min Inv Số dư / Tồn Xem chi tiết Báo cáo",
     "badge": "port 1:1 FrmSt_MinInvBalance_ViewRpt — CarSpec",
     "table": "CarSpec",
     "cols": 8
@@ -9173,7 +9173,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstatusstockreport.html",
     "mod": "reports",
-    "title": "Trạng thái Tồn kho Báo cáo (FrmStatusStockReport)",
+    "title": "Trạng thái Tồn kho Báo cáo",
     "badge": "port 1:1 FrmStatusStockReport — Inventory",
     "table": "Inventory",
     "cols": 10
@@ -9181,7 +9181,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstobalancegps.html",
     "mod": "warehouse",
-    "title": "Kho Số dư / Tồn Thiết bị GPS (FrmStoBalanceGPS)",
+    "title": "Kho Số dư / Tồn Thiết bị GPS",
     "badge": "port 1:1 FrmStoBalanceGPS — Sto_StoBalanceGPS",
     "table": "Sto_StoBalanceGPS",
     "cols": 7
@@ -9189,7 +9189,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsupport_dlr_contract_updatesmcode.html",
     "mod": "sales",
-    "title": "Hỗ trợ nghiệp vụ Đại lý Hợp đồng Cập nhật SMCode (FrmSupport_Dlr_Contract_UpdateSMCode)",
+    "title": "Hỗ trợ nghiệp vụ Đại lý Hợp đồng Cập nhật SMCode",
     "badge": "port 1:1 FrmSupport_Dlr_Contract_UpdateSMCode — Dlr_Contract",
     "table": "Dlr_Contract",
     "cols": 8
@@ -9197,7 +9197,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsupportcardeliverydate_update.html",
     "mod": "warehouse",
-    "title": "Hỗ trợ nghiệp vụ Xe Giao nhận xe Date Cập nhật (FrmSupportCarDeliveryDate_Update)",
+    "title": "Hỗ trợ nghiệp vụ Xe Giao nhận xe Date Cập nhật",
     "badge": "port 1:1 FrmSupportCarDeliveryDate_Update — Car",
     "table": "Car",
     "cols": 9
@@ -9205,7 +9205,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsupportcusinvoice_update.html",
     "mod": "finance",
-    "title": "Hỗ trợ nghiệp vụ Khách hàng Hóa đơn Cập nhật (FrmSupportCusInvoice_Update)",
+    "title": "Hỗ trợ nghiệp vụ Khách hàng Hóa đơn Cập nhật",
     "badge": "port 1:1 FrmSupportCusInvoice_Update — Car",
     "table": "Car",
     "cols": 8
@@ -9213,7 +9213,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsupportdlr_contract_updatesalestype.html",
     "mod": "sales",
-    "title": "Hỗ trợ nghiệp vụ Đại lý Hợp đồng Cập nhật Sales Type (FrmSupportDlr_Contract_UpdateSalesType)",
+    "title": "Hỗ trợ nghiệp vụ Đại lý Hợp đồng Cập nhật Sales Type",
     "badge": "port 1:1 FrmSupportDlr_Contract_UpdateSalesType — Dlr_Contract",
     "table": "Dlr_Contract",
     "cols": 7
@@ -9221,7 +9221,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsupportdls_deal_updatebankcode.html",
     "mod": "finance",
-    "title": "Hỗ trợ nghiệp vụ DLS Giao dịch bán lẻ Cập nhật Ngân hàng Code (FrmSupportDLS_Deal_UpdateBankCode)",
+    "title": "Hỗ trợ nghiệp vụ DLS Giao dịch bán lẻ Cập nhật Ngân hàng Code",
     "badge": "port 1:1 FrmSupportDLS_Deal_UpdateBankCode — Bank",
     "table": "Bank",
     "cols": 9
@@ -9229,7 +9229,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsupportsto_dlvminutes_delete.html",
     "mod": "warehouse",
-    "title": "Hỗ trợ nghiệp vụ Kho Giao xe Biên bản Xóa (FrmSupportSto_DlvMinutes_Delete)",
+    "title": "Hỗ trợ nghiệp vụ Kho Giao xe Biên bản Xóa",
     "badge": "port 1:1 FrmSupportSto_DlvMinutes_Delete — Car",
     "table": "Car",
     "cols": 8
@@ -9237,7 +9237,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsupportupdatedepartmentandsmtype.html",
     "mod": "system",
-    "title": "Hỗ trợ nghiệp vụ Cập nhật Phòng ban And SMType (FrmSupportUpdateDepartmentAndSMType)",
+    "title": "Hỗ trợ nghiệp vụ Cập nhật Phòng ban And SMType",
     "badge": "port 1:1 FrmSupportUpdateDepartmentAndSMType — Department",
     "table": "Department",
     "cols": 11
@@ -9245,7 +9245,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtaobaocaodukiendathang.html",
     "mod": "reports",
-    "title": "Tạo mới Bao Cao Du Kien Dat Hang (FrmTaoBaoCaoDuKienDatHang)",
+    "title": "Tạo mới Bao Cao Du Kien Dat Hang",
     "badge": "port 1:1 FrmTaoBaoCaoDuKienDatHang — BPL_BusinessPlan",
     "table": "BPL_BusinessPlan",
     "cols": 18
@@ -9253,7 +9253,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtaocvangiahan_phathanhbl.html",
     "mod": "finance",
-    "title": "Tạo mới CVan Gia Han Phat Hanh BL (FrmTaoCVanGiaHan_PhatHanhBL)",
+    "title": "Tạo mới CVan Gia Han Phat Hanh BL",
     "badge": "port 1:1 FrmTaoCVanGiaHan_PhatHanhBL — Bank",
     "table": "Bank",
     "cols": 36
@@ -9261,7 +9261,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtaomoikhkinhdoanh.html",
     "mod": "sales",
-    "title": "Tạo mới Moi KHKinh Doanh (FrmTaoMoiKHKinhDoanh)",
+    "title": "Tạo mới Moi KHKinh Doanh",
     "badge": "port 1:1 FrmTaoMoiKHKinhDoanh — BPL_BusinessPlanDtl",
     "table": "BPL_BusinessPlanDtl",
     "cols": 45
@@ -9269,7 +9269,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtaothanhtoanavn_addcar.html",
     "mod": "sales",
-    "title": "Tạo mới Thanh Toan Màn hình AVN Thêm mới Xe (FrmTaoThanhToanAVN_AddCar)",
+    "title": "Tạo mới Thanh Toan Màn hình AVN Thêm mới Xe",
     "badge": "port 1:1 FrmTaoThanhToanAVN_AddCar — TaoThanhToanAVN_AddCar",
     "table": "TaoThanhToanAVN_AddCar",
     "cols": 8
@@ -9277,7 +9277,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtaothanhtoangps_addcar.html",
     "mod": "sales",
-    "title": "Tạo mới Thanh Toan Thiết bị GPS Thêm mới Xe (FrmTaoThanhToanGPS_AddCar)",
+    "title": "Tạo mới Thanh Toan Thiết bị GPS Thêm mới Xe",
     "badge": "port 1:1 FrmTaoThanhToanGPS_AddCar — TaoThanhToanGPS_AddCar",
     "table": "TaoThanhToanGPS_AddCar",
     "cols": 8
@@ -9285,7 +9285,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtaothanhtoanvantaibaohiem_addcar.html",
     "mod": "sales",
-    "title": "Tạo mới Thanh Toan Van Tai Bao Hiem Thêm mới Xe (FrmTaoThanhToanVanTaiBaoHiem_AddCar)",
+    "title": "Tạo mới Thanh Toan Van Tai Bao Hiem Thêm mới Xe",
     "badge": "port 1:1 FrmTaoThanhToanVanTaiBaoHiem_AddCar — TaoThanhToanVanTaiBaoHiem_AddCar",
     "table": "TaoThanhToanVanTaiBaoHiem_AddCar",
     "cols": 8
@@ -9293,7 +9293,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtcgcarprice.html",
     "mod": "master",
-    "title": "TCGCar Bảng giá (FrmTCGCarPrice)",
+    "title": "TCGCar Bảng giá",
     "badge": "port 1:1 FrmTCGCarPrice — CarPrice",
     "table": "CarPrice",
     "cols": 5
@@ -9301,7 +9301,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtest.html",
     "mod": "finance",
-    "title": "Xe lái thử (FrmTest)",
+    "title": "Xe lái thử",
     "badge": "port 1:1 FrmTest — Test",
     "table": "Test",
     "cols": 8
@@ -9309,7 +9309,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmthuhoihdhtc.html",
     "mod": "finance",
-    "title": "Thu Hoi HDHTC (FrmThuHoiHDHTC)",
+    "title": "Thu Hoi HDHTC",
     "badge": "port 1:1 FrmThuHoiHDHTC — Dealer",
     "table": "Dealer",
     "cols": 7
@@ -9317,7 +9317,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmthuhoihdtcg.html",
     "mod": "finance",
-    "title": "Thu Hoi HDTCG (FrmThuHoiHDTCG)",
+    "title": "Thu Hoi HDTCG",
     "badge": "port 1:1 FrmThuHoiHDTCG — Dealer",
     "table": "Dealer",
     "cols": 6
@@ -9325,7 +9325,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmton_hosonganhang.html",
     "mod": "reports",
-    "title": "Ton Ho Đơn đặt hàng (SO) Ngan Hang (FrmTon_HoSoNganHang)",
+    "title": "Ton Ho Đơn đặt hàng (SO) Ngan Hang",
     "badge": "port 1:1 FrmTon_HoSoNganHang — Bank",
     "table": "Bank",
     "cols": 17
@@ -9333,7 +9333,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtonkho.html",
     "mod": "reports",
-    "title": "Tonkho (FrmTonkho)",
+    "title": "Tonkho",
     "badge": "port 1:1 FrmTonkho — CarModel",
     "table": "CarModel",
     "cols": 44
@@ -9341,7 +9341,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtonkhodl.html",
     "mod": "reports",
-    "title": "Ton Kho DL (FrmTonKhoDL)",
+    "title": "Ton Kho DL",
     "badge": "port 1:1 FrmTonKhoDL — CarSpec",
     "table": "CarSpec",
     "cols": 7
@@ -9349,7 +9349,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtonkhohtc.html",
     "mod": "reports",
-    "title": "Tonkho HTC (FrmTonkhoHTC)",
+    "title": "Tonkho HTC",
     "badge": "port 1:1 FrmTonkhoHTC — Color",
     "table": "Color",
     "cols": 5
@@ -9357,7 +9357,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtonpi.html",
     "mod": "reports",
-    "title": "Ton Hóa đơn chiếu lệ (PI) (FrmTonPI)",
+    "title": "Ton Hóa đơn chiếu lệ (PI)",
     "badge": "port 1:1 FrmTonPI — CO",
     "table": "CO",
     "cols": 7
@@ -9365,7 +9365,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtonpifortspplan.html",
     "mod": "reports",
-    "title": "Ton PIFor Tsp Kế hoạch (FrmTonPIForTspPlan)",
+    "title": "Ton PIFor Tsp Kế hoạch",
     "badge": "port 1:1 FrmTonPIForTspPlan — CarSpec",
     "table": "CarSpec",
     "cols": 15
@@ -9373,7 +9373,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtplistfakevin.html",
     "mod": "sales",
-    "title": "TPList Fake Số khung VIN (FrmTPListFakeVin)",
+    "title": "TPList Fake Số khung VIN",
     "badge": "port 1:1 FrmTPListFakeVin — DoDetail",
     "table": "DoDetail",
     "cols": 20
@@ -9381,7 +9381,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtranspbase.html",
     "mod": "warehouse",
-    "title": "Vận tải Base (FrmTranspBase)",
+    "title": "Vận tải Base",
     "badge": "port 1:1 FrmTranspBase — TranspBase",
     "table": "TranspBase",
     "cols": 8
@@ -9389,7 +9389,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtransploading.html",
     "mod": "warehouse",
-    "title": "Vận tải Loading (FrmTranspLoading)",
+    "title": "Vận tải Loading",
     "badge": "port 1:1 FrmTranspLoading — TranspLoading",
     "table": "TranspLoading",
     "cols": 8
@@ -9397,7 +9397,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtransplogin.html",
     "mod": "warehouse",
-    "title": "Vận tải Đăng nhập (FrmTranspLogin)",
+    "title": "Vận tải Đăng nhập",
     "badge": "port 1:1 FrmTranspLogin — TranspLogin",
     "table": "TranspLogin",
     "cols": 8
@@ -9405,7 +9405,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtranspmain.html",
     "mod": "warehouse",
-    "title": "Vận tải Main (FrmTranspMain)",
+    "title": "Vận tải Main",
     "badge": "port 1:1 FrmTranspMain — TranspMain",
     "table": "TranspMain",
     "cols": 8
@@ -9413,7 +9413,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtransportercar.html",
     "mod": "master",
-    "title": "Nhà vận tải Xe (FrmTransporterCar)",
+    "title": "Nhà vận tải Xe",
     "badge": "port 1:1 FrmTransporterCar — Mst_TransporterCar",
     "table": "Mst_TransporterCar",
     "cols": 7
@@ -9421,7 +9421,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtransporterdriver.html",
     "mod": "master",
-    "title": "Nhà vận tải Tài xế (FrmTransporterDriver)",
+    "title": "Nhà vận tải Tài xế",
     "badge": "port 1:1 FrmTransporterDriver — Mst_TransporterDriver",
     "table": "Mst_TransporterDriver",
     "cols": 6
@@ -9429,7 +9429,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtransppivottranspplan.html",
     "mod": "warehouse",
-    "title": "Vận tải Pivot Vận tải Kế hoạch (FrmTranspPivotTranspPlan)",
+    "title": "Vận tải Pivot Vận tải Kế hoạch",
     "badge": "port 1:1 FrmTranspPivotTranspPlan — Model",
     "table": "Model",
     "cols": 11
@@ -9437,7 +9437,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmunmaprecover.html",
     "mod": "warehouse",
-    "title": "Unmap Recover (FrmUnmapRecover)",
+    "title": "Unmap Recover",
     "badge": "port 1:1 FrmUnmapRecover — Sto_StoBalanceGPS",
     "table": "Sto_StoBalanceGPS",
     "cols": 20
@@ -9445,7 +9445,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmupdate_so_approved_date.html",
     "mod": "sales",
-    "title": "Cập nhật Đơn đặt hàng (SO) Approved Date (FrmUpdate_SO_Approved_Date)",
+    "title": "Cập nhật Đơn đặt hàng (SO) Approved Date",
     "badge": "port 1:1 FrmUpdate_SO_Approved_Date — Ord_SalesOrder",
     "table": "Ord_SalesOrder",
     "cols": 11
@@ -9453,7 +9453,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmupdatedeal.html",
     "mod": "sales",
-    "title": "Cập nhật Giao dịch bán lẻ (FrmUpdateDeal)",
+    "title": "Cập nhật Giao dịch bán lẻ",
     "badge": "port 1:1 FrmUpdateDeal — UpdateDeal",
     "table": "UpdateDeal",
     "cols": 8
@@ -9461,7 +9461,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmupdategrtfile.html",
     "mod": "finance",
-    "title": "Cập nhật Bảo lãnh Tệp tin (FrmUpdateGrtFile)",
+    "title": "Cập nhật Bảo lãnh Tệp tin",
     "badge": "port 1:1 FrmUpdateGrtFile — Pmt_GuaranteeAttachFile",
     "table": "Pmt_GuaranteeAttachFile",
     "cols": 6
@@ -9469,7 +9469,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmupdatesalesman.html",
     "mod": "master",
-    "title": "Cập nhật Sales Man (FrmUpdateSalesMan)",
+    "title": "Cập nhật Sales Man",
     "badge": "port 1:1 FrmUpdateSalesMan — Certificate",
     "table": "Certificate",
     "cols": 44
@@ -9477,7 +9477,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmupdatesupport.html",
     "mod": "master",
-    "title": "Cập nhật Hỗ trợ nghiệp vụ (FrmUpdateSupport)",
+    "title": "Cập nhật Hỗ trợ nghiệp vụ",
     "badge": "port 1:1 FrmUpdateSupport — DealerDeal",
     "table": "DealerDeal",
     "cols": 6
@@ -9485,7 +9485,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmvinhistorymap.html",
     "mod": "system",
-    "title": "Số khung VIN History Ghép nối (FrmVinHistoryMap)",
+    "title": "Số khung VIN History Ghép nối",
     "badge": "port 1:1 FrmVinHistoryMap — Rpt_StoTransactionGPS_MapAndUnMap",
     "table": "Rpt_StoTransactionGPS_MapAndUnMap",
     "cols": 5
@@ -9493,7 +9493,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmvinmap.html",
     "mod": "sales",
-    "title": "Số khung VIN Ghép nối (FrmVinMap)",
+    "title": "Số khung VIN Ghép nối",
     "badge": "port 1:1 FrmVinMap — Car",
     "table": "Car",
     "cols": 46
@@ -9501,7 +9501,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmvinunmap.html",
     "mod": "sales",
-    "title": "Số khung VIN Unmap (FrmVinUnmap)",
+    "title": "Số khung VIN Unmap",
     "badge": "port 1:1 FrmVinUnmap — Car",
     "table": "Car",
     "cols": 20
@@ -9509,7 +9509,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmwsurl.html",
     "mod": "system",
-    "title": "Ws Url (FrmWsUrl)",
+    "title": "Ws Url",
     "badge": "port 1:1 FrmWsUrl — WsUrl",
     "table": "WsUrl",
     "cols": 8
@@ -9517,7 +9517,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmxethieubbbg.html",
     "mod": "reports",
-    "title": "Xe Thieu BBBG (FrmXeThieuBBBG)",
+    "title": "Xe Thieu BBBG",
     "badge": "port 1:1 FrmXeThieuBBBG — Dealer",
     "table": "Dealer",
     "cols": 14
@@ -9525,7 +9525,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmxntquyendoino.html",
     "mod": "reports",
-    "title": "XNTQuyen Doi No (FrmXNTQuyenDoiNo)",
+    "title": "XNTQuyen Doi No",
     "badge": "port 1:1 FrmXNTQuyenDoiNo — XNTQuyenDoiNo",
     "table": "XNTQuyenDoiNo",
     "cols": 8
@@ -9533,7 +9533,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmxuathoso.html",
     "mod": "reports",
-    "title": "Xuat Ho Đơn đặt hàng (SO) (FrmXuatHoSo)",
+    "title": "Xuat Ho Đơn đặt hàng (SO)",
     "badge": "port 1:1 FrmXuatHoSo — Car_DocReqDtl",
     "table": "Car_DocReqDtl",
     "cols": 7
@@ -9541,7 +9541,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmxuatkho.html",
     "mod": "reports",
-    "title": "Xuat Kho (FrmXuatKho)",
+    "title": "Xuat Kho",
     "badge": "port 1:1 FrmXuatKho — Dealer",
     "table": "Dealer",
     "cols": 29
@@ -9557,7 +9557,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcampaignsearch.html",
     "mod": "master",
-    "title": "Chiến dịch Tra cứu (FrmCampaignSearch)",
+    "title": "Chiến dịch Tra cứu",
     "badge": "port 1:1 FrmCampaignSearch — Campaign",
     "table": "Campaign",
     "cols": 6
@@ -9565,7 +9565,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcavitysearch.html",
     "mod": "master",
-    "title": "Khoang sửa chữa Tra cứu (FrmCavitySearch)",
+    "title": "Khoang sửa chữa Tra cứu",
     "badge": "port 1:1 FrmCavitySearch — Cavity",
     "table": "Cavity",
     "cols": 10
@@ -9573,7 +9573,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcusdebitsearch.html",
     "mod": "finance",
-    "title": "Khách hàng Công nợ Tra cứu (FrmCusDebitSearch)",
+    "title": "Khách hàng Công nợ Tra cứu",
     "badge": "port 1:1 FrmCusDebitSearch — CusDebitPayment",
     "table": "CusDebitPayment",
     "cols": 6
@@ -9581,7 +9581,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomercarsearch.html",
     "mod": "service",
-    "title": "Khách hàng Xe Tra cứu (FrmCustomerCarSearch)",
+    "title": "Khách hàng Xe Tra cứu",
     "badge": "port 1:1 FrmCustomerCarSearch — Model",
     "table": "Model",
     "cols": 20
@@ -9589,7 +9589,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomergroupsearch.html",
     "mod": "master",
-    "title": "Khách hàng Nhóm quyền Tra cứu (FrmCustomerGroupSearch)",
+    "title": "Khách hàng Nhóm quyền Tra cứu",
     "badge": "port 1:1 FrmCustomerGroupSearch — CustomerGroup",
     "table": "CustomerGroup",
     "cols": 8
@@ -9597,7 +9597,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomertype.html",
     "mod": "service",
-    "title": "Khách hàng Type (FrmCustomerType)",
+    "title": "Khách hàng Type",
     "badge": "port 1:1 FrmCustomerType — SerMSTCustomerType",
     "table": "SerMSTCustomerType",
     "cols": 6
@@ -9605,7 +9605,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmengineersearch.html",
     "mod": "master",
-    "title": "Kỹ thuật viên Tra cứu (FrmEngineerSearch)",
+    "title": "Kỹ thuật viên Tra cứu",
     "badge": "port 1:1 FrmEngineerSearch — Engineer",
     "table": "Engineer",
     "cols": 6
@@ -9613,7 +9613,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminsurancecontractsearch.html",
     "mod": "master",
-    "title": "Bảo hiểm Hợp đồng Tra cứu (FrmInsuranceContractSearch)",
+    "title": "Bảo hiểm Hợp đồng Tra cứu",
     "badge": "port 1:1 FrmInsuranceContractSearch — Insurance",
     "table": "Insurance",
     "cols": 9
@@ -9621,7 +9621,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmjdpowertermsearch.html",
     "mod": "master",
-    "title": "JDPower Term Tra cứu (FrmJDPowerTermSearch)",
+    "title": "JDPower Term Tra cứu",
     "badge": "port 1:1 FrmJDPowerTermSearch — JDP_Mst_JDPowerTerm",
     "table": "JDP_Mst_JDPowerTerm",
     "cols": 6
@@ -9629,7 +9629,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpartpricesearch.html",
     "mod": "service",
-    "title": "Phụ tùng Bảng giá Tra cứu (FrmPartPriceSearch)",
+    "title": "Phụ tùng Bảng giá Tra cứu",
     "badge": "port 1:1 FrmPartPriceSearch — SerCar",
     "table": "SerCar",
     "cols": 12
@@ -9637,7 +9637,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreq_partprice_detail.html",
     "mod": "master",
-    "title": "Đề nghị Phụ tùng Bảng giá Chi tiết (FrmReq_PartPrice_Detail)",
+    "title": "Đề nghị Phụ tùng Bảng giá Chi tiết",
     "badge": "port 1:1 FrmReq_PartPrice_Detail — Mst_DeliveryForm",
     "table": "Mst_DeliveryForm",
     "cols": 20
@@ -9645,7 +9645,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreq_partpricemng.html",
     "mod": "master",
-    "title": "Đề nghị Phụ tùng Bảng giá Quản lý (FrmReq_PartPriceMng)",
+    "title": "Đề nghị Phụ tùng Bảng giá Quản lý",
     "badge": "port 1:1 FrmReq_PartPriceMng — Mst_DeliveryForm",
     "table": "Mst_DeliveryForm",
     "cols": 21
@@ -9653,7 +9653,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmservicepackagesearch.html",
     "mod": "service",
-    "title": "Dịch vụ Package Tra cứu (FrmServicePackageSearch)",
+    "title": "Dịch vụ Package Tra cứu",
     "badge": "port 1:1 FrmServicePackageSearch — SerServicePackage",
     "table": "SerServicePackage",
     "cols": 7
@@ -9661,7 +9661,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsmsaccount.html",
     "mod": "service",
-    "title": "SMSAccount (FrmSMSAccount)",
+    "title": "SMSAccount",
     "badge": "port 1:1 FrmSMSAccount — SMSAccount",
     "table": "SMSAccount",
     "cols": 8
@@ -9669,7 +9669,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstockadjsearch.html",
     "mod": "service",
-    "title": "Tồn kho Adj Tra cứu (FrmStockAdjSearch)",
+    "title": "Tồn kho Adj Tra cứu",
     "badge": "port 1:1 FrmStockAdjSearch — SerInvStockAdj",
     "table": "SerInvStockAdj",
     "cols": 6
@@ -9677,7 +9677,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstockinsearch.html",
     "mod": "service",
-    "title": "Tồn kho In Tra cứu (FrmStockInSearch)",
+    "title": "Tồn kho In Tra cứu",
     "badge": "port 1:1 FrmStockInSearch — SerInvStockIn",
     "table": "SerInvStockIn",
     "cols": 14
@@ -9685,7 +9685,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstockoutordersearch.html",
     "mod": "service",
-    "title": "Tồn kho Out Đơn hàng Tra cứu (FrmStockOutOrderSearch)",
+    "title": "Tồn kho Out Đơn hàng Tra cứu",
     "badge": "port 1:1 FrmStockOutOrderSearch — SerCar",
     "table": "SerCar",
     "cols": 24
@@ -9693,7 +9693,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstockoutsearch.html",
     "mod": "service",
-    "title": "Tồn kho Out Tra cứu (FrmStockOutSearch)",
+    "title": "Tồn kho Out Tra cứu",
     "badge": "port 1:1 FrmStockOutSearch — SerCar",
     "table": "SerCar",
     "cols": 27
@@ -9701,7 +9701,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtstpart_search.html",
     "mod": "service",
-    "title": "TSTPart Tra cứu (FrmTSTPart_Search)",
+    "title": "TSTPart Tra cứu",
     "badge": "port 1:1 FrmTSTPart_Search — TST_Mst_Part",
     "table": "TST_Mst_Part",
     "cols": 28
@@ -9709,7 +9709,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frm2019_rptpivot_instock_byhtcvinvoice.html",
     "mod": "reports",
-    "title": "2019 Báo cáo Pivot Instock By HTCVInvoice (Frm2019_RptPivot_Instock_ByHTCVInvoice)",
+    "title": "2019 Báo cáo Pivot Instock By HTCVInvoice",
     "badge": "port 1:1 Frm2019_RptPivot_Instock_ByHTCVInvoice — Area",
     "table": "Area",
     "cols": 22
@@ -9717,7 +9717,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frm2019_rptpivot_ordsalesdetail_byhtcvinvoice.html",
     "mod": "reports",
-    "title": "2019 Báo cáo Pivot Ord Sales Chi tiết By HTCVInvoice (Frm2019_RptPivot_OrdSalesDetail_ByHTCVInvoice)",
+    "title": "2019 Báo cáo Pivot Ord Sales Chi tiết By HTCVInvoice",
     "badge": "port 1:1 Frm2019_RptPivot_OrdSalesDetail_ByHTCVInvoice — Area",
     "table": "Area",
     "cols": 13
@@ -9725,7 +9725,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frm2019_rptpivot_vathtcvinvoice_bymonth.html",
     "mod": "reports",
-    "title": "2019 Báo cáo Pivot VATHTCVInvoice By Tháng (Frm2019_RptPivot_VATHTCVInvoice_ByMonth)",
+    "title": "2019 Báo cáo Pivot VATHTCVInvoice By Tháng",
     "badge": "port 1:1 Frm2019_RptPivot_VATHTCVInvoice_ByMonth — Area",
     "table": "Area",
     "cols": 23
@@ -9733,7 +9733,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frm_phhdcho.html",
     "mod": "finance",
-    "title": "PHHDCho (Frm_PHHDCho)",
+    "title": "PHHDCho",
     "badge": "port 1:1 Frm_PHHDCho — _PHHDCho",
     "table": "_PHHDCho",
     "cols": 8
@@ -9741,7 +9741,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frm_rptpivottonhoso.html",
     "mod": "reports",
-    "title": "Báo cáo Pivot Ton Ho Đơn đặt hàng (SO) (Frm_RptPivotTonHoSo)",
+    "title": "Báo cáo Pivot Ton Ho Đơn đặt hàng (SO)",
     "badge": "port 1:1 Frm_RptPivotTonHoSo — Rpt_InvCarDocument_01",
     "table": "Rpt_InvCarDocument_01",
     "cols": 16
@@ -9749,7 +9749,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmautofillmulti.html",
     "mod": "service",
-    "title": "Auto Fill Multi (FrmAutoFillMulti)",
+    "title": "Auto Fill Multi",
     "badge": "port 1:1 FrmAutoFillMulti — SerROServiceItems",
     "table": "SerROServiceItems",
     "cols": 21
@@ -9757,7 +9757,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmautosendconfiglist.html",
     "mod": "service",
-    "title": "Auto Send Cấu hình Danh sách (FrmAutoSendConfigList)",
+    "title": "Auto Send Cấu hình Danh sách",
     "badge": "port 1:1 FrmAutoSendConfigList — Email_ConfigSendAuto",
     "table": "Email_ConfigSendAuto",
     "cols": 9
@@ -9765,7 +9765,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmautosendconfiglist_menu.html",
     "mod": "service",
-    "title": "Auto Send Cấu hình Danh sách menu (FrmAutoSendConfigList_menu)",
+    "title": "Auto Send Cấu hình Danh sách menu",
     "badge": "port 1:1 FrmAutoSendConfigList_menu — Email_ConfigSendAuto",
     "table": "Email_ConfigSendAuto",
     "cols": 9
@@ -9773,7 +9773,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbank_statementpaymenta.html",
     "mod": "finance",
-    "title": "Ngân hàng Statement Thanh toán A (FrmBank_StatementPaymentA)",
+    "title": "Ngân hàng Statement Thanh toán A",
     "badge": "port 1:1 FrmBank_StatementPaymentA — Bank",
     "table": "Bank",
     "cols": 20
@@ -9781,7 +9781,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbaocaobanbuon.html",
     "mod": "reports",
-    "title": "Bao Cao Ban Buon (FrmBaoCaoBanBuon)",
+    "title": "Bao Cao Ban Buon",
     "badge": "port 1:1 FrmBaoCaoBanBuon — CarSpec",
     "table": "CarSpec",
     "cols": 6
@@ -9789,7 +9789,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbaocaobanle.html",
     "mod": "reports",
-    "title": "Bao Cao Ban Le (FrmBaoCaoBanLe)",
+    "title": "Bao Cao Ban Le",
     "badge": "port 1:1 FrmBaoCaoBanLe — CarSpec",
     "table": "CarSpec",
     "cols": 5
@@ -9797,7 +9797,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbravo.html",
     "mod": "service",
-    "title": "Bravo (FrmBravo)",
+    "title": "Bravo",
     "badge": "port 1:1 FrmBravo — Bravo",
     "table": "Bravo",
     "cols": 8
@@ -9805,7 +9805,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbulletindealersearch.html",
     "mod": "service",
-    "title": "Thông báo kỹ thuật Đại lý Tra cứu (FrmBulletinDealerSearch)",
+    "title": "Thông báo kỹ thuật Đại lý Tra cứu",
     "badge": "port 1:1 FrmBulletinDealerSearch — _Blt_Bulletin",
     "table": "_Blt_Bulletin",
     "cols": 7
@@ -9813,7 +9813,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbulletinhtcmodify.html",
     "mod": "service",
-    "title": "Thông báo kỹ thuật HTCModify (FrmBulletinHTCModify)",
+    "title": "Thông báo kỹ thuật HTCModify",
     "badge": "port 1:1 FrmBulletinHTCModify — _Blt_Bulletin",
     "table": "_Blt_Bulletin",
     "cols": 12
@@ -9821,7 +9821,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmbulletinhtcsearch.html",
     "mod": "service",
-    "title": "Thông báo kỹ thuật HTCSearch (FrmBulletinHTCSearch)",
+    "title": "Thông báo kỹ thuật HTCSearch",
     "badge": "port 1:1 FrmBulletinHTCSearch — _Blt_Bulletin",
     "table": "_Blt_Bulletin",
     "cols": 14
@@ -9829,7 +9829,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcamexportrpt.html",
     "mod": "service",
-    "title": "Cam Xuất dữ liệu Báo cáo (FrmCamExportRpt)",
+    "title": "Cam Xuất dữ liệu Báo cáo",
     "badge": "port 1:1 FrmCamExportRpt — Campaign",
     "table": "Campaign",
     "cols": 23
@@ -9837,7 +9837,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcamp_customerlist.html",
     "mod": "master",
-    "title": "Camp Khách hàng Danh sách (FrmCamp_CustomerList)",
+    "title": "Camp Khách hàng Danh sách",
     "badge": "port 1:1 FrmCamp_CustomerList — Model",
     "table": "Model",
     "cols": 22
@@ -9845,7 +9845,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmchartwarrantyarea.html",
     "mod": "reports",
-    "title": "Chart Bảo hành Khu vực (FrmChartWarrantyArea)",
+    "title": "Chart Bảo hành Khu vực",
     "badge": "port 1:1 FrmChartWarrantyArea — ChartWarrantyArea",
     "table": "ChartWarrantyArea",
     "cols": 8
@@ -9853,7 +9853,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmchartwarrantymodel.html",
     "mod": "reports",
-    "title": "Chart Bảo hành Dòng xe (Model) (FrmChartWarrantyModel)",
+    "title": "Chart Bảo hành Dòng xe (Model)",
     "badge": "port 1:1 FrmChartWarrantyModel — ChartWarrantyModel",
     "table": "ChartWarrantyModel",
     "cols": 8
@@ -9861,7 +9861,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmchartwarrantymonth.html",
     "mod": "reports",
-    "title": "Chart Bảo hành Tháng (FrmChartWarrantyMonth)",
+    "title": "Chart Bảo hành Tháng",
     "badge": "port 1:1 FrmChartWarrantyMonth — ChartWarrantyMonth",
     "table": "ChartWarrantyMonth",
     "cols": 8
@@ -9869,7 +9869,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmchitietkhieunai.html",
     "mod": "service",
-    "title": "Chi Tiet Khieu Nai (FrmChiTietKhieuNai)",
+    "title": "Chi Tiet Khieu Nai",
     "badge": "port 1:1 FrmChiTietKhieuNai — ChiTietKhieuNai",
     "table": "ChiTietKhieuNai",
     "cols": 8
@@ -9877,7 +9877,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmchondaidien.html",
     "mod": "sales",
-    "title": "Chon Dai Dien (FrmChonDaiDien)",
+    "title": "Chon Dai Dien",
     "badge": "port 1:1 FrmChonDaiDien — ChonDaiDien",
     "table": "ChonDaiDien",
     "cols": 8
@@ -9885,7 +9885,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcontact.html",
     "mod": "service",
-    "title": "Contact (FrmContact)",
+    "title": "Contact",
     "badge": "port 1:1 FrmContact — Contact",
     "table": "Contact",
     "cols": 8
@@ -9893,7 +9893,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcsccustomercare24h.html",
     "mod": "service",
-    "title": "CSCCustomer Care24h (FrmCSCCustomerCare24h)",
+    "title": "CSCCustomer Care24h",
     "badge": "port 1:1 FrmCSCCustomerCare24h — CSCCustomerCare24h",
     "table": "CSCCustomerCare24h",
     "cols": 8
@@ -9901,7 +9901,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcsccustomercare72h.html",
     "mod": "service",
-    "title": "CSCCustomer Care72h (FrmCSCCustomerCare72h)",
+    "title": "CSCCustomer Care72h",
     "badge": "port 1:1 FrmCSCCustomerCare72h — CSCCustomerCare72h",
     "table": "CSCCustomerCare72h",
     "cols": 8
@@ -9909,7 +9909,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcsccustomercaredob.html",
     "mod": "service",
-    "title": "CSCCustomer Care DOB (FrmCSCCustomerCareDOB)",
+    "title": "CSCCustomer Care DOB",
     "badge": "port 1:1 FrmCSCCustomerCareDOB — CSCCustomerCareDOB",
     "table": "CSCCustomerCareDOB",
     "cols": 8
@@ -9917,7 +9917,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcsccustomercaremaintance.html",
     "mod": "service",
-    "title": "CSCCustomer Care Maintance (FrmCSCCustomerCareMaintance)",
+    "title": "CSCCustomer Care Maintance",
     "badge": "port 1:1 FrmCSCCustomerCareMaintance — CSCCustomerCareMaintance",
     "table": "CSCCustomerCareMaintance",
     "cols": 8
@@ -9925,7 +9925,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomercare24h.html",
     "mod": "service",
-    "title": "Khách hàng Care24h (FrmCustomerCare24h)",
+    "title": "Khách hàng Care24h",
     "badge": "port 1:1 FrmCustomerCare24h — Model",
     "table": "Model",
     "cols": 44
@@ -9933,7 +9933,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomercarebth.html",
     "mod": "service",
-    "title": "Khách hàng Care Bth (FrmCustomerCareBth)",
+    "title": "Khách hàng Care Bth",
     "badge": "port 1:1 FrmCustomerCareBth — Model",
     "table": "Model",
     "cols": 16
@@ -9941,7 +9941,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomercarebthupdate.html",
     "mod": "service",
-    "title": "Khách hàng Care Bth Cập nhật (FrmCustomerCareBthUpdate)",
+    "title": "Khách hàng Care Bth Cập nhật",
     "badge": "port 1:1 FrmCustomerCareBthUpdate — SerCustomerCareBth",
     "table": "SerCustomerCareBth",
     "cols": 10
@@ -9949,7 +9949,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomercaremaceapointdate.html",
     "mod": "service",
-    "title": "Khách hàng Care Mace Apoint Date (FrmCustomerCareMaceApointDate)",
+    "title": "Khách hàng Care Mace Apoint Date",
     "badge": "port 1:1 FrmCustomerCareMaceApointDate — Model",
     "table": "Model",
     "cols": 28
@@ -9957,7 +9957,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomercaremaceupdate.html",
     "mod": "service",
-    "title": "Khách hàng Care Mace Cập nhật (FrmCustomerCareMaceUpdate)",
+    "title": "Khách hàng Care Mace Cập nhật",
     "badge": "port 1:1 FrmCustomerCareMaceUpdate — SerCustomerCareMace",
     "table": "SerCustomerCareMace",
     "cols": 5
@@ -9965,7 +9965,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomercarereport.html",
     "mod": "service",
-    "title": "Khách hàng Care Báo cáo (FrmCustomerCareReport)",
+    "title": "Khách hàng Care Báo cáo",
     "badge": "port 1:1 FrmCustomerCareReport — CustomerCareReport",
     "table": "CustomerCareReport",
     "cols": 8
@@ -9973,7 +9973,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomerdetailinfo.html",
     "mod": "master",
-    "title": "Khách hàng Chi tiết Thông tin (FrmCustomerDetailInfo)",
+    "title": "Khách hàng Chi tiết Thông tin",
     "badge": "port 1:1 FrmCustomerDetailInfo — Mst_District",
     "table": "Mst_District",
     "cols": 19
@@ -9981,7 +9981,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomergroupmodify.html",
     "mod": "master",
-    "title": "Khách hàng Nhóm quyền Modify (FrmCustomerGroupModify)",
+    "title": "Khách hàng Nhóm quyền Modify",
     "badge": "port 1:1 FrmCustomerGroupModify — CustomerGroup",
     "table": "CustomerGroup",
     "cols": 11
@@ -9989,7 +9989,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomerinfosearch.html",
     "mod": "service",
-    "title": "Khách hàng Thông tin Tra cứu (FrmCustomerInfoSearch)",
+    "title": "Khách hàng Thông tin Tra cứu",
     "badge": "port 1:1 FrmCustomerInfoSearch — SerCustomer",
     "table": "SerCustomer",
     "cols": 8
@@ -9997,7 +9997,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomerlist.html",
     "mod": "service",
-    "title": "Khách hàng Danh sách (FrmCustomerList)",
+    "title": "Khách hàng Danh sách",
     "badge": "port 1:1 FrmCustomerList — Insurance",
     "table": "Insurance",
     "cols": 49
@@ -10005,7 +10005,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomermainternancesearch.html",
     "mod": "service",
-    "title": "Khách hàng Mainternance Tra cứu (FrmCustomerMainternanceSearch)",
+    "title": "Khách hàng Mainternance Tra cứu",
     "badge": "port 1:1 FrmCustomerMainternanceSearch — CustomerMainternanceSearch",
     "table": "CustomerMainternanceSearch",
     "cols": 8
@@ -10013,7 +10013,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomernormal.html",
     "mod": "service",
-    "title": "Khách hàng Normal (FrmCustomerNormal)",
+    "title": "Khách hàng Normal",
     "badge": "port 1:1 FrmCustomerNormal — SerCustomer",
     "table": "SerCustomer",
     "cols": 6
@@ -10021,7 +10021,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustomersearch.html",
     "mod": "service",
-    "title": "Khách hàng Tra cứu (FrmCustomerSearch)",
+    "title": "Khách hàng Tra cứu",
     "badge": "port 1:1 FrmCustomerSearch — Model",
     "table": "Model",
     "cols": 13
@@ -10029,7 +10029,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustype.html",
     "mod": "master",
-    "title": "Khách hàng Type (FrmCusType)",
+    "title": "Khách hàng Type",
     "badge": "port 1:1 FrmCusType — SerMSTCustomerType",
     "table": "SerMSTCustomerType",
     "cols": 5
@@ -10037,7 +10037,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmcustypemodify.html",
     "mod": "master",
-    "title": "Khách hàng Type Modify (FrmCusTypeModify)",
+    "title": "Khách hàng Type Modify",
     "badge": "port 1:1 FrmCusTypeModify — SerMSTCustomerType",
     "table": "SerMSTCustomerType",
     "cols": 5
@@ -10045,7 +10045,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdealerhistorysharedisplay.html",
     "mod": "service",
-    "title": "Đại lý History Share Display (FrmDealerHistoryShareDisplay)",
+    "title": "Đại lý History Share Display",
     "badge": "port 1:1 FrmDealerHistoryShareDisplay — Engineer",
     "table": "Engineer",
     "cols": 30
@@ -10053,7 +10053,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdebitshow.html",
     "mod": "reports",
-    "title": "Công nợ Show (FrmDebitShow)",
+    "title": "Công nợ Show",
     "badge": "port 1:1 FrmDebitShow — Payment",
     "table": "Payment",
     "cols": 8
@@ -10061,7 +10061,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmdlr_pdirequest.html",
     "mod": "warehouse",
-    "title": "Đại lý PDIRequest (FrmDlr_PDIRequest)",
+    "title": "Đại lý PDIRequest",
     "badge": "port 1:1 FrmDlr_PDIRequest — Dlr_PDIRequestDtl",
     "table": "Dlr_PDIRequestDtl",
     "cols": 17
@@ -10069,7 +10069,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmduyetdngc.html",
     "mod": "sales",
-    "title": "Duyet DNGC (FrmDuyetDNGC)",
+    "title": "Duyet DNGC",
     "badge": "port 1:1 FrmDuyetDNGC — RD_ReqRedeem",
     "table": "RD_ReqRedeem",
     "cols": 25
@@ -10077,7 +10077,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmemail_configcreate.html",
     "mod": "service",
-    "title": "Email Cấu hình Tạo mới (FrmEmail_ConfigCreate)",
+    "title": "Email Cấu hình Tạo mới",
     "badge": "port 1:1 FrmEmail_ConfigCreate — Email_Config",
     "table": "Email_Config",
     "cols": 8
@@ -10085,7 +10085,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmemail_customerlist.html",
     "mod": "service",
-    "title": "Email Khách hàng Danh sách (FrmEmail_CustomerList)",
+    "title": "Email Khách hàng Danh sách",
     "badge": "port 1:1 FrmEmail_CustomerList — Model",
     "table": "Model",
     "cols": 11
@@ -10093,7 +10093,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmemail_loading.html",
     "mod": "service",
-    "title": "Email Loading (FrmEmail_Loading)",
+    "title": "Email Loading",
     "badge": "port 1:1 FrmEmail_Loading — Email_Loading",
     "table": "Email_Loading",
     "cols": 8
@@ -10101,7 +10101,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmemail_reportautosend.html",
     "mod": "service",
-    "title": "Email Báo cáo Auto Send (FrmEmail_ReportAutoSend)",
+    "title": "Email Báo cáo Auto Send",
     "badge": "port 1:1 FrmEmail_ReportAutoSend — Email_ConfigSendAuto",
     "table": "Email_ConfigSendAuto",
     "cols": 11
@@ -10109,7 +10109,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmemail_search.html",
     "mod": "service",
-    "title": "Email Tra cứu (FrmEmail_Search)",
+    "title": "Email Tra cứu",
     "badge": "port 1:1 FrmEmail_Search — Email_BatchSendEmail",
     "table": "Email_BatchSendEmail",
     "cols": 14
@@ -10117,7 +10117,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmemail_tempemaillist.html",
     "mod": "service",
-    "title": "Email Temp Email Danh sách (FrmEmail_TempEmailList)",
+    "title": "Email Temp Email Danh sách",
     "badge": "port 1:1 FrmEmail_TempEmailList — Email_TempEmail",
     "table": "Email_TempEmail",
     "cols": 6
@@ -10125,7 +10125,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmemail_tempemaillist_menu.html",
     "mod": "service",
-    "title": "Email Temp Email Danh sách menu (FrmEmail_TempEmailList_menu)",
+    "title": "Email Temp Email Danh sách menu",
     "badge": "port 1:1 FrmEmail_TempEmailList_menu — Email_TempEmail",
     "table": "Email_TempEmail",
     "cols": 6
@@ -10133,7 +10133,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmemployeecreate.html",
     "mod": "master",
-    "title": "Employee Tạo mới (FrmEmployeeCreate)",
+    "title": "Employee Tạo mới",
     "badge": "port 1:1 FrmEmployeeCreate — Engineer",
     "table": "Engineer",
     "cols": 11
@@ -10141,7 +10141,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmemployeesearch.html",
     "mod": "master",
-    "title": "Employee Tra cứu (FrmEmployeeSearch)",
+    "title": "Employee Tra cứu",
     "badge": "port 1:1 FrmEmployeeSearch — Engineer",
     "table": "Engineer",
     "cols": 12
@@ -10149,7 +10149,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmgrouprepairsearch.html",
     "mod": "master",
-    "title": "Nhóm quyền Sửa chữa Tra cứu (FrmGroupRepairSearch)",
+    "title": "Nhóm quyền Sửa chữa Tra cứu",
     "badge": "port 1:1 FrmGroupRepairSearch — GroupRepair",
     "table": "GroupRepair",
     "cols": 10
@@ -10157,7 +10157,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmhistorygxdk.html",
     "mod": "service",
-    "title": "History GXDK (FrmHistoryGXDK)",
+    "title": "History GXDK",
     "badge": "port 1:1 FrmHistoryGXDK — SerCar",
     "table": "SerCar",
     "cols": 5
@@ -10165,7 +10165,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmhtcupdatewarrantyregistrationdate.html",
     "mod": "service",
-    "title": "HTCUpdate Bảo hành Registration Date (FrmHTCUpdateWarrantyRegistrationDate)",
+    "title": "HTCUpdate Bảo hành Registration Date",
     "badge": "port 1:1 FrmHTCUpdateWarrantyRegistrationDate — SerCar",
     "table": "SerCar",
     "cols": 34
@@ -10173,7 +10173,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmimportexcel.html",
     "mod": "service",
-    "title": "Nhập Excel Excel (FrmImportExcel)",
+    "title": "Nhập Excel Excel",
     "badge": "port 1:1 FrmImportExcel — Model",
     "table": "Model",
     "cols": 39
@@ -10181,7 +10181,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmimportserpartoo.html",
     "mod": "service",
-    "title": "Nhập Excel Dịch vụ Phụ tùng OO (FrmImportSerPartOO)",
+    "title": "Nhập Excel Dịch vụ Phụ tùng OO",
     "badge": "port 1:1 FrmImportSerPartOO — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 11
@@ -10189,7 +10189,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminfor.html",
     "mod": "master",
-    "title": "Infor (FrmInfor)",
+    "title": "Infor",
     "badge": "port 1:1 FrmInfor — Infor",
     "table": "Infor",
     "cols": 8
@@ -10197,7 +10197,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminsurancemodify.html",
     "mod": "master",
-    "title": "Bảo hiểm Modify (FrmInsuranceModify)",
+    "title": "Bảo hiểm Modify",
     "badge": "port 1:1 FrmInsuranceModify — Insurance",
     "table": "Insurance",
     "cols": 13
@@ -10205,7 +10205,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminsurancereport.html",
     "mod": "service",
-    "title": "Bảo hiểm Báo cáo (FrmInsuranceReport)",
+    "title": "Bảo hiểm Báo cáo",
     "badge": "port 1:1 FrmInsuranceReport — Insurance",
     "table": "Insurance",
     "cols": 8
@@ -10213,7 +10213,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminsurancesearch.html",
     "mod": "master",
-    "title": "Bảo hiểm Tra cứu (FrmInsuranceSearch)",
+    "title": "Bảo hiểm Tra cứu",
     "badge": "port 1:1 FrmInsuranceSearch — Insurance",
     "table": "Insurance",
     "cols": 10
@@ -10221,7 +10221,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminvcode_location.html",
     "mod": "finance",
-    "title": "Inv Code Location (FrmInvCode_Location)",
+    "title": "Inv Code Location",
     "badge": "port 1:1 FrmInvCode_Location — Ser_SupplierPaymentDtl",
     "table": "Ser_SupplierPaymentDtl",
     "cols": 19
@@ -10261,7 +10261,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminvoiceshow.html",
     "mod": "reports",
-    "title": "Hóa đơn Show (FrmInvoiceShow)",
+    "title": "Hóa đơn Show",
     "badge": "port 1:1 FrmInvoiceShow — Mst_District",
     "table": "Mst_District",
     "cols": 6
@@ -10269,7 +10269,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminvreportlistreport.html",
     "mod": "service",
-    "title": "Inv Báo cáo Danh sách Báo cáo (FrmInvReportListReport)",
+    "title": "Inv Báo cáo Danh sách Báo cáo",
     "badge": "port 1:1 FrmInvReportListReport — SerMstSupplier",
     "table": "SerMstSupplier",
     "cols": 7
@@ -10277,7 +10277,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frminvreportshow.html",
     "mod": "reports",
-    "title": "Inv Báo cáo Show (FrmInvReportShow)",
+    "title": "Inv Báo cáo Show",
     "badge": "port 1:1 FrmInvReportShow — InvReportShow",
     "table": "InvReportShow",
     "cols": 8
@@ -10285,7 +10285,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmlistdealer.html",
     "mod": "service",
-    "title": "Danh sách Đại lý (FrmListDealer)",
+    "title": "Danh sách Đại lý",
     "badge": "port 1:1 FrmListDealer — Dealer",
     "table": "Dealer",
     "cols": 5
@@ -10293,7 +10293,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmlistdealerupdate.html",
     "mod": "service",
-    "title": "Danh sách Đại lý Cập nhật (FrmListDealerUpdate)",
+    "title": "Danh sách Đại lý Cập nhật",
     "badge": "port 1:1 FrmListDealerUpdate — Dealer",
     "table": "Dealer",
     "cols": 5
@@ -10301,7 +10301,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmloading_form.html",
     "mod": "service",
-    "title": "Loading Form (FrmLoading_Form)",
+    "title": "Loading Form",
     "badge": "port 1:1 FrmLoading_Form — Loading_Form",
     "table": "Loading_Form",
     "cols": 8
@@ -10309,7 +10309,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmloadingprocessbar.html",
     "mod": "service",
-    "title": "Loading Process Bar (FrmLoadingProcessBar)",
+    "title": "Loading Process Bar",
     "badge": "port 1:1 FrmLoadingProcessBar — LoadingProcessBar",
     "table": "LoadingProcessBar",
     "cols": 8
@@ -10317,7 +10317,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmlocationcreate.html",
     "mod": "master",
-    "title": "Location Tạo mới (FrmLocationCreate)",
+    "title": "Location Tạo mới",
     "badge": "port 1:1 FrmLocationCreate — SerMstLocation",
     "table": "SerMstLocation",
     "cols": 11
@@ -10325,7 +10325,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmlocationmodify.html",
     "mod": "master",
-    "title": "Location Modify (FrmLocationModify)",
+    "title": "Location Modify",
     "badge": "port 1:1 FrmLocationModify — SerMstLocation",
     "table": "SerMstLocation",
     "cols": 11
@@ -10333,7 +10333,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmlocationsearch.html",
     "mod": "master",
-    "title": "Location Tra cứu (FrmLocationSearch)",
+    "title": "Location Tra cứu",
     "badge": "port 1:1 FrmLocationSearch — SerMstLocation",
     "table": "SerMstLocation",
     "cols": 7
@@ -10341,7 +10341,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmember_voucher.html",
     "mod": "service",
-    "title": "Member Phiếu ưu đãi (FrmMember_Voucher)",
+    "title": "Member Phiếu ưu đãi",
     "badge": "port 1:1 FrmMember_Voucher — Crd_MemberVoucher",
     "table": "Crd_MemberVoucher",
     "cols": 8
@@ -10349,7 +10349,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmessageboxupdatestatusro.html",
     "mod": "service",
-    "title": "Message Box Cập nhật Trạng thái Lệnh sửa chữa (RO) (FrmMessageBoxUpdateStatusRO)",
+    "title": "Message Box Cập nhật Trạng thái Lệnh sửa chữa (RO)",
     "badge": "port 1:1 FrmMessageBoxUpdateStatusRO — MessageBoxUpdateStatusRO",
     "table": "MessageBoxUpdateStatusRO",
     "cols": 8
@@ -10357,7 +10357,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmnggrtdetail.html",
     "mod": "finance",
-    "title": "Quản lý Bảo lãnh Chi tiết (FrmMngGrtDetail)",
+    "title": "Quản lý Bảo lãnh Chi tiết",
     "badge": "port 1:1 FrmMngGrtDetail — ApproveStatus",
     "table": "ApproveStatus",
     "cols": 54
@@ -10365,7 +10365,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmodelcreate.html",
     "mod": "master",
-    "title": "Dòng xe (Model) Tạo mới (FrmModelCreate)",
+    "title": "Dòng xe (Model) Tạo mới",
     "badge": "port 1:1 FrmModelCreate — Model",
     "table": "Model",
     "cols": 7
@@ -10373,7 +10373,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmodelmodify.html",
     "mod": "master",
-    "title": "Dòng xe (Model) Modify (FrmModelModify)",
+    "title": "Dòng xe (Model) Modify",
     "badge": "port 1:1 FrmModelModify — Model",
     "table": "Model",
     "cols": 8
@@ -10381,7 +10381,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmodelsearch.html",
     "mod": "master",
-    "title": "Dòng xe (Model) Tra cứu (FrmModelSearch)",
+    "title": "Dòng xe (Model) Tra cứu",
     "badge": "port 1:1 FrmModelSearch — Model",
     "table": "Model",
     "cols": 6
@@ -10389,7 +10389,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_deliveryformmng.html",
     "mod": "master",
-    "title": "Danh mục Giao nhận xe Form Quản lý (FrmMst_DeliveryFormMng)",
+    "title": "Danh mục Giao nhận xe Form Quản lý",
     "badge": "port 1:1 FrmMst_DeliveryFormMng — Mst_DeliveryForm",
     "table": "Mst_DeliveryForm",
     "cols": 6
@@ -10397,7 +10397,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_deliverylocation.html",
     "mod": "master",
-    "title": "Danh mục Giao nhận xe Location (FrmMst_DeliveryLocation)",
+    "title": "Danh mục Giao nhận xe Location",
     "badge": "port 1:1 FrmMst_DeliveryLocation — Dealer",
     "table": "Dealer",
     "cols": 8
@@ -10405,7 +10405,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_deliverylocationmng.html",
     "mod": "master",
-    "title": "Danh mục Giao nhận xe Location Quản lý (FrmMst_DeliveryLocationMng)",
+    "title": "Danh mục Giao nhận xe Location Quản lý",
     "badge": "port 1:1 FrmMst_DeliveryLocationMng — Dealer",
     "table": "Dealer",
     "cols": 10
@@ -10413,7 +10413,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_doatcondition.html",
     "mod": "master",
-    "title": "Danh mục DOATCondition (FrmMst_DOATCondition)",
+    "title": "Danh mục DOATCondition",
     "badge": "port 1:1 FrmMst_DOATCondition — Area",
     "table": "Area",
     "cols": 6
@@ -10421,7 +10421,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_doatconditioncreate.html",
     "mod": "master",
-    "title": "Danh mục DOATCondition Tạo mới (FrmMst_DOATConditionCreate)",
+    "title": "Danh mục DOATCondition Tạo mới",
     "badge": "port 1:1 FrmMst_DOATConditionCreate — Bank",
     "table": "Bank",
     "cols": 21
@@ -10429,7 +10429,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_ordercomplainimagetypemng.html",
     "mod": "master",
-    "title": "Danh mục Đơn hàng Khiếu nại Image Type Quản lý (FrmMst_OrderComplainImageTypeMng)",
+    "title": "Danh mục Đơn hàng Khiếu nại Image Type Quản lý",
     "badge": "port 1:1 FrmMst_OrderComplainImageTypeMng — Mst_OrderComplainImageType",
     "table": "Mst_OrderComplainImageType",
     "cols": 6
@@ -10437,7 +10437,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmst_ordercomplaintypemng.html",
     "mod": "master",
-    "title": "Danh mục Đơn hàng Khiếu nại Type Quản lý (FrmMst_OrderComplainTypeMng)",
+    "title": "Danh mục Đơn hàng Khiếu nại Type Quản lý",
     "badge": "port 1:1 FrmMst_OrderComplainTypeMng — Mst_DeliveryForm",
     "table": "Mst_DeliveryForm",
     "cols": 6
@@ -10445,7 +10445,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmstbomcreate.html",
     "mod": "master",
-    "title": "Danh mục BOMCreate (FrmMstBOMCreate)",
+    "title": "Danh mục BOMCreate",
     "badge": "port 1:1 FrmMstBOMCreate — Mst_BOM",
     "table": "Mst_BOM",
     "cols": 8
@@ -10453,7 +10453,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmstsuppliermodify.html",
     "mod": "master",
-    "title": "Danh mục Nhà cung cấp Modify (FrmMstSupplierModify)",
+    "title": "Danh mục Nhà cung cấp Modify",
     "badge": "port 1:1 FrmMstSupplierModify — MstSupplierModify",
     "table": "MstSupplierModify",
     "cols": 8
@@ -10461,7 +10461,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmstsuppliersearch.html",
     "mod": "master",
-    "title": "Danh mục Nhà cung cấp Tra cứu (FrmMstSupplierSearch)",
+    "title": "Danh mục Nhà cung cấp Tra cứu",
     "badge": "port 1:1 FrmMstSupplierSearch — SerMstSupplier",
     "table": "SerMstSupplier",
     "cols": 6
@@ -10469,7 +10469,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmstwarrantyextensionitemmng.html",
     "mod": "master",
-    "title": "Danh mục Bảo hành Extension Item Quản lý (FrmMstWarrantyExtensionItemMng)",
+    "title": "Danh mục Bảo hành Extension Item Quản lý",
     "badge": "port 1:1 FrmMstWarrantyExtensionItemMng — Common",
     "table": "Common",
     "cols": 6
@@ -10477,7 +10477,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmmstwarrantyimagetypemng.html",
     "mod": "master",
-    "title": "Danh mục Bảo hành Image Type Quản lý (FrmMstWarrantyImageTypeMng)",
+    "title": "Danh mục Bảo hành Image Type Quản lý",
     "badge": "port 1:1 FrmMstWarrantyImageTypeMng — Common",
     "table": "Common",
     "cols": 12
@@ -10485,7 +10485,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewmsgdeliverycar.html",
     "mod": "warehouse",
-    "title": "New Msg Giao nhận xe Xe (FrmNewMsgDeliveryCar)",
+    "title": "New Msg Giao nhận xe Xe",
     "badge": "port 1:1 FrmNewMsgDeliveryCar — Car",
     "table": "Car",
     "cols": 23
@@ -10493,7 +10493,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmonlycarsearchpublic.html",
     "mod": "service",
-    "title": "Only Xe Tra cứu Public (FrmOnlyCarSearchPublic)",
+    "title": "Only Xe Tra cứu Public",
     "badge": "port 1:1 FrmOnlyCarSearchPublic — Model",
     "table": "Model",
     "cols": 15
@@ -10501,7 +10501,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmorderpartcreate.html",
     "mod": "service",
-    "title": "Đơn hàng Phụ tùng Tạo mới (FrmOrderPartCreate)",
+    "title": "Đơn hàng Phụ tùng Tạo mới",
     "badge": "port 1:1 FrmOrderPartCreate — SerInvStockInDetail",
     "table": "SerInvStockInDetail",
     "cols": 28
@@ -10509,7 +10509,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmorderpartmodify.html",
     "mod": "service",
-    "title": "Đơn hàng Phụ tùng Modify (FrmOrderPartModify)",
+    "title": "Đơn hàng Phụ tùng Modify",
     "badge": "port 1:1 FrmOrderPartModify — SerInvStockIn",
     "table": "SerInvStockIn",
     "cols": 40
@@ -10517,7 +10517,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmorderpartsearchpart.html",
     "mod": "service",
-    "title": "Đơn hàng Phụ tùng Tra cứu Phụ tùng (FrmOrderPartSearchPart)",
+    "title": "Đơn hàng Phụ tùng Tra cứu Phụ tùng",
     "badge": "port 1:1 FrmOrderPartSearchPart — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 10
@@ -10525,7 +10525,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmorderpartstocksearch.html",
     "mod": "service",
-    "title": "Đơn hàng Phụ tùng Tồn kho Tra cứu (FrmOrderPartStockSearch)",
+    "title": "Đơn hàng Phụ tùng Tồn kho Tra cứu",
     "badge": "port 1:1 FrmOrderPartStockSearch — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 15
@@ -10533,7 +10533,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmparam.html",
     "mod": "master",
-    "title": "Tham số (FrmParam)",
+    "title": "Tham số",
     "badge": "port 1:1 FrmParam — Param",
     "table": "Param",
     "cols": 7
@@ -10541,7 +10541,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmparaminventory.html",
     "mod": "master",
-    "title": "Tham số Tồn kho (FrmParamInventory)",
+    "title": "Tham số Tồn kho",
     "badge": "port 1:1 FrmParamInventory — ParamInventory",
     "table": "ParamInventory",
     "cols": 8
@@ -10549,7 +10549,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpartinvsearch.html",
     "mod": "service",
-    "title": "Phụ tùng Inv Tra cứu (FrmPartInvSearch)",
+    "title": "Phụ tùng Inv Tra cứu",
     "badge": "port 1:1 FrmPartInvSearch — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 17
@@ -10557,7 +10557,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpartpriceimport.html",
     "mod": "service",
-    "title": "Phụ tùng Bảng giá Nhập Excel (FrmPartPriceImport)",
+    "title": "Phụ tùng Bảng giá Nhập Excel",
     "badge": "port 1:1 FrmPartPriceImport — SerInvStockInDetail",
     "table": "SerInvStockInDetail",
     "cols": 11
@@ -10565,7 +10565,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpartreplace.html",
     "mod": "service",
-    "title": "Phụ tùng Replace (FrmPartReplace)",
+    "title": "Phụ tùng Replace",
     "badge": "port 1:1 FrmPartReplace — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 5
@@ -10573,7 +10573,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpartsearch.html",
     "mod": "service",
-    "title": "Phụ tùng Tra cứu (FrmPartSearch)",
+    "title": "Phụ tùng Tra cứu",
     "badge": "port 1:1 FrmPartSearch — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 17
@@ -10581,7 +10581,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpartsearchinfo.html",
     "mod": "service",
-    "title": "Phụ tùng Tra cứu Thông tin (FrmPartSearchInfo)",
+    "title": "Phụ tùng Tra cứu Thông tin",
     "badge": "port 1:1 FrmPartSearchInfo — SerCar",
     "table": "SerCar",
     "cols": 12
@@ -10589,7 +10589,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpartsearchinfo_htc.html",
     "mod": "service",
-    "title": "Phụ tùng Tra cứu Thông tin HTC (FrmPartSearchInfo_HTC)",
+    "title": "Phụ tùng Tra cứu Thông tin HTC",
     "badge": "port 1:1 FrmPartSearchInfo_HTC — Dealer",
     "table": "Dealer",
     "cols": 16
@@ -10597,7 +10597,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpartshow.html",
     "mod": "reports",
-    "title": "Phụ tùng Show (FrmPartShow)",
+    "title": "Phụ tùng Show",
     "badge": "port 1:1 FrmPartShow — PartShow",
     "table": "PartShow",
     "cols": 8
@@ -10605,7 +10605,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpartstocksearch.html",
     "mod": "service",
-    "title": "Phụ tùng Tồn kho Tra cứu (FrmPartStockSearch)",
+    "title": "Phụ tùng Tồn kho Tra cứu",
     "badge": "port 1:1 FrmPartStockSearch — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 18
@@ -10613,7 +10613,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmparttypemodify.html",
     "mod": "master",
-    "title": "Phụ tùng Type Modify (FrmPartTypeModify)",
+    "title": "Phụ tùng Type Modify",
     "badge": "port 1:1 FrmPartTypeModify — SerMSTPartType",
     "table": "SerMSTPartType",
     "cols": 5
@@ -10621,7 +10621,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmparttypesearch.html",
     "mod": "master",
-    "title": "Phụ tùng Type Tra cứu (FrmPartTypeSearch)",
+    "title": "Phụ tùng Type Tra cứu",
     "badge": "port 1:1 FrmPartTypeSearch — SerMSTPartType",
     "table": "SerMSTPartType",
     "cols": 5
@@ -10629,7 +10629,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpivottonkhonpp.html",
     "mod": "reports",
-    "title": "Pivot Tonkho NPP (FrmPivotTonkhoNPP)",
+    "title": "Pivot Tonkho NPP",
     "badge": "port 1:1 FrmPivotTonkhoNPP — CarSpec",
     "table": "CarSpec",
     "cols": 5
@@ -10637,7 +10637,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpopinfovip.html",
     "mod": "service",
-    "title": "Pop Thông tin VIP (FrmPopInfoVIP)",
+    "title": "Pop Thông tin VIP",
     "badge": "port 1:1 FrmPopInfoVIP — PopInfoVIP",
     "table": "PopInfoVIP",
     "cols": 8
@@ -10645,7 +10645,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpopupoo.html",
     "mod": "service",
-    "title": "Pop Up OO (FrmPopUpOO)",
+    "title": "Pop Up OO",
     "badge": "port 1:1 FrmPopUpOO — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 6
@@ -10653,7 +10653,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprint_repairro.html",
     "mod": "service",
-    "title": "In biểu mẫu Sửa chữa Lệnh sửa chữa (RO) (FrmPrint_RepairRO)",
+    "title": "In biểu mẫu Sửa chữa Lệnh sửa chữa (RO)",
     "badge": "port 1:1 FrmPrint_RepairRO — Print_RepairRO",
     "table": "Print_RepairRO",
     "cols": 8
@@ -10661,7 +10661,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprintquotationreport.html",
     "mod": "service",
-    "title": "In biểu mẫu Quotation Báo cáo (FrmPrintQuotationReport)",
+    "title": "In biểu mẫu Quotation Báo cáo",
     "badge": "port 1:1 FrmPrintQuotationReport — PrintQuotationReport",
     "table": "PrintQuotationReport",
     "cols": 8
@@ -10669,7 +10669,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprintreport.html",
     "mod": "service",
-    "title": "In biểu mẫu Báo cáo (FrmPrintReport)",
+    "title": "In biểu mẫu Báo cáo",
     "badge": "port 1:1 FrmPrintReport — PrintReport",
     "table": "PrintReport",
     "cols": 8
@@ -10677,7 +10677,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprocessbar.html",
     "mod": "service",
-    "title": "Process Bar (FrmProcessBar)",
+    "title": "Process Bar",
     "badge": "port 1:1 FrmProcessBar — ProcessBar",
     "table": "ProcessBar",
     "cols": 8
@@ -10685,7 +10685,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmprogressmarquee.html",
     "mod": "service",
-    "title": "Progress Marquee (FrmProgressMarquee)",
+    "title": "Progress Marquee",
     "badge": "port 1:1 FrmProgressMarquee — ProgressMarquee",
     "table": "ProgressMarquee",
     "cols": 8
@@ -10693,7 +10693,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmquanlybienbanbghs.html",
     "mod": "sales",
-    "title": "Quan Ly Bien Ban BGHS (FrmQuanLyBienBanBGHS)",
+    "title": "Quan Ly Bien Ban BGHS",
     "badge": "port 1:1 FrmQuanLyBienBanBGHS — Dealer",
     "table": "Dealer",
     "cols": 69
@@ -10701,7 +10701,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmquanlygiaichap.html",
     "mod": "sales",
-    "title": "Quan Ly Giai Chap (FrmQuanLyGiaiChap)",
+    "title": "Quan Ly Giai Chap",
     "badge": "port 1:1 FrmQuanLyGiaiChap — RD_ReqRedeem",
     "table": "RD_ReqRedeem",
     "cols": 29
@@ -10709,7 +10709,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmquery_loyaltymember.html",
     "mod": "service",
-    "title": "Query Khách hàng thân thiết Member (FrmQuery_LoyaltyMember)",
+    "title": "Query Khách hàng thân thiết Member",
     "badge": "port 1:1 FrmQuery_LoyaltyMember — Query_LoyaltyMember",
     "table": "Query_LoyaltyMember",
     "cols": 8
@@ -10717,7 +10717,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmquyettoanbyorder.html",
     "mod": "reports",
-    "title": "Quyettoan By Đơn hàng (FrmQuyettoanByOrder)",
+    "title": "Quyettoan By Đơn hàng",
     "badge": "port 1:1 FrmQuyettoanByOrder — QuyettoanByOrder",
     "table": "QuyettoanByOrder",
     "cols": 8
@@ -10725,7 +10725,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreport_kpi.html",
     "mod": "reports",
-    "title": "Báo cáo Chỉ số KPI (FrmReport_KPI)",
+    "title": "Báo cáo Chỉ số KPI",
     "badge": "port 1:1 FrmReport_KPI — SerRptKPI",
     "table": "SerRptKPI",
     "cols": 38
@@ -10733,7 +10733,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreport_kpi_realhtc.html",
     "mod": "reports",
-    "title": "Báo cáo Chỉ số KPI Real HTC (FrmReport_KPI_RealHTC)",
+    "title": "Báo cáo Chỉ số KPI Real HTC",
     "badge": "port 1:1 FrmReport_KPI_RealHTC — Dealer",
     "table": "Dealer",
     "cols": 36
@@ -10741,7 +10741,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportcollectivedisplay_kpi.html",
     "mod": "reports",
-    "title": "Báo cáo Collective Display Chỉ số KPI (FrmReportCollectiveDisplay_KPI)",
+    "title": "Báo cáo Collective Display Chỉ số KPI",
     "badge": "port 1:1 FrmReportCollectiveDisplay_KPI — Dealer",
     "table": "Dealer",
     "cols": 50
@@ -10749,7 +10749,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportcountcus_onlyhtc.html",
     "mod": "reports",
-    "title": "Báo cáo Count Khách hàng Only HTC (FrmReportCountCus_OnlyHTC)",
+    "title": "Báo cáo Count Khách hàng Only HTC",
     "badge": "port 1:1 FrmReportCountCus_OnlyHTC — Dealer",
     "table": "Dealer",
     "cols": 12
@@ -10757,7 +10757,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportcountcus_tohtc.html",
     "mod": "reports",
-    "title": "Báo cáo Count Khách hàng To HTC (FrmReportCountCus_ToHTC)",
+    "title": "Báo cáo Count Khách hàng To HTC",
     "badge": "port 1:1 FrmReportCountCus_ToHTC — SerCar",
     "table": "SerCar",
     "cols": 10
@@ -10765,7 +10765,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportcreate_kpi.html",
     "mod": "reports",
-    "title": "Báo cáo Tạo mới Chỉ số KPI (FrmReportCreate_KPI)",
+    "title": "Báo cáo Tạo mới Chỉ số KPI",
     "badge": "port 1:1 FrmReportCreate_KPI — SerRptKPI",
     "table": "SerRptKPI",
     "cols": 39
@@ -10773,7 +10773,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportdisplay_kpi.html",
     "mod": "reports",
-    "title": "Báo cáo Display Chỉ số KPI (FrmReportDisplay_KPI)",
+    "title": "Báo cáo Display Chỉ số KPI",
     "badge": "port 1:1 FrmReportDisplay_KPI — SerRptKPI",
     "table": "SerRptKPI",
     "cols": 39
@@ -10781,7 +10781,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportinoutstockhtc.html",
     "mod": "reports",
-    "title": "Báo cáo In Out Tồn kho HTC (FrmReportInOutStockHTC)",
+    "title": "Báo cáo In Out Tồn kho HTC",
     "badge": "port 1:1 FrmReportInOutStockHTC — Dealer",
     "table": "Dealer",
     "cols": 6
@@ -10789,7 +10789,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportinvpartorder.html",
     "mod": "reports",
-    "title": "Báo cáo Inv Phụ tùng Đơn hàng (FrmReportInvPartOrder)",
+    "title": "Báo cáo Inv Phụ tùng Đơn hàng",
     "badge": "port 1:1 FrmReportInvPartOrder — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 7
@@ -10797,7 +10797,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportparttopprofit.html",
     "mod": "reports",
-    "title": "Báo cáo Phụ tùng Top Lợi nhuận (FrmReportPartTopProfit)",
+    "title": "Báo cáo Phụ tùng Top Lợi nhuận",
     "badge": "port 1:1 FrmReportPartTopProfit — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 9
@@ -10805,7 +10805,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportparttoprevenue.html",
     "mod": "reports",
-    "title": "Báo cáo Phụ tùng Top Doanh thu (FrmReportPartTopRevenue)",
+    "title": "Báo cáo Phụ tùng Top Doanh thu",
     "badge": "port 1:1 FrmReportPartTopRevenue — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 7
@@ -10813,7 +10813,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportparttoprotate.html",
     "mod": "reports",
-    "title": "Báo cáo Phụ tùng Top Rotate (FrmReportPartTopRotate)",
+    "title": "Báo cáo Phụ tùng Top Rotate",
     "badge": "port 1:1 FrmReportPartTopRotate — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 12
@@ -10821,7 +10821,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportpartvariationprice.html",
     "mod": "reports",
-    "title": "Báo cáo Phụ tùng Variation Bảng giá (FrmReportPartVariationPrice)",
+    "title": "Báo cáo Phụ tùng Variation Bảng giá",
     "badge": "port 1:1 FrmReportPartVariationPrice — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 11
@@ -10829,7 +10829,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportrevenuerecord.html",
     "mod": "reports",
-    "title": "Báo cáo Doanh thu Record (FrmReportRevenueRecord)",
+    "title": "Báo cáo Doanh thu Record",
     "badge": "port 1:1 FrmReportRevenueRecord — SerRO",
     "table": "SerRO",
     "cols": 8
@@ -10837,7 +10837,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportrobydate.html",
     "mod": "reports",
-    "title": "Báo cáo ROBy Date (FrmReportROByDate)",
+    "title": "Báo cáo ROBy Date",
     "badge": "port 1:1 FrmReportROByDate — SerCar",
     "table": "SerCar",
     "cols": 9
@@ -10845,7 +10845,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportrorevenue.html",
     "mod": "reports",
-    "title": "Báo cáo RORevenue (FrmReportRORevenue)",
+    "title": "Báo cáo RORevenue",
     "badge": "port 1:1 FrmReportRORevenue — SerCar",
     "table": "SerCar",
     "cols": 7
@@ -10853,7 +10853,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportrostatistic_part.html",
     "mod": "reports",
-    "title": "Báo cáo ROStatistic Phụ tùng (FrmReportROStatistic_Part)",
+    "title": "Báo cáo ROStatistic Phụ tùng",
     "badge": "port 1:1 FrmReportROStatistic_Part — ReportROStatistic_Part",
     "table": "ReportROStatistic_Part",
     "cols": 8
@@ -10861,7 +10861,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportrototalservice.html",
     "mod": "reports",
-    "title": "Báo cáo ROTotal Dịch vụ (FrmReportROTotalService)",
+    "title": "Báo cáo ROTotal Dịch vụ",
     "badge": "port 1:1 FrmReportROTotalService — SerCar",
     "table": "SerCar",
     "cols": 6
@@ -10869,7 +10869,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportrototalservicebygroup.html",
     "mod": "reports",
-    "title": "Báo cáo ROTotal Dịch vụ By Nhóm quyền (FrmReportROTotalServiceByGroup)",
+    "title": "Báo cáo ROTotal Dịch vụ By Nhóm quyền",
     "badge": "port 1:1 FrmReportROTotalServiceByGroup — SerCar",
     "table": "SerCar",
     "cols": 5
@@ -10877,7 +10877,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportrovariancecost.html",
     "mod": "reports",
-    "title": "Báo cáo ROVariance Giá vốn (FrmReportROVarianceCost)",
+    "title": "Báo cáo ROVariance Giá vốn",
     "badge": "port 1:1 FrmReportROVarianceCost — Dealer",
     "table": "Dealer",
     "cols": 13
@@ -10885,7 +10885,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportstockbalance.html",
     "mod": "reports",
-    "title": "Báo cáo Tồn kho Số dư / Tồn (FrmReportStockBalance)",
+    "title": "Báo cáo Tồn kho Số dư / Tồn",
     "badge": "port 1:1 FrmReportStockBalance — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 10
@@ -10893,7 +10893,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportstockbalancehtc.html",
     "mod": "reports",
-    "title": "Báo cáo Tồn kho Số dư / Tồn HTC (FrmReportStockBalanceHTC)",
+    "title": "Báo cáo Tồn kho Số dư / Tồn HTC",
     "badge": "port 1:1 FrmReportStockBalanceHTC — Dealer",
     "table": "Dealer",
     "cols": 6
@@ -10901,7 +10901,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreporttotaldebit.html",
     "mod": "reports",
-    "title": "Báo cáo Total Công nợ (FrmReportTotalDebit)",
+    "title": "Báo cáo Total Công nợ",
     "badge": "port 1:1 FrmReportTotalDebit — Insurance",
     "table": "Insurance",
     "cols": 8
@@ -10909,7 +10909,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreporttotalinsdebit.html",
     "mod": "reports",
-    "title": "Báo cáo Total Bảo hiểm Công nợ (FrmReportTotalInsDebit)",
+    "title": "Báo cáo Total Bảo hiểm Công nợ",
     "badge": "port 1:1 FrmReportTotalInsDebit — Insurance",
     "table": "Insurance",
     "cols": 8
@@ -10917,7 +10917,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreporttotalreceivabledebit.html",
     "mod": "reports",
-    "title": "Báo cáo Total Receivable Công nợ (FrmReportTotalReceivableDebit)",
+    "title": "Báo cáo Total Receivable Công nợ",
     "badge": "port 1:1 FrmReportTotalReceivableDebit — SerCustomer",
     "table": "SerCustomer",
     "cols": 6
@@ -10925,7 +10925,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreporttotalrevenue.html",
     "mod": "reports",
-    "title": "Báo cáo Total Doanh thu (FrmReportTotalRevenue)",
+    "title": "Báo cáo Total Doanh thu",
     "badge": "port 1:1 FrmReportTotalRevenue — SerCar",
     "table": "SerCar",
     "cols": 9
@@ -10933,7 +10933,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreporttotalstockin.html",
     "mod": "reports",
-    "title": "Báo cáo Total Tồn kho In (FrmReportTotalStockIn)",
+    "title": "Báo cáo Total Tồn kho In",
     "badge": "port 1:1 FrmReportTotalStockIn — SerInvStockIn",
     "table": "SerInvStockIn",
     "cols": 8
@@ -10941,7 +10941,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreporttotalstockindetail.html",
     "mod": "reports",
-    "title": "Báo cáo Total Tồn kho In Chi tiết (FrmReportTotalStockInDetail)",
+    "title": "Báo cáo Total Tồn kho In Chi tiết",
     "badge": "port 1:1 FrmReportTotalStockInDetail — Dealer",
     "table": "Dealer",
     "cols": 8
@@ -10949,7 +10949,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreporttotalstockout.html",
     "mod": "reports",
-    "title": "Báo cáo Total Tồn kho Out (FrmReportTotalStockOut)",
+    "title": "Báo cáo Total Tồn kho Out",
     "badge": "port 1:1 FrmReportTotalStockOut — SerInvStockOut",
     "table": "SerInvStockOut",
     "cols": 5
@@ -10957,7 +10957,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreporttotalstockoutdetail.html",
     "mod": "reports",
-    "title": "Báo cáo Total Tồn kho Out Chi tiết (FrmReportTotalStockOutDetail)",
+    "title": "Báo cáo Total Tồn kho Out Chi tiết",
     "badge": "port 1:1 FrmReportTotalStockOutDetail — Dealer",
     "table": "Dealer",
     "cols": 6
@@ -10965,7 +10965,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmreportwarranty_xeluukho.html",
     "mod": "reports",
-    "title": "Báo cáo Bảo hành Xe Luu Kho (FrmReportWarranty_XeLuuKho)",
+    "title": "Báo cáo Bảo hành Xe Luu Kho",
     "badge": "port 1:1 FrmReportWarranty_XeLuuKho — Dealer",
     "table": "Dealer",
     "cols": 10
@@ -10973,7 +10973,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmroservicepackagesearchcreate.html",
     "mod": "service",
-    "title": "ROService Package Tra cứu Tạo mới (FrmROServicePackageSearchCreate)",
+    "title": "ROService Package Tra cứu Tạo mới",
     "badge": "port 1:1 FrmROServicePackageSearchCreate — SerServicePackage",
     "table": "SerServicePackage",
     "cols": 6
@@ -10981,7 +10981,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrpt_correct_repair_rate.html",
     "mod": "reports",
-    "title": "Báo cáo Correct Sửa chữa Tỷ lệ (FrmRpt_Correct_Repair_Rate)",
+    "title": "Báo cáo Correct Sửa chữa Tỷ lệ",
     "badge": "port 1:1 FrmRpt_Correct_Repair_Rate — Dealer",
     "table": "Dealer",
     "cols": 13
@@ -10989,7 +10989,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrpt_dealernetprice.html",
     "mod": "reports",
-    "title": "Báo cáo Đại lý Net Bảng giá (FrmRpt_DealerNetPrice)",
+    "title": "Báo cáo Đại lý Net Bảng giá",
     "badge": "port 1:1 FrmRpt_DealerNetPrice — Rpt_DealerNetPrice",
     "table": "Rpt_DealerNetPrice",
     "cols": 9
@@ -10997,7 +10997,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrpt_hischangepricecar.html",
     "mod": "reports",
-    "title": "Báo cáo Lịch sử Thay đổi Bảng giá Xe (FrmRpt_HisChangePriceCar)",
+    "title": "Báo cáo Lịch sử Thay đổi Bảng giá Xe",
     "badge": "port 1:1 FrmRpt_HisChangePriceCar — CarSpec",
     "table": "CarSpec",
     "cols": 10
@@ -11005,7 +11005,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrpt_inventorybalance_groupbypart.html",
     "mod": "reports",
-    "title": "Báo cáo Tồn kho Số dư / Tồn Nhóm quyền By Phụ tùng (FrmRpt_InventoryBalance_GroupByPart)",
+    "title": "Báo cáo Tồn kho Số dư / Tồn Nhóm quyền By Phụ tùng",
     "badge": "port 1:1 FrmRpt_InventoryBalance_GroupByPart — Dealer",
     "table": "Dealer",
     "cols": 5
@@ -11013,7 +11013,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrpt_inventorybalance_groupbyparthtc.html",
     "mod": "reports",
-    "title": "Báo cáo Tồn kho Số dư / Tồn Nhóm quyền By Phụ tùng HTC (FrmRpt_InventoryBalance_GroupByPartHTC)",
+    "title": "Báo cáo Tồn kho Số dư / Tồn Nhóm quyền By Phụ tùng HTC",
     "badge": "port 1:1 FrmRpt_InventoryBalance_GroupByPartHTC — Dealer",
     "table": "Dealer",
     "cols": 5
@@ -11021,7 +11021,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrpt_inventorybalance_stationinvqtymin.html",
     "mod": "reports",
-    "title": "Báo cáo Tồn kho Số dư / Tồn Station Inv Qty Min (FrmRpt_InventoryBalance_StationInvQtyMin)",
+    "title": "Báo cáo Tồn kho Số dư / Tồn Station Inv Qty Min",
     "badge": "port 1:1 FrmRpt_InventoryBalance_StationInvQtyMin — Dealer",
     "table": "Dealer",
     "cols": 6
@@ -11029,7 +11029,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrpt_partorderdetail.html",
     "mod": "reports",
-    "title": "Báo cáo Phụ tùng Đơn hàng Chi tiết (FrmRpt_PartOrderDetail)",
+    "title": "Báo cáo Phụ tùng Đơn hàng Chi tiết",
     "badge": "port 1:1 FrmRpt_PartOrderDetail — Dealer",
     "table": "Dealer",
     "cols": 13
@@ -11037,7 +11037,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrptcarwarrantyinformation.html",
     "mod": "reports",
-    "title": "Báo cáo Xe Bảo hành Information (FrmRptCarWarrantyInformation)",
+    "title": "Báo cáo Xe Bảo hành Information",
     "badge": "port 1:1 FrmRptCarWarrantyInformation — _Mst_Warranty_Extension_Date_Mng",
     "table": "_Mst_Warranty_Extension_Date_Mng",
     "cols": 23
@@ -11045,7 +11045,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmscandevice.html",
     "mod": "service",
-    "title": "Scan Device (FrmScanDevice)",
+    "title": "Scan Device",
     "badge": "port 1:1 FrmScanDevice — Model",
     "table": "Model",
     "cols": 15
@@ -11053,7 +11053,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchcarupdateorderpolicy.html",
     "mod": "warehouse",
-    "title": "Tra cứu Xe Cập nhật Đơn hàng Chính sách (FrmSearchCarUpdateOrderPolicy)",
+    "title": "Tra cứu Xe Cập nhật Đơn hàng Chính sách",
     "badge": "port 1:1 FrmSearchCarUpdateOrderPolicy — Car_CarHisOrderPolicy",
     "table": "Car_CarHisOrderPolicy",
     "cols": 10
@@ -11061,7 +11061,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsearchvinformsgdlvcar.html",
     "mod": "warehouse",
-    "title": "Tra cứu Số khung VIN For Msg Giao xe Xe (FrmSearchVinForMsgDlvCar)",
+    "title": "Tra cứu Số khung VIN For Msg Giao xe Xe",
     "badge": "port 1:1 FrmSearchVinForMsgDlvCar — CarSpec",
     "table": "CarSpec",
     "cols": 14
@@ -11069,7 +11069,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsendemailsetautosend.html",
     "mod": "service",
-    "title": "Send Email Set Auto Send (FrmSendEmailSetAutoSend)",
+    "title": "Send Email Set Auto Send",
     "badge": "port 1:1 FrmSendEmailSetAutoSend — SendEmailSetAutoSend",
     "table": "SendEmailSetAutoSend",
     "cols": 8
@@ -11077,7 +11077,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsendsmsadvertisement.html",
     "mod": "service",
-    "title": "Send SMSAdvertisement (FrmSendSMSAdvertisement)",
+    "title": "Send SMSAdvertisement",
     "badge": "port 1:1 FrmSendSMSAdvertisement — Acc_Balance",
     "table": "Acc_Balance",
     "cols": 23
@@ -11085,7 +11085,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsendsmsother.html",
     "mod": "service",
-    "title": "Send SMSOther (FrmSendSMSOther)",
+    "title": "Send SMSOther",
     "badge": "port 1:1 FrmSendSMSOther — Acc_Balance",
     "table": "Acc_Balance",
     "cols": 23
@@ -11093,7 +11093,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsendsmstrial.html",
     "mod": "service",
-    "title": "Send SMSTrial (FrmSendSMSTrial)",
+    "title": "Send SMSTrial",
     "badge": "port 1:1 FrmSendSMSTrial — SendSMSTrial",
     "table": "SendSMSTrial",
     "cols": 8
@@ -11101,7 +11101,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_assignmentworkengineerlist.html",
     "mod": "service",
-    "title": "Dịch vụ Assignment Work Kỹ thuật viên Danh sách (FrmSer_AssignmentWorkEngineerList)",
+    "title": "Dịch vụ Assignment Work Kỹ thuật viên Danh sách",
     "badge": "port 1:1 FrmSer_AssignmentWorkEngineerList — Engineer",
     "table": "Engineer",
     "cols": 7
@@ -11109,7 +11109,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_campaignmarketingdealerdetail.html",
     "mod": "service",
-    "title": "Dịch vụ Chiến dịch Marketing Đại lý Chi tiết (FrmSer_CampaignMarketingDealerDetail)",
+    "title": "Dịch vụ Chiến dịch Marketing Đại lý Chi tiết",
     "badge": "port 1:1 FrmSer_CampaignMarketingDealerDetail — Ser_CampaignMarketing",
     "table": "Ser_CampaignMarketing",
     "cols": 17
@@ -11117,7 +11117,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_campaignmarketingdealermng.html",
     "mod": "service",
-    "title": "Dịch vụ Chiến dịch Marketing Đại lý Quản lý (FrmSer_CampaignMarketingDealerMng)",
+    "title": "Dịch vụ Chiến dịch Marketing Đại lý Quản lý",
     "badge": "port 1:1 FrmSer_CampaignMarketingDealerMng — Ser_CampaignMarketing",
     "table": "Ser_CampaignMarketing",
     "cols": 9
@@ -11125,7 +11125,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_campaignmarketingdetail.html",
     "mod": "service",
-    "title": "Dịch vụ Chiến dịch Marketing Chi tiết (FrmSer_CampaignMarketingDetail)",
+    "title": "Dịch vụ Chiến dịch Marketing Chi tiết",
     "badge": "port 1:1 FrmSer_CampaignMarketingDetail — Ser_CampaignMarketing",
     "table": "Ser_CampaignMarketing",
     "cols": 18
@@ -11133,7 +11133,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_campaignmarketingmng.html",
     "mod": "service",
-    "title": "Dịch vụ Chiến dịch Marketing Quản lý (FrmSer_CampaignMarketingMng)",
+    "title": "Dịch vụ Chiến dịch Marketing Quản lý",
     "badge": "port 1:1 FrmSer_CampaignMarketingMng — Ser_CampaignMarketing",
     "table": "Ser_CampaignMarketing",
     "cols": 9
@@ -11141,7 +11141,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_order_part_detail.html",
     "mod": "master",
-    "title": "Dịch vụ Đơn hàng Phụ tùng Chi tiết (FrmSer_Order_Part_Detail)",
+    "title": "Dịch vụ Đơn hàng Phụ tùng Chi tiết",
     "badge": "port 1:1 FrmSer_Order_Part_Detail — Mst_DeliveryForm",
     "table": "Mst_DeliveryForm",
     "cols": 62
@@ -11149,7 +11149,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_order_part_searchpart.html",
     "mod": "service",
-    "title": "Dịch vụ Đơn hàng Phụ tùng Tra cứu Phụ tùng (FrmSer_Order_Part_SearchPart)",
+    "title": "Dịch vụ Đơn hàng Phụ tùng Tra cứu Phụ tùng",
     "badge": "port 1:1 FrmSer_Order_Part_SearchPart — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 15
@@ -11157,7 +11157,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_order_partmng.html",
     "mod": "service",
-    "title": "Dịch vụ Đơn hàng Phụ tùng Quản lý (FrmSer_Order_PartMng)",
+    "title": "Dịch vụ Đơn hàng Phụ tùng Quản lý",
     "badge": "port 1:1 FrmSer_Order_PartMng — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 44
@@ -11165,7 +11165,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_ordercomplain_detail.html",
     "mod": "master",
-    "title": "Dịch vụ Đơn hàng Khiếu nại Chi tiết (FrmSer_OrderComplain_Detail)",
+    "title": "Dịch vụ Đơn hàng Khiếu nại Chi tiết",
     "badge": "port 1:1 FrmSer_OrderComplain_Detail — Mst_OrderComplainImageType",
     "table": "Mst_OrderComplainImageType",
     "cols": 32
@@ -11173,7 +11173,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_ordercomplainmng.html",
     "mod": "master",
-    "title": "Dịch vụ Đơn hàng Khiếu nại Quản lý (FrmSer_OrderComplainMng)",
+    "title": "Dịch vụ Đơn hàng Khiếu nại Quản lý",
     "badge": "port 1:1 FrmSer_OrderComplainMng — Mst_OrderComplainType",
     "table": "Mst_OrderComplainType",
     "cols": 21
@@ -11181,7 +11181,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_supplierpayment_part_search.html",
     "mod": "finance",
-    "title": "Dịch vụ Nhà cung cấp Thanh toán Phụ tùng Tra cứu (FrmSer_SupplierPayment_Part_Search)",
+    "title": "Dịch vụ Nhà cung cấp Thanh toán Phụ tùng Tra cứu",
     "badge": "port 1:1 FrmSer_SupplierPayment_Part_Search — SerMstSupplier",
     "table": "SerMstSupplier",
     "cols": 16
@@ -11189,7 +11189,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_supplierpaymentmng.html",
     "mod": "finance",
-    "title": "Dịch vụ Nhà cung cấp Thanh toán Quản lý (FrmSer_SupplierPaymentMng)",
+    "title": "Dịch vụ Nhà cung cấp Thanh toán Quản lý",
     "badge": "port 1:1 FrmSer_SupplierPaymentMng — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 22
@@ -11197,7 +11197,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmser_technical_librarydetail.html",
     "mod": "service",
-    "title": "Dịch vụ Technical Thư viện kỹ thuật Chi tiết (FrmSer_Technical_LibraryDetail)",
+    "title": "Dịch vụ Technical Thư viện kỹ thuật Chi tiết",
     "badge": "port 1:1 FrmSer_Technical_LibraryDetail — Ser_Technical_Library",
     "table": "Ser_Technical_Library",
     "cols": 14
@@ -11205,7 +11205,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsermstfilepathvideosearch.html",
     "mod": "master",
-    "title": "Dịch vụ Danh mục Tệp tin Path Video Tra cứu (FrmSerMstFilePathVideoSearch)",
+    "title": "Dịch vụ Danh mục Tệp tin Path Video Tra cứu",
     "badge": "port 1:1 FrmSerMstFilePathVideoSearch — Ser_Mst_FilePathVideo",
     "table": "Ser_Mst_FilePathVideo",
     "cols": 6
@@ -11213,7 +11213,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsermstmodelaudimagesearch.html",
     "mod": "master",
-    "title": "Dịch vụ Danh mục Dòng xe (Model) Aud Image Tra cứu (FrmSerMstModelAudImageSearch)",
+    "title": "Dịch vụ Danh mục Dòng xe (Model) Aud Image Tra cứu",
     "badge": "port 1:1 FrmSerMstModelAudImageSearch — Mst_CarModelStd",
     "table": "Mst_CarModelStd",
     "cols": 5
@@ -11221,7 +11221,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmserreceptionfmnghtc.html",
     "mod": "service",
-    "title": "Dịch vụ Tiếp nhận xe FMng HTC (FrmSerReceptionFMngHTC)",
+    "title": "Dịch vụ Tiếp nhận xe FMng HTC",
     "badge": "port 1:1 FrmSerReceptionFMngHTC — Dealer",
     "table": "Dealer",
     "cols": 31
@@ -11229,7 +11229,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmservicehistory.html",
     "mod": "service",
-    "title": "Dịch vụ History (FrmServiceHistory)",
+    "title": "Dịch vụ History",
     "badge": "port 1:1 FrmServiceHistory — SerCar",
     "table": "SerCar",
     "cols": 10
@@ -11237,7 +11237,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmservicereportlistreport.html",
     "mod": "service",
-    "title": "Dịch vụ Báo cáo Danh sách Báo cáo (FrmServiceReportListReport)",
+    "title": "Dịch vụ Báo cáo Danh sách Báo cáo",
     "badge": "port 1:1 FrmServiceReportListReport — SerMstSupplier",
     "table": "SerMstSupplier",
     "cols": 7
@@ -11245,7 +11245,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmservicereportshow.html",
     "mod": "reports",
-    "title": "Dịch vụ Báo cáo Show (FrmServiceReportShow)",
+    "title": "Dịch vụ Báo cáo Show",
     "badge": "port 1:1 FrmServiceReportShow — ServiceReportShow",
     "table": "ServiceReportShow",
     "cols": 8
@@ -11253,7 +11253,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmservices.html",
     "mod": "service",
-    "title": "Services (FrmServices)",
+    "title": "Services",
     "badge": "port 1:1 FrmServices — SerMSTCustomerType",
     "table": "SerMSTCustomerType",
     "cols": 14
@@ -11261,7 +11261,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmservicesearch.html",
     "mod": "service",
-    "title": "Dịch vụ Tra cứu (FrmServiceSearch)",
+    "title": "Dịch vụ Tra cứu",
     "badge": "port 1:1 FrmServiceSearch — SerMSTService",
     "table": "SerMSTService",
     "cols": 7
@@ -11269,7 +11269,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmservicestatus.html",
     "mod": "service",
-    "title": "Dịch vụ Trạng thái (FrmServiceStatus)",
+    "title": "Dịch vụ Trạng thái",
     "badge": "port 1:1 FrmServiceStatus — SerCar",
     "table": "SerCar",
     "cols": 12
@@ -11277,7 +11277,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmservicetypemodify.html",
     "mod": "master",
-    "title": "Dịch vụ Type Modify (FrmServiceTypeModify)",
+    "title": "Dịch vụ Type Modify",
     "badge": "port 1:1 FrmServiceTypeModify — SerMSTServiceType",
     "table": "SerMSTServiceType",
     "cols": 8
@@ -11285,7 +11285,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmservicetypesearch.html",
     "mod": "master",
-    "title": "Dịch vụ Type Tra cứu (FrmServiceTypeSearch)",
+    "title": "Dịch vụ Type Tra cứu",
     "badge": "port 1:1 FrmServiceTypeSearch — SerMSTServiceType",
     "table": "SerMSTServiceType",
     "cols": 8
@@ -11293,7 +11293,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsharedealer.html",
     "mod": "service",
-    "title": "Share Đại lý (FrmShareDealer)",
+    "title": "Share Đại lý",
     "badge": "port 1:1 FrmShareDealer — SPSharePart",
     "table": "SPSharePart",
     "cols": 7
@@ -11301,7 +11301,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmshareparthtc.html",
     "mod": "service",
-    "title": "Share Phụ tùng HTC (FrmSharePartHTC)",
+    "title": "Share Phụ tùng HTC",
     "badge": "port 1:1 FrmSharePartHTC — Dealer",
     "table": "Dealer",
     "cols": 9
@@ -11309,7 +11309,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsharepartpublic.html",
     "mod": "service",
-    "title": "Share Phụ tùng Public (FrmSharePartPublic)",
+    "title": "Share Phụ tùng Public",
     "badge": "port 1:1 FrmSharePartPublic — MstDealer",
     "table": "MstDealer",
     "cols": 8
@@ -11317,7 +11317,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmshowpopupwarrantydate.html",
     "mod": "service",
-    "title": "Show Cửa sổ chọn Bảo hành Date (FrmShowPopupWarrantyDate)",
+    "title": "Show Cửa sổ chọn Bảo hành Date",
     "badge": "port 1:1 FrmShowPopupWarrantyDate — Inv_CarWarranty",
     "table": "Inv_CarWarranty",
     "cols": 5
@@ -11325,7 +11325,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsireject.html",
     "mod": "service",
-    "title": "SIReject (FrmSIReject)",
+    "title": "SIReject",
     "badge": "port 1:1 FrmSIReject — SIReject",
     "table": "SIReject",
     "cols": 8
@@ -11333,7 +11333,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsmscustomersearch.html",
     "mod": "service",
-    "title": "SMSCustomer Tra cứu (FrmSMSCustomerSearch)",
+    "title": "SMSCustomer Tra cứu",
     "badge": "port 1:1 FrmSMSCustomerSearch — Model",
     "table": "Model",
     "cols": 12
@@ -11341,7 +11341,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsmsmng.html",
     "mod": "service",
-    "title": "SMSMng (FrmSMSMng)",
+    "title": "SMSMng",
     "badge": "port 1:1 FrmSMSMng — Model",
     "table": "Model",
     "cols": 34
@@ -11349,7 +11349,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsmspricedealer.html",
     "mod": "master",
-    "title": "SMSPrice Đại lý (FrmSMSPriceDealer)",
+    "title": "SMSPrice Đại lý",
     "badge": "port 1:1 FrmSMSPriceDealer — Mst_PriceSend",
     "table": "Mst_PriceSend",
     "cols": 6
@@ -11357,7 +11357,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsoreject.html",
     "mod": "service",
-    "title": "SOReject (FrmSOReject)",
+    "title": "SOReject",
     "badge": "port 1:1 FrmSOReject — SOReject",
     "table": "SOReject",
     "cols": 8
@@ -11365,7 +11365,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstatusservice.html",
     "mod": "service",
-    "title": "Trạng thái Dịch vụ (FrmStatusService)",
+    "title": "Trạng thái Dịch vụ",
     "badge": "port 1:1 FrmStatusService — Param",
     "table": "Param",
     "cols": 5
@@ -11373,7 +11373,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstatusserviceadmin.html",
     "mod": "service",
-    "title": "Trạng thái Dịch vụ Admin (FrmStatusServiceAdmin)",
+    "title": "Trạng thái Dịch vụ Admin",
     "badge": "port 1:1 FrmStatusServiceAdmin — Param",
     "table": "Param",
     "cols": 5
@@ -11381,7 +11381,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstockbalancequantity.html",
     "mod": "service",
-    "title": "Tồn kho Số dư / Tồn Quantity (FrmStockBalanceQuantity)",
+    "title": "Tồn kho Số dư / Tồn Quantity",
     "badge": "port 1:1 FrmStockBalanceQuantity — SerInvStockBalance",
     "table": "SerInvStockBalance",
     "cols": 5
@@ -11389,7 +11389,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstockinmodify.html",
     "mod": "service",
-    "title": "Tồn kho In Modify (FrmStockInModify)",
+    "title": "Tồn kho In Modify",
     "badge": "port 1:1 FrmStockInModify — SerInvStockIn",
     "table": "SerInvStockIn",
     "cols": 24
@@ -11397,7 +11397,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstockinpaperreportshow.html",
     "mod": "reports",
-    "title": "Tồn kho In Paper Báo cáo Show (FrmStockInPaperReportShow)",
+    "title": "Tồn kho In Paper Báo cáo Show",
     "badge": "port 1:1 FrmStockInPaperReportShow — StockInPaperReportShow",
     "table": "StockInPaperReportShow",
     "cols": 8
@@ -11405,7 +11405,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstockmodify.html",
     "mod": "master",
-    "title": "Tồn kho Modify (FrmStockModify)",
+    "title": "Tồn kho Modify",
     "badge": "port 1:1 FrmStockModify — Stock",
     "table": "Stock",
     "cols": 10
@@ -11413,7 +11413,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstockoutcreatebyorder.html",
     "mod": "service",
-    "title": "Tồn kho Out Tạo mới By Đơn hàng (FrmStockOutCreateByOrder)",
+    "title": "Tồn kho Out Tạo mới By Đơn hàng",
     "badge": "port 1:1 FrmStockOutCreateByOrder — SerCar",
     "table": "SerCar",
     "cols": 42
@@ -11421,7 +11421,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstockoutcreatesvadj.html",
     "mod": "service",
-    "title": "Tồn kho Out Tạo mới Sv Adj (FrmStockOutCreateSvAdj)",
+    "title": "Tồn kho Out Tạo mới Sv Adj",
     "badge": "port 1:1 FrmStockOutCreateSvAdj — SerInvStockBalance",
     "table": "SerInvStockBalance",
     "cols": 27
@@ -11429,7 +11429,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstockoutorder_serrosearch.html",
     "mod": "service",
-    "title": "Tồn kho Out Đơn hàng Dịch vụ ROSearch (FrmStockOutOrder_SerROSearch)",
+    "title": "Tồn kho Out Đơn hàng Dịch vụ ROSearch",
     "badge": "port 1:1 FrmStockOutOrder_SerROSearch — Model",
     "table": "Model",
     "cols": 8
@@ -11437,7 +11437,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstockoutpaperreportshow.html",
     "mod": "reports",
-    "title": "Tồn kho Out Paper Báo cáo Show (FrmStockOutPaperReportShow)",
+    "title": "Tồn kho Out Paper Báo cáo Show",
     "badge": "port 1:1 FrmStockOutPaperReportShow — StockOutPaperReportShow",
     "table": "StockOutPaperReportShow",
     "cols": 8
@@ -11445,7 +11445,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmstocksearch.html",
     "mod": "master",
-    "title": "Tồn kho Tra cứu (FrmStockSearch)",
+    "title": "Tồn kho Tra cứu",
     "badge": "port 1:1 FrmStockSearch — Stock",
     "table": "Stock",
     "cols": 10
@@ -11453,7 +11453,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmsupport_ser_app.html",
     "mod": "service",
-    "title": "Hỗ trợ nghiệp vụ Dịch vụ App (FrmSupport_Ser_App)",
+    "title": "Hỗ trợ nghiệp vụ Dịch vụ App",
     "badge": "port 1:1 FrmSupport_Ser_App — Cavity",
     "table": "Cavity",
     "cols": 24
@@ -11461,7 +11461,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtaodenghigiaichap.html",
     "mod": "sales",
-    "title": "Tạo mới De Nghi Giai Chap (FrmTaoDeNghiGiaiChap)",
+    "title": "Tạo mới De Nghi Giai Chap",
     "badge": "port 1:1 FrmTaoDeNghiGiaiChap — RD_ReqRedeemDtl",
     "table": "RD_ReqRedeemDtl",
     "cols": 20
@@ -11469,7 +11469,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtimefinishtrackingprogress.html",
     "mod": "service",
-    "title": "Time Finish Tracking Progress (FrmTimeFinishTrackingProgress)",
+    "title": "Time Finish Tracking Progress",
     "badge": "port 1:1 FrmTimeFinishTrackingProgress — TimeFinishTrackingProgress",
     "table": "TimeFinishTrackingProgress",
     "cols": 8
@@ -11477,7 +11477,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtonkhotoiuu.html",
     "mod": "service",
-    "title": "Ton Kho Toi Uu (FrmTonKhoToiUu)",
+    "title": "Ton Kho Toi Uu",
     "badge": "port 1:1 FrmTonKhoToiUu — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 29
@@ -11485,7 +11485,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtotalstockrepairorder.html",
     "mod": "service",
-    "title": "Total Tồn kho Sửa chữa Đơn hàng (FrmTotalStockRepairOrder)",
+    "title": "Total Tồn kho Sửa chữa Đơn hàng",
     "badge": "port 1:1 FrmTotalStockRepairOrder — SerCar",
     "table": "SerCar",
     "cols": 10
@@ -11493,7 +11493,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtrademarkmodify.html",
     "mod": "master",
-    "title": "Trade Mark Modify (FrmTradeMarkModify)",
+    "title": "Trade Mark Modify",
     "badge": "port 1:1 FrmTradeMarkModify — SerMstTradeMark",
     "table": "SerMstTradeMark",
     "cols": 5
@@ -11501,7 +11501,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmtrademarksearch.html",
     "mod": "master",
-    "title": "Trade Mark Tra cứu (FrmTradeMarkSearch)",
+    "title": "Trade Mark Tra cứu",
     "badge": "port 1:1 FrmTradeMarkSearch — SerMstTradeMark",
     "table": "SerMstTradeMark",
     "cols": 5
@@ -11509,7 +11509,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmupdatehisorderpolicy.html",
     "mod": "sales",
-    "title": "Cập nhật Lịch sử Đơn hàng Chính sách (FrmUpdateHisOrderPolicy)",
+    "title": "Cập nhật Lịch sử Đơn hàng Chính sách",
     "badge": "port 1:1 FrmUpdateHisOrderPolicy — CarSpec",
     "table": "CarSpec",
     "cols": 16
@@ -11517,7 +11517,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmupdateimage.html",
     "mod": "service",
-    "title": "Cập nhật Image (FrmUpdateImage)",
+    "title": "Cập nhật Image",
     "badge": "port 1:1 FrmUpdateImage — UpdateImage",
     "table": "UpdateImage",
     "cols": 8
@@ -11525,7 +11525,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmwarrantyreport.html",
     "mod": "service",
-    "title": "Bảo hành Báo cáo (FrmWarrantyReport)",
+    "title": "Bảo hành Báo cáo",
     "badge": "port 1:1 FrmWarrantyReport — SerCar",
     "table": "SerCar",
     "cols": 79
@@ -11533,7 +11533,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmwarrantyreporthtc_htmv_search.html",
     "mod": "service",
-    "title": "Bảo hành Báo cáo HTC HTMV Tra cứu (FrmWarrantyReportHTC_HTMV_Search)",
+    "title": "Bảo hành Báo cáo HTC HTMV Tra cứu",
     "badge": "port 1:1 FrmWarrantyReportHTC_HTMV_Search — Dealer",
     "table": "Dealer",
     "cols": 21
@@ -11541,7 +11541,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmwarrantyreporthtc_rlu_search.html",
     "mod": "service",
-    "title": "Bảo hành Báo cáo HTC RLU Tra cứu (FrmWarrantyReportHTC_RLU_Search)",
+    "title": "Bảo hành Báo cáo HTC RLU Tra cứu",
     "badge": "port 1:1 FrmWarrantyReportHTC_RLU_Search — Dealer",
     "table": "Dealer",
     "cols": 21
@@ -11549,7 +11549,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmwarrantyreporthtcapproved.html",
     "mod": "service",
-    "title": "Bảo hành Báo cáo HTCApproved (FrmWarrantyReportHTCApproved)",
+    "title": "Bảo hành Báo cáo HTCApproved",
     "badge": "port 1:1 FrmWarrantyReportHTCApproved — SerCar",
     "table": "SerCar",
     "cols": 56
@@ -11557,7 +11557,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmwarrantyreporthtcsearch.html",
     "mod": "service",
-    "title": "Bảo hành Báo cáo HTCSearch (FrmWarrantyReportHTCSearch)",
+    "title": "Bảo hành Báo cáo HTCSearch",
     "badge": "port 1:1 FrmWarrantyReportHTCSearch — Dealer",
     "table": "Dealer",
     "cols": 28
@@ -11565,7 +11565,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmwarrantyreporthtcview_ckd.html",
     "mod": "service",
-    "title": "Bảo hành Báo cáo HTCView CKD (FrmWarrantyReportHTCView_CKD)",
+    "title": "Bảo hành Báo cáo HTCView CKD",
     "badge": "port 1:1 FrmWarrantyReportHTCView_CKD — SerCar",
     "table": "SerCar",
     "cols": 38
@@ -11573,7 +11573,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmwarrantyreporthtcview_htmv.html",
     "mod": "service",
-    "title": "Bảo hành Báo cáo HTCView HTMV (FrmWarrantyReportHTCView_HTMV)",
+    "title": "Bảo hành Báo cáo HTCView HTMV",
     "badge": "port 1:1 FrmWarrantyReportHTCView_HTMV — SerCar",
     "table": "SerCar",
     "cols": 38
@@ -11581,7 +11581,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmwarrantyreportshow.html",
     "mod": "reports",
-    "title": "Bảo hành Báo cáo Show (FrmWarrantyReportShow)",
+    "title": "Bảo hành Báo cáo Show",
     "badge": "port 1:1 FrmWarrantyReportShow — SerCar",
     "table": "SerCar",
     "cols": 21
@@ -11589,7 +11589,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmwrptprintoption.html",
     "mod": "service",
-    "title": "WRpt In biểu mẫu Option (FrmWRptPrintOption)",
+    "title": "WRpt In biểu mẫu Option",
     "badge": "port 1:1 FrmWRptPrintOption — WRptPrintOption",
     "table": "WRptPrintOption",
     "cols": 8
@@ -11597,7 +11597,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmnewtkhq.html",
     "mod": "warehouse",
-    "title": "New Tờ khai hải quan (FrmNewTKHQ)",
+    "title": "New Tờ khai hải quan",
     "badge": "port 1:1 FrmNewTKHQ — Pl",
     "table": "Pl",
     "cols": 5
@@ -11605,7 +11605,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmorderpartsearch.html",
     "mod": "service",
-    "title": "Đơn hàng Phụ tùng Tra cứu (FrmOrderPartSearch)",
+    "title": "Đơn hàng Phụ tùng Tra cứu",
     "badge": "port 1:1 FrmOrderPartSearch — Ser_Part_Order",
     "table": "Ser_Part_Order",
     "cols": 24
@@ -11613,7 +11613,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpartquotationsearch.html",
     "mod": "service",
-    "title": "Phụ tùng Quotation Tra cứu (FrmPartQuotationSearch)",
+    "title": "Phụ tùng Quotation Tra cứu",
     "badge": "port 1:1 FrmPartQuotationSearch — SerInvQuote",
     "table": "SerInvQuote",
     "cols": 11
@@ -11621,7 +11621,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmpartrosearch.html",
     "mod": "service",
-    "title": "Phụ tùng ROSearch (FrmPartROSearch)",
+    "title": "Phụ tùng ROSearch",
     "badge": "port 1:1 FrmPartROSearch — SerMSTPart",
     "table": "SerMSTPart",
     "cols": 15
@@ -11629,7 +11629,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmquotation.html",
     "mod": "master",
-    "title": "Quotation (FrmQuotation)",
+    "title": "Quotation",
     "badge": "port 1:1 FrmQuotation — SerRO",
     "table": "SerRO",
     "cols": 43
@@ -11637,7 +11637,7 @@ export const SCREENS_CATALOG = [
   {
     "file": "parity/frmrostockrequisitionlist.html",
     "mod": "service",
-    "title": "ROStock Requisition Danh sách (FrmROStockRequisitionList)",
+    "title": "ROStock Requisition Danh sách",
     "badge": "port 1:1 FrmROStockRequisitionList — SerROStockRequisition",
     "table": "SerROStockRequisition",
     "cols": 10
@@ -11645,13 +11645,13 @@ export const SCREENS_CATALOG = [
   {
     "file": "war_htc_search_reg_date.html",
     "mod": "warranty",
-    "title": "Tra cứu Ngày Đăng ký Bảo hành (FrmHTCSearchWarrantyRegistrationDate)",
+    "title": "Tra cứu Ngày Đăng ký Bảo hành",
     "badge": "port 1:1 FrmHTCSearchWarrantyRegistrationDate.cs — Ser_Car"
   },
   {
     "file": "parity/frmhtcsearchwarrantyregistrationdate.html",
     "mod": "warranty",
-    "title": "Tra cứu Ngày Đăng ký Bảo hành (FrmHTCSearchWarrantyRegistrationDate)",
+    "title": "Tra cứu Ngày Đăng ký Bảo hành",
     "badge": "port 1:1 FrmHTCSearchWarrantyRegistrationDate — Ser_Car",
     "table": "Ser_Car",
     "cols": 12

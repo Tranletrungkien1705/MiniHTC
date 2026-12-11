@@ -105,7 +105,7 @@ export default function WarrantyModulePage() {
         dealerCode: regEdit.dealerCode,
         warrantyRegistrationDate: regEdit.warrantyRegistrationDate,
         dateBuyCar: regEdit.dateBuyCar,
-        reason: regEdit.reason || 'Cập nhật ngày ĐK bảo hành (FrmUpdateGrtDate)'
+        reason: regEdit.reason || 'Cập nhật ngày ĐK bảo hành'
       })
       setMsg({ ok: true, text: `Đã cập nhật Ngày ĐK Bảo hành xe ${res.vin} → ${res.warrantyRegistrationDate}` })
       setRegEdit(null)
@@ -130,7 +130,7 @@ export default function WarrantyModulePage() {
   const buildWarrantyExportPayload = useCallback(() => {
     if (tab === 'regdate') {
       return {
-        title: 'Tra cứu & Cập nhật Ngày đăng ký Bảo hành (FrmHTCSearchWarrantyRegistrationDate)',
+        title: 'Tra cứu & Cập nhật Ngày đăng ký Bảo hành',
         subtitle: `Tổng số ${regTotal} xe theo điều kiện lọc`,
         sheetName: 'NgayDKBaoHanh',
         columns: ['Đại lý', 'Tên Đại lý', 'Biển số', 'Thương hiệu', 'Model', 'Số khung (VIN)', 'Số máy', 'Năm SX', 'Mã màu', 'Ngày ĐK BH', 'Ngày mua xe', 'Cập nhật'],
@@ -180,7 +180,7 @@ export default function WarrantyModulePage() {
 
   useVinaPageExport({
     title: tab === 'regdate'
-      ? 'Tra cứu & Cập nhật Ngày đăng ký Bảo hành (FrmHTCSearchWarrantyRegistrationDate)'
+      ? 'Tra cứu & Cập nhật Ngày đăng ký Bảo hành'
       : tab === 'claims'
         ? 'Yêu cầu Bảo hành Xe'
         : tab === 'reports'
@@ -194,7 +194,7 @@ export default function WarrantyModulePage() {
     <div>
       <PageHeader
         title="Bảo hành & Chăm sóc Khách hàng"
-        subtitle="Quản lý yêu cầu bảo hành xe, tra cứu & cập nhật ngày đăng ký bảo hành (FrmHTCSearchWarrantyRegistrationDate) và báo cáo bảo hành hãng"
+        subtitle="Quản lý yêu cầu bảo hành xe, tra cứu & cập nhật ngày đăng ký bảo hành và báo cáo bảo hành hãng"
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 
@@ -214,8 +214,8 @@ export default function WarrantyModulePage() {
           <form className="card" onSubmit={handleSearchRegDate}>
             <div className="card-header" style={{ paddingBottom: 8, marginBottom: 10 }}>
               <div>
-                <h3 className="card-title">Tra cứu &amp; Cập nhật Ngày đăng ký Bảo hành (FrmHTCSearchWarrantyRegistrationDate)</h3>
-                <div className="muted">Tra cứu theo VIN / Biển số / Đại lý / Khoảng ngày đăng ký · Cập nhật ngày ĐK Bảo hành (FrmUpdateGrtDate) &amp; xuất Excel/PDF</div>
+                <h3 className="card-title">Tra cứu &amp; Cập nhật Ngày đăng ký Bảo hành</h3>
+                <div className="muted">Tra cứu theo VIN / Biển số / Đại lý / Khoảng ngày đăng ký · Cập nhật ngày ĐK Bảo hành &amp; xuất Excel/PDF</div>
               </div>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" className="btn sm" onClick={handleExportRegDateXlsx}>Xuất Excel (.xlsx)</button>
@@ -313,7 +313,7 @@ export default function WarrantyModulePage() {
 
           {regEdit && (
             <Modal
-              title={`Cập nhật Ngày Đăng ký Bảo hành (FrmUpdateGrtDate) — ${regEdit.vin}`}
+              title={`Cập nhật Ngày Đăng ký Bảo hành — ${regEdit.vin}`}
               onClose={() => setRegEdit(null)}
               footer={
                 <>

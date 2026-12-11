@@ -134,7 +134,7 @@ export default function WarehouseModulePage() {
     <div>
       <PageHeader
         title="Kho xe & Nhập khẩu"
-        subtitle="Tồn kho phân tuổi, Ghép VIN thủ công (MapVIN) và Theo dõi Xuất nhập kho"
+        subtitle="Tồn kho phân tuổi, Ghép VIN thủ công và Theo dõi Xuất nhập kho"
       />
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
 

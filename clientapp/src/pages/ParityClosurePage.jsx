@@ -827,9 +827,9 @@ export default function ParityClosurePage({ initialScreen = '' }) {
                 />
                 <select style={{ width: 250 }} value={wsGroup} onChange={e => { setWsGroup(e.target.value); wsPager.setPage(1) }}>
                   <option value="">Tất cả nhóm Audit (49 / 52 dòng)</option>
-                  <option value="THAT_SU_THIEU">3 hàm thực sự thiếu (THAT_SU_THIEU)</option>
-                  <option value="KHONG_DAUVET">38 hàm WSCarSv/WSHTC (KHONG_DAUVET)</option>
-                  <option value="TABLET">11 hàm Tablet (WSCarSvTab)</option>
+                  <option value="THAT_SU_THIEU">3 hàm thực sự thiếu</option>
+                  <option value="KHONG_DAUVET">38 hàm WSCarSv/WSHTC</option>
+                  <option value="TABLET">11 hàm Tablet</option>
                 </select>
                 <span className="pill">Hiển thị {wsFiltered.length} / {wsList.length || 49} WebMethod</span>
               </div>

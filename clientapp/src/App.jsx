@@ -374,7 +374,7 @@ function Shell() {
             type="button"
             className={`htc-top-btn htc-user-btn ${isAuthed ? '' : 'primary-sso'}`}
             onClick={() => (isAuthed ? setShowAuth(true) : startSsoLogin(session?.ssoLoginUrl))}
-            title={isAuthed ? 'Thông tin tài khoản & Tổ chức (MiniSSO)' : 'Đăng nhập tập trung '}
+            title={isAuthed ? 'Thông tin tài khoản & Tổ chức' : 'Đăng nhập tập trung '}
           >
             <span className={`htc-user-dot ${isAuthed ? 'on' : 'off'}`} />
             <span className="htc-user-label">{isAuthed ? `${tenantPrefix}${displayName}` : 'Đăng nhập MiniSSO'}</span>

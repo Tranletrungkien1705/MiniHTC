@@ -128,7 +128,7 @@ export default function SalesModulePage() {
         const useModalLines = refreshDetail && soApproveLines.length > 0 && soDetail?.soCode === code
         if (useModalLines) {
           if (soApproveLines.some(l => Number(l.unitPriceInit) < 1)) {
-            setMsg({ ok: false, text: 'Guardrail C1: Đơn giá khởi tạo (UnitPriceInit) từng dòng bắt buộc ≥ 1 VNĐ.' })
+            setMsg({ ok: false, text: 'Guardrail C1: Đơn giá khởi tạo từng dòng bắt buộc ≥ 1 VNĐ.' })
             return
           }
           if (soApproveLines.some(l => Number(l.approvedQuantity) < 0 || Number(l.approvedQuantity) > Number(l.requestedQuantity))) {
@@ -166,7 +166,7 @@ export default function SalesModulePage() {
         }
       }
       if (act === 'reject' && !(payload?.reason || '').trim()) {
-        setMsg({ ok: false, text: 'Guardrail: Từ chối đơn hàng bắt buộc phải nhập lý do (RejectReason).' })
+        setMsg({ ok: false, text: 'Guardrail: Từ chối đơn hàng bắt buộc phải nhập lý do.' })
         return
       }
       await api.salesOrderAction(code, act, payload)
@@ -550,7 +550,7 @@ export default function SalesModulePage() {
                 />
                 <div className={`guard-box ${missingYear ? 'danger' : sameMakerChecker ? '' : 'ok'}`}>
                   <b>Kiểm soát Phê duyệt SO (Guardrails):</b>{' '}
-                  {missingYear ? 'Thiếu Năm sản xuất (YearProduction) — hệ thống chặn Duyệt C1. ' : 'Đủ Năm SX & UnitPriceInit ≥ 1 VNĐ. '}
+                  {missingYear ? 'Thiếu Năm sản xuất — hệ thống chặn Duyệt C1. ' : 'Đủ Năm SX & UnitPriceInit ≥ 1 VNĐ. '}
                   {sameMakerChecker && `Cảnh báo Tách nhiệm vụ (Maker = Checker: ${curUser}). `}
                   {soDetail.depositDutyEndDate && `Hạn cọc: ${fmtDate(soDetail.depositDutyEndDate)} · Hạn BL: ${fmtDate(soDetail.grtEndDate)} · Hạn giao xe: ${fmtDate(soDetail.carDueDate)}.`}
                 </div>

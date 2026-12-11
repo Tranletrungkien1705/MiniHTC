@@ -263,7 +263,7 @@ export default function MasterModulePage() {
   const buildMasterExportPayload = useCallback(() => {
     if (tab === 'dealers') {
       return {
-        title: 'Danh mục Đại lý (Mst_Dealer)',
+        title: 'Danh mục Đại lý',
         subtitle: `Tổng số ${dealers.length} đại lý`,
         sheetName: 'DaiLy',
         columns: ['Mã ĐL', 'Tên đại lý', 'Tỉnh', 'BU', 'Điện thoại', 'Email', 'MST', 'Trạng thái'],
@@ -272,7 +272,7 @@ export default function MasterModulePage() {
     }
     if (tab === 'areas') {
       return {
-        title: 'Danh mục Khu vực (Mst_Area)',
+        title: 'Danh mục Khu vực',
         subtitle: `Tổng số ${areas.length} khu vực`,
         sheetName: 'KhuVuc',
         columns: ['Mã KV', 'Tên khu vực', 'KV cha', 'Cấp', 'Trạng thái'],
@@ -281,7 +281,7 @@ export default function MasterModulePage() {
     }
     if (tab === 'storages') {
       return {
-        title: 'Danh mục Kho xe (Mst_Storage)',
+        title: 'Danh mục Kho xe',
         subtitle: `Tổng số ${storages.length} kho xe`,
         sheetName: 'KhoXe',
         columns: ['Mã kho', 'Tên kho', 'Loại kho', 'Tỉnh', 'Địa chỉ', 'Trạng thái'],
@@ -290,7 +290,7 @@ export default function MasterModulePage() {
     }
     if (tab === 'banks') {
       return {
-        title: 'Danh mục Ngân hàng (Mst_Bank)',
+        title: 'Danh mục Ngân hàng',
         subtitle: `Tổng số ${banks.length} ngân hàng`,
         sheetName: 'NganHang',
         columns: ['Mã NH', 'Tên ngân hàng', 'NH cha', 'BU', 'Thanh toán', 'Thế chấp', 'Giám sát', 'Trạng thái'],
@@ -353,10 +353,10 @@ export default function MasterModulePage() {
 
   useVinaPageExport({
     title:
-      tab === 'dealers' ? 'Danh mục Đại lý (Mst_Dealer)' :
-      tab === 'areas' ? 'Danh mục Khu vực (Mst_Area)' :
-      tab === 'storages' ? 'Danh mục Kho xe (Mst_Storage)' :
-      tab === 'banks' ? 'Danh mục Ngân hàng (Mst_Bank)' :
+      tab === 'dealers' ? 'Danh mục Đại lý' :
+      tab === 'areas' ? 'Danh mục Khu vực' :
+      tab === 'storages' ? 'Danh mục Kho xe' :
+      tab === 'banks' ? 'Danh mục Ngân hàng' :
       tab === 'vehicles' ? 'Danh mục Model · Spec · Màu xe' :
       tab === 'generic' ? `Danh mục Hệ thống: ${selCat}` :
       tab === 'parity650' ? `${PARITY_650_SCREENS.length} Màn hình Đối chiếu 1:1` :
@@ -392,7 +392,7 @@ export default function MasterModulePage() {
       {tab === 'dealers' && (
         <>
           <form className="card" onSubmit={saveDealer}>
-            <div className="section-h"><span>Thêm / Cập nhật Đại lý (Mst_Dealer)</span></div>
+            <div className="section-h"><span>Thêm / Cập nhật Đại lý</span></div>
             <div className="form-grid">
               <div><label>Mã ĐL *</label><input value={dlForm.dealerCode} onChange={e => setDlForm({ ...dlForm, dealerCode: e.target.value })} placeholder="VD: DL001" required /></div>
               <div><label>Tên đại lý *</label><input value={dlForm.dealerName} onChange={e => setDlForm({ ...dlForm, dealerName: e.target.value })} placeholder="Hyundai ..." required /></div>

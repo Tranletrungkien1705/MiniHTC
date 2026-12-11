@@ -185,7 +185,7 @@ export function getPropCI(obj, key) {
 
 export const PICKER_CONFIGS = {
   dealer: {
-    title: 'Chọn Đại lý (Mst_Dealer)',
+    title: 'Chọn Đại lý',
     fetch: lookups.dealers,
     keyField: 'dealerCode',
     labelField: 'dealerName',
@@ -198,7 +198,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   area: {
-    title: 'Chọn Khu vực (Mst_Area)',
+    title: 'Chọn Khu vực',
     fetch: lookups.areas,
     keyField: 'areaCode',
     labelField: 'areaName',
@@ -210,7 +210,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   model: {
-    title: 'Chọn Model xe (Mst_CarModel)',
+    title: 'Chọn Model xe',
     fetch: lookups.models,
     keyField: 'modelCode',
     labelField: 'modelName',
@@ -221,7 +221,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   spec: {
-    title: 'Chọn Phiên bản Spec (Mst_CarSpec)',
+    title: 'Chọn Phiên bản Spec',
     fetch: lookups.specs,
     keyField: 'specCode',
     labelField: 'specDesc',
@@ -234,7 +234,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   color: {
-    title: 'Chọn Màu xe (Mst_CarColor)',
+    title: 'Chọn Màu xe',
     fetch: lookups.colors,
     keyField: 'colorCode',
     labelField: 'colorNameVn',
@@ -247,7 +247,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   bank: {
-    title: 'Chọn Ngân hàng (Mst_Bank)',
+    title: 'Chọn Ngân hàng',
     fetch: lookups.banks,
     keyField: 'bankCode',
     labelField: 'bankName',
@@ -259,7 +259,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   storage: {
-    title: 'Chọn Kho xe (Mst_Storage)',
+    title: 'Chọn Kho xe',
     fetch: lookups.storages,
     keyField: 'storageCode',
     labelField: 'storageName',
@@ -272,7 +272,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   car: {
-    title: 'Chọn Xe trong kho / chờ MapVIN (Car_Car)',
+    title: 'Chọn Xe trong kho / chờ MapVIN',
     fetch: lookups.cars,
     keyField: 'carId',
     labelField: 'vin',
@@ -330,7 +330,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   guarantee: {
-    title: 'Chọn Thư Bảo lãnh NH (Pmt_Guarantee)',
+    title: 'Chọn Thư Bảo lãnh NH',
     fetch: lookups.guarantees,
     keyField: 'guaranteeNo',
     labelField: 'bankCode',
@@ -344,7 +344,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   contract: {
-    title: 'Chọn Hợp đồng đại lý (CT_DealerContract)',
+    title: 'Chọn Hợp đồng đại lý',
     fetch: lookups.contracts,
     keyField: 'dealerContractNo',
     labelField: 'dealerCode',
@@ -356,7 +356,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   salesOrder: {
-    title: 'Chọn Đơn đặt hàng (Ord_SalesOrder)',
+    title: 'Chọn Đơn đặt hàng',
     fetch: lookups.salesOrders,
     keyField: 'soCode',
     labelField: 'dealerCode',
@@ -746,7 +746,7 @@ export function AuthModal({ onClose, onSuccess, session: sessionProp = null }) {
   }
 
   return (
-    <Modal title={user ? 'Tài khoản & Tổ chức (MiniSSO Tập trung)' : 'Đăng nhập Tập trung MiniSSO (MiniHTC)'} onClose={onClose}>
+    <Modal title={user ? 'Tài khoản & Tổ chức MiniSSO' : 'Đăng nhập Tập trung MiniSSO'} onClose={onClose}>
       {msg && <Flash msg={msg} onClose={() => setMsg(null)} />}
       {user ? (
         <div>
@@ -844,7 +844,7 @@ export function AuthModal({ onClose, onSuccess, session: sessionProp = null }) {
               className={`tab-btn ${authTab === 'login' ? 'active' : ''}`}
               onClick={() => { setAuthTab('login'); setMsg(null); setConsentAttempted(false) }}
             >
-              Đăng nhập (MiniSSO)
+              Đăng nhập
             </button>
             <button
               type="button"
@@ -1022,7 +1022,7 @@ export function AuthModal({ onClose, onSuccess, session: sessionProp = null }) {
                     <option value="Executive">Ban Điều hành (Executive)</option>
                     <option value="Sales">Kinh doanh &amp; Phân phối (Sales)</option>
                     <option value="Warehouse">Kho xe &amp; Điều vận (Warehouse)</option>
-                    <option value="ServiceAdvisor">Cố vấn Dịch vụ (ServiceAdvisor)</option>
+                    <option value="ServiceAdvisor">Cố vấn Dịch vụ</option>
                     <option value="Warranty">Bảo hành (Warranty)</option>
                     <option value="Finance">Tài chính &amp; Bảo lãnh (Finance)</option>
                     <option value="Admin">Quản trị hệ thống (Admin)</option>

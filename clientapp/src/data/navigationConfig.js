@@ -170,7 +170,7 @@ export const TOP_MODULES = [
     groups: [
       {
         id: 'sv-workshop',
-        title: 'Dịch vụ Xưởng (DMSCarSv)',
+        title: 'Dịch vụ Xưởng',
         defaultOpen: true,
         items: [
           { to: '/mod/service?tab=ro', label: 'Lệnh sửa chữa', icon: 'wrench' },
@@ -261,7 +261,7 @@ export const TOP_MODULES = [
         defaultOpen: true,
         items: [
           { to: '/mod/finance?tab=pm', label: 'Thanh toán ngân hàng', icon: 'finance' },
-          { to: '/mod/finance?tab=grt', label: 'Bảo lãnh NH (BankGrt)', icon: 'shield' },
+          { to: '/mod/finance?tab=grt', label: 'Bảo lãnh NH', icon: 'shield' },
           { to: '/mod/finance?tab=mort', label: 'Thế chấp & Giải chấp', icon: 'layers' },
           { to: '/mod/finance?tab=vat', label: 'Hóa đơn VAT HTC', icon: 'file' },
           { to: '/mod/finance?tab=screens', label: 'Danh mục màn Tài chính', icon: 'file', badge: modCount('finance') },
@@ -316,10 +316,10 @@ export const TOP_MODULES = [
         title: 'Dữ liệu lõi (Master Data)',
         defaultOpen: true,
         items: [
-          { to: '/mod/master?tab=dealers', label: 'Đại lý (Mst_Dealer)', icon: 'users' },
-          { to: '/mod/master?tab=areas', label: 'Khu vực (Mst_Area)', icon: 'layers' },
-          { to: '/mod/master?tab=storages', label: 'Kho xe (Mst_Storage)', icon: 'warehouse' },
-          { to: '/mod/master?tab=banks', label: 'Ngân hàng (Mst_Bank)', icon: 'finance' },
+          { to: '/mod/master?tab=dealers', label: 'Đại lý', icon: 'users' },
+          { to: '/mod/master?tab=areas', label: 'Khu vực', icon: 'layers' },
+          { to: '/mod/master?tab=storages', label: 'Kho xe', icon: 'warehouse' },
+          { to: '/mod/master?tab=banks', label: 'Ngân hàng', icon: 'finance' },
           { to: '/mod/master?tab=vehicles', label: 'Model · Spec · Màu', icon: 'car' },
           { to: '/mod/master?tab=generic', label: 'Danh mục chung (40+)', icon: 'settings' },
           { to: '/mod/master?tab=all_masters', label: 'Tất cả Danh mục Master (180)', icon: 'layers', badge: modCount('master') },
