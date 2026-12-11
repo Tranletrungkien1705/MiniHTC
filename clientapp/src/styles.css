@@ -1,16 +1,16 @@
 /* ============================================================================
-   MiniHTC — Single-Sidebar Enterprise Layout (Hyundai Deep Navy #002c5f)
-   - Solid Brand Top Navbar (.htc-topbar) with breadcrumb, context-aware export & MiniSSO
+   MiniHTC — VinaCore UI/UX Pro Max 1-Sidebar + Topbar Hub (#00703c)
+   - Clean White Sticky Topbar (.htc-topbar) with VinaAppSwitcherButton, VinaNotifBell & VinaLanguageSwitcher
    - Clean Light White Collapsible Left Sidebar + Mobile Slide-Over Drawer
-   - Spacious Crisp Workspace (#f6f8fb) + Drop-in compatibility for all modules
+   - Spacious Crisp Workspace (#f8fafc) + Drop-in compatibility for all modules
    ============================================================================ */
 
 :root {
-  --brand: #002c5f;
-  --brand-hover: #001f44;
-  --brand-soft: #eff6ff;
-  --brand-border: #bfdbfe;
-  --accent: #2563eb;
+  --brand: #00703c;
+  --brand-hover: #005a30;
+  --brand-soft: #ecfdf5;
+  --brand-border: #a7f3d0;
+  --accent: #059669;
 
   /* Aliases tương thích cho các module hiện có */
   --primary: var(--brand);
@@ -21,13 +21,13 @@
   --warning: #d97706;
   --danger: #dc2626;
 
-  --bg: #f6f8fb;
+  --bg: #f8fafc;
   --surface: #ffffff;
   --surface-subtle: #f8fafc;
   --text: #0f172a;
   --text-secondary: #475569;
   --text-muted: #64748b;
-  --border: #e5e7eb;
+  --border: #e2e8f0;
   --border-strong: #cbd5e1;
 
   --ok: #059669; --ok-bg: #ecfdf5; --ok-border: #a7f3d0;
@@ -47,7 +47,7 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
-  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: 'Be Vietnam Pro', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif;
   font-size: 13.5px; line-height: 1.5; color: var(--text); background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
@@ -58,27 +58,29 @@ body {
 .htc-shell { display: flex; flex-direction: column; min-height: 100vh; width: 100%; max-width: 100%; overflow-x: clip; background: var(--bg); }
 
 .htc-topbar {
-  min-height: 56px; background: #ffffff; color: #0e223d; border-bottom: 1px solid #e2e8f0;
+  min-height: 56px; background: rgba(255, 255, 255, 0.94); color: #0f172a; border-bottom: 1px solid #e2e8f0;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 6px 18px; position: sticky; top: 0; z-index: 40;
 }
-.htc-topbar-left { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.htc-topbar-left { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
 .htc-hamburger {
   display: none; align-items: center; justify-content: center;
-  width: 40px; height: 40px; border-radius: 8px;
-  border: 1px solid #e2e8f0; background: #f8fafc;
-  color: #0e223d; font-size: 18px; line-height: 1; cursor: pointer; flex-shrink: 0;
+  width: 36px; height: 36px; border-radius: 9px;
+  border: 1px solid #e2e8f0; background: #ffffff;
+  color: #0f172a; line-height: 1; cursor: pointer; flex-shrink: 0;
+  transition: background .14s, border-color .14s, color .14s;
 }
-.htc-hamburger:hover { background: #eef2f6; }
+.htc-hamburger:hover { background: var(--brand-soft); border-color: var(--brand-border); color: var(--brand); }
 .mobile-nav-backdrop { display: none; }
-.htc-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #0e223d; flex-shrink: 0; }
+.htc-brand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: #0f172a; flex-shrink: 0; }
 .htc-brand-mark {
   width: 34px; height: 34px; border-radius: 9px; background: #00703c;
   border: 1px solid #00703c; display: grid; place-items: center;
-  font-weight: 800; font-size: 13.5px; letter-spacing: 0.03em; color: #fff;
+  font-weight: 800; font-size: 13px; letter-spacing: 0.03em; color: #fff;
 }
 .htc-brand-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
-.htc-brand-sub { font-size: 10.5px; color: #475569; font-weight: 500; white-space: nowrap; }
+.htc-brand-sub { font-size: 10.5px; color: #64748b; font-weight: 500; white-space: nowrap; }
 
 .htc-top-context {
   display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0;
@@ -89,19 +91,20 @@ body {
 }
 .htc-top-crumb-sep { color: #94a3b8; flex-shrink: 0; }
 .htc-top-crumb-page {
-  font-size: 13px; font-weight: 700; color: #0e223d;
+  font-size: 13px; font-weight: 700; color: #0f172a;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
 
-.htc-top-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.htc-top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .htc-top-btn {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
-  border-radius: 8px; border: 1px solid #e2e8f0; background: #f8fafc;
-  color: #0e223d; font-family: inherit; font-size: 12.2px; font-weight: 600; cursor: pointer;
-  text-decoration: none; transition: background .14s, opacity .14s; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 11px;
+  border-radius: 9px; border: 1px solid #e2e8f0; background: #ffffff;
+  color: #0f172a; font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  text-decoration: none; transition: background .14s, border-color .14s, color .14s, opacity .14s; white-space: nowrap;
 }
-.htc-top-btn:hover:not(:disabled) { background: #eef2f6; }
+.htc-top-btn:hover:not(:disabled) { background: var(--brand-soft); border-color: var(--brand-border); color: var(--brand); }
 .htc-top-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.htc-user-label { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .htc-top-btn.export-xlsx {
   background: rgba(5, 150, 105, 0.9); border-color: rgba(167, 243, 208, 0.45);
 }
@@ -134,12 +137,12 @@ body {
 }
 .htc-collapse-top {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 40px; height: 40px; border-radius: 8px;
-  border: 1px solid #e2e8f0; background: #f8fafc;
-  color: #0e223d; font-size: 18px; line-height: 1; cursor: pointer; flex-shrink: 0;
+  width: 36px; height: 36px; border-radius: 9px;
+  border: 1px solid #e2e8f0; background: #ffffff;
+  color: #0f172a; line-height: 1; cursor: pointer; flex-shrink: 0;
+  transition: background .14s, border-color .14s, color .14s;
 }
-.htc-collapse-top:hover { background: #eef2f6; }
-.htc-acc-head { align-items: center; }
+.htc-collapse-top:hover { background: var(--brand-soft); border-color: var(--brand-border); color: var(--brand); }
 .htc-sidebar-head {
   padding: 12px 12px 11px 14px; border-bottom: 1px solid #f1f5f9;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -169,7 +172,7 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: 9px center;
 }
-.htc-sidebar-search input:focus { outline: none; border-color: var(--brand); background-color: #fff; box-shadow: 0 0 0 3px rgba(0, 44, 95, 0.1); }
+.htc-sidebar-search input:focus { outline: none; border-color: var(--brand); background-color: #fff; box-shadow: 0 0 0 3px rgba(0, 112, 60, 0.14); }
 .htc-search-clear {
   position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
   border: none; background: transparent; color: var(--text-muted); cursor: pointer;
@@ -184,16 +187,25 @@ body {
 .htc-subnav::-webkit-scrollbar { width: 5px; }
 .htc-subnav::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 99px; }
 
-.htc-acc-group { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
+.htc-acc-group { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
 .htc-acc-group:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
 .htc-acc-head {
-  width: 100%; min-height: 38px; background: transparent; border: none; padding: 7px 8px 6px;
-  display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left;
-  font-family: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase; line-height: 1.35;
-  letter-spacing: 0.04em; color: var(--brand); cursor: pointer; border-radius: 6px;
+  width: 100%; min-height: 38px; background: transparent; border: none; padding: 6px 6px 6px 10px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;
+  font-family: inherit; font-size: 11.5px; font-weight: 700; text-transform: uppercase; line-height: 1.35;
+  letter-spacing: 0.04em; color: #334155; cursor: pointer; border-radius: 8px;
+  transition: background .14s, color .14s;
 }
-.htc-acc-head:hover { background: #f8fafc; color: var(--brand-hover); }
-.htc-acc-body { padding-top: 2px; display: flex; flex-direction: column; gap: 1px; }
+.htc-acc-head:hover { background: #f8fafc; color: var(--brand); }
+.htc-acc-head[aria-expanded="true"] { color: var(--brand); }
+.htc-acc-label { flex: 1; min-width: 0; }
+.htc-acc-chev {
+  width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #64748b; transition: background .14s, color .14s;
+}
+.htc-acc-head:hover .htc-acc-chev { background: var(--brand-soft); color: var(--brand); }
+.htc-acc-body { padding-top: 4px; display: flex; flex-direction: column; gap: 2px; }
 
 .htc-sublink {
   display: flex; align-items: center; gap: 9px; padding: 7px 10px; margin: 1px 0;
@@ -270,7 +282,7 @@ body {
 
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 8px; border: 1px solid transparent; background: var(--brand); color: #fff; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .14s; white-space: nowrap; text-decoration: none; }
-.btn:hover:not(:disabled) { background: var(--brand-hover); box-shadow: 0 2px 6px rgba(0, 44, 95, 0.22); }
+.btn:hover:not(:disabled) { background: var(--brand-hover); box-shadow: 0 2px 6px rgba(0, 112, 60, 0.22); }
 .btn:disabled { opacity: 0.52; cursor: not-allowed; }
 .btn.ghost { background: #fff; border-color: var(--border-strong); color: var(--brand); }
 .btn.ghost:hover:not(:disabled) { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-hover); box-shadow: none; }
@@ -297,7 +309,7 @@ body {
 .f-item label { font-size: 11.5px; font-weight: 600; color: var(--text-muted); margin-bottom: 0; }
 label { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 3px; }
 input, select, textarea { width: 100%; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 7px; background: #fff; color: var(--text); font-family: inherit; font-size: 13px; transition: border-color .14s, box-shadow .14s; }
-input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(0, 44, 95, 0.12); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(0, 112, 60, 0.14); }
 input[readonly] { background: #f1f5f9; color: #475569; }
 input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--brand); cursor: pointer; }
 
@@ -357,7 +369,7 @@ tbody tr.selected-row { background: var(--brand-soft); }
 .step-node { display: flex; align-items: center; flex: 1; min-width: 115px; }
 .step-dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; flex-shrink: 0; background: #e2e8f0; color: #64748b; border: 2px solid #e2e8f0; }
 .step-node.done .step-dot { background: var(--ok); border-color: var(--ok); color: #fff; }
-.step-node.active .step-dot { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: 0 0 0 4px rgba(0, 44, 95, 0.16); }
+.step-node.active .step-dot { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: 0 0 0 4px rgba(0, 112, 60, 0.16); }
 .step-label { margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
 .step-node.done .step-label, .step-node.active .step-label { color: var(--text); }
 .step-line { flex: 1; height: 2px; background: #e2e8f0; margin: 0 10px; min-width: 18px; }
@@ -380,7 +392,7 @@ tbody tr.selected-row { background: var(--brand-soft); }
 .tl-item { display: flex; align-items: flex-start; gap: 10px; position: relative; }
 .tl-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; flex-shrink: 0; background: #e2e8f0; color: #64748b; margin-top: 1px; }
 .tl-done .tl-dot { background: var(--ok); color: #fff; }
-.tl-active .tl-dot { background: var(--brand); color: #fff; box-shadow: 0 0 0 3px rgba(0, 44, 95, 0.14); }
+.tl-active .tl-dot { background: var(--brand); color: #fff; box-shadow: 0 0 0 3px rgba(0, 112, 60, 0.16); }
 .tl-warn .tl-dot { background: var(--warn); color: #fff; }
 .tl-danger .tl-dot { background: var(--err); color: #fff; }
 .tl-content { flex: 1; min-width: 0; }
@@ -427,10 +439,13 @@ tbody tr.selected-row { background: var(--brand-soft); }
 
 @media (max-width: 768px) {
   .htc-topbar { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 10px; gap: 6px; }
-  .htc-brand-sub, .htc-kbd, .htc-top-hide-sm { display: none; }
+  .htc-topbar-left { gap: 6px; }
+  .htc-brand-sub, .htc-kbd, .htc-top-hide-sm, .htc-topbar .vc-tb-btn-label { display: none; }
+  .htc-topbar .vc-tb-apps { width: 36px; padding: 0; }
   .htc-top-context { order: 3; flex: 1 1 100%; padding: 4px 2px 0; border-top: 1px solid #e2e8f0; }
   .htc-top-right { gap: 5px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
-  .htc-top-btn { padding: 5px 8px; min-height: 34px; font-size: 11.5px; }
+  .htc-top-btn { padding: 0 8px; height: 36px; min-height: 36px; font-size: 11.5px; }
+  .htc-user-label { max-width: 108px; }
 
   .htc-subbar { padding: 8px 12px; gap: 6px; }
   .htc-subbar > *, .card-header > * { min-width: 0; max-width: 100%; }

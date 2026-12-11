@@ -1,7 +1,7 @@
 /**
- * App.jsx — Khung ứng dụng Single-Sidebar cho MiniHTC Enterprise ERP.
- * - Topbar thương hiệu Hyundai Deep Navy (#002c5f): Menu di động, thương hiệu, breadcrumb ngữ cảnh, cặp xuất Excel/PDF theo màn hình, Ctrl+K và MiniSSO.
- * - Sidebar trái nền sáng (#ffffff) thu gọn được + Mobile Slide-Over Drawer, giữ đúng 1 hệ thống điều hướng thống nhất.
+ * App.jsx — Khung ứng dụng VinaCore UI/UX Pro Max (1-Sidebar + Topbar Hub) cho MiniHTC Enterprise ERP.
+ * - Topbar trắng cố định: Menu di động/thu gọn sidebar, VinaAppSwitcherButton, thương hiệu, breadcrumb ngữ cảnh, VinaNotifBell, VinaLanguageSwitcher, Ctrl+K và MiniSSO.
+ * - Sidebar trái đơn nền sáng (#ffffff) mặc định thu gọn nhóm điều hướng + Mobile Slide-Over Drawer.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
@@ -19,7 +19,15 @@ import { PARITY_650_COUNT, PROCESS_SIDEBAR_TIERS, resolveActiveTopModule } from 
 import { AuthModal, Flash, cleanScreenText } from './components/UiKit'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import './vinacore-ui/styles/vinacore-responsive.css'
-import { VinaAppRail, VinaLanguageSwitcher, VinaCopilotDrawer, VinaPageExportProvider, useVinaPageExportContext } from './vinacore-ui'
+import {
+  VinaAppSwitcherButton,
+  VinaNotifBell,
+  VinaRowDetailHost,
+  VinaLanguageSwitcher,
+  VinaCopilotDrawer,
+  VinaPageExportProvider,
+  useVinaPageExportContext,
+} from './vinacore-ui'
 import DashboardPage from './pages/DashboardPage'
 import SalesModulePage from './pages/SalesModulePage'
 import WarehouseModulePage from './pages/WarehouseModulePage'
@@ -81,12 +89,6 @@ function isLinkActive(to, pathname, search) {
   return curTab === targetTab
 }
 
-function buildInitialOpenGroups() {
-  const map = {}
-  for (const g of PROCESS_SIDEBAR_TIERS) map[g.id] = false // luôn đóng khi mới vào
-  return map
-}
-
 function Shell() {
   const loc = useLocation()
   const nav = useNavigate()
@@ -95,7 +97,7 @@ function Shell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [sessionChecked, setSessionChecked] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [openGroups, setOpenGroups] = useState(buildInitialOpenGroups)
+  const [openGroups, setOpenGroups] = useState({})
   const [session, setSession] = useState(() => getSessionState())
   const [user, setUser] = useState(() => getAuthUser())
   const [showAuth, setShowAuth] = useState(false)
@@ -313,20 +315,10 @@ function Shell() {
   }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', width: '100%' }}>
-    <VinaAppRail activeKey="DMS" />
-    <div className="htc-shell" style={{ flex: 1, minWidth: 0 }}>
+    <div className="htc-shell">
+      <VinaRowDetailHost />
       <header className="htc-topbar">
         <div className="htc-topbar-left">
-          <button
-            type="button"
-            className="htc-collapse-top"
-            onClick={() => setSidebarCollapsed(c => !c)}
-            aria-label={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-            title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-          >
-            {sidebarCollapsed ? '☰' : '⇄'}
-          </button>
           <button
             type="button"
             className="htc-hamburger"
@@ -334,8 +326,19 @@ function Shell() {
             aria-label="Mở menu điều hướng"
             aria-expanded={mobileNavOpen}
           >
-            ☰
+            <Icon name="menu" size={18} />
           </button>
+          <button
+            type="button"
+            className="htc-collapse-top"
+            onClick={() => setSidebarCollapsed(c => !c)}
+            aria-label={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+            title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+          >
+            <Icon name={sidebarCollapsed ? 'panelLeftOpen' : 'panelLeftClose'} size={18} />
+          </button>
+
+          <VinaAppSwitcherButton />
 
           <Link to="/" className="htc-brand" onClick={() => { setNavQuery(''); setMobileNavOpen(false) }}>
             <div className="htc-brand-mark">HTC</div>
@@ -353,7 +356,6 @@ function Shell() {
         </div>
 
         <div className="htc-top-right">
-          <VinaLanguageSwitcher />
           <button
             type="button"
             className="htc-top-btn"
@@ -365,14 +367,17 @@ function Shell() {
             <span className="htc-kbd">Ctrl+K</span>
           </button>
 
+          <VinaNotifBell />
+          <VinaLanguageSwitcher />
+
           <button
             type="button"
-            className={`htc-top-btn ${isAuthed ? '' : 'primary-sso'}`}
+            className={`htc-top-btn htc-user-btn ${isAuthed ? '' : 'primary-sso'}`}
             onClick={() => (isAuthed ? setShowAuth(true) : startSsoLogin(session?.ssoLoginUrl))}
             title={isAuthed ? 'Thông tin tài khoản & Tổ chức (MiniSSO)' : 'Đăng nhập tập trung '}
           >
             <span className={`htc-user-dot ${isAuthed ? 'on' : 'off'}`} />
-            <span>{isAuthed ? `${tenantPrefix}${displayName}` : 'Đăng nhập MiniSSO'}</span>
+            <span className="htc-user-label">{isAuthed ? `${tenantPrefix}${displayName}` : 'Đăng nhập MiniSSO'}</span>
           </button>
 
           {isAuthed && (
@@ -382,7 +387,8 @@ function Shell() {
               onClick={handleSsoLogout}
               title="Đăng xuất khỏi phiên MiniSSO"
             >
-              <span>Đăng xuất</span>
+              <Icon name="logout" size={15} />
+              <span className="htc-top-hide-sm">Đăng xuất</span>
             </button>
           )}
         </div>
@@ -408,7 +414,7 @@ function Shell() {
               title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
               aria-label="Thu gọn thanh điều hướng"
             >
-              <Icon name="panelLeft" size={15} />
+              <Icon name="panelLeftClose" size={15} />
             </button>
             <button
               type="button"
@@ -416,7 +422,7 @@ function Shell() {
               onClick={() => setMobileNavOpen(false)}
               aria-label="Đóng menu"
             >
-              ✕
+              <Icon name="x" size={16} />
             </button>
           </div>
 
@@ -462,8 +468,10 @@ function Shell() {
                     onClick={() => toggleGroup(group.id)}
                     aria-expanded={isOpen}
                   >
-                    <span>{group.title}</span>
-                    <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+                    <span className="htc-acc-label">{group.title}</span>
+                    <span className="htc-acc-chev" aria-hidden="true">
+                      <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={15} />
+                    </span>
                   </button>
                   {isOpen && (
                     <div className="htc-acc-body">
@@ -626,7 +634,6 @@ function Shell() {
           window.dispatchEvent(new CustomEvent('minihtc:copilot-confirmed'))
         }}
       />
-    </div>
     </div>
   )
 }
