@@ -6,6 +6,7 @@ public static class Seeder
     public static async Task SeedAsync(AppDbContext db)
     {
         await db.Database.EnsureCreatedAsync();
+        await VinaCore.Data.VinaEfSchemaHealer.EnsureSchemaAsync(db);
         if (db.Database.IsNpgsql())   // bảng thêm sau — EnsureCreated không tạo trên Postgres đã tồn tại
             foreach (var sql in new[]{
                 // #375 tieu de bao cao theo dai ly (Mst_ReportHeader)
