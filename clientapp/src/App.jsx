@@ -272,12 +272,38 @@ function Shell() {
   }
 
   const ssoLoginTarget = () =>
-    `${session?.ssoLoginUrl || '/api/auth/sso/login'}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`
+    `${session?.ssoLoginUrl || '/api/auth/sso/login'}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`
+
+  const ssoRetrying = Boolean(
+    ssoError &&
+      (() => {
+        try {
+          return sessionStorage.getItem('vc_sso_retried') !== '1'
+        } catch {
+          return false
+        }
+      })()
+  )
 
   useEffect(() => {
-    if (sessionChecked && !isAuthed && !ssoError) {
-      window.location.assign(ssoLoginTarget())
+    if (isAuthed) {
+      try { sessionStorage.removeItem('vc_sso_retried') } catch {}
+      return
     }
+    if (!sessionChecked) return
+    if (!ssoError) {
+      window.location.assign(ssoLoginTarget())
+      return
+    }
+    try {
+      if (sessionStorage.getItem('vc_sso_retried') !== '1') {
+        const t = setTimeout(() => {
+          try { sessionStorage.setItem('vc_sso_retried', '1') } catch {}
+          window.location.assign(ssoLoginTarget())
+        }, 1200)
+        return () => clearTimeout(t)
+      }
+    } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionChecked, isAuthed, ssoError])
 
@@ -287,7 +313,7 @@ function Shell() {
   const canExportPdf = isExportRoute && typeof exportConfig?.onExportPdf === 'function'
   const showPageExport = canExportExcel || canExportPdf
 
-  if (!sessionChecked || (!isAuthed && !ssoError)) {
+  if (!sessionChecked || (!isAuthed && (!ssoError || ssoRetrying))) {
     return (
       <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', fontSize: 15, padding: 24, textAlign: 'center' }}>
         Đang đồng bộ phiên đăng nhập tập trung MiniSSO...
@@ -302,13 +328,8 @@ function Shell() {
           <h2 className="card-title" style={{ marginBottom: 8 }}>MiniHTC Enterprise ERP</h2>
           <div className="flash err" style={{ justifyContent: 'center' }}>Lỗi đăng nhập MiniSSO: {ssoError}</div>
           <button type="button" className="btn" onClick={() => startSsoLogin(session?.ssoLoginUrl)}>
-            Đăng nhập tập trung qua MiniSSO
+            Đăng nhập qua MiniSSO
           </button>
-          <div style={{ marginTop: 12 }}>
-            <a href="https://minisso-pw2f.onrender.com/register" style={{ color: 'var(--brand)', fontWeight: 600 }}>
-              Đăng ký tài khoản mới
-            </a>
-          </div>
         </div>
       </div>
     )
