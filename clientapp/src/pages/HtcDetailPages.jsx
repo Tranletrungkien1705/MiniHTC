@@ -65,17 +65,17 @@ function DetailShell({ backTo, backLabel, title, subtitle, badges, actions, msg,
     <div className="htc-detail-page">
       <div className="card" style={{ marginBottom: 14, padding: '14px 18px' }}>
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ minWidth: 0, flex: '1 1 260px', maxWidth: '100%' }}>
             <div className="row" style={{ gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-              <Link to={backTo} className="btn xs ghost" style={{ textDecoration: 'none' }}>
+              <Link to={backTo} className="btn xs ghost" style={{ textDecoration: 'none', maxWidth: '100%', whiteSpace: 'normal', textAlign: 'left' }}>
                 ← {backLabel}
               </Link>
               {badges}
             </div>
-            <h1 className="card-title" style={{ fontSize: 20, margin: '2px 0 4px' }}>{title}</h1>
+            <h1 className="card-title" style={{ fontSize: 20, margin: '2px 0 4px', overflowWrap: 'anywhere' }}>{title}</h1>
             {subtitle && <div className="muted" style={{ fontSize: 13 }}>{subtitle}</div>}
           </div>
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap', flex: '0 1 auto', maxWidth: '100%' }}>
             {actions}
             <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}>
               <Icon name="printer" size={14} /> In chứng từ
