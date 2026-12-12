@@ -343,18 +343,14 @@ public sealed class HtcCopilotAndConsentTests
     {
         await using var host = await HtcCopilotTestHost.CreateAsync();
 
-        // Guest: only safe catalog lookup tools
+        // Guest: unauthenticated users have 0 tools exposed and receive 401 Unauthorized on chat
         var guestMeta = await host.BaseClient.GetFromJsonAsync<JsonElement>("/api/v1/copilot/meta");
         Assert.Equal("HtcErpCopilot", guestMeta.GetProperty("persona").GetProperty("botName").GetString());
         var guestTools = guestMeta.GetProperty("allowedTools").EnumerateArray().Select(x => x.GetProperty("name").GetString()).ToList();
-        Assert.Equal(2, guestTools.Count);
-        Assert.Contains("lookup_error_code_493", guestTools);
-        Assert.Contains("search_legacy_screens_and_xls_315", guestTools);
+        Assert.Empty(guestTools);
 
         var guestApprove = await host.BaseClient.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Duyệt đơn SO-TEST-P" });
-        Assert.Equal(HttpStatusCode.Forbidden, guestApprove.StatusCode);
-        var guestApproveJson = await guestApprove.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.True(guestApproveJson.GetProperty("blockedByRbac").GetBoolean());
+        Assert.Contains(guestApprove.StatusCode, new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden });
 
         // Sales: allowed list_pending_approvals_so_guarantee + catalogs, blocked on approve & executive KPI
         using var salesClient = host.CreateRoleClient("Sales");

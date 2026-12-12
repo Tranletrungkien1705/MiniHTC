@@ -1,21 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api, downloadExportFile, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, isAuthenticated } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
-import { Icon, StatusTimeline, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { useVinaPageExport } from '../vinacore-ui'
 
 const WAR_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'warranty')
 
 export default function WarrantyModulePage() {
+  const nav = useNavigate()
   const [tab, setTab] = useQueryTab('claims', ['claims', 'regdate', 'reports', 'screens'])
   const [msg, setMsg] = useState(null)
 
   const [claims, setClaims] = useState([])
-  const [claimDetail, setClaimDetail] = useState(null)
   const [cForm, setCForm] = useState({ vin: '', dealerCode: '', errorCode: 'ERR-01', partsCost: 500000, laborCost: 200000 })
   const [reports, setReports] = useState([])
-  const [reportDetail, setReportDetail] = useState(null)
 
   // FrmHTCSearchWarrantyRegistrationDate + FrmUpdateGrtDate
   const [regFilter, setRegFilter] = useState({ vin: '', plateNo: '', dealerCode: '', fromDate: '', toDate: '' })
@@ -77,15 +76,11 @@ export default function WarrantyModulePage() {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
-  const doClaimAct = async (claimNo, act, refreshDetail = false) => {
+  const doClaimAct = async (claimNo, act) => {
     try {
       await api.wclaimAction(claimNo, act)
       setMsg({ ok: true, text: `Đã cập nhật yêu cầu bảo hành ${claimNo}` })
-      const items = await loadClaims()
-      if (refreshDetail) {
-        const fresh = items.find(x => x.claimNo === claimNo)
-        if (fresh) setClaimDetail(fresh)
-      }
+      await loadClaims()
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
@@ -359,11 +354,11 @@ export default function WarrantyModulePage() {
 
           <div className="card">
             <div className="table-wrap">
-              <table>
+              <table data-no-row-detail="true">
                 <thead><tr><th>Số Claim</th><th>VIN</th><th>Đại lý</th><th>Mã lỗi</th><th>Tiền PT</th><th>Tiền công</th><th>Tổng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {claimsPager.slice.map(c => (
-                    <tr key={c.claimNo} className="clickable" onClick={() => setClaimDetail(c)}>
+                    <tr key={c.claimNo} data-no-row-detail="true" className="clickable" onClick={() => nav(`/mod/warranty/claim/${encodeURIComponent(c.claimNo)}`)}>
                       <td className="mono"><b>{c.claimNo}</b></td>
                       <td className="mono">{c.vin}</td>
                       <td>{c.dealerCode || '—'}</td>
@@ -373,7 +368,7 @@ export default function WarrantyModulePage() {
                       <td className="right"><b>{fmtMoney(c.total)}</b></td>
                       <td><StatusBadge value={c.status} /></td>
                       <td className="row" onClick={e => e.stopPropagation()}>
-                        <button type="button" className="btn xs ghost" onClick={() => setClaimDetail(c)}>Chi tiết</button>
+                        <button type="button" className="btn xs ghost" onClick={() => nav(`/mod/warranty/claim/${encodeURIComponent(c.claimNo)}`)}>Chi tiết</button>
                         {c.status === 'Submitted' && (
                           <>
                             <button type="button" className="btn xs success" onClick={() => doClaimAct(c.claimNo, 'approve')}>Duyệt</button>
@@ -390,53 +385,6 @@ export default function WarrantyModulePage() {
             </div>
             <Pager page={claimsPager.page} pageSize={claimsPager.pageSize} total={claimsPager.total} pageSizeOptions={claimsPager.pageSizeOptions} onPageSize={claimsPager.setPageSize} onPage={claimsPager.setPage} />
           </div>
-
-          {claimDetail && (
-            <Modal
-              title={`Chi tiết Yêu cầu Bảo hành: ${claimDetail.claimNo}`}
-              size="wide"
-              onClose={() => setClaimDetail(null)}
-              footer={
-                <>
-                  {claimDetail.status === 'Submitted' && (
-                    <div className="row" style={{ marginRight: 'auto' }}>
-                      <button type="button" className="btn sm success" onClick={() => doClaimAct(claimDetail.claimNo, 'approve', true)}>Duyệt yêu cầu</button>
-                      <button type="button" className="btn sm danger" onClick={() => doClaimAct(claimDetail.claimNo, 'reject', true)}>Từ chối</button>
-                    </div>
-                  )}
-                  {claimDetail.status === 'Approved' && (
-                    <div className="row" style={{ marginRight: 'auto' }}>
-                      <button type="button" className="btn sm success" onClick={() => doClaimAct(claimDetail.claimNo, 'pay', true)}>Quyết toán chi phí</button>
-                    </div>
-                  )}
-                  <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In phiếu BH</button>
-                  <button type="button" className="btn sm" onClick={() => setClaimDetail(null)}>Đóng</button>
-                </>
-              }
-            >
-              <WorkflowStepper
-                steps={['Gửi yêu cầu', 'Đã duyệt', 'Đã quyết toán']}
-                currentIdx={claimDetail.status === 'Paid' ? 2 : claimDetail.status === 'Approved' ? 1 : 0}
-              />
-              <StatusTimeline
-                events={[
-                  { stage: 'Submitted', title: 'Đại lý gửi yêu cầu bảo hành', note: `Mã lỗi: ${claimDetail.errorCode || '—'} · VIN: ${claimDetail.vin}`, state: 'done' },
-                  { stage: claimDetail.status === 'Rejected' ? 'Rejected' : 'Approved', title: claimDetail.status === 'Rejected' ? 'Từ chối bảo hành' : 'HTC thẩm định & phê duyệt', state: claimDetail.status === 'Rejected' ? 'danger' : (claimDetail.status === 'Approved' || claimDetail.status === 'Paid' ? 'done' : 'active') },
-                  { stage: 'Paid', title: 'Quyết toán chi phí PT & Nhân công', note: fmtMoney(claimDetail.total), state: claimDetail.status === 'Paid' ? 'done' : (claimDetail.status === 'Approved' ? 'active' : 'pending') },
-                ]}
-              />
-              <div className="dl">
-                <div className="dl-item"><span className="k">Số Claim</span><span className="v mono">{claimDetail.claimNo}</span></div>
-                <div className="dl-item"><span className="k">Số khung VIN</span><span className="v mono">{claimDetail.vin}</span></div>
-                <div className="dl-item"><span className="k">Đại lý</span><span className="v">{claimDetail.dealerCode || '—'}</span></div>
-                <div className="dl-item"><span className="k">Mã lỗi</span><span className="v">{claimDetail.errorCode || '—'}</span></div>
-                <div className="dl-item"><span className="k">Tiền phụ tùng</span><span className="v">{fmtMoney(claimDetail.partsCost)}</span></div>
-                <div className="dl-item"><span className="k">Tiền nhân công</span><span className="v">{fmtMoney(claimDetail.laborCost)}</span></div>
-                <div className="dl-item"><span className="k">Tổng chi phí</span><span className="v"><b>{fmtMoney(claimDetail.total)}</b></span></div>
-                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={claimDetail.status} /></span></div>
-              </div>
-            </Modal>
-          )}
         </>
       )}
 
@@ -447,40 +395,30 @@ export default function WarrantyModulePage() {
             <button type="button" className="btn sm" onClick={loadReports}>Tải lại</button>
           </div>
           <div className="table-wrap">
-            <table>
-              <thead><tr><th>Số BC</th><th>Đại lý</th><th>VIN</th><th>Ngày gửi</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead>
+            <table data-no-row-detail="true">
+              <thead><tr><th>Số BC</th><th>Đại lý</th><th>VIN</th><th>Ngày gửi</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>
-                {reportsPager.slice.map((r, i) => (
-                  <tr key={r.warrantyReportNo || r.id || i} className="clickable" onClick={() => setReportDetail(r)}>
-                    <td className="mono"><b>{r.warrantyReportNo || r.claimNo || r.id}</b></td>
-                    <td>{r.dealerCode || '—'}</td>
-                    <td className="mono">{r.vin || '—'}</td>
-                    <td>{fmtDate(r.createdDate || r.reportDate)}</td>
-                    <td className="right">{fmtMoney(r.totalAmount || r.total)}</td>
-                    <td><StatusBadge value={r.status || r.claimStatus} /></td>
-                  </tr>
-                ))}
-                {reports.length === 0 && <tr><td colSpan={6} className="muted center">Chưa có báo cáo bảo hành HTC.</td></tr>}
+                {reportsPager.slice.map((r, i) => {
+                  const repCode = String(r.warrantyReportNo || r.claimNo || r.id || '')
+                  return (
+                    <tr key={repCode || i} data-no-row-detail="true" className="clickable" onClick={() => nav(`/mod/warranty/report/${encodeURIComponent(repCode)}`)}>
+                      <td className="mono"><b>{repCode}</b></td>
+                      <td>{r.dealerCode || '—'}</td>
+                      <td className="mono">{r.vin || '—'}</td>
+                      <td>{fmtDate(r.createdDate || r.reportDate)}</td>
+                      <td className="right">{fmtMoney(r.totalAmount || r.total)}</td>
+                      <td><StatusBadge value={r.status || r.claimStatus} /></td>
+                      <td onClick={e => e.stopPropagation()}>
+                        <button type="button" className="btn xs ghost" onClick={() => nav(`/mod/warranty/report/${encodeURIComponent(repCode)}`)}>Chi tiết</button>
+                      </td>
+                    </tr>
+                  )
+                })}
+                {reports.length === 0 && <tr><td colSpan={7} className="muted center">Chưa có báo cáo bảo hành HTC.</td></tr>}
               </tbody>
             </table>
           </div>
           <Pager page={reportsPager.page} pageSize={reportsPager.pageSize} total={reportsPager.total} pageSizeOptions={reportsPager.pageSizeOptions} onPageSize={reportsPager.setPageSize} onPage={reportsPager.setPage} />
-          {reportDetail && (
-            <Modal
-              title={`Chi tiết Báo cáo Bảo hành: ${reportDetail.warrantyReportNo || reportDetail.claimNo || ''}`}
-              onClose={() => setReportDetail(null)}
-              footer={<button type="button" className="btn sm" onClick={() => setReportDetail(null)}>Đóng</button>}
-            >
-              <div className="dl">
-                <div className="dl-item"><span className="k">Số báo cáo</span><span className="v mono">{reportDetail.warrantyReportNo || reportDetail.claimNo || reportDetail.id || '—'}</span></div>
-                <div className="dl-item"><span className="k">Đại lý</span><span className="v">{reportDetail.dealerCode || '—'}</span></div>
-                <div className="dl-item"><span className="k">Số khung VIN</span><span className="v mono">{reportDetail.vin || '—'}</span></div>
-                <div className="dl-item"><span className="k">Ngày gửi</span><span className="v">{fmtDate(reportDetail.createdDate || reportDetail.reportDate)}</span></div>
-                <div className="dl-item"><span className="k">Tổng tiền</span><span className="v">{fmtMoney(reportDetail.totalAmount || reportDetail.total)}</span></div>
-                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={reportDetail.status || reportDetail.claimStatus} /></span></div>
-              </div>
-            </Modal>
-          )}
         </div>
       )}
 

@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, getAuthUser, isAuthenticated, todayIso } from '../api'
+import { useNavigate } from 'react-router-dom'
+import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, isAuthenticated, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
-import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, PopupPickerModal, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
-import { Icon, StatusTimeline, WorkflowStepper } from '../components/EnterprisePrimitives'
+import { cleanScreenText, Flash, PageHeader, Pager, PickerField, PopupPickerModal, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
 
 const SALES_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'sales')
 
 export default function SalesModulePage() {
+  const nav = useNavigate()
   const [tab, setTab] = useQueryTab('so', ['so', 'dc', 'do', 'deal', 'screens'])
   const [msg, setMsg] = useState(null)
 
@@ -18,10 +19,6 @@ export default function SalesModulePage() {
     dealerCode: '', orderType: 'Plan', payType: 'VONDAILY',
     lines: [{ modelCode: '', specCode: '', colorCode: '', contractType: 'NORMAL', yearProduction: String(new Date().getFullYear()), requestedQuantity: 1, requestedDate: todayIso(), unitPrice: 650000000, remarkDL: '' }]
   })
-  const [soDetail, setSoDetail] = useState(null)
-  const [soRejectReason, setSoRejectReason] = useState('')
-  const [soApprovePolicy, setSoApprovePolicy] = useState('SP01')
-  const [soApproveLines, setSoApproveLines] = useState([])
   const [soPickLine, setSoPickLine] = useState(null)
 
   // 2. Dealer Contracts
@@ -31,20 +28,15 @@ export default function SalesModulePage() {
     dealerContractNo: '', dealerContractNoUser: '', dealerCode: '', contractDate: todayIso(),
     cars: [{ carId: '', unitPrice: 650000000 }]
   })
-  const [dcDetail, setDcDetail] = useState(null)
 
   // 3. Delivery Orders
   const [doList, setDoList] = useState([])
   const [doFilter, setDoFilter] = useState({ status: '', dealer: '' })
-  const [doDetail, setDoDetail] = useState(null)
-  const [doRejectReason, setDoRejectReason] = useState('')
   const [doForm, setDoForm] = useState({ dealerCode: '', cars: [{ vin: '', modelCode: '' }] })
 
   // 4. Giao dịch bán lẻ
   const [deals, setDeals] = useState([])
   const [dealFilter, setDealFilter] = useState({ dealerCode: '', dealNo: '', customerName: '' })
-  const [curDeal, setCurDeal] = useState(null)
-  const [dealLines, setDealLines] = useState([])
   const [newDeal, setNewDeal] = useState({
     dealerCode: '', dealNoUser: '', customerCodeBuyer: 'KH001', salesType: 'RETAIL', flagPDI: '1',
     cars: [{ carId: '', cusInvoiceNo: '', cusInvoiceDate: todayIso(), priceAFVAT: 680000000 }]
@@ -100,114 +92,59 @@ export default function SalesModulePage() {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
-  const openSoDetail = async (rowOrCode) => {
-    const code = typeof rowOrCode === 'string' ? rowOrCode : rowOrCode.soCode
-    const rowHeader = typeof rowOrCode === 'object' ? rowOrCode : null
-    try {
-      const d = await api.salesOrderLines(code)
-      setSoRejectReason('')
-      setSoApprovePolicy(d.sPCode || d.salesPolicy || 'SP01')
-      setSoApproveLines((d.lines || []).map(l => ({
-        modelCode: l.modelCode,
-        specCode: l.specCode || '',
-        colorCode: l.colorCode || '',
-        requestedQuantity: Number(l.requestedQuantity) || 1,
-        approvedQuantity: Number(l.approvedQuantity ?? l.requestedQuantity) || 1,
-        unitPriceInit: Number(l.unitPriceInit ?? l.unitPrice) >= 1 ? Number(l.unitPriceInit ?? l.unitPrice) : 650000000,
-        yearProduction: l.yearProduction || '',
-        approvedDate: todayIso(),
-      })))
-      setSoDetail({ ...(rowHeader || {}), ...d })
-    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  const openSoDetail = (rowOrCode) => {
+    const code = typeof rowOrCode === 'string' ? rowOrCode : rowOrCode?.soCode
+    if (code) nav(`/mod/sales/so/${encodeURIComponent(code)}`)
   }
 
-  const doSoAct = async (code, act, body, refreshDetail = false) => {
+  const doSoAct = async (code, act, body) => {
     try {
       let payload = body
       if (act === 'approve1' && !payload?.lines) {
-        const useModalLines = refreshDetail && soApproveLines.length > 0 && soDetail?.soCode === code
-        if (useModalLines) {
-          if (soApproveLines.some(l => Number(l.unitPriceInit) < 1)) {
-            setMsg({ ok: false, text: 'Guardrail C1: Đơn giá khởi tạo từng dòng bắt buộc ≥ 1 VNĐ.' })
-            return
-          }
-          if (soApproveLines.some(l => Number(l.approvedQuantity) < 0 || Number(l.approvedQuantity) > Number(l.requestedQuantity))) {
-            setMsg({ ok: false, text: 'Guardrail C1: Số lượng duyệt không được âm hoặc vượt quá số lượng yêu cầu.' })
-            return
-          }
-          payload = {
-            salesPolicy: soApprovePolicy || 'SP01',
-            sPCode: soApprovePolicy || 'SP01',
-            expectedMonth: todayIso(),
-            lines: soApproveLines.map(l => ({
-              modelCode: l.modelCode,
-              specCode: l.specCode || '',
-              colorCode: l.colorCode || '',
-              approvedQuantity: Number(l.approvedQuantity) || 0,
-              approvedDate: l.approvedDate || todayIso(),
-              unitPriceInit: Number(l.unitPriceInit) || 650000000,
-            }))
-          }
-        } else {
-          const d = await api.salesOrderLines(code)
-          payload = {
-            salesPolicy: d.salesPolicy || 'SP01',
-            sPCode: d.sPCode || 'SP01',
-            expectedMonth: todayIso(),
-            lines: (d.lines || []).map(l => ({
-              modelCode: l.modelCode,
-              specCode: l.specCode || '',
-              colorCode: l.colorCode || '',
-              approvedQuantity: Number(l.requestedQuantity) || 1,
-              approvedDate: todayIso(),
-              unitPriceInit: Number(l.unitPrice) >= 1 ? Number(l.unitPrice) : 650000000,
-            }))
-          }
+        const d = await api.salesOrderLines(code)
+        payload = {
+          salesPolicy: d.salesPolicy || 'SP01',
+          sPCode: d.sPCode || 'SP01',
+          expectedMonth: todayIso(),
+          lines: (d.lines || []).map(l => ({
+            modelCode: l.modelCode,
+            specCode: l.specCode || '',
+            colorCode: l.colorCode || '',
+            approvedQuantity: Number(l.requestedQuantity) || 1,
+            approvedDate: todayIso(),
+            unitPriceInit: Number(l.unitPrice) >= 1 ? Number(l.unitPrice) : 650000000,
+          }))
         }
-      }
-      if (act === 'reject' && !(payload?.reason || '').trim()) {
-        setMsg({ ok: false, text: 'Guardrail: Từ chối đơn hàng bắt buộc phải nhập lý do.' })
-        return
       }
       await api.salesOrderAction(code, act, payload)
       setMsg({ ok: true, text: `Đã cập nhật đơn đặt hàng ${code}` })
       await loadSo()
-      if (refreshDetail) await openSoDetail(code)
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
-  const openDcDetail = async (rowOrNo) => {
-    const no = typeof rowOrNo === 'string' ? rowOrNo : rowOrNo.dealerContractNo
-    const rowHeader = typeof rowOrNo === 'object' ? rowOrNo : null
-    try {
-      const d = await api.dealerContractCars(no)
-      setDcDetail({ ...(rowHeader || {}), ...d, dealerContractNo: d.dealerContractNo || no })
-    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  const openDcDetail = (rowOrNo) => {
+    const no = typeof rowOrNo === 'string' ? rowOrNo : rowOrNo?.dealerContractNo
+    if (no) nav(`/mod/sales/dc/${encodeURIComponent(no)}`)
   }
 
-  const doDcAct = async (no, act, refreshDetail = false) => {
+  const doDcAct = async (no, act) => {
     try {
       await api.dealerContractAction(no, act, {})
       setMsg({ ok: true, text: `Đã cập nhật Hợp đồng ${no}` })
       await loadDc()
-      if (refreshDetail) await openDcDetail(no)
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
-  const openDoDetail = async (doNo) => {
-    try {
-      setDoRejectReason('')
-      setDoDetail(await api.deliveryOrderGet(doNo))
-    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  const openDoDetail = (doNo) => {
+    if (doNo) nav(`/mod/sales/do/${encodeURIComponent(doNo)}`)
   }
 
-  const doDoAct = async (no, level, body = { Approve: true }, refreshDetail = false) => {
+  const doDoAct = async (no, level, body = { Approve: true }) => {
     try {
       if (level === 1) await api.deliveryOrderApprove1(no, body)
       else await api.deliveryOrderApprove2(no, body)
       setMsg({ ok: true, text: `Đã cập nhật Lệnh xuất xe ${no}` })
       await loadDo()
-      if (refreshDetail) await openDoDetail(no)
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
@@ -239,38 +176,8 @@ export default function SalesModulePage() {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
-  const openDealDetail = async (dealNo) => {
-    try {
-      const r = await api.dealsManageGet(dealNo)
-      setCurDeal({
-        ...r.deal,
-        dealNoUser: r.deal.dealNoUser || '',
-        customerCodeBuyer: r.deal.customerCodeBuyer || '',
-        salesType: r.deal.salesType || 'RETAIL',
-        bankCode: r.deal.bankCode || '',
-        salesManCode: r.deal.salesManCode || '',
-      })
-      setDealLines((r.details || []).map(x => ({
-        carId: x.carId, vin: x.vin || x.carId, plateNo: x.plateNo || '',
-        deliveryDate: x.deliveryDate ? String(x.deliveryDate).slice(0, 10) : '',
-        cusInvoiceNo: x.cusInvoiceNo || '', priceAFVAT: x.priceAFVAT || 0
-      })))
-    } catch (err) { setMsg({ ok: false, text: err.message }) }
-  }
-
-  const saveDealEdit = async () => {
-    if (!curDeal) return
-    try {
-      await api.dealsManageSave(curDeal.dealNo, {
-        dealNoUser: curDeal.dealNoUser, customerCodeBuyer: curDeal.customerCodeBuyer,
-        salesType: curDeal.salesType, bankCode: curDeal.bankCode, salesManCode: curDeal.salesManCode
-      })
-      await api.dealsManageSavePlates(curDeal.dealNo, {
-        items: dealLines.map(c => ({ carId: c.carId, plateNo: c.plateNo, deliveryDate: c.deliveryDate || null, cusInvoiceNo: c.cusInvoiceNo || null }))
-      })
-      setMsg({ ok: true, text: `Đã cập nhật Giao dịch ${curDeal.dealNo}` })
-      loadDeals()
-    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  const openDealDetail = (dealNo) => {
+    if (dealNo) nav(`/mod/sales/deal/${encodeURIComponent(dealNo)}`)
   }
 
   const createNewDeal = async (e) => {
@@ -452,11 +359,11 @@ export default function SalesModulePage() {
               <button type="button" className="btn sm" onClick={loadSo}>Tìm SO</button>
             </div>
             <div className="table-wrap">
-              <table>
+              <table data-no-row-detail="true">
                 <thead><tr><th>Số SO</th><th>Đại lý</th><th>Loại</th><th>Hình thức TT</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {soPager.slice.map(o => (
-                    <tr key={o.soCode} className="clickable" onClick={() => openSoDetail(o)}>
+                    <tr key={o.soCode} data-no-row-detail="true" className="clickable" onClick={() => openSoDetail(o)}>
                       <td className="mono"><b>{o.soCode}</b></td>
                       <td>{o.dealerCode}</td>
                       <td>{o.orderType}</td>
@@ -477,139 +384,6 @@ export default function SalesModulePage() {
             </div>
             <Pager page={soPager.page} pageSize={soPager.pageSize} total={soPager.total} pageSizeOptions={soPager.pageSizeOptions} onPageSize={soPager.setPageSize} onPage={soPager.setPage} />
           </div>
-
-          {soDetail && (() => {
-            const curUser = getAuthUser()?.name || getAuthUser()?.sub || ''
-            const sameMakerChecker = Boolean(curUser && soDetail.createdBy && curUser.toLowerCase() === String(soDetail.createdBy).toLowerCase())
-            const missingYear = (soDetail.lines || []).some(l => !l.yearProduction)
-            const soTimeline = [
-              { stage: 'P', title: 'Đại lý khởi tạo Đơn đặt hàng', actor: soDetail.createdBy || 'Đại lý', time: fmtDate(soDetail.createdDate || soDetail.createdAt), note: `${soDetail.orderType || 'Plan'} · ${soDetail.payType || 'VONDAILY'}`, state: 'done' },
-              { stage: 'A1', title: 'Kế hoạch HTC duyệt C1 & Chính sách bán', actor: soDetail.approvedBy1 || undefined, time: fmtDate(soDetail.approved1At || soDetail.approvedDate1), note: soDetail.salesPolicy ? `CS: ${soDetail.salesPolicy}` : undefined, state: soDetail.status === 'P' ? 'active' : (soDetail.approved1At || soDetail.status === 'A1' || soDetail.status === 'A2') ? 'done' : 'pending' },
-              { stage: 'A2', title: 'Phân bổ Nguồn cung & Duyệt C2', actor: soDetail.approvedBy2 || undefined, time: fmtDate(soDetail.approved2At || soDetail.approvedDate2), state: soDetail.status === 'A1' ? 'active' : soDetail.status === 'A2' ? 'done' : 'pending' },
-            ]
-            if (soDetail.status === 'R') {
-              soTimeline.push({ stage: 'R', title: 'Từ chối đơn hàng', time: fmtDate(soDetail.rejectedAt), note: soDetail.rejectReason || 'Đã từ chối', state: 'danger' })
-            } else if (soDetail.status === 'C') {
-              soTimeline.push({ stage: 'C', title: 'Đơn hàng đã hủy', state: 'warn' })
-            }
-            return (
-              <Modal
-                title={`Chi tiết Đơn đặt hàng: ${soDetail.soCode}`}
-                size="wide"
-                onClose={() => setSoDetail(null)}
-                footer={
-                  <>
-                    {soDetail.status === 'P' && (
-                      <div className="row" style={{ marginRight: 'auto', flexWrap: 'wrap' }}>
-                        <select style={{ width: 145 }} value={soApprovePolicy} onChange={e => setSoApprovePolicy(e.target.value)}>
-                          <option value="SP01">CS: SP01 (Chuẩn)</option>
-                          <option value="SP02">CS: SP02 (Ưu đãi)</option>
-                          <option value="SP-FLEET">CS: SP-FLEET (Lô)</option>
-                          <option value="SP-PROMO">CS: SP-PROMO (KM)</option>
-                        </select>
-                        <button type="button" className="btn sm success" disabled={missingYear} onClick={() => doSoAct(soDetail.soCode, 'approve1', {}, true)}>Duyệt C1</button>
-                        <input
-                          style={{ width: 170 }}
-                          placeholder="Lý do từ chối *..."
-                          value={soRejectReason}
-                          onChange={e => setSoRejectReason(e.target.value)}
-                        />
-                        <button type="button" className="btn sm warning" onClick={() => doSoAct(soDetail.soCode, 'reject', { reason: soRejectReason }, true)}>Từ chối</button>
-                        <button type="button" className="btn sm danger" onClick={() => doSoAct(soDetail.soCode, 'cancel', {}, true)}>Huỷ đơn</button>
-                      </div>
-                    )}
-                    {soDetail.status === 'A1' && (
-                      <div className="row" style={{ marginRight: 'auto' }}>
-                        <button type="button" className="btn sm success" onClick={() => doSoAct(soDetail.soCode, 'approve2', {}, true)}>Duyệt C2 (Xác nhận cung)</button>
-                        <button type="button" className="btn sm warning" onClick={() => doSoAct(`${soDetail.soCode}/approve2?unapprove=true`, '', {}, true)}>Trả về P (Bỏ duyệt C1)</button>
-                      </div>
-                    )}
-                    {soDetail.status === 'A2' && (
-                      <div className="row" style={{ marginRight: 'auto' }}>
-                        <button
-                          type="button"
-                          className="btn sm success"
-                          onClick={() => {
-                            setDcForm(p => ({ ...p, dealerCode: soDetail.dealerCode || p.dealerCode }))
-                            setSoDetail(null)
-                            setTab('dc')
-                          }}
-                        >
-                          → Lập Hợp đồng đại lý
-                        </button>
-                      </div>
-                    )}
-                    <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In đơn hàng</button>
-                    <button type="button" className="btn sm" onClick={() => setSoDetail(null)}>Đóng</button>
-                  </>
-                }
-              >
-                <WorkflowStepper
-                  steps={['Tạo đơn (P)', 'Duyệt C1 (A1)', 'Duyệt C2 (A2)']}
-                  currentIdx={soDetail.status === 'A2' ? 2 : soDetail.status === 'A1' ? 1 : 0}
-                />
-                <div className={`guard-box ${missingYear ? 'danger' : sameMakerChecker ? '' : 'ok'}`}>
-                  <b>Kiểm soát Phê duyệt SO (Guardrails):</b>{' '}
-                  {missingYear ? 'Thiếu Năm sản xuất — hệ thống chặn Duyệt C1. ' : 'Đủ Năm SX & UnitPriceInit ≥ 1 VNĐ. '}
-                  {sameMakerChecker && `Cảnh báo Tách nhiệm vụ (Maker = Checker: ${curUser}). `}
-                  {soDetail.depositDutyEndDate && `Hạn cọc: ${fmtDate(soDetail.depositDutyEndDate)} · Hạn BL: ${fmtDate(soDetail.grtEndDate)} · Hạn giao xe: ${fmtDate(soDetail.carDueDate)}.`}
-                </div>
-                <StatusTimeline events={soTimeline} />
-                <div className="dl">
-                  <div className="dl-item"><span className="k">Số SO</span><span className="v mono">{soDetail.soCode}</span></div>
-                  <div className="dl-item"><span className="k">Đại lý</span><span className="v">{soDetail.dealerCode || '—'}</span></div>
-                  <div className="dl-item"><span className="k">Loại đơn</span><span className="v">{soDetail.orderType || '—'}</span></div>
-                  <div className="dl-item"><span className="k">Chính sách</span><span className="v">{soDetail.sPCode || soDetail.salesPolicy || '—'}</span></div>
-                  <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={soDetail.status} /></span></div>
-                  <div className="dl-item"><span className="k">Ngày tạo</span><span className="v">{fmtDate(soDetail.createdAt || soDetail.createdDate)}</span></div>
-                </div>
-                <div className="table-wrap">
-                  <table>
-                    <thead><tr><th>Model</th><th>Spec</th><th>Màu</th><th>SL YC</th><th>SL Duyệt C1</th><th>Đơn giá khởi tạo</th><th>Ghi chú</th></tr></thead>
-                    <tbody>
-                      {(soDetail.lines || []).map((l, i) => (
-                        <tr key={i}>
-                          <td>{l.modelCode}</td><td>{l.specCode}</td><td>{l.colorCode}</td><td>{l.requestedQuantity}</td>
-                          <td>
-                            {soDetail.status === 'P' && soApproveLines[i] ? (
-                              <input
-                                type="number"
-                                min="0"
-                                max={l.requestedQuantity}
-                                style={{ width: 70 }}
-                                value={soApproveLines[i].approvedQuantity}
-                                onChange={e => {
-                                  const next = [...soApproveLines]
-                                  next[i] = { ...next[i], approvedQuantity: e.target.value }
-                                  setSoApproveLines(next)
-                                }}
-                              />
-                            ) : (l.approvedQuantity ?? l.requestedQuantity)}
-                          </td>
-                          <td className="right">
-                            {soDetail.status === 'P' && soApproveLines[i] ? (
-                              <input
-                                type="number"
-                                min="1"
-                                style={{ width: 120 }}
-                                value={soApproveLines[i].unitPriceInit}
-                                onChange={e => {
-                                  const next = [...soApproveLines]
-                                  next[i] = { ...next[i], unitPriceInit: e.target.value }
-                                  setSoApproveLines(next)
-                                }}
-                              />
-                            ) : fmtMoney(l.unitPriceInit ?? l.unitPrice)}
-                          </td>
-                          <td>{l.remarkDL || '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Modal>
-            )
-          })()}
         </>
       )}
 
@@ -652,11 +426,11 @@ export default function SalesModulePage() {
               <button type="button" className="btn sm" onClick={loadDc}>Tìm HĐ</button>
             </div>
             <div className="table-wrap">
-              <table>
+              <table data-no-row-detail="true">
                 <thead><tr><th>Số HĐ</th><th>Đại lý</th><th>Ngày HĐ</th><th>Số xe</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {dcPager.slice.map(c => (
-                    <tr key={c.dealerContractNo} className="clickable" onClick={() => openDcDetail(c)}>
+                    <tr key={c.dealerContractNo} data-no-row-detail="true" className="clickable" onClick={() => openDcDetail(c)}>
                       <td className="mono"><b>{c.dealerContractNo}</b></td>
                       <td>{c.dealerCode}</td>
                       <td>{fmtDate(c.contractDate)}</td>
@@ -675,65 +449,6 @@ export default function SalesModulePage() {
             </div>
             <Pager page={dcPager.page} pageSize={dcPager.pageSize} total={dcPager.total} pageSizeOptions={dcPager.pageSizeOptions} onPageSize={dcPager.setPageSize} onPage={dcPager.setPage} />
           </div>
-
-          {dcDetail && (
-            <Modal
-              title={`Chi tiết Hợp đồng đại lý: ${dcDetail.dealerContractNo || ''}`}
-              size="wide"
-              onClose={() => setDcDetail(null)}
-              footer={
-                <>
-                  {dcDetail.status === 'P' && (
-                    <div className="row" style={{ marginRight: 'auto' }}>
-                      <button type="button" className="btn sm success" onClick={() => doDcAct(dcDetail.dealerContractNo, 'approve', true)}>Duyệt Hợp đồng</button>
-                      <button type="button" className="btn sm danger" onClick={() => doDcAct(dcDetail.dealerContractNo, 'reject', true)}>Từ chối</button>
-                    </div>
-                  )}
-                  {dcDetail.status === 'A' && (
-                    <div className="row" style={{ marginRight: 'auto' }}>
-                      <button
-                        type="button"
-                        className="btn sm success"
-                        onClick={() => {
-                          const mappedCars = (dcDetail.cars || []).filter(x => x.vin || x.carId).map(x => ({ vin: x.vin || x.carId || '', modelCode: x.modelCode || '' }))
-                          setDoForm({
-                            dealerCode: dcDetail.dealerCode || '',
-                            cars: mappedCars.length > 0 ? mappedCars : [{ vin: '', modelCode: '' }]
-                          })
-                          setDcDetail(null)
-                          setTab('do')
-                        }}
-                      >
-                        → Lập Lệnh xuất xe (DO)
-                      </button>
-                      <button type="button" className="btn sm danger" onClick={() => doDcAct(dcDetail.dealerContractNo, 'cancel', true)}>Huỷ Hợp đồng</button>
-                    </div>
-                  )}
-                  <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Hợp đồng</button>
-                  <button type="button" className="btn sm" onClick={() => setDcDetail(null)}>Đóng</button>
-                </>
-              }
-            >
-              <WorkflowStepper steps={['Khởi tạo (P)', 'Đã duyệt (A)']} currentIdx={dcDetail.status === 'A' ? 1 : 0} />
-              <div className="dl">
-                <div className="dl-item"><span className="k">Số hợp đồng</span><span className="v mono">{dcDetail.dealerContractNo || '—'}</span></div>
-                <div className="dl-item"><span className="k">Đại lý</span><span className="v">{dcDetail.dealerCode || '—'}</span></div>
-                <div className="dl-item"><span className="k">Ngày hợp đồng</span><span className="v">{fmtDate(dcDetail.contractDate)}</span></div>
-                <div className="dl-item"><span className="k">Tổng giá trị</span><span className="v">{fmtMoney(dcDetail.totalAmount)}</span></div>
-                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={dcDetail.status} /></span></div>
-              </div>
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>CarId</th><th>Model</th><th>Spec</th><th>Màu</th><th>Đơn giá</th></tr></thead>
-                  <tbody>
-                    {(dcDetail.cars || []).map((x, i) => (
-                      <tr key={i}><td className="mono">{x.carId}</td><td>{x.modelCode}</td><td>{x.specCode}</td><td>{x.colorCode}</td><td className="right">{fmtMoney(x.unitPrice)}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Modal>
-          )}
         </>
       )}
 
@@ -773,11 +488,11 @@ export default function SalesModulePage() {
               <button type="button" className="btn sm" onClick={loadDo}>Tìm DO</button>
             </div>
             <div className="table-wrap">
-              <table>
+              <table data-no-row-detail="true">
                 <thead><tr><th>Số DO</th><th>Đại lý</th><th>ĐVVC</th><th>Số xe</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {doPager.slice.map(o => (
-                    <tr key={o.doNo} className="clickable" onClick={() => openDoDetail(o.doNo)}>
+                    <tr key={o.doNo} data-no-row-detail="true" className="clickable" onClick={() => openDoDetail(o.doNo)}>
                       <td className="mono"><b>{o.doNo}</b></td>
                       <td>{o.dealerCode} {o.dealerName ? `— ${o.dealerName}` : ''}</td>
                       <td>{o.transportCompanyName || '—'}</td>
@@ -797,60 +512,6 @@ export default function SalesModulePage() {
             </div>
             <Pager page={doPager.page} pageSize={doPager.pageSize} total={doPager.total} pageSizeOptions={doPager.pageSizeOptions} onPageSize={doPager.setPageSize} onPage={doPager.setPage} />
           </div>
-
-          {doDetail && (
-            <Modal
-              title={`Chi tiết Lệnh xuất xe: ${doDetail.do?.doNo || ''}`}
-              size="wide"
-              onClose={() => setDoDetail(null)}
-              footer={
-                <>
-                  {doDetail.do?.status === 'P' && (
-                    <div className="row" style={{ marginRight: 'auto', flexWrap: 'wrap' }}>
-                      <button type="button" className="btn sm success" onClick={() => doDoAct(doDetail.do.doNo, 1, { Approve: true }, true)}>Duyệt C1</button>
-                      <input
-                        style={{ width: 170 }}
-                        placeholder="Lý do từ chối..."
-                        value={doRejectReason}
-                        onChange={e => setDoRejectReason(e.target.value)}
-                      />
-                      <button type="button" className="btn sm danger" onClick={() => doDoAct(doDetail.do.doNo, 1, { Approve: false, Reason: doRejectReason || 'Từ chối từ chi tiết' }, true)}>Từ chối</button>
-                    </div>
-                  )}
-                  {doDetail.do?.status === 'A1' && (
-                    <div className="row" style={{ marginRight: 'auto' }}>
-                      <button type="button" className="btn sm success" onClick={() => doDoAct(doDetail.do.doNo, 2, { Approve: true }, true)}>Duyệt C2 (Xuất xe)</button>
-                      <button type="button" className="btn sm warning" onClick={() => doDoAct(doDetail.do.doNo, 2, { Approve: false }, true)}>Bỏ duyệt về Chờ</button>
-                    </div>
-                  )}
-                  <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Lệnh xuất xe</button>
-                  <button type="button" className="btn sm" onClick={() => setDoDetail(null)}>Đóng</button>
-                </>
-              }
-            >
-              <WorkflowStepper
-                steps={['Chờ duyệt (P)', 'Duyệt C1 (A1)', 'Duyệt C2 (A2)']}
-                currentIdx={doDetail.do?.status === 'A2' ? 2 : doDetail.do?.status === 'A1' ? 1 : 0}
-              />
-              <div className="dl">
-                <div className="dl-item"><span className="k">Số DO</span><span className="v mono">{doDetail.do?.doNo || '—'}</span></div>
-                <div className="dl-item"><span className="k">Đại lý</span><span className="v">{doDetail.do?.dealerCode || '—'}</span></div>
-                <div className="dl-item"><span className="k">Đơn vị vận tải</span><span className="v">{doDetail.do?.transportCompanyName || '—'}</span></div>
-                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={doDetail.do?.status} /></span></div>
-                <div className="dl-item"><span className="k">Ngày tạo</span><span className="v">{fmtDate(doDetail.do?.createdAt)}</span></div>
-              </div>
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>VIN</th><th>Model</th><th>Kho</th><th>Tỉ lệ TT</th><th>Tỉ lệ BL</th></tr></thead>
-                  <tbody>
-                    {(doDetail.cars || []).map((c, i) => (
-                      <tr key={i}><td className="mono">{c.vin}</td><td>{c.modelCode}</td><td>{c.storageCode || '—'}</td><td>{c.paymentPercent ?? '—'}%</td><td>{c.grtPercent ?? '—'}%</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Modal>
-          )}
         </>
       )}
 
@@ -869,63 +530,32 @@ export default function SalesModulePage() {
             <button type="submit" className="btn">Tạo Giao dịch bán lẻ</button>
           </form>
 
-          <div className="split-2">
-            <div className="card">
-              <div className="toolbar">
-                <input placeholder="Số GD..." value={dealFilter.dealNo} onChange={e => setDealFilter({ ...dealFilter, dealNo: e.target.value })} style={{ width: 120 }} />
-                <input placeholder="Mã ĐL..." value={dealFilter.dealerCode} onChange={e => setDealFilter({ ...dealFilter, dealerCode: e.target.value })} style={{ width: 110 }} />
-                <input placeholder="Khách hàng..." value={dealFilter.customerName} onChange={e => setDealFilter({ ...dealFilter, customerName: e.target.value })} style={{ flex: 1 }} />
-                <button type="button" className="btn sm" onClick={loadDeals}>Tìm kiếm</button>
-              </div>
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Số GD</th><th>ĐL</th><th>Khách hàng</th><th>Số xe</th><th>Tổng tiền</th><th></th></tr></thead>
-                  <tbody>
-                    {dealsPager.slice.map(d => (
-                      <tr key={d.dealNo} className={`clickable ${curDeal?.dealNo === d.dealNo ? 'selected-row' : ''}`} onClick={() => openDealDetail(d.dealNo)}>
-                        <td className="mono"><b>{d.dealNo}</b></td>
-                        <td>{d.dealerCode}</td>
-                        <td>{d.buyerName || '—'}</td>
-                        <td>{d.carCount}</td>
-                        <td className="right">{fmtMoney(d.totalPrice)}</td>
-                        <td onClick={e => e.stopPropagation()}><button type="button" className="btn xs ghost" onClick={() => openDealDetail(d.dealNo)}>Chi tiết</button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <Pager page={dealsPager.page} pageSize={dealsPager.pageSize} total={dealsPager.total} pageSizeOptions={dealsPager.pageSizeOptions} onPageSize={dealsPager.setPageSize} onPage={dealsPager.setPage} />
+          <div className="card">
+            <div className="toolbar">
+              <input placeholder="Số GD..." value={dealFilter.dealNo} onChange={e => setDealFilter({ ...dealFilter, dealNo: e.target.value })} style={{ width: 140 }} />
+              <input placeholder="Mã ĐL..." value={dealFilter.dealerCode} onChange={e => setDealFilter({ ...dealFilter, dealerCode: e.target.value })} style={{ width: 130 }} />
+              <input placeholder="Khách hàng..." value={dealFilter.customerName} onChange={e => setDealFilter({ ...dealFilter, customerName: e.target.value })} style={{ flex: 1 }} />
+              <button type="button" className="btn sm" onClick={loadDeals}>Tìm kiếm</button>
             </div>
-
-            <div className="card">
-              <h3 className="card-title" style={{ marginBottom: 10 }}>{curDeal ? `Chi tiết Giao dịch: ${curDeal.dealNo}` : 'Chọn 1 giao dịch bên trái để sửa'}</h3>
-              {curDeal && (
-                <>
-                  <div className="form-grid">
-                    <div><label>Số GD ĐL</label><input value={curDeal.dealNoUser} onChange={e => setCurDeal({ ...curDeal, dealNoUser: e.target.value })} /></div>
-                    <div><label>Mã KH mua</label><input value={curDeal.customerCodeBuyer} onChange={e => setCurDeal({ ...curDeal, customerCodeBuyer: e.target.value })} /></div>
-                    <div><label>Loại bán</label><input value={curDeal.salesType} onChange={e => setCurDeal({ ...curDeal, salesType: e.target.value })} /></div>
-                    <PickerField label="Ngân hàng" type="bank" value={curDeal.bankCode} onChange={v => setCurDeal({ ...curDeal, bankCode: v })} />
-                  </div>
-                  <div className="table-wrap" style={{ marginBottom: 10 }}>
-                    <table>
-                      <thead><tr><th>CarId</th><th>Biển số</th><th>Ngày giao</th><th>Số HĐ KH</th></tr></thead>
-                      <tbody>
-                        {dealLines.map((c, idx) => (
-                          <tr key={c.carId}>
-                            <td className="mono">{c.carId}</td>
-                            <td><input value={c.plateNo} onChange={e => { const ls = [...dealLines]; ls[idx].plateNo = e.target.value; setDealLines(ls) }} style={{ width: 95 }} /></td>
-                            <td><input type="date" value={c.deliveryDate} onChange={e => { const ls = [...dealLines]; ls[idx].deliveryDate = e.target.value; setDealLines(ls) }} /></td>
-                            <td><input value={c.cusInvoiceNo} onChange={e => { const ls = [...dealLines]; ls[idx].cusInvoiceNo = e.target.value; setDealLines(ls) }} style={{ width: 95 }} /></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <button type="button" className="btn" onClick={saveDealEdit}>Lưu thay đổi Giao dịch & Biển số</button>
-                </>
-              )}
+            <div className="table-wrap">
+              <table data-no-row-detail="true">
+                <thead><tr><th>Số GD</th><th>ĐL</th><th>Khách hàng</th><th>Số xe</th><th>Tổng tiền</th><th>Thao tác</th></tr></thead>
+                <tbody>
+                  {dealsPager.slice.map(d => (
+                    <tr key={d.dealNo} data-no-row-detail="true" className="clickable" onClick={() => openDealDetail(d.dealNo)}>
+                      <td className="mono"><b>{d.dealNo}</b></td>
+                      <td>{d.dealerCode}</td>
+                      <td>{d.buyerName || '—'}</td>
+                      <td>{d.carCount}</td>
+                      <td className="right">{fmtMoney(d.totalPrice)}</td>
+                      <td onClick={e => e.stopPropagation()}><button type="button" className="btn xs ghost" onClick={() => openDealDetail(d.dealNo)}>Chi tiết</button></td>
+                    </tr>
+                  ))}
+                  {deals.length === 0 && <tr><td colSpan={6} className="muted center">Không có giao dịch bán lẻ.</td></tr>}
+                </tbody>
+              </table>
             </div>
+            <Pager page={dealsPager.page} pageSize={dealsPager.pageSize} total={dealsPager.total} pageSizeOptions={dealsPager.pageSizeOptions} onPageSize={dealsPager.setPageSize} onPage={dealsPager.setPage} />
           </div>
         </>
       )}

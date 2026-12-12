@@ -1,22 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, isAuthenticated } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
-import { Icon, StatusTimeline, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { useVinaPageExport } from '../vinacore-ui'
 
 const SER_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'service')
 const RO_FLOW = ['HRO', 'INGA', 'RPRD', 'CEND', 'PAID', 'FNS']
-const RO_STEP_NAMES = {
-  HRO: 'Đã có RO (HRO)',
-  INGA: 'Vào xưởng (INGA)',
-  RPRD: 'Sửa xong (RPRD)',
-  CEND: 'Kiểm tra cuối (CEND)',
-  PAID: 'Thanh toán (PAID)',
-  FNS: 'Hoàn tất (FNS)',
-}
 
 export default function ServiceModulePage() {
+  const nav = useNavigate()
   const [tab, setTab] = useQueryTab('ro', ['ro', 'parts', 'screens'])
   const [msg, setMsg] = useState(null)
 
@@ -29,8 +22,6 @@ export default function ServiceModulePage() {
     services: [{ serCode: 'BD15K', serName: 'Bảo dưỡng 15.000 km', cause: 'Định kỳ', engineer: 'KTV01', expenseType: 'ROREPAIR', rOType: 'BDD', amount: 450000 }],
     parts: [{ partCode: 'OIL-5W30', partName: 'Dầu động cơ 5W30', unit: 'Lít', needQty: 4, unitPrice: 180000, expenseType: 'ROREPAIR' }]
   })
-  const [roDetail, setRoDetail] = useState(null)
-  const [roRejectNote, setRoRejectNote] = useState('')
 
   // 2. Parts Stock-In & Order Parts
   const [stockIns, setStockIns] = useState([])
@@ -51,11 +42,9 @@ export default function ServiceModulePage() {
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
-  const openRoDetail = async (roNo) => {
-    try {
-      setRoRejectNote('')
-      setRoDetail(await api.repairOrderGet(roNo))
-    } catch (e) { setMsg({ ok: false, text: e.message }) }
+  const openRoDetail = (roNo) => {
+    if (!roNo) return
+    nav(`/mod/service/ro/${encodeURIComponent(roNo)}`)
   }
 
   useEffect(() => {
@@ -85,35 +74,20 @@ export default function ServiceModulePage() {
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
-  const advRo = async (no, nextStatus, refreshDetail = false) => {
+  const advRo = async (no, nextStatus) => {
     try {
       const extra = nextStatus === 'PAID' ? { isCusPaymentAll: '1' } : {}
       await api.repairOrderAdvance(no, nextStatus, extra)
       setMsg({ ok: true, text: `Đã chuyển ${no} → ${nextStatus}` })
       await loadRos()
-      if (refreshDetail) await openRoDetail(no)
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
-  const createRoFromQuote = async (no, refreshDetail = false) => {
+  const createRoFromQuote = async (no) => {
     try {
       await api.repairOrderCreateRo(no)
       setMsg({ ok: true, text: `Đã lập RO chính thức cho ${no}` })
       await loadRos()
-      if (refreshDetail) await openRoDetail(no)
-    } catch (err) { setMsg({ ok: false, text: err.message }) }
-  }
-
-  const branchRoStatus = async (no, toStatus, refreshDetail = false) => {
-    try {
-      if (toStatus === 'REJ' && !roRejectNote.trim()) {
-        setMsg({ ok: false, text: 'Vui lòng nhập lý do hủy lệnh sửa chữa.' })
-        return
-      }
-      await api.repairOrderSetStatus(no, toStatus)
-      setMsg({ ok: true, text: `Đã cập nhật trạng thái ${no} → ${toStatus}` })
-      await loadRos()
-      if (refreshDetail) await openRoDetail(no)
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
@@ -258,7 +232,7 @@ export default function ServiceModulePage() {
               <button type="button" className="btn sm" onClick={loadRos}>Tìm RO</button>
             </div>
             <div className="table-wrap">
-              <table>
+              <table data-no-row-detail="true">
                 <thead><tr><th>Số RO</th><th>Biển số</th><th>Khách hàng</th><th>CV / PT</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {roPager.slice.map(r => {
@@ -266,7 +240,7 @@ export default function ServiceModulePage() {
                     const idx = RO_FLOW.indexOf(r.status)
                     const next = idx >= 0 && idx < RO_FLOW.length - 1 ? RO_FLOW[idx + 1] : null
                     return (
-                      <tr key={roNo} className="clickable" onClick={() => openRoDetail(roNo)}>
+                      <tr key={roNo} data-no-row-detail="true" className="clickable" onClick={() => openRoDetail(roNo)}>
                         <td className="mono"><b>{roNo}</b></td>
                         <td>{r.licensePlate}</td>
                         <td>{r.cusName || '—'}</td>
@@ -287,113 +261,6 @@ export default function ServiceModulePage() {
             </div>
             <Pager page={roPager.page} pageSize={roPager.pageSize} total={roPager.total} pageSizeOptions={roPager.pageSizeOptions} onPageSize={roPager.setPageSize} onPage={roPager.setPage} />
           </div>
-
-          {roDetail && (() => {
-            const curNo = roDetail.ro?.roNo || roDetail.ro?.rONo || roDetail.roNo || roDetail.rONo || ''
-            const curStatus = roDetail.ro?.status ?? roDetail.status ?? ''
-            const curIdx = RO_FLOW.indexOf(curStatus)
-            const nextStatus = curIdx >= 0 && curIdx < RO_FLOW.length - 1 ? RO_FLOW[curIdx + 1] : null
-            const hdr = roDetail.ro || roDetail
-            const hasWarrantyLine = (roDetail.services || []).some(s => String(s.expenseType || '').toUpperCase() === 'ROWARRANTY')
-            const isPaused = hdr.flagPause === '0'
-            const hasLoyaltyCard = Boolean(hdr.cardNo && String(hdr.cardNo).trim())
-            const hasReception = Boolean(hdr.receptionFNo && String(hdr.receptionFNo).trim())
-            const canReject = !['RPRD', 'PAID', 'FNS', 'REJ'].includes(curStatus)
-
-            const timelineEvents = [
-              { stage: 'CRE/HRO', title: 'Tiếp nhận & Lập RO', actor: hdr.roCreateBy || hdr.createdBy || hdr.creator || 'CVDV', time: fmtDate(hdr.roCreateDate || hdr.createdDate || hdr.checkInDate), note: `Cấp KT ${hdr.levelOfInspection || '1'}`, state: 'done' },
-              { stage: 'INGA', title: 'Vào xưởng sửa chữa', time: fmtDate(hdr.startDate), note: isPaused ? 'Đang tạm dừng (FlagPause=0)' : undefined, state: curStatus === 'INGA' ? 'active' : hdr.startDate ? 'done' : 'pending' },
-              { stage: 'RPRD', title: 'Hoàn thành kỹ thuật', time: fmtDate(hdr.finishedDate), note: hdr.totalActHours ? `${hdr.totalActHours} giờ công thực tế` : undefined, state: curStatus === 'RPRD' ? 'active' : hdr.finishedDate ? 'done' : 'pending' },
-              { stage: 'CEND', title: 'Kiểm tra chất lượng cuối (QC)', time: fmtDate(hdr.checkEndDate), state: curStatus === 'CEND' ? 'active' : hdr.checkEndDate ? 'done' : 'pending' },
-              { stage: 'PAID', title: 'Thu ngân thanh toán', time: fmtDate(hdr.paidCreatedDate), note: hasLoyaltyCard ? `Thẻ hội viên: ${hdr.cardNo}` : undefined, state: curStatus === 'PAID' ? 'active' : hdr.paidCreatedDate ? 'done' : 'pending' },
-              { stage: 'FNS', title: 'Bàn giao xe hoàn tất', time: fmtDate(hdr.actualDeliveryDate), note: hasReception ? `Phiếu tiếp nhận: ${hdr.receptionFNo}` : undefined, state: curStatus === 'FNS' ? 'done' : 'pending' },
-            ]
-            if (curStatus === 'REJ') {
-              timelineEvents.push({ stage: 'REJ', title: 'Lệnh sửa chữa đã hủy', actor: hdr.logLUBy, time: fmtDate(hdr.rejectedAt || hdr.logLUDateTime), note: hdr.rejectNote || 'Đã hủy lệnh', state: 'danger' })
-            }
-
-            return (
-              <Modal
-                title={`Chi tiết Lệnh sửa chữa: ${curNo}`}
-                size="wide"
-                onClose={() => setRoDetail(null)}
-                footer={
-                  <>
-                    <div className="row" style={{ marginRight: 'auto', flexWrap: 'wrap' }}>
-                      {(curStatus === 'CRE' || curStatus === 'PRT') && (
-                        <button type="button" className="btn sm success" onClick={() => createRoFromQuote(curNo, true)}>
-                          Tạo RO chính thức
-                        </button>
-                      )}
-                      {nextStatus && (
-                        <button type="button" className="btn sm success" onClick={() => advRo(curNo, nextStatus, true)}>
-                          Chuyển → {RO_STEP_NAMES[nextStatus] || nextStatus}
-                        </button>
-                      )}
-                      {canReject && (
-                        <>
-                          {curStatus !== 'W4P' && (
-                            <button type="button" className="btn sm warning" onClick={() => branchRoStatus(curNo, 'W4P', true)}>Chờ phụ tùng</button>
-                          )}
-                          {curStatus === 'W4P' && (
-                            <button type="button" className="btn sm" onClick={() => branchRoStatus(curNo, 'HPA', true)}>Đã có phụ tùng</button>
-                          )}
-                          <input
-                            style={{ width: 155 }}
-                            placeholder="Lý do hủy lệnh..."
-                            value={roRejectNote}
-                            onChange={e => setRoRejectNote(e.target.value)}
-                          />
-                          <button type="button" className="btn sm danger" onClick={() => branchRoStatus(curNo, 'REJ', true)}>Hủy lệnh</button>
-                        </>
-                      )}
-                    </div>
-                    <button type="button" className="btn ghost sm no-print" onClick={() => window.print()}><Icon name="printer" size={14} /> In Lệnh RO</button>
-                    <button type="button" className="btn sm" onClick={() => setRoDetail(null)}>Đóng</button>
-                  </>
-                }
-              >
-                <WorkflowStepper
-                  steps={['Tiếp nhận (HRO)', 'Vào xưởng (INGA)', 'Sửa xong (RPRD)', 'Kiểm tra (CEND)', 'Thanh toán (PAID)', 'Hoàn tất (FNS)']}
-                  currentIdx={Math.max(0, RO_FLOW.indexOf(curStatus))}
-                />
-                <div className={`guard-box ${isPaused ? 'danger' : 'ok'}`}>
-                  <b>Kiểm soát Quy trình Xưởng (RO Guardrails):</b>{' '}
-                  {isPaused ? 'RO đang TẠM DỪNG (FlagPause=0) — chặn chuyển sang Sửa xong (RPRD). ' : 'Trạng thái xưởng bình thường. '}
-                  {hasLoyaltyCard && `Có thẻ hội viên ${hdr.cardNo} (cần đối trừ hội viên trước khi PAID). `}
-                  {hasReception && `Gắn phiếu tiếp nhận ${hdr.receptionFNo} (yêu cầu trạng thái Giao xe 'A' trước khi FNS). `}
-                  {hasWarrantyLine && 'Có hạng mục ROWARRANTY — lưu ý hạn nộp hồ sơ bảo hành ≤ 7 ngày sau RPRD. '}
-                  {!canReject && 'Lệnh đã hoàn thành sửa chữa/thanh toán — khóa chức năng hủy lệnh.'}
-                </div>
-                <StatusTimeline events={timelineEvents} />
-                <div className="dl">
-                  <div className="dl-item"><span className="k">Số RO</span><span className="v mono">{curNo}</span></div>
-                  <div className="dl-item"><span className="k">Biển số</span><span className="v">{hdr.licensePlate || '—'}</span></div>
-                  <div className="dl-item"><span className="k">Số khung VIN</span><span className="v mono">{hdr.vin || '—'}</span></div>
-                  <div className="dl-item"><span className="k">Khách hàng</span><span className="v">{hdr.cusName || '—'}</span></div>
-                  <div className="dl-item"><span className="k">Đại lý</span><span className="v">{hdr.dealerCode || '—'}</span></div>
-                  <div className="dl-item"><span className="k">Số Km</span><span className="v">{hdr.km || '—'}</span></div>
-                  <div className="dl-item"><span className="k">Cố vấn DV</span><span className="v">{hdr.assistant || '—'}</span></div>
-                  <div className="dl-item"><span className="k">Tổng tiền</span><span className="v">{fmtMoney(roDetail.total ?? hdr.total)}</span></div>
-                  <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={curStatus} /></span></div>
-                </div>
-                <h4 style={{ margin: '0 0 6px' }}>Công việc</h4>
-                <div className="table-wrap" style={{ marginBottom: 12 }}>
-                  <table>
-                    <thead><tr><th>Mã CV</th><th>Tên CV</th><th>Loại</th><th>Chi phí</th><th>Tiền công</th></tr></thead>
-                    <tbody>{(roDetail.services || []).map((s, i) => <tr key={i}><td className="mono">{s.serCode}</td><td>{s.serName}</td><td>{s.rOType}</td><td>{s.expenseType || 'ROREPAIR'}</td><td className="right">{fmtMoney(s.amount)}</td></tr>)}</tbody>
-                  </table>
-                </div>
-                <h4 style={{ margin: '0 0 6px' }}>Phụ tùng</h4>
-                <div className="table-wrap">
-                  <table>
-                    <thead><tr><th>Mã PT</th><th>Tên PT</th><th>SL</th><th>Đơn giá</th></tr></thead>
-                    <tbody>{(roDetail.parts || []).map((p, i) => <tr key={i}><td className="mono">{p.partCode}</td><td>{p.partName}</td><td>{p.needQty}</td><td className="right">{fmtMoney(p.unitPrice)}</td></tr>)}</tbody>
-                  </table>
-                </div>
-              </Modal>
-            )
-          })()}
         </>
       )}
 

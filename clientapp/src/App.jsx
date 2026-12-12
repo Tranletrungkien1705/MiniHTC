@@ -39,6 +39,12 @@ import ReportsHubPage from './pages/ReportsHubPage'
 import OperationsPage from './pages/OperationsPage'
 import ParityClosurePage from './pages/ParityClosurePage'
 import ScreenViewerPage from './pages/ScreenViewerPage'
+import {
+  HtcFinanceDetailPage,
+  HtcRoDetailPage,
+  HtcSalesDetailPage,
+  HtcWarrantyDetailPage,
+} from './pages/HtcDetailPages'
 
 const ROUTE_TITLES = {
   '/': 'Bảng điều khiển Điều hành',
@@ -188,7 +194,13 @@ function Shell() {
     () => resolveActiveTopModule(loc.pathname, activeScreenMeta?.mod),
     [loc.pathname, activeScreenMeta?.mod]
   )
-  const pageTitle = cleanScreenText(activeScreenMeta?.title) || ROUTE_TITLES[loc.pathname] || 'MiniHTC Enterprise ERP'
+  const pageTitle = cleanScreenText(activeScreenMeta?.title)
+    || ROUTE_TITLES[loc.pathname]
+    || (loc.pathname.startsWith('/mod/sales/') ? 'Chi tiết Chứng từ Bán hàng'
+      : loc.pathname.startsWith('/mod/service/ro/') ? 'Chi tiết Lệnh sửa chữa (RO)'
+      : loc.pathname.startsWith('/mod/warranty/') ? 'Chi tiết Hồ sơ Bảo hành'
+      : loc.pathname.startsWith('/mod/finance/') ? 'Chi tiết Chứng từ Tài chính'
+      : 'MiniHTC Enterprise ERP')
 
   const filteredMenuGroups = useMemo(() => {
     const q = navQuery.trim().toLowerCase()
@@ -308,7 +320,7 @@ function Shell() {
   }, [sessionChecked, isAuthed, ssoError])
 
   const EXPORT_ROUTES = ['/mod/sales', '/mod/warehouse', '/mod/finance', '/mod/service', '/mod/warranty', '/mod/master', '/mod/reports']
-  const isExportRoute = isScreenView || EXPORT_ROUTES.includes(loc.pathname)
+  const isExportRoute = isScreenView || EXPORT_ROUTES.some(r => loc.pathname === r || loc.pathname.startsWith(r + '/'))
   const canExportExcel = isExportRoute && typeof exportConfig?.onExportExcel === 'function'
   const canExportPdf = isExportRoute && typeof exportConfig?.onExportPdf === 'function'
   const showPageExport = canExportExcel || canExportPdf
@@ -678,10 +690,14 @@ export default function App() {
         <Route element={<Shell />}>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/mod/sales" element={<SalesModulePage />} />
+          <Route path="/mod/sales/:kind/:code" element={<HtcSalesDetailPage />} />
           <Route path="/mod/warehouse" element={<WarehouseModulePage />} />
           <Route path="/mod/finance" element={<FinanceModulePage />} />
+          <Route path="/mod/finance/:kind/:code" element={<HtcFinanceDetailPage />} />
           <Route path="/mod/service" element={<ServiceModulePage />} />
+          <Route path="/mod/service/ro/:roNo" element={<HtcRoDetailPage />} />
           <Route path="/mod/warranty" element={<WarrantyModulePage />} />
+          <Route path="/mod/warranty/:kind/:code" element={<HtcWarrantyDetailPage />} />
           <Route path="/mod/master" element={<MasterModulePage />} />
           <Route path="/mod/reports" element={<ReportsHubPage />} />
           <Route path="/mod/operations" element={<OperationsPage />} />
