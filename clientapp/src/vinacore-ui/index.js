@@ -2,6 +2,7 @@ import './styles/vinacore-responsive.css';
 import './styles/vinacore-promax.css';
 
 export { VinaAppShell, VinaMobileDrawer } from './components/VinaMobileDrawer.jsx';
+export { VinaSkyTopbar } from './components/VinaSkyTopbar.jsx';
 export { VinaExportBar } from './components/VinaExportBar.jsx';
 export { VinaDataGrid } from './components/VinaDataGrid.jsx';
 export {

@@ -1,10 +1,8 @@
 /**
- * App.jsx — Khung ứng dụng VinaCore UI/UX Pro Max (1-Sidebar + Topbar Hub) cho MiniHTC Enterprise ERP.
- * - Topbar trắng cố định: Menu di động/thu gọn sidebar, VinaAppSwitcherButton, thương hiệu, breadcrumb ngữ cảnh, VinaNotifBell, VinaLanguageSwitcher, Ctrl+K và MiniSSO.
- * - Sidebar trái đơn nền sáng (#ffffff) mặc định thu gọn nhóm điều hướng + Mobile Slide-Over Drawer.
+ * App.jsx — Khung ứng dụng chuẩn SkyCS Horizontal Priority+ Topbar (VinaSkyTopbar) + Full-Width 100% cho MiniHTC Enterprise ERP.
  */
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   DEFAULT_SESSION_META,
   fetchSession,
@@ -15,12 +13,12 @@ import {
   startSsoLogin,
 } from './api'
 import { SCREENS_CATALOG } from './data/screensCatalog'
-import { PARITY_650_COUNT, PROCESS_SIDEBAR_TIERS, resolveActiveTopModule } from './data/navigationConfig'
+import { PROCESS_SIDEBAR_TIERS } from './data/navigationConfig'
 import { AuthModal, Flash, cleanScreenText } from './components/UiKit'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import './vinacore-ui/styles/vinacore-responsive.css'
 import {
-  VinaAppSwitcherButton,
+  VinaSkyTopbar,
   VinaNotifBell,
   VinaRowDetailHost,
   VinaLanguageSwitcher,
@@ -85,6 +83,13 @@ const MOD_GROUP_LABELS = {
   closure: 'Đối chiếu 100%',
 }
 
+const TIER_SHORT_LABELS = {
+  'tier-pipeline': 'Quy trình B1–B8',
+  'tier-approvals': 'Phê duyệt & Tài chính',
+  'tier-reports': 'Báo cáo & Mẫu in',
+  'tier-master': 'Danh mục & Hệ thống',
+}
+
 function isLinkActive(to, pathname, search) {
   const [targetPath, targetQuery] = to.split('?')
   if (targetPath === '/') return pathname === '/'
@@ -99,11 +104,7 @@ function Shell() {
   const loc = useLocation()
   const nav = useNavigate()
   const { exportConfig } = useVinaPageExportContext()
-  const [navQuery, setNavQuery] = useState('')
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [sessionChecked, setSessionChecked] = useState(false)
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [openGroups, setOpenGroups] = useState({})
   const [session, setSession] = useState(() => getSessionState())
   const [user, setUser] = useState(() => getAuthUser())
   const [showAuth, setShowAuth] = useState(false)
@@ -113,7 +114,6 @@ function Shell() {
   const [shellFlash, setShellFlash] = useState(null)
 
   useEffect(() => {
-    setMobileNavOpen(false)
     setShellFlash(null)
   }, [loc.pathname, loc.search])
 
@@ -169,7 +169,6 @@ function Shell() {
         setCmdOpen(o => !o)
       } else if (e.key === 'Escape') {
         setCmdOpen(false)
-        setMobileNavOpen(false)
       }
     }
     window.addEventListener('minihtc:auth-changed', onAuthChange)
@@ -190,10 +189,6 @@ function Shell() {
     ? decodeURIComponent(loc.pathname.replace('/screen/', ''))
     : (/\.html$/i.test(loc.pathname) ? decodeURIComponent(loc.pathname.replace(/^\/+/, '')) : '')
   const activeScreenMeta = activeScreenFile ? SCREENS_CATALOG.find(s => s.file === activeScreenFile) : null
-  const activeModule = useMemo(
-    () => resolveActiveTopModule(loc.pathname, activeScreenMeta?.mod),
-    [loc.pathname, activeScreenMeta?.mod]
-  )
   const pageTitle = cleanScreenText(activeScreenMeta?.title)
     || ROUTE_TITLES[loc.pathname]
     || (loc.pathname.startsWith('/mod/sales/') ? 'Chi tiết Chứng từ Bán hàng'
@@ -202,29 +197,19 @@ function Shell() {
       : loc.pathname.startsWith('/mod/finance/') ? 'Chi tiết Chứng từ Tài chính'
       : 'MiniHTC Enterprise ERP')
 
-  const filteredMenuGroups = useMemo(() => {
-    const q = navQuery.trim().toLowerCase()
-    if (!q) return PROCESS_SIDEBAR_TIERS
-    return PROCESS_SIDEBAR_TIERS
-      .map(g => ({
-        ...g,
-        items: g.items.filter(it => it.label.toLowerCase().includes(q) || it.to.toLowerCase().includes(q)),
-      }))
-      .filter(g => g.items.length > 0)
-  }, [navQuery])
-
-  const matchedModuleScreens = useMemo(() => {
-    const q = navQuery.trim().toLowerCase()
-    if (!q) return []
-    return SCREENS_CATALOG
-      .filter(s =>
-        s.title.toLowerCase().includes(q) ||
-        s.file.toLowerCase().includes(q) ||
-        (s.table || '').toLowerCase().includes(q) ||
-        s.badge.toLowerCase().includes(q)
-      )
-      .slice(0, 30)
-  }, [navQuery])
+  const topNavGroups = useMemo(() => (
+    PROCESS_SIDEBAR_TIERS.map(tier => ({
+      id: tier.id,
+      label: TIER_SHORT_LABELS[tier.id] || tier.title,
+      items: tier.items.map(it => ({
+        id: it.to,
+        to: it.to,
+        label: it.label,
+        badge: it.badge,
+        active: isLinkActive(it.to, loc.pathname, loc.search),
+      })),
+    }))
+  ), [loc.pathname, loc.search])
 
   const paletteItems = useMemo(() => {
     const modItems = Object.entries(ROUTE_TITLES).map(([path, label]) => ({
@@ -241,10 +226,6 @@ function Shell() {
     }))
     return [...modItems, ...screenItems]
   }, [])
-
-  const toggleGroup = (id) => {
-    setOpenGroups(prev => ({ ...prev, [id]: !prev[id] }))
-  }
 
   const activeExportTitle = exportConfig?.title || pageTitle
   const isAuthed = Boolean(session?.authenticated || user)
@@ -348,283 +329,108 @@ function Shell() {
   }
 
   return (
-    <div className="htc-shell">
+    <div className="vsky-shell">
       <VinaRowDetailHost />
-      <header className="htc-topbar">
-        <div className="htc-topbar-left">
-          <button
-            type="button"
-            className="htc-hamburger"
-            onClick={() => setMobileNavOpen(o => !o)}
-            aria-label="Mở menu điều hướng"
-            aria-expanded={mobileNavOpen}
-          >
-            <Icon name="menu" size={18} />
-          </button>
-          <button
-            type="button"
-            className="htc-collapse-top"
-            onClick={() => setSidebarCollapsed(c => !c)}
-            aria-label={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-            title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-          >
-            <Icon name={sidebarCollapsed ? 'panelLeftOpen' : 'panelLeftClose'} size={18} />
-          </button>
-
-          <VinaAppSwitcherButton />
-
-          <Link to="/" className="htc-brand" onClick={() => { setNavQuery(''); setMobileNavOpen(false) }}>
-            <div className="htc-brand-mark">HTC</div>
-            <div>
-              <div className="htc-brand-name">MiniHTC</div>
-              <div className="htc-brand-sub">Enterprise ERP</div>
-            </div>
-          </Link>
-        </div>
-
-        <div className="htc-top-context" aria-label="Vị trí màn hình hiện tại">
-          <span className="htc-top-crumb-group">{activeModule.label}</span>
-          <span className="htc-top-crumb-sep">/</span>
-          <strong className="htc-top-crumb-page" title={pageTitle}>{pageTitle}</strong>
-        </div>
-
-        <div className="htc-top-right">
-          <button
-            type="button"
-            className="htc-top-btn"
-            onClick={() => setCmdOpen(true)}
-            title="Tìm nhanh toàn bộ màn hình (Ctrl+K)"
-          >
-            <Icon name="search" size={14} />
-            <span className="htc-top-hide-sm">Tìm nhanh</span>
-            <span className="htc-kbd">Ctrl+K</span>
-          </button>
-
-          <VinaNotifBell />
-          <VinaLanguageSwitcher />
-
-          <button
-            type="button"
-            className={`htc-top-btn htc-user-btn ${isAuthed ? '' : 'primary-sso'}`}
-            onClick={() => (isAuthed ? setShowAuth(true) : startSsoLogin(session?.ssoLoginUrl))}
-            title={isAuthed ? 'Thông tin tài khoản & Tổ chức' : 'Đăng nhập tập trung '}
-          >
-            <span className={`htc-user-dot ${isAuthed ? 'on' : 'off'}`} />
-            <span className="htc-user-label">{isAuthed ? `${tenantPrefix}${displayName}` : 'Đăng nhập MiniSSO'}</span>
-          </button>
-
-          {isAuthed && (
+      <VinaSkyTopbar
+        brandName="MiniHTC"
+        brandSub="Enterprise ERP"
+        brandMark="HTC"
+        showAppSwitcher={true}
+        groups={topNavGroups}
+        activePath={loc.pathname}
+        onNavigate={(item) => nav(item.to || item.id)}
+        onBrandClick={() => nav('/')}
+        rightSlot={
+          <>
             <button
               type="button"
               className="htc-top-btn"
-              onClick={handleSsoLogout}
-              title="Đăng xuất khỏi phiên MiniSSO"
+              onClick={() => setCmdOpen(true)}
+              title="Tìm nhanh toàn bộ màn hình (Ctrl+K)"
             >
-              <Icon name="logout" size={15} />
-              <span className="htc-top-hide-sm">Đăng xuất</span>
+              <Icon name="search" size={14} />
+              <span className="htc-top-hide-sm">Tìm nhanh</span>
+              <span className="htc-kbd">Ctrl+K</span>
             </button>
-          )}
-        </div>
-      </header>
 
-      <div className="htc-body">
-        {mobileNavOpen && (
-          <div
-            className="mobile-nav-backdrop"
-            onClick={() => setMobileNavOpen(false)}
-            aria-hidden="true"
-          />
-        )}
-        <aside className={`htc-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
-          <div className="htc-sidebar-head">
-            <span className="htc-sidebar-title" title="4 Tầng Quy trình ERP">
-              4 Tầng Quy trình ERP
-            </span>
+            <VinaNotifBell />
+            <VinaLanguageSwitcher />
+
             <button
               type="button"
-              className="htc-collapse-btn"
-              onClick={() => setSidebarCollapsed(c => !c)}
-              title={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-              aria-label="Thu gọn thanh điều hướng"
+              className={`htc-top-btn htc-user-btn ${isAuthed ? '' : 'primary-sso'}`}
+              onClick={() => (isAuthed ? setShowAuth(true) : startSsoLogin(session?.ssoLoginUrl))}
+              title={isAuthed ? 'Thông tin tài khoản & Tổ chức' : 'Đăng nhập tập trung '}
             >
-              <Icon name="panelLeftClose" size={15} />
+              <span className={`htc-user-dot ${isAuthed ? 'on' : 'off'}`} />
+              <span className="htc-user-label">{isAuthed ? `${tenantPrefix}${displayName}` : 'Đăng nhập MiniSSO'}</span>
             </button>
-            <button
-              type="button"
-              className="htc-sidebar-close"
-              onClick={() => setMobileNavOpen(false)}
-              aria-label="Đóng menu"
-            >
-              <Icon name="x" size={16} />
-            </button>
-          </div>
 
-          <div className="htc-sidebar-search">
-            <div className="htc-search-wrap">
-              <input
-                value={navQuery}
-                onChange={e => setNavQuery(e.target.value)}
-                placeholder="Lọc nhanh B1→B8, 650 màn..."
-                aria-label="Lọc nhanh quy trình và màn hình"
-              />
-              {navQuery && (
-                <button
-                  type="button"
-                  className="htc-search-clear"
-                  onClick={() => setNavQuery('')}
-                  title="Xóa lọc"
-                >
-                  ×
-                </button>
-              )}
-            </div>
-            <div className="htc-search-meta">
-              <span>{PARITY_650_COUNT} màn đối chiếu</span>
+            {isAuthed && (
               <button
                 type="button"
-                onClick={() => setCmdOpen(true)}
-                style={{ background: 'none', border: 'none', color: 'var(--brand)', cursor: 'pointer', padding: 0, fontSize: 11, fontWeight: 600 }}
+                className="htc-top-btn"
+                onClick={handleSsoLogout}
+                title="Đăng xuất khỏi phiên MiniSSO"
               >
-                Tìm {SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn →
+                <Icon name="logout" size={15} />
+                <span className="htc-top-hide-sm">Đăng xuất</span>
               </button>
-            </div>
-          </div>
+            )}
+          </>
+        }
+      />
 
-          <nav className="htc-subnav" aria-label="Điều hướng phân hệ">
-            {filteredMenuGroups.map(group => {
-              const isOpen = navQuery.trim() ? true : !!openGroups[group.id]
-              return (
-                <div key={group.id} className="htc-acc-group">
+      <main className={`vsky-main${isScreenView ? ' is-flush' : ''}`}>
+        <div className={`content-body ${isScreenView ? 'full-bleed' : ''}`}>
+          {ssoError && (
+            <div className="flash err">
+              <span>Lỗi đăng nhập MiniSSO: {ssoError}</span>
+              <div className="row">
+                <button type="button" className="btn xs" onClick={() => startSsoLogin(session?.ssoLoginUrl)}>
+                  Thử đăng nhập lại qua MiniSSO
+                </button>
+                <button type="button" className="btn xs gray" onClick={() => setSsoError('')}>
+                  Đóng
+                </button>
+              </div>
+            </div>
+          )}
+          {showPageExport && (
+            <div className="htc-subbar page-export-bar">
+              <div className="breadcrumb"><strong>{activeExportTitle}</strong></div>
+              <div className="row">
+                {canExportExcel && (
                   <button
                     type="button"
-                    className="htc-acc-head"
-                    onClick={() => toggleGroup(group.id)}
-                    aria-expanded={isOpen}
+                    className="btn sm success"
+                    disabled={Boolean(exportBusy)}
+                    onClick={() => handleTopExport('xlsx')}
+                    title={`Xuất Excel (.xlsx) · ${activeExportTitle}`}
                   >
-                    <span className="htc-acc-label">{group.title}</span>
-                    <span className="htc-acc-chev" aria-hidden="true">
-                      <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={15} />
-                    </span>
+                    <Icon name="file" size={14} />
+                    <span>{exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
                   </button>
-                  {isOpen && (
-                    <div className="htc-acc-body">
-                      {group.items.map(it => {
-                        const active = isLinkActive(it.to, loc.pathname, loc.search)
-                        return (
-                          <Link
-                            key={it.to}
-                            to={it.to}
-                            title={it.label}
-                            className={`htc-sublink ${active ? 'active' : ''}`}
-                            onClick={() => setMobileNavOpen(false)}
-                          >
-                            <Icon name={it.icon} size={15} />
-                            <span className="htc-sublink-text">{it.label}</span>
-                            {it.badge !== undefined && <span className="htc-subbadge">{it.badge}</span>}
-                          </Link>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-
-            {navQuery.trim() && (
-              <div className="htc-acc-group" style={{ marginTop: 8 }}>
-                <div className="htc-acc-head" style={{ cursor: 'default' }}>
-                  <span>Màn hình khớp ({matchedModuleScreens.length}{matchedModuleScreens.length === 30 ? '+' : ''})</span>
-                </div>
-                <div className="htc-acc-body">
-                  {matchedModuleScreens.map(s => {
-                    const target = `/screen/${encodeURIComponent(s.file)}`
-                    const active = loc.pathname === target
-                    return (
-                      <Link
-                        key={s.file}
-                        to={target}
-                        className={`htc-screen-hit ${active ? 'active' : ''}`}
-                        onClick={() => setMobileNavOpen(false)}
-                      >
-                        <span>{cleanScreenText(s.title) || s.title}</span>
-                        <small>{MOD_GROUP_LABELS[s.mod] || s.mod}</small>
-                      </Link>
-                    )
-                  })}
-                  {matchedModuleScreens.length === 0 && filteredMenuGroups.length === 0 && (
-                    <div className="muted" style={{ padding: '10px 8px', fontSize: 12 }}>
-                      Không có mục khớp "{navQuery}". Nhấn <button type="button" onClick={() => setCmdOpen(true)} style={{ background: 'none', border: 'none', color: 'var(--brand)', fontWeight: 700, cursor: 'pointer', padding: 0 }}>Ctrl+K</button> để tìm toàn bộ {SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn.
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </nav>
-
-          <div className="htc-sidebar-foot">
-            <a
-              href={session?.ssoPortalUrl || 'https://minisso-pw2f.onrender.com/portal'}
-              target="_blank"
-              rel="noreferrer"
-              style={{ color: 'var(--brand)', fontWeight: 700, textDecoration: 'none' }}
-            >
-              ← Cổng VinaCore
-            </a>
-            <span>{SCREENS_CATALOG.length.toLocaleString('vi-VN')} màn</span>
-          </div>
-        </aside>
-
-        <div className="htc-main">
-          <main className={`content-body ${isScreenView ? 'full-bleed' : ''}`}>
-            {ssoError && (
-              <div className="flash err">
-                <span>Lỗi đăng nhập MiniSSO: {ssoError}</span>
-                <div className="row">
-                  <button type="button" className="btn xs" onClick={() => startSsoLogin(session?.ssoLoginUrl)}>
-                    Thử đăng nhập lại qua MiniSSO
+                )}
+                {canExportPdf && (
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    disabled={Boolean(exportBusy)}
+                    onClick={() => handleTopExport('pdf')}
+                    title={`In / Tải PDF · ${activeExportTitle}`}
+                  >
+                    <Icon name="printer" size={14} />
+                    <span>{exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}</span>
                   </button>
-                  <button type="button" className="btn xs gray" onClick={() => setSsoError('')}>
-                    Đóng
-                  </button>
-                </div>
+                )}
               </div>
-            )}
-            {showPageExport && (
-              <div className="htc-subbar page-export-bar">
-                <div className="breadcrumb"><strong>{activeExportTitle}</strong></div>
-                <div className="row">
-                  {canExportExcel && (
-                    <button
-                      type="button"
-                      className="btn sm success"
-                      disabled={Boolean(exportBusy)}
-                      onClick={() => handleTopExport('xlsx')}
-                      title={`Xuất Excel (.xlsx) · ${activeExportTitle}`}
-                    >
-                      <Icon name="file" size={14} />
-                      <span>{exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
-                    </button>
-                  )}
-                  {canExportPdf && (
-                    <button
-                      type="button"
-                      className="btn sm ghost"
-                      disabled={Boolean(exportBusy)}
-                      onClick={() => handleTopExport('pdf')}
-                      title={`In / Tải PDF · ${activeExportTitle}`}
-                    >
-                      <Icon name="printer" size={14} />
-                      <span>{exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-            {shellFlash && <Flash msg={shellFlash} onClose={() => setShellFlash(null)} />}
-            <Outlet />
-          </main>
+            </div>
+          )}
+          {shellFlash && <Flash msg={shellFlash} onClose={() => setShellFlash(null)} />}
+          <Outlet />
         </div>
-      </div>
+      </main>
 
       <CommandPalette
         open={cmdOpen}

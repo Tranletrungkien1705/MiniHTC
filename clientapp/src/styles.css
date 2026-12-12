@@ -249,15 +249,15 @@ body {
   display: flex; align-items: center; justify-content: space-between; gap: 6px; background: #fafbfd;
 }
 
-/* ── Main Workspace ──────────────────────────────────────────────────────── */
+/* ── Main Workspace (Full-Width SkyCS Shell) ──────────────────────────────── */
 .htc-main { flex: 1; min-width: 0; max-width: 100%; display: flex; flex-direction: column; }
 .htc-subbar {
-  background: #fff; border-bottom: 1px solid var(--border); padding: 9px 24px;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 9px 16px;
+  margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
 .breadcrumb { display: flex; align-items: center; gap: 7px; font-size: 12.8px; color: var(--text-muted); min-width: 0; }
 .breadcrumb strong { color: var(--brand); font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.content-body, .content { padding: 18px 24px 40px; max-width: 1560px; width: 100%; margin: 0 auto; }
+.content-body, .content { padding: 0; max-width: 100%; width: 100%; margin: 0; }
 .content-body.full-bleed, .content.full-bleed { padding: 10px 14px 14px; max-width: none; flex: 1; display: flex; flex-direction: column; }
 
 /* ── Enterprise Cards & KPIs (drop-in compatible) ────────────────────────── */
@@ -449,7 +449,7 @@ tbody tr.selected-row { background: var(--brand-soft); }
 
   .htc-subbar { padding: 8px 12px; gap: 6px; }
   .htc-subbar > *, .card-header > * { min-width: 0; max-width: 100%; }
-  .content-body, .content { padding: 12px; max-width: 100%; overflow-x: clip; }
+  .content-body, .content { padding: 0; max-width: 100%; overflow-x: clip; }
   .content-body.full-bleed, .content.full-bleed { padding: 8px 10px; }
   .card { padding: 12px; max-width: 100%; }
   .card-header { gap: 8px; }
@@ -492,7 +492,7 @@ tbody tr.selected-row { background: var(--brand-soft); }
 }
 
 @media print {
-  .htc-topbar, .htc-sidebar, .htc-subbar, .no-print { display: none !important; }
-  .content-body, .content { padding: 0 !important; max-width: none !important; }
+  .vsky-topbar, .htc-topbar, .htc-sidebar, .htc-subbar, .no-print { display: none !important; }
+  .vsky-main, .content-body, .content { padding: 0 !important; max-width: none !important; }
   .card { border: none !important; box-shadow: none !important; }
 }
