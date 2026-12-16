@@ -468,7 +468,7 @@ public static class ReportModuleWave11Endpoints
                 var bcthTbl = isPg ? "public.\"RptBcthSnapshots\"" : "\"RptBcthSnapshots\"";
                 using (var chk = conn.CreateCommand())
                 {
-                    chk.CommandText = $"SELECT COUNT(1) FROM {bcthTbl} WHERE \"OrgId\" = @orgId";
+                    chk.CommandText = string.Concat("SELECT COUNT(1) FROM ", bcthTbl, " WHERE \"OrgId\" = @orgId");
                     AddParam(chk, "@orgId", orgVal);
                     var cnt = Convert.ToInt64(await chk.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
                     if (cnt == 0)
@@ -527,7 +527,7 @@ public static class ReportModuleWave11Endpoints
                 var mdTbl = isPg ? "public.\"RptMasterDataByDealers\"" : "\"RptMasterDataByDealers\"";
                 using (var chk = conn.CreateCommand())
                 {
-                    chk.CommandText = $"SELECT COUNT(1) FROM {mdTbl} WHERE \"OrgId\" = @orgId";
+                    chk.CommandText = string.Concat("SELECT COUNT(1) FROM ", mdTbl, " WHERE \"OrgId\" = @orgId");
                     AddParam(chk, "@orgId", orgVal);
                     var cnt = Convert.ToInt64(await chk.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
                     if (cnt == 0)
@@ -560,7 +560,7 @@ public static class ReportModuleWave11Endpoints
                 var mnfTbl = isPg ? "public.\"MnfPlMnfPlans\"" : "\"MnfPlMnfPlans\"";
                 using (var chk = conn.CreateCommand())
                 {
-                    chk.CommandText = $"SELECT COUNT(1) FROM {mnfTbl} WHERE \"OrgId\" = @orgId";
+                    chk.CommandText = string.Concat("SELECT COUNT(1) FROM ", mnfTbl, " WHERE \"OrgId\" = @orgId");
                     AddParam(chk, "@orgId", orgVal);
                     var cnt = Convert.ToInt64(await chk.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
                     if (cnt == 0)
@@ -1087,7 +1087,7 @@ public static class ReportModuleWave11Endpoints
 
                 using (var cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = $"SELECT \"PayloadJson\" FROM {snapDtlTbl} WHERE \"OrgId\" = @orgId AND \"RptSaleExpTgNo\" = @no ORDER BY \"Id\"";
+                    cmd.CommandText = string.Concat("SELECT \"PayloadJson\" FROM ", snapDtlTbl, " WHERE \"OrgId\" = @orgId AND \"RptSaleExpTgNo\" = @no ORDER BY \"Id\"");
                     AddParam(cmd, "@orgId", orgVal);
                     AddParam(cmd, "@no", no);
                     using var rd = await cmd.ExecuteReaderAsync();
@@ -1099,7 +1099,7 @@ public static class ReportModuleWave11Endpoints
                 }
                 using (var cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = $"SELECT \"PayloadJson\" FROM {snapSpecTbl} WHERE \"OrgId\" = @orgId AND \"RptSaleExpTgNo\" = @no ORDER BY \"Id\"";
+                    cmd.CommandText = string.Concat("SELECT \"PayloadJson\" FROM ", snapSpecTbl, " WHERE \"OrgId\" = @orgId AND \"RptSaleExpTgNo\" = @no ORDER BY \"Id\"");
                     AddParam(cmd, "@orgId", orgVal);
                     AddParam(cmd, "@no", no);
                     using var rd = await cmd.ExecuteReaderAsync();
@@ -2820,7 +2820,7 @@ public static class ReportModuleWave11Endpoints
                 try
                 {
                     using var cmd = conn.CreateCommand();
-                    cmd.CommandText = $"SELECT \"ModelCode\", \"SpecCode\", \"ColorCode\", \"MnfPlMonth\", \"QtyMnf\" FROM {mnfTbl} WHERE \"OrgId\" = @orgId";
+                    cmd.CommandText = string.Concat("SELECT \"ModelCode\", \"SpecCode\", \"ColorCode\", \"MnfPlMonth\", \"QtyMnf\" FROM ", mnfTbl, " WHERE \"OrgId\" = @orgId");
                     AddParam(cmd, "@orgId", isPg ? (object)t.OrgId : t.OrgId.ToString());
                     using var r = await cmd.ExecuteReaderAsync();
                     while (await r.ReadAsync())

@@ -52,7 +52,7 @@ export function getStoredToken() {
     }
     const cached = localStorage.getItem(TOKEN_KEY)
     if (cached && isTokenValid(cached)) return cached
-  } catch {}
+  } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   return ''
 }
 
@@ -61,7 +61,7 @@ export function getApiKey() {
 }
 
 export function setApiKey(v) {
-  try { localStorage.setItem(APIKEY_KEY, (v || DEFAULT_API_KEY).trim()) } catch {}
+  try { localStorage.setItem(APIKEY_KEY, (v || DEFAULT_API_KEY).trim()) } catch (err) { console.warn('[VinaCore]', err?.message || err); }
 }
 
 export function setManualToken(tok) {
@@ -86,7 +86,7 @@ export async function fetchSession() {
       window.dispatchEvent(new CustomEvent('minihtc:session-updated', { detail: s }))
       return s
     }
-  } catch {}
+  } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   cachedSession = { ...DEFAULT_SESSION_META }
   return cachedSession
 }
@@ -116,7 +116,7 @@ export async function logoutSession() {
     const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
     const parsed = await res.json().catch(() => null)
     if (parsed && typeof parsed === 'object') data = parsed
-  } catch {}
+  } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   cachedSession = { ...DEFAULT_SESSION_META, ssoAuthority: cachedSession?.ssoAuthority || DEFAULT_SESSION_META.ssoAuthority, ssoLoginUrl: cachedSession?.ssoLoginUrl || DEFAULT_SESSION_META.ssoLoginUrl, ssoRegisterUrl: cachedSession?.ssoRegisterUrl || DEFAULT_SESSION_META.ssoRegisterUrl, ssoPortalUrl: cachedSession?.ssoPortalUrl || DEFAULT_SESSION_META.ssoPortalUrl }
   localStorage.removeItem(TOKEN_KEY)
   window.dispatchEvent(new CustomEvent('minihtc:auth-changed'))
@@ -319,7 +319,7 @@ export const lookups = {
     try {
       const r = await apiFetch('/api/mst/car-models' + qs({ q, pageSize: 200 })).then(extractList)
       if (r.items.length > 0) return r
-    } catch {}
+    } catch (err) { console.warn('[VinaCore]', err?.message || err); }
     const fb = await apiFetch('/api/master/Model' + qs({ q })).then(extractList)
     return { ...fb, items: fb.items.map(x => ({ modelCode: x.code, modelName: x.name, flagActive: x.status })) }
   },
@@ -328,7 +328,7 @@ export const lookups = {
     try {
       const r = await apiFetch('/api/mst/car-colors' + qs({ q, pageSize: 200 })).then(extractList)
       if (r.items.length > 0) return r
-    } catch {}
+    } catch (err) { console.warn('[VinaCore]', err?.message || err); }
     const fb = await apiFetch('/api/master/Color' + qs({ q })).then(extractList)
     return { ...fb, items: fb.items.map(x => ({ colorCode: x.code, colorNameVn: x.name, flagActive: x.status })) }
   },
@@ -539,7 +539,7 @@ function parseExportFilename(disposition, fallbackName) {
   if (!disposition) return fallbackName
   const utfMatch = /filename\*=UTF-8''([^;\n]+)/i.exec(disposition)
   if (utfMatch?.[1]) {
-    try { return decodeURIComponent(utfMatch[1].trim()) } catch {}
+    try { return decodeURIComponent(utfMatch[1].trim()) } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   }
   const plainMatch = /filename="?([^";\n]+)"?/i.exec(disposition)
   if (plainMatch?.[1]) return plainMatch[1].trim()
@@ -636,7 +636,7 @@ export function extractTableFromDocument(doc, fallbackTitle = '') {
     try {
       const st = win ? win.getComputedStyle(el) : null
       if (st && (st.display === 'none' || st.visibility === 'hidden')) return false
-    } catch {}
+    } catch (err) { console.warn('[VinaCore]', err?.message || err); }
     return true
   }
 

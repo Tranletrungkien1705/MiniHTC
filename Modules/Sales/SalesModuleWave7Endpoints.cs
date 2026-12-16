@@ -192,10 +192,12 @@ public static class SalesModuleWave7Endpoints
 
     private static async Task EnsureSqliteColsAsync(System.Data.Common.DbConnection conn, string table, (string Col, string Def)[] cols)
     {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(table, "^[A-Za-z0-9_]+$"))
+            throw new ArgumentException("Invalid SQL table identifier.", nameof(table));
         var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using (var cmd = conn.CreateCommand())
         {
-            cmd.CommandText = $"PRAGMA table_info(\"{table}\")";
+            cmd.CommandText = string.Concat("PRAGMA table_info(\"", table, "\")");
             using var r = await cmd.ExecuteReaderAsync();
             while (await r.ReadAsync())
                 existing.Add(r["name"]?.ToString() ?? "");
@@ -203,8 +205,11 @@ public static class SalesModuleWave7Endpoints
         foreach (var (col, def) in cols)
         {
             if (existing.Contains(col)) continue;
+            if (!System.Text.RegularExpressions.Regex.IsMatch(col, "^[A-Za-z0-9_]+$") ||
+                !System.Text.RegularExpressions.Regex.IsMatch(def, "^[A-Za-z0-9_ ()'.-]+$"))
+                throw new ArgumentException("Invalid SQL column definition.");
             using var alter = conn.CreateCommand();
-            alter.CommandText = $"ALTER TABLE \"{table}\" ADD COLUMN \"{col}\" {def}";
+            alter.CommandText = string.Concat("ALTER TABLE \"", table, "\" ADD COLUMN \"", col, "\" ", def);
             await alter.ExecuteNonQueryAsync();
         }
     }

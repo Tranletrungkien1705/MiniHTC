@@ -125,7 +125,7 @@ function AttachmentsGalleryTab({ storageKey, defaultDocs = [], ownerType = 'htc-
 
   const persistUploads = (next) => {
     setUploads(next)
-    try { localStorage.setItem(`minihtc_att_${storageKey}`, JSON.stringify(next.slice(0, 12))) } catch {}
+    try { localStorage.setItem(`minihtc_att_${storageKey}`, JSON.stringify(next.slice(0, 12))) } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   }
 
   const allItems = useMemo(() => [...defaultDocs, ...uploads], [defaultDocs, uploads])

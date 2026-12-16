@@ -204,7 +204,7 @@ export default function DashboardPage() {
   const handleSelectWorkflowStep = useCallback((step) => {
     if (!step) return
     setActiveStepId(step.id)
-    try { sessionStorage.setItem('minihtc_active_step', step.id) } catch {}
+    try { sessionStorage.setItem('minihtc_active_step', step.id) } catch (err) { console.warn('[VinaCore]', err?.message || err); }
     if (step.route) nav(step.route)
   }, [nav])
 

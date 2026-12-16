@@ -128,6 +128,8 @@ public static class WarrantyWave3Endpoints
 
     private static void EnsureSqliteColumns(AppDbContext db, string table, Dictionary<string, string> cols)
     {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(table, "^[A-Za-z0-9_]+$"))
+            throw new ArgumentException("Invalid SQL table identifier.", nameof(table));
         var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var conn = db.Database.GetDbConnection();
         var wasOpen = conn.State == System.Data.ConnectionState.Open;
@@ -136,7 +138,7 @@ public static class WarrantyWave3Endpoints
         {
             using (var cmd = conn.CreateCommand())
             {
-                cmd.CommandText = $"PRAGMA table_info(\"{table}\");";
+                cmd.CommandText = string.Concat("PRAGMA table_info(\"", table, "\");");
                 using var rdr = cmd.ExecuteReader();
                 while (rdr.Read())
                 {
@@ -148,8 +150,11 @@ public static class WarrantyWave3Endpoints
             {
                 if (!existing.Contains(kv.Key))
                 {
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(kv.Key, "^[A-Za-z0-9_]+$") ||
+                        !System.Text.RegularExpressions.Regex.IsMatch(kv.Value, "^[A-Za-z0-9_ ()'.-]+$"))
+                        throw new ArgumentException("Invalid SQL column definition.");
                     using var alter = conn.CreateCommand();
-                    alter.CommandText = $"ALTER TABLE \"{table}\" ADD COLUMN \"{kv.Key}\" {kv.Value};";
+                    alter.CommandText = string.Concat("ALTER TABLE \"", table, "\" ADD COLUMN \"", kv.Key, "\" ", kv.Value, ";");
                     alter.ExecuteNonQuery();
                 }
             }

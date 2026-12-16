@@ -66,12 +66,18 @@ public static class MasterModuleWave3Endpoints
 
     private static async Task EnsureSqliteColumnAsync(AppDbContext db, string table, string column, string ddlType)
     {
+        if (string.IsNullOrWhiteSpace(table) || !System.Text.RegularExpressions.Regex.IsMatch(table, "^[A-Za-z0-9_]+$"))
+            throw new ArgumentException("Invalid SQLite table identifier.", nameof(table));
+        if (string.IsNullOrWhiteSpace(column) || !System.Text.RegularExpressions.Regex.IsMatch(column, "^[A-Za-z0-9_]+$"))
+            throw new ArgumentException("Invalid SQLite column identifier.", nameof(column));
+        if (string.IsNullOrWhiteSpace(ddlType) || ddlType.Contains(';') || ddlType.Contains("--") || ddlType.Contains("/*"))
+            throw new ArgumentException("Invalid SQLite column definition.", nameof(ddlType));
         try
         {
             var conn = db.Database.GetDbConnection();
             if (conn.State != ConnectionState.Open) await conn.OpenAsync();
             await using var cmd = conn.CreateCommand();
-            cmd.CommandText = $"PRAGMA table_info(\"{table}\")";
+            cmd.CommandText = string.Concat("PRAGMA table_info(\"", table, "\")");
             var exists = false;
             await using (var rdr = await cmd.ExecuteReaderAsync())
             {
@@ -85,7 +91,10 @@ public static class MasterModuleWave3Endpoints
                 }
             }
             if (!exists)
-                await db.Database.ExecuteSqlRawAsync($"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {ddlType}");
+            {
+                var alterSql = string.Concat("ALTER TABLE \"", table, "\" ADD COLUMN \"", column, "\" ", ddlType);
+                await db.Database.ExecuteSqlRawAsync(alterSql);
+            }
         }
         catch { }
     }
@@ -282,9 +291,14 @@ public static class MasterModuleWave3Endpoints
     private static async Task SeedAdoTableIfEmptyAsync(
         AppDbContext db, DbConnection conn, Guid orgId, string table, string codeCol, string nameCol, (string Code, string Name)[] seeds)
     {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(table, "^[A-Za-z0-9_]+$") ||
+            !System.Text.RegularExpressions.Regex.IsMatch(codeCol, "^[A-Za-z0-9_]+$") ||
+            !System.Text.RegularExpressions.Regex.IsMatch(nameCol, "^[A-Za-z0-9_]+$"))
+            throw new ArgumentException("Invalid SQL identifier.");
+
         await using (var chk = conn.CreateCommand())
         {
-            chk.CommandText = $"SELECT COUNT(1) FROM \"{table}\" WHERE \"OrgId\" = @orgId";
+            chk.CommandText = string.Concat("SELECT COUNT(1) FROM \"", table, "\" WHERE \"OrgId\" = @orgId");
             AddParam(chk, "@orgId", OrgParam(db, orgId));
             var count = Convert.ToInt64(await chk.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
             if (count > 0) return;
@@ -293,7 +307,9 @@ public static class MasterModuleWave3Endpoints
         foreach (var (code, name) in seeds)
         {
             await using var ins = conn.CreateCommand();
-            ins.CommandText = $"INSERT INTO \"{table}\" (\"OrgId\", \"{codeCol}\", \"{nameCol}\", \"FlagActive\", \"CreatedDate\", \"CreatedBy\", \"LogLUDateTime\", \"LogLUBy\") VALUES (@orgId, @code, @name, '1', @now, 'system', @now, 'system')";
+            ins.CommandText = string.Concat(
+                "INSERT INTO \"", table, "\" (\"OrgId\", \"", codeCol, "\", \"", nameCol,
+                "\", \"FlagActive\", \"CreatedDate\", \"CreatedBy\", \"LogLUDateTime\", \"LogLUBy\") VALUES (@orgId, @code, @name, '1', @now, 'system', @now, 'system')");
             AddParam(ins, "@orgId", OrgParam(db, orgId));
             AddParam(ins, "@code", code);
             AddParam(ins, "@name", name);

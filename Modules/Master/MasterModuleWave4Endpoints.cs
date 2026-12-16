@@ -80,12 +80,18 @@ public static class MasterModuleWave4Endpoints
 
     private static async Task EnsureSqliteColumnAsync(AppDbContext db, string table, string column, string ddlType)
     {
+        if (string.IsNullOrWhiteSpace(table) || !System.Text.RegularExpressions.Regex.IsMatch(table, "^[A-Za-z0-9_]+$"))
+            throw new ArgumentException("Invalid SQLite table identifier.", nameof(table));
+        if (string.IsNullOrWhiteSpace(column) || !System.Text.RegularExpressions.Regex.IsMatch(column, "^[A-Za-z0-9_]+$"))
+            throw new ArgumentException("Invalid SQLite column identifier.", nameof(column));
+        if (string.IsNullOrWhiteSpace(ddlType) || ddlType.Contains(';') || ddlType.Contains("--") || ddlType.Contains("/*"))
+            throw new ArgumentException("Invalid SQLite column definition.", nameof(ddlType));
         try
         {
             var conn = db.Database.GetDbConnection();
             if (conn.State != ConnectionState.Open) await conn.OpenAsync();
             await using var cmd = conn.CreateCommand();
-            cmd.CommandText = $"PRAGMA table_info(\"{table}\")";
+            cmd.CommandText = string.Concat("PRAGMA table_info(\"", table, "\")");
             var exists = false;
             await using (var rdr = await cmd.ExecuteReaderAsync())
             {
@@ -99,7 +105,10 @@ public static class MasterModuleWave4Endpoints
                 }
             }
             if (!exists)
-                await db.Database.ExecuteSqlRawAsync($"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {ddlType}");
+            {
+                var alterSql = string.Concat("ALTER TABLE \"", table, "\" ADD COLUMN \"", column, "\" ", ddlType);
+                await db.Database.ExecuteSqlRawAsync(alterSql);
+            }
         }
         catch { }
     }
@@ -468,9 +477,14 @@ public static class MasterModuleWave4Endpoints
     private static async Task SeedTwoColTableAsync(
         AppDbContext db, DbConnection conn, Guid orgId, string table, string codeCol, string nameCol, (string Code, string Name)[] seeds)
     {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(table, "^[A-Za-z0-9_]+$") ||
+            !System.Text.RegularExpressions.Regex.IsMatch(codeCol, "^[A-Za-z0-9_]+$") ||
+            !System.Text.RegularExpressions.Regex.IsMatch(nameCol, "^[A-Za-z0-9_]+$"))
+            throw new ArgumentException("Invalid SQL identifier.");
+
         await using (var chk = CreateCmd(conn))
         {
-            chk.CommandText = $"SELECT COUNT(1) FROM \"{table}\" WHERE \"OrgId\" = @orgId";
+            chk.CommandText = string.Concat("SELECT COUNT(1) FROM \"", table, "\" WHERE \"OrgId\" = @orgId");
             AddParam(chk, "@orgId", OrgParam(db, orgId));
             if (Convert.ToInt64(await chk.ExecuteScalarAsync(), CultureInfo.InvariantCulture) > 0) return;
         }
@@ -478,7 +492,9 @@ public static class MasterModuleWave4Endpoints
         foreach (var (code, name) in seeds)
         {
             await using var ins = CreateCmd(conn);
-            ins.CommandText = $"INSERT INTO \"{table}\" (\"OrgId\", \"{codeCol}\", \"{nameCol}\", \"FlagActive\", \"CreatedDate\", \"CreatedBy\", \"LogLUDateTime\", \"LogLUBy\") VALUES (@orgId, @code, @name, '1', @now, 'system', @now, 'system')";
+            ins.CommandText = string.Concat(
+                "INSERT INTO \"", table, "\" (\"OrgId\", \"", codeCol, "\", \"", nameCol,
+                "\", \"FlagActive\", \"CreatedDate\", \"CreatedBy\", \"LogLUDateTime\", \"LogLUBy\") VALUES (@orgId, @code, @name, '1', @now, 'system', @now, 'system')");
             AddParam(ins, "@orgId", OrgParam(db, orgId));
             AddParam(ins, "@code", code);
             AddParam(ins, "@name", name);
@@ -1031,7 +1047,7 @@ public static class MasterModuleWave4Endpoints
             {
                 where = " WHERE \"OrgId\" = @orgId";
                 BindFilters(cmd);
-                cmd.CommandText = $"SELECT \"Id\", \"DealerType\", \"DealerTypeName\", \"FlagActive\", \"CreatedDate\", \"CreatedBy\", \"LogLUDateTime\", \"LogLUBy\" FROM \"MstDealerTypes\"{where} ORDER BY \"DealerType\" ASC LIMIT @ps OFFSET @skip";
+                cmd.CommandText = string.Concat("SELECT \"Id\", \"DealerType\", \"DealerTypeName\", \"FlagActive\", \"CreatedDate\", \"CreatedBy\", \"LogLUDateTime\", \"LogLUBy\" FROM \"MstDealerTypes\"", where, " ORDER BY \"DealerType\" ASC LIMIT @ps OFFSET @skip");
                 AddParam(cmd, "@ps", ps);
                 AddParam(cmd, "@skip", skip);
 
@@ -1295,7 +1311,7 @@ public static class MasterModuleWave4Endpoints
             {
                 where = " WHERE \"OrgId\" = @orgId";
                 BindFilters(cmd);
-                cmd.CommandText = $"SELECT \"Id\", \"CustomerBaseCode\", \"CustomerBaseName\", \"FlagActive\", \"LogLUDate\", \"LogLUBy\" FROM \"MstCustomerBases\"{where} ORDER BY \"CustomerBaseCode\" ASC LIMIT @ps OFFSET @skip";
+                cmd.CommandText = string.Concat("SELECT \"Id\", \"CustomerBaseCode\", \"CustomerBaseName\", \"FlagActive\", \"LogLUDate\", \"LogLUBy\" FROM \"MstCustomerBases\"", where, " ORDER BY \"CustomerBaseCode\" ASC LIMIT @ps OFFSET @skip");
                 AddParam(cmd, "@ps", ps);
                 AddParam(cmd, "@skip", skip);
                 await using var rdr = await cmd.ExecuteReaderAsync();
@@ -1575,7 +1591,7 @@ public static class MasterModuleWave4Endpoints
             {
                 where = " WHERE \"OrgId\" = @orgId";
                 BindFilters(cmd);
-                cmd.CommandText = $"SELECT \"Id\", \"DepartmentCode\", \"SMType\", \"CertificateCode\", \"CertificateName\", COALESCE(\"FlagActive\", '1'), \"LogLUDate\", \"LogLUBy\" FROM \"SalesManTypeCertificates\"{where} ORDER BY \"SMType\" ASC, \"CertificateCode\" ASC LIMIT @ps OFFSET @skip";
+                cmd.CommandText = string.Concat("SELECT \"Id\", \"DepartmentCode\", \"SMType\", \"CertificateCode\", \"CertificateName\", COALESCE(\"FlagActive\", '1'), \"LogLUDate\", \"LogLUBy\" FROM \"SalesManTypeCertificates\"", where, " ORDER BY \"SMType\" ASC, \"CertificateCode\" ASC LIMIT @ps OFFSET @skip");
                 AddParam(cmd, "@ps", ps);
                 AddParam(cmd, "@skip", skip);
                 await using var rdr = await cmd.ExecuteReaderAsync();
@@ -1850,7 +1866,7 @@ public static class MasterModuleWave4Endpoints
             {
                 where = " WHERE \"OrgId\" = @orgId";
                 BindFilters(cmd);
-                cmd.CommandText = $"SELECT \"Id\", \"CarCancelType\", \"CarCancelTypeName\", \"FlagActive\", \"CreatedDate\", \"CreatedBy\", \"LogLUDateTime\", \"LogLUBy\" FROM \"MstCarCancelTypes\"{where} ORDER BY \"CarCancelType\" ASC LIMIT @ps OFFSET @skip";
+                cmd.CommandText = string.Concat("SELECT \"Id\", \"CarCancelType\", \"CarCancelTypeName\", \"FlagActive\", \"CreatedDate\", \"CreatedBy\", \"LogLUDateTime\", \"LogLUBy\" FROM \"MstCarCancelTypes\"", where, " ORDER BY \"CarCancelType\" ASC LIMIT @ps OFFSET @skip");
                 AddParam(cmd, "@ps", ps);
                 AddParam(cmd, "@skip", skip);
                 await using var rdr = await cmd.ExecuteReaderAsync();
@@ -2108,7 +2124,7 @@ public static class MasterModuleWave4Endpoints
             {
                 where = " WHERE \"OrgId\" = @orgId";
                 BindFilters(cmd);
-                cmd.CommandText = $"SELECT \"Id\", \"ContractUpdateType\", \"ContractUpdateTypeName\", \"FlagActive\", \"LogLUDateTime\", \"LogLUBy\" FROM \"MstContractCancelTypes\"{where} ORDER BY \"ContractUpdateType\" ASC LIMIT @ps OFFSET @skip";
+                cmd.CommandText = string.Concat("SELECT \"Id\", \"ContractUpdateType\", \"ContractUpdateTypeName\", \"FlagActive\", \"LogLUDateTime\", \"LogLUBy\" FROM \"MstContractCancelTypes\"", where, " ORDER BY \"ContractUpdateType\" ASC LIMIT @ps OFFSET @skip");
                 AddParam(cmd, "@ps", ps);
                 AddParam(cmd, "@skip", skip);
                 await using var rdr = await cmd.ExecuteReaderAsync();
@@ -2740,7 +2756,7 @@ public static class MasterModuleWave4Endpoints
             {
                 where = " WHERE \"OrgId\" = @orgId";
                 BindFilters(cmd);
-                cmd.CommandText = $"SELECT \"Id\", \"ModelCode\", \"ModelProductionCode\", \"ModelName\", \"FlagBusinessPlan\", \"FlagActive\", \"QuotaDate\", \"CreatedDate\", \"CreatedBy\", \"LogLUDateTime\", \"LogLUBy\" FROM \"MstCarModels\"{where} ORDER BY \"ModelCode\" ASC LIMIT @ps OFFSET @skip";
+                cmd.CommandText = string.Concat("SELECT \"Id\", \"ModelCode\", \"ModelProductionCode\", \"ModelName\", \"FlagBusinessPlan\", \"FlagActive\", \"QuotaDate\", \"CreatedDate\", \"CreatedBy\", \"LogLUDateTime\", \"LogLUBy\" FROM \"MstCarModels\"", where, " ORDER BY \"ModelCode\" ASC LIMIT @ps OFFSET @skip");
                 AddParam(cmd, "@ps", ps);
                 AddParam(cmd, "@skip", skip);
                 await using var rdr = await cmd.ExecuteReaderAsync();

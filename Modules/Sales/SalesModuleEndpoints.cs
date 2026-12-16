@@ -148,9 +148,8 @@ public static class SalesModuleEndpoints
             else if (st == 3 || st == 5)
             {
                 // Đổi ngày giao dịch (3) / Đổi biển số xe (5) -> SalesDealDetailUpds
-                var table = Q(pg, "SalesDealDetailUpds");
                 using var cmd = conn.CreateCommand();
-                cmd.CommandText = $"SELECT {Q(pg, "DealNo")},{Q(pg, "CarId")},{Q(pg, "DealDate")},{Q(pg, "DealDateOLD")},{Q(pg, "PlateNo")},{Q(pg, "PlateNoOLD")},{Q(pg, "UpdDTime")},{Q(pg, "UpdBy")} FROM {table} WHERE {Q(pg, "OrgId")} = @org ORDER BY {Q(pg, "Id")} DESC";
+                cmd.CommandText = "SELECT \"DealNo\",\"CarId\",\"DealDate\",\"DealDateOLD\",\"PlateNo\",\"PlateNoOLD\",\"UpdDTime\",\"UpdBy\" FROM \"SalesDealDetailUpds\" WHERE \"OrgId\" = @org ORDER BY \"Id\" DESC";
                 AddParam(cmd, "@org", pg ? t.OrgId : t.OrgId.ToString());
                 using var rdr = await cmd.ExecuteReaderAsync();
                 while (await rdr.ReadAsync())
@@ -182,9 +181,8 @@ public static class SalesModuleEndpoints
             else if (st == 4)
             {
                 // Đổi sổ bảo hành -> SalesDealAttachFileUpds
-                var table = Q(pg, "SalesDealAttachFileUpds");
                 using var cmd = conn.CreateCommand();
-                cmd.CommandText = $"SELECT {Q(pg, "DealNo")},{Q(pg, "DlsFileName")},{Q(pg, "DlsFileNameOLD")},{Q(pg, "UpdDTime")},{Q(pg, "UpdBy")} FROM {table} WHERE {Q(pg, "OrgId")} = @org ORDER BY {Q(pg, "Id")} DESC";
+                cmd.CommandText = "SELECT \"DealNo\",\"DlsFileName\",\"DlsFileNameOLD\",\"UpdDTime\",\"UpdBy\" FROM \"SalesDealAttachFileUpds\" WHERE \"OrgId\" = @org ORDER BY \"Id\" DESC";
                 AddParam(cmd, "@org", pg ? t.OrgId : t.OrgId.ToString());
                 using var rdr = await cmd.ExecuteReaderAsync();
                 while (await rdr.ReadAsync())
@@ -804,7 +802,7 @@ public static class SalesModuleEndpoints
             var list = new List<Dictionary<string, object?>>();
             using (var cmd = conn.CreateCommand())
             {
-                cmd.CommandText = $"SELECT {Q(pg, "ContractUpdateType")},{Q(pg, "ContractUpdateTypeName")},{Q(pg, "LogLUDateTime")},{Q(pg, "LogLUBy")} FROM {Q(pg, "MstContractUpdateTypes")} WHERE {Q(pg, "OrgId")} = @org ORDER BY {Q(pg, "ContractUpdateType")}";
+                cmd.CommandText = "SELECT \"ContractUpdateType\",\"ContractUpdateTypeName\",\"LogLUDateTime\",\"LogLUBy\" FROM \"MstContractUpdateTypes\" WHERE \"OrgId\" = @org ORDER BY \"ContractUpdateType\"";
                 AddParam(cmd, "@org", pg ? t.OrgId : t.OrgId.ToString());
                 using var rdr = await cmd.ExecuteReaderAsync();
                 while (await rdr.ReadAsync())
@@ -878,7 +876,7 @@ public static class SalesModuleEndpoints
                 if (action == "DELETE")
                 {
                     using var cmdDel = conn.CreateCommand();
-                    cmdDel.CommandText = $"DELETE FROM {Q(pg, "MstContractUpdateTypes")} WHERE {Q(pg, "OrgId")} = @org AND {Q(pg, "ContractUpdateType")} = @code";
+                    cmdDel.CommandText = "DELETE FROM \"MstContractUpdateTypes\" WHERE \"OrgId\" = @org AND \"ContractUpdateType\" = @code";
                     AddParam(cmdDel, "@org", pg ? t.OrgId : t.OrgId.ToString());
                     AddParam(cmdDel, "@code", code);
                     deleted += await cmdDel.ExecuteNonQueryAsync();
@@ -889,14 +887,14 @@ public static class SalesModuleEndpoints
                 {
                     var name = r.ContractUpdateTypeName!.Trim();
                     using var cmdChk = conn.CreateCommand();
-                    cmdChk.CommandText = $"SELECT COUNT(1) FROM {Q(pg, "MstContractUpdateTypes")} WHERE {Q(pg, "OrgId")} = @org AND {Q(pg, "ContractUpdateType")} = @code";
+                    cmdChk.CommandText = "SELECT COUNT(1) FROM \"MstContractUpdateTypes\" WHERE \"OrgId\" = @org AND \"ContractUpdateType\" = @code";
                     AddParam(cmdChk, "@org", pg ? t.OrgId : t.OrgId.ToString());
                     AddParam(cmdChk, "@code", code);
                     var exists = Convert.ToInt32(await cmdChk.ExecuteScalarAsync()) > 0;
                     if (exists)
                     {
                         using var cmdUpd = conn.CreateCommand();
-                        cmdUpd.CommandText = $"UPDATE {Q(pg, "MstContractUpdateTypes")} SET {Q(pg, "ContractUpdateTypeName")}=@name,{Q(pg, "LogLUDateTime")}=@dt,{Q(pg, "LogLUBy")}=@by WHERE {Q(pg, "OrgId")}=@org AND {Q(pg, "ContractUpdateType")}=@code";
+                        cmdUpd.CommandText = "UPDATE \"MstContractUpdateTypes\" SET \"ContractUpdateTypeName\"=@name,\"LogLUDateTime\"=@dt,\"LogLUBy\"=@by WHERE \"OrgId\"=@org AND \"ContractUpdateType\"=@code";
                         AddParam(cmdUpd, "@name", name);
                         AddParam(cmdUpd, "@dt", pg ? now : now.ToString("O"));
                         AddParam(cmdUpd, "@by", who);
@@ -907,7 +905,7 @@ public static class SalesModuleEndpoints
                     else
                     {
                         using var cmdIns = conn.CreateCommand();
-                        cmdIns.CommandText = $"INSERT INTO {Q(pg, "MstContractUpdateTypes")} ({Q(pg, "OrgId")},{Q(pg, "ContractUpdateType")},{Q(pg, "ContractUpdateTypeName")},{Q(pg, "LogLUDateTime")},{Q(pg, "LogLUBy")}) VALUES (@org,@code,@name,@dt,@by)";
+                        cmdIns.CommandText = "INSERT INTO \"MstContractUpdateTypes\" (\"OrgId\",\"ContractUpdateType\",\"ContractUpdateTypeName\",\"LogLUDateTime\",\"LogLUBy\") VALUES (@org,@code,@name,@dt,@by)";
                         AddParam(cmdIns, "@org", pg ? t.OrgId : t.OrgId.ToString());
                         AddParam(cmdIns, "@code", code);
                         AddParam(cmdIns, "@name", name);
@@ -939,7 +937,7 @@ public static class SalesModuleEndpoints
             var pg = db.Database.IsNpgsql();
 
             using var cmdDel = conn.CreateCommand();
-            cmdDel.CommandText = $"DELETE FROM {Q(pg, "MstContractUpdateTypes")} WHERE {Q(pg, "OrgId")} = @org AND {Q(pg, "ContractUpdateType")} = @code";
+            cmdDel.CommandText = "DELETE FROM \"MstContractUpdateTypes\" WHERE \"OrgId\" = @org AND \"ContractUpdateType\" = @code";
             AddParam(cmdDel, "@org", pg ? t.OrgId : t.OrgId.ToString());
             AddParam(cmdDel, "@code", key);
             var n = await cmdDel.ExecuteNonQueryAsync();
@@ -1718,7 +1716,7 @@ public static class SalesModuleEndpoints
             var list = new List<Dictionary<string, object?>>();
             using (var cmd = conn.CreateCommand())
             {
-                cmd.CommandText = $"SELECT {Q(pg, "DealerType")},{Q(pg, "DealerTypeName")},{Q(pg, "LogLUDateTime")},{Q(pg, "LogLUBy")} FROM {Q(pg, "MstDealerTypes")} WHERE {Q(pg, "OrgId")} = @org ORDER BY {Q(pg, "DealerType")}";
+                cmd.CommandText = "SELECT \"DealerType\",\"DealerTypeName\",\"LogLUDateTime\",\"LogLUBy\" FROM \"MstDealerTypes\" WHERE \"OrgId\" = @org ORDER BY \"DealerType\"";
                 AddParam(cmd, "@org", pg ? t.OrgId : t.OrgId.ToString());
                 using var rdr = await cmd.ExecuteReaderAsync();
                 while (await rdr.ReadAsync())
@@ -1791,7 +1789,7 @@ public static class SalesModuleEndpoints
                 if (action == "DELETE")
                 {
                     using var cmdDel = conn.CreateCommand();
-                    cmdDel.CommandText = $"DELETE FROM {Q(pg, "MstDealerTypes")} WHERE {Q(pg, "OrgId")} = @org AND {Q(pg, "DealerType")} = @code";
+                    cmdDel.CommandText = "DELETE FROM \"MstDealerTypes\" WHERE \"OrgId\" = @org AND \"DealerType\" = @code";
                     AddParam(cmdDel, "@org", pg ? t.OrgId : t.OrgId.ToString());
                     AddParam(cmdDel, "@code", code);
                     deleted += await cmdDel.ExecuteNonQueryAsync();
@@ -1802,14 +1800,14 @@ public static class SalesModuleEndpoints
                 {
                     var name = r.DealerTypeName!.Trim();
                     using var cmdChk = conn.CreateCommand();
-                    cmdChk.CommandText = $"SELECT COUNT(1) FROM {Q(pg, "MstDealerTypes")} WHERE {Q(pg, "OrgId")} = @org AND {Q(pg, "DealerType")} = @code";
+                    cmdChk.CommandText = "SELECT COUNT(1) FROM \"MstDealerTypes\" WHERE \"OrgId\" = @org AND \"DealerType\" = @code";
                     AddParam(cmdChk, "@org", pg ? t.OrgId : t.OrgId.ToString());
                     AddParam(cmdChk, "@code", code);
                     var exists = Convert.ToInt32(await cmdChk.ExecuteScalarAsync()) > 0;
                     if (exists)
                     {
                         using var cmdUpd = conn.CreateCommand();
-                        cmdUpd.CommandText = $"UPDATE {Q(pg, "MstDealerTypes")} SET {Q(pg, "DealerTypeName")}=@name,{Q(pg, "LogLUDateTime")}=@dt,{Q(pg, "LogLUBy")}=@by WHERE {Q(pg, "OrgId")}=@org AND {Q(pg, "DealerType")}=@code";
+                        cmdUpd.CommandText = "UPDATE \"MstDealerTypes\" SET \"DealerTypeName\"=@name,\"LogLUDateTime\"=@dt,\"LogLUBy\"=@by WHERE \"OrgId\"=@org AND \"DealerType\"=@code";
                         AddParam(cmdUpd, "@name", name);
                         AddParam(cmdUpd, "@dt", pg ? now : now.ToString("O"));
                         AddParam(cmdUpd, "@by", who);
@@ -1820,7 +1818,7 @@ public static class SalesModuleEndpoints
                     else
                     {
                         using var cmdIns = conn.CreateCommand();
-                        cmdIns.CommandText = $"INSERT INTO {Q(pg, "MstDealerTypes")} ({Q(pg, "OrgId")},{Q(pg, "DealerType")},{Q(pg, "DealerTypeName")},{Q(pg, "LogLUDateTime")},{Q(pg, "LogLUBy")}) VALUES (@org,@code,@name,@dt,@by)";
+                        cmdIns.CommandText = "INSERT INTO \"MstDealerTypes\" (\"OrgId\",\"DealerType\",\"DealerTypeName\",\"LogLUDateTime\",\"LogLUBy\") VALUES (@org,@code,@name,@dt,@by)";
                         AddParam(cmdIns, "@org", pg ? t.OrgId : t.OrgId.ToString());
                         AddParam(cmdIns, "@code", code);
                         AddParam(cmdIns, "@name", name);
@@ -1852,7 +1850,7 @@ public static class SalesModuleEndpoints
             var pg = db.Database.IsNpgsql();
 
             using var cmdDel = conn.CreateCommand();
-            cmdDel.CommandText = $"DELETE FROM {Q(pg, "MstDealerTypes")} WHERE {Q(pg, "OrgId")} = @org AND {Q(pg, "DealerType")} = @code";
+            cmdDel.CommandText = "DELETE FROM \"MstDealerTypes\" WHERE \"OrgId\" = @org AND \"DealerType\" = @code";
             AddParam(cmdDel, "@org", pg ? t.OrgId : t.OrgId.ToString());
             AddParam(cmdDel, "@code", key);
             var n = await cmdDel.ExecuteNonQueryAsync();

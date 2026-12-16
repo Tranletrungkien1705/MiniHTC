@@ -92,7 +92,7 @@ export default function MasterModulePage() {
         storages: s?.storages ?? 0,
         banks: s?.banks ?? 0,
       })
-    } catch {}
+    } catch (err) { console.warn('[VinaCore]', err?.message || err); }
   }
 
   const loadDealers = async (q = dlQ) => {
