@@ -33,7 +33,9 @@ function getHtcModelMedia(modelCode) {
   try {
     const raw = localStorage.getItem(`minihtc_model_media_${String(modelCode).toUpperCase()}`)
     if (raw) return JSON.parse(raw)
-  } catch {}
+  } catch (err) {
+    console.warn('[MasterModulePage] Không đọc được media model từ localStorage:', err)
+  }
   return { imageUrl: '', mediaUrls: '' }
 }
 
@@ -41,7 +43,9 @@ function saveHtcModelMedia(modelCode, media) {
   if (!modelCode) return
   try {
     localStorage.setItem(`minihtc_model_media_${String(modelCode).toUpperCase()}`, JSON.stringify(media || {}))
-  } catch {}
+  } catch (err) {
+    console.warn('[MasterModulePage] Không lưu được media model vào localStorage:', err)
+  }
 }
 
 const MST_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'master')
@@ -685,6 +689,7 @@ export default function MasterModulePage() {
           <div className="toolbar">
             <label style={{ margin: 0 }}>Danh mục:</label>
             <select value={selCat} onChange={e => setSelCat(e.target.value)} style={{ minWidth: 320 }}>
+              {cats.length === 0 && <option value="">-- Đang tải / Chưa có danh mục --</option>}
               {cats.map(c => <option key={c.cat} value={c.cat}>{c.cat} — {c.label}</option>)}
             </select>
           </div>

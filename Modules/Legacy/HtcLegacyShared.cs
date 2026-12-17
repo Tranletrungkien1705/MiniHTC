@@ -948,7 +948,7 @@ internal static partial class HtcLegacyShared
             var prevPlan = await db.PlanRetails.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DealerCode == h.DealerCode && x.PlanMonth == h.PlanMonth && x.PlanTimes == prevTimes.ToString() && x.PRStatus == "A");
             if (prevPlan != null)
             {
-                var prevDtls = await db.PlanRetailDtls.Where(x => x.OrgId == t.OrgId && x.PlanRetailId == prevPlan.Id).ToListAsync();
+                var prevDtls = await db.PlanRetailDtls.AsNoTracking().Where(x => x.OrgId == t.OrgId && x.PlanRetailId == prevPlan.Id).ToListAsync();
                 prevDict = new Dictionary<string, PlanRetailDtl>(StringComparer.OrdinalIgnoreCase);
                 foreach (var d in prevDtls)
                 {

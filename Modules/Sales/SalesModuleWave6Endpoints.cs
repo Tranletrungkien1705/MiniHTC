@@ -287,10 +287,10 @@ public static class SalesModuleWave6Endpoints
             if (await db.OrdPerformanceInvoices.AnyAsync(p => p.OrgId == t.OrgId && p.RefNo.ToUpper() == refNo))
                 return Err("ErrHTC.OrderPICreate", $"PI '{refNo}' đã tồn tại trong hệ thống.");
 
-            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").ToListAsync())
+            var specs = (await db.CarSpecs.AsNoTracking().Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").ToListAsync())
                 .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-            var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1").ToListAsync();
+            var colors = await db.MstCarColors.AsNoTracking().Where(c => c.OrgId == t.OrgId && c.FlagActive == "1").ToListAsync();
             var colorSet = colors.Select(c => $"{c.ModelCode.ToUpperInvariant()}|{c.ColorCode.ToUpperInvariant()}")
                 .ToHashSet(StringComparer.Ordinal);
 
@@ -2624,7 +2624,7 @@ public static class SalesModuleWave6Endpoints
                 return Results.Ok(new { approved = 0, headersUpdated = 0 });
 
             var keys = lines.SelectMany(l => new[] { l.CarId ?? "", l.Vin }).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
-            var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (keys.Contains(c.VIN) || (c.CarId != null && keys.Contains(c.CarId)))).ToListAsync();
+            var cars = await db.CarVinMasters.AsNoTracking().Where(c => c.OrgId == t.OrgId && (keys.Contains(c.VIN) || (c.CarId != null && keys.Contains(c.CarId)))).ToListAsync();
             var pmtMap = await ComputePaymentTotalsWave6Async(db, t.OrgId, keys, new[] { "A", "F" }, false);
 
             var who = CurrentUser(user);
@@ -2649,7 +2649,7 @@ public static class SalesModuleWave6Endpoints
             int countHeads = 0;
             foreach (var h in heads)
             {
-                var hLines = await db.DocReqCars.Where(l => l.OrgId == t.OrgId && l.DocReqId == h.Id).ToListAsync();
+                var hLines = await db.DocReqCars.AsNoTracking().Where(l => l.OrgId == t.OrgId && l.DocReqId == h.Id).ToListAsync();
                 if (hLines.Count > 0 && hLines.All(x => x.DRDtlStatus == "A2" || x.DRDtlStatus == "R" || x.DRDtlStatus == "C") && hLines.Any(x => x.DRDtlStatus == "A2"))
                 {
                     h.Status = "A2";

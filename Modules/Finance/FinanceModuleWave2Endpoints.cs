@@ -38,6 +38,8 @@ public static class FinanceModuleWave2Endpoints
 
     public static void Map(WebApplication app, RouteGroupBuilder g)
     {
+        g.RequireAuthorization();
+
         // =========================================================================
         // 1. FrmEditGrtEndDate.cs — Sửa ngày kết thúc bảo lãnh (gia hạn BL)
         //    Bảng gốc: Pmt_GuaranteeDetail (liên kết Pmt_Guarantee)

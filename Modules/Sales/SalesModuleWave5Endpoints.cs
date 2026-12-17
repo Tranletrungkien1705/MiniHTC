@@ -448,10 +448,10 @@ public static class SalesModuleWave5Endpoints
             if (rawLines.Count == 0)
                 return Err("ErrHTC.OrderPOCreate_TableDetailBeBlank", "Chi tiết đơn hàng PO không được để trống.");
 
-            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").ToListAsync())
+            var specs = (await db.CarSpecs.AsNoTracking().Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").ToListAsync())
                 .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-            var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1").ToListAsync())
+            var colors = (await db.MstCarColors.AsNoTracking().Where(c => c.OrgId == t.OrgId && c.FlagActive == "1").ToListAsync())
                 .GroupBy(c => $"{c.ModelCode}|{c.ColorCode}", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -751,10 +751,10 @@ public static class SalesModuleWave5Endpoints
             if (inputLines.Count == 0 && string.Equals(h.FlagAutoPL, flagAutoPL, StringComparison.Ordinal))
                 return Err("ErrHTC.OrderPIDetailSaveMulti_TableDetailBeBlank", "Không có dòng chi tiết PI thay đổi.");
 
-            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").ToListAsync())
+            var specs = (await db.CarSpecs.AsNoTracking().Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").ToListAsync())
                 .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-            var colorKeys = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1")
+            var colorKeys = (await db.MstCarColors.AsNoTracking().Where(c => c.OrgId == t.OrgId && c.FlagActive == "1")
                 .Select(c => new { c.ModelCode, c.ColorCode }).ToListAsync())
                 .Select(c => $"{c.ModelCode}|{c.ColorCode}")
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
