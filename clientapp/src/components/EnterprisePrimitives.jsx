@@ -158,7 +158,7 @@ export function WorkflowStepper({ steps = [], currentIdx = 0 }) {
 }
 
 /**
- * Dòng thời gian kiểm toán trạng thái đa cấp (Status Timeline & Audit Trail).
+ * Dòng thời gian theo dõi thay đổi trạng thái đa cấp (Nhật ký xử lý).
  * @param {{ events?: Array<{ stage: string, title: string, actor?: string, time?: string, note?: string, state?: 'done'|'active'|'warn'|'danger'|'pending' }> }} props
  */
 export function StatusTimeline({ events = [] }) {
