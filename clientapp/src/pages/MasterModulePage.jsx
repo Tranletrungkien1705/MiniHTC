@@ -5,6 +5,45 @@ import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
 
+function splitMediaList(raw = '') {
+  const s = String(raw || '').trim()
+  if (!s) return []
+  return s.split(/(?:\r?\n|;\s*(?=https?:|data:|\/)|,\s*(?=https?:|data:|\/))/i).map(x => x.trim()).filter(Boolean)
+}
+
+function isVideoMediaSrc(src = '') {
+  const s = String(src || '').trim()
+  return /^data:video\//i.test(s) || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(s)
+}
+
+function isPdfMediaSrc(src = '') {
+  const s = String(src || '').trim()
+  return /^data:application\/pdf/i.test(s) || /\.pdf(\?|$)/i.test(s)
+}
+
+function buildHtcModelSvgDataUrl(code = '', name = '') {
+  const c = String(code || 'HTC').slice(0, 12).replace(/[<>&"']/g, '')
+  const n = String(name || 'Model Hyundai').slice(0, 22).replace(/[<>&"']/g, '')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 96"><defs><linearGradient id="h" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#002c5f"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs><rect width="160" height="96" rx="10" fill="url(#h)"/><path d="M26 66 C30 56 42 50 56 48 L74 36 C84 31 100 30 116 33 L134 40 C141 44 146 53 148 64 L26 66 Z" fill="#93c5fd" fill-opacity="0.88"/><circle cx="54" cy="68" r="10" fill="#0f172a" stroke="#e2e8f0" stroke-width="2"/><circle cx="122" cy="68" r="10" fill="#0f172a" stroke="#e2e8f0" stroke-width="2"/><text x="12" y="22" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">${c}</text><text x="12" y="88" font-family="Segoe UI,Arial,sans-serif" font-size="9" font-weight="600" fill="#dbeafe">${n}</text></svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+}
+
+function getHtcModelMedia(modelCode) {
+  if (!modelCode) return { imageUrl: '', mediaUrls: '' }
+  try {
+    const raw = localStorage.getItem(`minihtc_model_media_${String(modelCode).toUpperCase()}`)
+    if (raw) return JSON.parse(raw)
+  } catch {}
+  return { imageUrl: '', mediaUrls: '' }
+}
+
+function saveHtcModelMedia(modelCode, media) {
+  if (!modelCode) return
+  try {
+    localStorage.setItem(`minihtc_model_media_${String(modelCode).toUpperCase()}`, JSON.stringify(media || {}))
+  } catch {}
+}
+
 const MST_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'master')
 const PARITY_650_SCREENS = SCREENS_CATALOG.filter(s => String(s.file || '').startsWith('parity/'))
 
@@ -43,6 +82,7 @@ export default function MasterModulePage() {
   const [parityPageSize, setParityPageSize] = useState(15)
   const [msg, setMsg] = useState(null)
   const [masterDetail, setMasterDetail] = useState(null)
+  const [mediaTick, setMediaTick] = useState(0)
   const [tabCounts, setTabCounts] = useState({ dealers: 0, areas: 0, storages: 0, banks: 0 })
 
   // 1. Dealers
@@ -570,17 +610,32 @@ export default function MasterModulePage() {
               <input placeholder="Tên Model" value={mdForm.modelName} onChange={e => setMdForm({ ...mdForm, modelName: e.target.value })} style={{ flex: 1 }} required />
               <button type="submit" className="btn sm">Lưu Model</button>
             </form>
-            <div className="table-wrap">
+            <div className="table-wrap" data-media-tick={mediaTick}>
               <table>
-                <thead><tr><th>Mã</th><th>Tên Model</th><th>TT</th></tr></thead>
+                <thead><tr><th>Ảnh</th><th>Mã</th><th>Tên Model</th><th>TT</th></tr></thead>
                 <tbody>
-                  {modelsPager.slice.map(m => (
-                    <tr key={m.modelCode} className="clickable" onClick={() => setMasterDetail({ kind: 'model', title: `Chi tiết Model: ${m.modelCode}`, data: m })}>
-                      <td className="mono"><b>{m.modelCode}</b></td>
-                      <td>{m.modelName}</td>
-                      <td><StatusBadge value={m.flagActive} /></td>
-                    </tr>
-                  ))}
+                  {modelsPager.slice.map(m => {
+                    const mMedia = getHtcModelMedia(m.modelCode)
+                    const thumb = splitMediaList(mMedia.imageUrl)[0] || buildHtcModelSvgDataUrl(m.modelCode, m.modelName)
+                    return (
+                      <tr key={m.modelCode} className="clickable" onClick={() => setMasterDetail({ kind: 'model', title: `Chi tiết Model: ${m.modelCode}`, data: m })}>
+                        <td>
+                          <img
+                            src={thumb}
+                            alt={m.modelName || m.modelCode}
+                            style={{ width: 54, height: 34, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)', display: 'block', background: '#002c5f' }}
+                            onError={e => {
+                              const fb = buildHtcModelSvgDataUrl(m.modelCode, m.modelName)
+                              if (e.currentTarget.src !== fb) e.currentTarget.src = fb
+                            }}
+                          />
+                        </td>
+                        <td className="mono"><b>{m.modelCode}</b></td>
+                        <td>{m.modelName}</td>
+                        <td><StatusBadge value={m.flagActive} /></td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -864,13 +919,105 @@ export default function MasterModulePage() {
                 <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={masterDetail.data.flagActive} /></span></div>
               </>
             )}
-            {masterDetail.kind === 'model' && (
-              <>
-                <div className="dl-item"><span className="k">Mã Model</span><span className="v mono">{masterDetail.data.modelCode}</span></div>
-                <div className="dl-item"><span className="k">Tên Model</span><span className="v">{masterDetail.data.modelName}</span></div>
-                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={masterDetail.data.flagActive} /></span></div>
-              </>
-            )}
+            {masterDetail.kind === 'model' && (() => {
+              const mMedia = getHtcModelMedia(masterDetail.data.modelCode)
+              const primaryImg = splitMediaList(mMedia.imageUrl)[0] || buildHtcModelSvgDataUrl(masterDetail.data.modelCode, masterDetail.data.modelName)
+              const mediaList = splitMediaList(mMedia.mediaUrls)
+              return (
+                <>
+                  <div className="dl-item" style={{ gridColumn: '1 / -1' }}>
+                    <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 8 }}>
+                      <img
+                        src={primaryImg}
+                        alt={masterDetail.data.modelName || masterDetail.data.modelCode}
+                        style={{ width: 96, height: 58, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)', background: '#002c5f', flexShrink: 0 }}
+                        onError={e => {
+                          const fb = buildHtcModelSvgDataUrl(masterDetail.data.modelCode, masterDetail.data.modelName)
+                          if (e.currentTarget.src !== fb) e.currentTarget.src = fb
+                        }}
+                      />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 700 }}>{masterDetail.data.modelName}</div>
+                        <div className="muted mono" style={{ fontSize: 12 }}>{masterDetail.data.modelCode}</div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
+                      <input
+                        style={{ flex: 1, minWidth: 190 }}
+                        value={mMedia.imageUrl}
+                        onChange={e => {
+                          saveHtcModelMedia(masterDetail.data.modelCode, { ...mMedia, imageUrl: e.target.value })
+                          setMediaTick(t => t + 1)
+                        }}
+                        placeholder="URL ảnh Model xe (https://, data:image/...)"
+                      />
+                      <label className="btn ghost xs" style={{ margin: 0, cursor: 'pointer' }}>
+                        + Chọn ảnh
+                        <input
+                          type="file"
+                          accept="image/*"
+                          style={{ display: 'none' }}
+                          onChange={ev => {
+                            const file = ev.target.files?.[0]; ev.target.value = ''; if (!file) return
+                            const rd = new FileReader()
+                            rd.onload = () => {
+                              saveHtcModelMedia(masterDetail.data.modelCode, { ...mMedia, imageUrl: String(rd.result || '') })
+                              setMediaTick(t => t + 1)
+                            }
+                            rd.readAsDataURL(file)
+                          }}
+                        />
+                      </label>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <input
+                        style={{ flex: 1, minWidth: 190 }}
+                        value={mMedia.mediaUrls}
+                        onChange={e => {
+                          saveHtcModelMedia(masterDetail.data.modelCode, { ...mMedia, mediaUrls: e.target.value })
+                          setMediaTick(t => t + 1)
+                        }}
+                        placeholder="URL Video MP4/WebM hoặc Brochure PDF (ngăn cách ; hoặc xuống dòng)"
+                      />
+                      <label className="btn ghost xs" style={{ margin: 0, cursor: 'pointer' }}>
+                        + Chọn Video / PDF
+                        <input
+                          type="file"
+                          accept="video/mp4,video/webm,.pdf,application/pdf,image/*"
+                          style={{ display: 'none' }}
+                          onChange={ev => {
+                            const file = ev.target.files?.[0]; ev.target.value = ''; if (!file) return
+                            const rd = new FileReader()
+                            rd.onload = () => {
+                              const v = String(rd.result || '')
+                              saveHtcModelMedia(masterDetail.data.modelCode, { ...mMedia, mediaUrls: mMedia.mediaUrls ? `${mMedia.mediaUrls}\n${v}` : v })
+                              setMediaTick(t => t + 1)
+                            }
+                            rd.readAsDataURL(file)
+                          }}
+                        />
+                      </label>
+                    </div>
+                    {mediaList.length > 0 && (
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                        {mediaList.map((src, i) =>
+                          isVideoMediaSrc(src) ? (
+                            <video key={i} src={src} controls preload="metadata" style={{ width: '100%', maxHeight: 200, borderRadius: 8, background: '#0f172a' }} />
+                          ) : isPdfMediaSrc(src) ? (
+                            <a key={i} href={src} target="_blank" rel="noreferrer" className="btn ghost xs">Tài liệu PDF #{i + 1} ↗</a>
+                          ) : (
+                            <img key={i} src={src} alt={`Ảnh Model ${i + 1}`} style={{ width: 96, height: 64, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)' }} />
+                          )
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div className="dl-item"><span className="k">Mã Model</span><span className="v mono">{masterDetail.data.modelCode}</span></div>
+                  <div className="dl-item"><span className="k">Tên Model</span><span className="v">{masterDetail.data.modelName}</span></div>
+                  <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={masterDetail.data.flagActive} /></span></div>
+                </>
+              )
+            })()}
             {masterDetail.kind === 'spec' && (
               <>
                 <div className="dl-item"><span className="k">Mã Spec</span><span className="v mono">{masterDetail.data.specCode}</span></div>

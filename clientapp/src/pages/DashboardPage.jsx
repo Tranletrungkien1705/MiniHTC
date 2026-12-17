@@ -124,6 +124,10 @@ export default function DashboardPage() {
       pendingCount: exec.soPending,
       status: exec.soPending > 0 ? 'warn' : undefined,
       route: '/mod/sales?tab=so',
+      passLabel: 'Bước 3 · Bảo lãnh NH',
+      passRoute: '/mod/finance?tab=grt',
+      failLabel: 'Từ chối / HĐ Đại lý',
+      failRoute: '/mod/sales?tab=dc',
     },
     {
       id: 'b3',
@@ -137,6 +141,10 @@ export default function DashboardPage() {
       pendingCount: exec.grtExpiring30Days,
       status: exec.grtExpiring30Days > 0 ? 'warn' : undefined,
       route: '/mod/finance?tab=grt',
+      passLabel: 'Bước 4 · Ghép số VIN',
+      passRoute: '/mod/warehouse?tab=mapvin',
+      failLabel: 'Xử lý Thế chấp / Thanh toán',
+      failRoute: '/mod/finance?tab=mort',
     },
     {
       id: 'b4',
@@ -161,6 +169,10 @@ export default function DashboardPage() {
       pendingCount: exec.doPending,
       status: exec.doPending > 0 ? 'warn' : undefined,
       route: '/mod/sales?tab=do',
+      passLabel: 'Bước 6 · Xuất VAT',
+      passRoute: '/mod/finance?tab=vat',
+      failLabel: 'Kiểm tra Kho / Tồn xe',
+      failRoute: '/mod/warehouse?tab=tonkho',
     },
     {
       id: 'b6',
@@ -198,6 +210,10 @@ export default function DashboardPage() {
       pendingCount: exec.wclaimPendingCount,
       status: exec.wclaimPendingCount > 0 ? 'warn' : undefined,
       route: '/mod/warranty?tab=claims',
+      passLabel: 'Báo cáo BI Hãng',
+      passRoute: '/mod/reports',
+      failLabel: 'Thẩm định / Sửa chữa RO',
+      failRoute: '/mod/service?tab=ro',
     },
   ], [stats, exec, modCounts.reports])
 
