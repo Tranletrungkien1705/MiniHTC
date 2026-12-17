@@ -937,8 +937,8 @@ app.MapPost("/api/salesmen", async (SalesManDto dto, AppDbContext db, ITenantCon
 //   (`LastestUpdDateTime` Ä‘Ă£ cĂ³ tá»« #B269, SalesManCode=SMCode) â€” KHĂ”NG cáº§n entity má»›i.
 app.MapGet("/api/reports/upd-salesman-by-dealer", async (AppDbContext db, ITenantContext t) =>
 {
-    var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.Status == "1").ToListAsync();
-    var salesMen = await db.SalesMen.Where(s => s.OrgId == t.OrgId).ToListAsync();
+    var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.Status == "1").AsNoTracking().ToListAsync();
+    var salesMen = await db.SalesMen.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var items = dealers
         .Select(d => new { d.DealerCode, d.DealerName,
             latest = salesMen.Where(s => s.DealerCode == d.DealerCode)
@@ -1148,7 +1148,7 @@ app.MapGet("/api/retrieves", async (AppDbContext db, ITenantContext t, string? s
     var q = db.CarRetrieves.Where(r => r.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.RetrieveStatus == status);
     if (!string.IsNullOrWhiteSpace(orderNo)) q = q.Where(r => r.RetrieveOrderNo == orderNo);
-    var rows = await q.OrderByDescending(r => r.Id).Take(500).ToListAsync();
+    var rows = await q.OrderByDescending(r => r.Id).Take(500).AsNoTracking().ToListAsync();
     // #313 LastDeliveryOrderNo / LastStorageCode / LastDeliveryOutDate KHĂ”NG pháº£i cá»™t DB: nguá»“n
     // (SalesService.SearchCarRetrieve:9354 â† BaseService.SearchCarAndJoinInfo â† CarCarGetList) ghĂ©p tá»« Lá»†NH GIAO
     // hiá»‡n táº¡i cá»§a xe (Delivery_Order_No, CDOD.StorageCode, CDOD.DeliveryOutDate). Mini: dĂ²ng DO má»›i nháº¥t theo VIN.
@@ -2487,7 +2487,7 @@ app.MapGet("/api/insurances/get", async (AppDbContext db, ITenantContext t,
             var v = cusIdList!.Split('|', StringSplitOptions.RemoveEmptyEntries);
             cq = cq.Where(c => v.Contains(c.CusId));
         }
-        var crows = await cq.ToListAsync();
+        var crows = await cq.AsNoTracking().ToListAsync();
         // `left join ser_customer cus ON cgc.CusID=cus.CusID` â€” tra CusName/Address/Tel.
         var cusIds = crows.Select(c => c.CusId).Distinct().ToList();
         var cusMap = (await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && cusIds.Contains(c.CusCode))
@@ -3219,7 +3219,7 @@ app.MapGet("/api/mortgages/{reqNo}/cars", async (string reqNo, AppDbContext db, 
     //   rmrm_MortageBankCode = NH cá»§a Äáº¦U phiáº¿u; cdrd_DRDtlStatus = DRDtlStatus cá»§a Car_DocReqDtl Má»I NHáº¤T theo VIN
     //   (nguá»“n `order by LogLUDateTime desc` â€” tráº£ ná»£ 1:1 sáº¯p xáº¿p theo LogLUDateTime desc, rá»“i Id desc);
     //   rdrrd_* = RD_ReqRedeemDtl LEFT JOIN theo (ReqDMNo, VIN).
-    var lines = await db.ReqMortgageCars.Where(c => c.OrgId == t.OrgId && c.ReqMortgageId == m.Id).OrderBy(c => c.Id).ToListAsync();
+    var lines = await db.ReqMortgageCars.Where(c => c.OrgId == t.OrgId && c.ReqMortgageId == m.Id).OrderBy(c => c.Id).AsNoTracking().ToListAsync();
     var vinsQ = lines.Select(c => c.VIN).Distinct().ToList();
     var cvMap = (await db.CarVinMasters.Where(x => x.OrgId == t.OrgId && vinsQ.Contains(x.VIN))
             .Select(x => new { x.VIN, x.MMSDocReqIdx, x.OrderNoMnfPlMMS }).ToListAsync())
@@ -3694,7 +3694,7 @@ app.MapPost("/api/transpfees/penaltyver", async (TranspPenaltyVerDto dto, AppDbC
 app.MapGet("/api/transpfees/penalty", async (AppDbContext db, ITenantContext t, int penaltyDays, int expectedDays) =>
 {
     var active = await db.TranspFees.Where(f => f.OrgId == t.OrgId && f.FlagPenaltyVer == "1")
-        .OrderByDescending(f => f.UpdatedAt).ToListAsync();
+        .OrderByDescending(f => f.UpdatedAt).AsNoTracking().ToListAsync();
     if (active.Count == 0)
         return Results.BadRequest(new { error = "ChÆ°a khai phiĂªn báº£n má»©c pháº¡t cÆ°á»›c nĂ o Ä‘ang báº­t." });
 
@@ -3799,7 +3799,7 @@ app.MapGet("/api/transpfees/versions/history", async (
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
 
     // `#tbl_Mst_TranspFeeVer_Filter` â€” lá»c TFVCode qua báº£ng Lá»CH Sá»¬ (khĂ´ng pháº£i báº£ng hiá»‡n hĂ nh).
-    var hist = await db.TranspFeeHists.Where(h => h.OrgId == t.OrgId).ToListAsync();
+    var hist = await db.TranspFeeHists.Where(h => h.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
     // Bá»N inner join danh má»¥c Ä‘á»‹a lĂ½: thiáº¿u má»™t mĂ£ lĂ  LOáº I dĂ²ng.
     var provinces = (await db.MstProvinces.Where(m => m.OrgId == t.OrgId) /* #325 nguá»“n duy nháº¥t tá»‰nh */
@@ -3824,7 +3824,7 @@ app.MapGet("/api/transpfees/versions/history", async (
 
     var tfvCodes = hist.Select(h => h.TFVCode).Distinct().ToList();
     var vers = await db.TranspFeeVers
-        .Where(v => v.OrgId == t.OrgId && tfvCodes.Contains(v.TFVCode)).ToListAsync();
+        .Where(v => v.OrgId == t.OrgId && tfvCodes.Contains(v.TFVCode)).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(flagActive)) vers = vers.Where(v => v.FlagActive == flagActive.Trim()).ToList();
     if (createdFrom is not null) vers = vers.Where(v => v.CreatedDate >= createdFrom).ToList();
     if (createdTo is not null) vers = vers.Where(v => v.CreatedDate <= createdTo).ToList();
@@ -4816,7 +4816,7 @@ app.MapGet("/api/pdivins/search", async (
     { var k = ordCategoryTypeMMSDelivery.Trim(); q = q.Where(x => x.OrdCategoryTypeMMSDelivery == k); }
 
     // `MyCount` Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang; `order by pdiv.VIN asc`.
-    var all = await q.OrderBy(x => x.VIN).ToListAsync();
+    var all = await q.OrderBy(x => x.VIN).AsNoTracking().ToListAsync();
     var myCount = all.Select(x => x.VIN).Distinct().Count();
     var page = all.Skip(start).Take(count).ToList();
 
@@ -4862,7 +4862,7 @@ app.MapGet("/api/vins/for-htc-invoice", async (
     var count = recordCount ?? 200;
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     string? U(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim().ToUpperInvariant();
     var fVin = U(vin);
     if (fVin is not null) cars = cars.Where(c => c.VIN.ToUpperInvariant().Contains(fVin)).ToList();
@@ -4877,7 +4877,7 @@ app.MapGet("/api/vins/for-htc-invoice", async (
                          where c.OrgId == t.OrgId && vinSet.Contains(c.VIN)
                          select new { hh.HTCInvoiceCode, c.VIN, c.HTCStatusDetail }).ToListAsync();
     var invCodes = invDtls.Select(x => x.HTCInvoiceCode).Distinct().ToList();
-    var invHeads = await db.VatInvoices.Where(h => h.OrgId == t.OrgId && invCodes.Contains(h.HTCInvoiceCode)).ToListAsync();
+    var invHeads = await db.VatInvoices.Where(h => h.OrgId == t.OrgId && invCodes.Contains(h.HTCInvoiceCode)).AsNoTracking().ToListAsync();
 
     // `vtcgid_root` + `vtcgi_Root`: hoĂ¡ Ä‘Æ¡n Gá»C/THAY THáº¾ cĂ²n sá»‘ng.
     var rootByVin = (from d in invDtls.Where(d => d.HTCStatusDetail != "R" && d.HTCStatusDetail != "C")
@@ -5358,7 +5358,7 @@ app.MapGet("/api/reports/five-dealer-stock-pivot", async (
 
     // Map Sales Orders for BO Free N/N1/N2
     var soCodes = cars.Select(c => c.SOCode).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
-    var soList = await db.SalesOrders.Where(s => s.OrgId == t.OrgId && soCodes.Contains(s.SoCode)).ToListAsync();
+    var soList = await db.SalesOrders.Where(s => s.OrgId == t.OrgId && soCodes.Contains(s.SoCode)).AsNoTracking().ToListAsync();
     var soMap = soList.GroupBy(s => s.SoCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     var raw = cars.Select(c =>
@@ -5496,18 +5496,18 @@ app.MapGet("/api/reports/dealer-retail-sales", async (
     var from = tDateFrom ?? DateTime.MinValue;
     var to = tDateTo ?? new DateTime(9999, 12, 31);
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .Where(d => string.IsNullOrWhiteSpace(dealerCode) || string.Equals(d.DealerCode, dealerCode!.Trim(), StringComparison.OrdinalIgnoreCase))
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     var doCars = await db.DeliveryOrderCars.Where(c => c.OrgId == t.OrgId && c.CarId != null
-        && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F") && c.DeliveryOutDate != null && c.DeliveryOutDate <= to).ToListAsync();
+        && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F") && c.DeliveryOutDate != null && c.DeliveryOutDate <= to).AsNoTracking().ToListAsync();
     var allCarIds = doCars.Select(c => c.CarId!).Distinct().ToList();
 
-    var allDtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId && allCarIds.Contains(d.CarId)).ToListAsync();
+    var allDtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId && allCarIds.Contains(d.CarId)).AsNoTracking().ToListAsync();
     var allDealIds = allDtls.Select(d => d.DealId).Distinct().ToList();
-    var allDeals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && allDealIds.Contains(d.Id)).ToListAsync()).ToDictionary(d => d.Id);
+    var allDeals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && allDealIds.Contains(d.Id)).AsNoTracking().ToListAsync()).ToDictionary(d => d.Id);
 
     // Loáº¡i xe Ä‘Ă£ bĂ¡n láº» trÆ°á»›c má»‘c `from`
     var excludedCarIds = allDtls.Where(d => allDeals.TryGetValue(d.DealId, out var dl)
@@ -5521,10 +5521,10 @@ app.MapGet("/api/reports/dealer-retail-sales", async (
     var deals = allDeals.Where(kvp => dealIds.Contains(kvp.Key)).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
 
     var contractNos = deals.Values.Select(d => d.DlrContractNo).Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
-    var contracts = await db.DlrContracts.Where(c => c.OrgId == t.OrgId && contractNos.Contains(c.DlrContractNo)).ToListAsync();
+    var contracts = await db.DlrContracts.Where(c => c.OrgId == t.OrgId && contractNos.Contains(c.DlrContractNo)).AsNoTracking().ToListAsync();
     var contractMap = contracts.GroupBy(c => c.DlrContractNo).ToDictionary(g => g.Key, g => g.First());
     var smCodes = contracts.Select(c => c.SalesManCode).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
-    var salesMen = await db.DealerSalesMen.Where(s => s.OrgId == t.OrgId && smCodes.Contains(s.SMCode)).ToListAsync();
+    var salesMen = await db.DealerSalesMen.Where(s => s.OrgId == t.OrgId && smCodes.Contains(s.SMCode)).AsNoTracking().ToListAsync();
     var smMap = salesMen.GroupBy(s => s.SMCode).ToDictionary(g => g.Key, g => g.First());
 
     var info1 = dtls.Where(d => deals.ContainsKey(d.DealId)).Select(d =>
@@ -5536,8 +5536,8 @@ app.MapGet("/api/reports/dealer-retail-sales", async (
         return new { d.CarId, Dtl = d, Deal = deal, DoCar = doCar, OwnerCode = deal.DealerCodeBuyer, SourceCode = deal.DealerCode, DCDlrContractNo = deal.DlrContractNo, DSMSMCode = ctr?.SalesManCode, DSMSMName = sm?.SMName };
     }).ToList();
 
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).ToListAsync()).GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync()).GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).AsNoTracking().ToListAsync()).GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync()).GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
 
     var items = new List<dynamic>();
     foreach (var f in info1)
@@ -5630,7 +5630,7 @@ app.MapGet("/api/reports/summary-car-at-dealer-v2026", async (
 
     var dealersQuery = db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1");
     if (dCode != "") dealersQuery = dealersQuery.Where(d => d.DealerCode.ToUpper() == dCode);
-    var dealers = await dealersQuery.ToListAsync();
+    var dealers = await dealersQuery.AsNoTracking().ToListAsync();
 
     if (zCode != "")
     {
@@ -5652,7 +5652,7 @@ app.MapGet("/api/reports/summary-car-at-dealer-v2026", async (
         .Select(c => c.CarId ?? c.Vin).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     var realCarsQuery = db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.FlagActive == "1" && v.FlagEarlyCancel == "0");
-    var realCarsDb = await realCarsQuery.ToListAsync();
+    var realCarsDb = await realCarsQuery.AsNoTracking().ToListAsync();
     var realCars = realCarsDb
         .Where(v => validDealerCodes.Contains(v.DealerCode) && !cdodCarIds.Contains(v.VIN) && (v.CarId == null || !cdodCarIds.Contains(v.CarId)))
         .Select(v => new
@@ -5668,12 +5668,12 @@ app.MapGet("/api/reports/summary-car-at-dealer-v2026", async (
             SourceType = "CarVinMaster"
         }).ToList();
 
-    var contracts = await db.DlrContracts.Where(c => c.OrgId == t.OrgId && c.Status != "C").ToListAsync();
+    var contracts = await db.DlrContracts.Where(c => c.OrgId == t.OrgId && c.Status != "C").AsNoTracking().ToListAsync();
     contracts = contracts.Where(c => validDealerCodes.Contains(c.DealerCode)).ToList();
     var contractIds = contracts.Select(c => c.Id).ToHashSet();
     var contractNos = contracts.Select(c => c.DlrContractNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    var contractDetails = (await db.DlrContractDetails.Where(dtl => dtl.OrgId == t.OrgId && dtl.Qty > 0).ToListAsync())
+    var contractDetails = (await db.DlrContractDetails.Where(dtl => dtl.OrgId == t.OrgId && dtl.Qty > 0).AsNoTracking().ToListAsync())
         .Where(dtl => contractIds.Contains(dtl.ContractId) || (dtl.DlrContractNo != null && contractNos.Contains(dtl.DlrContractNo))).ToList();
 
     var virtualFromContract = new List<dynamic>();
@@ -5703,11 +5703,11 @@ app.MapGet("/api/reports/summary-car-at-dealer-v2026", async (
         }
     }
 
-    var soRoots = await db.Dms40SoRoots.Where(r => r.OrgId == t.OrgId && r.Status != "C").ToListAsync();
+    var soRoots = await db.Dms40SoRoots.Where(r => r.OrgId == t.OrgId && r.Status != "C").AsNoTracking().ToListAsync();
     soRoots = soRoots.Where(r => validDealerCodes.Contains(r.DealerCode)).ToList();
     var soRootIds = soRoots.Select(r => r.Id).ToHashSet();
 
-    var soRootDetails = (await db.Dms40SoRootDetails.Where(d => d.OrgId == t.OrgId && (d.Approved1Quantity > 0 || d.RequestedQuantity > 0)).ToListAsync())
+    var soRootDetails = (await db.Dms40SoRootDetails.Where(d => d.OrgId == t.OrgId && (d.Approved1Quantity > 0 || d.RequestedQuantity > 0)).AsNoTracking().ToListAsync())
         .Where(d => soRootIds.Contains(d.SoRootId)).ToList();
 
     var virtualFromSoRoot = new List<dynamic>();
@@ -5822,7 +5822,7 @@ app.MapGet("/api/reports/delivery-plan-weekly", async (
                     && x.DeliveryOutDate != null && x.DeliveryOutDate <= asOf)
         .Select(x => x.CarId ?? x.Vin).ToListAsync()).ToHashSet();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     cars = cars.Where(c => !cdodActive.Contains(c.VIN)).ToList();      // (*) cdod.CarId is null
 
     var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId)
@@ -5946,7 +5946,7 @@ app.MapGet("/api/reports/order-plan-tracking", async (
     var soAll = await (from h in db.Dms40SoRoots.Where(x => x.OrgId == t.OrgId && x.SOType == "P" && x.OrderMonth != null)
                        join l in db.Dms40SoRootDetails.Where(x => x.OrgId == t.OrgId) on h.Id equals l.SoRootId
                        select new { h.OrderMonth, h.DealerCode, l.ModelCode, l.SpecCode, l.RequestedQuantity })
-                      .ToListAsync();
+                      .AsNoTracking().ToListAsync();
     if (dlr is not null) soAll = soAll.Where(x => (x.DealerCode ?? "").ToUpperInvariant() == dlr).ToList();
     var so = soAll.Where(x => x.OrderMonth!.Value.Year == year).ToList();
 
@@ -6156,7 +6156,7 @@ app.MapGet("/api/reports/wo-order-and-schedule", async (
     var soApprovedIds = soHeads.Where(o => o.Status == "A2" && SoTypeOk(o.OrderType)).Select(o => o.Id).ToHashSet();
     var soNotApprIds = soHeads.Where(o => (o.Status == "P" || o.Status == "A1") && SoTypeOk(o.OrderType)).Select(o => o.Id).ToHashSet();
 
-    var carsAll = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1").ToListAsync();
+    var carsAll = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1").AsNoTracking().ToListAsync();
     var soNoById = soHeads.ToDictionary(o => o.Id, o => o.SoCode);
     var approvedSoNos = soApprovedIds.Select(i => soNoById[i]).ToHashSet();
     var carsSoApprove = carsAll
@@ -6194,7 +6194,7 @@ app.MapGet("/api/reports/wo-order-and-schedule", async (
     }
 
     // ---- Rá»• 2: `SONotApprove` â€” Sum(RequestedQuantity) trĂªn dĂ²ng Ä‘Æ¡n chÆ°a xĂ¡c nháº­n.
-    var soLines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId).ToListAsync();
+    var soLines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var sumSoNotApprove = new Dictionary<string, decimal>();
     foreach (var l in soLines.Where(l => soNotApprIds.Contains(l.SalesOrderId)))
     {
@@ -6230,7 +6230,7 @@ app.MapGet("/api/reports/wo-order-and-schedule", async (
     }
 
     // ---- Rá»• 6: `WOSchDtl`. "Lá»‹ch má»›i nháº¥t" = Má»˜T má»‘c TOĂ€N Cá»¤C (Max(CreatedDate), KHĂ”NG group by).
-    var schedLines = await db.WoScheduleLines.Where(l => l.OrgId == t.OrgId).ToListAsync();
+    var schedLines = await db.WoScheduleLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var latestCreated = schedLines.Where(l => l.CreatedDate != null && l.CreatedDate <= asOf)
         .Select(l => l.CreatedDate!.Value).DefaultIfEmpty().Max();
     var schedLatest = latestCreated == default
@@ -6496,7 +6496,7 @@ app.MapGet("/api/reports/dealer-retail-sales-detail", async (
                             && x.DeliveryOutDate != null && x.DeliveryOutDate <= dTo)
                        join h in db.DeliveryOrders.Where(x => x.OrgId == t.OrgId) on d.DoId equals h.Id
                        select new { Key = d.CarId ?? d.Vin, d.Vin, h.DoNo, h.DealerCode, d.DeliveryOutDate })
-                      .ToListAsync();
+                      .AsNoTracking().ToListAsync();
     var beforeScope = outed.Count;
     outed = outed.Where(x => x.DealerCode != null && scope.Contains(x.DealerCode)).ToList();
     var droppedByDealerJoin = beforeScope - outed.Count;
@@ -6508,11 +6508,11 @@ app.MapGet("/api/reports/dealer-retail-sales-detail", async (
                              && (x.DealerCodeBuyer == null || x.DealerCodeBuyer == ""))
                              on f.DealId equals d.Id
                         select new { f.CarId, f.DeliveryDate, d.DealNo, d.DealDate, d.DealerCode, d.CustomerCodeBuyer })
-                       .ToListAsync();
+                       .AsNoTracking().ToListAsync();
     var retailByCar = retail.GroupBy(x => x.CarId)
         .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.DeliveryDate).First());
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var carByVin = cars.ToDictionary(c => c.VIN);
 
     var rows = outed.Select(x =>
@@ -6612,7 +6612,7 @@ app.MapGet("/api/reports/car-sold-ctm-care", async (
     if (enforceBuScope == "1") sold = sold.Where(x => InScope(x.DealerCode)).ToList();
 
     var vins = sold.Select(x => x.CarId).Distinct().ToList();
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).AsNoTracking().ToListAsync();
     var carByVin = cars.ToDictionary(c => c.VIN);
     var droppedNoCarCar = sold.Count(x => !carByVin.ContainsKey(x.CarId));
     sold = sold.Where(x => carByVin.ContainsKey(x.CarId)).ToList();      // `inner join Car_Car`
@@ -6683,7 +6683,7 @@ app.MapGet("/api/reports/dealer-delivery-periods", async (
     var scope = scopeList.Select(d => d.DealerCode).ToHashSet();
 
     // Xe tá»“n táº¡i táº¡i má»‘c (cĂ¹ng khuĂ´n #B57).
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     cars = cars.Where(c => c.DealerCode != null && scope.Contains(c.DealerCode)
                            && c.CreatedDate != null && c.CreatedDate <= asOf
                            && (c.CarCancelDate == null || c.CarCancelDate > asOf)).ToList();
@@ -6773,7 +6773,7 @@ app.MapGet("/api/reports/delay-guarantee-payment", async (
         where dl.RefOrdNo != null && dl.RefOrdNo == dd.DoNo
         select dl.VIN);
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var beforeScope = cars.Count;
     cars = cars.Where(c => c.DealerCode != null && scope.Contains(c.DealerCode)).ToList();
     var droppedByDealerJoin = beforeScope - cars.Count;
@@ -6849,7 +6849,7 @@ app.MapGet("/api/reports/dealer-group-sales-status", async (
         .Select(x => x.CarId ?? x.Vin).ToListAsync();
     var receivedSet = received.ToHashSet();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     cars = cars.Where(c => (c.FlagActive ?? "1") == "1"
                            && receivedSet.Contains(c.VIN)
                            && c.DealerCode != null && scope.Contains(c.DealerCode)).ToList();
@@ -6931,7 +6931,7 @@ app.MapGet("/api/reports/back-order", async (
         .Where(x => x.OrgId == t.OrgId && x.DeliveryOutDate != null)
         .Select(x => x.CarId ?? x.Vin).ToListAsync()).ToHashSet();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var beforeScope = cars.Count;
     cars = cars.Where(c => c.DealerCode != null && scope.Contains(c.DealerCode)).ToList();
     var droppedByDealerJoin = beforeScope - cars.Count;
@@ -7069,7 +7069,7 @@ app.MapGet("/api/reports/ctm-visit-pivot", async (
     if (!string.IsNullOrWhiteSpace(modelCode)) q = q.Where(v => v.ModelCode == modelCode.Trim());
     if (visitFrom is not null) q = q.Where(v => v.CreatedAt >= visitFrom);
     if (visitTo is not null) q = q.Where(v => v.CreatedAt <= visitTo);
-    var all = await q.ToListAsync();
+    var all = await q.AsNoTracking().ToListAsync();
 
     var beforeScope = all.Count;
     all = all.Where(v => v.DealerCode != null && scope.Contains(v.DealerCode)).ToList();
@@ -7122,7 +7122,7 @@ app.MapGet("/api/reports/drive-test-pivot", async (
     if (!string.IsNullOrWhiteSpace(modelCode)) q = q.Where(x => x.TestModelCode == modelCode.Trim());
     if (testFrom is not null) q = q.Where(x => x.DriveDate >= testFrom);
     if (testTo is not null) q = q.Where(x => x.DriveDate <= testTo);
-    var all = await q.ToListAsync();
+    var all = await q.AsNoTracking().ToListAsync();
 
     var beforeScope = all.Count;
     all = all.Where(x => x.DealerCode != null && scope.Contains(x.DealerCode)).ToList();
@@ -7171,7 +7171,7 @@ app.MapGet("/api/reports/guarantee-due-payment", async (
 
     // `inner join Car_VIN` / `inner join Car_Car` cá»§a nguá»“n â‡’ VIN chÆ°a khai bá»‹ LOáº I.
     var vins = rows.Select(r => r.VIN).Distinct().ToList();
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).AsNoTracking().ToListAsync();
     var known = cars.ToDictionary(c => c.VIN);
     var droppedNoCarVin = rows.Count(r => !known.ContainsKey(r.VIN));
     rows = rows.Where(r => known.ContainsKey(r.VIN)).ToList();
@@ -7244,14 +7244,14 @@ app.MapGet("/api/reports/car-doc-req-pivot", async (
         .Select(d => d.DealerCode).ToHashSet();
 
     // Cáº£ DĂ’NG vĂ  Äáº¦U Ä‘á» nghá»‹ Ä‘á»u pháº£i 'A'.
-    var heads = await db.CarDocRequests.Where(r => r.OrgId == t.OrgId && r.Status == "A").ToListAsync();
+    var heads = await db.CarDocRequests.Where(r => r.OrgId == t.OrgId && r.Status == "A").AsNoTracking().ToListAsync();
     var headIds = heads.Select(h => h.Id).ToList();
     var lines = await db.CarDocRequestCars
-        .Where(c => c.OrgId == t.OrgId && headIds.Contains(c.RequestId) && c.DRDtlStatus == "A").ToListAsync();
+        .Where(c => c.OrgId == t.OrgId && headIds.Contains(c.RequestId) && c.DRDtlStatus == "A").AsNoTracking().ToListAsync();
 
     // `inner join Car_VIN` / `inner join Car_Car` â‡’ VIN chÆ°a khai bá»‹ LOáº I.
     var vins = lines.Select(l => l.CarId).Distinct().ToList();
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).AsNoTracking().ToListAsync();
     var known = cars.ToDictionary(c => c.VIN);
     var droppedNoCarVin = lines.Count(l => !known.ContainsKey(l.CarId));
     lines = lines.Where(l => known.ContainsKey(l.CarId)).ToList();
@@ -7341,7 +7341,7 @@ app.MapGet("/api/reports/business-status-period", async (
     var scopeList = dealers.Where(d => pattern is null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern)).ToList();
     var scope = scopeList.Select(d => d.DealerCode).ToHashSet();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     cars = cars.Where(c => c.DealerCode != null && scope.Contains(c.DealerCode)).ToList();
 
     // Xe tá»“n táº¡i táº¡i má»™t má»‘c.
@@ -7452,7 +7452,7 @@ app.MapGet("/api/reports/car-delivered-not-duty-complete", async (
         .Select(x => new { Key = x.CarId ?? x.Vin, x.Vin, x.DeliveryOutDate, x.DoId })
         .ToListAsync();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var byVin = cars.ToDictionary(c => c.VIN);
 
     var rows = cdod
@@ -7621,7 +7621,7 @@ app.MapGet("/api/reports/mortage-in-out-stock", async (
         .Where(c => c.OrgId == t.OrgId
                     && c.MortageBankCode != null && c.MortageBankCode != ""
                     && c.DocumentsStatus == "A")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     static bool HasStart(CarVinMaster c) => c.MortageStartDate is not null;
     var dauKy = cars.Where(c => c.MortageStartDate < from
@@ -7631,7 +7631,7 @@ app.MapGet("/api/reports/mortage-in-out-stock", async (
     var cuoiKy = cars.Where(c => HasStart(c) && c.MortageEndDate == null).ToList();
 
     // `Mst_CarPrice` theo `max(EffectiveDate)` gom (Model, Spec, Color).
-    var prices = await db.CarPrices.Where(p => p.OrgId == t.OrgId).ToListAsync();
+    var prices = await db.CarPrices.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var lastPrice = prices
         .GroupBy(p => new { p.ModelCode, Spec = p.SpecCode ?? "", Color = p.ColorCode ?? "" })
         .ToDictionary(g => g.Key, g => g.OrderByDescending(p => p.EffectiveDate).First().Price);
@@ -7685,7 +7685,7 @@ app.MapGet("/api/stocbreqs/search", async (
     var start = recordStart ?? 0;
     var count = recordCount ?? 200;
 
-    var heads = await db.StoCBReqs.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var heads = await db.StoCBReqs.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(cbReqNo))
     { var k = cbReqNo.Trim().ToUpperInvariant(); heads = heads.Where(h => h.CBReqNo.ToUpperInvariant().Contains(k)).ToList(); }
     if (!string.IsNullOrWhiteSpace(cbReqStatus))
@@ -7694,7 +7694,7 @@ app.MapGet("/api/stocbreqs/search", async (
     if (createdTo is not null) heads = heads.Where(h => h.CreatedDate <= createdTo).ToList();
 
     var headIds = heads.Select(h => h.Id).ToList();
-    var dtls = await db.StoCBReqDtls.Where(x => x.OrgId == t.OrgId && headIds.Contains(x.StoCBReqId)).ToListAsync();
+    var dtls = await db.StoCBReqDtls.Where(x => x.OrgId == t.OrgId && headIds.Contains(x.StoCBReqId)).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(vin))
     { var k = vin.Trim().ToUpperInvariant(); dtls = dtls.Where(x => x.VIN.ToUpperInvariant().Contains(k)).ToList(); }
     if (!string.IsNullOrWhiteSpace(cbReqDtlStatus)) dtls = dtls.Where(x => x.CBReqDtlStatus == cbReqDtlStatus.Trim()).ToList();
@@ -7743,7 +7743,7 @@ app.MapGet("/api/storearcbs/search", async (
     var start = recordStart ?? 0;
     var count = recordCount ?? 200;
 
-    var heads = await db.StoRearCBs.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var heads = await db.StoRearCBs.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(stoRearCBNo))
     { var k = stoRearCBNo.Trim().ToUpperInvariant(); heads = heads.Where(h => h.StoRearCBNo.ToUpperInvariant().Contains(k)).ToList(); }
     if (!string.IsNullOrWhiteSpace(rearCBStatus))
@@ -7752,7 +7752,7 @@ app.MapGet("/api/storearcbs/search", async (
     if (createdTo is not null) heads = heads.Where(h => h.CreatedDate <= createdTo).ToList();
 
     var headIds = heads.Select(h => h.Id).ToList();
-    var dtls = await db.StoRearCBDtls.Where(x => x.OrgId == t.OrgId && headIds.Contains(x.StoRearCBId)).ToListAsync();
+    var dtls = await db.StoRearCBDtls.Where(x => x.OrgId == t.OrgId && headIds.Contains(x.StoRearCBId)).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(vin))
     { var k = vin.Trim().ToUpperInvariant(); dtls = dtls.Where(x => x.VIN.ToUpperInvariant().Contains(k)).ToList(); }
     if (!string.IsNullOrWhiteSpace(rearCBDtlStatus)) dtls = dtls.Where(x => x.RearCBDtlStatus == rearCBDtlStatus.Trim()).ToList();
@@ -7795,7 +7795,7 @@ app.MapGet("/api/vins/search", async (
     var count = recordCount ?? 200;
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     string? U(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim().ToUpperInvariant();
     var fVin = U(vin);
     if (fVin is not null) cars = cars.Where(c => c.VIN.ToUpperInvariant().Contains(fVin)).ToList();
@@ -7902,7 +7902,7 @@ app.MapGet("/api/vins/for-tcg-invoice-adj", async (
     var start = recordStart ?? 0;
     var count = recordCount ?? 200;
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(vin))
     { var k = vin.Trim().ToUpperInvariant(); cars = cars.Where(c => c.VIN.ToUpperInvariant().Contains(k)).ToList(); }
     // `Car_Car.DealerCode` dĂ¹ng **"in"** (danh sĂ¡ch), khĂ´ng pháº£i "=".
@@ -7916,10 +7916,10 @@ app.MapGet("/api/vins/for-tcg-invoice-adj", async (
 
     // `VAT_TCGInvoiceDetail.TCGStatusDetail in ('F')` + Ä‘áº§u hoĂ¡ Ä‘Æ¡n.
     var invDtls = await db.VatTcgInvoiceDetails
-        .Where(d => d.OrgId == t.OrgId && vinSet.Contains(d.VIN) && d.TCGStatusDetail == "F").ToListAsync();
+        .Where(d => d.OrgId == t.OrgId && vinSet.Contains(d.VIN) && d.TCGStatusDetail == "F").AsNoTracking().ToListAsync();
     var invCodes = invDtls.Select(d => d.TCGInvoiceCode).Distinct().ToList();
     var invHeadsQ = db.VatTcgInvoices.Where(h => h.OrgId == t.OrgId && invCodes.Contains(h.TCGInvoiceCode));
-    var invHeads = await invHeadsQ.ToListAsync();
+    var invHeads = await invHeadsQ.AsNoTracking().ToListAsync();
     // đŸ”´ `FlagisHTC` â€” váº¿ thá»© hai, trĂªn `VAT_TCGInvoice` (lá»c thiáº¿u váº¿ nĂ y lĂ  ná»›i lá»ng).
     if (!string.IsNullOrWhiteSpace(flagisHTC))
     { var k = flagisHTC.Trim(); invHeads = invHeads.Where(h => h.FlagisHTC == k).ToList(); }
@@ -7934,7 +7934,7 @@ app.MapGet("/api/vins/for-tcg-invoice-adj", async (
     HashSet<string>? docReqVins = null;
     if (needDocReq)
     {
-        var heads = await db.CarDocRequests.Where(r => r.OrgId == t.OrgId).ToListAsync();
+        var heads = await db.CarDocRequests.Where(r => r.OrgId == t.OrgId).AsNoTracking().ToListAsync();
         if (!string.IsNullOrWhiteSpace(drListCode))
         { var k = drListCode.Trim().ToUpperInvariant(); heads = heads.Where(r => r.RequestNo.ToUpperInvariant().Contains(k)).ToList(); }
         if (drCreatedFrom is not null) heads = heads.Where(r => r.CreatedAt >= drCreatedFrom).ToList();
@@ -7983,7 +7983,7 @@ app.MapGet("/api/vins/for-rearcb-trans-req", async (
     var count = recordCount ?? 200;
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     string? U(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim().ToUpperInvariant();
     var fVin = U(vin);
     if (fVin is not null) cars = cars.Where(c => c.VIN.ToUpperInvariant().Contains(fVin)).ToList();
@@ -8053,7 +8053,7 @@ app.MapGet("/api/vins/for-rear-trans-req", async (
     var count = recordCount ?? 200;
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     string? U(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim().ToUpperInvariant();
     var fVin = U(vin);
     if (fVin is not null) cars = cars.Where(c => c.VIN.ToUpperInvariant().Contains(fVin)).ToList();
@@ -8122,7 +8122,7 @@ app.MapGet("/api/vins/for-insurance-req", async (
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
 
     // `#tbl_Car_VIN_Filter` â€” lá»c trĂªn `Car_VIN` (+ `left join Car_Car`, MiniHTC gá»™p má»™t báº£ng).
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     string? U(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim().ToUpperInvariant();
     var fVin = U(vin); var fCar = U(carId);
     if (fVin is not null) cars = cars.Where(c => c.VIN.ToUpperInvariant().Contains(fVin)).ToList();
@@ -8216,7 +8216,7 @@ app.MapGet("/api/docreqs/search-tcg", async (
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
 
     // Luá»“ng TCG náº±m cĂ¹ng báº£ng vá»›i ÄNGT thÆ°á»ng, phĂ¢n biá»‡t báº±ng `TypeCRR` (ná»£ mĂ´ hĂ¬nh Ä‘Ă£ ghi á»Ÿ #B40).
-    var heads = await db.DocReqs.Where(x => x.OrgId == t.OrgId && x.TypeCRR == "DEALERTCG").ToListAsync();
+    var heads = await db.DocReqs.Where(x => x.OrgId == t.OrgId && x.TypeCRR == "DEALERTCG").AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(drTcgListCode))
     { var k = drTcgListCode.Trim().ToUpperInvariant(); heads = heads.Where(h => h.DocReqNo.ToUpperInvariant().Contains(k)).ToList(); }
     if (!string.IsNullOrWhiteSpace(drTcgListStatus))
@@ -8225,14 +8225,14 @@ app.MapGet("/api/docreqs/search-tcg", async (
     if (createdTo is not null) heads = heads.Where(h => h.CreatedAt <= createdTo).ToList();
 
     var headIds = heads.Select(h => h.Id).ToList();
-    var dtls = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && headIds.Contains(x.DocReqId)).ToListAsync();
+    var dtls = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && headIds.Contains(x.DocReqId)).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(vin))
     { var k = vin.Trim().ToUpperInvariant(); dtls = dtls.Where(x => x.Vin.ToUpperInvariant().Contains(k)).ToList(); }
     if (!string.IsNullOrWhiteSpace(drTcgDtlStatus)) dtls = dtls.Where(x => x.DRDtlStatus == drTcgDtlStatus.Trim()).ToList();
 
     // `inner join Car_VIN` â€” VIN chÆ°a khai bá»‹ LOáº I.
     var vinKeys = dtls.Select(x => x.Vin).Distinct().ToList();
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vinKeys.Contains(c.VIN)).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vinKeys.Contains(c.VIN)).AsNoTracking().ToListAsync();
     var known = cars.Select(c => c.VIN).ToHashSet();
     var droppedNoCarVin = dtls.Count(x => !known.Contains(x.Vin));
     dtls = dtls.Where(x => known.Contains(x.Vin)).ToList();
@@ -8876,16 +8876,16 @@ app.MapGet("/api/bankgrts/detail-search", async (AppDbContext db, ITenantContext
     if (dateTo.HasValue) gq = gq.Where(g => g.CreatedAt <= dateTo.Value);
     if (tatToan == 1) gq = gq.Where(g => g.DateEnd != null);
     else if (tatToan == 2) gq = gq.Where(g => g.DateEnd == null);
-    var headers = await gq.ToListAsync();
+    var headers = await gq.AsNoTracking().ToListAsync();
     var headerByNo = headers.ToDictionary(g => g.GuaranteeNo);
     var headerIds = headers.Select(g => g.Id).ToList();
 
-    var dtls = await db.BankGuaranteeDtls.Where(d => d.OrgId == t.OrgId && headerIds.Contains(d.GuaranteeId)).ToListAsync();
+    var dtls = await db.BankGuaranteeDtls.Where(d => d.OrgId == t.OrgId && headerIds.Contains(d.GuaranteeId)).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(vin))
     { var k = vin.Trim().ToUpperInvariant(); dtls = dtls.Where(d => d.VIN.ToUpperInvariant().Contains(k)).ToList(); }
 
     var vins = dtls.Select(d => d.VIN).Distinct().ToList();
-    var cars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).ToListAsync())
+    var cars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).AsNoTracking().ToListAsync())
         .ToDictionary(c => c.VIN);
     if (!string.IsNullOrWhiteSpace(carId))
     {
@@ -10770,15 +10770,15 @@ app.MapGet("/api/fnexpcalcs/search", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(htcSignStatus)) q = q.Where(c => c.HTCSignStatus == htcSignStatus!.Trim());
     if (!string.IsNullOrWhiteSpace(fnExpStatus)) q = q.Where(c => c.Status == fnExpStatus!.Trim() || c.FnExpStatus == fnExpStatus!.Trim());
 
-    var cas = await q.ToListAsync();
+    var cas = await q.AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(carId) || !string.IsNullOrWhiteSpace(vin)
         || !string.IsNullOrWhiteSpace(flagEarlyCancel) || !string.IsNullOrWhiteSpace(flagisHTC))
     {
         var caIds = cas.Select(c => c.Id).ToList();
-        var lines = await db.FnExpCalcLines.Where(l => l.OrgId == t.OrgId && caIds.Contains(l.FnExpCalcId)).ToListAsync();
+        var lines = await db.FnExpCalcLines.Where(l => l.OrgId == t.OrgId && caIds.Contains(l.FnExpCalcId)).AsNoTracking().ToListAsync();
         var carIds = lines.Select(l => l.CarId).Distinct().ToList();
         var carsByCarId = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.CarId != null && carIds.Contains(c.CarId!))
-            .ToListAsync()).Where(c => c.CarId != null).GroupBy(c => c.CarId!).ToDictionary(g => g.Key, g => g.First());
+            .AsNoTracking().ToListAsync()).Where(c => c.CarId != null).GroupBy(c => c.CarId!).ToDictionary(g => g.Key, g => g.First());
         bool LineMatches(FnExpCalcLine l)
         {
             if (!string.IsNullOrWhiteSpace(carId) && !l.CarId.Contains(carId!.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
@@ -10792,7 +10792,7 @@ app.MapGet("/api/fnexpcalcs/search", async (AppDbContext db, ITenantContext t,
         cas = cas.Where(c => okCaIds.Contains(c.Id)).ToList();
     }
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
     var items = cas.OrderBy(c => c.CaNo).Select(c =>
     {
@@ -11180,7 +11180,7 @@ app.MapGet("/api/dlrcontractcars/available", async (
     var start = recordStart ?? 0;
     var count = recordCount ?? 200;
 
-    var cars = await db.DlrContractCars.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.DlrContractCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     // TĂ¡m bá»™ lá»c "=" cá»§a client.
     if (!string.IsNullOrWhiteSpace(dlrContractNo)) cars = cars.Where(c => c.DlrContractNo == dlrContractNo.Trim()).ToList();
     if (!string.IsNullOrWhiteSpace(ctrCarId)) cars = cars.Where(c => c.CtrCarId == ctrCarId.Trim()).ToList();
@@ -11196,9 +11196,9 @@ app.MapGet("/api/dlrcontractcars/available", async (
 
     // `inner join Dlr_ContractDtl dcd` theo Bá»N cá»™t (DlrContractNo + Spec + Model + Color) â€” dĂ²ng xe khĂ´ng
     // khá»›p má»™t dĂ²ng chi tiáº¿t há»£p Ä‘á»“ng nĂ o sáº½ bá»‹ LOáº I.
-    var dtls = await db.DlrContractDetails.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var dtls = await db.DlrContractDetails.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     // `inner join Dlr_Contract dc` + `inner join Mst_Dealer md on dc.DealerCode = md.DealerCode and BUCode like â€¦`
-    var contracts = await db.DlrContracts.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var contracts = await db.DlrContracts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => new { d.DealerCode, d.BUCode }).ToListAsync();
 
     int droppedNoContractDtl = 0, droppedNoContract = 0, droppedByDealerJoin = 0, droppedCtrStatus = 0;
@@ -11264,7 +11264,7 @@ app.MapGet("/api/deals/search", async (
 
     // `from DLS_Deal dlsd inner join Mst_Dealer md on dlsd.DealerCode = md.DealerCode and BUCode like @â€¦`
     var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => new { d.DealerCode, d.BUCode }).ToListAsync();
-    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId).ToListAsync();
+    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     int droppedByDealerJoin = 0;
     deals = deals.Where(d =>
     {
@@ -11279,11 +11279,11 @@ app.MapGet("/api/deals/search", async (
     if (!string.IsNullOrWhiteSpace(flagInitDeal)) deals = deals.Where(d => d.FlagInitDeal == flagInitDeal.Trim()).ToList();
 
     var dealIds = deals.Select(d => d.Id).ToList();
-    var details = await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId)).ToListAsync();
+    var details = await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId)).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(carId)) { var k = carId.Trim().ToUpperInvariant(); details = details.Where(x => x.CarId.ToUpperInvariant().Contains(k)).ToList(); }
 
     var carIds = details.Select(x => x.CarId).Distinct().ToList();
-    var carsVin = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && carIds.Contains(c.VIN)).ToListAsync();
+    var carsVin = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && carIds.Contains(c.VIN)).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(vin))
     {
         var k = vin.Trim().ToUpperInvariant();
@@ -11300,9 +11300,9 @@ app.MapGet("/api/deals/search", async (
     var pagedDealIds = deals.Where(d => pageNos.Contains(d.DealNo)).Select(d => d.Id).ToHashSet();
     details = details.Where(x => pagedDealIds.Contains(x.DealId)).ToList();
 
-    var ctrDtls = await db.DlrContractDetails.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var ctrDtls = await db.DlrContractDetails.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var plNos = carsVin.Select(c => c.PackingListNo).Where(p => !string.IsNullOrWhiteSpace(p)).Distinct().ToList();
-    var packingLists = await db.PackingLists.Where(p => p.OrgId == t.OrgId && plNos.Contains(p.PLNo)).ToListAsync();
+    var packingLists = await db.PackingLists.Where(p => p.OrgId == t.OrgId && plNos.Contains(p.PLNo)).AsNoTracking().ToListAsync();
     var items = details.Select(x =>
     {
         var d = deals.First(z => z.Id == x.DealId);
@@ -12217,7 +12217,7 @@ app.MapGet("/api/reports/summary-car-at-dealer", async (
                     && c.FlagActive == "1"
                     && (c.FlagEarlyCancel ?? "0") == "0"
                     && c.DealerCode != null && dealerCodes.Contains(c.DealerCode))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     // Lá»ŒC NGÆ¯á»¢C: xe ÄĂƒ xuáº¥t kho tĂ­nh Ä‘áº¿n @strTDate thĂ¬ LOáº I.
     var deliveredVins = (await db.DeliveryOrderCars
@@ -12233,7 +12233,7 @@ app.MapGet("/api/reports/summary-car-at-dealer", async (
     var carVins = cars.Select(c => c.VIN).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
     var soCodes = cars.Select(c => c.SOCode).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
 
-    var soList = await db.SalesOrders.Where(s => s.OrgId == t.OrgId && soCodes.Contains(s.SoCode)).ToListAsync();
+    var soList = await db.SalesOrders.Where(s => s.OrgId == t.OrgId && soCodes.Contains(s.SoCode)).AsNoTracking().ToListAsync();
     var soMap = soList.GroupBy(s => s.SoCode).ToDictionary(g => g.Key, g => g.First());
 
     var payLines = await (from pd in db.PmtPaymentDetails
@@ -12250,7 +12250,7 @@ app.MapGet("/api/reports/summary-car-at-dealer", async (
                                   && th.TranspReqType == "CARTRANSPORT"
                                   && ((th.FDlvMnStatus == "A" && th.TDlvMnStatus == "A") || (th.FDlvMnStatus == "A" && th.TDlvMnStatus == "P"))
                             select new { tc.VIN, DlvStartDate = tc.DlvStartDate ?? th.DlvStartDate, DlvEndDate = tc.DlvEndDate ?? th.DlvEndDate })
-                            .ToListAsync();
+                            .AsNoTracking().ToListAsync();
     var transpMap = transpCars.GroupBy(x => x.VIN).ToDictionary(g => g.Key, g => g.First());
 
     var dealDtls = await (from d in db.DealerDealDetails
@@ -12354,7 +12354,7 @@ static async Task<Dictionary<string, (decimal AmountTotal, DateTime? PaymentEndD
             select new { d.CarId, d.Amount, d.GuaranteeNo, p.PaymentEndDate };
     // đŸ”´ "Tiá»n cá»c" = thanh toĂ¡n KHĂ”NG gáº¯n báº£o lĂ£nh.
     if (guaranteeNoBeNull) q = q.Where(x => x.GuaranteeNo == null || x.GuaranteeNo == "");
-    var raw = await q.ToListAsync();
+    var raw = await q.AsNoTracking().ToListAsync();
     return raw.GroupBy(x => x.CarId!)
         .ToDictionary(g => g.Key,
             g => (g.Sum(x => x.Amount ?? 0m),
@@ -12395,7 +12395,7 @@ static async Task<IResult> RptPayment01Async(
     // đŸ”´ Zone: chuáº©n hoĂ¡ vá» "" chá»© KHĂ”NG Ä‘á»ƒ null.
     var zone = (zoneCode ?? "").Trim();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(dealerCode)) cars = cars.Where(c => c.DealerCode == dealerCode.Trim()).ToList();
     if (!string.IsNullOrWhiteSpace(soCode)) cars = cars.Where(c => c.SOCode == soCode.Trim()).ToList();
     if (!string.IsNullOrWhiteSpace(modelCode)) cars = cars.Where(c => c.ModelCode == modelCode.Trim()).ToList();
@@ -12423,7 +12423,7 @@ static async Task<IResult> RptPayment01Async(
                   && cancelledGrtIds.Contains(dtl.GuaranteeId)
                   && (dtl.GuaranteeDetailStatus == "A")
             select !string.IsNullOrEmpty(dtl.CarId) ? dtl.CarId : dtl.VIN
-        ).Distinct().ToListAsync();
+        ).Distinct().AsNoTracking().ToListAsync();
 
         var validSet = validVins.Where(v => !string.IsNullOrEmpty(v)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         cars = cars.Where(c => validSet.Contains(c.VIN) || (c.CarId != null && validSet.Contains(c.CarId))).ToList();
@@ -12902,7 +12902,7 @@ static async Task<IResult> AutoMapVinStorageRateGetAsync(
     var all = await q
         .OrderBy(r => r.StorageCode).ThenBy(r => r.ModelCode)
         .ThenBy(r => r.SpecCode).ThenBy(r => r.ColorExtCode)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     // đŸ”´ MyCount Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang.
     var myCount = all.Count;
@@ -13079,7 +13079,7 @@ static async Task<IResult> AutoMapVinDistSumRateGetAsync(
     if (!string.IsNullOrWhiteSpace(colorExtCode)) q = q.Where(r => r.ColorExtCode == colorExtCode.Trim());
 
     // đŸ”´ order by KHĂ”NG cĂ²n StorageCode.
-    var all = await q.OrderBy(r => r.ModelCode).ThenBy(r => r.SpecCode).ThenBy(r => r.ColorExtCode).ToListAsync();
+    var all = await q.OrderBy(r => r.ModelCode).ThenBy(r => r.SpecCode).ThenBy(r => r.ColorExtCode).AsNoTracking().ToListAsync();
     var myCount = all.Count;                                  // Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -13251,10 +13251,10 @@ app.MapGet("/api/dms40/mapvin-config-inputs", async (
     if (!string.IsNullOrWhiteSpace(cfgATMVIpCode)) q = q.Where(c => c.CfgATMVIpCode == cfgATMVIpCode.Trim());
     if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(c => c.FlagActive == flagActive.Trim());
 
-    var heads = await q.OrderBy(c => c.ModelCode).ThenBy(c => c.EffDateStart).ToListAsync();
+    var heads = await q.OrderBy(c => c.ModelCode).ThenBy(c => c.EffDateStart).AsNoTracking().ToListAsync();
     var codes = heads.Select(h => h.CfgATMVIpCode).ToList();
     var dtls = await db.ConfigMapVinInputDtls
-        .Where(d => d.OrgId == t.OrgId && codes.Contains(d.CfgATMVIpCode)).ToListAsync();
+        .Where(d => d.OrgId == t.OrgId && codes.Contains(d.CfgATMVIpCode)).AsNoTracking().ToListAsync();
 
     return Results.Ok(new
     {
@@ -13523,7 +13523,7 @@ app.MapGet("/api/dms40/mapvin/runs", async (
     if (onlyRunning == "1") q = q.Where(a => a.ProcessDTime == null);
 
     // đŸ”´ order by ATMVNo DESC â€” má»›i nháº¥t trÆ°á»›c.
-    var all = await q.OrderByDescending(a => a.ATMVNo).ToListAsync();
+    var all = await q.OrderByDescending(a => a.ATMVNo).AsNoTracking().ToListAsync();
     var myCount = all.Count;                                  // Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -13577,7 +13577,7 @@ app.MapGet("/api/dms40/estimate-delivery-plans", async (
     if (!string.IsNullOrWhiteSpace(atedpType)) q = q.Where(a => a.ATEDPType == atedpType.Trim());
 
     // đŸ”´ order by CreateDTime DESC â€” KHĂ”NG pháº£i theo sá»‘.
-    var all = await q.OrderByDescending(a => a.CreatedAt).ThenBy(a => a.StageOrder).ToListAsync();
+    var all = await q.OrderByDescending(a => a.CreatedAt).ThenBy(a => a.StageOrder).AsNoTracking().ToListAsync();
     var myCount = all.Count;                                  // Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -13905,7 +13905,7 @@ app.MapPost("/api/vins/send-mail-for-doc", async (
     if (list.Count == 0)
         return Results.BadRequest(new { error = "Car_VIN_SendMailForDocX_Input_Car_VINTblInvalid" });
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && list.Contains(c.VIN)).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && list.Contains(c.VIN)).AsNoTracking().ToListAsync();
 
     // đŸ”´ CHáº¶N náº¿u VIN CHÆ¯A káº¿t thĂºc tháº¿ cháº¥p (`MortageEndDate is null`) â€” nĂ©m ngay á»Ÿ VIN Ä‘áº§u tiĂªn.
     foreach (var vin in list)
@@ -13933,9 +13933,9 @@ app.MapPost("/api/vins/send-mail-for-doc", async (
 
     // NgĂ¢n hĂ ng láº¥y QUA Báº¢O LĂƒNH; `left join` mang Ä‘iá»u kiá»‡n â‡’ báº£o lĂ£nh huá»· chá»‰ máº¥t BankCode.
     var grtDtls = await db.BankGuaranteeDtls
-        .Where(d => d.OrgId == t.OrgId && list.Contains(d.VIN)).ToListAsync();
+        .Where(d => d.OrgId == t.OrgId && list.Contains(d.VIN)).AsNoTracking().ToListAsync();
     var grtIds = grtDtls.Select(d => d.GuaranteeId).Distinct().ToList();
-    var grts = (await db.BankGuarantees.Where(g => g.OrgId == t.OrgId && grtIds.Contains(g.Id)).ToListAsync())
+    var grts = (await db.BankGuarantees.Where(g => g.OrgId == t.OrgId && grtIds.Contains(g.Id)).AsNoTracking().ToListAsync())
         .ToDictionary(g => g.Id);
 
     var rowsFull = withCar.Select(c =>
@@ -14121,11 +14121,11 @@ app.MapPost("/api/vins/get-list", async (
     var step = Math.Clamp(batchSize ?? MaxParamsSqlSv, 1, MaxParamsSqlSv);
     var list = vins.Select(x => (x ?? "").Trim().ToUpperInvariant()).Where(x => x.Length > 0).ToList();
 
-    var pls = (await db.PackingLists.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var pls = (await db.PackingLists.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(p => p.PLNo).ToDictionary(g => g.Key, g => g.First());
-    var tkhqs = (await db.CtTkhqs.Where(k => k.OrgId == t.OrgId).ToListAsync())
+    var tkhqs = (await db.CtTkhqs.Where(k => k.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(k => k.DeclarationNo).ToDictionary(g => g.Key, g => g.First());
-    var lcs = (await db.LettersOfCredit.Where(l => l.OrgId == t.OrgId).ToListAsync())
+    var lcs = (await db.LettersOfCredit.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(l => l.LCNo).ToDictionary(g => g.Key, g => g.First());
 
     // đŸ”´ CHIA LĂ” Ä‘Ăºng nhÆ° nguá»“n, rá»“i UnionAll (KHĂ”NG khá»­ trĂ¹ng).
@@ -14136,7 +14136,7 @@ app.MapPost("/api/vins/get-list", async (
         var chunk = list.Skip(i).Take(step).ToList();
         batches++;
         var cars = await db.CarVinMasters
-            .Where(c => c.OrgId == t.OrgId && chunk.Contains(c.VIN)).ToListAsync();
+            .Where(c => c.OrgId == t.OrgId && chunk.Contains(c.VIN)).AsNoTracking().ToListAsync();
         foreach (var cv in cars)
         {
             pls.TryGetValue(cv.PackingListNo ?? "", out var ctpl);
@@ -14231,7 +14231,7 @@ app.MapPost("/api/cars/get-list", async (
         var chunk = list.Skip(i).Take(step).ToList();
         batches++;
         var cars = await db.CarVinMasters
-            .Where(c => c.OrgId == t.OrgId && chunk.Contains(c.VIN)).ToListAsync();
+            .Where(c => c.OrgId == t.OrgId && chunk.Contains(c.VIN)).AsNoTracking().ToListAsync();
         foreach (var cc in cars)
         {
             var cid = cc.CarId ?? cc.VIN;
@@ -15008,7 +15008,7 @@ app.MapPost("/api/sysusers/save", async (SysUserSaveDto dto, AppDbContext db, IT
     //   `if (this.regex.IsMatch(strUserCodeToCheck)) ShowWarningMsgBox(MSG_WARNING_USERCODE_NOTSPE)`
     // ThĂ´ng Ä‘iá»‡p gá»i tĂªn Cáº¢ HAI thá»©: "khĂ´ng Ä‘Æ°á»£c nháº­p **tiáº¿ng viá»‡t** hoáº·c chá»©a cĂ¡c kĂ½ tá»± Ä‘áº·c biá»‡t"
     //   â€” Ä‘Ăºng vá»›i pattern `[^a-zA-Z0-9._-]` vá»‘n coi chá»¯ cĂ³ dáº¥u lĂ  kĂ½ tá»± Ä‘áº·c biá»‡t.
-    // â ï¸ á» nguá»“n, guard nĂ y náº±m TRONG `try { â€¦ } catch (Exception){}` **nuá»‘t lá»—i** (:416-428):
+    // â ï¸ á» nguá»“n, guard nĂ y náº±m TRONG `try { â€¦ } catch (Exception) /* legacy empty */` **nuá»‘t lá»—i** (:416-428):
     //    cá»™t `User_Code` thiáº¿u hay lá»—i Ă©p kiá»ƒu thĂ¬ guard **im láº·ng bá» qua**. Port KHĂ”NG nuá»‘t lá»—i.
     if (HasSpecialChar(code))
         return Results.BadRequest(new { error = "MĂ£ ngÆ°á»i dĂ¹ng khĂ´ng Ä‘Æ°á»£c nháº­p tiáº¿ng viá»‡t hoáº·c chá»©a cĂ¡c kĂ½ tá»± Ä‘áº·c biá»‡t" });
@@ -15977,7 +15977,7 @@ app.MapGet("/api/reportkpis", async (AppDbContext db, ITenantContext t, string? 
     // dÆ°á»›i Ä‘Ă¢y lĂ  TIá»†N ĂCH MINI THĂM (nguá»“n UI khĂ´ng cĂ³ lá»±a chá»n nĂ y), khĂ´ng pháº£i tĂ¡i hiá»‡n hĂ nh vi nguá»“n.
     if (!string.IsNullOrWhiteSpace(status)) qy = qy.Where(x => x.Status == status);
 
-    var all = await qy.ToListAsync();
+    var all = await qy.AsNoTracking().ToListAsync();
     var beforeJoins = all.Count;
 
     // --- PhĂ©p ná»‘i áº©n 1: chá»‰ Ä‘áº¡i lĂ½ thuá»™c máº¡ng lÆ°á»›i HTC.
@@ -16759,7 +16759,7 @@ app.MapGet("/api/serviceengineers/by-type", async (AppDbContext db, ITenantConte
     string? groupRepair, string? engineerNo, string? engineerName) =>
 {
     var all = await db.ServiceEngineers.Where(e => e.OrgId == t.OrgId
-            && (dealer == null || e.DealerCode == dealer)).ToListAsync();
+            && (dealer == null || e.DealerCode == dealer)).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(groupRepair) && long.TryParse(groupRepair.Trim(), out var groupRid))
         all = all.Where(e => e.GroupRID == groupRid).ToList();
     if (!string.IsNullOrWhiteSpace(engineerNo))
@@ -16884,14 +16884,14 @@ app.MapGet("/api/reportkpis/real", async (AppDbContext db, ITenantContext t,
     {
         roRows = await db.RepairOrders.Where(r => r.OrgId == t.OrgId && r.DealerCode == dealer
                 && (r.Status == "FNS" || r.Status == "PAID") && r.RONo.Contains("-" + roYearMonth))
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
     }
     var roIds = roRows.Select(r => r.Id).ToHashSet();
     var roById = roRows.ToDictionary(r => r.Id);
     var partLines = roIds.Count == 0 ? new List<RoPartItem>()
-        : await db.RoPartItems.Where(p => p.OrgId == t.OrgId && roIds.Contains(p.RoId)).ToListAsync();
+        : await db.RoPartItems.Where(p => p.OrgId == t.OrgId && roIds.Contains(p.RoId)).AsNoTracking().ToListAsync();
     var serviceLines = roIds.Count == 0 ? new List<RoServiceItem>()
-        : await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && roIds.Contains(s.RoId)).ToListAsync();
+        : await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && roIds.Contains(s.RoId)).AsNoTracking().ToListAsync();
 
     // #tblCountService nguá»“n: UNION ALL (dĂ²ng phá»¥ tĂ¹ng, dĂ²ng cĂ´ng) rá»“i DISTINCT theo (roId, ExpenseType)
     // â€” ROType/IsReRepair láº¥y tá»« HEADER cá»§a chĂ­nh roId Ä‘Ă³ nĂªn khĂ´ng cáº§n Ä‘Æ°a vĂ o khoĂ¡ distinct riĂªng.
@@ -16922,7 +16922,7 @@ app.MapGet("/api/reportkpis/real", async (AppDbContext db, ITenantContext t,
             && roYearMonth != null && o.StockOutNo.Contains("-" + roYearMonth))
         .Select(o => o.Id).ToListAsync()).ToHashSet();
     var stockOutLines = stockOutIds.Count == 0 ? new List<ServiceStockOutLine>()
-        : await db.ServiceStockOutLines.Where(l => l.OrgId == t.OrgId && stockOutIds.Contains(l.ServiceStockOutId)).ToListAsync();
+        : await db.ServiceStockOutLines.Where(l => l.OrgId == t.OrgId && stockOutIds.Contains(l.ServiceStockOutId)).AsNoTracking().ToListAsync();
     decimal StockOutAmt(IEnumerable<string> codes) => stockOutLines.Where(l => codes.Contains(l.PartCode))
         .Sum(l => l.Quantity * l.Price * (1 + l.Vat / 100m));
 
@@ -19334,7 +19334,7 @@ app.MapPost("/api/gpscalllogs", async (GpsCallLogDto dto, AppDbContext db, ITena
 app.MapGet("/api/gpscalllogs/{logId}/pair", async (string logId, AppDbContext db, ITenantContext t) =>
 {
     var rows = await db.GpsCallLogs.Where(x => x.OrgId == t.OrgId && x.LogId == logId)
-        .OrderBy(x => x.Id).ToListAsync();
+        .OrderBy(x => x.Id).AsNoTracking().ToListAsync();
     if (rows.Count == 0) return Results.NotFound(new { logId });
     var rq = rows.FirstOrDefault(x => x.LogType == "RQ");
     var rs = rows.FirstOrDefault(x => x.LogType == "RS");
@@ -20081,7 +20081,7 @@ app.MapGet("/api/hmcreport", async (AppDbContext db, ITenantContext t, DateTime?
     if (from is not null) q = q.Where(r => r.TransactionDate >= from.Value.Date);
     if (to is not null) q = q.Where(r => r.TransactionDate < to.Value.Date.AddDays(1));
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(r => r.DealerCode == dealer);
-    var recs = await q.OrderBy(r => r.TransactionDate).Take(2000).ToListAsync();
+    var recs = await q.OrderBy(r => r.TransactionDate).Take(2000).AsNoTracking().ToListAsync();
     var rows = recs.Select(r => new
     {
         transactionDate = r.TransactionDate.ToString("yyyyMMdd"),
@@ -20114,7 +20114,7 @@ app.MapGet("/api/backorder/bymodel", async (AppDbContext db, ITenantContext t, s
 {
     var q = db.BackOrders.Where(b => b.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(b => b.DealerCode == dealer);
-    var recs = await q.ToListAsync();
+    var recs = await q.AsNoTracking().ToListAsync();
     var rows = recs.GroupBy(b => new { b.ModelCode, b.SpecDesc })
         .Select(g => new { modelCode = g.Key.ModelCode, specDesc = g.Key.SpecDesc, qtyOrder = g.Sum(x => x.QtyOrder), qtyDelivered = g.Sum(x => x.QtyDelivered), backOrder = g.Sum(x => x.QtyOrder - x.QtyDelivered) })
         .Where(x => true).OrderByDescending(x => x.backOrder).ToList();
@@ -20126,7 +20126,7 @@ app.MapGet("/api/backorder/bydealer", async (AppDbContext db, ITenantContext t, 
 {
     var q = db.BackOrders.Where(b => b.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(model)) q = q.Where(b => b.ModelCode == model);
-    var recs = await q.ToListAsync();
+    var recs = await q.AsNoTracking().ToListAsync();
     var rows = recs.GroupBy(b => new { b.DealerCode, b.DealerName })
         .Select(g => new { dealerCode = g.Key.DealerCode, dealerName = g.Key.DealerName, qtyOrder = g.Sum(x => x.QtyOrder), qtyDelivered = g.Sum(x => x.QtyDelivered), backOrder = g.Sum(x => x.QtyOrder - x.QtyDelivered) })
         .OrderByDescending(x => x.backOrder).ToList();
@@ -20142,7 +20142,7 @@ app.MapGet("/api/report/bldenhan", async (AppDbContext db, ITenantContext t, Dat
     var f = from.Value.Date; var e = toDate.Date.AddDays(1);
     // BL Ä‘áº¿n háº¡n = ngĂ y háº¿t háº¡n (DateExpired) rÆ¡i vĂ o [from, to], Ä‘Ă£ duyá»‡t, chÆ°a táº¥t toĂ¡n.
     var recs = await db.BankGuarantees.Where(g => g.OrgId == t.OrgId && g.Status == "Approved" && g.FlagSettled != "1"
-                    && g.DateExpired != null && g.DateExpired >= f && g.DateExpired < e).ToListAsync();
+                    && g.DateExpired != null && g.DateExpired >= f && g.DateExpired < e).AsNoTracking().ToListAsync();
     var detail = recs.OrderBy(g => g.DateExpired).Select(g => new
     {
         g.GuaranteeNo, g.DealerCode, g.BankCode, g.BankGuaranteeNo, g.TotalAmount,
@@ -20163,7 +20163,7 @@ app.MapGet("/api/report/guarantee", async (AppDbContext db, ITenantContext t, st
     if (!string.IsNullOrWhiteSpace(bank)) q = q.Where(g => g.BankCode == bank);
     if (openFrom is not null) q = q.Where(g => g.DateOpen != null && g.DateOpen >= openFrom.Value.Date);
     if (openTo is not null) q = q.Where(g => g.DateOpen != null && g.DateOpen < openTo.Value.Date.AddDays(1));
-    var recs = await q.ToListAsync();
+    var recs = await q.AsNoTracking().ToListAsync();
     // DÆ° ná»£ BL = tá»•ng giĂ¡ trá»‹ BL Ä‘Ă£ duyá»‡t, CHÆ¯A táº¥t toĂ¡n.
     decimal Debit(BankGuarantee g) => g.Status == "Approved" && g.FlagSettled != "1" ? g.TotalAmount : 0;
     var byBank = recs.GroupBy(g => string.IsNullOrEmpty(g.BankCode) ? "(chÆ°a rĂµ)" : g.BankCode)
@@ -20249,9 +20249,9 @@ app.MapGet("/api/report/salesbydealer", async (AppDbContext db, ITenantContext t
     if (!string.IsNullOrWhiteSpace(orderType)) q = q.Where(o => o.OrderType == orderType);
     if (from is not null) q = q.Where(o => o.CreatedAt >= from.Value.Date);
     if (to is not null) q = q.Where(o => o.CreatedAt < to.Value.Date.AddDays(1));
-    var orders = await q.ToListAsync();
+    var orders = await q.AsNoTracking().ToListAsync();
     var ids = orders.Select(o => o.Id).ToHashSet();
-    var lines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.SalesOrderId)).ToListAsync();
+    var lines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.SalesOrderId)).AsNoTracking().ToListAsync();
     var lineByOrder = lines.GroupBy(l => l.SalesOrderId).ToDictionary(g => g.Key, g => g.ToList());
     int ReqQty(long oid) => lineByOrder.TryGetValue(oid, out var ls) ? ls.Sum(x => x.RequestedQuantity) : 0;
     int AppQty(long oid) => lineByOrder.TryGetValue(oid, out var ls) ? ls.Sum(x => x.ApprovedQuantity ?? 0) : 0;
@@ -20308,7 +20308,7 @@ app.MapGet("/api/report/grtvalidity", async (AppDbContext db, ITenantContext t, 
     var soon = soonDays is > 0 ? soonDays.Value : 30;   // ngÆ°á»¡ng "sáº¯p háº¿t háº¡n" (máº·c Ä‘á»‹nh 30 ngĂ y)
     var q = db.BankGuarantees.Where(g => g.OrgId == t.OrgId && g.Status == "Approved" && g.FlagSettled != "1");
     if (!string.IsNullOrWhiteSpace(bank)) q = q.Where(g => g.BankCode == bank);
-    var recs = await q.ToListAsync();
+    var recs = await q.AsNoTracking().ToListAsync();
     var today = DateTime.Today;
     string Classify(BankGuarantee g)
     {
@@ -20347,7 +20347,7 @@ app.MapGet("/api/report/payment", async (AppDbContext db, ITenantContext t, stri
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(p => p.DealerCode == dealer);
     if (from is not null) q = q.Where(p => p.CreatedDate >= from.Value.Date);
     if (to is not null) q = q.Where(p => p.CreatedDate < to.Value.Date.AddDays(1));
-    var recs = await q.ToListAsync();
+    var recs = await q.AsNoTracking().ToListAsync();
     var byBank = recs.GroupBy(p => string.IsNullOrEmpty(p.BankCodeReceive) ? "(chÆ°a rĂµ)" : p.BankCodeReceive)
         .Select(g => new { bankCode = g.Key, count = g.Count(), totalAmount = g.Sum(x => x.TotalAmount), approved = g.Count(x => x.PaymentStatus == "A" /* #351: tá»« vá»±ng Stage (migration #202 Approvedâ†’A) */) })
         .OrderByDescending(x => x.totalAmount).ToList();
@@ -20371,7 +20371,7 @@ app.MapGet("/api/report/vatinvoice", async (AppDbContext db, ITenantContext t, s
     else if (adjType == "root") q = q.Where(v => v.InvoiceAdjType == "");
     if (from is not null) q = q.Where(v => v.CreatedAt >= from.Value.Date);
     if (to is not null) q = q.Where(v => v.CreatedAt < to.Value.Date.AddDays(1));
-    var invs = await q.ToListAsync();
+    var invs = await q.AsNoTracking().ToListAsync();
     var ids = invs.Select(v => v.Id).ToHashSet();
     var carAgg = await db.VatInvoiceCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.VatInvoiceId))
         .GroupBy(c => c.VatInvoiceId).Select(g => new { g.Key, cars = g.Count(), amount = g.Sum(x => x.HTCUnitPrice) }).ToListAsync();
@@ -20404,7 +20404,7 @@ app.MapGet("/api/report/wholesale", async (AppDbContext db, ITenantContext t, st
     if (!string.IsNullOrWhiteSpace(salesman)) q = q.Where(w => w.SalesManCode == salesman);
     if (from is not null) q = q.Where(w => w.CreatedAt >= from.Value.Date);
     if (to is not null) q = q.Where(w => w.CreatedAt < to.Value.Date.AddDays(1));
-    var deals = await q.ToListAsync();
+    var deals = await q.AsNoTracking().ToListAsync();
     var ids = deals.Select(d => d.Id).ToHashSet();
     var lines = await db.DealerDealDetails.Where(c => c.OrgId == t.OrgId && ids.Contains(c.DealId))
         .GroupBy(c => c.DealId).Select(g => new { g.Key, cars = g.Count(), amount = g.Sum(x => x.PriceAFVAT) }).ToListAsync();
@@ -20441,7 +20441,7 @@ app.MapGet("/api/report/insurance", async (AppDbContext db, ITenantContext t, st
     if (!string.IsNullOrWhiteSpace(insType)) q = q.Where(r => r.InsTypeCode == insType);
     if (from is not null) q = q.Where(r => r.CreatedAt >= from.Value.Date);
     if (to is not null) q = q.Where(r => r.CreatedAt < to.Value.Date.AddDays(1));
-    var reqs = await q.ToListAsync();
+    var reqs = await q.AsNoTracking().ToListAsync();
     var ids = reqs.Select(r => r.Id).ToHashSet();
     var dtlAgg = await db.InsuranceReqDtls.Where(c => c.OrgId == t.OrgId && ids.Contains(c.InsuranceReqId))
         .GroupBy(c => c.InsuranceReqId).Select(g => new { g.Key, cars = g.Count(), insAmount = g.Sum(x => x.InsAmount), fee = g.Sum(x => x.Price) }).ToListAsync();
@@ -20469,7 +20469,7 @@ app.MapGet("/api/report/grtclaim", async (AppDbContext db, ITenantContext t, str
     if (!string.IsNullOrWhiteSpace(flag)) q = q.Where(g => g.FlagisHTC == flag);
     if (from is not null) q = q.Where(g => g.CreatedAt >= from.Value.Date);
     if (to is not null) q = q.Where(g => g.CreatedAt < to.Value.Date.AddDays(1));
-    var claims = await q.ToListAsync();
+    var claims = await q.AsNoTracking().ToListAsync();
     var ids = claims.Select(c => c.Id).ToHashSet();
     var dtlAgg = await db.GrtClaimDetails.Where(c => c.OrgId == t.OrgId && ids.Contains(c.GrtClaimId))
         .GroupBy(c => c.GrtClaimId).Select(g => new { g.Key, cars = g.Count(), amount = g.Sum(x => x.UnitPrice) }).ToListAsync();
@@ -20498,7 +20498,7 @@ app.MapGet("/api/report/dlrcontract", async (AppDbContext db, ITenantContext t, 
     if (!string.IsNullOrWhiteSpace(salesman)) q = q.Where(c => c.SalesManCode == salesman);
     if (from is not null) q = q.Where(c => c.SignDate >= from.Value.Date);
     if (to is not null) q = q.Where(c => c.SignDate < to.Value.Date.AddDays(1));
-    var cons = await q.ToListAsync();
+    var cons = await q.AsNoTracking().ToListAsync();
     var ids = cons.Select(c => c.Id).ToHashSet();
     var dtlAgg = await db.DlrContractDetails.Where(l => l.OrgId == t.OrgId && ids.Contains(l.ContractId))
         .GroupBy(l => l.ContractId).Select(g => new { g.Key, qty = g.Sum(x => x.Qty), total = g.Sum(x => x.TotalAmountAfterVAT) }).ToListAsync();
@@ -20527,8 +20527,8 @@ app.MapGet("/api/report/crm", async (AppDbContext db, ITenantContext t, string? 
     if (!string.IsNullOrWhiteSpace(model)) { vq = vq.Where(v => v.ModelCode == model); dq = dq.Where(d => d.TestModelCode == model); }
     if (from is not null) dq = dq.Where(d => d.DriveDate >= from.Value.Date);
     if (to is not null) dq = dq.Where(d => d.DriveDate < to.Value.Date.AddDays(1));
-    var visits = await vq.ToListAsync();
-    var drives = await dq.ToListAsync();
+    var visits = await vq.AsNoTracking().ToListAsync();
+    var drives = await dq.AsNoTracking().ToListAsync();
     string GenderLabel(string g) => g == "1" ? "Ná»¯" : g == "0" ? "Nam" : "(chÆ°a rĂµ)";
     var visitByDealer = visits.GroupBy(v => string.IsNullOrEmpty(v.DealerCode) ? "(chÆ°a rĂµ)" : v.DealerCode).Select(g => new { dealerCode = g.Key, visits = g.Count() }).OrderByDescending(x => x.visits).ToList();
     var visitByGender = visits.GroupBy(v => GenderLabel(v.Gender)).Select(g => new { gender = g.Key, count = g.Count() }).OrderByDescending(x => x.count).ToList();
@@ -20550,7 +20550,7 @@ app.MapGet("/api/report/mortgage", async (AppDbContext db, ITenantContext t, str
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(m => m.DealerCode == dealer);
     if (!string.IsNullOrWhiteSpace(guaranteeType)) q = q.Where(m => m.GuaranteeType == guaranteeType);
     if (!string.IsNullOrWhiteSpace(active)) q = q.Where(m => m.FlagActive == active);
-    var recs = await q.ToListAsync();
+    var recs = await q.AsNoTracking().ToListAsync();
     var byBank = recs.GroupBy(m => string.IsNullOrEmpty(m.MortageBankCode) ? "(chÆ°a rĂµ)" : m.MortageBankCode)
         .Select(g => new { mortageBank = g.Key, count = g.Count(), active = g.Count(x => x.FlagActive == "1"), released = g.Count(x => x.FlagActive != "1") }).OrderByDescending(x => x.count).ToList();
     var byDealer = recs.GroupBy(m => string.IsNullOrEmpty(m.DealerCode) ? "(chÆ°a rĂµ)" : m.DealerCode).Select(g => new { dealerCode = g.Key, count = g.Count(), active = g.Count(x => x.FlagActive == "1") }).OrderByDescending(x => x.count).ToList();
@@ -20573,7 +20573,7 @@ app.MapGet("/api/report/upgradeorder", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(month)) q = q.Where(o => o.OrderMonth == month);
     if (!string.IsNullOrWhiteSpace(type)) q = q.Where(o => o.OrderType == type);
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(o => o.Status == status);
-    var recs = await q.ToListAsync();
+    var recs = await q.AsNoTracking().ToListAsync();
     var byDealer = recs.GroupBy(o => string.IsNullOrEmpty(o.DealerCode) ? "(chÆ°a rĂµ)" : o.DealerCode)
         .Select(g => new { dealerCode = g.Key, orders = g.Count(), qty = g.Sum(x => x.TotalQty), approved = g.Count(x => x.Status == "Approved") }).OrderByDescending(x => x.qty).ToList();
     var byMonth = recs.GroupBy(o => string.IsNullOrEmpty(o.OrderMonth) ? "(chÆ°a rĂµ)" : o.OrderMonth)
@@ -20590,11 +20590,11 @@ app.MapGet("/api/report/production", async (AppDbContext db, ITenantContext t, s
 {
     var sq = db.WoSchedules.Where(s => s.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(status)) sq = sq.Where(s => s.Status == status);
-    var schedules = await sq.ToListAsync();
+    var schedules = await sq.AsNoTracking().ToListAsync();
     var ids = schedules.Select(s => s.Id).ToHashSet();
     var lq = db.WoScheduleLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.WoScheduleId));
     if (!string.IsNullOrWhiteSpace(model)) lq = lq.Where(l => l.ModelCode == model);
-    var lines = await lq.ToListAsync();
+    var lines = await lq.AsNoTracking().ToListAsync();
     int Pct(int prod, int ord) => ord > 0 ? (int)Math.Round(prod * 100.0 / ord) : 0;
     var byModel = lines.GroupBy(l => string.IsNullOrEmpty(l.ModelCode) ? "(chÆ°a rĂµ)" : l.ModelCode)
         .Select(g => { int ord = g.Sum(x => x.QtyOrder); int prod = g.Sum(x => x.QtyProduct); int rem = g.Sum(x => x.QtyRemain);
@@ -20618,7 +20618,7 @@ app.MapGet("/api/report/fnexp", async (AppDbContext db, ITenantContext t, string
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(c => c.Status == status);
     if (from is not null) q = q.Where(c => c.CreatedAt >= from.Value.Date);
     if (to is not null) q = q.Where(c => c.CreatedAt < to.Value.Date.AddDays(1));
-    var recs = await q.ToListAsync();
+    var recs = await q.AsNoTracking().ToListAsync();
     var ids = recs.Select(c => c.Id).ToHashSet();
     var lineCount = await db.FnExpCalcLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.FnExpCalcId))
         .GroupBy(l => l.FnExpCalcId).Select(g => new { g.Key, cars = g.Count(), pd = g.Sum(x => x.PDAmount) }).ToListAsync();
@@ -20643,7 +20643,7 @@ app.MapGet("/api/report/bankdo", async (AppDbContext db, ITenantContext t, strin
     var q = db.BankDeliveryOrders.Where(d => d.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(d => d.DealerCode == dealer);
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(d => d.Status == status);
-    var dos = await q.ToListAsync();
+    var dos = await q.AsNoTracking().ToListAsync();
     var ids = dos.Select(d => d.Id).ToHashSet();
     var carAgg = await db.BankDoCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.DeliveryOrderId))
         .GroupBy(c => c.DeliveryOrderId).Select(g => new { g.Key, cars = g.Count(), confirmed = g.Count(x => x.ConfirmStatus == "1") }).ToListAsync();
@@ -20673,7 +20673,7 @@ app.MapGet("/api/report/transport", async (AppDbContext db, ITenantContext t, st
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.Status == status);
     if (from is not null) q = q.Where(r => r.CreatedAt >= from.Value.Date);
     if (to is not null) q = q.Where(r => r.CreatedAt < to.Value.Date.AddDays(1));
-    var reqs = await q.ToListAsync();
+    var reqs = await q.AsNoTracking().ToListAsync();
     var ids = reqs.Select(r => r.Id).ToHashSet();
     var carAgg = await db.TransportReqCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.ReqId))
         .GroupBy(c => c.ReqId).Select(g => new { g.Key, cars = g.Count() }).ToListAsync();
@@ -20696,11 +20696,11 @@ app.MapGet("/api/report/mnfplorder", async (AppDbContext db, ITenantContext t, s
     var oq = db.MnfPlOrders.Where(o => o.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(ordType)) oq = oq.Where(o => o.OrdType == ordType);
     if (!string.IsNullOrWhiteSpace(status)) oq = oq.Where(o => o.Status == status);
-    var orders = await oq.ToListAsync();
+    var orders = await oq.AsNoTracking().ToListAsync();
     var ids = orders.Select(o => o.Id).ToHashSet();
     var lq = db.MnfPlOrderDtls.Where(l => l.OrgId == t.OrgId && ids.Contains(l.MnfPlOrderId));
     if (!string.IsNullOrWhiteSpace(model)) lq = lq.Where(l => l.ModelCode == model);
-    var lines = await lq.ToListAsync();
+    var lines = await lq.AsNoTracking().ToListAsync();
     var byModel = lines.GroupBy(l => string.IsNullOrEmpty(l.ModelCode) ? "(chÆ°a rĂµ)" : l.ModelCode)
         .Select(g => new { modelCode = g.Key, lines = g.Count(), qty = g.Sum(x => x.Quantity) }).OrderByDescending(x => x.qty).ToList();
     var byType = orders.GroupBy(o => string.IsNullOrEmpty(o.OrdType) ? "(chÆ°a rĂµ)" : o.OrdType).Select(g => new { ordType = g.Key, orders = g.Count() }).OrderByDescending(x => x.orders).ToList();
@@ -20724,7 +20724,7 @@ app.MapGet("/api/report/cardocreq", async (AppDbContext db, ITenantContext t, st
     if (!string.IsNullOrWhiteSpace(status)) { var stR = status.Trim() switch { "Draft" => "P", "Done" => "F", "Rejected" => "R", var x => x }; q = q.Where(r => r.Status == stR); }   // #374
     if (from is not null) q = q.Where(r => r.CreatedAt >= from.Value.Date);
     if (to is not null) q = q.Where(r => r.CreatedAt < to.Value.Date.AddDays(1));
-    var reqs = await q.ToListAsync();
+    var reqs = await q.AsNoTracking().ToListAsync();
     var ids = reqs.Select(r => r.Id).ToHashSet();
     var carAgg = await db.CarDocRequestCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.RequestId))
         .GroupBy(c => c.RequestId).Select(g => new { g.Key, cars = g.Count() }).ToListAsync();
@@ -20756,7 +20756,7 @@ app.MapGet("/api/report/deal", async (AppDbContext db, ITenantContext t, string?
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(r => r.DealerCode == dealer);
     if (!string.IsNullOrWhiteSpace(salesType)) q = q.Where(r => r.SalesType == salesType);
     if (!string.IsNullOrWhiteSpace(verify)) q = q.Where(r => (r.CtmCareFlag ?? "0") == verify);
-    var rows = await q.ToListAsync();
+    var rows = await q.AsNoTracking().ToListAsync();
     var byDealer = rows.GroupBy(r => string.IsNullOrEmpty(r.DealerCode) ? "(chÆ°a rĂµ)" : r.DealerCode)
         .Select(g => new { dealerCode = g.Key, deals = g.Count(), verified = g.Count(x => x.CtmCareFlag == "1") }).OrderByDescending(x => x.deals).ToList();
     var bySalesType = rows.GroupBy(r => string.IsNullOrEmpty(r.SalesType) ? "(chÆ°a rĂµ)" : r.SalesType)
@@ -20778,7 +20778,7 @@ app.MapGet("/api/report/sbhonline", async (AppDbContext db, ITenantContext t, st
     var q = db.SbhOnlines.Where(r => r.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(r => r.DealerCode == dealer);
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.PostStatus == status);
-    var rows = await q.ToListAsync();
+    var rows = await q.AsNoTracking().ToListAsync();
     var byDealer = rows.GroupBy(r => string.IsNullOrEmpty(r.DealerCode) ? "(chÆ°a rĂµ)" : r.DealerCode)
         .Select(g => new { dealerCode = g.Key, cars = g.Count(), posted = g.Count(x => x.PostStatus == "Posted"), pending = g.Count(x => x.PostStatus != "Posted"), pushes = g.Sum(x => x.PushCount) })
         .OrderByDescending(x => x.cars).ToList();
@@ -20800,9 +20800,9 @@ app.MapGet("/api/report/reqmortgage", async (AppDbContext db, ITenantContext t, 
     if (!string.IsNullOrWhiteSpace(mortageBank)) q = q.Where(r => r.MortageBankCode == mortageBank);
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(r => r.DealerCode == dealer);
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.Status == status);
-    var reqs = await q.ToListAsync();
+    var reqs = await q.AsNoTracking().ToListAsync();
     var ids = reqs.Select(r => r.Id).ToHashSet();
-    var cars = await db.ReqMortgageCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.ReqMortgageId)).ToListAsync();
+    var cars = await db.ReqMortgageCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.ReqMortgageId)).AsNoTracking().ToListAsync();
     var carByReq = cars.GroupBy(c => c.ReqMortgageId).ToDictionary(g => g.Key, g => g.Count());
     var byBank = reqs.GroupBy(r => string.IsNullOrEmpty(r.MortageBankCode) ? "(chÆ°a rĂµ)" : r.MortageBankCode)
         .Select(g => new { mortageBank = g.Key, reqs = g.Count(), approved = g.Count(x => x.Status == "Approved"), cars = g.Sum(x => carByReq.TryGetValue(x.Id, out var c) ? c : 0) })
@@ -20829,9 +20829,9 @@ app.MapGet("/api/report/transpdlv", async (AppDbContext db, ITenantContext t, st
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(r => r.DealerCode == dealer);
     // #199: lá»c theo tráº¡ng thĂ¡i phĂ­a GIAO (FDlvMnStatus) â€” cá»™t `ConfirmStatus` khĂ´ng cĂ³ á»Ÿ nguá»“n.
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.FDlvMnStatus == status);
-    var reqs = await q.ToListAsync();
+    var reqs = await q.AsNoTracking().ToListAsync();
     var ids = reqs.Select(r => r.Id).ToHashSet();
-    var cars = await db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.TranspDlvConfirmId)).ToListAsync();
+    var cars = await db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.TranspDlvConfirmId)).AsNoTracking().ToListAsync();
     var carByReq = cars.GroupBy(c => c.TranspDlvConfirmId).ToDictionary(g => g.Key, g => g.Count());
     var byTransporter = reqs.GroupBy(r => string.IsNullOrEmpty(r.TransporterCode) ? "(chÆ°a rĂµ)" : r.TransporterCode)
         .Select(g => new { transporter = g.Key, minutes = g.Count(),
@@ -20862,12 +20862,12 @@ app.MapGet("/api/report/qcdocreq", async (AppDbContext db, ITenantContext t, str
 {
     var q = db.QcDocReqs.Where(r => r.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.DocReqStatus == status);
-    var reqs = await q.ToListAsync();
+    var reqs = await q.AsNoTracking().ToListAsync();
     var ids = reqs.Select(r => r.Id).ToHashSet();
     var cq = db.QcDocReqCars.Where(c => c.OrgId == t.OrgId && ids.Contains(c.QcDocReqId));
     if (!string.IsNullOrWhiteSpace(model)) cq = cq.Where(c => c.ModelCode == model);
     if (!string.IsNullOrWhiteSpace(deliverType)) cq = cq.Where(c => c.DocDeliverTypeCode == deliverType);
-    var cars = await cq.ToListAsync();
+    var cars = await cq.AsNoTracking().ToListAsync();
     var byModel = cars.GroupBy(c => string.IsNullOrEmpty(c.ModelCode) ? "(chÆ°a rĂµ)" : c.ModelCode)
         .Select(g => new { modelCode = g.Key, cars = g.Count() }).OrderByDescending(x => x.cars).ToList();
     var byDeliver = cars.GroupBy(c => string.IsNullOrEmpty(c.DocDeliverTypeCode) ? "(chÆ°a rĂµ)" : c.DocDeliverTypeCode)
@@ -20887,12 +20887,12 @@ app.MapGet("/api/report/storagerearrange", async (AppDbContext db, ITenantContex
 {
     var q = db.StorageRearranges.Where(r => r.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.Status == status);
-    var reqs = await q.ToListAsync();
+    var reqs = await q.AsNoTracking().ToListAsync();
     var ids = reqs.Select(r => r.Id).ToHashSet();
     var lq = db.StorageRearrangeDetails.Where(l => l.OrgId == t.OrgId && ids.Contains(l.StorageRearrangeId));
     if (!string.IsNullOrWhiteSpace(storageFrom)) lq = lq.Where(l => l.StorageCodeFrom == storageFrom);
     if (!string.IsNullOrWhiteSpace(storageTo)) lq = lq.Where(l => l.StorageCodeTo == storageTo);
-    var lines = await lq.ToListAsync();
+    var lines = await lq.AsNoTracking().ToListAsync();
     var byRoute = lines.GroupBy(l => new { From = string.IsNullOrEmpty(l.StorageCodeFrom) ? "(chÆ°a rĂµ)" : l.StorageCodeFrom, To = string.IsNullOrEmpty(l.StorageCodeTo) ? "(chÆ°a rĂµ)" : l.StorageCodeTo })
         .Select(g => new { route = g.Key.From + " â†’ " + g.Key.To, cars = g.Count() }).OrderByDescending(x => x.cars).ToList();
     var byStatus = reqs.GroupBy(r => r.Status).Select(g => new { status = g.Key, count = g.Count() }).OrderByDescending(x => x.count).ToList();
@@ -20911,13 +20911,13 @@ app.MapGet("/api/report/cbreq", async (AppDbContext db, ITenantContext t, string
 {
     var q = db.StoCBReqs.Where(r => r.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.CBReqStatus == status);
-    var reqs = await q.ToListAsync();
+    var reqs = await q.AsNoTracking().ToListAsync();
     var ids = reqs.Select(r => r.Id).ToHashSet();
     var lq = db.StoCBReqDtls.Where(l => l.OrgId == t.OrgId && ids.Contains(l.StoCBReqId));
     if (!string.IsNullOrWhiteSpace(storageFrom)) lq = lq.Where(l => l.StorageCodeFrom == storageFrom);
     if (!string.IsNullOrWhiteSpace(storageTo)) lq = lq.Where(l => l.StorageCodeTo == storageTo);
     if (!string.IsNullOrWhiteSpace(typeCB)) lq = lq.Where(l => l.TypeCB == typeCB);
-    var lines = await lq.ToListAsync();
+    var lines = await lq.AsNoTracking().ToListAsync();
     var byRoute = lines.GroupBy(l => new { From = string.IsNullOrEmpty(l.StorageCodeFrom) ? "(chÆ°a rĂµ)" : l.StorageCodeFrom, To = string.IsNullOrEmpty(l.StorageCodeTo) ? "(chÆ°a rĂµ)" : l.StorageCodeTo })
         .Select(g => new { route = g.Key.From + " â†’ " + g.Key.To, cars = g.Count() }).OrderByDescending(x => x.cars).ToList();
     var byType = lines.GroupBy(l => string.IsNullOrEmpty(l.TypeCB) ? "(chÆ°a rĂµ)" : l.TypeCB).Select(g => new { typeCB = g.Key, cars = g.Count() }).OrderByDescending(x => x.cars).ToList();
@@ -20952,10 +20952,10 @@ app.MapGet("/api/reports/pivot-rearrangecb", async (AppDbContext db, ITenantCont
     if (flagDirect == "0") return Results.BadRequest(new { error = "CommonAppData_HTCDirectInvalid" });
     var reportDate = (tDate ?? DateTime.Now).Date;
 
-    var cbs = await db.StoRearCBs.Where(x => x.OrgId == t.OrgId && x.RearCBStatus == "A").ToListAsync();
+    var cbs = await db.StoRearCBs.Where(x => x.OrgId == t.OrgId && x.RearCBStatus == "A").AsNoTracking().ToListAsync();
     var cbMap = cbs.ToDictionary(x => x.Id);
     var cbIds = cbs.Select(x => x.Id).ToHashSet();
-    var details = await db.StoRearCBDtls.Where(x => x.OrgId == t.OrgId && x.RearCBDtlStatus == "A" && cbIds.Contains(x.StoRearCBId)).ToListAsync();
+    var details = await db.StoRearCBDtls.Where(x => x.OrgId == t.OrgId && x.RearCBDtlStatus == "A" && cbIds.Contains(x.StoRearCBId)).AsNoTracking().ToListAsync();
 
     var vins = details.Select(d => d.VIN).Distinct().ToList();
     // #tbl_..._Filter: inner join Car_VIN cv ... where cv.TypeCB = 'N' (xe CHUA dong thung).
@@ -20963,14 +20963,14 @@ app.MapGet("/api/reports/pivot-rearrangecb", async (AppDbContext db, ITenantCont
         .ToDictionaryAsync(c => c.VIN);
 
     var cbReqNos = details.Select(d => d.CBReqNo).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
-    var cbReqByNo = (await db.StoCBReqs.Where(x => x.OrgId == t.OrgId && cbReqNos.Contains(x.CBReqNo)).ToListAsync())
+    var cbReqByNo = (await db.StoCBReqs.Where(x => x.OrgId == t.OrgId && cbReqNos.Contains(x.CBReqNo)).AsNoTracking().ToListAsync())
         .ToDictionary(x => x.CBReqNo);
     var cbReqIds = cbReqByNo.Values.Select(x => x.Id).ToHashSet();
-    var cbReqDtls = await db.StoCBReqDtls.Where(x => x.OrgId == t.OrgId && cbReqIds.Contains(x.StoCBReqId)).ToListAsync();
+    var cbReqDtls = await db.StoCBReqDtls.Where(x => x.OrgId == t.OrgId && cbReqIds.Contains(x.StoCBReqId)).AsNoTracking().ToListAsync();
 
     var models = await db.Masters.Where(m => m.OrgId == t.OrgId && m.Category == "Model").ToDictionaryAsync(m => m.Code, m => m.Name);
     var specDescs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToDictionaryAsync(s => s.SpecCode, s => s.SpecDesc);
-    var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
     // CĂ´ng thá»©c bucket ÄĂNG 1:1 nguá»“n (BizHTC.ReportCar.cs:1266-1275), ká»ƒ cáº£ nhĂ¡nh `else` CHáº¾T
     // (má»i RangeDate nguyĂªn Ä‘á»u rÆ¡i vĂ o 1 trong 7 nhĂ¡nh `when` phĂ­a trĂªn).
@@ -21168,7 +21168,7 @@ app.MapGet("/api/smspricesends/effective", async (AppDbContext db, ITenantContex
     if (!string.IsNullOrWhiteSpace(supplierCode)) qy = qy.Where(x => x.SupplierCode == supplierCode!.Trim());
     if (!string.IsNullOrWhiteSpace(telCoCode)) qy = qy.Where(x => x.TelCoCode == telCoCode!.Trim());
 
-    var rows = await qy.ToListAsync();
+    var rows = await qy.AsNoTracking().ToListAsync();
     var items = rows
         .GroupBy(x => new { x.CostType, x.SupplierCode, x.TelCoCode })   // Ä‘Ăºng group by cá»§a nguá»“n
         .Select(g => g.OrderByDescending(x => x.EffectDate).First())     // Max(EffectDate)
@@ -21345,7 +21345,7 @@ app.MapGet("/api/rowarrantyrenewals", async (AppDbContext db, ITenantContext t, 
 {
     var qy = db.RoWarrantyRenewals.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(vin)) qy = qy.Where(x => x.VIN == vin!.Trim().ToUpperInvariant());
-    var rows = await qy.OrderBy(x => x.VIN).Take(500).ToListAsync();
+    var rows = await qy.OrderBy(x => x.VIN).Take(500).AsNoTracking().ToListAsync();
     var cateCodes = rows.Select(x => x.WrtReneCateCode ?? "").Distinct().ToList();
     var known = await db.WarrantyRenewalCategoryMsts
         .Where(c => c.OrgId == t.OrgId && cateCodes.Contains(c.WrtReneCateCode))
@@ -21527,9 +21527,9 @@ app.MapGet("/api/report/service-statistic-by-group", async (AppDbContext db, ITe
     if (toDate.HasValue) roQ = roQ.Where(r => r.CheckInDate <= toDate.Value);
     if (!string.IsNullOrWhiteSpace(dealerCode)) roQ = roQ.Where(r => r.DealerCode == dealerCode!.Trim().ToUpperInvariant());
     if (statusList.Count > 0) roQ = roQ.Where(r => statusList.Contains(r.Status));
-    var ros = await roQ.Take(5000).ToListAsync();
+    var ros = await roQ.Take(5000).AsNoTracking().ToListAsync();
     var roIds = ros.Select(r => r.Id).ToList();
-    var items = await db.RoServiceItems.Where(x => x.OrgId == t.OrgId && roIds.Contains(x.RoId)).ToListAsync();
+    var items = await db.RoServiceItems.Where(x => x.OrgId == t.OrgId && roIds.Contains(x.RoId)).AsNoTracking().ToListAsync();
     // Ba nguyĂªn nhĂ¢n nuá»‘t dĂ²ng cá»§a nguá»“n â€” Mini Äáº¾M thay vĂ¬ bá» im láº·ng.
     var cusCodes = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId).Select(c => c.CusCode).ToListAsync();
     var droppedNoCustomer = ros.Count(r => r.CusID == null || !cusCodes.Contains(r.CusID));
@@ -22683,7 +22683,7 @@ app.MapGet("/api/emailautotemps", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(dealer)) qy = qy.Where(x => x.DealerCode == dealer!.Trim().ToUpperInvariant());
     if (!string.IsNullOrWhiteSpace(typeEmail)) qy = qy.Where(x => x.TypeEmail == typeEmail);
     if (!string.IsNullOrWhiteSpace(status)) qy = qy.Where(x => x.Status == status);
-    var rows = await qy.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var rows = await qy.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     var items = rows.Select(x => new
     {
         // `id` = khĂ³a phá»¥ cá»§a Mini (dĂ¹ng cho PUT/DELETE theo id). TrÆ°á»›c Ä‘Ă¢y Ä‘áº·t tĂªn `autoTempId` â‡’ TRĂ™NG JSON vá»›i cá»™t nguá»“n `AutoTempID`
@@ -22757,7 +22757,7 @@ app.MapPut("/api/emailautotemps/{id:long}", async (long id, EmailAutoTempDto dto
 app.MapGet("/api/emailbatches/{batchId}/summary", async (string batchId, AppDbContext db, ITenantContext t) =>
 {
     var recipients = await db.EmailSendAutoTemps.CountAsync(x => x.OrgId == t.OrgId && x.BatchId == batchId);
-    var sends = await db.EmailSends.Where(x => x.OrgId == t.OrgId && x.BatchNo == batchId).ToListAsync();
+    var sends = await db.EmailSends.Where(x => x.OrgId == t.OrgId && x.BatchNo == batchId).AsNoTracking().ToListAsync();
     var failed = sends.Count(x => x.Status == "2");
     return Results.Ok(new
     {
@@ -22970,7 +22970,7 @@ app.MapGet("/api/reports/car-delivery-not-dealer-point", async (
     // --- Khá»‘i 2: ghĂ©p vá»›i `GPS_DlvMinutesAddress` + master (SQL khá»‘i 2, :8825-8862) ---
     var heads = await q.Select(h => new { h.Id, h.DlvMinutesNo, h.GPSDvNo, h.DealerCode, h.DlvEndGPSDateTime, h.TranspReqType }).ToListAsync();
     var nos = heads.Select(h => h.DlvMinutesNo).Distinct().ToList();
-    var addrs = await db.GpsDlvMinutesAddresses.Where(a => a.OrgId == t.OrgId && nos.Contains(a.DlvMnNo)).ToListAsync();
+    var addrs = await db.GpsDlvMinutesAddresses.Where(a => a.OrgId == t.OrgId && nos.Contains(a.DlvMnNo)).AsNoTracking().ToListAsync();
     var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => new { d.DealerCode, d.DealerName, d.BUCode }).ToListAsync();
     var addrVins = addrs.Select(a => a.VIN).Distinct().ToList();
     var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && addrVins.Contains(c.VIN))
@@ -23153,7 +23153,7 @@ app.MapGet("/api/reports/car-change-province-when-delivery", async (
     var dealMap = await db.DealerDeals
         .Where(d => d.OrgId == t.OrgId && dealIds.Contains(d.Id) && (d.FlagInitDeal == "0" || d.FlagInitDeal == null))
         .Select(d => new { d.Id, d.DealNo, d.DealerCode }).ToListAsync();
-    var changes = await db.RptCarChangeProvinces.Where(x => x.OrgId == t.OrgId && allVins.Contains(x.VIN)).ToListAsync();
+    var changes = await db.RptCarChangeProvinces.Where(x => x.OrgId == t.OrgId && allVins.Contains(x.VIN)).AsNoTracking().ToListAsync();
     var maps = await db.MapProvinceGpsDmses.Where(x => x.OrgId == t.OrgId).Select(x => new { x.GPSProvinceCode, x.ProvinceCode }).ToListAsync();
     var gpsProvinces = await db.GpsMstProvinces.Where(x => x.OrgId == t.OrgId).Select(x => new { x.GPSProvinceCode, x.GPSProvinceName }).ToListAsync();
     var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => new { d.DealerCode, d.DealerName, d.BUCode, d.ProvinceCode }).ToListAsync();
@@ -23874,7 +23874,7 @@ app.MapGet("/api/mngquotas", async (AppDbContext db, ITenantContext t, string? d
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(x => x.DealerCode == dealer);
     if (!string.IsNullOrWhiteSpace(spec)) q = q.Where(x => x.SpecCode == spec);
     if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.FlagActive == flagActive);
-    var rows = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.SpecCode).Take(2000).ToListAsync();
+    var rows = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.SpecCode).Take(2000).AsNoTracking().ToListAsync();
     // #5712: echo DealerName/ModelCode/ModelName/SpecDescription qua left join (nguá»“n FrmRptQuotaForDealer).
     var dealerNames = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToDictionaryAsync(d => d.DealerCode, d => d.DealerName);
     var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToDictionaryAsync(s => s.SpecCode, s => new { s.ModelCode, s.SpecDesc });
@@ -23990,12 +23990,12 @@ app.MapGet("/api/reports/wholesale-npp", async (
     if (!string.IsNullOrWhiteSpace(htcInvoiceNo)) q = q.Where(x => x.HTCInvoiceNo == htcInvoiceNo);
     if (htcInvoiceDateFrom is DateTime df) q = q.Where(x => x.HTCInvoiceDate >= df.Date);
     if (htcInvoiceDateTo is DateTime dt) q = q.Where(x => x.HTCInvoiceDate < dt.Date.AddDays(1));
-    var invoices = await q.ToListAsync();
+    var invoices = await q.AsNoTracking().ToListAsync();
     var codes = invoices.Select(x => x.HTCInvoiceCode).ToHashSet();
 
     var detQ = db.VatHtcInvoiceDetails.Where(x => x.OrgId == t.OrgId && codes.Contains(x.HTCInvoiceCode));
     if (!string.IsNullOrWhiteSpace(vin)) detQ = detQ.Where(x => x.VIN == vin);
-    var details = await detQ.ToListAsync();
+    var details = await detQ.AsNoTracking().ToListAsync();
 
     var vins = details.Select(d => d.VIN).Distinct().ToList();
     var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).ToDictionaryAsync(c => c.VIN);
@@ -24004,7 +24004,7 @@ app.MapGet("/api/reports/wholesale-npp", async (
     var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToDictionaryAsync(d => d.DealerCode, d => d.DealerName);
     var models = await db.Masters.Where(m => m.OrgId == t.OrgId && m.Category == "Model").ToDictionaryAsync(m => m.Code, m => m.Name);
     var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToDictionaryAsync(s => s.SpecCode, s => s);
-    var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var loaiThungs = await db.Masters.Where(m => m.OrgId == t.OrgId && m.Category == "LoaiThung").ToDictionaryAsync(m => m.Code, m => m.Name);
     var invByCode = invoices.ToDictionary(x => x.HTCInvoiceCode);
 
@@ -24119,7 +24119,7 @@ app.MapGet("/api/reports/dlrcontract-by-month", async (
 {
     var q = db.DlrContracts.Where(c => c.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(c => c.DealerCode == dealerCode.Trim());
-    var all = await q.ToListAsync();
+    var all = await q.AsNoTracking().ToListAsync();
     if (year is not null) all = all.Where(c => c.ContractDate.Year == year).ToList();
     if (month is not null) all = all.Where(c => c.ContractDate.Month == month).ToList();
 
@@ -24131,32 +24131,32 @@ app.MapGet("/api/reports/dlrcontract-by-month", async (
     var nos = page.Select(c => c.DlrContractNo).ToList();
 
     var cars = await db.DlrContractCars
-        .Where(x => x.OrgId == t.OrgId && nos.Contains(x.DlrContractNo)).ToListAsync();
+        .Where(x => x.OrgId == t.OrgId && nos.Contains(x.DlrContractNo)).AsNoTracking().ToListAsync();
 
     var dtls = await db.DlrContractDetails
-        .Where(x => x.OrgId == t.OrgId && nos.Contains(x.DlrContractNo)).ToListAsync();
+        .Where(x => x.OrgId == t.OrgId && nos.Contains(x.DlrContractNo)).AsNoTracking().ToListAsync();
 
     var cancels = await db.DlrContractCancels
-        .Where(x => x.OrgId == t.OrgId && x.ContractCancelStatus == "A").ToListAsync();
+        .Where(x => x.OrgId == t.OrgId && x.ContractCancelStatus == "A").AsNoTracking().ToListAsync();
     var cancelNos = cancels.Select(c => c.ContractCNo).ToHashSet();
     var cancelDtls = await db.DlrContractCancelDtls
-        .Where(x => x.OrgId == t.OrgId && nos.Contains(x.DlrContractNo)).ToListAsync();
+        .Where(x => x.OrgId == t.OrgId && nos.Contains(x.DlrContractNo)).AsNoTracking().ToListAsync();
     var activeCancelDtls = cancelDtls.Where(d => cancelNos.Contains(d.ContractCNo)).ToList();
     var cancelMap = activeCancelDtls
         .GroupBy(d => (d.DlrContractNo, d.SpecCode ?? "", d.ModelCode ?? "", d.ColorCode ?? ""))
         .ToDictionary(g => g.Key, g => g.Sum(x => x.Qty ?? 0m));
 
     var deals = await db.DealerDeals
-        .Where(x => x.OrgId == t.OrgId && nos.Contains(x.DlrContractNo)).ToListAsync();
+        .Where(x => x.OrgId == t.OrgId && nos.Contains(x.DlrContractNo)).AsNoTracking().ToListAsync();
     var dealMap = deals.ToDictionary(d => d.Id, d => d.DlrContractNo);
     var dealIds = deals.Select(d => d.Id).ToList();
     var dealDetails = await db.DealerDealDetails
-        .Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId)).ToListAsync();
+        .Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId)).AsNoTracking().ToListAsync();
 
     var carIds = dealDetails.Select(dd => dd.CarId).Where(cid => !string.IsNullOrEmpty(cid)).Distinct().ToList();
     var vins = dealDetails.Select(dd => dd.VIN).Where(v => !string.IsNullOrEmpty(v)).Distinct().ToList();
     var cvList = await db.CarVinMasters
-        .Where(cv => cv.OrgId == t.OrgId && (carIds.Contains(cv.CarId) || vins.Contains(cv.VIN))).ToListAsync();
+        .Where(cv => cv.OrgId == t.OrgId && (carIds.Contains(cv.CarId) || vins.Contains(cv.VIN))).AsNoTracking().ToListAsync();
     var carsMap = cvList.GroupBy(cv => cv.CarId).ToDictionary(g => g.Key, g => g.First());
     var carsVinMap = cvList.GroupBy(cv => cv.VIN).ToDictionary(g => g.Key, g => g.First());
 
@@ -24180,11 +24180,11 @@ app.MapGet("/api/reports/dlrcontract-by-month", async (
         .GroupBy(k => (k.DlrContractNo, k.SpecCode, k.ModelCode, k.ColorCode))
         .ToDictionary(g => g.Key, g => g.Select(x => x.CarId).Distinct().Count());
 
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode ?? "", c.ColorCode ?? "")).ToDictionary(g => g.Key, g => g.First());
 
     var dtlsProjected = dtls.Select(dctd =>
@@ -24427,7 +24427,7 @@ app.MapGet("/api/carcolorspecs", async (
     var q = db.MstCarColors.Where(c => c.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(modelCode)) q = q.Where(c => c.ModelCode == modelCode.Trim().ToUpperInvariant());
     if (!string.IsNullOrWhiteSpace(colorCode)) q = q.Where(c => c.ColorCode == colorCode.Trim().ToUpperInvariant());
-    var draft = await q.OrderBy(c => c.ModelCode).ThenBy(c => c.ColorCode).ToListAsync();
+    var draft = await q.OrderBy(c => c.ModelCode).ThenBy(c => c.ColorCode).AsNoTracking().ToListAsync();
     var myCount = draft.Count;                       // `MyCount` Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var page = draft.Skip(start).Take(count).ToList();
     var keys = page.Select(c => (c.ModelCode, c.ColorCode)).ToHashSet();
@@ -24444,7 +24444,7 @@ app.MapGet("/api/carcolorspecs", async (
     object? carColorSpecs = null;
     if (wantSpec)
     {
-        var links = await db.MstCarColorSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync();
+        var links = await db.MstCarColorSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync();
         // `inner join` vá»›i trang mĂ u; tĂªn mĂ u láº¥y báº±ng `left join` (thiáº¿u thĂ¬ Ä‘á»ƒ null).
         var colorByKey = page.ToDictionary(c => (c.ModelCode, c.ColorCode));
         carColorSpecs = links.Where(s => keys.Contains((s.ModelCode, s.ColorCode)))
@@ -24504,7 +24504,7 @@ app.MapGet("/api/pdi/storage-pending", async (
     string? pdiNo, string? pdiStatus, string? createdBy, DateTime? createdFrom, DateTime? createdTo,
     string? vin, string? refNo, string? lcTemp, string? specCode, string? modelCode, string? colorCode) =>
 {
-    var heads = await db.HtmvPdis.Where(h => h.OrgId == t.OrgId).ToListAsync();
+    var heads = await db.HtmvPdis.Where(h => h.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(pdiNo)) heads = heads.Where(h => h.PDINo == pdiNo.Trim()).ToList();
     if (!string.IsNullOrWhiteSpace(pdiStatus)) heads = heads.Where(h => h.Status == pdiStatus.Trim()).ToList();
     if (!string.IsNullOrWhiteSpace(createdBy)) heads = heads.Where(h => h.CreatedBy == createdBy.Trim()).ToList();
@@ -24515,7 +24515,7 @@ app.MapGet("/api/pdi/storage-pending", async (
     // đŸ”´ HAI Ä‘iá»u kiá»‡n tráº¡ng thĂ¡i VIáº¾T Cá»¨NG â€” nghiá»‡p vá»¥ cá»§a mĂ n, khĂ´ng pháº£i bá»™ lá»c ngÆ°á»i dĂ¹ng.
     var dtls = await db.HtmvPdiDtls
         .Where(d => d.OrgId == t.OrgId && d.PDIDtlStatus == "F" && d.PDIStorageStatus == "P")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     // `left join HTMV_PDIDtl` + `where scd.PDIDtlStatusâ€¦` â‡’ inner join thá»±c cháº¥t.
     dtls = dtls.Where(d => headById.ContainsKey(d.HtmvPdiId)).ToList();
 
@@ -25003,10 +25003,10 @@ app.MapGet("/api/report/customer-debit", async (AppDbContext db, ITenantContext 
     var f = (fromDate ?? DateTime.Today.AddMonths(-1)).Date;
     var to = (toDate ?? DateTime.Today).Date;
 
-    var debits = await db.CusDebits.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var debits = await db.CusDebits.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var payIds = debits.Select(d => d.Id).ToHashSet();
     var pays = await db.CusDebitPayments
-        .Where(p => p.OrgId == t.OrgId && payIds.Contains(p.CusDebitId)).ToListAsync();
+        .Where(p => p.OrgId == t.OrgId && payIds.Contains(p.CusDebitId)).AsNoTracking().ToListAsync();
     var debtById = debits.ToDictionary(d => d.Id);
 
     // Trong ká»³ / trÆ°á»›c ká»³ â€” bá»‘n nhĂ³m Ä‘Ăºng bá»‘n báº£ng táº¡m cá»§a nguá»“n.
@@ -25115,9 +25115,9 @@ app.MapGet("/api/emailcustomers/search", async (AppDbContext db, ITenantContext 
     var size = pageSize is > 0 ? pageSize!.Value : 30;
     var cur = page is > 0 ? page!.Value : 1;
 
-    var custs = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var custs = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId
-            && (dealer == null || c.DealerCode == dealer)).ToListAsync();
+            && (dealer == null || c.DealerCode == dealer)).AsNoTracking().ToListAsync();
 
     bool Like(string? v, string? pat) => string.IsNullOrWhiteSpace(pat)
         || (v ?? "").Contains(pat!.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -25192,7 +25192,7 @@ app.MapGet("/api/emailbatches/search", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(sendBy)) qy = qy.Where(x => x.SendBy == sendBy!.Trim());
     if (createdFrom.HasValue) qy = qy.Where(x => x.CreatedAt >= createdFrom.Value.Date);
     if (createdTo.HasValue) qy = qy.Where(x => x.CreatedAt <= createdTo.Value.Date.AddDays(1).AddSeconds(-1));
-    var batches = await qy.ToListAsync();
+    var batches = await qy.AsNoTracking().ToListAsync();
 
     var nos = batches.Select(b => b.BatchNo).ToList();
     var temps = await db.EmailSendAutoTemps.Where(x => x.OrgId == t.OrgId && x.BatchId != null
@@ -25912,14 +25912,14 @@ app.MapGet("/api/serviceitems/search-full", async (AppDbContext db, ITenantConte
     var total = await query.CountAsync();
     var skip = start ?? 0;
     var take = count is > 0 and <= 1000 ? count!.Value : 100;
-    var page = await query.OrderByDescending(x => x.SerCode).Skip(skip).Take(take).ToListAsync();
+    var page = await query.OrderByDescending(x => x.SerCode).Skip(skip).Take(take).AsNoTracking().ToListAsync();
 
     // Vi FIX ho so: he so gia dung CusTypeCode that (mau dung #734), khong bake, khong dead-join.
     Dictionary<string, decimal> factorBySer = new();
     if (!string.IsNullOrWhiteSpace(cusTypeId))
     {
         var serIds = page.Select(x => x.SerCode).ToList();
-        var csf = await db.CusServiceFactors.Where(x => x.OrgId == t.OrgId && x.CusTypeID == cusTypeId && serIds.Contains(x.SerID)).ToListAsync();
+        var csf = await db.CusServiceFactors.Where(x => x.OrgId == t.OrgId && x.CusTypeID == cusTypeId && serIds.Contains(x.SerID)).AsNoTracking().ToListAsync();
         var ct = await db.CustomerTypes.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.CusTypeCode == cusTypeId);
         foreach (var s in page)
         {
@@ -25986,14 +25986,14 @@ app.MapGet("/api/serviceitems/get", async (AppDbContext db, ITenantContext t,
     var total = await qry.CountAsync();
     var start = resultRecordStart ?? 0;
     var count = resultRecordCount is > 0 ? resultRecordCount!.Value : 100;
-    var page = await qry.OrderByDescending(x => x.Id).Skip(start).Take(count).ToListAsync();
+    var page = await qry.OrderByDescending(x => x.Id).Skip(start).Take(count).AsNoTracking().ToListAsync();
 
     // Factor: isnull(mcsf.Factor, mct.CusFactor). Nguá»“n dead-join khi CusTypeID rá»—ng â‡’ Mini bá» join (Factor null).
     Dictionary<string, decimal?> factorBySer = new();
     if (!string.IsNullOrWhiteSpace(cusTypeId))
     {
         var serCodes = page.Select(x => x.SerCode).ToList();
-        var csf = await db.CusServiceFactors.Where(x => x.OrgId == t.OrgId && x.CusTypeID == cusTypeId && serCodes.Contains(x.SerID)).ToListAsync();
+        var csf = await db.CusServiceFactors.Where(x => x.OrgId == t.OrgId && x.CusTypeID == cusTypeId && serCodes.Contains(x.SerID)).AsNoTracking().ToListAsync();
         var ct = await db.CustomerTypes.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.CusTypeCode == cusTypeId);
         foreach (var s in page)
             factorBySer[s.SerCode] = csf.FirstOrDefault(x => x.SerID == s.SerCode)?.Factor ?? ct?.CusFactor;
@@ -26243,7 +26243,7 @@ app.MapGet("/api/servicemodels", async (AppDbContext db, ITenantContext t, strin
     if (!string.IsNullOrWhiteSpace(q)) query = query.Where(x => x.ModelCode.Contains(q!.ToUpper()) || (x.ModelName != null && x.ModelName.Contains(q!)));
     if (!string.IsNullOrWhiteSpace(trade)) query = query.Where(x => x.TradeMarkCode == trade);
     if (!string.IsNullOrWhiteSpace(active)) query = query.Where(x => x.FlagActive == active);
-    var page = await query.OrderBy(x => x.ModelCode).Take(500).ToListAsync();
+    var page = await query.OrderBy(x => x.ModelCode).Take(500).AsNoTracking().ToListAsync();
     // #1499 Â§12 â€” nguá»“n `Ser_Mst_Model_Get_New20200203` (LIVE, WS :2285) SELECT
     // `t.*, mcmstd.ModelCode mcmstd_ModelCode, mcmstd.ModelName mcmstd_ModelName` â€” 2 cá»™t ECHO tá»«
     // `LEFT JOIN Mst_CarModelStd mcmstd ON t.ModelCode = mcmstd.ModelCode` (bĂ i há»c #542/#543).
@@ -27140,12 +27140,12 @@ app.MapGet("/api/servicestockins/for-supplier-payment", async (AppDbContext db, 
     var stockInNos = (stockInNoList ?? "").Split(new[] { '|', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
     var heads = await db.ServiceStockIns.Where(x => x.OrgId == t.OrgId && x.DealerCode == dealerCode
-        && (stockInNos.Count == 0 || stockInNos.Contains(x.StockInNo))).ToListAsync();
+        && (stockInNos.Count == 0 || stockInNos.Contains(x.StockInNo))).AsNoTracking().ToListAsync();
     var headIds = heads.Select(x => x.Id).ToList();
     var lines = await db.ServiceStockInLines.Where(x => x.OrgId == t.OrgId && headIds.Contains(x.ServiceStockInId)
-        && (partCodes.Count == 0 || partCodes.Contains(x.PartCode))).ToListAsync();
+        && (partCodes.Count == 0 || partCodes.Contains(x.PartCode))).AsNoTracking().ToListAsync();
     var partCodesInLines = lines.Select(x => x.PartCode).Distinct().ToList();
-    var parts = await db.ServiceParts.Where(x => x.OrgId == t.OrgId && partCodesInLines.Contains(x.PartCode)).ToListAsync();
+    var parts = await db.ServiceParts.Where(x => x.OrgId == t.OrgId && partCodesInLines.Contains(x.PartCode)).AsNoTracking().ToListAsync();
 
     var items = lines.Select(l =>
     {
@@ -27655,7 +27655,7 @@ app.MapGet("/api/servicecars/detail", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(insNo)) cars = cars.Where(x => x.InsNo == insNo);
     if (!string.IsNullOrWhiteSpace(isActive)) cars = cars.Where(x => x.FlagActive == isActive);
 
-    var carList = await cars.OrderBy(x => x.FrameNo).Take(500).ToListAsync();
+    var carList = await cars.OrderBy(x => x.FrameNo).Take(500).AsNoTracking().ToListAsync();
 
     var custs = await db.ServiceCustomers.Where(x => x.OrgId == t.OrgId)
         .Select(x => new { x.CusCode, x.CusName, x.DealerCode, x.Address, x.Mobile, x.Tel, x.Email,
@@ -28323,8 +28323,8 @@ app.MapGet("/api/servicequotations/{id}/detail", async (long id, AppDbContext db
 {
     var h = await db.RepairOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
     if (h is null) return Results.NotFound(new { id });
-    var labors = await db.RoServiceItems.Where(x => x.OrgId == t.OrgId && x.RoId == id).ToListAsync();
-    var parts = await db.RoPartItems.Where(x => x.OrgId == t.OrgId && x.RoId == id).ToListAsync();
+    var labors = await db.RoServiceItems.Where(x => x.OrgId == t.OrgId && x.RoId == id).AsNoTracking().ToListAsync();
+    var parts = await db.RoPartItems.Where(x => x.OrgId == t.OrgId && x.RoId == id).AsNoTracking().ToListAsync();
     return Results.Ok(new { QuoteNo = h.RONo, h.RONo, PlateNo = h.LicensePlate, h.CusName, h.Status,
         labors = labors.Select(x => new { x.SerCode, x.SerName, x.Amount, x.ExpenseType }), parts = parts.Select(x => new { x.PartCode, x.PartName, Quantity = x.NeedQty, Price = x.UnitPrice, x.ExpenseType }),
         mergedInto = $"/api/repairorders/{h.RONo}" });
@@ -28658,12 +28658,12 @@ app.MapGet("/api/report/goi-y-dat-hang", async (AppDbContext db, ITenantContext 
 
     // Rtl_QtyTotal â€” Káº¿ hoáº¡ch KD Ä‘Ă£ duyá»‡t A2/ACTUAL, 3 thĂ¡ng hiá»‡n táº¡i/+1/+2 (xá»­ lĂ½ qua nÄƒm má»›i)
     var planHeaders = await db.BusinessPlanHeaders.Where(x => x.OrgId == t.OrgId && x.Status == "A2" && x.Version == "ACTUAL"
-        && (dealerF.Length == 0 || x.DealerCode == dealerF)).ToListAsync();
+        && (dealerF.Length == 0 || x.DealerCode == dealerF)).AsNoTracking().ToListAsync();
     var planCodeToDealer = planHeaders.ToDictionary(h => h.BusinessPlanCode, h => h.DealerCode);
     var planYears = months3.Select(d => d.Year).Distinct().ToArray();
     var planDtlsQ = db.BusinessPlanDtls.Where(x => x.OrgId == t.OrgId && planYears.Contains(x.YearPlan) && planCodeToDealer.Keys.Contains(x.BusinessPlanCode));
     if (modelF.Length > 0) planDtlsQ = planDtlsQ.Where(x => x.ModelCode == modelF);
-    var planDtls = await planDtlsQ.ToListAsync();
+    var planDtls = await planDtlsQ.AsNoTracking().ToListAsync();
     static decimal RtlQtyMonth(BusinessPlanDtl d, int mo) => mo switch
     {
         1 => d.Rtl_QtyM1, 2 => d.Rtl_QtyM2, 3 => d.Rtl_QtyM3, 4 => d.Rtl_QtyM4, 5 => d.Rtl_QtyM5, 6 => d.Rtl_QtyM6,
@@ -28793,15 +28793,15 @@ app.MapGet("/api/report/ro-revenue-paid", async (AppDbContext db, ITenantContext
             && (x.Status == "Finished" || x.Status == "Paid")
             && x.PaidCreatedDate != null && x.PaidCreatedDate.Value.Date >= from && x.PaidCreatedDate.Value.Date <= to
             && (cr.Length == 0 || x.Creator == cr))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var roIds = ros.Select(x => x.Id).ToList();
     var partLines = roIds.Count == 0 ? new List<RoPartItem>()
-        : await db.RoPartItems.Where(x => x.OrgId == t.OrgId && roIds.Contains(x.RoId)).ToListAsync();
+        : await db.RoPartItems.Where(x => x.OrgId == t.OrgId && roIds.Contains(x.RoId)).AsNoTracking().ToListAsync();
     var serLines = roIds.Count == 0 ? new List<RoServiceItem>()
-        : await db.RoServiceItems.Where(x => x.OrgId == t.OrgId && roIds.Contains(x.RoId)).ToListAsync();
+        : await db.RoServiceItems.Where(x => x.OrgId == t.OrgId && roIds.Contains(x.RoId)).AsNoTracking().ToListAsync();
     var roNos = ros.Select(x => x.RONo).ToList();
     var debits = roNos.Count == 0 ? new List<CusDebit>()
-        : await db.CusDebits.Where(x => x.OrgId == t.OrgId && x.DebitType == "1" && roNos.Contains(x.RONo!)).ToListAsync();
+        : await db.CusDebits.Where(x => x.OrgId == t.OrgId && x.DebitType == "1" && roNos.Contains(x.RONo!)).AsNoTracking().ToListAsync();
     var debitByRoNo = debits.GroupBy(x => x.RONo!).ToDictionary(g => g.Key, g => g.Sum(x => x.DebitAmount - x.PaidAmount));
 
     var items = ros.Select(ro =>
@@ -28961,9 +28961,9 @@ app.MapGet("/api/report/vehicle-frequency-wh", async (AppDbContext db, ITenantCo
         && r.DealerCode != null && dealerList.Contains(r.DealerCode.ToUpper()) && r.CheckInDate.HasValue);
     if (from is not null) roQ = roQ.Where(r => r.CheckInDate >= from);
     if (toEff is not null) roQ = roQ.Where(r => r.CheckInDate <= toEff);
-    var ros = await roQ.ToListAsync();
+    var ros = await roQ.AsNoTracking().ToListAsync();
 
-    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId)
         .Select(m => new { m.ModelCode, m.ModelID, m.ModelName }).ToListAsync();
 
@@ -29068,9 +29068,9 @@ app.MapGet("/api/report/correct-repair-rate", async (AppDbContext db, ITenantCon
 
     var ros = await db.RepairOrders.Where(x => x.OrgId == t.OrgId && x.Status == "Finished"
         && dealers.Contains(x.DealerCode) && x.CheckInDate >= checkInDateFrom && x.CheckInDate <= toDate)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var receptionFNos = ros.Where(x => x.ReceptionFNo != null).Select(x => x.ReceptionFNo!).Distinct().ToList();
-    var receptions = await db.Receptions.Where(x => x.OrgId == t.OrgId && receptionFNos.Contains(x.ReceptionFNo)).ToListAsync();
+    var receptions = await db.Receptions.Where(x => x.OrgId == t.OrgId && receptionFNos.Contains(x.ReceptionFNo)).AsNoTracking().ToListAsync();
     var backRepairFNos = receptions
         // Nguá»“n dĂ¹ng `or` â€” chá»‰ NULL bá»‹ loáº¡i, chuá»—i rá»—ng váº«n lá»t (giá»¯ nguyĂªn khi scope=wh).
         .Where(x => x.BackRepairStatus == "1" && (!wh || x.ReceptionFNo != null))
@@ -29078,9 +29078,9 @@ app.MapGet("/api/report/correct-repair-rate", async (AppDbContext db, ITenantCon
     var backRepairRos = ros.Where(x => x.ReceptionFNo != null && backRepairFNos.Contains(x.ReceptionFNo)).ToList();
 
     var carIds = backRepairRos.Select(x => x.CarID).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var cars = await db.ServiceCars.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarID)).ToListAsync();
+    var cars = await db.ServiceCars.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarID)).AsNoTracking().ToListAsync();
     var modelIds = cars.Select(x => x.ModelCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var models = await db.ServiceModels.Where(x => x.OrgId == t.OrgId && modelIds.Contains(x.ModelCode)).ToListAsync();
+    var models = await db.ServiceModels.Where(x => x.OrgId == t.OrgId && modelIds.Contains(x.ModelCode)).AsNoTracking().ToListAsync();
 
     var detail = backRepairRos.Select(r =>
     {
@@ -29265,7 +29265,7 @@ app.MapGet("/api/report/part-supply-ability", async (AppDbContext db, ITenantCon
     var snapQuery = db.RptAbilitySupplyParts.Where(x => x.OrgId == t.OrgId && x.MonthReport == periodStr);
     if (dl != null) snapQuery = snapQuery.Where(x => x.DealerCode == dl);
     if (pc != null) snapQuery = snapQuery.Where(x => x.PartCode == pc);
-    var snapshots = await snapQuery.ToListAsync();
+    var snapshots = await snapQuery.AsNoTracking().ToListAsync();
 
     List<dynamic> byPart;
     int roQuantity;
@@ -29319,17 +29319,17 @@ app.MapGet("/api/report/part-supply-ability", async (AppDbContext db, ITenantCon
                                  && orderIds.Contains(lk.StockOutOrderId)
                                  && so.Status == "3"                       // TConst.Ser_Inv_StockOut.Finished
                            select new { lk.StockOutOrderId, so.Id, so.StockOutNo, so.StockOutDate, so.StockOutDateTime })
-                          .ToListAsync();
+                          .AsNoTracking().ToListAsync();
         // Phiáº¿u Äáº I DIá»†N cá»§a má»—i lá»‡nh xuáº¥t: Äáº¦U TIĂN theo Sá» (chuá»—i) tÄƒng dáº§n â€” Ä‘Ăºng nguá»“n.
         var firstByOrder = links.GroupBy(x => x.StockOutOrderId)
             .ToDictionary(g => g.Key, g => g.OrderBy(x => x.StockOutNo, StringComparer.Ordinal).First());
 
         // 3. DĂ²ng phá»¥ tĂ¹ng: cáº§n (theo lá»‡nh xuáº¥t) vs Ä‘Ă£ xuáº¥t (theo phiáº¿u Ä‘áº¡i diá»‡n).
         var needLines = await db.SerStockOutOrderLines
-            .Where(l => l.OrgId == t.OrgId && orderIds.Contains(l.OrderId)).ToListAsync();
+            .Where(l => l.OrgId == t.OrgId && orderIds.Contains(l.OrderId)).AsNoTracking().ToListAsync();
         var doneStockOutIds = firstByOrder.Values.Select(v => v.Id).ToList();
         var doneLines = await db.PartStockOutLines
-            .Where(l => l.OrgId == t.OrgId && doneStockOutIds.Contains(l.StockOutId)).ToListAsync();
+            .Where(l => l.OrgId == t.OrgId && doneStockOutIds.Contains(l.StockOutId)).AsNoTracking().ToListAsync();
 
         if (pc != null)
         {
@@ -29496,12 +29496,12 @@ app.MapGet("/api/report/slow-rotation-parts", async (AppDbContext db, ITenantCon
     var lastIn = (await db.ServiceStockInLines.Where(l => l.OrgId == t.OrgId)
             .Join(db.ServiceStockIns.Where(h => h.OrgId == t.OrgId), l => l.ServiceStockInId, h => h.Id,
                   (l, h) => new { l.PartCode, h.StockInDate })
-            .Where(x => x.StockInDate != null).ToListAsync())
+            .Where(x => x.StockInDate != null).AsNoTracking().ToListAsync())
         .GroupBy(x => x.PartCode).ToDictionary(g => g.Key, g => g.Max(x => x.StockInDate));
     var lastOut = (await db.ServiceStockOutLines.Where(l => l.OrgId == t.OrgId)
             .Join(db.ServiceStockOuts.Where(h => h.OrgId == t.OrgId), l => l.ServiceStockOutId, h => h.Id,
                   (l, h) => new { l.PartCode, h.StockOutDate })
-            .Where(x => x.StockOutDate != null).ToListAsync())
+            .Where(x => x.StockOutDate != null).AsNoTracking().ToListAsync())
         .GroupBy(x => x.PartCode).ToDictionary(g => g.Key, g => g.Max(x => x.StockOutDate));
 
     var today = DateTime.Today;
@@ -29647,8 +29647,8 @@ app.MapGet("/api/servicecars/search-paging", async (AppDbContext db, ITenantCont
     var cur = page is > 0 ? page!.Value : 1;
     var start = (cur - 1) * size;
 
-    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).ToListAsync();
-    var custs = (await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var custs = (await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => c.CusCode).ToDictionary(g => g.Key, g => g.First());
 
     bool Like(string? v, string? pat) => string.IsNullOrWhiteSpace(pat)
@@ -29891,7 +29891,7 @@ app.MapGet("/api/serviceparts", async (AppDbContext db, ITenantContext t, string
     if (inStockOnly == true) query = query.Where(x => x.Quantity > 0);   // #1004
     if (!string.IsNullOrWhiteSpace(freqUsed)) query = query.Where(x => x.FreqUsed == freqUsed);
     if (!string.IsNullOrWhiteSpace(flagInTST)) query = query.Where(x => x.FlagInTST == flagInTST);
-    var rows = await query.OrderBy(x => x.PartCode).Take(500).ToListAsync();
+    var rows = await query.OrderBy(x => x.PartCode).Take(500).AsNoTracking().ToListAsync();
     var codes = rows.Select(r => r.PartCode).ToList();
     var tomorrow = DateTime.Today.AddDays(1);
     var prices = await db.PartPrices.Where(p => p.OrgId == t.OrgId && codes.Contains(p.PartCode) && p.Status == "1" && p.EffectiveDate < tomorrow)
@@ -30009,18 +30009,18 @@ app.MapGet("/api/serviceparts/multi-invsearch", async (AppDbContext db, ITenantC
     var myCount = await qy.CountAsync();
     var start = Math.Max(0, recordStart ?? 0);
     var count = recordCount is > 0 ? recordCount!.Value : myCount;
-    var parts = await qy.OrderByDescending(x => x.PartID).Skip(start).Take(count).ToListAsync();
+    var parts = await qy.OrderByDescending(x => x.PartID).Skip(start).Take(count).AsNoTracking().ToListAsync();
 
     var groupCodes = parts.Select(x => x.PartGroupCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var groups = await db.PartGroups.Where(x => x.OrgId == t.OrgId && groupCodes.Contains(x.GroupCode)).ToListAsync();
+    var groups = await db.PartGroups.Where(x => x.OrgId == t.OrgId && groupCodes.Contains(x.GroupCode)).AsNoTracking().ToListAsync();
     var typeIds = parts.Select(x => x.PartTypeID).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var types = await db.SerPartTypes.Where(x => x.OrgId == t.OrgId && typeIds.Contains((long?)x.Id)).ToListAsync();
+    var types = await db.SerPartTypes.Where(x => x.OrgId == t.OrgId && typeIds.Contains((long?)x.Id)).AsNoTracking().ToListAsync();
     var partCodes = parts.Select(x => x.PartCode).Distinct().ToList();
     // GiĂ¡ hiá»‡u lá»±c má»›i nháº¥t (RANK() OVER PARTITION BY PartId ORDER BY DateEffect DESC, rn=1, IsActive='1', DateEffect <= now).
     var now = DateTime.Now;
     var prices = await db.PartPrices.Where(x => x.OrgId == t.OrgId && partCodes.Contains(x.PartCode)
             && x.IsActive == "1" && x.EffectiveDate <= now)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var latestPrice = prices.GroupBy(x => x.PartCode)
         .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.EffectiveDate).First());
 
@@ -30107,23 +30107,23 @@ app.MapGet("/api/serviceparts/part-extra", async (AppDbContext db, ITenantContex
     var myCount = await qy.CountAsync();
     var start = Math.Max(0, recordStart ?? 0);
     var count = recordCount is > 0 ? recordCount!.Value : myCount;
-    var parts = await qy.OrderBy(x => x.PartCode).Skip(start).Take(count).ToListAsync();
+    var parts = await qy.OrderBy(x => x.PartCode).Skip(start).Take(count).AsNoTracking().ToListAsync();
 
     var partCodes = parts.Select(x => x.PartCode).Distinct().ToList();
     var partIds = parts.Select(x => x.PartID).Where(x => x != null).Select(x => x!).Distinct().ToList();
     var groupCodes = parts.Select(x => x.PartGroupCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
     var typeIds = parts.Select(x => x.PartTypeID).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var groups = await db.PartGroups.Where(x => x.OrgId == t.OrgId && groupCodes.Contains(x.GroupCode)).ToListAsync();
-    var types = await db.SerPartTypes.Where(x => x.OrgId == t.OrgId && typeIds.Contains((long?)x.Id)).ToListAsync();
-    var extras = await db.PartExtraMsts.Where(x => x.OrgId == t.OrgId && partCodes.Contains(x.PartCode)).ToListAsync();
+    var groups = await db.PartGroups.Where(x => x.OrgId == t.OrgId && groupCodes.Contains(x.GroupCode)).AsNoTracking().ToListAsync();
+    var types = await db.SerPartTypes.Where(x => x.OrgId == t.OrgId && typeIds.Contains((long?)x.Id)).AsNoTracking().ToListAsync();
+    var extras = await db.PartExtraMsts.Where(x => x.OrgId == t.OrgId && partCodes.Contains(x.PartCode)).AsNoTracking().ToListAsync();
     // GiĂ¡ hiá»‡u lá»±c má»›i nháº¥t (RANK() OVER PARTITION BY PartId ORDER BY DateEffect DESC, rn=1, IsActive='1', DateEffect <= now).
     var now = DateTime.Now;
     var prices = await db.PartPrices.Where(x => x.OrgId == t.OrgId && partCodes.Contains(x.PartCode)
-            && x.IsActive == "1" && x.EffectiveDate <= now).ToListAsync();
+            && x.IsActive == "1" && x.EffectiveDate <= now).AsNoTracking().ToListAsync();
     var latestPrice = prices.GroupBy(x => x.PartCode)
         .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.EffectiveDate).First());
     // Tá»“n kho theo vá»‹ trĂ­ (`Ser_Inv_StockBalance`): SUM(InStockQuantity)/SUM(InShipmentQuantity) theo PartID.
-    var balances = await db.SerInvStockBalances.Where(x => x.OrgId == t.OrgId && x.PartID != null && partIds.Contains(x.PartID)).ToListAsync();
+    var balances = await db.SerInvStockBalances.Where(x => x.OrgId == t.OrgId && x.PartID != null && partIds.Contains(x.PartID)).AsNoTracking().ToListAsync();
     var balByPart = balances.GroupBy(x => x.PartID!)
         .ToDictionary(g => g.Key, g => new
         {
@@ -30132,12 +30132,12 @@ app.MapGet("/api/serviceparts/part-extra", async (AppDbContext db, ITenantContex
             LocationId = g.Max(x => x.LocationID),
         });
     // Há»‡ sá»‘ giĂ¡: `isnull(mcpf.Factor, mct.CusFactor)` vá»›i `CusTypeID = NULL` (nguá»“n join cá»©ng NULL).
-    var cpfNull = await db.CusPartFactors.Where(x => x.OrgId == t.OrgId && x.CusTypeID == null && x.PartID != null && partIds.Contains(x.PartID)).ToListAsync();
+    var cpfNull = await db.CusPartFactors.Where(x => x.OrgId == t.OrgId && x.CusTypeID == null && x.PartID != null && partIds.Contains(x.PartID)).AsNoTracking().ToListAsync();
     var cpfByPart = cpfNull.GroupBy(x => x.PartID!).ToDictionary(g => g.Key, g => g.First().Factor);
-    var ctNull = await db.CustomerTypes.Where(x => x.OrgId == t.OrgId && x.CusTypeCode == null).ToListAsync();
+    var ctNull = await db.CustomerTypes.Where(x => x.OrgId == t.OrgId && x.CusTypeCode == null).AsNoTracking().ToListAsync();
     var ctFactor = ctNull.Select(x => x.CusFactor).FirstOrDefault();
     // TST_Mst_Part theo PartCode.
-    var tstParts = await db.TstParts.Where(x => x.OrgId == t.OrgId && partCodes.Contains(x.TSTPartCode)).ToListAsync();
+    var tstParts = await db.TstParts.Where(x => x.OrgId == t.OrgId && partCodes.Contains(x.TSTPartCode)).AsNoTracking().ToListAsync();
     var tstByCode = tstParts.GroupBy(x => x.TSTPartCode).ToDictionary(g => g.Key, g => g.First());
 
     var items = parts.Select(x =>
@@ -30401,7 +30401,7 @@ app.MapGet("/api/reportheaders/one", async (AppDbContext db, ITenantContext t, s
     var q0 = db.ReportHeaders.Where(x => x.OrgId == t.OrgId);
     if (codes.Count > 0) q0 = q0.Where(x => codes.Contains(x.DealerCode));
 
-    var all = await q0.ToListAsync();
+    var all = await q0.AsNoTracking().ToListAsync();
     var one = all.FirstOrDefault();          // Ä‘Ăºng nghÄ©a "top 1 khĂ´ng order by"
     if (one is null) return Results.Ok(new { found = false, dealerFilter = codes });
 
@@ -30718,7 +30718,7 @@ app.MapGet("/api/serpartorders", async (AppDbContext db, ITenantContext t, strin
     if (!string.IsNullOrWhiteSpace(dealer)) qy = qy.Where(x => x.DealerCode == dealer.Trim().ToUpper());
     if (!string.IsNullOrWhiteSpace(status)) qy = qy.Where(x => x.Status == status);
     if (!string.IsNullOrWhiteSpace(q)) qy = qy.Where(x => (x.OrderNo != null && x.OrderNo.Contains(q.ToUpper())) || (x.OrderNoUser != null && x.OrderNoUser.Contains(q.ToUpper())) || (x.VIN != null && x.VIN.Contains(q)));
-    var rows = await qy.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var rows = await qy.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     var sups = await db.SerMstSuppliers.Where(x => x.OrgId == t.OrgId).ToDictionaryAsync(x => x.Id, x => new { x.SupplierCode, x.SupplierName });
     var items = rows.Select(x => new
     {
@@ -30871,7 +30871,7 @@ app.MapGet("/api/partgroups", async (AppDbContext db, ITenantContext t, string? 
         query = query.Where(x => x.ParentID == pid);
     }
     if (!string.IsNullOrWhiteSpace(active)) query = query.Where(x => x.FlagActive == active);
-    var all = await query.OrderBy(x => x.OrderId).ThenBy(x => x.GroupCode).Take(1000).ToListAsync();
+    var all = await query.OrderBy(x => x.OrderId).ThenBy(x => x.GroupCode).Take(1000).AsNoTracking().ToListAsync();
     var items = all.Select(x => new
     {
         x.Id, x.GroupCode, x.GroupName, x.ParentID,
@@ -31384,7 +31384,7 @@ app.MapGet("/api/tvo/customers-used-service", async (AppDbContext db, ITenantCon
                           r.DealerCode,
                           deletionTime = (DateTime?)null, isDeleted = "0",
                           createDateTime = r.CheckInDate, r.LogLUDateTime,
-                      }).Skip(0).Take(n).ToListAsync();
+                      }).Skip(0).Take(n).AsNoTracking().ToListAsync();
 
     return Results.Ok(new
     {
@@ -31951,7 +31951,7 @@ app.MapGet("/api/stockoutorders/search-wh", async (AppDbContext db, ITenantConte
     // cot DealerCode") da LOI THOI. Ap lai bo loc dealerCode (bai hoc #540: tham so nhan vao phai duoc dung).
     if (!string.IsNullOrWhiteSpace(dealerCode)) qy = qy.Where(x => x.DealerCode == dealerCode!.Trim().ToUpperInvariant());
 
-    var orders = await qy.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var orders = await qy.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
 
     var items = orders.Select(o => new
     {
@@ -32431,7 +32431,7 @@ app.MapGet("/api/report/kpi-wh", async (AppDbContext db, ITenantContext t,
 {
     var rows = await db.ReportKpis.Where(x => x.OrgId == t.OrgId)
         .Where(x => string.IsNullOrWhiteSpace(dealerCode) || x.DealerCode == dealerCode!.Trim())
-        .OrderBy(x => x.DealerCode).Take(500).ToListAsync();
+        .OrderBy(x => x.DealerCode).Take(500).AsNoTracking().ToListAsync();
 
     return Results.Ok(new
     {
@@ -33040,7 +33040,7 @@ app.MapPost("/api/warrantyclaims/{id:long}/approve-check", async (long id, AppDb
     // CVC (WarrantyReport.cs:4963) â€” má»i nhĂ¡nh trá»« TC: BCBH pháº£i cĂ³ ÄĂNG 1 cĂ´ng viá»‡c chĂ­nh (ROWSerType = CVC) vĂ  cĂ´ng viá»‡c Ä‘Ă³ thuá»™c danh má»¥c báº£o hĂ nh.
     if (tc is "XM" or "SB" or "PT" or "BT")
     {
-        var cvcItems = await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == id && x.ROWSerType == "CVC").ToListAsync();
+        var cvcItems = await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == id && x.ROWSerType == "CVC").AsNoTracking().ToListAsync();
         if (cvcItems.Count == 0) Deny("InvalidCVC", "BCBH chÆ°a cĂ³ cĂ´ng viá»‡c chĂ­nh!");
         else if (cvcItems.Count > 1) Deny("InvalidCVC", "BCBH cĂ³ nhiá»u hÆ¡n cĂ´ng viá»‡c chĂ­nh!");
         else
@@ -33054,7 +33054,7 @@ app.MapPost("/api/warrantyclaims/{id:long}/approve-check", async (long id, AppDb
     // báº£n tin liá»‡t kĂª Ä‘Ăºng mĂ£ cĂ´ng viá»‡c Ä‘Ă³ (Btl_BulletinDtl.SerCode) vĂ  chÆ°a háº¿t háº¡n. Äáº¿m dĂ²ng join nhÆ° nguá»“n: 0 â‡’ InvalidCVC, >1 â‡’ InvalidCVC.
     if (tc == "BT" && dc == "C")
     {
-        var btItems = await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == id && x.ROWSerType == "CVC" && x.BulletinID != null).ToListAsync();
+        var btItems = await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == id && x.ROWSerType == "CVC" && x.BulletinID != null).AsNoTracking().ToListAsync();
         var btRows = new List<(Bulletin Bul, bool SerInBulletin)>();
         foreach (var it in btItems)
         {
@@ -33116,12 +33116,12 @@ app.MapPost("/api/warrantyclaims/{id:long}/approve-check", async (long id, AppDb
     // WarrantyFile / _VIN / _KM (WarrantyReport.cs:4905, ~5060, ~5120) â€” má»i nhĂ¡nh trá»« TC: áº£nh Ä‘Ă­nh kĂ¨m cá»§a RO.
     if (tc is "XM" or "SB" or "PT" or "BT")
     {
-        var atts = await db.RoAttachments.Where(x => x.OrgId == t.OrgId && x.RONo == c.RONo).ToListAsync();
+        var atts = await db.RoAttachments.Where(x => x.OrgId == t.OrgId && x.RONo == c.RONo).AsNoTracking().ToListAsync();
         // WarrantyFile: loáº¡i báº£o hĂ nh â†’ cĂ¡c loáº¡i áº£nh Báº®T BUá»˜C (trá»« 'KHAC') pháº£i cĂ³ Ă­t nháº¥t 1 áº£nh theo ROWPTCode.
         var wt = await db.ROWarrantyTypes.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.ROWTypeCode == tc && x.ROWTypeDtlCode == dc);
         if (wt is not null)
         {
-            var required = await db.ROWarrantyTypePhotos.Where(x => x.OrgId == t.OrgId && x.ROWarrantyTypeId == wt.Id && x.ROWPTCode != "KHAC").ToListAsync();
+            var required = await db.ROWarrantyTypePhotos.Where(x => x.OrgId == t.OrgId && x.ROWarrantyTypeId == wt.Id && x.ROWPTCode != "KHAC").AsNoTracking().ToListAsync();
             var missingPhotos = required.Where(p => !atts.Any(a => a.ROWPTCode == p.ROWPTCode)).Select(p => p.ROWPTCode).ToList();
             if (missingPhotos.Count > 0) Deny("InvalidWarrantyFile", "BCBH chÆ°a Ä‘á»§ loáº¡i áº£nh!", new { missing = missingPhotos });
         }
@@ -33206,7 +33206,7 @@ app.MapPost("/api/warrantyclaims/{id:long}/approve-check", async (long id, AppDb
                 Deny("InvalidKM", "Xe Ä‘Ă£ cháº¡y Ä‘Æ°á»£c hÆ¡n 10,000 KM tá»« khi Phá»¥ tĂ¹ng chĂ­nh Ä‘Ă£ Ä‘Æ°á»£c thay tháº¿!", ctx);
             // WarrantyFile_KM1 (WarrantyReport.cs:5779, gá»i cuá»‘i `CreatedDate_OtherROActualDeliveryDate`): Ä‘Ăºng 1 áº£nh KM1; giĂ¡ trá»‹ nháº­p (Remark) khĂ´ng rá»—ng,
             // lĂ  sá»‘, vĂ  báº±ng Km cá»§a RO cĂ³ phá»¥ tĂ¹ng chĂ­nh Ä‘Ă£ giao xe gáº§n nháº¥t.
-            var km1Photos = await db.RoAttachments.Where(a => a.OrgId == t.OrgId && a.RONo == c.RONo && a.ROWPTCode == "KM1").ToListAsync();
+            var km1Photos = await db.RoAttachments.Where(a => a.OrgId == t.OrgId && a.RONo == c.RONo && a.ROWPTCode == "KM1").AsNoTracking().ToListAsync();
             if (km1Photos.Count == 0) Deny("InvalidWarrantyFile_KM1", "BCBH chÆ°a cĂ³ áº£nh KM1!");
             else if (km1Photos.Count > 1) Deny("InvalidWarrantyFile_KM1", "BCBH cĂ³ nhiá»u hÆ¡n 1 áº£nh KM1!");
             else
@@ -33282,25 +33282,25 @@ app.MapGet("/api/warrantyclaims/report/main-part", async (AppDbContext db, ITena
     var partCodes = (partCodeList ?? "").Split(new[] { '|', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
     var claims = await db.ServiceWarrantyClaims.Where(x => x.OrgId == t.OrgId && x.WarrantyStatus == "Accepted"
-        && x.CreatedAt >= dateFrom && x.CreatedAt <= toDate).ToListAsync();
+        && x.CreatedAt >= dateFrom && x.CreatedAt <= toDate).AsNoTracking().ToListAsync();
     var claimIds = claims.Select(x => x.Id).ToList();
     var itemsQ = db.WarrantyClaimPartItems.Where(x => x.OrgId == t.OrgId && claimIds.Contains(x.ClaimId)
         && (x.FlagMainPart == "1" || x.RowPartType == "PTC")
         && (x.WarrantyStatus == null || x.WarrantyStatus == "ACCE"));
     if (partCodes.Count > 0) itemsQ = itemsQ.Where(x => partCodes.Contains(x.PartCode));
-    var items = await itemsQ.ToListAsync();
+    var items = await itemsQ.AsNoTracking().ToListAsync();
 
     var roNos = claims.Select(c => c.RONo).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var ros = await db.RepairOrders.Where(x => x.OrgId == t.OrgId && roNos.Contains(x.RONo)).ToListAsync();
+    var ros = await db.RepairOrders.Where(x => x.OrgId == t.OrgId && roNos.Contains(x.RONo)).AsNoTracking().ToListAsync();
     var dealerCodes = claims.Select(c => c.DealerCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var dealers = await db.Dealers.Where(x => x.OrgId == t.OrgId && dealerCodes.Contains(x.DealerCode)).ToListAsync();
+    var dealers = await db.Dealers.Where(x => x.OrgId == t.OrgId && dealerCodes.Contains(x.DealerCode)).AsNoTracking().ToListAsync();
     var carIds = claims.Select(c => c.CarID).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var cars = await db.ServiceCars.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarID)).ToListAsync();
+    var cars = await db.ServiceCars.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarID)).AsNoTracking().ToListAsync();
     // #981: nguá»“n cĂ²n ná»‘i `Ser_MST_Model` theo `sc.ModelID` (Model/ProductionCode/ModelName) vĂ 
     // `Mst_VINModelOrginal` theo 4-5 kĂ½ tá»± Ä‘áº§u VIN (`Model_CarSv`/`OrginalCode`) â€” chÆ°a tá»«ng ghĂ©p.
     var modelIds = cars.Select(x => x.ModelCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var models = await db.ServiceModels.Where(x => x.OrgId == t.OrgId && modelIds.Contains(x.ModelCode)).ToListAsync();
-    var vinModels = await db.MstVinModelOrginals.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var models = await db.ServiceModels.Where(x => x.OrgId == t.OrgId && modelIds.Contains(x.ModelCode)).AsNoTracking().ToListAsync();
+    var vinModels = await db.MstVinModelOrginals.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
     var rows = items.GroupBy(x => new { x.ClaimId, x.PartCode }).Select(g =>
     {
@@ -33388,7 +33388,7 @@ app.MapGet("/api/warrantyclaims/{claimNo}/prior-part-delivery", async (string cl
 
     // Vi FIX ho so RUI RO: dung Id (auto-increment tuan tu that trong 1 CSDL) thay ROID da bao rui ro o tren.
     var priorRos = await db.RepairOrders.Where(x => x.OrgId == t.OrgId && x.CarID == claim.CarID
-        && x.Id < thisRo.Id && x.ActualDeliveryDate != null && x.Status != "REJ").OrderByDescending(x => x.ActualDeliveryDate).ToListAsync();
+        && x.Id < thisRo.Id && x.ActualDeliveryDate != null && x.Status != "REJ").OrderByDescending(x => x.ActualDeliveryDate).AsNoTracking().ToListAsync();
     DateTime? priorDate = null; string? priorRoNo = null;
     foreach (var pr in priorRos)
     {
@@ -33648,10 +33648,10 @@ app.MapGet("/api/warrantyclaims/report/htc", async (AppDbContext db, ITenantCont
     if (rowId is not null) query = query.Where(x => x.Id == rowId.Value);        // #5772: strROWID "=" exact
     if (!string.IsNullOrWhiteSpace(roId)) query = query.Where(x => x.ROID == roId.Trim());   // #5772: strROID "=" exact
     if (!string.IsNullOrWhiteSpace(plateNo)) query = query.Where(x => x.PlateNo != null && x.PlateNo.Contains(plateNo.Trim()));   // #5772: strPlateNo "like %...%"
-    var claims = await query.OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync();
+    var claims = await query.OrderByDescending(x => x.CreatedAt).Take(500).AsNoTracking().ToListAsync();
 
     var carIds = claims.Select(x => x.CarID).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var cars = await db.ServiceCars.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarID)).ToListAsync();
+    var cars = await db.ServiceCars.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarID)).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(frameNo))   // #5772: strFrameNo "like %...%" (khac vinPrefix la StartsWith)
     {
         var frameMatchIds = cars.Where(x => (x.FrameNo ?? "").Contains(frameNo.Trim(), StringComparison.OrdinalIgnoreCase)).Select(x => x.CarID).ToHashSet();
@@ -33668,32 +33668,32 @@ app.MapGet("/api/warrantyclaims/report/htc", async (AppDbContext db, ITenantCont
         claims = claims.Where(c => c.CarID == null || !excludeIds.Contains(c.CarID)).ToList();
     }
     var dealerCodesUsed = claims.Select(x => x.DealerCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var dealers = await db.Dealers.Where(x => x.OrgId == t.OrgId && dealerCodesUsed.Contains(x.DealerCode)).ToListAsync();
+    var dealers = await db.Dealers.Where(x => x.OrgId == t.OrgId && dealerCodesUsed.Contains(x.DealerCode)).AsNoTracking().ToListAsync();
     if (warrantyStaff.Count > 0)
     {
         var staffDealerCodes = dealers.Where(d => d.WarrantyStaffInCharge != null && warrantyStaff.Contains(d.WarrantyStaffInCharge)).Select(d => d.DealerCode).ToHashSet();
         claims = claims.Where(c => c.DealerCode != null && staffDealerCodes.Contains(c.DealerCode)).ToList();
     }
     var claimIds = claims.Select(x => x.Id).ToList();
-    var svcItems = await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && claimIds.Contains(x.ClaimId)).ToListAsync();
-    var partItems = await db.WarrantyClaimPartItems.Where(x => x.OrgId == t.OrgId && claimIds.Contains(x.ClaimId)).ToListAsync();
+    var svcItems = await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && claimIds.Contains(x.ClaimId)).AsNoTracking().ToListAsync();
+    var partItems = await db.WarrantyClaimPartItems.Where(x => x.OrgId == t.OrgId && claimIds.Contains(x.ClaimId)).AsNoTracking().ToListAsync();
     // #978: nguá»“n `td.*, ro.RONo, ro.StartDate, ro.FinishedDate, ro.FrameNo, ro.PlateNo, ro.BatteryNo,
     // ro.SerialNo, ro.WarrantyExpiresDate, car.CusConfirmedWarrantyDate` â€” port cÅ© chá»‰ láº¥y FrameNo qua xe,
     // bá» sĂ³t toĂ n bá»™ cá»¥m ngĂ y/PT á»Ÿ cáº¥p Lá»†NH Sá»¬A (RepairOrder) nĂ y.
     var roNos = claims.Where(x => x.RONo != null).Select(x => x.RONo!).Distinct().ToList();
-    var ros = await db.RepairOrders.Where(x => x.OrgId == t.OrgId && roNos.Contains(x.RONo)).ToListAsync();
+    var ros = await db.RepairOrders.Where(x => x.OrgId == t.OrgId && roNos.Contains(x.RONo)).AsNoTracking().ToListAsync();
     // #979: nguá»“n ná»‘i thĂªm `smstrwt` (tĂªn loáº¡i BCBH), `smpt` (mĂ£+tĂªn PT Lá»–I qua `td.PartIDError`),
     // vĂ  hai báº£ng táº¡m CVC/PTC (dĂ²ng CĂ”NG/PT Ä‘Æ°á»£c Ä‘Ă¡nh dáº¥u "chĂ­nh" cá»§a Ä‘á» nghá»‹) â€” 5 cá»¥m cá»™t port cÅ©
     // chÆ°a tá»«ng ghĂ©p dĂ¹ entity liĂªn quan Ä‘Ă£ cĂ³ sáºµn tá»« trÆ°á»›c (#369/#396).
-    var rowTypeMasterList = await db.ROWarrantyTypes.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var rowTypeMasterList = await db.ROWarrantyTypes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var partIdsError = claims.Where(x => x.PartIDError != null).Select(x => x.PartIDError!).Distinct().ToList();
-    var errorParts = await db.ServiceParts.Where(x => x.OrgId == t.OrgId && x.PartID != null && partIdsError.Contains(x.PartID!)).ToListAsync();
+    var errorParts = await db.ServiceParts.Where(x => x.OrgId == t.OrgId && x.PartID != null && partIdsError.Contains(x.PartID!)).AsNoTracking().ToListAsync();
     // #984: nguá»“n cĂ²n tráº£ riĂªng "Láº¥y ra log" (`Ser_ROWarrantyReportTransaction â€¦ and rt.CurrentStatus <> 'PEND'`)
     // trong CĂ™NG DataSet â€” port cÅ© cĂ³ endpoint riĂªng (`ServiceWarrantyClaimTransactions`) nhÆ°ng chÆ°a tá»«ng
     // nhĂºng vĂ o chĂ­nh #895 khi `includeDetail=true`.
     var claimTransactions = includeDetail
         // merge: doc tu bang THUC SU duoc ghi (ban twin ServiceWarrantyClaimTransaction chua tung co dong INSERT)
-        ? await db.WarrantyClaimTransactions.Where(x => x.OrgId == t.OrgId && claimIds.Contains(x.ClaimId) && x.CurrentStatus != "PEND").ToListAsync()
+        ? await db.WarrantyClaimTransactions.Where(x => x.OrgId == t.OrgId && claimIds.Contains(x.ClaimId) && x.CurrentStatus != "PEND").AsNoTracking().ToListAsync()
         : new List<WarrantyClaimTransaction>();
     static string? WarrantyStatusText(string? code) => code switch
     {
@@ -35632,7 +35632,7 @@ app.MapGet("/api/servicepackages/{id}/detail", async (long id, AppDbContext db, 
     // (`BizCarSv.ServicePackage.cs:1707` pháº§n/`:1758` dá»‹ch vá»¥). Port cÅ© chá»‰ tráº£ giĂ¡ CHá»T trĂªn gĂ³i
     // (Price/Amount) â€” thiáº¿u bá»™ giĂ¡ HIá»†N HĂ€NH trong danh má»¥c (NewPrice/NewVAT/NewAmount) Ä‘á»ƒ mĂ n táº¡o
     // lá»‡nh sá»­a chá»¯a tá»« gĂ³i cho ngÆ°á»i dĂ¹ng tháº¥y chĂªnh lá»‡ch giĂ¡ tá»« lĂºc láº­p gĂ³i Ä‘áº¿n hĂ´m nay.
-    var svcRows551 = await db.ServicePackageServices.Where(x => x.OrgId == t.OrgId && x.ServicePackageId == id).ToListAsync();
+    var svcRows551 = await db.ServicePackageServices.Where(x => x.OrgId == t.OrgId && x.ServicePackageId == id).AsNoTracking().ToListAsync();
     var svcCodes551 = svcRows551.Select(x => x.SerCode).ToList();
     var svcMaster551 = (await db.ServiceItemMsts.Where(m => m.OrgId == t.OrgId && svcCodes551.Contains(m.SerCode))
         .Select(m => new { m.SerCode, m.Price, m.Vat, m.StdManHour, m.FlagWarranty }).ToListAsync())
@@ -35652,7 +35652,7 @@ app.MapGet("/api/servicepackages/{id}/detail", async (long id, AppDbContext db, 
         };
     }).ToList();
 
-    var partRows551 = await db.ServicePackageParts.Where(x => x.OrgId == t.OrgId && x.ServicePackageId == id).ToListAsync();
+    var partRows551 = await db.ServicePackageParts.Where(x => x.OrgId == t.OrgId && x.ServicePackageId == id).AsNoTracking().ToListAsync();
     var partCodes551 = partRows551.Select(x => x.PartCode).ToList();
     var partMaster551 = (await db.ServiceParts.Where(p => p.OrgId == t.OrgId && partCodes551.Contains(p.PartCode))
         .Select(p => new { p.PartCode, p.PartID, p.Price, p.VAT, p.FlagInTST }).ToListAsync())
@@ -36864,7 +36864,7 @@ app.MapGet("/api/trainingparticipants/progress", async (
         q = q.Where(x => courseIdsFiltered.Contains(x.CourseId));
     }
 
-    var rows = await q.OrderBy(x => x.SMHyundaiCode).ThenBy(x => x.OrganizeDate).Take(1000).ToListAsync();
+    var rows = await q.OrderBy(x => x.SMHyundaiCode).ThenBy(x => x.OrganizeDate).Take(1000).AsNoTracking().ToListAsync();
     var courseIdsOfRows = rows.Select(r => r.CourseId).Distinct().ToList();
     var courses = await db.TrainingCourses
         .Where(c => c.OrgId == t.OrgId && courseIdsOfRows.Contains(c.Id))
@@ -36936,7 +36936,7 @@ app.MapGet("/api/salesmancerts", async (AppDbContext db, ITenantContext t, strin
     if (!string.IsNullOrWhiteSpace(smType)) qry = qry.Where(x => x.SMType == smType);
     if (!string.IsNullOrWhiteSpace(smHyundaiCode)) qry = qry.Where(x => x.SMHyundaiCode.Contains(smHyundaiCode!));   // #5868: LIKE Ä‘Ăºng 1 cá»™t
     if (!string.IsNullOrWhiteSpace(q)) qry = qry.Where(x => x.SMHyundaiCode.Contains(q!) || x.CertificateCode.Contains(q!) || x.CertificateName!.Contains(q!));
-    var rows = await qry.OrderBy(x => x.SMHyundaiCode).Take(500).ToListAsync();
+    var rows = await qry.OrderBy(x => x.SMHyundaiCode).Take(500).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(smName))
     {
         var hyundaiCodes = rows.Select(r => r.SMHyundaiCode).Distinct().ToList();
@@ -37129,7 +37129,7 @@ app.MapGet("/api/salesmancerts/progress", async (
     if (to.HasValue) q = q.Where(x => x.EffStartDate <= to);
 
     // LÆ°á»›i nguá»“n hiá»ƒn thá»‹ kĂ¨m TĂN NVBH láº¥y tá»« Mst_DlSalesMan (join), nĂªn pháº£i ghĂ©p á»Ÿ Ä‘Ă¢y.
-    var rows = await q.OrderBy(x => x.SMHyundaiCode).ThenBy(x => x.EffStartDate).Take(1000).ToListAsync();
+    var rows = await q.OrderBy(x => x.SMHyundaiCode).ThenBy(x => x.EffStartDate).Take(1000).AsNoTracking().ToListAsync();
     var smCodes = rows.Select(r => r.SMHyundaiCode).Distinct().ToList();
     var smNames = await db.DlSalesMen
         .Where(x => x.OrgId == t.OrgId && smCodes.Contains(x.SMHyundaiCode))
@@ -38239,7 +38239,7 @@ app.MapGet("/api/rowarranty-reports", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(frameNo)) qy = qy.Where(x => x.Vin == frameNo!.Trim().ToUpperInvariant());
     if (!string.IsNullOrWhiteSpace(plateNo)) qy = qy.Where(x => x.PlateNo == plateNo!.Trim().ToUpperInvariant());
 
-    var claims = await qy.OrderBy(x => x.Id).Take(500).ToListAsync();
+    var claims = await qy.OrderBy(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     var roNos = claims.Select(c => c.RONo).Where(x => x != null).Distinct().ToList();
     var ros = await db.RepairOrders.Where(r => r.OrgId == t.OrgId && roNos.Contains(r.RONo))
         .Select(r => new { r.RONo, r.Vin, r.LicensePlate }).ToListAsync();
@@ -38890,8 +38890,8 @@ app.MapGet("/api/parts/opening-stock", async (AppDbContext db, ITenantContext t,
                                            && (x.Status == null || !EXCLUDED.Contains(x.Status)));
 
     // Nguá»“n dĂ¹ng "<" (khĂ´ng pháº£i "<=") â‡’ giao dá»‹ch ÄĂNG ngĂ y má»‘c bá»‹ loáº¡i. Giá»¯ 1:1, Ä‘áº¿m sá»‘ bá»‹ loáº¡i.
-    var inRows = await baseQ.Where(x => x.DateIn != null && x.DateIn < mark).ToListAsync();
-    var outRows = await baseQ.Where(x => x.DateOut != null && x.DateOut < mark).ToListAsync();
+    var inRows = await baseQ.Where(x => x.DateIn != null && x.DateIn < mark).AsNoTracking().ToListAsync();
+    var outRows = await baseQ.Where(x => x.DateOut != null && x.DateOut < mark).AsNoTracking().ToListAsync();
     var droppedAtMarkDate = await baseQ.CountAsync(x => (x.DateIn != null && x.DateIn == mark)
                                                        || (x.DateOut != null && x.DateOut == mark));
 
@@ -39468,7 +39468,7 @@ app.MapGet("/api/tstparts/dealer-net-price/last-batch", async (AppDbContext db, 
 {
     var header = await db.RptDealerNetPrices.Where(x => x.OrgId == t.OrgId).OrderByDescending(x => x.RptID).FirstOrDefaultAsync();
     if (header is null) return Results.Ok(new { header = (object?)null, lines = Array.Empty<object>() });
-    var lines = await db.RptDealerNetPriceDetails.Where(x => x.OrgId == t.OrgId && x.RptID == header.RptID).ToListAsync();
+    var lines = await db.RptDealerNetPriceDetails.Where(x => x.OrgId == t.OrgId && x.RptID == header.RptID).AsNoTracking().ToListAsync();
     return Results.Ok(new
     {
         header = new { header.RptID, header.CreatedDateTime, header.CreatedBy, header.FilePath },
@@ -39536,7 +39536,7 @@ app.MapGet("/api/orderparts/hmc-report/last-batch", async (AppDbContext db, ITen
 {
     var header = await db.RptPartsOrderDetails.Where(x => x.OrgId == t.OrgId).OrderByDescending(x => x.RptID).FirstOrDefaultAsync();
     if (header is null) return Results.Ok(new { header = (object?)null, lines = Array.Empty<object>() });
-    var lines = await db.RptPartsOrderDetailParts.Where(x => x.OrgId == t.OrgId && x.RptID == header.RptID).ToListAsync();
+    var lines = await db.RptPartsOrderDetailParts.Where(x => x.OrgId == t.OrgId && x.RptID == header.RptID).AsNoTracking().ToListAsync();
     return Results.Ok(new
     {
         header = new { header.RptID, header.CreatedDateTime, header.CreatedBy, header.FilePath },
@@ -39617,7 +39617,7 @@ app.MapGet("/api/reports/dubaodathang-5t-htmv/{rptDBDH5TCode}", async (string rp
 {
     var header = await db.RptDuBaoDatHang5THTMVs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RptDBDH5TCode == rptDBDH5TCode);
     if (header is null) return Results.NotFound(new { error = "ErrHTC.Rpt_DuBaoDatHang5THTMV_NotFound", rptDBDH5TCode });
-    var details = await db.RptDuBaoDatHang5THTMVDetails.Where(x => x.OrgId == t.OrgId && x.RptDBDH5TCode == rptDBDH5TCode).ToListAsync();
+    var details = await db.RptDuBaoDatHang5THTMVDetails.Where(x => x.OrgId == t.OrgId && x.RptDBDH5TCode == rptDBDH5TCode).AsNoTracking().ToListAsync();
 
     static decimal TBBH(decimal totalStorage, decimal qtyChoose, decimal qtyPlanMonth)
         => qtyChoose == 0 ? 0 : (totalStorage + qtyPlanMonth) / qtyChoose - 3;
@@ -40844,7 +40844,7 @@ app.MapGet("/api/assignmentworks/search", async (AppDbContext db, ITenantContext
     var awIds = rows.Select(r => r.Id).ToList();
     var roNos = rows.Select(r => r.RONo).Distinct().ToList();
     var engs = await db.SerAssignmentWorkEngineers
-        .Where(e => e.OrgId == t.OrgId && awIds.Contains(e.AssignmentWorkId)).ToListAsync();
+        .Where(e => e.OrgId == t.OrgId && awIds.Contains(e.AssignmentWorkId)).AsNoTracking().ToListAsync();
     // Ba nguyen nhan mat dong cua nguon â€” Mini DEM thay vi bo im lang.
     var engineerNos = await db.ServiceEngineers.Where(e => e.OrgId == t.OrgId)
         .Select(e => e.EngineerNo).ToListAsync();
@@ -40898,12 +40898,12 @@ app.MapGet("/api/_meta/buildclause-missing-operator-sweep", () => Results.Ok(new
 app.MapGet("/api/partquotes/part-report", async (AppDbContext db, ITenantContext t,
     string? dealerCode, string? quoteNo) =>
 {
-    var all = await db.PartQuotes.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var all = await db.PartQuotes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var qn = (quoteNo ?? "").Trim();
     var heads = all.Where(x => qn.Length == 0 || x.QuoteNo == qn).ToList();
     var ids = heads.Select(h => h.Id).ToList();
     var lines = await db.PartQuoteLines
-        .Where(l => l.OrgId == t.OrgId && ids.Contains(l.PartQuoteId)).ToListAsync();
+        .Where(l => l.OrgId == t.OrgId && ids.Contains(l.PartQuoteId)).AsNoTracking().ToListAsync();
     var rows = lines.Select(l =>
     {
         var head = heads.First(h => h.Id == l.PartQuoteId);
@@ -41645,7 +41645,7 @@ app.MapGet("/api/stockadjs/dealer", async (AppDbContext db, ITenantContext t,
     if (dateList.Count > 0) q = q.Where(x => x.StockAdjDate != null && dateList.Contains(x.StockAdjDate.Value.ToString("yyyy-MM-dd")));
     if (statusListV.Count > 0) q = q.Where(x => statusListV.Contains(x.Status));
     if (userList.Count > 0) q = q.Where(x => x.CreatedBy != null && userList.Contains(x.CreatedBy));
-    var rows = await q.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var rows = await q.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
 
     // Nguon: join sys_user u on tt.UserCreate = u.UserCode AND tt.DealerCode = u.DealerCode (INNER â‡’ nuot phieu).
     var users = await db.SysUsers.Where(u => u.OrgId == t.OrgId)
@@ -41657,14 +41657,14 @@ app.MapGet("/api/stockadjs/dealer", async (AppDbContext db, ITenantContext t,
     if (wantDetail)
     {
         var adjIds = rows.Select(x => x.Id).ToList();
-        var lines = await db.StockAdjLines.Where(l => l.OrgId == t.OrgId && adjIds.Contains(l.StockAdjId)).ToListAsync();
+        var lines = await db.StockAdjLines.Where(l => l.OrgId == t.OrgId && adjIds.Contains(l.StockAdjId)).AsNoTracking().ToListAsync();
         // inner join Ser_MST_part p on td.partid = p.partId â‡’ chi giu dong co phu tung trong danh muc.
         var partCodes = lines.Select(l => l.PartCode).Distinct().ToList();
         var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId && partCodes.Contains(p.PartCode))
             .Select(p => new { p.PartCode, p.PartID, p.PartName, p.Unit }).ToListAsync();
         var partByCode = parts.ToDictionary(p => p.PartCode, p => p);
         // inner join ser_inv_stockbalance sb on td.partid = sb.partid and td.BalanceLocationId = sb.LocationId â‡’ nuot dong.
-        var balances = await db.SerInvStockBalances.Where(b => b.OrgId == t.OrgId).ToListAsync();
+        var balances = await db.SerInvStockBalances.Where(b => b.OrgId == t.OrgId).AsNoTracking().ToListAsync();
         detail = lines
             .Where(l => partByCode.ContainsKey(l.PartCode))
             .Select(l =>
@@ -42563,7 +42563,7 @@ app.MapGet("/api/jdpowerterms/eligible", async (AppDbContext db, ITenantContext 
     string? cusCode, string? dealerCode, string? roNo) =>
 {
     var terms = await db.JDPowerTerms.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1")
-        .OrderBy(x => x.Id).ToListAsync();
+        .OrderBy(x => x.Id).AsNoTracking().ToListAsync();
     if (terms.Count == 0)
         return Results.BadRequest(new { error = "ChÆ°a khai ká»³ kháº£o sĂ¡t J.D. Power nĂ o Ä‘ang hiá»‡u lá»±c." });
 
@@ -42588,7 +42588,7 @@ app.MapGet("/api/jdpowerterms/eligible", async (AppDbContext db, ITenantContext 
     if (!string.IsNullOrWhiteSpace(roNo)) qy = qy.Where(x => x.RONo == roNo!.Trim().ToUpperInvariant());
 
     // Nguá»“n lá»c hĂ£ng xe trĂªn `Ser_Car.TradeMarkCode`; MiniHTC ná»‘i xe qua sá»‘ khung cá»§a lá»‡nh.
-    var rows = await qy.OrderBy(x => x.RONo).Take(50).ToListAsync();
+    var rows = await qy.OrderBy(x => x.RONo).Take(50).AsNoTracking().ToListAsync();
     var vins = rows.Select(x => x.Vin).ToList();
     var hyundaiVins = (await db.ServiceCars
             .Where(c => c.OrgId == t.OrgId && c.FrameNo != null && vins.Contains(c.FrameNo))
@@ -42686,7 +42686,7 @@ app.MapGet("/api/osveloca/stockout/{stockOutId}", async (string stockOutId, AppD
     if (!notSynced)
         return Results.Ok(new { stockOutId = id, alreadySynced = true, tables = (object?)null,
             sourceReturnsEmptyTablesHere = "nguon tra SAU bang RONG va KHONG bao loi" });
-    var lines = await db.PartStockOutLines.Where(x => x.OrgId == t.OrgId && x.StockOutId == head.Id).ToListAsync();
+    var lines = await db.PartStockOutLines.Where(x => x.OrgId == t.OrgId && x.StockOutId == head.Id).AsNoTracking().ToListAsync();
     // Nguá»“n: Filter = 1 dĂ²ng/chi tiáº¿t; GrpBy = gá»™p theo (phiáº¿u, mĂ£ PT). Mini gá»™p tÆ°Æ¡ng Ä‘Æ°Æ¡ng.
     var cover = lines.GroupBy(l => l.PartCode).Select(g =>
     {
@@ -42733,7 +42733,7 @@ app.MapGet("/api/osveloca/stockin/{stockInId}", async (string stockInId, AppDbCo
             stockInId = id, alreadySynced = true, tables = (object?)null,
             sourceReturnsEmptyTablesHere = "nguon tra NAM bang RONG va KHONG bao loi => ben goi phai tu hieu rong = da dong bo",
         });
-    var lines = await db.PartStockInLines.Where(x => x.OrgId == t.OrgId && x.StockInId == head.Id).ToListAsync();
+    var lines = await db.PartStockInLines.Where(x => x.OrgId == t.OrgId && x.StockInId == head.Id).AsNoTracking().ToListAsync();
     return Results.Ok(new
     {
         stockInId = id, alreadySynced = false,
@@ -42971,7 +42971,7 @@ app.MapGet("/api/osveloca/ro/{roNo}/products", async (string roNo, AppDbContext 
         .Select(s => s.SerCode).Distinct().ToListAsync();
 
     // NhĂ¡nh PRODUCT â€” phá»¥ tĂ¹ng. MĂ£ náº±m á»Ÿ BA Ă´, Ä‘Ăºng nguá»“n.
-    var products = (await db.ServiceParts.Where(x => x.OrgId == t.OrgId && partCodes.Contains(x.PartCode)).ToListAsync())
+    var products = (await db.ServiceParts.Where(x => x.OrgId == t.OrgId && partCodes.Contains(x.PartCode)).AsNoTracking().ToListAsync())
         .Select(x => new
         {
             roNo, x.DealerCode,
@@ -42985,7 +42985,7 @@ app.MapGet("/api/osveloca/ro/{roNo}/products", async (string roNo, AppDbContext 
         }).ToList<object>();
 
     // NhĂ¡nh SERVICE â€” dá»‹ch vá»¥, Ä‘Æ¡n vá»‹ Ä‘Ă³ng cá»©ng "Láº§n".
-    var services = (await db.ServiceItemMsts.Where(x => x.OrgId == t.OrgId && serCodes.Contains(x.SerCode)).ToListAsync())
+    var services = (await db.ServiceItemMsts.Where(x => x.OrgId == t.OrgId && serCodes.Contains(x.SerCode)).AsNoTracking().ToListAsync())
         .Select(x => new
         {
             roNo, x.DealerCode,
@@ -43108,7 +43108,7 @@ app.MapGet("/api/osveloca/ro/{roNo}/catalogs", async (string roNo, AppDbContext 
     var cavityIds = aw is null ? new List<string>()
         : (await db.SerAssignmentWorkStages.Where(s => s.OrgId == t.OrgId && s.AssignmentWorkId == aw.Id)
             .Select(s => s.CavityId).ToListAsync()).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var cavities = (await db.Cavities.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var cavities = (await db.Cavities.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(c => cavityIds.Contains(c.Id.ToString()))
         .Select(c => new
         {
@@ -43278,7 +43278,7 @@ app.MapGet("/api/osveloca/ro/{roNo}/insurance", async (string roNo, AppDbContext
 app.MapGet("/api/osveloca/ro/{roNo}/care72h", async (string roNo, AppDbContext db, ITenantContext t) =>
 {
     roNo = roNo.Trim().ToUpperInvariant();
-    var rows = await db.CustomerCares.Where(c => c.OrgId == t.OrgId && c.RONo == roNo).ToListAsync();
+    var rows = await db.CustomerCares.Where(c => c.OrgId == t.OrgId && c.RONo == roNo).AsNoTracking().ToListAsync();
 
     // MiniHTC lÆ°u nhĂ£n tiáº¿ng Anh; Ă¡nh xáº¡ sang tá»« vá»±ng Veloca Ä‘Ăºng báº£ng mĂ£ CHá»® cá»§a Table 18.
     static string? StatusOf(string? s) => s switch
@@ -43312,7 +43312,7 @@ app.MapGet("/api/osveloca/ro/{roNo}/care72h", async (string roNo, AppDbContext d
 app.MapGet("/api/osveloca/ro/{roNo}/maintenance-reminder", async (string roNo, AppDbContext db, ITenantContext t) =>
 {
     roNo = roNo.Trim().ToUpperInvariant();
-    var rows = await db.CustomerCareMaces.Where(c => c.OrgId == t.OrgId && c.RONo == roNo).ToListAsync();
+    var rows = await db.CustomerCareMaces.Where(c => c.OrgId == t.OrgId && c.RONo == roNo).AsNoTracking().ToListAsync();
 
     // Báº£ng mĂ£ Sá» cá»§a nguá»“n; MiniHTC lÆ°u nhĂ£n chá»¯ nĂªn cháº¥p nháº­n cáº£ hai.
     // â ï¸ Tráº¡ng thĂ¡i thá»© ba: nguá»“n `'2'` = CANCEL, cĂ²n MiniHTC Ä‘áº·t tĂªn `NotContacted` â€” khĂ¡c nghÄ©a,
@@ -43359,8 +43359,8 @@ app.MapGet("/api/osveloca/ro/{roNo}", async (string roNo, AppDbContext db, ITena
 
     static string? Utc(DateTime? v) => v is null ? null : v.Value.AddHours(-7).ToString("yyyy-MM-dd HH:mm:ss");
 
-    var svc = await db.RoServiceItems.Where(i => i.OrgId == t.OrgId && i.RoId == r.Id).ToListAsync();
-    var prt = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && p.RoId == r.Id).ToListAsync();
+    var svc = await db.RoServiceItems.Where(i => i.OrgId == t.OrgId && i.RoId == r.Id).AsNoTracking().ToListAsync();
+    var prt = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && p.RoId == r.Id).AsNoTracking().ToListAsync();
 
     decimal svcAfterVat = svc.Sum(i => i.Factor * i.Price * (1m + i.Vat * 0.01m));
     decimal prtAfterVat = prt.Sum(p => p.Factor * p.UnitPrice * p.NeedQty * (1m + p.Vat * 0.01m));
@@ -43509,7 +43509,7 @@ app.MapGet("/api/osveloca/ro/{roNo}/parts", async (string roNo, AppDbContext db,
         .OrderBy(i => i.Id).Select(i => i.ROType).FirstOrDefaultAsync();
     var repairTypeForAllParts = RepairTypeOf(firstService);
 
-    var parts = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && p.RoId == ro.Id).ToListAsync();
+    var parts = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && p.RoId == ro.Id).AsNoTracking().ToListAsync();
     var roStatusPart = ro.Status switch { "Paid" => "PAIDED", "Finished" => "FINISH", _ => (string?)null };
 
     var lines = parts.Select(p =>
@@ -43565,7 +43565,7 @@ app.MapGet("/api/osveloca/ro/{roNo}/services", async (string roNo, AppDbContext 
     var ro = await db.RepairOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RONo == roNo);
     if (ro is null) return Results.NotFound(new { roNo });
 
-    var items = await db.RoServiceItems.Where(i => i.OrgId == t.OrgId && i.RoId == ro.Id).ToListAsync();
+    var items = await db.RoServiceItems.Where(i => i.OrgId == t.OrgId && i.RoId == ro.Id).AsNoTracking().ToListAsync();
 
     static string? RepairTypeOf(string? roType) => roType switch
     {
@@ -43707,7 +43707,7 @@ app.MapGet("/api/osveloca/ro/{roNo}/schedule", async (string roNo, AppDbContext 
     // (2) Lá»‹ch cĂ´ng Ä‘oáº¡n â€” tá»« phĂ¢n cĂ´ng cĂ´ng viá»‡c cá»§a lá»‡nh.
     var aw = await db.SerAssignmentWorks.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RONo == roNo);
     var stages = aw is null ? new List<SerAssignmentWorkStage>()
-        : await db.SerAssignmentWorkStages.Where(x => x.OrgId == t.OrgId && x.AssignmentWorkId == aw.Id).ToListAsync();
+        : await db.SerAssignmentWorkStages.Where(x => x.OrgId == t.OrgId && x.AssignmentWorkId == aw.Id).AsNoTracking().ToListAsync();
 
     var cavityNos = (await db.Cavities.Where(c => c.OrgId == t.OrgId)
             .Select(c => new { c.Id, c.CavityNo }).ToListAsync())
@@ -44297,7 +44297,7 @@ app.MapGet("/api/reports/car-price-change-history", async (
     if (!string.IsNullOrWhiteSpace(carId)) q = q.Where(x => x.CarId == carId!.Trim().ToUpperInvariant());
     if (changeDateTimeFrom is not null) q = q.Where(x => x.ChangeDateTime >= changeDateTimeFrom.Value);
     if (changeDateTimeTo is not null) q = q.Where(x => x.ChangeDateTime <= changeDateTimeTo.Value);
-    var items = await q.OrderByDescending(x => x.ChangeDateTime).Take(500).ToListAsync();
+    var items = await q.OrderByDescending(x => x.ChangeDateTime).Take(500).AsNoTracking().ToListAsync();
     return Results.Ok(new { count = items.Count, items });
 }).RequireAuthorization();
 
@@ -44398,7 +44398,7 @@ app.MapGet("/api/cars/for-dealer-create-cdr", async (
             .Select(s => DateTime.TryParse(s, out var d) ? d.Date : (DateTime?)null).Where(d => d != null).Select(d => d!.Value).ToList();
         carQy = carQy.Where(c => c.MapVINDate != null && dateList.Contains(c.MapVINDate.Value.Date));
     }
-    var cars = await carQy.ToListAsync();
+    var cars = await carQy.AsNoTracking().ToListAsync();
 
     if (!string.IsNullOrWhiteSpace(monthOrder) || !string.IsNullOrWhiteSpace(monthProduction))
     {
@@ -44577,18 +44577,18 @@ app.MapGet("/api/paymentdiscountreqs/eligible-vins", async (
     // Ná»n: giao dá»‹ch BĂN Láºº (DealerCodeBuyer rá»—ng, CustomerCodeBuyer cĂ³) + dĂ²ng HIá»†N HĂ€NH.
     var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId
         && (d.DealerCodeBuyer == null || d.DealerCodeBuyer == "")
-        && d.CustomerCodeBuyer != null && d.CustomerCodeBuyer != "").ToListAsync();
+        && d.CustomerCodeBuyer != null && d.CustomerCodeBuyer != "").AsNoTracking().ToListAsync();
     var dealIds = deals.Select(d => d.Id).ToList();
     var lines = await db.DealerDealDetails
-        .Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId) && x.FlagCurrent == "1").ToListAsync();
+        .Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId) && x.FlagCurrent == "1").AsNoTracking().ToListAsync();
     var carIds = lines.Select(x => x.CarId).Distinct().ToList();
     if (vinKey is not null) carIds = carIds.Where(c => c.Contains(vinKey)).ToList();
 
     // Khá»‘i DO: Car_DeliveryOrderDetail cdodtl on cc.CarId = cdodtl.CarId and cdodtl.ConfirmStatus not in ('R', 'C')
-    var doLines = await db.DeliveryOrderCars.Where(d => d.OrgId == t.OrgId && d.CarId != null && carIds.Contains(d.CarId)).ToListAsync();
+    var doLines = await db.DeliveryOrderCars.Where(d => d.OrgId == t.OrgId && d.CarId != null && carIds.Contains(d.CarId)).AsNoTracking().ToListAsync();
     var rejectedDoCarIds = doLines.Where(d => d.ConfirmStatus == "R" || d.ConfirmStatus == "C").Select(d => d.CarId!).Distinct().ToHashSet();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && carIds.Contains(c.VIN)).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && carIds.Contains(c.VIN)).AsNoTracking().ToListAsync();
     var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).Select(s => new { s.SpecCode, s.AssemblyStatus }).ToListAsync();
 
     // Thanh toĂ¡n Ä‘Ă£ HOĂ€N THĂ€NH: `pmp.PaymentStatus in ('F')`.
@@ -44679,11 +44679,11 @@ app.MapGet("/api/paymentdiscountreqs/eligible-guarantees", async (
         && g.DateEnd >= dateEndFrom && g.DateEnd <= dateEndTo      // `pg.DateEnd >= â€¦ and <= â€¦`
         && g.DiscountPmtValue == null                               // `pg.DiscountPmtValue is null`
         && g.Status == "A")                                         // `pg.GuaranteeStatus = Stage.Approved`
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     if (dealerKey is not null) grts = grts.Where(g => g.DealerCode == dealerKey).ToList();
 
     var grtIds = grts.Select(g => g.Id).ToList();
-    var dtls = await db.BankGuaranteeDtls.Where(d => d.OrgId == t.OrgId && grtIds.Contains(d.GuaranteeId)).ToListAsync();
+    var dtls = await db.BankGuaranteeDtls.Where(d => d.OrgId == t.OrgId && grtIds.Contains(d.GuaranteeId)).AsNoTracking().ToListAsync();
     var vins = dtls.Select(d => d.VIN).Distinct().ToList();
     var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN))
         .Select(c => new { c.VIN, c.SOCode, c.DealerCode }).ToListAsync();
@@ -45592,10 +45592,10 @@ app.MapGet("/api/reports/spl-spsupport-retail", async (
     if (htcDatePaymentFrom != null) q = q.Where(x => x.HTCDatePayment >= htcDatePaymentFrom);
     if (htcDatePaymentTo != null) q = q.Where(x => x.HTCDatePayment <= htcDatePaymentTo);
 
-    var all = await q.ToListAsync();
+    var all = await q.AsNoTracking().ToListAsync();
 
     // Lá»c theo sá»‘ hiá»‡u vÄƒn báº£n: nguá»“n ná»‘i `SPL_SalesPolicyMst` rá»“i `BuildClause("and","sspm.SPNo",â€¦)`.
-    var policies = await db.SalesPolicyMsts.Where(p => p.OrgId == t.OrgId).ToListAsync();
+    var policies = await db.SalesPolicyMsts.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var polByCode = policies.GroupBy(p => p.SPSRCode).ToDictionary(g => g.Key, g => g.First());
     if (!string.IsNullOrWhiteSpace(spNo))
         all = all.Where(x => polByCode.TryGetValue(x.SPSRCode, out var p) && p.SPNo == spNo!.Trim()).ToList();
@@ -45605,14 +45605,14 @@ app.MapGet("/api/reports/spl-spsupport-retail", async (
     var page = all.Skip(start).Take(count).ToList();
 
     // đŸ”´đŸ”´ inner join chĂ­nh sĂ¡ch theo BA cá»™t (SPSRCode + ModelCode + SpecCode) â€” khĂ´ng khá»›p â‡’ LOáº I DĂ’NG.
-    var elig = await db.SalesPolicyEligibilities.Where(e => e.OrgId == t.OrgId).ToListAsync();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var elig = await db.SalesPolicyEligibilities.Where(e => e.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
     // đŸ”´ Tráº£ ná»£ 1:1 theo mySql_GetClauseSelect_CalcDateFullStatus (BizHTC.DealerSales.cs:7944-8065)
     // 1. Ná»‘i Car_Vin / Car_Car láº¥y CarId vĂ  UnitPriceActual
     var pageVins = page.Select(s => s.VIN).Distinct().ToList();
-    var carMasters = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && pageVins.Contains(c.VIN)).ToListAsync();
+    var carMasters = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && pageVins.Contains(c.VIN)).AsNoTracking().ToListAsync();
     var carByVin = carMasters.GroupBy(c => c.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
     var carIds = carMasters.Where(c => !string.IsNullOrEmpty(c.CarId)).Select(c => c.CarId!).Distinct().ToList();
 
@@ -45927,7 +45927,7 @@ app.MapGet("/api/reports/dms40-car-delivery-order", async (
     var dlrFilter = (dealerCode ?? "").Trim().ToUpperInvariant();
     var vinFilter = (vin ?? "").Trim().ToUpperInvariant();
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
     // đŸ”´ Äiá»u kiá»‡n ná»n chung cho cáº£ RULE1 vĂ  RULE2:
@@ -45937,7 +45937,7 @@ app.MapGet("/api/reports/dms40-car-delivery-order", async (
         && c.StoreDate != null);                    // VIN trong kho HTC
     if (dlrFilter.Length > 0) carsQ = carsQ.Where(c => c.DealerCode == dlrFilter);
     if (vinFilter.Length > 0) carsQ = carsQ.Where(c => c.VIN == vinFilter);
-    var candidateCars = (await carsQ.ToListAsync())
+    var candidateCars = (await carsQ.AsNoTracking().ToListAsync())
         .Where(c => c.DealerCode != null && dealers.ContainsKey(c.DealerCode))   // Ä‘áº¡i lĂ½ cĂ²n hiá»‡u lá»±c
         .ToList();
 
@@ -45947,12 +45947,12 @@ app.MapGet("/api/reports/dms40-car-delivery-order", async (
                            join d in db.DeliveryOrders on dc.DoId equals d.Id
                            where dc.OrgId == t.OrgId
                                  && (dc.ConfirmStatus == "P" || dc.ConfirmStatus == "A" || dc.ConfirmStatus == "F")
-                           select dc.Vin).ToListAsync();
+                           select dc.Vin).AsNoTracking().ToListAsync();
     var hasLiveDO = doCarLive.ToHashSet(StringComparer.OrdinalIgnoreCase);
     candidateCars = candidateCars.Where(c => !hasLiveDO.Contains(c.VIN)).ToList();
 
     // đŸ”´ Báº£o lĂ£nh: hai bá»™ tráº¡ng thĂ¡i KHĂC NHAU cho hai vai trĂ².
-    var grtLines = await db.BankGuaranteeDtls.Where(g => g.OrgId == t.OrgId).ToListAsync();
+    var grtLines = await db.BankGuaranteeDtls.Where(g => g.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var grtByVinPA = grtLines.Where(g => g.GuaranteeDetailStatus == "P" || g.GuaranteeDetailStatus == "A")
         .GroupBy(g => g.VIN).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
     var grtByVinAF = grtLines.Where(g => g.GuaranteeDetailStatus == "A" || g.GuaranteeDetailStatus == "F")
@@ -47788,11 +47788,11 @@ app.MapGet("/api/dochandovers", async (AppDbContext db, ITenantContext t, string
         var ids = db.DocHandoverMinuteCars.Where(c => c.OrgId == t.OrgId && c.VIN.Contains(v)).Select(c => c.DocHandoverMinuteId);
         q = q.Where(x => ids.Contains(x.Id));
     }
-    var rawMinutes = await q.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var rawMinutes = await q.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     var minIds = rawMinutes.Select(x => x.Id).ToList();
     var minCars = minIds.Count == 0
         ? new List<DocHandoverMinuteCar>()
-        : await db.DocHandoverMinuteCars.Where(c => c.OrgId == t.OrgId && minIds.Contains(c.DocHandoverMinuteId)).ToListAsync();
+        : await db.DocHandoverMinuteCars.Where(c => c.OrgId == t.OrgId && minIds.Contains(c.DocHandoverMinuteId)).AsNoTracking().ToListAsync();
     var items = rawMinutes.Select(x =>
     {
         var carsForMin = minCars.Where(c => c.DocHandoverMinuteId == x.Id).ToList();
@@ -47881,7 +47881,7 @@ app.MapGet("/api/dochandovers/{no}/cars", async (string no, AppDbContext db, ITe
         join dc in db.DlrContracts on dl.DlrContractNo equals dc.DlrContractNo
         where dc.OrgId == t.OrgId
         select new { VIN = dd.VIN!, dc.Id, dc.DlrContractNoUser }
-    ).ToListAsync();
+    ).AsNoTracking().ToListAsync();
     var dlrMap = dlrByVin.GroupBy(x => x.VIN).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Id).First());
     var carsOut = cars.Select(c => {
         invMap.TryGetValue(c.VIN, out var inv);
@@ -50354,7 +50354,7 @@ app.MapGet("/api/rowarrantytypes", async (AppDbContext db, ITenantContext t, str
     var qry = db.ROWarrantyTypes.Where(x => x.OrgId == t.OrgId);
     if (all != true) qry = qry.Where(x => x.FlagActive == "1");
     if (!string.IsNullOrWhiteSpace(typeCode)) qry = qry.Where(x => x.ROWTypeCode == typeCode);
-    var rows = await qry.OrderBy(x => x.ROWTypeCode).ThenBy(x => x.ROWTypeDtlCode).Take(1000).ToListAsync();
+    var rows = await qry.OrderBy(x => x.ROWTypeCode).ThenBy(x => x.ROWTypeDtlCode).Take(1000).AsNoTracking().ToListAsync();
     var typeIds = rows.Select(x => x.Id).ToList();
     var photos = await db.ROWarrantyTypePhotos
         .Where(p => p.OrgId == t.OrgId && typeIds.Contains(p.ROWarrantyTypeId))
@@ -51091,7 +51091,7 @@ app.MapGet("/api/report/ro-service-items-engineer-wh", async (AppDbContext db, I
     var roIds = (roId ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(s => long.TryParse(s, out var v) ? v : (long?)null).Where(v => v.HasValue).Select(v => v!.Value).ToList();
 
-    var rawItemEngineers = await db.RoServiceItemEngineers.Where(e => e.OrgId == t.OrgId).ToListAsync();
+    var rawItemEngineers = await db.RoServiceItemEngineers.Where(e => e.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var items = await db.RoServiceItems.Where(i => i.OrgId == t.OrgId)
         .Select(i => new { i.Id, i.RoId, i.SerCode }).ToListAsync();
     var itemById = items.ToDictionary(i => i.Id);
@@ -52322,7 +52322,7 @@ app.MapGet("/api/partcosts", async (AppDbContext db, ITenantContext t, string? d
     var qry = db.PartCostSnapshots.Where(x => x.OrgId == t.OrgId);
     // #992: PartCostSnapshot nay co DealerCode â€” loc theo dai ly de tranh gop nham hai dai ly cung ma PT.
     if (!string.IsNullOrWhiteSpace(dealerCode)) qry = qry.Where(x => x.DealerCode == dealerCode);
-    var snaps = await qry.ToListAsync();
+    var snaps = await qry.AsNoTracking().ToListAsync();
     var rows = snaps.GroupBy(x => new { x.PartCode, x.DealerCode }).Select(g => g.OrderByDescending(x => x.Id).First())
         .Select(x => new { x.PartCode, x.PartName, x.DealerCode, x.AverageCost, x.OpeningQty, x.OpeningValue, x.InQty, x.InValue, x.TotalQty, x.TotalValue, x.FromDate, x.ToDate, calculatedAt = x.CalculatedAt.ToString("yyyy-MM-dd HH:mm"), x.Method })   // #1267 Â§12
         .OrderBy(x => x.PartCode).ToList();
@@ -52350,7 +52350,7 @@ app.MapGet("/api/partcosts/average", async (AppDbContext db, ITenantContext t,
     var qy = db.PartCosts.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(dealerCode)) qy = qy.Where(x => x.DealerCode == dealerCode!.Trim());
     if (!string.IsNullOrWhiteSpace(partId)) qy = qy.Where(x => x.PartID == partId!.Trim());
-    var all = await qy.ToListAsync();
+    var all = await qy.AsNoTracking().ToListAsync();
     // Má»‘c giĂ¡ vá»‘n Má»I NHáº¤T má»—i PartID (Row_Number PARTITION BY PartID ORDER BY CreatedDate DESC, rn=1).
     var latest = all.GroupBy(x => x.PartID ?? "")
         .Select(g => g.OrderByDescending(x => x.CreatedDate).ThenByDescending(x => x.Id).First())
@@ -52358,7 +52358,7 @@ app.MapGet("/api/partcosts/average", async (AppDbContext db, ITenantContext t,
 
     // Join ser_mst_part (PartCode/VieName/Unit/Model) theo PartID.
     var partIds = latest.Select(x => x.PartID).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var parts = await db.ServiceParts.Where(x => x.OrgId == t.OrgId && x.PartID != null && partIds.Contains(x.PartID!)).ToListAsync();
+    var parts = await db.ServiceParts.Where(x => x.OrgId == t.OrgId && x.PartID != null && partIds.Contains(x.PartID!)).AsNoTracking().ToListAsync();
     var partByPartId = parts.GroupBy(x => x.PartID!).ToDictionary(g => g.Key, g => g.First());
     // Lá»c theo PartCode (trĂªn báº£ng master p.PartCode).
     if (!string.IsNullOrWhiteSpace(partCode))
@@ -52408,7 +52408,7 @@ app.MapGet("/api/report/cost-calculate-history", async (AppDbContext db, ITenant
 {
     var dc = (dealerCode ?? "").Trim();
     if (dc.Length == 0) return Results.BadRequest(new { error = "Can dealerCode." });
-    var rows = await db.PartCostSnapshots.Where(x => x.OrgId == t.OrgId && x.DealerCode == dc).ToListAsync();
+    var rows = await db.PartCostSnapshots.Where(x => x.OrgId == t.OrgId && x.DealerCode == dc).AsNoTracking().ToListAsync();
     var batches = rows.GroupBy(x => x.CalculatedAt)
         .Select(g => new { calculatedAt = g.Key, fromDate = g.First().FromDate, toDate = g.First().ToDate, partsCount = g.Count() })
         .OrderByDescending(x => x.calculatedAt).ToList();
@@ -52567,7 +52567,7 @@ app.MapGet("/api/report/warranty-accept", async (AppDbContext db, ITenantContext
         q = q.Where(x => x.UpdatedAt >= m0 && x.UpdatedAt < m1);
     }
 
-    var claims = await q.ToListAsync();
+    var claims = await q.AsNoTracking().ToListAsync();
     // Lá»c ngĂ y duyá»‡t: nguá»“n so CHUá»–I `convert(char(10), ApprovedDate, 120)` = "yyyy-MM-dd",
     //   KHĂ”NG pháº£i khoáº£ng datetime â‡’ lá»c sau khi náº¡p, Ä‘Ăºng ngá»¯ nghÄ©a chuá»—i.
     // #406 Bá»‘n dáº¡ng cá»§a `GenDateRangeCondition`, so **CHUá»–I** `yyyy-MM-dd` Ä‘Ăºng nhÆ° nguá»“n.
@@ -52583,8 +52583,8 @@ app.MapGet("/api/report/warranty-accept", async (AppDbContext db, ITenantContext
     var svcQ = db.WarrantyClaimServiceItems.Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId));
     var partQ = db.WarrantyClaimPartItems.Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId));
     if (vat.HasValue) { svcQ = svcQ.Where(i => i.VAT == vat.Value); partQ = partQ.Where(i => i.Vat == vat.Value); }
-    var svcItems = await svcQ.ToListAsync();
-    var partItems = await partQ.ToListAsync();
+    var svcItems = await svcQ.AsNoTracking().ToListAsync();
+    var partItems = await partQ.AsNoTracking().ToListAsync();
 
     var svcByClaim = svcItems.GroupBy(i => i.ClaimId).ToDictionary(g => g.Key, g => g.ToList());
     var partByClaim = partItems.GroupBy(i => i.ClaimId).ToDictionary(g => g.Key, g => g.ToList());
@@ -52817,7 +52817,7 @@ app.MapGet("/api/report/warranty-accept/lines", async (AppDbContext db, ITenantC
 {
     var q = db.ServiceWarrantyClaims.Where(x => x.OrgId == t.OrgId && x.WarrantyStatus == "Accepted");
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(x => x.DealerCode == dealer!.Trim().ToUpperInvariant());
-    var claims = await q.ToListAsync();
+    var claims = await q.AsNoTracking().ToListAsync();
 
     // Lá»c ngĂ y duyá»‡t: KHOáº¢NG, so CHUá»–I `yyyy-MM-dd` â€” cĂ¹ng luáº­t #406.
     string DK(DateTime? d) => d == null ? "" : d.Value.ToString("yyyy-MM-dd");
@@ -52830,8 +52830,8 @@ app.MapGet("/api/report/warranty-accept/lines", async (AppDbContext db, ITenantC
     var svcQ = db.WarrantyClaimServiceItems.Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId));
     var partQ = db.WarrantyClaimPartItems.Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId));
     if (vat.HasValue) { svcQ = svcQ.Where(i => i.VAT == vat.Value); partQ = partQ.Where(i => i.Vat == vat.Value); }
-    var svcItems = await svcQ.ToListAsync();
-    var partItems = await partQ.ToListAsync();
+    var svcItems = await svcQ.AsNoTracking().ToListAsync();
+    var partItems = await partQ.AsNoTracking().ToListAsync();
 
     var rows = new List<WarrantyAcceptLineRow>();
     // --- NhĂ¡nh CĂ”NG: ItemIndex = "2", PartPrice = 0 (nguá»“n Ä‘á»ƒ '' rá»“i bá»‹ Ă©p vá» 0).
@@ -52912,7 +52912,7 @@ app.MapGet("/api/report/warranty-accept/lines/export", async (AppDbContext db, I
 {
     // Äáº¡i lĂ½ + VAT Ä‘á»ƒ TRá»NG = má»i Ä‘áº¡i lĂ½, má»i má»©c VAT (Ä‘Ăºng nguá»“n).
     var claims = await db.ServiceWarrantyClaims
-        .Where(x => x.OrgId == t.OrgId && x.WarrantyStatus == "Accepted").ToListAsync();
+        .Where(x => x.OrgId == t.OrgId && x.WarrantyStatus == "Accepted").AsNoTracking().ToListAsync();
     string DK(DateTime? d) => d == null ? "" : d.Value.ToString("yyyy-MM-dd");
     var dFrom = (from ?? "").Trim(); var dTo = (to ?? "").Trim();
     if (dFrom.Length > 0) claims = claims.Where(x => string.CompareOrdinal(DK(x.ApprovedDate), dFrom) >= 0).ToList();
@@ -52921,9 +52921,9 @@ app.MapGet("/api/report/warranty-accept/lines/export", async (AppDbContext db, I
     var byId = claims.ToDictionary(c => c.Id);
     var ids = claims.Select(c => c.Id).ToList();
     var svcItems = await db.WarrantyClaimServiceItems
-        .Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId)).ToListAsync();
+        .Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId)).AsNoTracking().ToListAsync();
     var partItems = await db.WarrantyClaimPartItems
-        .Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId)).ToListAsync();
+        .Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId)).AsNoTracking().ToListAsync();
 
     // INNER JOIN cá»§a #407 váº«n Ă¡p: Ä‘á» nghá»‹ khĂ´ng cĂ³ dĂ²ng nĂ o thĂ¬ khĂ´ng xuáº¥t hiá»‡n.
     var raw = new List<(string? RONo, string? FrameNo, string ItemType, decimal VAT,
@@ -53001,7 +53001,7 @@ app.MapGet("/api/report/warranty-accept/export", async (AppDbContext db, ITenant
 {
     // Äáº¡i lĂ½ Ä‘á»ƒ TRá»NG = má»i Ä‘áº¡i lĂ½ (Ä‘Ăºng `strDealerCodeConditionList = ""` cá»§a nguá»“n).
     var claims = await db.ServiceWarrantyClaims
-        .Where(x => x.OrgId == t.OrgId && x.WarrantyStatus == "Accepted").ToListAsync();
+        .Where(x => x.OrgId == t.OrgId && x.WarrantyStatus == "Accepted").AsNoTracking().ToListAsync();
     var dFrom = (from ?? "").Trim(); var dTo = (to ?? "").Trim();
     string DK(DateTime? d) => d == null ? "" : d.Value.ToString("yyyy-MM-dd");
     if (dFrom.Length > 0) claims = claims.Where(x => string.CompareOrdinal(DK(x.ApprovedDate), dFrom) >= 0).ToList();
@@ -53009,9 +53009,9 @@ app.MapGet("/api/report/warranty-accept/export", async (AppDbContext db, ITenant
 
     var ids = claims.Select(c => c.Id).ToList();
     var svcItems = await db.WarrantyClaimServiceItems
-        .Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId)).ToListAsync();
+        .Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId)).AsNoTracking().ToListAsync();
     var partItems = await db.WarrantyClaimPartItems
-        .Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId)).ToListAsync();
+        .Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId)).AsNoTracking().ToListAsync();
     var svcByClaim = svcItems.GroupBy(i => i.ClaimId).ToDictionary(g => g.Key, g => g.ToList());
     var partByClaim = partItems.GroupBy(i => i.ClaimId).ToDictionary(g => g.Key, g => g.ToList());
 
@@ -53242,7 +53242,7 @@ app.MapGet("/api/warrantyclaims/{id:long}/previous-repair", async (long id, AppD
 app.MapGet("/api/warrantyclaims/{id:long}/serviceitems", async (long id, AppDbContext db, ITenantContext t) =>
 {
     var items = await db.WarrantyClaimServiceItems.Where(i => i.OrgId == t.OrgId && i.ClaimId == id)
-        .OrderBy(i => i.Id).ToListAsync();
+        .OrderBy(i => i.Id).AsNoTracking().ToListAsync();
     return Results.Ok(new { claimId = id, count = items.Count, items = items.Select(i => new
     {
         itemId = i.Id, i.SerID, i.SerCode, i.SerName, i.ROWSerType, i.Factor, i.Price, i.VAT,
@@ -53311,7 +53311,7 @@ app.MapGet("/api/report/stockin-detail", async (
                           total = line.BeforeTax,
                           Vat = line.VAT, vatAmount = line.AfterTax - line.BeforeTax,   // #378 báº£n chuáº©n: BeforeTax/AfterTax
                           location = line.Location
-                      }).Take(2000).ToListAsync();
+                      }).Take(2000).AsNoTracking().ToListAsync();
 
     return Results.Ok(new
     {
@@ -53421,14 +53421,14 @@ app.MapGet("/api/report/part-topprofit-byperiod", async (AppDbContext db, ITenan
             && x.StockOutNo != null
             && x.DateOut != null && x.DateOut >= from && x.DateOut <= to
             && x.DateIn != null && x.DateIn <= to)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     var stockInIds = inst.Where(x => x.StockInId != null).Select(x => x.StockInId!.Value).ToHashSet();
     var stockOutIds = inst.Where(x => x.StockOutId != null).Select(x => x.StockOutId!.Value).ToHashSet();
     var inLines = stockInIds.Count == 0 ? new List<PartStockInLine>()
-        : await db.PartStockInLines.Where(l => l.OrgId == t.OrgId && stockInIds.Contains(l.StockInId)).ToListAsync();
+        : await db.PartStockInLines.Where(l => l.OrgId == t.OrgId && stockInIds.Contains(l.StockInId)).AsNoTracking().ToListAsync();
     var outLines = stockOutIds.Count == 0 ? new List<PartStockOutLine>()
-        : await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && stockOutIds.Contains(l.StockOutId)).ToListAsync();
+        : await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && stockOutIds.Contains(l.StockOutId)).AsNoTracking().ToListAsync();
     var inByKey = inLines.GroupBy(l => l.StockInId + "|" + l.PartCode).ToDictionary(g => g.Key, g => g.First());
     var outByKey = outLines.GroupBy(l => l.StockOutId + "|" + l.PartCode).ToDictionary(g => g.Key, g => g.First());
     var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId && p.DealerCode == dealer).ToDictionaryAsync(p => p.PartCode);
@@ -53582,7 +53582,7 @@ app.MapGet("/api/report/part-toprevenue", async (AppDbContext db, ITenantContext
     if (fromDate.HasValue) outs = outs.Where(o => o.StockOutDate >= fromDate.Value.Date);
     if (toDate.HasValue) outs = outs.Where(o => o.StockOutDate <= toDate.Value.Date);   // #5882: endDateExclusive, dung nguyen loi nguon
     var outIds = outs.Select(o => o.Id);
-    var lines = await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && outIds.Contains(l.StockOutId)).ToListAsync();
+    var lines = await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && outIds.Contains(l.StockOutId)).AsNoTracking().ToListAsync();
     var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).ToDictionaryAsync(p => p.PartCode);
     var rows = lines.GroupBy(l => l.PartCode).Select(g => {
         parts.TryGetValue(g.Key, out var p);
@@ -53613,7 +53613,7 @@ app.MapGet("/api/report/part-variationprice", async (AppDbContext db, ITenantCon
     var inIds = db.PartStockIns.Where(s => s.OrgId == t.OrgId && s.Status == "3"
             && s.StockInDate >= from && s.StockInDate <= to)
         .Select(s => s.Id);
-    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId && inIds.Contains(l.StockInId)).ToListAsync();
+    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId && inIds.Contains(l.StockInId)).AsNoTracking().ToListAsync();
     var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).ToDictionaryAsync(p => p.PartCode);
 
     var rows = lines.Where(l => parts.ContainsKey(l.PartCode))
@@ -53996,10 +53996,10 @@ app.MapGet("/api/tvo/service-reminders", async (AppDbContext db, ITenantContext 
 
     var cusIds = page.Select(x => x.rep.CusID!).Distinct().ToList();
     var vins = page.Select(x => x.rep.Vin).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var cus = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && cusIds.Contains(c.CusCode)).ToListAsync();
-    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId && vins.Contains(c.FrameNo)).ToListAsync();
+    var cus = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && cusIds.Contains(c.CusCode)).AsNoTracking().ToListAsync();
+    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId && vins.Contains(c.FrameNo)).AsNoTracking().ToListAsync();
     var modelCodes = cars.Select(c => c.ModelCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId && modelCodes.Contains(m.ModelCode)).ToListAsync();
+    var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId && modelCodes.Contains(m.ModelCode)).AsNoTracking().ToListAsync();
 
     var items = page.Select(x =>
     {
@@ -54172,7 +54172,7 @@ app.MapGet("/api/networkmsts", async (AppDbContext db, ITenantContext t,
     var q0 = db.NetworkMsts.Where(x => x.OrgId == t.OrgId);
     if (key.Length > 0) q0 = q0.Where(x => x.NetworkID == key);
 
-    var all = await q0.OrderBy(x => x.NetworkID).ToListAsync();
+    var all = await q0.OrderBy(x => x.NetworkID).AsNoTracking().ToListAsync();
     var inactive = all.Count(x => x.FlagActive != "1");
     var htcRows = all.Count(x => x.NetworkID == "HTC");
     var rows = all
@@ -54388,20 +54388,20 @@ app.MapGet("/api/warranty-online/ro-service", async (AppDbContext db, ITenantCon
     if (!string.IsNullOrWhiteSpace(plateNo)) q0 = q0.Where(x => x.LicensePlate == plateNo!.Trim());
     if (!string.IsNullOrWhiteSpace(frameNo)) q0 = q0.Where(x => x.Vin == frameNo!.Trim());
 
-    var rows = await q0.OrderBy(x => x.LogLUDateTime).Take(take).ToListAsync();
+    var rows = await q0.OrderBy(x => x.LogLUDateTime).Take(take).AsNoTracking().ToListAsync();
     var roIds = rows.Select(r => r.Id).ToList();
     var vins = rows.Select(r => r.Vin).Where(x => x != null).Select(x => x!).Distinct().ToList();
     var dealerCodes = rows.Select(r => r.DealerCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
 
-    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId && vins.Contains(c.FrameNo)).ToListAsync();
+    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId && vins.Contains(c.FrameNo)).AsNoTracking().ToListAsync();
     var modelCodes = cars.Select(c => c.ModelCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId && modelCodes.Contains(m.ModelCode)).ToListAsync();
-    var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && dealerCodes.Contains(d.DealerCode)).ToListAsync();
+    var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId && modelCodes.Contains(m.ModelCode)).AsNoTracking().ToListAsync();
+    var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && dealerCodes.Contains(d.DealerCode)).AsNoTracking().ToListAsync();
 
-    var partRows = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && roIds.Contains(p.RoId)).ToListAsync();
-    var serRows = await db.RoServiceItems.Where(x => x.OrgId == t.OrgId && roIds.Contains(x.RoId)).ToListAsync();
+    var partRows = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && roIds.Contains(p.RoId)).AsNoTracking().ToListAsync();
+    var serRows = await db.RoServiceItems.Where(x => x.OrgId == t.OrgId && roIds.Contains(x.RoId)).AsNoTracking().ToListAsync();
     var serCodes = serRows.Select(x => x.SerCode).Distinct().ToList();
-    var serMst = await db.ServiceItemMsts.Where(m => m.OrgId == t.OrgId && serCodes.Contains(m.SerCode)).ToListAsync();
+    var serMst = await db.ServiceItemMsts.Where(m => m.OrgId == t.OrgId && serCodes.Contains(m.SerCode)).AsNoTracking().ToListAsync();
 
     // inner join sang danh muc => ma la thi DONG BIEN MAT (#410). Danh muc PHU TUNG chua co bang
     //   rieng trong MiniHTC (khong bia): lay ten tu chinh dong RO va bao ná»£ qua co partCatalogNotModelled.
@@ -54495,7 +54495,7 @@ app.MapGet("/api/tvo/ro-service-status", async (AppDbContext db, ITenantContext 
                     && (r.DlrPDIReqNo == null || r.DlrPDIReqNo == "")
                     && r.LogLUDateTime != null && r.LogLUDateTime >= f && r.LogLUDateTime < toEx)
         .OrderBy(r => r.LogLUDateTime)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     // Nguá»“n: where ro.Status in (...) tren bang LEFT => hoa INNER, an ca dong bao xoa.
     var droppedByStatusFilter = pool.Count(r => !STATUSES.Contains(r.Status));
@@ -54503,10 +54503,10 @@ app.MapGet("/api/tvo/ro-service-status", async (AppDbContext db, ITenantContext 
 
     var vins = rows.Select(r => r.Vin).Where(x => x != null).Select(x => x!).Distinct().ToList();
     var cusIds = rows.Select(r => r.CusID).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId && vins.Contains(c.FrameNo)).ToListAsync();
-    var cus = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && cusIds.Contains(c.CusCode)).ToListAsync();
+    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId && vins.Contains(c.FrameNo)).AsNoTracking().ToListAsync();
+    var cus = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && cusIds.Contains(c.CusCode)).AsNoTracking().ToListAsync();
     var modelCodes = cars.Select(c => c.ModelCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId && modelCodes.Contains(m.ModelCode)).ToListAsync();
+    var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId && modelCodes.Contains(m.ModelCode)).AsNoTracking().ToListAsync();
 
     // #1213: cung sua nhu STATUSES o tren â€” so theo chuoi Mini luu, khong phai ma nguon tho.
     string StatusName(string st) => st switch
@@ -54625,11 +54625,11 @@ app.MapGet("/api/tvo/appointments/confirmed", async (AppDbContext db, ITenantCon
     if (statuses.Count > 0) revived.Add("statusList");
 
     var myCount = await q0.CountAsync();
-    var rows = await q0.OrderBy(x => x.AppFrom).ThenBy(x => x.Id).Take(take).ToListAsync();
+    var rows = await q0.OrderBy(x => x.AppFrom).ThenBy(x => x.Id).Take(take).AsNoTracking().ToListAsync();
 
     // inner join danh má»¥c hĂ£ng xe KĂˆM rĂ ng buá»™c Ä‘áº¡i lĂ½ â€” Ä‘áº¿m sá»‘ lá»‹ch nguá»“n sáº½ lĂ m rÆ¡i.
-    var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).ToListAsync();
-    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var tradeMarks = cars.Where(c => c.TradeMark != null).Select(c => c.TradeMark!).Distinct().ToHashSet();
     var droppedByTradeMarkJoin = rows.Count(r =>
         r.Vin != null && cars.Any(c => c.FrameNo == r.Vin && (c.TradeMark == null || !tradeMarks.Contains(c.TradeMark))));
@@ -55095,7 +55095,7 @@ app.MapGet("/api/appointments/{no}/items", async (string no, AppDbContext db, IT
     var a = await db.ServiceAppointments.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.AppNo == no);
     if (a is null) return Results.NotFound(new { no });
 
-    var svcRows = await db.AppointmentServiceItems.Where(x => x.OrgId == t.OrgId && x.AppNo == no).ToListAsync();
+    var svcRows = await db.AppointmentServiceItems.Where(x => x.OrgId == t.OrgId && x.AppNo == no).AsNoTracking().ToListAsync();
     var svcCodes = svcRows.Select(x => x.SerCode).Where(x => x != null).Select(x => x!).ToList();
     var svcMaster = await db.ServiceItemMsts.Where(m => m.OrgId == t.OrgId && svcCodes.Contains(m.SerCode))
         .Select(m => new { m.SerCode, m.SerName, m.StdManHour }).ToListAsync();
@@ -55115,7 +55115,7 @@ app.MapGet("/api/appointments/{no}/items", async (string no, AppDbContext db, IT
         };
     }).ToList();
 
-    var partRows = await db.AppointmentPartItems.Where(x => x.OrgId == t.OrgId && x.AppNo == no).ToListAsync();
+    var partRows = await db.AppointmentPartItems.Where(x => x.OrgId == t.OrgId && x.AppNo == no).AsNoTracking().ToListAsync();
     var partCodes = partRows.Select(x => x.PartCode).Where(x => x != null).Select(x => x!).ToList();
     var partMaster = await db.ServiceParts.Where(m => m.OrgId == t.OrgId && partCodes.Contains(m.PartCode))
         .Select(m => new { m.PartCode, m.PartName, m.Unit }).ToListAsync();
@@ -56079,7 +56079,7 @@ app.MapGet("/api/appointments/cavity-board", async (AppDbContext db, ITenantCont
 
     var raw = await db.ServiceAppointments.Where(x => x.OrgId == t.OrgId && x.CavityID != null
             && x.AppStatus != "4" && x.AppFrom >= d0 && x.AppFrom < d1)
-        .OrderBy(x => x.AppFrom).ToListAsync();
+        .OrderBy(x => x.AppFrom).AsNoTracking().ToListAsync();
 
     // Nguá»“n: dĂ²ng thiáº¿u giá» báº¯t Ä‘áº§u/káº¿t thĂºc bá»‹ `continue` â€” bá» qua láº·ng láº½. Nay Äáº¾M ra.
     var skippedNoTime = raw.Count(x => x.AppFrom == default || x.AppTo == default);
@@ -56221,7 +56221,7 @@ app.MapGet("/api/supplierdebits", async (AppDbContext db, ITenantContext t, stri
     if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.Status == status);
     // #1684 Â§12 â€” cung guard chkIsDebit voi FrmCusDebitSearch (xem chu thich o /api/cusdebits).
     if (isDebit == true) query = query.Where(x => x.DebitAmount - x.PaidAmount > 0);
-    var rows = await query.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var rows = await query.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     // #1684 Â§12 FrmSupplierDebitSearch loc theo txtSupplierName.Text (TEN NCC), khong theo ma â€”
     // SupplierDebit chi luu SupplierCode => join sang danh muc SerMstSuppliers lay SupplierName.
     var codes = rows.Select(x => x.SupplierCode).Distinct().ToList();
@@ -56592,7 +56592,7 @@ app.MapGet("/api/report/insurance-debit", async (AppDbContext db, ITenantContext
     var to = (toDate ?? DateTime.Today).Date;
     if (from > to) return Results.BadRequest(new { error = "Tá»« ngĂ y pháº£i nhá» hÆ¡n hoáº·c báº±ng Ä‘áº¿n ngĂ y." });
 
-    var debits = await db.InsDebits.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var debits = await db.InsDebits.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var pays = await (from p in db.InsDebitPayments.Where(x => x.OrgId == t.OrgId)
                       join h in db.InsDebits.Where(x => x.OrgId == t.OrgId) on p.InsDebitId equals h.Id
                       select new { h.InsNo, h.InsName, p.PaymentAmount, p.PayDate }).ToListAsync();
@@ -56941,7 +56941,7 @@ app.MapGet("/api/report/ro-waiting-parts", async (AppDbContext db, ITenantContex
     var roIds = ros.Select(r => r.Id).ToHashSet();
     var roById = ros.ToDictionary(r => r.Id);
 
-    var items = await db.RoPartItems.Where(i => i.OrgId == t.OrgId && roIds.Contains(i.RoId)).ToListAsync();
+    var items = await db.RoPartItems.Where(i => i.OrgId == t.OrgId && roIds.Contains(i.RoId)).AsNoTracking().ToListAsync();
     var activeParts = (await db.ServiceParts.Where(p => p.OrgId == t.OrgId && p.FlagActive == "1")
         .Select(p => new { p.PartCode, p.PartName, p.EngName, p.Unit }).ToListAsync())
         .GroupBy(p => p.PartCode).ToDictionary(g => g.Key, g => g.First());
@@ -57011,12 +57011,12 @@ app.MapGet("/api/report/part-min-quantity", async (AppDbContext db, ITenantConte
     var cut = clamped ? floor : asked;
     var cutEnd = cut.AddDays(1).AddSeconds(-1);          // nguá»“n ghĂ©p " 23:59:59"
 
-    var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId && p.FlagActive == "1").ToListAsync();
+    var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId && p.FlagActive == "1").AsNoTracking().ToListAsync();
 
     // SLC = tá»“n tĂ­nh tá»›i má»‘c. Æ¯u tiĂªn tĂ­nh tá»« PartInstances (#416); khĂ´ng cĂ³ dá»¯ liá»‡u thĂ¬ dĂ¹ng
     // ServicePart.Quantity vĂ  BĂO Cá»œ â€” khĂ´ng láº·ng láº½ Ä‘á»•i nguá»“n sá»‘ liá»‡u.
     var inst = await db.PartInstances.Where(x => x.OrgId == t.OrgId
-            && (dealer == null || x.DealerCode == dealer)).ToListAsync();
+            && (dealer == null || x.DealerCode == dealer)).AsNoTracking().ToListAsync();
     var usedInstances = inst.Count > 0;
     var onHand = new Dictionary<string, decimal>();
     foreach (var x in inst)
@@ -57086,7 +57086,7 @@ app.MapGet("/api/report/part-variation-price", async (AppDbContext db, ITenantCo
             && s.StockInDate >= f && s.StockInDate <= to)
         .Select(s => s.Id).ToListAsync()).ToHashSet();
     var lines = await db.PartStockInLines
-        .Where(l => l.OrgId == t.OrgId && inIds.Contains(l.StockInId)).ToListAsync();
+        .Where(l => l.OrgId == t.OrgId && inIds.Contains(l.StockInId)).AsNoTracking().ToListAsync();
     var partMaster = (await db.ServiceParts.Where(p => p.OrgId == t.OrgId)
         .Select(p => new { p.PartCode, p.PartName, p.Unit }).ToListAsync())
         .GroupBy(p => p.PartCode).ToDictionary(g => g.Key, g => g.First());
@@ -57148,7 +57148,7 @@ app.MapGet("/api/report/part-top-rotate", async (AppDbContext db, ITenantContext
     var to = (toDate ?? DateTime.Today).Date;
 
     var inst = await db.PartInstances.Where(x => x.OrgId == t.OrgId
-            && (dealer == null || x.DealerCode == dealer)).ToListAsync();
+            && (dealer == null || x.DealerCode == dealer)).AsNoTracking().ToListAsync();
     var stockIns = (await db.PartStockIns.Where(s => s.OrgId == t.OrgId && s.Status == "3")
         .Select(s => s.Id).ToListAsync()).ToHashSet();
     var stockOuts = (await db.PartStockOuts.Where(s => s.OrgId == t.OrgId && s.Status == "3")
@@ -57258,7 +57258,7 @@ app.MapGet("/api/report/part-top-rotate-wh", async (AppDbContext db, ITenantCont
     var to = (toDate ?? DateTime.Today).Date;
 
     var inst = await db.PartInstances.Where(x => x.OrgId == t.OrgId
-            && (dealer == null || x.DealerCode == dealer)).ToListAsync();
+            && (dealer == null || x.DealerCode == dealer)).AsNoTracking().ToListAsync();
     var stockIns = (await db.PartStockIns.Where(s => s.OrgId == t.OrgId && s.Status == "3")
         .Select(s => s.Id).ToListAsync()).ToHashSet();
     var stockOuts = (await db.PartStockOuts.Where(s => s.OrgId == t.OrgId && s.Status == "3")
@@ -57362,23 +57362,23 @@ app.MapGet("/api/report/customer-not-back", async (AppDbContext db, ITenantConte
     var cut = DateTime.Now.AddDays(0 - Convert.ToInt16(dc) * 30);
 
     var cars = await db.ServiceCars.Where(x => x.OrgId == t.OrgId
-            && x.CurrentServiceDate != null && x.CurrentServiceDate <= cut).ToListAsync();
+            && x.CurrentServiceDate != null && x.CurrentServiceDate <= cut).AsNoTracking().ToListAsync();
     var custs = await db.ServiceCustomers.Where(x => x.OrgId == t.OrgId
             && (dealerCode == null || x.DealerCode == dealerCode)
-            && x.FlagActive == "1").ToListAsync();
+            && x.FlagActive == "1").AsNoTracking().ToListAsync();
     var custByCode = custs.GroupBy(x => x.CusCode).ToDictionary(g => g.Key, g => g.First());
 
     // #tblCustomerAndCar: inner join Ser_Car t / Ser_Customer f on t.CusID = f.CusID.
     var pairs = cars.Where(c => c.CusID != null && custByCode.ContainsKey(c.CusID!))
         .Select(c => new { Car = c, Cus = custByCode[c.CusID!] }).ToList();
 
-    var dealers = (await db.Dealers.Where(x => x.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(x => x.DealerCode).ToDictionary(g => g.Key, g => g.First());
-    var districts = (await db.MstDistricts.Where(x => x.OrgId == t.OrgId).ToListAsync())
+    var districts = (await db.MstDistricts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(x => x.DistrictCode).ToDictionary(g => g.Key, g => g.First());
-    var provinces = (await db.MstProvinces.Where(x => x.OrgId == t.OrgId).ToListAsync())
+    var provinces = (await db.MstProvinces.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(x => x.ProvinceCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.ServiceModels.Where(x => x.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.ServiceModels.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(x => x.ModelCode).ToDictionary(g => g.Key, g => g.First());
 
     var droppedNoDealer = 0; var droppedNoDistrict = 0; var droppedNoProvince = 0; var droppedNoModel = 0;
@@ -57452,13 +57452,13 @@ app.MapGet("/api/report/history-cost", async (AppDbContext db, ITenantContext t,
             && x.DealerCode == dl && x.PartID == partId
             && x.DateIn != null && x.DateIn >= f && x.DateIn <= to
             && x.Status != "4" && x.Status != "5")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var stockInIds = inst.Where(x => x.StockInId != null).Select(x => x.StockInId!.Value).Distinct().ToList();
     var heads = (await db.ServiceStockIns.Where(s => s.OrgId == t.OrgId && stockInIds.Contains(s.Id)
-            && s.DealerCode == dl && s.Status != "4" && s.Status != "5").ToListAsync())
+            && s.DealerCode == dl && s.Status != "4" && s.Status != "5").AsNoTracking().ToListAsync())
         .ToDictionary(s => s.Id);
     var lines = (await db.ServiceStockInLines.Where(l => l.OrgId == t.OrgId && stockInIds.Contains(l.ServiceStockInId)
-            && l.DealerCode == dl && l.PartID == partId).ToListAsync())
+            && l.DealerCode == dl && l.PartID == partId).AsNoTracking().ToListAsync())
         .GroupBy(l => l.ServiceStockInId).ToDictionary(g => g.Key, g => g.First());
 
     // group by (PartID, LocationID, StockInID, StockInNo, SIPrice, DateIn)
@@ -57503,11 +57503,11 @@ app.MapGet("/api/report/part-top-profit", async (AppDbContext db, ITenantContext
             && x.StockOutNo != null                        // `like '%%'` loáº¡i NULL â‡’ chá»‰ lĂ´ ÄĂƒ XUáº¤T
             && x.DateOut != null && x.DateOut >= f && x.DateOut <= to
             && x.DateIn != null && x.DateIn <= to)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
-    var inLines = (await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).ToListAsync())
+    var inLines = (await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(l => l.StockInId + "|" + l.PartCode).ToDictionary(g => g.Key, g => g.First());
-    var outLines = (await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId).ToListAsync())
+    var outLines = (await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(l => l.StockOutId + "|" + l.PartCode).ToDictionary(g => g.Key, g => g.First());
     var partMaster = (await db.ServiceParts.Where(p => p.OrgId == t.OrgId)
         .Select(p => new { p.PartCode, p.PartName, p.Unit }).ToListAsync())
@@ -57609,11 +57609,11 @@ app.MapGet("/api/report/part-top-profit-wh", async (AppDbContext db, ITenantCont
             && x.StockOutNo != null                        // `like '%%'` loáº¡i NULL â‡’ chá»‰ lĂ´ ÄĂƒ XUáº¤T
             && x.DateOut != null && x.DateOut >= f && x.DateOut <= to
             && x.DateIn != null && x.DateIn <= to)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
-    var inLines = (await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).ToListAsync())
+    var inLines = (await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(l => l.StockInId + "|" + l.PartCode).ToDictionary(g => g.Key, g => g.First());
-    var outLines = (await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId).ToListAsync())
+    var outLines = (await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(l => l.StockOutId + "|" + l.PartCode).ToDictionary(g => g.Key, g => g.First());
     var partMaster = (await db.ServiceParts.Where(p => p.OrgId == t.OrgId)
         .Select(p => new { p.PartCode, p.PartName, p.Unit }).ToListAsync())
@@ -57702,7 +57702,7 @@ app.MapGet("/api/report/part-top-revenue", async (AppDbContext db, ITenantContex
     var excludedOnEndDate = outs.Count(s => s.StockOutDate.Date == to && s.StockOutDate > to);
 
     var lines = await db.PartStockOutLines
-        .Where(l => l.OrgId == t.OrgId && okIds.Contains(l.StockOutId)).ToListAsync();
+        .Where(l => l.OrgId == t.OrgId && okIds.Contains(l.StockOutId)).AsNoTracking().ToListAsync();
 
     var partNames = (await db.ServiceParts.Where(p => p.OrgId == t.OrgId)
         .Select(p => new { p.PartCode, p.PartName, p.Unit }).ToListAsync())
@@ -57761,11 +57761,11 @@ app.MapGet("/api/report/customer-to-htc", async (AppDbContext db, ITenantContext
     var to = (toDate ?? DateTime.Today).Date;
 
     var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId
-            && (dealer == null || c.DealerCode == dealer)).ToListAsync();
-    var ros = await db.RepairOrders.Where(r => r.OrgId == t.OrgId).ToListAsync();
-    var customers = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync();
-    var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).ToListAsync();
-    var marks = await db.ServiceTradeMarks.Where(m => m.OrgId == t.OrgId).ToListAsync();
+            && (dealer == null || c.DealerCode == dealer)).AsNoTracking().ToListAsync();
+    var ros = await db.RepairOrders.Where(r => r.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var customers = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var marks = await db.ServiceTradeMarks.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
     var cusBy = customers.GroupBy(c => c.CusCode).ToDictionary(g => g.Key, g => g.First());
     var mdlBy = models.GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
@@ -58211,7 +58211,7 @@ app.MapGet("/api/emailconfigsendauto", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(dealer)) qy = qy.Where(x => x.DealerCode == dealer!.Trim().ToUpperInvariant());
     if (!string.IsNullOrWhiteSpace(typeEmail)) qy = qy.Where(x => x.TypeEmail == typeEmail);
     if (!string.IsNullOrWhiteSpace(isActive)) qy = qy.Where(x => x.IsActive == isActive);
-    var rows = await qy.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var rows = await qy.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     var cfg = emailTypeNamesByScreen["config"];
     var items = rows.Select(x => new
     {
@@ -58594,7 +58594,7 @@ app.MapGet("/api/ro-reports/{roNo}", async (AppDbContext db, ITenantContext t, s
     var creator = ro.Creator == null ? null
         : await db.SysUsers.FirstOrDefaultAsync(u => u.OrgId == t.OrgId && u.UserCode == ro.Creator);
 
-    var partRows = await db.RoPartItems.Where(x => x.OrgId == t.OrgId && x.RoId == ro.Id).ToListAsync();
+    var partRows = await db.RoPartItems.Where(x => x.OrgId == t.OrgId && x.RoId == ro.Id).AsNoTracking().ToListAsync();
     var parts = partRows.Select(p => new
     {
         p.PartCode, p.PartName, p.Unit,
@@ -58794,7 +58794,7 @@ app.MapGet("/api/supplierpartorders", async (AppDbContext db, ITenantContext t,
         qy = qy.Where(x => idsByPart.Contains(x.Id));
     }
 
-    var heads = await qy.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var heads = await qy.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     // #613: báº£n LIVE dĂ¹ng `inner join Ser_Part_OrderDetail` â‡’ Ä‘Æ¡n KHĂ”NG cĂ³ dĂ²ng chi tiáº¿t bá»‹ LOáº I.
     //   Port dĂ¹ng left join (giá»¯ Ä‘Æ¡n) vĂ  Ä‘áº¿m sá»‘ Ä‘Æ¡n nguá»“n sáº½ nuá»‘t.
     var headIds = heads.Select(x => x.Id).ToList();
@@ -58803,7 +58803,7 @@ app.MapGet("/api/supplierpartorders", async (AppDbContext db, ITenantContext t,
         .Select(l => l.SupplierPartOrderId).Distinct().ToListAsync();
     var ordersWithoutLinesDroppedBySource = heads.Count(h => !idsWithLines.Contains(h.Id));
     var ids = heads.Select(h => h.Id).ToList();
-    var lines = await db.SupplierPartOrderLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.SupplierPartOrderId)).ToListAsync();
+    var lines = await db.SupplierPartOrderLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.SupplierPartOrderId)).AsNoTracking().ToListAsync();
     var byOrder = lines.GroupBy(l => l.SupplierPartOrderId).ToDictionary(g => g.Key, g => g.ToList());
 
     var items = heads.Select(h =>
@@ -58873,7 +58873,7 @@ app.MapGet("/api/supplierpartorders/{no}/lines", async (string no, AppDbContext 
     var code = no.Trim();
     var h = await db.SupplierPartOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.OrderNo == code);
     if (h is null) return Results.NotFound(new { orderNo = code });
-    var ls = await db.SupplierPartOrderLines.Where(l => l.OrgId == t.OrgId && l.SupplierPartOrderId == h.Id).ToListAsync();
+    var ls = await db.SupplierPartOrderLines.Where(l => l.OrgId == t.OrgId && l.SupplierPartOrderId == h.Id).AsNoTracking().ToListAsync();
     var items = ls.Select(l => new
     {
         l.PartCode, l.PartName, l.PartID, l.Quantity, l.DeliveryQuantity,
@@ -59031,7 +59031,7 @@ app.MapGet("/api/hcc/noshow", async (AppDbContext db, ITenantContext t, string? 
     // Äáº¡i lĂ½ pháº£i Ä‘Ă£ Ä‘Äƒng kĂ½ HCC (OrgHCCID is not null).
     var dealers = db.Dealers.Where(d => d.OrgId == t.OrgId && d.OrgHCCID != null);
     if (!string.IsNullOrWhiteSpace(dealer)) dealers = dealers.Where(d => d.DealerCode == dealer!.Trim().ToUpperInvariant());
-    var dealerList = await dealers.ToListAsync();
+    var dealerList = await dealers.AsNoTracking().ToListAsync();
     if (dealerList.Count == 0)
         return Results.Ok(new { noShowType, from = fromDate, to = toDate, count = 0, items = Array.Empty<object>(), note = "KhĂ´ng Ä‘áº¡i lĂ½ nĂ o cĂ³ OrgHCCID." });
     var codes = dealerList.Select(d => d.DealerCode).ToList();
@@ -59720,13 +59720,13 @@ app.MapGet("/api/serviceparts/search-by-type", async (AppDbContext db, ITenantCo
     var total = await query.CountAsync();
     var skip = start ?? 0;
     var take = count is > 0 and <= 1000 ? count!.Value : 100;
-    var page = await query.OrderBy(x => x.PartCode).Skip(skip).Take(take).ToListAsync();
+    var page = await query.OrderBy(x => x.PartCode).Skip(skip).Take(take).AsNoTracking().ToListAsync();
 
     Dictionary<string, decimal> factorByPart = new();
     if (!string.IsNullOrWhiteSpace(cusTypeId))
     {
         var partIds = page.Select(x => x.PartID).Where(x => x != null).Select(x => x!).ToList();
-        var cpf = await db.CusPartFactors.Where(x => x.OrgId == t.OrgId && x.CusTypeID == cusTypeId && partIds.Contains(x.PartID)).ToListAsync();
+        var cpf = await db.CusPartFactors.Where(x => x.OrgId == t.OrgId && x.CusTypeID == cusTypeId && partIds.Contains(x.PartID)).AsNoTracking().ToListAsync();
         var ct = await db.CustomerTypes.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.CusTypeCode == cusTypeId);
         foreach (var p in page)
         {
@@ -59735,7 +59735,7 @@ app.MapGet("/api/serviceparts/search-by-type", async (AppDbContext db, ITenantCo
         }
     }
     var codes = page.Select(x => x.PartCode).ToList();
-    var units = await db.TstExchangeUnits.Where(x => x.OrgId == t.OrgId && codes.Contains(x.TSTPartCode)).ToListAsync();
+    var units = await db.TstExchangeUnits.Where(x => x.OrgId == t.OrgId && codes.Contains(x.TSTPartCode)).AsNoTracking().ToListAsync();
 
     return Results.Ok(new
     {
@@ -59780,14 +59780,14 @@ app.MapGet("/api/serviceparts/search-full", async (AppDbContext db, ITenantConte
     var total = await query.CountAsync();
     var skip = start ?? 0;
     var take = count is > 0 and <= 1000 ? count!.Value : 100;
-    var page = await query.OrderBy(x => x.PartCode).Skip(skip).Take(take).ToListAsync();
+    var page = await query.OrderBy(x => x.PartCode).Skip(skip).Take(take).AsNoTracking().ToListAsync();
 
     // Vi FIX ho so: he so gia theo loai khach dung CusTypeID that (nguon = mcpf.CusTypeID = NULL, luon chet).
     Dictionary<string, decimal> factorByPart = new();
     if (!string.IsNullOrWhiteSpace(cusTypeId))
     {
         var partIds = page.Select(x => x.PartID).Where(x => x != null).Select(x => x!).ToList();
-        var cpf = await db.CusPartFactors.Where(x => x.OrgId == t.OrgId && x.CusTypeID == cusTypeId && partIds.Contains(x.PartID)).ToListAsync();
+        var cpf = await db.CusPartFactors.Where(x => x.OrgId == t.OrgId && x.CusTypeID == cusTypeId && partIds.Contains(x.PartID)).AsNoTracking().ToListAsync();
         var ct = await db.CustomerTypes.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.CusTypeCode == cusTypeId);
         foreach (var p in page)
         {
@@ -59881,18 +59881,18 @@ app.MapGet("/api/serviceparts/search-full-20210618", async (AppDbContext db, ITe
     var total = await query.CountAsync();
     var skip = start ?? 0;
     var take = count is > 0 and <= 1000 ? count!.Value : 100;
-    var page = await query.OrderBy(x => x.PartCode).Skip(skip).Take(take).ToListAsync();
+    var page = await query.OrderBy(x => x.PartCode).Skip(skip).Take(take).AsNoTracking().ToListAsync();
 
     // k5/k6: gia hieu luc = Ser_Inv_Partprice moi nhat co DateEffect <= hom nay va IsActive='1'.
     var pagePartIds = page.Select(x => x.PartID).Where(x => x != null).Select(x => x!).ToList();
     var today = DateTime.Now.Date;
     var priceRows = await db.PartPrices.Where(x => x.OrgId == t.OrgId && x.IsActive == "1"
-        && x.EffectiveDate <= today && pagePartIds.Contains(x.PartCode)).ToListAsync();
+        && x.EffectiveDate <= today && pagePartIds.Contains(x.PartCode)).AsNoTracking().ToListAsync();
     var priceByPart = priceRows.GroupBy(x => x.PartCode)
         .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.EffectiveDate).First());
 
     // k7a: ton kho = SUM(InStockQuantity)/SUM(InShipmentQuantity) theo DealerCode+PartID.
-    var balanceRows = await db.SerInvStockBalances.Where(x => x.OrgId == t.OrgId && pagePartIds.Contains(x.PartID!)).ToListAsync();
+    var balanceRows = await db.SerInvStockBalances.Where(x => x.OrgId == t.OrgId && pagePartIds.Contains(x.PartID!)).AsNoTracking().ToListAsync();
     var balanceByPart = balanceRows.GroupBy(x => x.PartID!)
         .ToDictionary(g => g.Key, g => (inStock: g.Sum(x => x.InStockQuantity), inShipment: g.Sum(x => x.InShipmentQuantity)));
 
@@ -59905,7 +59905,7 @@ app.MapGet("/api/serviceparts/search-full-20210618", async (AppDbContext db, ITe
 
     // K9: LEFT JOIN TST_Mst_Part theo PartCode = TSTPartCode.
     var codes = page.Select(x => x.PartCode).ToList();
-    var tstRows = await db.TstParts.Where(x => x.OrgId == t.OrgId && codes.Contains(x.TSTPartCode)).ToListAsync();
+    var tstRows = await db.TstParts.Where(x => x.OrgId == t.OrgId && codes.Contains(x.TSTPartCode)).AsNoTracking().ToListAsync();
     var tstByCode = tstRows.GroupBy(x => x.TSTPartCode).ToDictionary(g => g.Key, g => g.First());
 
     var items = page
@@ -60015,18 +60015,18 @@ app.MapGet("/api/serviceparts/slow-rotate-wh", async (AppDbContext db, ITenantCo
     var total = await query.CountAsync();
     var skip = start ?? 0;
     var take = count is > 0 and <= 1000 ? count!.Value : 100;
-    var page = await query.OrderBy(x => x.PartCode).Skip(skip).Take(take).ToListAsync();
+    var page = await query.OrderBy(x => x.PartCode).Skip(skip).Take(take).AsNoTracking().ToListAsync();
 
     // k5/k6: gia hieu luc = Ser_Inv_Partprice moi nhat co DateEffect <= hom nay va IsActive='1'.
     var pagePartIds = page.Select(x => x.PartID).Where(x => x != null).Select(x => x!).ToList();
     var today = DateTime.Now.Date;
     var priceRows = await db.PartPrices.Where(x => x.OrgId == t.OrgId && x.IsActive == "1"
-        && x.EffectiveDate <= today && pagePartIds.Contains(x.PartCode)).ToListAsync();
+        && x.EffectiveDate <= today && pagePartIds.Contains(x.PartCode)).AsNoTracking().ToListAsync();
     var priceByPart = priceRows.GroupBy(x => x.PartCode)
         .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.EffectiveDate).First());
 
     // k1: ton kho = SUM(InStockQuantity)/SUM(InShipmentQuantity) theo DealerCode+PartID.
-    var balanceRows = await db.SerInvStockBalances.Where(x => x.OrgId == t.OrgId && pagePartIds.Contains(x.PartID!)).ToListAsync();
+    var balanceRows = await db.SerInvStockBalances.Where(x => x.OrgId == t.OrgId && pagePartIds.Contains(x.PartID!)).AsNoTracking().ToListAsync();
     var balanceByPart = balanceRows.GroupBy(x => x.PartID!)
         .ToDictionary(g => g.Key, g => (inStock: g.Sum(x => x.InStockQuantity), inShipment: g.Sum(x => x.InShipmentQuantity)));
 
@@ -60038,16 +60038,16 @@ app.MapGet("/api/serviceparts/slow-rotate-wh", async (AppDbContext db, ITenantCo
         .ToDictionaryAsync(x => x.TypeCode!, x => x.TypeName);
 
     // K8.1: MaxStockInDate (phieu nhap ket thuc) / MaxStockOutDate (phieu xuat ket thuc) theo PartID+DealerCode.
-    var inLines = await db.PartStockInLines.Where(x => x.OrgId == t.OrgId && x.PartID != null && pagePartIds.Contains(x.PartID)).ToListAsync();
-    var inHeaders = await db.PartStockIns.Where(x => x.OrgId == t.OrgId && x.Status == "3").ToListAsync();
+    var inLines = await db.PartStockInLines.Where(x => x.OrgId == t.OrgId && x.PartID != null && pagePartIds.Contains(x.PartID)).AsNoTracking().ToListAsync();
+    var inHeaders = await db.PartStockIns.Where(x => x.OrgId == t.OrgId && x.Status == "3").AsNoTracking().ToListAsync();
     var inHeaderById = inHeaders.ToDictionary(x => x.Id, x => x);
     var maxStockInByPart = inLines
         .Where(l => l.StockInId != 0 && inHeaderById.ContainsKey(l.StockInId))
         .GroupBy(l => l.PartID!)
         .ToDictionary(g => g.Key, g => g.Max(l => inHeaderById[l.StockInId].StockInDate));
 
-    var outLines = await db.PartStockOutLines.Where(x => x.OrgId == t.OrgId && x.PartID != null && pagePartIds.Contains(x.PartID)).ToListAsync();
-    var outHeaders = await db.PartStockOuts.Where(x => x.OrgId == t.OrgId && x.Status == "3").ToListAsync();
+    var outLines = await db.PartStockOutLines.Where(x => x.OrgId == t.OrgId && x.PartID != null && pagePartIds.Contains(x.PartID)).AsNoTracking().ToListAsync();
+    var outHeaders = await db.PartStockOuts.Where(x => x.OrgId == t.OrgId && x.Status == "3").AsNoTracking().ToListAsync();
     var outHeaderById = outHeaders.ToDictionary(x => x.Id, x => x);
     var maxStockOutByPart = outLines
         .Where(l => l.StockOutId != 0 && outHeaderById.ContainsKey(l.StockOutId))
@@ -60055,7 +60055,7 @@ app.MapGet("/api/serviceparts/slow-rotate-wh", async (AppDbContext db, ITenantCo
         .ToDictionary(g => g.Key, g => g.Max(l => outHeaderById[l.StockOutId].StockOutDateTime ?? outHeaderById[l.StockOutId].StockOutDate));
 
     // K10: LEFT JOIN SP_SharePart_Detail theo PartID+DealerCode.
-    var shareRows = await db.ShareParts.Where(x => x.OrgId == t.OrgId && pagePartIds.Contains(x.PartCode)).ToListAsync();
+    var shareRows = await db.ShareParts.Where(x => x.OrgId == t.OrgId && pagePartIds.Contains(x.PartCode)).AsNoTracking().ToListAsync();
     var shareByPart = shareRows.GroupBy(x => x.PartCode).ToDictionary(g => g.Key, g => g.First());
 
     var now = DateTime.Now;
@@ -60429,7 +60429,7 @@ app.MapGet("/api/report/campaign-dealer", async (AppDbContext db, ITenantContext
     // #tbl_cam â€” nguá»“n lá»c chiáº¿n dá»‹ch báº±ng CĂ™NG mĂ£ Ä‘áº¡i lĂ½ dĂ¹ng cho lá»‡nh sá»­a.
     var camQ = db.Campaigns.Where(c => c.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(camNo)) camQ = camQ.Where(c => c.CamNo == camNo!.Trim());
-    var cams = await camQ.ToListAsync();
+    var cams = await camQ.AsNoTracking().ToListAsync();
     var camIds = cams.Select(c => c.CamNo).ToHashSet();   // Campaign: khoa nghiep vu la CamNo (khong co cot CamID)
 
     // #tbl_ro â€” chá»‰ lá»‡nh Ä‘Ă£ hoĂ n táº¥t.
@@ -60437,13 +60437,13 @@ app.MapGet("/api/report/campaign-dealer", async (AppDbContext db, ITenantContext
     if (!string.IsNullOrWhiteSpace(dealer)) roQ = roQ.Where(r => r.DealerCode == dealer!.Trim());
     if (fromDate.HasValue) roQ = roQ.Where(r => r.CheckInDate >= fromDate.Value.Date);
     if (toDate.HasValue) roQ = roQ.Where(r => r.CheckInDate <= toDate.Value.Date);
-    var ros = await roQ.ToListAsync();
+    var ros = await roQ.AsNoTracking().ToListAsync();
     var roIds = ros.Select(r => r.Id).ToHashSet();
 
     var partItems = (await db.RoPartItems.Where(i => i.OrgId == t.OrgId && roIds.Contains(i.RoId))
-        .ToListAsync()).Where(i => i.CamID != null && camIds.Contains(i.CamID!)).ToList();
+        .AsNoTracking().ToListAsync()).Where(i => i.CamID != null && camIds.Contains(i.CamID!)).ToList();
     var svcItems = (await db.RoServiceItems.Where(i => i.OrgId == t.OrgId && roIds.Contains(i.RoId))
-        .ToListAsync()).Where(i => i.CamID != null && camIds.Contains(i.CamID!)).ToList();
+        .AsNoTracking().ToListAsync()).Where(i => i.CamID != null && camIds.Contains(i.CamID!)).ToList();
 
     // Tiá»n: phá»¥ tĂ¹ng CĂ“ nhĂ¢n sá»‘ lÆ°á»£ng, cĂ´ng KHĂ”NG. VAT lĂ  pháº§n trÄƒm.
     var partAmt = partItems.GroupBy(i => (i.RoId, i.CamID!))
@@ -60530,7 +60530,7 @@ app.MapGet("/api/bulletins/search", async (AppDbContext db, ITenantContext t,
     if (createDateFrom.HasValue) qy = qy.Where(b => b.CreateDate >= createDateFrom.Value.Date);
     if (createDateTo.HasValue) qy = qy.Where(b => b.CreateDate <= createDateTo.Value.Date);
 
-    var items = await qy.ToListAsync();
+    var items = await qy.AsNoTracking().ToListAsync();
 
     // đŸ”´ Remark: nguá»“n Há»NG (tĂ¬m chuá»—i "likeâ€¦"). MiniHTC lĂ m Ä‘Ăºng Ă½ Ä‘á»‹nh = CHá»¨A.
     var remarkQ = (remark ?? "").Trim();
@@ -60714,7 +60714,7 @@ app.MapPost("/api/emails/check-attachment-limit", async (AppDbContext db, ITenan
     // Nguá»“n: select ParamCode, ParamValue from mst_param where DealerCode = ... and ParamCode = MaxAttachmentSize
     var rows = await db.Masters
         .Where(m => m.OrgId == t.OrgId && m.Category == "MaxAttachmentSize" && m.Code == dc)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     if (rows.Count != 1)
         return Results.BadRequest(new
@@ -60805,7 +60805,7 @@ app.MapPost("/api/hyundaime/outbox/{kind}/{refNo}", async (string kind, string r
     {
         row.Id, row.Kind, row.RefNo, row.Endpoint, row.Status, row.AttemptCount, row.CreatedAt,
         sourceDequeuesBeforeSending = "TryDequeue roi moi PushToHyundaiMe => day loi la goi da roi hang doi, khong con ban nao de phat lai",
-        sourceCatchBlockIsEmpty = "catch (Exception exc) { } â€” toan bo than bi comment, khong log khong dem khong bao",
+        sourceCatchBlockIsEmpty = "empty catch (Exception exc) block â€” toan bo than bi comment, khong log khong dem khong bao",
         sourceQueueIsInMemoryOnly = "ConcurrentQueue<object> khoi tao o InitQueue() => restart IIS la mat sach goi chua day",
         sourceIgnoresResponse = "PostData(ref al, url, data) chi nhet phan hoi vao mang log; khong kiem ma HTTP, khong doc status/code/message du WARTBase co san",
         typedPostDataIsCommentedOut = "ban PostData<R,M> co DeserializeObject va rang buoc where R : WARTBase nhung CA HAI loi goi deu bi comment",
@@ -61097,18 +61097,18 @@ app.MapGet("/api/stockins/paper-report", async (AppDbContext db, ITenantContext 
     var hq = db.ServiceStockIns.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(dealerCode)) hq = hq.Where(x => x.DealerCode == dealerCode!.Trim());
     if (!string.IsNullOrWhiteSpace(stockInNo)) hq = hq.Where(x => x.StockInNo == stockInNo!.Trim());
-    var heads = await hq.OrderBy(x => x.StockInNo).ToListAsync();
+    var heads = await hq.OrderBy(x => x.StockInNo).AsNoTracking().ToListAsync();
     if (heads.Count == 0) return Results.NotFound(new { error = "Khong co phieu nhap nao khop." });
 
     var supCodes = heads.Select(x => x.SupplierCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var sups = await db.SerMstSuppliers.Where(x => x.OrgId == t.OrgId && supCodes.Contains(x.SupplierCode)).ToListAsync();
+    var sups = await db.SerMstSuppliers.Where(x => x.OrgId == t.OrgId && supCodes.Contains(x.SupplierCode)).AsNoTracking().ToListAsync();
     // INNER JOIN danh má»¥c NCC kĂ¨m DealerCode â‡’ nguá»“n lĂ m RÆ I Cáº¢ PHIáº¾U.
     var droppedHeadsBySupplierJoin = heads.Count(h => h.SupplierCode == null
         || !sups.Any(sp => sp.SupplierCode == h.SupplierCode));
 
     var ids = heads.Select(h => h.Id).ToList();
     var lines = withDetail == true
-        ? await db.ServiceStockInLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.ServiceStockInId)).ToListAsync()
+        ? await db.ServiceStockInLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.ServiceStockInId)).AsNoTracking().ToListAsync()
         : new List<ServiceStockInLine>();
 
     var items = heads.Select(h =>
@@ -61291,7 +61291,7 @@ app.MapGet("/api/bulletins/by-vin", async (AppDbContext db, ITenantContext t,
     var linkQ = db.BulletinVins.Where(x => x.OrgId == t.OrgId);
     if (vinList.Count > 0) linkQ = linkQ.Where(x => x.VinNo != null && vinList.Contains(x.VinNo));
     if (dealerList.Count > 0) linkQ = linkQ.Where(x => x.DealerCode != null && dealerList.Contains(x.DealerCode));
-    var links = await linkQ.ToListAsync();
+    var links = await linkQ.AsNoTracking().ToListAsync();
 
     // Trá»‘ng hiá»ƒu lĂ  "P" â€” Ä‘Ăºng nguá»“n (isnull(bv.Status, 'P')). Lá»c tráº¡ng thĂ¡i Ă¡p SAU khi Ä‘Ă£ bĂ¹ máº·c Ä‘á»‹nh.
     var linkRows = links.Select(x => new
@@ -62769,7 +62769,7 @@ app.MapGet("/api/servicecustomers/all-dl", async (AppDbContext db, ITenantContex
             .Select(x => new { x.CusID }).ToListAsync())
         .GroupBy(x => x.CusID!).ToDictionary(g => g.Key, g => g.Count());
     // #986: nguon con noi `Ser_mst_customertype sut on t.CusTypeID=sut.CusTypeID` de tra `sut.CusPersonType` â€” port cu bo sot.
-    var custTypes = await db.CustomerTypes.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var custTypes = await db.CustomerTypes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var items = page.Select(x => new
     {
         x.CusCode, x.CusName, x.Address, x.Mobile, x.CusTypeID, x.FlagActive,
@@ -62803,7 +62803,7 @@ app.MapGet("/api/repairorders/for-stockout-order", async (AppDbContext db, ITena
         .Where(x => rn.Length == 0 || x.RONo == rn)
         .Where(x => cn.Length == 0 || (x.CusName != null && x.CusName.Contains(cn)))
         .OrderByDescending(x => x.CheckInDate)        // VA BAY #415: nguon dat order by o cau INTO nen mat
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     // #985: nguon con tra DealerCode/CusID/CusAddress/ModelID (ro.ModelID join Ser_MST_Model chi de xac
     // nhan ModelID la ma model hop le â€” MiniHTC.RepairOrder.ModelID da luu THANG ma model, khong phai
     // khoa noi bo can dich, nen join khong sinh them cot moi ngoai chinh no) â€” port cu bo sot ca 4 cot dau.
@@ -63315,7 +63315,7 @@ app.MapGet("/api/partquotes/{no}/lines", async (string no, AppDbContext db, ITen
     // â ï¸ MiniHTC tĂ­nh lĂºc GHI rá»“i lÆ°u. **KhĂ´ng** pháº£i lá»— há»•ng nhÆ° #312 (DTO khĂ´ng nháº­n hai cá»™t nĂ y),
     //   nhÆ°ng váº«n Lá»†CH PHA Ä‘Æ°á»£c náº¿u vá» sau cĂ³ Ä‘Æ°á»ng sá»­a Qty/Price/Factor/Vat mĂ  quĂªn tĂ­nh láº¡i.
     //   â‡’ Äá»c thĂ¬ TĂNH Láº I nhÆ° nguá»“n; tráº£ kĂ¨m giĂ¡ trá»‹ LÆ¯U + cá» `amountStale` Ä‘á»ƒ phĂ¡t hiá»‡n lá»‡ch.
-    var rows = await db.PartQuoteLines.Where(l => l.OrgId == t.OrgId && l.PartQuoteId == h.Id).ToListAsync();
+    var rows = await db.PartQuoteLines.Where(l => l.OrgId == t.OrgId && l.PartQuoteId == h.Id).AsNoTracking().ToListAsync();
     var lines = rows.Select(l =>
     {
         var beforeVat = l.Quantity * l.UnitPrice * l.Factor;
@@ -63466,7 +63466,7 @@ var DealerServiceOptCatalog = new (string Code, string Label, string Type, strin
 };
 app.MapGet("/api/dealerserviceoptions", async (AppDbContext db, ITenantContext t) =>
 {
-    var stored = await db.DealerServiceOptions.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var stored = await db.DealerServiceOptions.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var map = stored.ToDictionary(x => x.ParamCode, x => x.ParamValue);
     var updatedAtMap = stored.ToDictionary(x => x.ParamCode, x => x.UpdatedAt);   // #1320 Â§12
     var items = DealerServiceOptCatalog.Select(c => new
@@ -64172,7 +64172,7 @@ app.MapDelete("/api/carmodelstds/{code}", async (string code, AppDbContext db, I
 
 app.MapGet("/api/range-ages", async (AppDbContext db, ITenantContext t) =>
 {
-    var items = await db.CtmRangeAgeMsts.Where(x => x.OrgId == t.OrgId).OrderBy(x => x.RangeAgeCode).ToListAsync();
+    var items = await db.CtmRangeAgeMsts.Where(x => x.OrgId == t.OrgId).OrderBy(x => x.RangeAgeCode).AsNoTracking().ToListAsync();
     return Results.Ok(new { count = items.Count, items });
 }).RequireAuthorization();
 
@@ -64326,7 +64326,7 @@ app.MapDelete("/api/insuranceattachmenttypes/{code}", async (string code, AppDbC
 app.MapGet("/api/insuranceattachments/{roNo}", async (string roNo, AppDbContext db, ITenantContext t) =>
 {
     roNo = roNo.Trim().ToUpperInvariant();
-    var types = await db.InsuranceAttachmentTypes.Where(x => x.OrgId == t.OrgId && x.Status == "1").OrderBy(x => x.Code).ToListAsync();
+    var types = await db.InsuranceAttachmentTypes.Where(x => x.OrgId == t.OrgId && x.Status == "1").OrderBy(x => x.Code).AsNoTracking().ToListAsync();
     var have = await db.InsuranceAttachments.Where(x => x.OrgId == t.OrgId && x.RONo == roNo)
         .Select(x => new { x.AttachmentCode, x.Note }).ToListAsync();
     var haveByCode = have.ToDictionary(x => x.AttachmentCode, x => x.Note);
@@ -65511,13 +65511,13 @@ app.MapGet("/api/transportinspayments/candidates", async (
         && h.TranspReqType != null && reqTypes.Contains(h.TranspReqType));
     if (!string.IsNullOrWhiteSpace(transpReqType)) hq = hq.Where(h => h.TranspReqType == transpReqType);
     if (!string.IsNullOrWhiteSpace(transporterCode)) hq = hq.Where(h => h.TransporterCode == transporterCode);
-    var heads = await hq.ToListAsync();
+    var heads = await hq.AsNoTracking().ToListAsync();
     var headById = heads.ToDictionary(h => h.Id);
 
     var carsQ = db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId
         && c.DlvEndDate != null && headById.Keys.Contains(c.TranspDlvConfirmId));
     if (!string.IsNullOrWhiteSpace(vin)) carsQ = carsQ.Where(c => c.VIN.Contains(vin!.Trim().ToUpper()));
-    var cars = await carsQ.ToListAsync();
+    var cars = await carsQ.AsNoTracking().ToListAsync();
 
     // đŸ”´đŸ”´ Lá»c-ngÆ°á»£c HAI Táº¦NG: dĂ²ng/phiáº¿u á»Ÿ 'R'/'C' KHĂ”NG cháº·n â‡’ xe quay láº¡i danh sĂ¡ch chá».
     var liveHeadIds = await db.TransportInsPayments
@@ -65534,11 +65534,11 @@ app.MapGet("/api/transportinspayments/candidates", async (
     var page = free.Skip(start).Take(count).ToList();
 
     var vins = page.Select(c => c.VIN).ToList();
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).ToListAsync())
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var prices = await db.CarPrices.Where(p => p.OrgId == t.OrgId && p.SoType == "P").ToListAsync();
-    var insFees = await db.InsuranceFees.Where(f => f.OrgId == t.OrgId).ToListAsync();
-    var fees = await db.TranspFees.Where(f => f.OrgId == t.OrgId).ToListAsync();
+    var prices = await db.CarPrices.Where(p => p.OrgId == t.OrgId && p.SoType == "P").AsNoTracking().ToListAsync();
+    var insFees = await db.InsuranceFees.Where(f => f.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var fees = await db.TranspFees.Where(f => f.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
     var rows = new List<object>();
     var droppedNoTranspFee = new List<string>();
@@ -66160,7 +66160,7 @@ app.MapGet("/api/reports/sales-expected-target", async (
     if (yearRpt != null) q = q.Where(x => x.YearRpt == yearRpt);
     if (createdFrom != null) q = q.Where(x => x.CreateDTime != null && x.CreateDTime >= createdFrom.Value.Date);
     if (createdTo != null) q = q.Where(x => x.CreateDTime != null && x.CreateDTime < createdTo.Value.Date.AddDays(1));
-    var items = await q.OrderBy(x => x.RptSaleExpTgNo).ToListAsync();
+    var items = await q.OrderBy(x => x.RptSaleExpTgNo).AsNoTracking().ToListAsync();
     return Results.Ok(new
     {
         count = items.Count,
@@ -66178,10 +66178,10 @@ app.MapGet("/api/reports/sales-expected-target/{no}", async (
 
     var dtl = await db.SalesExpectedTargetDtls
         .Where(x => x.OrgId == t.OrgId && x.RptSaleExpTgNo == rptNo)
-        .OrderBy(x => x.AreaRootCode).ToListAsync();
+        .OrderBy(x => x.AreaRootCode).AsNoTracking().ToListAsync();
     var spec = await db.SalesExpectedTargetSpecs
         .Where(x => x.OrgId == t.OrgId && x.RptSaleExpTgNo == rptNo)
-        .OrderBy(x => x.DealerCode).ToListAsync();
+        .OrderBy(x => x.DealerCode).AsNoTracking().ToListAsync();
 
     return Results.Ok(new
     {
@@ -66297,7 +66297,7 @@ app.MapPost("/api/reports/sales-expected-target/calc", async (
 //   chung vá»›i "Ä‘Ă£ háº¿t háº¡n". Nguá»“n chá»‰ cĂ³ HAI nhĂ³m, khĂ´ng tĂ¡ch "chÆ°a hiá»‡u lá»±c" thĂ nh nhĂ³m thá»© ba.
 app.MapGet("/api/cavities/usestatus", async (AppDbContext db, ITenantContext t, string? inUse) =>
 {
-    var rows = await db.Cavities.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var rows = await db.Cavities.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var now = DateTime.Now;
     static bool Empty(string? v) => string.IsNullOrWhiteSpace(v);
     static DateTime? D(string? v) => DateTime.TryParse(v, out var d) ? d : null;
@@ -67808,7 +67808,7 @@ app.MapGet("/api/dealerinvthresholds/paged", async (
     if (!string.IsNullOrWhiteSpace(active)) q = q.Where(x => x.FlagActive == active.Trim());
 
     // đŸ”´ Nguá»“n sáº¯p `order by mmi.DealerCode, mmi.ModelCode` (tÄƒng dáº§n) â€” KHĂ”NG pháº£i theo Id giáº£m dáº§n.
-    var all = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.ModelCode).ToListAsync();
+    var all = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.ModelCode).AsNoTracking().ToListAsync();
     var myCount = all.Count;                                   // Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -67930,7 +67930,7 @@ app.MapGet("/api/dms40/mngrate-tonkho-banhang", async (
     if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(x => x.DealerCode == dealerCode.Trim());
     if (!string.IsNullOrWhiteSpace(modelCode)) q = q.Where(x => x.ModelCode == modelCode.Trim());
 
-    var all = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.ModelCode).ToListAsync();
+    var all = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.ModelCode).AsNoTracking().ToListAsync();
     var myCount = all.Count;                                   // Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -68045,7 +68045,7 @@ app.MapGet("/api/dms40/amplitude-appr-ord", async (
     if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(x => x.DealerCode == dealerCode.Trim());
     if (!string.IsNullOrWhiteSpace(modelCode)) q = q.Where(x => x.ModelCode == modelCode.Trim());
 
-    var all = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.ModelCode).ToListAsync();
+    var all = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.ModelCode).AsNoTracking().ToListAsync();
     var myCount = all.Count;                                   // Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -68143,7 +68143,7 @@ app.MapGet("/api/dms40/ctr-cancel-type-dtls", async (
     if (!string.IsNullOrWhiteSpace(ctrCTDNo)) q = q.Where(x => x.CtrCTDNo == ctrCTDNo.Trim());
     if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.FlagActive == flagActive.Trim());
 
-    var all = await q.OrderBy(x => x.CtrCTDNo).ToListAsync();
+    var all = await q.OrderBy(x => x.CtrCTDNo).AsNoTracking().ToListAsync();
     var myCount = all.Count;                                   // Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -68188,7 +68188,7 @@ app.MapGet("/api/dms40/mapvin-supply-distsum", async (
     if (!string.IsNullOrWhiteSpace(spdbsCode)) q = q.Where(x => x.SPDBSCode == spdbsCode.Trim());
     if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.FlagActive == flagActive.Trim());
 
-    var all = await q.OrderBy(x => x.SPDBSCode).ToListAsync();
+    var all = await q.OrderBy(x => x.SPDBSCode).AsNoTracking().ToListAsync();
     var myCount = all.Count;
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -68275,7 +68275,7 @@ app.MapGet("/api/masters/gps-error-types", async (
     if (!string.IsNullOrWhiteSpace(gpsErrorTypeName)) q = q.Where(x => x.GPSErrorTypeName == gpsErrorTypeName.Trim());
     if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.FlagActive == flagActive.Trim());
 
-    var all = await q.OrderBy(x => x.GPSErrorType).ToListAsync();
+    var all = await q.OrderBy(x => x.GPSErrorType).AsNoTracking().ToListAsync();
     var myCount = all.Count;
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -68370,7 +68370,7 @@ app.MapGet("/api/masters/marriages", async (
     if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.FlagActive == flagActive.Trim());
 
     // đŸ“Œ KHĂC NGUá»’N CĂ“ CHá»¦ Ă: nguá»“n KHĂ”NG sáº¯p (dĂ²ng order by bá»‹ comment) â‡’ MyIdxSeq khĂ´ng á»•n Ä‘á»‹nh.
-    var all = await q.OrderBy(x => x.MarriageCode).ToListAsync();
+    var all = await q.OrderBy(x => x.MarriageCode).AsNoTracking().ToListAsync();
     var myCount = all.Count;
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -68451,7 +68451,7 @@ app.MapGet("/api/masters/disbursement-types", async (
     if (!string.IsNullOrWhiteSpace(disbursementType)) q = q.Where(x => x.DisbursementType_ == disbursementType.Trim());
     if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.FlagActive == flagActive.Trim());
 
-    var all = await q.OrderBy(x => x.DisbursementType_).ToListAsync();
+    var all = await q.OrderBy(x => x.DisbursementType_).AsNoTracking().ToListAsync();
     var myCount = all.Count;
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -68561,7 +68561,7 @@ app.MapGet("/api/masters/bank-dealers", async (
     if (!string.IsNullOrWhiteSpace(bankCode)) q = q.Where(x => x.BankCode == bankCode.Trim());
     if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.FlagActive == flagActive.Trim());
 
-    var all = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.BankCode).ToListAsync();
+    var all = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.BankCode).AsNoTracking().ToListAsync();
     var myCount = all.Count;                                   // Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -68902,7 +68902,7 @@ app.MapGet("/api/masters/port-types", async (
     var q = db.PortTypeMsts.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(portType)) q = q.Where(x => x.PortType == portType.Trim());
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(x => x.Status == status.Trim());
-    var items = await q.OrderBy(x => x.PortType).ToListAsync();
+    var items = await q.OrderBy(x => x.PortType).AsNoTracking().ToListAsync();
     return Results.Ok(new
     {
         count = items.Count,
@@ -69034,7 +69034,7 @@ app.MapGet("/api/masters/salesorder-types", async (
     var q = db.SalesOrderTypeMsts.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(soType)) q = q.Where(x => x.SOType == soType.Trim());
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(x => x.Status == status.Trim());
-    var items = await q.OrderBy(x => x.SOType).ToListAsync();
+    var items = await q.OrderBy(x => x.SOType).AsNoTracking().ToListAsync();
     return Results.Ok(new
     {
         count = items.Count,
@@ -69267,7 +69267,7 @@ app.MapGet("/api/masters/insurance-fees", async (
     var q = db.InsuranceFees.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(insuranceContractNo)) q = q.Where(x => x.ContractNo == insuranceContractNo.Trim());
     if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(x => x.Status == flagActive.Trim());
-    var items = await q.OrderBy(x => x.ContractNo).ThenBy(x => x.EffStartDate).ToListAsync();
+    var items = await q.OrderBy(x => x.ContractNo).ThenBy(x => x.EffStartDate).AsNoTracking().ToListAsync();
     return Results.Ok(new
     {
         count = items.Count,
@@ -69995,7 +69995,7 @@ app.MapGet("/api/doatconditions/{code}/histories", async (string code, AppDbCont
 {
     code = code.Trim().ToUpperInvariant();
     var items = await db.DOATConditionHists.Where(h => h.OrgId == t.OrgId && h.DOATConditionCode == code)
-        .OrderByDescending(h => h.Id).ToListAsync();
+        .OrderByDescending(h => h.Id).AsNoTracking().ToListAsync();
     return Results.Ok(new { code, count = items.Count, items });
 }).RequireAuthorization();
 
@@ -71618,7 +71618,7 @@ app.MapGet("/api/reports/debit-report02", async (
     var dealersQ = db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagDirect == "0");
     if (!string.IsNullOrWhiteSpace(dealerCode))
         dealersQ = dealersQ.Where(d => d.DealerCode == dealerCode.Trim().ToUpperInvariant());
-    var dealersList = await dealersQ.ToListAsync();
+    var dealersList = await dealersQ.AsNoTracking().ToListAsync();
     var dealers = dealersList.GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
     var dealerCodes = dealers.Keys.ToHashSet();
 
@@ -71635,7 +71635,7 @@ app.MapGet("/api/reports/debit-report02", async (
     var invQ = db.InvoiceLines.Where(i => i.OrgId == t.OrgId && i.CarId != null);
     if (invoiceDateFrom != null) invQ = invQ.Where(i => i.InvoiceDate >= invoiceDateFrom);
     if (invoiceDateTo != null) invQ = invQ.Where(i => i.InvoiceDate <= invoiceDateTo);
-    var invList = await invQ.ToListAsync();
+    var invList = await invQ.AsNoTracking().ToListAsync();
     var invFiltered = invList.Where(i => dealerCodes.Contains(i.InvoiceDealerCode ?? i.DealerCode ?? "")).ToList();
     var invCarIds = invFiltered.Select(i => i.CarId!).ToHashSet();
 
@@ -71644,7 +71644,7 @@ app.MapGet("/api/reports/debit-report02", async (
     var docQ = db.DeliveryOrderCars.Where(d => d.OrgId == t.OrgId && d.CarId != null && (d.ConfirmStatus == "A" || d.ConfirmStatus == "F"));
     if (approvedDate2From != null) docQ = docQ.Where(d => d.DeliveryStartDate >= approvedDate2From);
     if (approvedDate2To != null) docQ = docQ.Where(d => d.DeliveryStartDate <= approvedDate2To);
-    var docList = await docQ.ToListAsync();
+    var docList = await docQ.AsNoTracking().ToListAsync();
     var docFiltered = docList
         .Where(d => !invCarIds.Contains(d.CarId!) && dos.TryGetValue(d.DoId, out var o) && dealerCodes.Contains(o.DealerCode))
         .ToList();
@@ -71655,7 +71655,7 @@ app.MapGet("/api/reports/debit-report02", async (
     if (createdDateFrom != null) carQ = carQ.Where(c => c.CreatedDate >= createdDateFrom);
     if (createdDateTo != null) carQ = carQ.Where(c => c.CreatedDate <= createdDateTo);
     if (carCancelDateTo != null) carQ = carQ.Where(c => c.CarCancelDate == null || c.CarCancelDate <= carCancelDateTo);
-    var allCars = await carQ.ToListAsync();
+    var allCars = await carQ.AsNoTracking().ToListAsync();
     var ordFiltered = allCars
         .Where(c => !invCarIds.Contains(c.CarId!) && !docCarIds.Contains(c.CarId!) && dealerCodes.Contains(c.DealerCode ?? ""))
         .ToList();
@@ -71667,7 +71667,7 @@ app.MapGet("/api/reports/debit-report02", async (
         .Distinct().ToList();
     var paidF = await CachingForPaymentTotalAsync(db, t.OrgId, allInvolvedCarIds, new[] { "F" }, true);
 
-    var carMasterDict = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && allInvolvedCarIds.Contains(c.CarId!)).ToListAsync())
+    var carMasterDict = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && allInvolvedCarIds.Contains(c.CarId!)).AsNoTracking().ToListAsync())
         .GroupBy(c => c.CarId!).ToDictionary(g => g.Key, g => g.First());
 
     decimal CalcRatio(string? soType, string? assemblyStatus)
@@ -71861,7 +71861,7 @@ app.MapGet("/api/reports/carcar-summary02", async (
     var count = recordCount ?? 200;
 
     // âœ… Táº§ng 1 â€” pháº¡m vi BU cá»§a user (MiniHTC: theo tenant + Ä‘áº¡i lĂ½ tá»“n táº¡i).
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
     var q = db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.CarId != null);
@@ -71880,7 +71880,7 @@ app.MapGet("/api/reports/carcar-summary02", async (
     if (createdDateFrom != null) q = q.Where(v => v.CreatedDate >= createdDateFrom);
     if (createdDateTo != null) q = q.Where(v => v.CreatedDate <= createdDateTo);
 
-    var all = (await q.ToListAsync())
+    var all = (await q.AsNoTracking().ToListAsync())
         .Where(v => v.DealerCode != null && dealers.ContainsKey(v.DealerCode))
         // âœ… Row_Number() over (order by cc.CarId DESC)
         .OrderByDescending(v => v.CarId, StringComparer.Ordinal)
@@ -71898,14 +71898,14 @@ app.MapGet("/api/reports/carcar-summary02", async (
     var dtls = await db.DealerDealDetails
         .Where(d => d.OrgId == t.OrgId && carIds.Contains(d.CarId)
                     && (d.DeliveryStatus == "P" || d.DeliveryStatus == "A" || d.DeliveryStatus == "F"))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var dealIds = dtls.Select(d => d.DealId).Distinct().ToList();
-    var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && dealIds.Contains(d.Id)).ToListAsync())
+    var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && dealIds.Contains(d.Id)).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.Id);
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
 
     var pageCarIds = page.Select(v => v.CarId).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
@@ -71928,7 +71928,7 @@ app.MapGet("/api/reports/carcar-summary02", async (
         .ToDictionary(g => g.Key, g => g.First());
 
     var discounts = await db.Discounts.Where(d => d.OrgId == t.OrgId && d.EffectiveDate != null)
-        .OrderBy(d => d.EffectiveDate).ToListAsync();
+        .OrderBy(d => d.EffectiveDate).AsNoTracking().ToListAsync();
 
     decimal CalcDiscount(decimal amount, DateTime? paymentEndDate, DateTime? grtDateEnd)
     {
@@ -72035,14 +72035,14 @@ app.MapGet("/api/reports/hmc-report", async (
     if (createdDateFrom != null) q = q.Where(h => h.CreatedDate >= createdDateFrom);
     if (createdDateTo != null) q = q.Where(h => h.CreatedDate <= createdDateTo);
     if (!string.IsNullOrWhiteSpace(createdBy)) q = q.Where(h => h.CreatedBy == createdBy!.Trim());
-    var reports = await q.ToListAsync();
+    var reports = await q.AsNoTracking().ToListAsync();
 
     // đŸ”´ AssemblyStatus tra qua `cc.RootSpec` â€” NGUá»’N SPEC THá»¨ BA (khĂ´ng pháº£i SpecCode/ActualSpec).
     var carIds = reports.Where(h => h.CarId != null).Select(h => h.CarId!).Distinct().ToList();
     var cvs = (await db.CarVinMasters
-            .Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).ToListAsync())
+            .Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
 
     var rows = reports.Select(h =>
@@ -72098,14 +72098,14 @@ app.MapGet("/api/reports/htc-stockout02", async (
         && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F"));
     if (deliveryOutDateFrom != null) doCarsQ = doCarsQ.Where(c => c.DeliveryOutDate >= deliveryOutDateFrom);
     if (deliveryOutDateTo != null) doCarsQ = doCarsQ.Where(c => c.DeliveryOutDate <= deliveryOutDateTo);
-    var doCars = await doCarsQ.ToListAsync();
+    var doCars = await doCarsQ.AsNoTracking().ToListAsync();
 
-    var doHeads = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var doHeads = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.Id);
     var carIds = doCars.Select(c => c.CarId!).Distinct().ToList();
     var cvs = (await db.CarVinMasters
             .Where(v => v.OrgId == t.OrgId && v.FlagActive == "1" && v.CarId != null && carIds.Contains(v.CarId))
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
 
     // #tbl_Car_Car_Filter â€” Tables[0] (cĂ¢u debug bá»‹ bá» quĂªn).
@@ -72179,15 +72179,15 @@ app.MapGet("/api/reports/htc-stockout02", async (
 app.MapGet("/api/reports/pivot-transplan", async (
     AppDbContext db, ITenantContext t, string? transporterStatus) =>
 {
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
-    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(p => p.ProvinceCode).ToDictionary(g => g.Key, g => g.First());
-    var districts = (await db.MstDistricts.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var districts = (await db.MstDistricts.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => (d.ProvinceCode, d.DistrictCode)).ToDictionary(g => g.Key, g => g.First());
-    var transporters = (await db.Transporters.Where(x => x.OrgId == t.OrgId).ToListAsync())
+    var transporters = (await db.Transporters.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(x => x.TransporterCode).ToDictionary(g => g.Key, g => g.First());
 
     // đŸ”´ Ná»‘i chuá»—i báº±ng '+' â‡’ má»™t váº¿ NULL lĂ  Cáº¢ CHUá»–I NULL. Giá»¯ Ä‘Ăºng nguá»“n.
@@ -72200,7 +72200,7 @@ app.MapGet("/api/reports/pivot-transplan", async (
     var planQ = db.TransportPlans.Where(p => p.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(transporterStatus))
         planQ = planQ.Where(p => p.TransporterStatus == transporterStatus!.Trim());
-    var plans = await planQ.ToListAsync();
+    var plans = await planQ.AsNoTracking().ToListAsync();
 
     var rowsKH = plans.Select(p =>
     {
@@ -72231,12 +72231,12 @@ app.MapGet("/api/reports/pivot-transplan", async (
             .Where(h => h.OrgId == t.OrgId
                         && h.FDlvMnStatus != "R" && h.FDlvMnStatus != "C"
                         && h.TDlvMnStatus != "R" && h.TDlvMnStatus != "C")
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .ToDictionary(h => h.Id);
-    var dlvCars = (await db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var dlvCars = (await db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(c => heads.ContainsKey(c.TranspDlvConfirmId)).ToList();
     var vins = dlvCars.Select(c => c.VIN).Distinct().ToList();
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).ToListAsync())
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     var rowsTT = dlvCars.Select(c =>
@@ -72368,7 +72368,7 @@ app.MapGet("/api/reports/carcar-statistic", async (
 
     // đŸ”´ Nguá»“n KHĂ”NG giá»›i háº¡n sá»‘ dĂ²ng; port thĂªm `take` máº·c Ä‘á»‹nh Ä‘á»ƒ khá»i kĂ©o cáº£ báº£ng, ghi rĂµ khĂ¡c biá»‡t.
     var limit = take ?? 2000;
-    var items = await q.OrderBy(v => v.CarId).Take(limit).ToListAsync();
+    var items = await q.OrderBy(v => v.CarId).Take(limit).AsNoTracking().ToListAsync();
 
     return Results.Ok(new
     {
@@ -72401,7 +72401,7 @@ app.MapGet("/api/reports/stockin-htc", async (AppDbContext db, ITenantContext t)
     var cars = await db.CarVinMasters
         .Where(v => v.OrgId == t.OrgId && v.VIN != "" && v.CarId != null
                     && v.DealerCode == htcDealerCode)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     var rows = cars
         .Where(v => !delivered.Contains(v.CarId!))       // phĂ©p trá»« táº­p AN TOĂ€N (nguá»“n dĂ¹ng NOT IN)
@@ -72440,14 +72440,14 @@ app.MapGet("/api/reports/dealer-stock11", async (
     var thisMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
 
     // đŸ”´ md.FlagDirect = '0' â€” khĂ´ng thá»‘ng kĂª HTC (láº·p á»Ÿ má»i khá»‘i).
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagDirect == "0").ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagDirect == "0").AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
 
-    var allCars = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.CarId != null).ToListAsync())
+    var allCars = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.CarId != null).AsNoTracking().ToListAsync())
         .Where(v => v.DealerCode != null && dealers.ContainsKey(v.DealerCode))
         .ToList();
 
@@ -72457,12 +72457,12 @@ app.MapGet("/api/reports/dealer-stock11", async (
     bool AliveAt(CarVinMaster v, DateTime at) =>
         (v.FlagActive == "1" || (v.CarCancelDate != null && v.CarCancelDate >= at));
 
-    var doHeads = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var doHeads = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.Id);
     var doCars = await db.DeliveryOrderCars
         .Where(c => c.OrgId == t.OrgId && c.CarId != null
                     && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F"))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     // Xe Ä‘Ă£ duyá»‡t lá»‡nh xuáº¥t xe TRÆ¯á»C / TRONG ká»³ (theo cdo.ApprovedDate2).
     HashSet<string> DlvDoneBefore(DateTime at) => doCars
@@ -72486,7 +72486,7 @@ app.MapGet("/api/reports/dealer-stock11", async (
         .Sum(x => x.Amount ?? 0m);
 
     var soCodes = allCars.Select(v => v.SOCode).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
-    var soTypeByCode = (await db.SalesOrders.Where(s => s.OrgId == t.OrgId && soCodes.Contains(s.SoCode)).ToListAsync())
+    var soTypeByCode = (await db.SalesOrders.Where(s => s.OrgId == t.OrgId && soCodes.Contains(s.SoCode)).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SoCode).ToDictionary(g => g.Key, g => g.First().OrderType ?? "");
 
     // đŸ”´ Tá»· lá»‡ pháº£i thu theo chĂ­nh sĂ¡ch â€” ÄĂƒ TRáº¢ Ná»¢ 1:1: tĂ­nh theo SOType/OrderType ('U'/'UnPlan' -> 60%) vĂ  AssemblyStatus ('CBU' -> 30%, 'CKD' -> 15%, else 100%) chuáº©n BizHTC.Report.cs:2930-2936 & 3185-3190.
@@ -72521,7 +72521,7 @@ app.MapGet("/api/reports/dealer-stock11", async (
         .Where(c => c.OrgId == t.OrgId && c.CarId != null && c.ConfirmStatus == "C"
                     && ((c.ConfirmDate != null && c.ConfirmDate >= monthStart && c.ConfirmDate < monthEnd)
                         || (c.DeliveryOutDate != null && c.DeliveryOutDate >= monthStart && c.DeliveryOutDate < monthEnd)))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var reExportedCarIds = (await db.DeliveryOrderCars
         .Where(c => c.OrgId == t.OrgId && c.CarId != null && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F"))
         .Select(c => c.CarId!)
@@ -72641,7 +72641,7 @@ app.MapGet("/api/reports/dealer-stock01", async (
     var dq = db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagDirect == "0");
     if (!string.IsNullOrWhiteSpace(dealerCode))
         dq = dq.Where(d => d.DealerCode == dealerCode!.Trim().ToUpperInvariant());
-    var dealers = (await dq.ToListAsync())
+    var dealers = (await dq.AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
     // đŸ”´ Bá»N tráº¡ng thĂ¡i giao xe + chÆ°a bĂ¡n tá»›i khĂ¡ch cuá»‘i.
@@ -72651,19 +72651,19 @@ app.MapGet("/api/reports/dealer-stock01", async (
                         && v.FlagActive == "1"
                         && v.DeliveryStatus != null && dlvStatuses.Contains(v.DeliveryStatus)
                         && v.SellStatus == "P")
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .Where(v => v.DealerCode != null && dealers.ContainsKey(v.DealerCode))
         .ToList();
 
     // đŸ”´ Spec láº¥y theo cc.SpecCode (KHĂ”NG pháº£i cv.ActualSpec nhÆ° #B305/#B308/#B311).
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
     // đŸ”´ #B354-color GAP-FIX: ná»‘i Mst_CarColor khá»›p (ModelCode, ColorCode) â€” DĂ™NG LOOKUP (khĂ´ng pháº£i
     //   Dictionary) Ä‘á»ƒ giá»¯ Ä‘Ăºng hĂ nh vi "Ä‘áº¿m nhĂ¢n lĂªn" cá»§a nguá»“n khi master mĂ u cĂ³ báº£n ghi TRĂ™NG cáº·p Ä‘Ă³
     //   (xem elevenColumnGroupNote cÅ©): má»—i báº£n ghi khá»›p sinh RIĂNG má»™t dĂ²ng trÆ°á»›c khi gá»™p 11 cá»™t.
-    var colorLookup = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colorLookup = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToLookup(c => (c.ModelCode, c.ColorCode));
 
     var rows = cars
@@ -72721,28 +72721,28 @@ app.MapGet("/api/reports/master-banbuon-htc", async (
     var from = tDateFrom ?? DateTime.MinValue;
     var to = tDateTo ?? new DateTime(9999, 12, 31);
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
     // #tbl_Car_Car_Filter â€” Bá»N Ä‘iá»u kiá»‡n ná»n + lá»c quyá»n NGAY BÆ¯á»C 1 theo cdo.DealerCode.
-    var doHeads = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var doHeads = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.Id);
     var doCars = await db.DeliveryOrderCars
         .Where(c => c.OrgId == t.OrgId && c.CarId != null
                     && c.DeliveryOutDate != null
                     && c.DeliveryOutDate >= from && c.DeliveryOutDate <= to
                     && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F"))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.FlagActive == "1").ToListAsync())
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.FlagActive == "1").AsNoTracking().ToListAsync())
         .Where(v => v.CarId != null)
         .GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
     // đŸ”´ #B311-color GAP-FIX: Mst_CarColor nay da co, noi khop (ModelCode, ColorCode) tren cv.ModelCode.
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
 
     var raw = new List<object>();
@@ -72820,23 +72820,23 @@ app.MapGet("/api/reports/master-shipping", async (
     var from = tDateFrom ?? DateTime.MinValue;
     var to = tDateTo ?? new DateTime(9999, 12, 31);
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
     // đŸ”´ #B308-color GAP-FIX: Mst_CarColor nay da co, noi khop (cv.ModelCode, cv.ColorCode).
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
 
     // đŸ”´ Lá»c ká»³ CHá»ˆ theo ShippingDateStart (ngĂ y lĂªn tĂ u).
     var pls = (await db.PackingLists
             .Where(p => p.OrgId == t.OrgId && p.ShippingDateStart >= from && p.ShippingDateStart <= to)
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .GroupBy(p => p.PLNo).ToDictionary(g => g.Key, g => g.First());
 
     var cars = await db.CarVinMasters
         .Where(v => v.OrgId == t.OrgId && v.PackingListNo != null && v.PackingListNo != "")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     // #tbl_shipping_Raw â€” inner PackingList; `left join Mst_CarSpec` + where AssemblyStatus â‡’ INNER.
     var raw = new List<object>();
@@ -72903,22 +72903,22 @@ app.MapGet("/api/reports/master-nhaphang", async (
     var from = tDateFrom ?? DateTime.MinValue;
     var to = tDateTo ?? new DateTime(9999, 12, 31);
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
     // đŸ”´ #B305-color GAP-FIX: Mst_CarColor nay da co, noi khop (cv.ModelCode, cv.ColorCode) â€”
     //   KHAC ModelName (noi theo mcs.ModelCode cua SPEC, xem twoModelCodesNote).
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
 
     var pls = (await db.PackingLists
             .Where(p => p.OrgId == t.OrgId && p.ShippingDateEnd != null
                         && p.ShippingDateEnd >= from && p.ShippingDateEnd <= to)
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .GroupBy(p => p.PLNo).ToDictionary(g => g.Key, g => g.First());
 
-    var allCars = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId).ToListAsync();
+    var allCars = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
     var detail = new List<object>();
     var droppedNoSpec = new List<object>();
@@ -73013,9 +73013,9 @@ app.MapPost("/api/reports/master-sanxuat", async (
     var fromStr = from == DateTime.MinValue ? "1900-01-01" : from.ToString("yyyy-MM-dd");
     var toStr = to == new DateTime(9999, 12, 31) ? "9999-12-31" : to.ToString("yyyy-MM-dd");
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
 
     static string K4(string? m, string? s, string? c, string? mon) => $"{m}|#|{s}|#|{c}|#|{mon}";
@@ -73024,13 +73024,13 @@ app.MapPost("/api/reports/master-sanxuat", async (
     var piHeaders = await db.OrdPerformanceInvoices
         .Where(opi => opi.OrgId == t.OrgId && !string.IsNullOrEmpty(opi.ProductionMonth)
                    && string.Compare(opi.ProductionMonth, fromStr) >= 0 && string.Compare(opi.ProductionMonth, toStr) <= 0)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var piHeaderMap = piHeaders.GroupBy(h => h.RefNo).ToDictionary(g => g.Key, g => g.First());
     var piRefNos = piHeaderMap.Keys.ToHashSet();
 
     var piDetails = (await db.OrdPerformanceInvoiceDetails
         .Where(opid => opid.OrgId == t.OrgId && piRefNos.Contains(opid.RefNo))
-        .ToListAsync())
+        .AsNoTracking().ToListAsync())
         .Where(opid => opid.SpecCode != null && specs.TryGetValue(opid.SpecCode, out var sp) && sp.AssemblyStatus == "CBU")
         .ToList();
 
@@ -73047,13 +73047,13 @@ app.MapPost("/api/reports/master-sanxuat", async (
     // 2. Sá»‘ lÆ°á»£ng xe Ä‘Ă£ lĂªn tĂ u CBU (CarVinMaster + PackingList + MstCarSpec 'CBU')
     var packingLists = await db.PackingLists
         .Where(pl => pl.OrgId == t.OrgId && pl.ShippingDateStart >= from && pl.ShippingDateStart <= to)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var plDateMap = packingLists.GroupBy(pl => pl.PLNo).ToDictionary(g => g.Key, g => g.First().ShippingDateStart.ToString("yyyy-MM"));
     var plNos = plDateMap.Keys.ToHashSet();
 
     var carsOnBoat = (await db.CarVinMasters
         .Where(v => v.OrgId == t.OrgId && v.PackingListNo != null && plNos.Contains(v.PackingListNo))
-        .ToListAsync())
+        .AsNoTracking().ToListAsync())
         .Where(v => v.ActualSpec != null && specs.TryGetValue(v.ActualSpec, out var sp) && sp.AssemblyStatus == "CBU")
         .ToList();
 
@@ -73152,7 +73152,7 @@ app.MapPost("/api/reports/master-sanxuat", async (
     // 4. Danh sĂ¡ch xe CKD cĂ³ ngĂ y kiá»ƒm tra cháº¥t lÆ°á»£ng (RptSQLQuery.cs:11401-11455 Table_CKD_CODATE)
     var ckdCars = (await db.CarVinMasters
         .Where(v => v.OrgId == t.OrgId && v.CODate != null && v.CODate >= from && v.CODate <= to)
-        .ToListAsync())
+        .AsNoTracking().ToListAsync())
         .Where(v => v.ActualSpec != null && specs.TryGetValue(v.ActualSpec, out var sp) && sp.AssemblyStatus == "CKD")
         .ToList();
 
@@ -73205,15 +73205,15 @@ app.MapPost("/api/reports/master-pi", async (
     var fromMonth = from == DateTime.MinValue ? "0000-01" : from.ToString("yyyy-MM");
     var toMonth = to.Year >= 9999 ? "9999-12" : to.ToString("yyyy-MM");
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
 
     var pis = (await db.OrdPerformanceInvoices.Where(p => p.OrgId == t.OrgId && p.ProductionMonth != null)
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .Where(p => string.CompareOrdinal(p.ProductionMonth!.Length >= 7 ? p.ProductionMonth[..7] : p.ProductionMonth, fromMonth) >= 0
                  && string.CompareOrdinal(p.ProductionMonth!.Length >= 7 ? p.ProductionMonth[..7] : p.ProductionMonth, toMonth) <= 0)
         .ToList();
@@ -73221,7 +73221,7 @@ app.MapPost("/api/reports/master-pi", async (
     var monthByRef = pis.GroupBy(p => p.RefNo).ToDictionary(g => g.Key, g => g.First().ProductionMonth!);
 
     var dtls = await db.OrdPerformanceInvoiceDetails
-        .Where(d => d.OrgId == t.OrgId && refNos.Contains(d.RefNo)).ToListAsync();
+        .Where(d => d.OrgId == t.OrgId && refNos.Contains(d.RefNo)).AsNoTracking().ToListAsync();
 
     // đŸ”´ `left join Mst_CarSpec` + `where AssemblyStatus='CBU'` â‡’ thá»±c cháº¥t INNER: spec thiáº¿u â‡’ loáº¡i háº³n.
     var droppedNoSpecOrNotCbu = new List<object>();
@@ -73295,7 +73295,7 @@ app.MapGet("/api/reports/master-banle", async (
     var from = tDateFrom ?? DateTime.MinValue;
     var to = tDateTo ?? new DateTime(9999, 12, 31);      // To rá»—ng â‡’ DateMax
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
     // #tbl_F1 â€” Ä‘iá»u kiá»‡n ká»³ Báº¤T Äá»I Xá»¨NG (chá»‰ cáº­n trĂªn cho ngĂ y xuáº¥t, chá»‰ cáº­n dÆ°á»›i cho ngĂ y bĂ¡n).
@@ -73303,15 +73303,15 @@ app.MapGet("/api/reports/master-banle", async (
         .Where(c => c.OrgId == t.OrgId && c.CarId != null
                     && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F")
                     && c.DeliveryOutDate != null && c.DeliveryOutDate <= to)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var carIds = doCars.Select(c => c.CarId!).Distinct().ToList();
 
     var allDtls = await db.DealerDealDetails
         .Where(d => d.OrgId == t.OrgId && carIds.Contains(d.CarId)
                     && d.DealNoPrevious != null && d.DealNoPrevious != "")   // đŸ”´ bá» Deal_Giáº£
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var dealIds = allDtls.Select(d => d.DealId).Distinct().ToList();
-    var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && dealIds.Contains(d.Id)).ToListAsync())
+    var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && dealIds.Contains(d.Id)).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.Id);
 
     var contractNos = deals.Values.Select(d => d.DlrContractNo).Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
@@ -73350,14 +73350,14 @@ app.MapGet("/api/reports/master-banle", async (
         }).ToList();
 
     var cvs = (await db.CarVinMasters
-            .Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).ToListAsync())
+            .Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
     // đŸ”´ #B296-color GAP-FIX: Mst_CarColor nay da co, noi khop (ModelCode, ColorCode).
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
 
     var detail = new List<object>();
@@ -73468,12 +73468,12 @@ app.MapGet("/api/reports/pi-instock", async (
     var piQ = db.OrdPerformanceInvoices.Where(p => p.OrgId == t.OrgId && p.CreatedDate >= hardFloor);
     if (!string.IsNullOrWhiteSpace(productionMonth))
         piQ = piQ.Where(p => p.ProductionMonth == productionMonth!.Trim());
-    var pis = await piQ.ToListAsync();
+    var pis = await piQ.AsNoTracking().ToListAsync();
     var refNos = pis.Select(p => p.RefNo).Distinct().ToList();
 
     var piDtls = await db.OrdPerformanceInvoiceDetails
         .Where(d => d.OrgId == t.OrgId && refNos.Contains(d.RefNo))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var woNos = piDtls.Where(d => d.WorkOrderNo != null).Select(d => d.WorkOrderNo!).Distinct().ToList();
 
     // #tbl_SoLuongPI â€” chi tiáº¿t PI kĂ¨m sá»‘ há»£p Ä‘á»“ng ngoáº¡i.
@@ -73487,12 +73487,12 @@ app.MapGet("/api/reports/pi-instock", async (
     var cars = await db.CarVinMasters
         .Where(v => v.OrgId == t.OrgId && v.WorkOrderNo != null && woNos.Contains(v.WorkOrderNo)
                     && v.PackingListNo != null && v.PackingListNo != "")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var plNos = cars.Select(c => c.PackingListNo!).Distinct().ToList();
-    var pls = (await db.PackingLists.Where(p => p.OrgId == t.OrgId && plNos.Contains(p.PLNo)).ToListAsync())
+    var pls = (await db.PackingLists.Where(p => p.OrgId == t.OrgId && plNos.Contains(p.PLNo)).AsNoTracking().ToListAsync())
         .GroupBy(p => p.PLNo).ToDictionary(g => g.Key, g => g.First());
     var lcNos = pls.Values.Select(p => p.LcNo).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
-    var lcs = (await db.CtLcs.Where(l => l.OrgId == t.OrgId && lcNos.Contains(l.LCNo)).ToListAsync())
+    var lcs = (await db.CtLcs.Where(l => l.OrgId == t.OrgId && lcNos.Contains(l.LCNo)).AsNoTracking().ToListAsync())
         .GroupBy(l => l.LCNo).ToDictionary(g => g.Key, g => g.First());
 
     // đŸ”´ HAI Táº¬P Rá»œI NHAU theo ShippingDateEnd.
@@ -73574,7 +73574,7 @@ app.MapGet("/api/reports/statistic-grpdealer02", async (
     var grpDealerBizBank = new[] { "VN009", "VN068", "VN063", "VN012", "VN064" };   // báº£n Lá»†CH, thiáº¿u VS086
 
     var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && grpDealerBizHtc.Contains(d.DealerCode))
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
     // #tbl_Car_Car_Filter â€” bá»‘n Ä‘iá»u kiá»‡n "xe Ä‘Ă£ tá»›i tay khĂ¡ch cuá»‘i".
@@ -73582,14 +73582,14 @@ app.MapGet("/api/reports/statistic-grpdealer02", async (
         .Where(v => v.OrgId == t.OrgId && v.FlagActive == "1"
                     && v.DealerCode != null && grpDealerBizHtc.Contains(v.DealerCode)
                     && v.CarId != null)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var carIds = cars.Select(c => c.CarId!).Distinct().ToList();
 
     // `cdod.DeliveryEndDate is not null` vĂ  `ConfirmStatus in ('F')` â€” CHá»ˆ 'F' á»Ÿ báº£ng lá»c.
     var doCars = await db.DeliveryOrderCars
         .Where(c => c.OrgId == t.OrgId && c.CarId != null && carIds.Contains(c.CarId)
                     && c.DeliveryEndDate != null && c.ConfirmStatus == "F")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var carIdsWithDO = doCars.Select(c => c.CarId!).ToHashSet();
 
     // `dlsdd.DeliveryStatus in ('A','F')` + `dlsd.DealerCodeBuyer is null` (bĂ¡n tá»›i NGÆ¯á»œI TIĂU DĂ™NG).
@@ -73597,12 +73597,12 @@ app.MapGet("/api/reports/statistic-grpdealer02", async (
         && (d.DeliveryStatus == "A" || d.DeliveryStatus == "F"));
     if (deliveryDateFrom != null) dtlsQ = dtlsQ.Where(d => d.DeliveryDate >= deliveryDateFrom);
     if (deliveryDateTo != null) dtlsQ = dtlsQ.Where(d => d.DeliveryDate <= deliveryDateTo);
-    var dtls = await dtlsQ.ToListAsync();
+    var dtls = await dtlsQ.AsNoTracking().ToListAsync();
     var dealIds = dtls.Select(d => d.DealId).Distinct().ToList();
     var retailDeals = (await db.DealerDeals
             .Where(d => d.OrgId == t.OrgId && dealIds.Contains(d.Id)
                         && (d.DealerCodeBuyer == null || d.DealerCodeBuyer == ""))
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .ToDictionary(d => d.Id);
 
     var baseRows = dtls
@@ -73610,12 +73610,12 @@ app.MapGet("/api/reports/statistic-grpdealer02", async (
         .ToList();
     var baseCarIds = baseRows.Select(d => d.CarId).ToHashSet();
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
     var carByCarId = cars.GroupBy(c => c.CarId!).ToDictionary(g => g.Key, g => g.First());
 
     var doIds = doCars.Select(c => c.DoId).Distinct().ToList();
-    var doHeads = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId && doIds.Contains(d.Id)).ToListAsync())
+    var doHeads = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId && doIds.Contains(d.Id)).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.Id);
     var doNoByCarId = doCars
         .GroupBy(c => c.CarId!)
@@ -73707,12 +73707,12 @@ app.MapGet("/api/reports/car-delivery-order-expect", async (
     // #tbl_Car_Car_Filter â€” Ä‘iá»u kiá»‡n THá»°C Táº¾ (chĂº thĂ­ch nĂ³i khĂ¡c).
     var cars = await db.CarVinMasters
         .Where(v => v.OrgId == t.OrgId && v.VIN != "" && v.FlagAllowChangeVIN == "1")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     // Lá»‹ch ngĂ y lĂ m viá»‡c: CalendarType = 'WORKINGDAY' vĂ  StatusValue = 0.
     var workingDays = (await db.MstCalendars
             .Where(c => c.OrgId == t.OrgId && c.CalendarType == "WORKINGDAY" && c.StatusValue == "0")
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .Select(c => c.Date.Date).Distinct().OrderBy(d => d).ToList();
 
     // Nháº£y k NGĂ€Y LĂ€M VIá»†C ká»ƒ tá»« má»‘c (port táº¥t Ä‘á»‹nh â€” nguá»“n dá»±a vĂ o identity KHĂ”NG order by).
@@ -73725,9 +73725,9 @@ app.MapGet("/api/reports/car-delivery-order-expect", async (
         return target < workingDays.Count ? workingDays[target] : (DateTime?)null;
     }
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
 
     // Bá»‘n táº§ng caching thanh toĂ¡n â€” KHĂ”NG dĂ¹ng chung (Ä‘Ăºng cáº£nh bĂ¡o #B125).
@@ -73739,13 +73739,13 @@ app.MapGet("/api/reports/car-delivery-order-expect", async (
     var grtLines = (await db.BankGuaranteeDtls
             .Where(g => g.OrgId == t.OrgId
                         && (g.GuaranteeDetailStatus == "A" || g.GuaranteeDetailStatus == "F"))
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .GroupBy(g => g.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var grtHeads = (await db.BankGuarantees.Where(g => g.OrgId == t.OrgId).ToListAsync())
+    var grtHeads = (await db.BankGuarantees.Where(g => g.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(g => g.Id);
 
     var soCodes = cars.Select(c => c.SOCode).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
-    var soByCode = (await db.SalesOrders.Where(s => s.OrgId == t.OrgId && soCodes.Contains(s.SoCode)).ToListAsync())
+    var soByCode = (await db.SalesOrders.Where(s => s.OrgId == t.OrgId && soCodes.Contains(s.SoCode)).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SoCode).ToDictionary(g => g.Key, g => g.First());
 
     var rows = new List<object>();
@@ -73864,13 +73864,13 @@ app.MapGet("/api/reports/hrsalesman-summary", async (
     var heads = await db.HrSalesManOfMonths
         .Where(h => h.OrgId == t.OrgId && h.DealerCode == dlr
                     && h.HRMonth != null && h.HRMonth >= from && h.HRMonth <= to)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var headKeys = heads.Select(h => h.HRMonth!.Value).ToHashSet();
 
     var dtls = (await db.HrSalesManOfMonthDtls
             .Where(d => d.OrgId == t.OrgId && d.DealerCode == dlr && d.SMType == smt
                         && d.HRMonth != null)
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .Where(d => headKeys.Contains(d.HRMonth!.Value))
         .ToList();
 
@@ -73922,26 +73922,26 @@ app.MapGet("/api/reports/pivot-rearrange-cb", async (
     var asOf = (tDate ?? DateTime.Today).Date;
 
     // đŸ”´ Ba Ä‘iá»u kiá»‡n ná»n: lá»‡nh 'A', dĂ²ng 'A', xe TypeCB = 'N'.
-    var heads = (await db.StoRearCBs.Where(h => h.OrgId == t.OrgId && h.RearCBStatus == "A").ToListAsync())
+    var heads = (await db.StoRearCBs.Where(h => h.OrgId == t.OrgId && h.RearCBStatus == "A").AsNoTracking().ToListAsync())
         .ToDictionary(h => h.Id);
-    var lines = (await db.StoRearCBDtls.Where(l => l.OrgId == t.OrgId && l.RearCBDtlStatus == "A").ToListAsync())
+    var lines = (await db.StoRearCBDtls.Where(l => l.OrgId == t.OrgId && l.RearCBDtlStatus == "A").AsNoTracking().ToListAsync())
         .Where(l => heads.ContainsKey(l.StoRearCBId)).ToList();
 
     var vins = lines.Select(l => l.VIN).Distinct().ToList();
     var cvs = (await db.CarVinMasters
-            .Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN) && v.TypeCB == "N").ToListAsync())
+            .Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN) && v.TypeCB == "N").AsNoTracking().ToListAsync())
         .GroupBy(v => v.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
     // đŸ”´ #B281-color GAP-FIX: Mst_CarColor nay da co, noi khop (cv.ModelCode, cv.ColorCode).
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
     // Ná»‘i `Sto_CBReqDetail` theo Cáº¶P (VIN, CBReqNo) Ä‘á»ƒ láº¥y LoaiThung.
-    var cbReqHeads = (await db.StoCBReqs.Where(h => h.OrgId == t.OrgId).ToListAsync()).ToDictionary(h => h.Id);
-    var cbReqLines = await db.StoCBReqDtls.Where(d => d.OrgId == t.OrgId && vins.Contains(d.VIN)).ToListAsync();
+    var cbReqHeads = (await db.StoCBReqs.Where(h => h.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(h => h.Id);
+    var cbReqLines = await db.StoCBReqDtls.Where(d => d.OrgId == t.OrgId && vins.Contains(d.VIN)).AsNoTracking().ToListAsync();
 
     var rows = new List<object>();
     var rowsWithNullRangeDate = new List<object>();
@@ -74030,16 +74030,16 @@ app.MapGet("/api/reports/bl-quahan-dathanhtoan", async (
     // #tbl_Car_Car_Filter: BL tráº¡ng thĂ¡i CHá»ˆ 'A', loáº¡i NH phĂ¡t hĂ nh TCGBANK/DEALER, DateEnd trong ká»³.
     var grtHeads = (await db.BankGuarantees
             .Where(g => g.OrgId == t.OrgId && g.BankCode != "TCGBANK" && g.BankCode != "DEALER")
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .ToDictionary(g => g.Id);
     var grtLines = await db.BankGuaranteeDtls
         .Where(l => l.OrgId == t.OrgId && l.GuaranteeDetailStatus == "A"
                     && l.DateEnd != null && l.DateEnd >= from && l.DateEnd <= to)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var baseRows = grtLines.Where(l => grtHeads.ContainsKey(l.GuaranteeId)).ToList();
 
     var vins = baseRows.Select(l => l.VIN).Distinct().ToList();
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).ToListAsync())
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
     var carIds = cvs.Values.Where(v => v.CarId != null).Select(v => v.CarId!).Distinct().ToList();
 
@@ -74055,13 +74055,13 @@ app.MapGet("/api/reports/bl-quahan-dathanhtoan", async (
         .ToDictionary(g => g.Key, g => (Total: g.Sum(x => x.Amount ?? 0m),
                                         EndMax: g.Where(x => x.PaymentEndDate != null).Max(x => x.PaymentEndDate)));
 
-    var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId).ToListAsync())
+    var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(b => b.BankCode).ToDictionary(g => g.Key, g => g.First());
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var invInfo = (await db.CarVinInvoiceInfos.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)).ToListAsync())
+    var invInfo = (await db.CarVinInvoiceInfos.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(x => x.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     var tmCars = (await (from tmc in db.TransportMinutesCars
@@ -74189,7 +74189,7 @@ app.MapGet("/api/reports/xuat-hoso", async (
     var cars = await db.CarVinMasters
         .Where(v => v.OrgId == t.OrgId && v.MortageEndDate != null
                     && v.MortageEndDate >= from && v.MortageEndDate <= to)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var vins = cars.Select(c => c.VIN).ToList();
     var carByVin = cars.GroupBy(c => c.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -74197,9 +74197,9 @@ app.MapGet("/api/reports/xuat-hoso", async (
     var reqCars = await db.CarDocRequestCars
         .Where(d => d.OrgId == t.OrgId && vins.Contains(d.CarId)
                     && d.DRDtlStatus != "R" && d.DRDtlStatus != "C")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var reqIds = reqCars.Select(d => d.RequestId).Distinct().ToList();
-    var reqs = (await db.CarDocRequests.Where(r => r.OrgId == t.OrgId && reqIds.Contains(r.Id)).ToListAsync())
+    var reqs = (await db.CarDocRequests.Where(r => r.OrgId == t.OrgId && reqIds.Contains(r.Id)).AsNoTracking().ToListAsync())
         .ToDictionary(r => r.Id);
 
     // VIN cĂ³ Ă­t nháº¥t má»™t Ä‘á» nghá»‹ SPECIAL â‡’ bá»‹ loáº¡i khá»i nhĂ¡nh QÄN (lá»c ngÆ°á»£c).
@@ -74218,12 +74218,12 @@ app.MapGet("/api/reports/xuat-hoso", async (
             filtered.Add(("1", d, r));                       // trá»±c tiáº¿p Ä‘áº¡i lĂ½
     }
 
-    var invInfo = (await db.CarVinInvoiceInfos.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)).ToListAsync())
+    var invInfo = (await db.CarVinInvoiceInfos.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(x => x.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
     var prices = await db.CarPrices
-        .Where(p => p.OrgId == t.OrgId && p.SoType == "P" && p.EffectiveDate <= today).ToListAsync();
+        .Where(p => p.OrgId == t.OrgId && p.SoType == "P" && p.EffectiveDate <= today).AsNoTracking().ToListAsync();
     var priceByKey = prices.GroupBy(p => (p.ModelCode, p.SpecCode ?? "", p.ColorCode ?? ""))
         .ToDictionary(g => g.Key, g => g.OrderByDescending(p => p.EffectiveDate).First());
 
@@ -74339,14 +74339,14 @@ app.MapGet("/api/reports/ton-hoso-nganhang", async (
         && v.DocumentsStatus == "A");
     if (!string.IsNullOrWhiteSpace(mortageBankCode))
         q = q.Where(v => v.MortageBankCode == mortageBankCode!.Trim());
-    var cars = await q.ToListAsync();
+    var cars = await q.AsNoTracking().ToListAsync();
 
     var vins = cars.Select(c => c.VIN).ToList();
-    var invInfo = (await db.CarVinInvoiceInfos.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)).ToListAsync())
+    var invInfo = (await db.CarVinInvoiceInfos.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(x => x.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId).ToListAsync())
+    var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(b => b.BankCode).ToDictionary(g => g.Key, g => g.First());
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
 
     var carIds = cars.Where(c => c.CarId != null).Select(c => c.CarId!).Concat(vins).Distinct().ToList();
@@ -74369,7 +74369,7 @@ app.MapGet("/api/reports/ton-hoso-nganhang", async (
 
     // đŸ”´ GiĂ¡: SOType='P', EffectiveDate <= hĂ´m nay, láº¥y báº£n HIá»†U Lá»°C Má»I NHáº¤T theo (Model, Spec, Color).
     var prices = await db.CarPrices
-        .Where(p => p.OrgId == t.OrgId && p.SoType == "P" && p.EffectiveDate <= today).ToListAsync();
+        .Where(p => p.OrgId == t.OrgId && p.SoType == "P" && p.EffectiveDate <= today).AsNoTracking().ToListAsync();
     var priceGroups = prices.GroupBy(p => (p.ModelCode, p.SpecCode ?? "", p.ColorCode ?? ""));
     var priceByKey = priceGroups.ToDictionary(g => g.Key, g => g.OrderByDescending(p => p.EffectiveDate).ToList());
     var priceDuplicateKeys = priceGroups
@@ -74488,11 +74488,11 @@ app.MapGet("/api/reports/salesman-update-by-dealer", async (
     var dq = db.Dealers.Where(d => d.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(dealerCode))
         dq = dq.Where(d => d.DealerCode == dealerCode!.Trim().ToUpperInvariant());
-    var dealers = await dq.ToListAsync();
+    var dealers = await dq.AsNoTracking().ToListAsync();
 
     var codes = dealers.Select(d => d.DealerCode).ToList();
     var sms = await db.SalesMen.Where(s => s.OrgId == t.OrgId
-        && s.DealerCode != null && codes.Contains(s.DealerCode)).ToListAsync();
+        && s.DealerCode != null && codes.Contains(s.DealerCode)).AsNoTracking().ToListAsync();
 
     // đŸ”´ `top 1 â€¦ order by LastestUpdDateTime desc` â€” nguá»“n KHĂ”NG tie-break; port thĂªm cho táº¥t Ä‘á»‹nh.
     var topByDealer = sms
@@ -74552,7 +74552,7 @@ app.MapGet("/api/reports/gps-map-unmap-history", async (
     if (!string.IsNullOrWhiteSpace(vin)) q = q.Where(x => x.Vin == vin!.Trim().ToUpperInvariant());
     if (mapFrom != null) q = q.Where(x => x.CreateDateTime >= mapFrom);
     if (mapTo != null) q = q.Where(x => x.CreateDateTime <= mapTo);
-    var maps = await q.ToListAsync();
+    var maps = await q.AsNoTracking().ToListAsync();
 
     // đŸ”´ `order by Convert(nvarchar, AutoId)` â‡’ sáº¯p theo CHUá»–I ("10" < "9"), khĂ´ng pháº£i theo sá»‘.
     var ordered = maps.OrderBy(x => x.Id.ToString(), StringComparer.Ordinal).ToList();
@@ -74569,7 +74569,7 @@ app.MapGet("/api/reports/gps-map-unmap-history", async (
     var devices = page.Select(p => p.GpsDvNo).Distinct().ToList();
     var unmaps = await db.GpsTransactions
         .Where(x => x.OrgId == t.OrgId && x.RefType == "GPSUNMAPVIN" && devices.Contains(x.GpsDvNo))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     var rows = new List<object>();
     var idx = lo;
@@ -74626,13 +74626,13 @@ app.MapGet("/api/reports/gps-unmapped-not-in-storage", async (
     if (!string.IsNullOrWhiteSpace(gpsDvNo)) q = q.Where(g => g.GpsNo == gpsDvNo!.Trim());
     if (unMapFrom != null) q = q.Where(g => g.UnMappedAt >= unMapFrom);
     if (unMapTo != null) q = q.Where(g => g.UnMappedAt <= unMapTo);
-    var balances = await q.ToListAsync();
+    var balances = await q.AsNoTracking().ToListAsync();
 
     var devices = balances.Select(b => b.GpsNo).Distinct().ToList();
     // #tbl_Summary â€” dĂ²ng nháº­t kĂ½ MAP gáº§n nháº¥t theo (StorageCode, GPSDvNo).
     var mapTx = await db.GpsTransactions
         .Where(x => x.OrgId == t.OrgId && x.RefType == "GPSMAPVIN" && devices.Contains(x.GpsDvNo))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var lastMapTx = mapTx
         .GroupBy(x => ((x.StorageCode ?? "").Trim(), x.GpsDvNo))
         // đŸ”´ Nguá»“n `order by UnMapDateTime desc` trĂªn dĂ²ng MAP (luĂ´n NULL) â‡’ khĂ´ng táº¥t Ä‘á»‹nh.
@@ -74640,16 +74640,16 @@ app.MapGet("/api/reports/gps-unmapped-not-in-storage", async (
         .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.CreateDateTime).First());
 
     var vinUnMaps = balances.Where(b => b.VinUnMap != null).Select(b => b.VinUnMap!).Distinct().ToList();
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vinUnMaps.Contains(v.VIN)).ToListAsync())
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vinUnMaps.Contains(v.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
     var carIds = cvs.Values.Where(v => v.CarId != null).Select(v => v.CarId!).ToList();
     var dtls = await db.DealerDealDetails
-        .Where(d => d.OrgId == t.OrgId && carIds.Contains(d.CarId) && d.FlagCurrent == "1").ToListAsync();
+        .Where(d => d.OrgId == t.OrgId && carIds.Contains(d.CarId) && d.FlagCurrent == "1").AsNoTracking().ToListAsync();
     var dealIds = dtls.Select(d => d.DealId).Distinct().ToList();
     var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && dealIds.Contains(d.Id)
-            && d.FlagInitDeal == "0").ToListAsync())
+            && d.FlagInitDeal == "0").AsNoTracking().ToListAsync())
         .ToDictionary(d => d.Id);
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
     var rows = new List<object>();
@@ -74708,10 +74708,10 @@ app.MapGet("/api/reports/warning-deal-retail-gps", async (
     if (unMapFrom != null) unmapQ = unmapQ.Where(x => x.UnMapDateTime >= unMapFrom);
     if (unMapTo != null) unmapQ = unmapQ.Where(x => x.UnMapDateTime <= unMapTo);
     if (!string.IsNullOrWhiteSpace(vin)) unmapQ = unmapQ.Where(x => x.VINUnMap == vin!.Trim().ToUpperInvariant());
-    var unmaps = await unmapQ.ToListAsync();
+    var unmaps = await unmapQ.AsNoTracking().ToListAsync();
 
     // đŸ”´ Loáº¡i VIN ÄĂƒ MAP Láº I: khá»›p theo StorageCode + VIN (nguá»“n Cá» Ă bá» so GPSDvNo).
-    var balances = await db.GpsBalances.Where(b => b.OrgId == t.OrgId && b.Vin != null).ToListAsync();
+    var balances = await db.GpsBalances.Where(b => b.OrgId == t.OrgId && b.Vin != null).AsNoTracking().ToListAsync();
     var mappedAgain = balances
         .Select(b => ((b.StorageCode ?? "").Trim(), (b.Vin ?? "").Trim().ToUpperInvariant()))
         .ToHashSet();
@@ -74732,19 +74732,19 @@ app.MapGet("/api/reports/warning-deal-retail-gps", async (
         .ToList();
 
     var vins = vinFilter.Select(x => x.VIN).ToList();
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).ToListAsync())
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
     var carIds = cvs.Values.Where(v => v.CarId != null).Select(v => v.CarId!).ToList();
 
-    var dtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId && carIds.Contains(d.CarId)).ToListAsync();
+    var dtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId && carIds.Contains(d.CarId)).AsNoTracking().ToListAsync();
     var dealIds = dtls.Select(d => d.DealId).Distinct().ToList();
-    var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && dealIds.Contains(d.Id)).ToListAsync())
+    var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && dealIds.Contains(d.Id)).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.Id);
     var dealByNo = deals.Values.GroupBy(d => d.DealNo).ToDictionary(g => g.Key, g => g.First());
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
     // #tbl_VIN_DlvMnNo + #tbl_DateDelear_Recive: BBGN má»›i nháº¥t, hai phĂ­a Ä‘á»u 'A'/'F', loáº¡i BA loáº¡i lá»‡nh.
@@ -74752,10 +74752,10 @@ app.MapGet("/api/reports/warning-deal-retail-gps", async (
     var heads = await db.TranspDlvConfirms.Where(h => h.OrgId == t.OrgId
         && h.TranspReqType != null && !blockedTypes.Contains(h.TranspReqType)
         && (h.FDlvMnStatus == "A" || h.FDlvMnStatus == "F")
-        && (h.TDlvMnStatus == "A" || h.TDlvMnStatus == "F")).ToListAsync();
+        && (h.TDlvMnStatus == "A" || h.TDlvMnStatus == "F")).AsNoTracking().ToListAsync();
     var headById = heads.ToDictionary(h => h.Id);
     var dlvCars = (await db.TranspDlvConfirmCars
-            .Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).ToListAsync())
+            .Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).AsNoTracking().ToListAsync())
         .Where(c => headById.ContainsKey(c.TranspDlvConfirmId))
         .GroupBy(c => c.VIN)
         .ToDictionary(g => g.Key,
@@ -74843,7 +74843,7 @@ app.MapGet("/api/reports/gps-delivery-address-check", async (
     var from = dlvEndDateFrom ?? DateTime.MinValue;
     var to = dlvEndDateTo ?? new DateTime(9999, 12, 31);
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
     // âœ… Lá»c dĂ²ng theo quyá»n: nguá»“n `inner join Mst_Dealer â€¦ and (md.BUCode like @strBUPatternOfUser)`.
@@ -74853,7 +74853,7 @@ app.MapGet("/api/reports/gps-delivery-address-check", async (
         && h.TranspReqType != "STORAGEREARRANGE");
     if (!string.IsNullOrWhiteSpace(dealerCode))
         headsQ = headsQ.Where(h => h.DealerCode == dealerCode!.Trim().ToUpperInvariant());
-    var heads = (await headsQ.ToListAsync()).Where(h => dealers.ContainsKey(h.DealerCode)).ToList();
+    var heads = (await headsQ.AsNoTracking().ToListAsync()).Where(h => dealers.ContainsKey(h.DealerCode)).ToList();
     var headById = heads.ToDictionary(h => h.Id);
 
     var carsQ = db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId
@@ -74861,21 +74861,21 @@ app.MapGet("/api/reports/gps-delivery-address-check", async (
         && headById.Keys.Contains(c.TranspDlvConfirmId));
     if (!string.IsNullOrWhiteSpace(vin))
         carsQ = carsQ.Where(c => c.VIN == vin!.Trim().ToUpperInvariant());
-    var cars = await carsQ.ToListAsync();
+    var cars = await carsQ.AsNoTracking().ToListAsync();
 
     var vins = cars.Select(c => c.VIN).Distinct().ToList();
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).ToListAsync())
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(p => p.ProvinceCode).ToDictionary(g => g.Key, g => g.First());
-    var districts = (await db.MstDistricts.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var districts = (await db.MstDistricts.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         // đŸ”´ khoĂ¡ Cáº¶P (ProvinceCode, DistrictCode) â€” khĂ´ng chá»‰ mĂ£ huyá»‡n.
         .GroupBy(d => (d.ProvinceCode, d.DistrictCode)).ToDictionary(g => g.Key, g => g.First());
     var dlvNos = heads.Select(h => h.DlvMinutesNo).ToList();
     var gpsAddr = (await db.GpsDlvMinutesAddresses
-            .Where(g => g.OrgId == t.OrgId && dlvNos.Contains(g.DlvMnNo)).ToListAsync())
+            .Where(g => g.OrgId == t.OrgId && dlvNos.Contains(g.DlvMnNo)).AsNoTracking().ToListAsync())
         .GroupBy(g => g.DlvMnNo).ToDictionary(g => g.Key, g => g.First());
 
     var rows = new List<object>();
@@ -75059,7 +75059,7 @@ app.MapGet("/api/reports/car-map-gps-dealer-summary", async (
         where tc.OrgId == t.OrgId && th.OrgId == t.OrgId
             && th.TranspReqType == "CARTRANSPORT" && th.FDlvMnStatus == "A" && th.TDlvMnStatus == "P"
         select new { tc.VIN, th.DealerCode }
-    ).ToListAsync();
+    ).AsNoTracking().ToListAsync();
     var doCarsByVin = await db.DeliveryOrderCars
         .Where(x => x.OrgId == t.OrgId && x.ConfirmStatus != "R" && x.ConfirmStatus != "C")
         .Select(x => x.Vin).ToListAsync();
@@ -75085,7 +75085,7 @@ app.MapGet("/api/reports/car-map-gps-dealer-summary", async (
         where tc.OrgId == t.OrgId && th.OrgId == t.OrgId
             && th.TranspReqType == "CARTRANSPORT" && (th.TDlvMnStatus == "A" || th.TDlvMnStatus == "F")
         select new { VIN = tc.VIN, th.RefOrdNo }
-    ).ToListAsync())
+    ).AsNoTracking().ToListAsync())
         .Where(x => !string.IsNullOrWhiteSpace(x.VIN) && !string.IsNullOrWhiteSpace(x.RefOrdNo))
         .Select(x => (vin: x.VIN.Trim().ToUpperInvariant(), refOrdNo: x.RefOrdNo!.Trim()))
         .ToHashSet();
@@ -75095,7 +75095,7 @@ app.MapGet("/api/reports/car-map-gps-dealer-summary", async (
         .Select(x => x.Vin.Trim().ToUpperInvariant())
         .ToHashSet();
 
-    var dealDetails = await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && x.FlagCurrent == "1").ToListAsync();
+    var dealDetails = await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && x.FlagCurrent == "1").AsNoTracking().ToListAsync();
     var dealsById = await db.DealerDeals.Where(x => x.OrgId == t.OrgId).ToDictionaryAsync(x => x.Id);
 
     var inStockByDealer = new Dictionary<string, int>();
@@ -75127,7 +75127,7 @@ app.MapGet("/api/reports/car-map-gps-dealer-summary", async (
     // --- Dá»±ng #tbl_Summary: LEFT JOIN cĂ¡c dictionary trĂªn theo DealerCode, IsNull(...,0). ---
     var dealerQ = db.Dealers.Where(x => x.OrgId == t.OrgId);
     if (filterDealer != null) dealerQ = dealerQ.Where(x => x.DealerCode.ToUpper() == filterDealer);
-    var dealers = await dealerQ.OrderBy(x => x.DealerCode).ToListAsync();
+    var dealers = await dealerQ.OrderBy(x => x.DealerCode).AsNoTracking().ToListAsync();
 
     var rows = dealers.Select(d => new
     {
@@ -75165,16 +75165,16 @@ app.MapGet("/api/reports/sm-certificate", async (
     // đŸ”´ Ba mĂ£ Ä‘áº¡i lĂ½ CHáº¶N Cá»¨NG, láº·p á»Ÿ hai cĂ¢u cá»§a nguá»“n.
     var blocked = new[] { "VKL01", "VU005", "VU008" };
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
     var heads = await db.HrSalesManOfMonths
         .Where(h => h.OrgId == t.OrgId && h.HRMonth == monthStart && !blocked.Contains(h.DealerCode))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var headKeys = heads.Select(h => h.DealerCode).Where(dealers.ContainsKey).ToHashSet();
 
     // đŸ”´ Ma tráº­n chá»©ng chá»‰ theo LOáº I nhĂ¢n viĂªn (báº£ng THá»¨ BA â€” khĂ´ng pháº£i SalesManType/SalesManCertificate).
-    var matrix = await db.SalesManTypeCertificates.Where(m => m.OrgId == t.OrgId).ToListAsync();
+    var matrix = await db.SalesManTypeCertificates.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     // đŸ”´ FlagRptCertificate: loáº¡i NV cĂ³ ĂT NHáº¤T Má»˜T chá»©ng chá»‰ khĂ¡c 'NONE'.
     var typesWithCert = matrix.Where(m => m.CertificateCode != "NONE")
         .Select(m => (m.DepartmentCode, m.SMType)).ToHashSet();
@@ -75184,7 +75184,7 @@ app.MapGet("/api/reports/sm-certificate", async (
                     && headKeys.Contains(d.DealerCode)
                     // đŸ”´ DĂ’NG ACTIVE: SMStatus in ('1','2'), KHĂ”NG pháº£i SMFlagActive='1' (Ä‘Ă£ comment).
                     && (d.SMStatus == "1" || d.SMStatus == "2"))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     // #tbl_Summary: inner join ma tráº­n theo BA cá»™t (DepartmentCode + SMType + CertificateCode).
     var matrixKey = matrix.Select(m => (m.DepartmentCode, m.SMType, m.CertificateCode)).ToHashSet();
@@ -76915,7 +76915,7 @@ app.MapPost("/api/reports/mnfpl-order-statistic", async (
         .Where(p => p.OrgId == t.OrgId
                     && p.OrdCategoryTypeMMSDelivery == "MTO"
                     && p.PDIStorageStatus == "F")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     // đŸ”´ KhoĂ¡ ná»‘i lĂ  Bá»˜ Bá»N â€” thiáº¿u má»™t cá»™t lĂ  sai sá»‘ lÆ°á»£ng.
     static string K(string? o, string? m, string? s, string? c)
@@ -76958,7 +76958,7 @@ app.MapPost("/api/reports/mnfpl-order-statistic", async (
 
     // Return 2 â€” danh sĂ¡ch VIN (nguá»“n ná»‘i thĂªm `Car_VIN` láº¥y `StorageCodeCurrent`).
     var vins = pdiFiltered.Select(p => p.VIN).ToList();
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).ToListAsync())
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     var table2 = pdiFiltered.Select(p => new
@@ -77075,7 +77075,7 @@ app.MapGet("/api/reports/car-insto-and-mapgps/mms-payload", async (
         from b in db.GpsInstalls.Where(b => b.OrgId == t.OrgId && s != null
                                             && b.StorageCode == s.StorageCode && b.GpsNo == s.GpsDvNo).DefaultIfEmpty()
         select new { VINReal = p.VIN, GPSNo = b == null ? null : b.GpsNo, p.FinishDTime, MapDateTime = (DateTime?)(s == null ? null : s.MapDateTime) }
-    ).ToListAsync();
+    ).AsNoTracking().ToListAsync();
 
     if (mapFrom is not null) draft = draft.Where(d => d.MapDateTime >= mapFrom).ToList();
     if (mapTo is not null) draft = draft.Where(d => d.MapDateTime <= mapTo).ToList();
@@ -79218,7 +79218,7 @@ app.MapGet("/api/dealerbanks/htc-paged", async (
     var q = db.DealerBanks.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(x => x.DealerCode == dealerCode.Trim());
     if (!string.IsNullOrWhiteSpace(bankCode)) q = q.Where(x => x.BankCode == bankCode.Trim());
-    var all = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.BankCode).ToListAsync();
+    var all = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.BankCode).AsNoTracking().ToListAsync();
 
     var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId)
         .Select(b => new { b.BankCode, b.BankName }).ToListAsync())
@@ -79284,7 +79284,7 @@ app.MapGet("/api/masters/tcg-car-prices", async (
 
     var all = await db.TcgCarPrices
         .Where(p => p.OrgId == t.OrgId && p.EffectiveDate <= asOf)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     // đŸ”´ Max(EffectiveDate) theo cáº·p (SOType, SpecCode) â€” Ä‘Ăºng subquery cá»§a nguá»“n.
     var latest = all
@@ -79339,7 +79339,7 @@ app.MapGet("/api/masters/file-import-excel-temps", async (
     var q = db.FileImportExcelTemps.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(fileCode)) q = q.Where(x => x.FileCode == fileCode.Trim());
 
-    var all = await q.OrderBy(x => x.FileCode).ToListAsync();
+    var all = await q.OrderBy(x => x.FileCode).AsNoTracking().ToListAsync();
     var myCount = all.Count;                                   // Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -79383,7 +79383,7 @@ app.MapGet("/api/dealercontractforms/htc-paged", async (
     // đŸ”´ Nguá»“n CHá»ˆ lá»c theo ContractFNo â€” khĂ´ng cĂ³ bá»™ lá»c DealerCode.
     if (!string.IsNullOrWhiteSpace(contractFNo)) q = q.Where(x => x.ContractFNo == contractFNo.Trim());
 
-    var all = await q.OrderBy(x => x.ContractFNo).ToListAsync();
+    var all = await q.OrderBy(x => x.ContractFNo).AsNoTracking().ToListAsync();
     var myCount = all.Count;
     var start = recordStart ?? 0;
     var count = recordCount ?? myCount;
@@ -79569,7 +79569,7 @@ app.MapPost("/api/dlrcontracts/{no}/detail-update/validate", async (
 
     var existingDetails = await db.DlrContractDetails
         .Where(d => d.OrgId == t.OrgId && d.DlrContractNo == contractNo)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     var errs = new List<object>();
     var ok = new List<object>();
@@ -81306,7 +81306,7 @@ app.MapGet("/api/reports/dealerstock-forsale", async (
     var to = tDateTo ?? DateTime.Today;
 
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var allDealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1" && d.FlagDirect == "0").ToListAsync();
+    var allDealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1" && d.FlagDirect == "0").AsNoTracking().ToListAsync();
 
     var filteredDealers = allDealers
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
@@ -81326,11 +81326,11 @@ app.MapGet("/api/reports/dealerstock-forsale", async (
     var dealerDict = filteredDealers.ToDictionary(d => d.DealerCode, StringComparer.OrdinalIgnoreCase);
     var dealerCodes = dealerDict.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
 
     var doCars = await (from doc in db.DeliveryOrderCars
@@ -81380,7 +81380,7 @@ app.MapGet("/api/reports/dealerstock-forsale", async (
 
     var carMasters = await db.CarVinMasters
         .Where(v => v.OrgId == t.OrgId && (v.FlagActive == null || v.FlagActive == "1"))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var carMasterDict = carMasters.Where(v => !string.IsNullOrEmpty(v.CarId)).GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
     var vinMasterDict = carMasters.Where(v => !string.IsNullOrEmpty(v.VIN)).GroupBy(v => v.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -81579,7 +81579,7 @@ app.MapGet("/api/reports/dukien-dongtien-tt", async (
             && g.Status != "R" && g.Status != "C"
             && g.BankCode != "DEALER" && g.BankCode != "TCGBANK"
             && g.BankCodeMonitor != null && g.BankCodeMonitor != "")
-        .ToListAsync())
+        .AsNoTracking().ToListAsync())
         .ToDictionary(g => g.Id);
 
     var grtHeadIds = grtHeads.Keys.ToHashSet();
@@ -81590,12 +81590,12 @@ app.MapGet("/api/reports/dukien-dongtien-tt", async (
             && d.DateEnd != null && d.DateEnd >= dFrom && d.DateEnd <= dTo
             && d.DateStart != null
             && grtHeadIds.Contains(d.GuaranteeId))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     var carIds = grtDetails.Select(d => d.CarId ?? d.VIN).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
 
     // 2. Car_Car / Car_VIN
-    var cars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (carIds.Contains(c.CarId ?? "") || carIds.Contains(c.VIN))).ToListAsync())
+    var cars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (carIds.Contains(c.CarId ?? "") || carIds.Contains(c.VIN))).AsNoTracking().ToListAsync())
         .GroupBy(c => c.CarId ?? c.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     // 3. Caching for PaymentTotal & Payment_Guarantee (AmountTotal vĂ  sumAmountGuaranteeValue):
@@ -81617,13 +81617,13 @@ app.MapGet("/api/reports/dukien-dongtien-tt", async (
         .ToDictionary(g => g.Key, g => g.Sum(x => x.Amount ?? 0m));
 
     // 4. Masters: Banks, Specs, Dealers, BBGN (TransportMinutes)
-    var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId).ToListAsync())
+    var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(b => b.BankCode).ToDictionary(g => g.Key, g => g.First());
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
 
     var bbgnCars = (await (from c in db.TransportMinutesCars.Where(x => x.OrgId == t.OrgId && x.DtlStatus != "R" && x.DtlStatus != "C")
@@ -81757,14 +81757,14 @@ app.MapGet("/api/reports/htcstockout01", async (
 {
     // âœ… RBAC tá»• há»£p (3): BUPattern Ä‘Æ°á»£c SQL dĂ¹ng tháº­t á»Ÿ nguá»“n.
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealersList = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
+    var dealersList = await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var inScope = dealersList
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .Where(d => string.IsNullOrWhiteSpace(dealerCode)
                  || string.Equals(d.DealerCode, dealerCode!.Trim(), StringComparison.OrdinalIgnoreCase))
         .ToDictionary(d => d.DealerCode, StringComparer.OrdinalIgnoreCase);
 
-    var doHeads = (await db.DeliveryOrders.Where(h => h.OrgId == t.OrgId).ToListAsync())
+    var doHeads = (await db.DeliveryOrders.Where(h => h.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(h => h.Id, h => h);
 
     // Car_DeliveryOrderDetail cdod with (nolock)
@@ -81778,16 +81778,16 @@ app.MapGet("/api/reports/htcstockout01", async (
     if (deliveryOutTo is not null)
         doCarsQuery = doCarsQuery.Where(c => c.DeliveryOutDate <= deliveryOutTo);
 
-    var doCars = await doCarsQuery.ToListAsync();
+    var doCars = await doCarsQuery.AsNoTracking().ToListAsync();
 
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.FlagActive == "1").ToListAsync())
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.FlagActive == "1").AsNoTracking().ToListAsync())
         .GroupBy(v => v.CarId).ToDictionary(g => g.Key, g => g.First());
 
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode ?? "", c.ColorCode ?? "")).ToDictionary(g => g.Key, g => g.First());
 
     var baseRows = new List<object>();
@@ -81904,7 +81904,7 @@ app.MapGet("/api/reports/dealerstock21", async (
     var to = tDateTo ?? DateTime.Today;
 
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var allDealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1" && d.FlagDirect == "0").ToListAsync();
+    var allDealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1" && d.FlagDirect == "0").AsNoTracking().ToListAsync();
 
     var filteredDealers = allDealers
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
@@ -81924,11 +81924,11 @@ app.MapGet("/api/reports/dealerstock21", async (
     var dealerDict = filteredDealers.ToDictionary(d => d.DealerCode, StringComparer.OrdinalIgnoreCase);
     var dealerCodes = dealerDict.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
 
     var doCars = await (from doc in db.DeliveryOrderCars
@@ -81978,7 +81978,7 @@ app.MapGet("/api/reports/dealerstock21", async (
 
     var carMasters = await db.CarVinMasters
         .Where(v => v.OrgId == t.OrgId && (v.FlagActive == null || v.FlagActive == "1"))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var carMasterDict = carMasters.Where(v => !string.IsNullOrEmpty(v.CarId)).GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
     var vinMasterDict = carMasters.Where(v => !string.IsNullOrEmpty(v.VIN)).GroupBy(v => v.VIN).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -82173,7 +82173,7 @@ app.MapGet("/api/reports/grpdealer01", async (
         .Select(d => new { d.DealerCode, d.DealerName }).ToListAsync())
         .Where(d => grp.Count == 0 || grp.Contains(d.DealerCode.ToUpperInvariant())).ToList();
     var dealerSet = dealers.Select(d => d.DealerCode.ToUpperInvariant()).ToHashSet();
-    var zoneRows = await db.DealerZones.Where(z => z.OrgId == t.OrgId && z.FlagActive == "1").ToListAsync();
+    var zoneRows = await db.DealerZones.Where(z => z.OrgId == t.OrgId && z.FlagActive == "1").AsNoTracking().ToListAsync();
     var zoneDealerActive = zoneRows.ToDictionary(z => z.DealerCode.ToUpperInvariant(), z => z.ZoneCode, StringComparer.OrdinalIgnoreCase);
 
     // #tbl_Car_Car_Filter: xe thuá»™c nhĂ³m Ä‘áº¡i lĂ½, FlagActive='1', Ä‘Ă£ Ä‘Æ°á»£c Ä‘áº¡i lĂ½ TIáº¾P NHáº¬N
@@ -82326,9 +82326,9 @@ app.MapGet("/api/reports/guarantee-debit01", async (
     if (dateEndFrom != null) qGrt = qGrt.Where(g => g.DateEnd >= dateEndFrom);
     if (dateEndTo != null) qGrt = qGrt.Where(g => g.DateEnd <= dateEndTo);
     if (!string.IsNullOrWhiteSpace(guaranteeStatus)) qGrt = qGrt.Where(g => g.Status == guaranteeStatus!.Trim());
-    var grts = await qGrt.ToListAsync();
+    var grts = await qGrt.AsNoTracking().ToListAsync();
 
-    var zones = await db.DealerZones.Where(z => z.OrgId == t.OrgId && z.FlagActive == "1").ToListAsync();
+    var zones = await db.DealerZones.Where(z => z.OrgId == t.OrgId && z.FlagActive == "1").AsNoTracking().ToListAsync();
     var zoneMap = zones.ToDictionary(z => z.DealerCode, StringComparer.OrdinalIgnoreCase);
 
     if (!string.IsNullOrWhiteSpace(zoneCode))
@@ -82339,15 +82339,15 @@ app.MapGet("/api/reports/guarantee-debit01", async (
 
     var grtIds = grts.Select(g => g.Id).ToList();
     var grtNos = grts.Select(g => g.GuaranteeNo).Distinct().ToList();
-    var allDtls = await db.BankGuaranteeDtls.Where(d => d.OrgId == t.OrgId && grtIds.Contains(d.GuaranteeId)).ToListAsync();
+    var allDtls = await db.BankGuaranteeDtls.Where(d => d.OrgId == t.OrgId && grtIds.Contains(d.GuaranteeId)).AsNoTracking().ToListAsync();
     var carIds = allDtls.Select(d => d.CarId ?? "").Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
 
-    var allPmtDtls = await db.PmtPaymentDetails.Where(pd => pd.OrgId == t.OrgId && grtNos.Contains(pd.GuaranteeNo ?? "") && carIds.Contains(pd.CarId ?? "")).ToListAsync();
+    var allPmtDtls = await db.PmtPaymentDetails.Where(pd => pd.OrgId == t.OrgId && grtNos.Contains(pd.GuaranteeNo ?? "") && carIds.Contains(pd.CarId ?? "")).AsNoTracking().ToListAsync();
     var pmtNos = allPmtDtls.Select(pd => pd.PaymentNo).Distinct().ToList();
-    var allPmts = await db.PmtPayments.Where(p => p.OrgId == t.OrgId && pmtNos.Contains(p.PaymentNo) && p.PaymentStatus == "F").ToListAsync();
+    var allPmts = await db.PmtPayments.Where(p => p.OrgId == t.OrgId && pmtNos.Contains(p.PaymentNo) && p.PaymentStatus == "F").AsNoTracking().ToListAsync();
     var pmtMap = allPmts.ToDictionary(p => p.PaymentNo, StringComparer.OrdinalIgnoreCase);
 
-    var allCars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && carIds.Contains(c.CarId)).ToListAsync();
+    var allCars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && carIds.Contains(c.CarId)).AsNoTracking().ToListAsync();
     var carMap = allCars.ToDictionary(c => c.CarId, StringComparer.OrdinalIgnoreCase);
 
     var rptSummary = new List<object>();
@@ -82493,21 +82493,21 @@ app.MapGet("/api/reports/htcstock01", async (
     // Lá»‡nh xuáº¥t kho chi tiáº¿t (Car_DeliveryOrderDetail)
     var dlvs = await db.DeliveryOrderCars
         .Where(d => d.OrgId == t.OrgId && (d.ConfirmStatus == "A" || d.ConfirmStatus == "F"))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var deliveredCarIds = dlvs
         .Where(d => d.DeliveryOutDate != null && d.DeliveryOutDate <= asOfDate && d.CarId != null)
         .Select(d => d.CarId!)
         .ToHashSet();
 
     // Lá»c xe tá»“n kho HTC táº¡i asOfDate
-    var allCars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var allCars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var stockCars = allCars.Where(c =>
         (c.CarId == null || !deliveredCarIds.Contains(c.CarId)) &&
         c.CQStartDate != null && c.CQStartDate <= asOfDate).ToList();
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First().SpecDesc ?? "");
 
     var detailList = stockCars.Select(c =>
@@ -82659,7 +82659,7 @@ app.MapGet("/api/reports/hrsalesman-typearea", async (
 
     static int Quy(DateTime m) => m.Month < 4 ? 1 : m.Month < 7 ? 2 : m.Month < 10 ? 3 : 4;
 
-    var allAreas = await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync();
+    var allAreas = await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var areaNameByCode = allAreas.ToDictionary(a => a.AreaCode, a => a.AreaName, StringComparer.OrdinalIgnoreCase);
 
     HashSet<string> matchingAreaCodes;
@@ -82685,11 +82685,11 @@ app.MapGet("/api/reports/hrsalesman-typearea", async (
         matchingAreaCodes = allAreas.Select(a => a.AreaCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    var provToArea = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId && p.AreaCode != null).ToListAsync())
+    var provToArea = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId && p.AreaCode != null).AsNoTracking().ToListAsync())
         .Where(p => matchingAreaCodes.Contains(p.AreaCode!))
         .ToDictionary(p => p.ProvinceCode, p => p.AreaCode!, StringComparer.OrdinalIgnoreCase);
 
-    var activeDealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1" && d.ProvinceCode != null).ToListAsync();
+    var activeDealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1" && d.ProvinceCode != null).AsNoTracking().ToListAsync();
     var dealerToArea = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     foreach (var d in activeDealers)
     {
@@ -82700,7 +82700,7 @@ app.MapGet("/api/reports/hrsalesman-typearea", async (
     }
 
     var dtl = await db.HrSalesManOfMonthDtls.Where(x => x.OrgId == t.OrgId && x.HRMonth != null
-        && (sType == "" || x.SMType == sType)).ToListAsync();
+        && (sType == "" || x.SMType == sType)).AsNoTracking().ToListAsync();
     dtl = dtl.Where(x => dealerToArea.ContainsKey(x.DealerCode)).ToList();
 
     var working = dtl.Where(x => x.HRMonth!.Value >= workStart && x.HRMonth.Value <= workEnd && (x.SMStatus == "1" || x.SMStatus == "2"))
@@ -82790,14 +82790,14 @@ app.MapGet("/api/reports/hrsalesman-typedealer", async (
     // inner join Mst_Province -> inner join Mst_Area: chi giu tinh co AreaCode VA AreaCode do ton tai o Area.
     var areaCodes = (await db.Areas.Where(a => a.OrgId == t.OrgId).Select(a => a.AreaCode).ToListAsync())
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
-    var provincesWithArea = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId && p.AreaCode != null).ToListAsync())
+    var provincesWithArea = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId && p.AreaCode != null).AsNoTracking().ToListAsync())
         .Where(p => areaCodes.Contains(p.AreaCode!)).Select(p => p.ProvinceCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     static int Quy(DateTime m) => m.Month < 4 ? 1 : m.Month < 7 ? 2 : m.Month < 10 ? 3 : 4;
 
     var dtl = await db.HrSalesManOfMonthDtls.Where(x => x.OrgId == t.OrgId && x.HRMonth != null
         && ((dCode == "" || x.DealerCode.ToUpper() == dCode))
-        && (sType == "" || x.SMType == sType)).ToListAsync();
+        && (sType == "" || x.SMType == sType)).AsNoTracking().ToListAsync();
     dtl = dtl.Where(x => activeDealerCodes.Contains(x.DealerCode)
         && x.ProvinceCode != null && provincesWithArea.Contains(x.ProvinceCode)).ToList();
 
@@ -82908,7 +82908,7 @@ app.MapGet("/api/reports/matchinv-dealer-contract", async (
 {
     // âœ… RBAC tá»• há»£p (3): BUPattern lĂ  param tháº­t á»Ÿ nguá»“n.
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .Where(d => string.IsNullOrWhiteSpace(dealerCode)
                  || string.Equals(d.DealerCode, dealerCode!.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -82965,7 +82965,7 @@ app.MapGet("/api/reports/ord-salesorderroot", async (
     if (!string.IsNullOrWhiteSpace(sorStatus)) qRoots = qRoots.Where(r => r.Status == sorStatus.Trim());
     if (luDTimeFrom != null) qRoots = qRoots.Where(r => r.CreatedAt >= luDTimeFrom.Value);
     if (luDTimeTo != null) qRoots = qRoots.Where(r => r.CreatedAt <= luDTimeTo.Value);
-    var roots = await qRoots.ToListAsync();
+    var roots = await qRoots.AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(monthOrderFrom))
     {
         var mFrom = monthOrderFrom.Trim().Replace("-", "");
@@ -82981,17 +82981,17 @@ app.MapGet("/api/reports/ord-salesorderroot", async (
     var rootCodes = roots.Select(r => r.SORCode).ToHashSet();
     var rootMap = roots.ToDictionary(r => r.SORCode, r => r);
 
-    var rootDetails = await db.Dms40SoRootDetails.Where(d => d.OrgId == t.OrgId && rootIds.Contains(d.SoRootId)).ToListAsync();
-    var salesOrders = await db.SalesOrders.Where(s => s.OrgId == t.OrgId && s.SORCode != null && rootCodes.Contains(s.SORCode)).ToListAsync();
+    var rootDetails = await db.Dms40SoRootDetails.Where(d => d.OrgId == t.OrgId && rootIds.Contains(d.SoRootId)).AsNoTracking().ToListAsync();
+    var salesOrders = await db.SalesOrders.Where(s => s.OrgId == t.OrgId && s.SORCode != null && rootCodes.Contains(s.SORCode)).AsNoTracking().ToListAsync();
     var soIds = salesOrders.Select(s => s.Id).ToList();
-    var soLines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && soIds.Contains(l.SalesOrderId) && l.ApprovedQuantity != 0).ToListAsync();
+    var soLines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && soIds.Contains(l.SalesOrderId) && l.ApprovedQuantity != 0).AsNoTracking().ToListAsync();
 
-    var dealersByCode = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync()).ToDictionary(d => d.DealerCode, d => d);
-    var provincesByCode = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync()).ToDictionary(p => p.ProvinceCode, p => p);
-    var areasByCode = (await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync()).ToDictionary(a => a.AreaCode, a => a);
-    var modelsByCode = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync()).GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
-    var specsByCode = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync()).GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var colorsByCode = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync()).GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
+    var dealersByCode = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(d => d.DealerCode, d => d);
+    var provincesByCode = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(p => p.ProvinceCode, p => p);
+    var areasByCode = (await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(a => a.AreaCode, a => a);
+    var modelsByCode = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync()).GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
+    var specsByCode = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync()).GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
+    var colorsByCode = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync()).GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
 
     // 1. #tbl_DMS40_Ord_SalesOrderRootDetail_Filter_Approve
     var approveRows = new List<dynamic>();
@@ -83183,7 +83183,7 @@ app.MapGet("/api/reports/pmtpayment-dtl-bydealer", async (
 {
     // âœ… RBAC tá»• há»£p (3): BUPattern lĂ  param THáº¬T á»Ÿ nguá»“n vĂ  ÄÆ¯á»¢C DĂ™NG.
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .Where(d => string.IsNullOrWhiteSpace(dealerCode)
                  || string.Equals(d.DealerCode, dealerCode!.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -83196,11 +83196,11 @@ app.MapGet("/api/reports/pmtpayment-dtl-bydealer", async (
 
     // Lá»c xe thá»a mĂ£n 1 trong cĂ¡c Ä‘iá»u kiá»‡n theo ká»³ (RptSQLQuery.cs:8400-8645)
     // 1. ÄÆ¡n hĂ ng: SalesOrderLines trong ká»³
-    var soLines = (await db.SalesOrderLines.Where(sol => sol.OrgId == t.OrgId).ToListAsync())
+    var soLines = (await db.SalesOrderLines.Where(sol => sol.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(sol => sol.ApprovedDate.HasValue)
         .ToList();
 
-    var soHeadersList = (await db.SalesOrders.Where(so => so.OrgId == t.OrgId).ToListAsync())
+    var soHeadersList = (await db.SalesOrders.Where(so => so.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(so => dealerCodes.Contains(so.DealerCode))
         .ToList();
     var soHeadersById = soHeadersList.ToDictionary(so => so.Id);
@@ -83208,44 +83208,44 @@ app.MapGet("/api/reports/pmtpayment-dtl-bydealer", async (
     var soLinesInScope = soLines.Where(l => soHeadersById.ContainsKey(l.SalesOrderId)).ToList();
 
     // 2. Xuáº¥t kho: DeliveryOrderCars
-    var doCars = (await db.DeliveryOrderCars.Where(doc => doc.OrgId == t.OrgId).ToListAsync())
+    var doCars = (await db.DeliveryOrderCars.Where(doc => doc.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(doc => doc.ConfirmStatus == "P" || doc.ConfirmStatus == "A" || doc.ConfirmStatus == "F")
         .ToList();
 
     // 3. HoĂ¡ Ä‘Æ¡n VAT HTC
-    var vatInvoices = (await db.VatHtcInvoices.Where(vi => vi.OrgId == t.OrgId).ToListAsync())
+    var vatInvoices = (await db.VatHtcInvoices.Where(vi => vi.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(vi => dealerCodes.Contains(vi.DealerCode))
         .ToDictionary(vi => vi.HTCInvoiceCode, StringComparer.OrdinalIgnoreCase);
 
-    var vatDetails = (await db.VatHtcInvoiceDetails.Where(vd => vd.OrgId == t.OrgId).ToListAsync())
+    var vatDetails = (await db.VatHtcInvoiceDetails.Where(vd => vd.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(vd => vatInvoices.ContainsKey(vd.HTCInvoiceCode) && (vd.HTCStatusDetail == "P" || vd.HTCStatusDetail == "A" || vd.HTCStatusDetail == "F"))
         .ToList();
 
     // 4. Thanh toĂ¡n: PmtPayments + PmtPaymentDetails
-    var payments = (await db.PmtPayments.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var payments = (await db.PmtPayments.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(p => dealerCodes.Contains(p.DealerCode))
         .ToDictionary(p => p.PaymentNo, StringComparer.OrdinalIgnoreCase);
 
-    var paymentDetails = (await db.PmtPaymentDetails.Where(pd => pd.OrgId == t.OrgId).ToListAsync())
+    var paymentDetails = (await db.PmtPaymentDetails.Where(pd => pd.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(pd => payments.ContainsKey(pd.PaymentNo))
         .ToList();
 
     // 5. Báº£o lĂ£nh ngĂ¢n hĂ ng: BankGuarantees + BankGuaranteeDtls
-    var guarantees = (await db.BankGuarantees.Where(g => g.OrgId == t.OrgId).ToListAsync())
+    var guarantees = (await db.BankGuarantees.Where(g => g.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(g => dealerCodes.Contains(g.DealerCode))
         .ToDictionary(g => g.GuaranteeNo, StringComparer.OrdinalIgnoreCase);
 
-    var guaranteeDtls = (await db.BankGuaranteeDtls.Where(gd => gd.OrgId == t.OrgId).ToListAsync())
+    var guaranteeDtls = (await db.BankGuaranteeDtls.Where(gd => gd.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(gd => gd.GuaranteeDetailStatus == "A")
         .ToList();
 
     // Master xe
-    var allCars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var allCars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(c => dealerCodes.Contains(c.DealerCode ?? "") && (string.IsNullOrWhiteSpace(flagIsHTC) || c.FlagisHTC == flagIsHTC))
         .Where(c => c.CarCancelDate == null)
         .ToList();
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(s => s.SpecCode, s => s.SpecDesc, StringComparer.OrdinalIgnoreCase);
 
     // XĂ¡c Ä‘á»‹nh táº­p há»£p xe thá»a mĂ£n Ä‘iá»u kiá»‡n liĂªn hiá»‡p (#tbl_Car_Car_Union)
@@ -83481,7 +83481,7 @@ app.MapGet("/api/reports/dlrcontract-instock", async (
 
     // âœ… RBAC tá»• há»£p (3): BUPattern lĂ  param tháº­t á»Ÿ nguá»“n.
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
+    var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var dealerMap = dealers.ToDictionary(d => d.DealerCode, StringComparer.OrdinalIgnoreCase);
     var inScope = dealers
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
@@ -83490,13 +83490,13 @@ app.MapGet("/api/reports/dlrcontract-instock", async (
         .Select(d => d.DealerCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // Master Dealers, Zones, Customers
-    var zones = await db.DealerZones.Where(z => z.OrgId == t.OrgId && z.FlagActive == "1").ToListAsync();
+    var zones = await db.DealerZones.Where(z => z.OrgId == t.OrgId && z.FlagActive == "1").AsNoTracking().ToListAsync();
     var zoneMap = zones.ToDictionary(z => z.DealerCode, StringComparer.OrdinalIgnoreCase);
 
     // Lá»c HÄ bĂ¡n láº» DlrContract (Status == "A" hoáº·c "F", DealerCodeBuyer == null - chá»‰ tĂ­nh bĂ¡n láº»)
     var qCtr = db.DlrContracts.Where(c => c.OrgId == t.OrgId && c.DealerCodeBuyer == null && (c.Status == "A" || c.Status == "F"));
     if (!string.IsNullOrWhiteSpace(dealerCode)) qCtr = qCtr.Where(c => c.DealerCode == dealerCode!.Trim().ToUpperInvariant());
-    var allCtrs = await qCtr.ToListAsync();
+    var allCtrs = await qCtr.AsNoTracking().ToListAsync();
     var ctrs = allCtrs.Where(c => inScope.Contains(c.DealerCode)).ToList();
 
     if (!string.IsNullOrWhiteSpace(zoneCode))
@@ -83506,21 +83506,21 @@ app.MapGet("/api/reports/dlrcontract-instock", async (
     }
 
     var ctrNos = ctrs.Select(c => c.DlrContractNo).Distinct().ToList();
-    var allDtls = await db.DlrContractDetails.Where(d => d.OrgId == t.OrgId && d.DlrContractNo != null && ctrNos.Contains(d.DlrContractNo)).ToListAsync();
+    var allDtls = await db.DlrContractDetails.Where(d => d.OrgId == t.OrgId && d.DlrContractNo != null && ctrNos.Contains(d.DlrContractNo)).AsNoTracking().ToListAsync();
 
     // Há»§y HÄ DlrContractCancel & DlrContractCancelDtl
-    var cancels = await db.DlrContractCancels.Where(cc => cc.OrgId == t.OrgId && cc.ContractCancelStatus == "A" && ctrNos.Contains(cc.ContractCNo)).ToListAsync();
+    var cancels = await db.DlrContractCancels.Where(cc => cc.OrgId == t.OrgId && cc.ContractCancelStatus == "A" && ctrNos.Contains(cc.ContractCNo)).AsNoTracking().ToListAsync();
     var cancelNos = cancels.Select(cc => cc.ContractCNo).Distinct().ToList();
-    var cancelDtls = await db.DlrContractCancelDtls.Where(cd => cd.OrgId == t.OrgId && cancelNos.Contains(cd.ContractCNo)).ToListAsync();
+    var cancelDtls = await db.DlrContractCancelDtls.Where(cd => cd.OrgId == t.OrgId && cancelNos.Contains(cd.ContractCNo)).AsNoTracking().ToListAsync();
 
     // Giao xe tá»« DealerDeal & DealerDealDetail
-    var deals = await db.DealerDeals.Where(dd => dd.OrgId == t.OrgId && dd.DlrContractNo != null && ctrNos.Contains(dd.DlrContractNo) && dd.DealerCodeBuyer == null).ToListAsync();
+    var deals = await db.DealerDeals.Where(dd => dd.OrgId == t.OrgId && dd.DlrContractNo != null && ctrNos.Contains(dd.DlrContractNo) && dd.DealerCodeBuyer == null).AsNoTracking().ToListAsync();
     var dealIds = deals.Select(dd => dd.Id).Distinct().ToList();
-    var dealDtls = await db.DealerDealDetails.Where(ddd => ddd.OrgId == t.OrgId && dealIds.Contains(ddd.DealId) && ddd.DeliveryStatus == "A" && ddd.CarId != "").ToListAsync();
+    var dealDtls = await db.DealerDealDetails.Where(ddd => ddd.OrgId == t.OrgId && dealIds.Contains(ddd.DealId) && ddd.DeliveryStatus == "A" && ddd.CarId != "").AsNoTracking().ToListAsync();
 
     // KhĂ¡ch hĂ ng
     var cusCodes = ctrs.Select(c => c.CustomerCode).Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
-    var customers = await db.DealerCustomers.Where(dc => dc.OrgId == t.OrgId && cusCodes.Contains(dc.CustomerCode)).ToListAsync();
+    var customers = await db.DealerCustomers.Where(dc => dc.OrgId == t.OrgId && cusCodes.Contains(dc.CustomerCode)).AsNoTracking().ToListAsync();
     var cusMap = customers.ToDictionary(dc => dc.CustomerCode, StringComparer.OrdinalIgnoreCase);
 
     var rows = new List<object>();
@@ -83667,16 +83667,16 @@ app.MapGet("/api/reports/mapvin", async (
     if (!string.IsNullOrWhiteSpace(soCode)) q = q.Where(v => v.SOCode == soCode!.Trim());
     if (!string.IsNullOrWhiteSpace(mapVinStorage)) q = q.Where(v => v.MapVINStorage == mapVinStorage!.Trim());
     if (!string.IsNullOrWhiteSpace(mapVinType)) q = q.Where(v => v.MapVINType == mapVinType!.Trim());
-    var rows = await q.ToListAsync();
+    var rows = await q.AsNoTracking().ToListAsync();
 
-    var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
-    var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync();
-    var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
     var soCodes = rows.Where(v => !string.IsNullOrEmpty(v.SOCode)).Select(v => v.SOCode!).Distinct().ToList();
-    var salesOrders = await db.SalesOrders.Where(s => s.OrgId == t.OrgId && soCodes.Contains(s.SoCode)).ToListAsync();
+    var salesOrders = await db.SalesOrders.Where(s => s.OrgId == t.OrgId && soCodes.Contains(s.SoCode)).AsNoTracking().ToListAsync();
     var soIds = salesOrders.Select(s => s.Id).ToList();
-    var soLines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && soIds.Contains(l.SalesOrderId)).ToListAsync();
+    var soLines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && soIds.Contains(l.SalesOrderId)).AsNoTracking().ToListAsync();
 
     // Tiá»n cá»c Ä‘Ă£ ná»•i tĂ i khoáº£n ('F')
     var carIds = rows.Select(v => !string.IsNullOrEmpty(v.CarId) ? v.CarId : v.VIN).Distinct().ToList();
@@ -83826,7 +83826,7 @@ app.MapGet("/api/reports/report-cardocreq", async (
     var q = db.CarVinMasters.Where(v => v.OrgId == t.OrgId
         && v.MortageEndDate != null && v.MortageEndDate >= from && v.MortageEndDate <= to);
     if (!string.IsNullOrWhiteSpace(vin)) q = q.Where(v => v.VIN == vin!.Trim().ToUpperInvariant());
-    var cars = await q.ToListAsync();
+    var cars = await q.AsNoTracking().ToListAsync();
 
     // đŸ”´ ToĂ n bá»™ chuá»—i bá»• sung lĂ  LEFT JOIN â‡’ giá»¯ dĂ²ng ká»ƒ cáº£ khi thiáº¿u há»“ sÆ¡/báº£o lĂ£nh.
     var carIds = cars.Where(v => v.CarId != null).Select(v => v.CarId!).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -83834,24 +83834,24 @@ app.MapGet("/api/reports/report-cardocreq", async (
     // đŸ”´ #B375 GAP-FIX: Ä‘iá»u kiá»‡n "NOT IN ('R','C')" cá»§a nguá»“n náº±m trong ON cá»§a cdrd (Car_DocReqDtl =
     //   CarDocRequestCar.DRDtlStatus) â€” KHĂ”NG pháº£i trĂªn cdrl (Car_DocReqList = CarDocRequest.Status/DRListStatus,
     //   khĂ´ng lá»c tráº¡ng thĂ¡i trong hĂ m nĂ y). Báº£n port trÆ°á»›c lá»c NHáº¦M field (reqs.Status) â‡’ sá»­a láº¡i Ä‘Ăºng chá»—.
-    var reqCars = (await db.CarDocRequestCars.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var reqCars = (await db.CarDocRequestCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(c => carIds.Contains(c.CarId) && c.DRDtlStatus != "R" && c.DRDtlStatus != "C").ToList();
-    var reqs = (await db.CarDocRequests.Where(r => r.OrgId == t.OrgId).ToListAsync())
+    var reqs = (await db.CarDocRequests.Where(r => r.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(r => r.Id);
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
 
     // â­ #B375 GAP-FIX: Pmt_GuaranteeDetail/Pmt_Guarantee/Mst_Bank nay DA DU entity (BankGuaranteeDtl/
     //   BankGuarantee/MstBank) â€” Ä‘Ă³ng ná»£ cÅ©, ná»‘i Ä‘á»§ chuá»—i pgd (GuaranteeDetailStatus NOT IN ('R','C'), Ä‘áº·t
     //   trong ON) -> pg -> mb.
     var pgds = (await db.BankGuaranteeDtls.Where(d => d.OrgId == t.OrgId
-            && d.GuaranteeDetailStatus != "R" && d.GuaranteeDetailStatus != "C").ToListAsync())
+            && d.GuaranteeDetailStatus != "R" && d.GuaranteeDetailStatus != "C").AsNoTracking().ToListAsync())
         .Where(d => vins.Contains(d.VIN))
         .GroupBy(d => d.VIN, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var guarantees = (await db.BankGuarantees.Where(g => g.OrgId == t.OrgId).ToListAsync())
+    var guarantees = (await db.BankGuarantees.Where(g => g.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(g => g.Id);
-    var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId).ToListAsync())
+    var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(b => b.BankCode);
 
     var byCar = reqCars.GroupBy(c => c.CarId).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
@@ -83925,7 +83925,7 @@ app.MapGet("/api/reports/businessplan-summary", async (
 {
     // âœ… RBAC tá»• há»£p (3): bá»™ lá»c BUPattern ÄANG Sá»NG á»Ÿ nguá»“n (param runtime trong inner join).
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .Where(d => string.IsNullOrWhiteSpace(dealerCode)
                  || string.Equals(d.DealerCode, dealerCode!.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -83943,15 +83943,15 @@ app.MapGet("/api/reports/businessplan-summary", async (
         bplQuery = bplQuery.Where(b => b.YearPlan == yp);
     if (!string.IsNullOrWhiteSpace(timesPlan) && int.TryParse(timesPlan.Trim(), out var tp))
         bplQuery = bplQuery.Where(b => b.TimesPlan == tp);
-    var headers = await bplQuery.ToListAsync();
+    var headers = await bplQuery.AsNoTracking().ToListAsync();
     var headerCodes = headers.Select(h => h.BusinessPlanCode).ToList();
 
-    var dtls = await db.BusinessPlanDtls.Where(d => d.OrgId == t.OrgId && headerCodes.Contains(d.BusinessPlanCode)).ToListAsync();
-    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var dtls = await db.BusinessPlanDtls.Where(d => d.OrgId == t.OrgId && headerCodes.Contains(d.BusinessPlanCode)).AsNoTracking().ToListAsync();
+    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(p => p.ProvinceCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var areas = (await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync())
+    var areas = (await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(a => a.AreaCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var carModels = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var carModels = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     // XĂ¢y dá»±ng báº£n Ä‘á»“ Dealer -> AreaCodeDealer, AreaNameDealer theo #tbl_Dealer vĂ  #tbl_AreaDealer (BizHTC.zTemp.cs:51303-51340)
@@ -84123,27 +84123,27 @@ app.MapGet("/api/reports/dmsser-car-warranty-info", async (
             message = "Pháº£i nháº­p VIN hoáº·c biá»ƒn sá»‘ â€” nguá»“n KHĂ”NG cho phĂ©p gá»i tráº§n."
         });
 
-    var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => d.DealerCodeBuyer == null)          // đŸ”´ chá»‰ giao dá»‹ch BĂN Láºº
         .ToDictionary(d => d.Id);
-    var dtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId).ToListAsync();
+    var dtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
-    var cvsAll = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId).ToListAsync())
+    var cvsAll = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(v => string.IsNullOrWhiteSpace(vin)
                  || string.Equals(v.VIN, vin!.Trim(), StringComparison.OrdinalIgnoreCase))
         .GroupBy(v => v.CarId ?? v.VIN).ToDictionary(g => g.Key, g => g.First());
 
-    var custs = (await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var custs = (await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => c.CustomerCode).ToDictionary(g => g.Key, g => g.First());
-    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(p => p.ProvinceCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode ?? "") + "|" + (c.ColorCode ?? "")).ToDictionary(g => g.Key, g => g.First());
     // đŸ”´ #B371-color GAP-FIX: Mst_District nay da co, noi khop (ProvinceCode, DistrictCode) â€” LEFT JOIN
     //   dung nguon (huyen thieu van giu dong, khac tinh la INNER JOIN bat buoc o tren).
-    var districts = (await db.MstDistricts.Where(x => x.OrgId == t.OrgId).ToListAsync())
+    var districts = (await db.MstDistricts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(x => (x.ProvinceCode, x.DistrictCode)).ToDictionary(g => g.Key, g => g.First());
 
     var rows = new List<object>();
@@ -84245,11 +84245,11 @@ app.MapGet("/api/reports/nxt-quyendoino", async (
     var dStart = tDateFrom ?? new DateTime(1900, 1, 1);
     var dEnd = tDateTo ?? new DateTime(2100, 1, 1);
 
-    var guarantees = (await db.BankGuarantees.Where(g => g.OrgId == t.OrgId).ToListAsync())
+    var guarantees = (await db.BankGuarantees.Where(g => g.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(g => (g.Status == "A" || g.Status == "Approved") && !string.IsNullOrWhiteSpace(g.BankCodeMonitor))
         .ToDictionary(g => g.Id);
 
-    var guaranteeDtls = (await db.BankGuaranteeDtls.Where(gd => gd.OrgId == t.OrgId).ToListAsync())
+    var guaranteeDtls = (await db.BankGuaranteeDtls.Where(gd => gd.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(gd => (gd.GuaranteeDetailStatus == "A" || gd.GuaranteeDetailStatus == "Approved") && gd.DateStart.HasValue)
         .ToList();
 
@@ -84263,19 +84263,19 @@ app.MapGet("/api/reports/nxt-quyendoino", async (
         }
     }
 
-    var allCars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var allCars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(c => grtByCarVin.ContainsKey(c.VIN) || grtByCarVin.ContainsKey(c.CarId ?? ""))
         .ToList();
 
-    var payments = (await db.PmtPayments.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var payments = (await db.PmtPayments.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(p => p.PaymentStatus == "F" || p.PaymentStatus == "A")
         .ToDictionary(p => p.PaymentNo, StringComparer.OrdinalIgnoreCase);
 
-    var paymentDetails = (await db.PmtPaymentDetails.Where(pd => pd.OrgId == t.OrgId).ToListAsync())
+    var paymentDetails = (await db.PmtPaymentDetails.Where(pd => pd.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(pd => payments.ContainsKey(pd.PaymentNo))
         .ToList();
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.DealerCode, StringComparer.OrdinalIgnoreCase);
 
     var detailList = new List<object>();
@@ -84417,22 +84417,22 @@ app.MapGet("/api/reports/revenue-htcinvoice", async (
     var dStart = tDateFrom ?? new DateTime(1900, 1, 1);
     var dEnd = tDateTo ?? new DateTime(2100, 1, 1);
 
-    var invoices = (await db.VatHtcInvoices.Where(vi => vi.OrgId == t.OrgId).ToListAsync())
+    var invoices = (await db.VatHtcInvoices.Where(vi => vi.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(vi => vi.HTCInvoiceDate >= dStart && vi.HTCInvoiceDate <= dEnd && vi.VatHTCStatus != "R" && vi.VatHTCStatus != "C")
         .ToDictionary(vi => vi.HTCInvoiceCode, StringComparer.OrdinalIgnoreCase);
 
-    var details = (await db.VatHtcInvoiceDetails.Where(vd => vd.OrgId == t.OrgId).ToListAsync())
+    var details = (await db.VatHtcInvoiceDetails.Where(vd => vd.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(vd => vd.HTCStatusDetail == "F" && invoices.ContainsKey(vd.HTCInvoiceCode))
         .ToList();
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.DealerCode, StringComparer.OrdinalIgnoreCase);
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(s => s.SpecCode, StringComparer.OrdinalIgnoreCase);
 
     var vins = details.Select(vd => vd.VIN).Distinct().ToHashSet(StringComparer.OrdinalIgnoreCase);
-    var cars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var cars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(c => vins.Contains(c.VIN))
         .ToDictionary(c => c.VIN, StringComparer.OrdinalIgnoreCase);
 
@@ -84626,7 +84626,7 @@ static async Task<IResult> BankMarketSum01Async(
     var from = (dateOpenFrom ?? new DateTime(1900, 1, 1)).Date;
     var to = (dateOpenTo ?? new DateTime(2100, 1, 1)).Date;
 
-    var allBanks = await db.MstBanks.Where(b => b.OrgId == t.OrgId).ToListAsync();
+    var allBanks = await db.MstBanks.Where(b => b.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var bankByCode = allBanks.ToDictionary(b => b.BankCode, StringComparer.OrdinalIgnoreCase);
     var banks = allBanks
         .Where(b => string.IsNullOrWhiteSpace(bankCode)
@@ -84634,7 +84634,7 @@ static async Task<IResult> BankMarketSum01Async(
         .ToList();
     var scopedBankCode = string.IsNullOrWhiteSpace(bankCode) ? null : bankCode!.Trim();
 
-    var allDealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
+    var allDealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var dealerByCode = allDealers.ToDictionary(d => d.DealerCode, StringComparer.OrdinalIgnoreCase);
     var dealers = allDealers
         .Where(d => string.IsNullOrWhiteSpace(dealerCode)
@@ -84653,7 +84653,7 @@ static async Task<IResult> BankMarketSum01Async(
     if (isGuarantee)
     {
         var guarantees = await db.BankGuarantees.Where(g => g.OrgId == t.OrgId
-            && g.Status == "A" && g.DateOpen >= from && g.DateOpen < to.AddDays(1)).ToListAsync();
+            && g.Status == "A" && g.DateOpen >= from && g.DateOpen < to.AddDays(1)).AsNoTracking().ToListAsync();
         if (!string.IsNullOrWhiteSpace(guaranteeType)) guarantees = guarantees.Where(g => g.GuaranteeType == guaranteeType).ToList();
         if (scopedDealerCode != null) guarantees = guarantees.Where(g => string.Equals(g.DealerCode, scopedDealerCode, StringComparison.OrdinalIgnoreCase)).ToList();
         if (scopedBankCode != null) guarantees = guarantees.Where(g => string.Equals(g.BankCode, scopedBankCode, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -84706,7 +84706,7 @@ static async Task<IResult> BankMarketSum01Async(
         //   Äá»•i láº¡i cho Ä‘Ăºng â€” náº¿u khĂ´ng, route nĂ y LUĂ”N rá»—ng trong thá»±c táº¿ dĂ¹ code "cháº¡y Ä‘Ăºng" khi test.
         var payments = await db.PmtPayments.Where(p => p.OrgId == t.OrgId
             && p.Funds == "0" && p.PaymentStatus == "F"
-            && p.PaymentEndDate != null && p.PaymentEndDate >= from && p.PaymentEndDate < to.AddDays(1)).ToListAsync();
+            && p.PaymentEndDate != null && p.PaymentEndDate >= from && p.PaymentEndDate < to.AddDays(1)).AsNoTracking().ToListAsync();
         if (scopedDealerCode != null) payments = payments.Where(p => string.Equals(p.DealerCode, scopedDealerCode, StringComparison.OrdinalIgnoreCase)).ToList();
         if (scopedBankCode != null) payments = payments.Where(p => string.Equals(p.BankLending, scopedBankCode, StringComparison.OrdinalIgnoreCase)).ToList();
 
@@ -84884,7 +84884,7 @@ app.MapGet("/api/reports/dlsdeal-loan-eu-bankmarketsum01", async (
 
     var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId
         && d.SalesType != "F7" && d.BankCode != null
-        && d.DealDate >= from && d.DealDate < to.AddDays(1)).ToListAsync();
+        && d.DealDate >= from && d.DealDate < to.AddDays(1)).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(bankCode))
         deals = deals.Where(d => string.Equals(d.BankCode, bankCode!.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
     if (!string.IsNullOrWhiteSpace(dealerCode))
@@ -84892,7 +84892,7 @@ app.MapGet("/api/reports/dlsdeal-loan-eu-bankmarketsum01", async (
 
     var dealIds = deals.Select(d => d.Id).ToHashSet();
     // #tbl_Dls_DealDetail: 1 dĂ²ng cho Má»–I (CarId, DealNo) â€” Ä‘áº¿m sá»‘ XE cá»§a tá»«ng deal.
-    var allDealDetails = await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var allDealDetails = await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var filteredDealDetails = allDealDetails.Where(x => dealIds.Contains(x.DealId)).ToList();
     var carCountByDeal = filteredDealDetails
         .GroupBy(x => x.DealId)
@@ -84903,7 +84903,7 @@ app.MapGet("/api/reports/dlsdeal-loan-eu-bankmarketsum01", async (
         .Select(d => new { d.BankCode, MonthKey = new DateTime(d.DealDate.Year, d.DealDate.Month, 1), Qty = carCountByDeal[d.Id] })
         .ToList();
 
-    var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId).ToListAsync())
+    var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(b => b.BankCode, StringComparer.OrdinalIgnoreCase);
 
     var totalAllByMonth = rows.GroupBy(r => r.MonthKey).ToDictionary(g => g.Key, g => g.Sum(x => x.Qty));
@@ -84931,26 +84931,26 @@ app.MapGet("/api/reports/dlsdeal-loan-eu-bankmarketsum01", async (
         var targetDetails = filteredDealDetails.Where(x => dIds.Contains(x.DealId)).ToList();
 
         var carIds = targetDetails.Where(x => !string.IsNullOrEmpty(x.CarId)).Select(x => x.CarId!).Distinct().ToHashSet();
-        var vinMasters = await db.CarVinMasters.Where(x => x.OrgId == t.OrgId && x.CarId != null && carIds.Contains(x.CarId)).ToListAsync();
+        var vinMasters = await db.CarVinMasters.Where(x => x.OrgId == t.OrgId && x.CarId != null && carIds.Contains(x.CarId)).AsNoTracking().ToListAsync();
         var carMap = vinMasters.GroupBy(x => x.CarId!).ToDictionary(g => g.Key, g => g.First());
 
         var dealerCodes = dealList.Select(d => d.DealerCode).Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
-        var dealersMap = (await db.Dealers.Where(d => d.OrgId == t.OrgId && dealerCodes.Contains(d.DealerCode)).ToListAsync())
+        var dealersMap = (await db.Dealers.Where(d => d.OrgId == t.OrgId && dealerCodes.Contains(d.DealerCode)).AsNoTracking().ToListAsync())
             .ToDictionary(d => d.DealerCode, StringComparer.OrdinalIgnoreCase);
 
         var buyerCodes = dealList.Select(d => d.CustomerCodeBuyer).Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
         var driverCodes = dealList.Select(d => d.CustomerCodeDriver).Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
         var allCustCodes = buyerCodes.Concat(driverCodes).Distinct().ToList();
-        var custMap = (await db.DealerCustomers.Where(c => c.OrgId == t.OrgId && allCustCodes.Contains(c.CustomerCode)).ToListAsync())
+        var custMap = (await db.DealerCustomers.Where(c => c.OrgId == t.OrgId && allCustCodes.Contains(c.CustomerCode)).AsNoTracking().ToListAsync())
             .GroupBy(c => c.CustomerCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         var dlrContractNos = dealList.Select(d => d.DlrContractNo).Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
-        var contractDtls = await db.DlrContractDetails.Where(d => d.OrgId == t.OrgId && dlrContractNos.Contains(d.DlrContractNo)).ToListAsync();
+        var contractDtls = await db.DlrContractDetails.Where(d => d.OrgId == t.OrgId && dlrContractNos.Contains(d.DlrContractNo)).AsNoTracking().ToListAsync();
         var contractDtlMap = contractDtls.GroupBy(d => (d.DlrContractNo, d.SpecCode ?? "", d.ModelCode ?? "", d.ColorCode ?? ""))
             .ToDictionary(g => g.Key, g => g.First().UnitPrice);
 
         var specCodes = vinMasters.Select(x => x.SpecCode).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
-        var specMap = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId && specCodes.Contains(s.SpecCode)).ToListAsync())
+        var specMap = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId && specCodes.Contains(s.SpecCode)).AsNoTracking().ToListAsync())
             .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First().SpecDesc ?? "", StringComparer.OrdinalIgnoreCase);
 
         var dealMap = dealList.ToDictionary(d => d.Id);
@@ -85046,7 +85046,7 @@ app.MapGet("/api/reports/support-dealercustomer-history", async (
     var wantDetail = !string.IsNullOrWhiteSpace(cols);
 
     var logs = wantDetail
-        ? (await db.DealerCustomerUpdLogs.Where(x => x.OrgId == t.OrgId).ToListAsync())
+        ? (await db.DealerCustomerUpdLogs.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
             .Where(x => string.IsNullOrWhiteSpace(customerCode)
                      || string.Equals(x.CustomerCode, customerCode!.Trim(), StringComparison.OrdinalIgnoreCase))
             .ToList<object>()
@@ -85117,7 +85117,7 @@ app.MapGet("/api/reports/penalty-pmt-delay", async (
     // đŸ”´đŸ”´ Lá»– RBAC ca (2): nguá»“n KHĂ”NG cá»•ng, KHĂ”NG lá»c, KHĂ”NG che cá»™t. Port KHĂ”NG tá»± bá»‹t â€” chá»‰ Ä‘o + cá».
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
     var enforce = enforceDealerScope == "1";
-    var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
+    var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var dealerMap = dealers.ToDictionary(d => d.DealerCode, StringComparer.OrdinalIgnoreCase);
     var inScope = dealers
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
@@ -85130,31 +85130,31 @@ app.MapGet("/api/reports/penalty-pmt-delay", async (
     if (!string.IsNullOrWhiteSpace(soCode)) q = q.Where(o => o.SoCode == soCode!.Trim());
     if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(o => o.DealerCode == dealerCode!.Trim().ToUpperInvariant());
     if (!string.IsNullOrWhiteSpace(ttcStatus)) q = q.Where(o => o.FlagPmtDelayDone == ttcStatus!.Trim());
-    var all = await q.ToListAsync();
+    var all = await q.AsNoTracking().ToListAsync();
 
     var rows0 = all.Where(o => !enforce || (o.DealerCode != null && inScope.Contains(o.DealerCode))).ToList();
     var soCodes = rows0.Select(o => o.SoCode).Distinct().ToList();
     var soIds = rows0.Select(o => o.Id).Distinct().ToList();
 
-    var allLines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && soIds.Contains(l.SalesOrderId)).ToListAsync();
-    var allCars = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.SOCode != null && soCodes.Contains(v.SOCode)).ToListAsync();
+    var allLines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && soIds.Contains(l.SalesOrderId)).AsNoTracking().ToListAsync();
+    var allCars = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.SOCode != null && soCodes.Contains(v.SOCode)).AsNoTracking().ToListAsync();
     var carIds = allCars.Select(c => c.CarId).Distinct().ToList();
 
     // Thanh toĂ¡n PmtPaymentDetails & PmtPayments
-    var pmtDtls = await db.PmtPaymentDetails.Where(pd => pd.OrgId == t.OrgId && carIds.Contains(pd.CarId ?? "")).ToListAsync();
+    var pmtDtls = await db.PmtPaymentDetails.Where(pd => pd.OrgId == t.OrgId && carIds.Contains(pd.CarId ?? "")).AsNoTracking().ToListAsync();
     var pmtNos = pmtDtls.Select(pd => pd.PaymentNo).Distinct().ToList();
-    var pmts = await db.PmtPayments.Where(p => p.OrgId == t.OrgId && pmtNos.Contains(p.PaymentNo) && p.PaymentStatus == "F").ToListAsync();
+    var pmts = await db.PmtPayments.Where(p => p.OrgId == t.OrgId && pmtNos.Contains(p.PaymentNo) && p.PaymentStatus == "F").AsNoTracking().ToListAsync();
     var pmtMap = pmts.ToDictionary(p => p.PaymentNo, StringComparer.OrdinalIgnoreCase);
 
     // Quy cĂ¡ch xe Mst_CarSpec
     var specCodes = allCars.Select(c => c.SpecCode ?? c.ActualSpec).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
-    var specs = await db.CarSpecs.Where(cs => cs.OrgId == t.OrgId && specCodes.Contains(cs.SpecCode)).ToListAsync();
+    var specs = await db.CarSpecs.Where(cs => cs.OrgId == t.OrgId && specCodes.Contains(cs.SpecCode)).AsNoTracking().ToListAsync();
     var specMap = specs.ToDictionary(cs => cs.SpecCode, StringComparer.OrdinalIgnoreCase);
 
     // Báº£o lĂ£nh BankGuaranteeDtls & BankGuarantees
-    var grtDtls = await db.BankGuaranteeDtls.Where(gd => gd.OrgId == t.OrgId && carIds.Contains(gd.CarId ?? "") && (gd.GuaranteeDetailStatus == "A" || gd.GuaranteeDetailStatus == "F")).ToListAsync();
+    var grtDtls = await db.BankGuaranteeDtls.Where(gd => gd.OrgId == t.OrgId && carIds.Contains(gd.CarId ?? "") && (gd.GuaranteeDetailStatus == "A" || gd.GuaranteeDetailStatus == "F")).AsNoTracking().ToListAsync();
     var grtIds = grtDtls.Select(gd => gd.GuaranteeId).Distinct().ToList();
-    var grts = await db.BankGuarantees.Where(g => g.OrgId == t.OrgId && grtIds.Contains(g.Id) && (g.Status == "A" || g.Status == "F")).ToListAsync();
+    var grts = await db.BankGuarantees.Where(g => g.OrgId == t.OrgId && grtIds.Contains(g.Id) && (g.Status == "A" || g.Status == "F")).AsNoTracking().ToListAsync();
     var grtMap = grts.ToDictionary(g => g.Id);
 
     // Biá»ƒu chiáº¿t kháº¥u / pháº¡t Mst_Discount
@@ -85421,7 +85421,7 @@ app.MapGet("/api/reports/profile-guarantee-effect", async (
     if (!string.IsNullOrWhiteSpace(statusMortageEnd)) q = q.Where(v => v.StatusMortageEnd == statusMortageEnd!.Trim());
     if (mortageEndDateFrom != null) q = q.Where(v => v.MortageEndDate >= mortageEndDateFrom);
     if (mortageEndDateTo != null) q = q.Where(v => v.MortageEndDate <= mortageEndDateTo);
-    var cars = await q.ToListAsync();
+    var cars = await q.AsNoTracking().ToListAsync();
 
     var carVinList = cars.Select(v => v.VIN).Distinct().ToList();
     var carIdList = cars.Where(v => v.CarId != null).Select(v => v.CarId!).Distinct().ToList();
@@ -85429,15 +85429,15 @@ app.MapGet("/api/reports/profile-guarantee-effect", async (
     var grtDtls = await db.BankGuaranteeDtls
         .Where(g => g.OrgId == t.OrgId && (g.GuaranteeDetailStatus != "R" && g.GuaranteeDetailStatus != "C")
                  && (carVinList.Contains(g.VIN) || (g.CarId != null && carIdList.Contains(g.CarId))))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var grtIds = grtDtls.Select(g => g.GuaranteeId).Distinct().ToList();
-    var grts = (await db.BankGuarantees.Where(g => g.OrgId == t.OrgId && grtIds.Contains(g.Id)).ToListAsync())
+    var grts = (await db.BankGuarantees.Where(g => g.OrgId == t.OrgId && grtIds.Contains(g.Id)).AsNoTracking().ToListAsync())
         .ToDictionary(g => g.Id);
 
     var dlsCtrKeys = carIdList.Concat(carVinList).Distinct().ToList();
     var dlsCtrDetails = await db.DealerContractDetails
         .Where(d => d.OrgId == t.OrgId && dlsCtrKeys.Contains(d.CarId))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var dlsCtrMap = dlsCtrDetails.GroupBy(d => d.CarId).ToDictionary(g => g.Key, g => g.First().DealerContractNo);
 
     var rows = new List<object>();
@@ -85525,15 +85525,15 @@ app.MapGet("/api/reports/support-deal-history", async (
 
     // âœ… Ba log sá»­a CHUYĂN BIá»†T Ä‘Ă£ cĂ³ â€” tráº£ Ä‘Ăºng loáº¡i, KHĂ”NG gá»™p thĂ nh "log tá»•ng" mĂ  nguá»“n dĂ¹ng.
     var priceUpd = wantDetail
-        ? (await db.DlsDealDetailHisUpdPrices.Where(x => x.OrgId == t.OrgId).ToListAsync())
+        ? (await db.DlsDealDetailHisUpdPrices.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
             .Where(x => string.IsNullOrWhiteSpace(dealNo) || x.DealNo == dealNo!.Trim()).ToList<object>()
         : null;
     var invUpd = wantDetail
-        ? (await db.DealDetailCusInvoiceHisUpds.Where(x => x.OrgId == t.OrgId).ToListAsync())
+        ? (await db.DealDetailCusInvoiceHisUpds.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
             .Where(x => string.IsNullOrWhiteSpace(dealNo) || x.DealNo == dealNo!.Trim()).ToList<object>()
         : null;
     var bankUpd = wantDeal
-        ? (await db.DealUpdBankCodeHiss.Where(x => x.OrgId == t.OrgId).ToListAsync()).ToList<object>()
+        ? (await db.DealUpdBankCodeHiss.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToList<object>()
         : null;
 
     return Results.Ok(new
@@ -85600,7 +85600,7 @@ app.MapGet("/api/reports/car-delivery-not-address-dealer-regis", async (
 {
     // âœ… RBAC tá»• há»£p (3) â€” lá»c dĂ²ng cĂ²n nguyĂªn dĂ¹ cá»•ng bá»‹ comment.
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .ToDictionary(d => d.DealerCode, d => d, StringComparer.OrdinalIgnoreCase);
 
@@ -85609,12 +85609,12 @@ app.MapGet("/api/reports/car-delivery-not-address-dealer-regis", async (
     var sdmQuery = db.TranspDlvConfirms.Where(s => s.OrgId == t.OrgId && s.TranspReqType != "STORAGEREARRANGE");
     if (!string.IsNullOrWhiteSpace(dealerCode))
         sdmQuery = sdmQuery.Where(s => s.DealerCode == dealerCode.Trim());
-    var sdms = await sdmQuery.ToListAsync();
+    var sdms = await sdmQuery.AsNoTracking().ToListAsync();
 
     var gpsQuery = db.GpsDlvMinutesAddresses.Where(g => g.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(vin))
         gpsQuery = gpsQuery.Where(g => g.VIN == vin.Trim());
-    var gpsList = await gpsQuery.ToListAsync();
+    var gpsList = await gpsQuery.AsNoTracking().ToListAsync();
 
     var gpsByDlvMnNo = gpsList.GroupBy(g => g.DlvMnNo, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
@@ -85639,13 +85639,13 @@ app.MapGet("/api/reports/car-delivery-not-address-dealer-regis", async (
         }
     }
 
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId).ToListAsync())
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(v => v.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => $"{c.ModelCode}|{c.ColorCode}", StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     // Báº£ng trung gian Sto_DlvMinutes (Table[0] Ä‘áº§u vĂ o bÆ°á»›c 2)
@@ -85778,7 +85778,7 @@ app.MapGet("/api/reports/car-change-province-when-delivery-wh", async (
         .Where(d => d.OrgId == t.OrgId && dealIds.Contains(d.Id) && (d.FlagInitDeal == "0" || d.FlagInitDeal == null))
         .Select(d => new { d.Id, d.DealNo, d.DealerCode }).ToListAsync();
 
-    var changes = await db.RptCarChangeProvinces.Where(x => x.OrgId == t.OrgId && allVins.Contains(x.VIN)).ToListAsync();
+    var changes = await db.RptCarChangeProvinces.Where(x => x.OrgId == t.OrgId && allVins.Contains(x.VIN)).AsNoTracking().ToListAsync();
     var maps = await db.MapProvinceGpsDmses.Where(x => x.OrgId == t.OrgId).Select(x => new { x.GPSProvinceCode, x.ProvinceCode }).ToListAsync();
     var gpsProvinces = await db.GpsMstProvinces.Where(x => x.OrgId == t.OrgId).Select(x => new { x.GPSProvinceCode, x.GPSProvinceName }).ToListAsync();
     var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => new { d.DealerCode, d.DealerName, d.BUCode, d.ProvinceCode }).ToListAsync();
@@ -85909,7 +85909,7 @@ app.MapGet("/api/reports/xe-thieu-bbbg", async (
         : dealerCodeListReject.Split(new[] { ',', ';', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .Where(d => !rejectDealers.Contains(d.DealerCode))
         .ToDictionary(d => d.DealerCode, d => d, StringComparer.OrdinalIgnoreCase);
@@ -85920,35 +85920,35 @@ app.MapGet("/api/reports/xe-thieu-bbbg", async (
                                where tmc.OrgId == t.OrgId && tm.OrgId == t.OrgId
                                      && tmc.DtlStatus == "A" && tm.Status == "A"
                                      && (tm.HTCAppr2DateTime == null || tm.HTCAppr2DateTime <= reportTo)
-                               select tmc.Vin).Distinct().ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                               select tmc.Vin).Distinct().AsNoTracking().ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // 2. Xe Ä‘Ă£ xuáº¥t kho (TranspDlvConfirms + TranspDlvConfirmCars / DeliveryOrderCars)
     var dlvConfirms = await db.TranspDlvConfirms.Where(s => s.OrgId == t.OrgId
         && s.FDlvMnStatus != "R" && s.FDlvMnStatus != "C"
         && s.TDlvMnStatus != "R" && s.TDlvMnStatus != "C"
         && s.TranspReqType == "CARTRANSPORT"
-        && s.DlvStartDate != null && s.DlvStartDate <= reportTo).ToListAsync();
+        && s.DlvStartDate != null && s.DlvStartDate <= reportTo).AsNoTracking().ToListAsync();
 
     var dlvIds = dlvConfirms.Select(c => c.Id).Distinct().ToList();
-    var dlvCars = await db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId && dlvIds.Contains(c.TranspDlvConfirmId)).ToListAsync();
+    var dlvCars = await db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId && dlvIds.Contains(c.TranspDlvConfirmId)).AsNoTracking().ToListAsync();
     var dlvCarsById = dlvCars.GroupBy(c => c.TranspDlvConfirmId)
         .ToDictionary(g => g.Key, g => g.ToList());
 
-    var doCars = await db.DeliveryOrderCars.Where(c => c.OrgId == t.OrgId && c.ConfirmStatus != "R" && c.ConfirmStatus != "C").ToListAsync();
+    var doCars = await db.DeliveryOrderCars.Where(c => c.OrgId == t.OrgId && c.ConfirmStatus != "R" && c.ConfirmStatus != "C").AsNoTracking().ToListAsync();
     var doCarByVin = doCars.Where(c => !string.IsNullOrEmpty(c.Vin)).GroupBy(c => c.Vin, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-    var pmtDetails = await db.PmtPaymentDetails.Where(p => p.OrgId == t.OrgId && p.GuaranteeNo == null).ToListAsync();
+    var pmtDetails = await db.PmtPaymentDetails.Where(p => p.OrgId == t.OrgId && p.GuaranteeNo == null).AsNoTracking().ToListAsync();
     var pmtNos = pmtDetails.Select(p => p.PaymentNo).Distinct().ToList();
-    var pmts = (await db.PmtPayments.Where(p => p.OrgId == t.OrgId && pmtNos.Contains(p.PaymentNo) && (p.PaymentStatus == "A" || p.PaymentStatus == "F")).ToListAsync())
+    var pmts = (await db.PmtPayments.Where(p => p.OrgId == t.OrgId && pmtNos.Contains(p.PaymentNo) && (p.PaymentStatus == "A" || p.PaymentStatus == "F")).AsNoTracking().ToListAsync())
         .GroupBy(p => p.PaymentNo, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
     var pmtDepositByCarId = pmtDetails.Where(d => pmts.ContainsKey(d.PaymentNo) && d.CarId != null)
         .GroupBy(d => d.CarId!, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount ?? 0m), StringComparer.OrdinalIgnoreCase);
 
-    var cvs = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId).ToListAsync();
+    var cvs = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var cvByVin = cvs.GroupBy(v => v.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-    var workingDays = (await db.MstCalendars.Where(c => c.OrgId == t.OrgId && c.CalendarType == "WorkingDay" && c.StatusValue == "0").ToListAsync())
+    var workingDays = (await db.MstCalendars.Where(c => c.OrgId == t.OrgId && c.CalendarType == "WorkingDay" && c.StatusValue == "0").AsNoTracking().ToListAsync())
         .Select(c => c.Date.Date).ToHashSet();
 
     var detailList = new List<dynamic>();
@@ -86124,11 +86124,11 @@ app.MapGet("/api/reports/car-allocation-by-area", async (
     //   job sinh), KHĂ”NG pháº£i `Mst_`CarAllocationByArea (master tá»· lá»‡). DĂ¹ng Ä‘Ăºng `RptCarAllocationByAreas`.
     var q = db.RptCarAllocationByAreas.Where(r => r.OrgId == t.OrgId);
     if (dateRpt != null) q = q.Where(r => r.RptDate == dateRpt);
-    var snap = await q.ToListAsync();
+    var snap = await q.AsNoTracking().ToListAsync();
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
 
     var rows = snap.Select(r => new
@@ -86168,11 +86168,11 @@ app.MapGet("/api/reports/car-allocation-by-area-realtime", async (
     var q = db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.MapVINDate != null);
     if (dateRptFrom != null) q = q.Where(v => v.MapVINDate >= dateRptFrom);
     if (dateRptTo != null) q = q.Where(v => v.MapVINDate <= dateRptTo);
-    var cars = await q.ToListAsync();
+    var cars = await q.AsNoTracking().ToListAsync();
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.DealerCode, d => d, StringComparer.OrdinalIgnoreCase);
-    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(p => p.ProvinceCode).ToDictionary(g => g.Key, g => g.First());
 
     // #tblCar_Car â†’ gáº¯n vĂ¹ng (Báº¯c/Trung/Nam) qua Mst_Province â†’ Mst_Area.
@@ -86200,7 +86200,7 @@ app.MapGet("/api/reports/car-allocation-by-area-realtime", async (
         .Where(v => v.OrgId == t.OrgId
                     && v.PackingListNo != null && v.PackingListNo != ""
                     && (v.DeliveryStatus == null || v.DeliveryStatus == "P"))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var stockInHtByModelSpec = stockInHtCars
         .GroupBy(v => (ModelCode: v.ModelCode ?? "", SpecCode: v.ActualSpec ?? v.SpecCode ?? ""))
         .ToDictionary(g => g.Key, g => g.Count());
@@ -86208,14 +86208,14 @@ app.MapGet("/api/reports/car-allocation-by-area-realtime", async (
     // 3. Tá»· lá»‡ phĂ¢n bá»• theo Mst_CarAllocationByArea (CarAllocationByAreas)
     var allocations = (await db.CarAllocationByAreas
         .Where(a => a.OrgId == t.OrgId && a.FlagActive == "1")
-        .ToListAsync())
+        .AsNoTracking().ToListAsync())
         .GroupBy(a => (ModelCode: a.ModelCode.Trim().ToUpperInvariant(), SpecCode: a.SpecCode.Trim().ToUpperInvariant()))
         .ToDictionary(g => g.Key, g => g.First());
 
     // Master models & specs Ä‘á»ƒ láº¥y tĂªn
-    var modelNames = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var modelNames = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First().ModelName);
-    var specDescs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specDescs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First().SpecDesc);
 
     // Táº­p há»£p toĂ n bá»™ cĂ¡c cáº·p (ModelCode, SpecCode) tá»« cáº£ 3 nguá»“n
@@ -86311,7 +86311,7 @@ app.MapGet("/api/reports/tonkho-htc", async (AppDbContext db, ITenantContext t, 
         .Where(x => x.OrgId == t.OrgId && x.CarId != null && x.DeliveryOutDate != null)
         .Select(x => x.CarId!).Distinct().ToListAsync();
     var cars = await db.CarVinMasters
-        .Where(c => c.OrgId == t.OrgId && c.DealerCode == "HTC" && c.VIN != "").ToListAsync();
+        .Where(c => c.OrgId == t.OrgId && c.DealerCode == "HTC" && c.VIN != "").AsNoTracking().ToListAsync();
     var items = cars.Where(c => c.CarId == null || !deliveredCarIds.Contains(c.CarId))
         .GroupBy(c => new { c.ModelCode, c.ColorCode, c.SpecCode })
         .Select(g => new { g.Key.ModelCode, g.Key.ColorCode, g.Key.SpecCode, Total = g.Count() })
@@ -86367,7 +86367,7 @@ app.MapGet("/api/reports/car-colorchange-history", async (
     var q = db.CarColorChanges.Where(c => c.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(carId)) q = q.Where(c => c.CarId == carId!.Trim());
     if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(c => c.DealerCode == dealerCode!.Trim().ToUpperInvariant());
-    var all = await q.OrderBy(c => c.Id).ToListAsync();
+    var all = await q.OrderBy(c => c.Id).AsNoTracking().ToListAsync();
 
     // âœ… MyCount Äáº¾M TRÆ¯á»C khi cáº¯t trang â€” Ä‘Ăºng khuĂ´n nguá»“n.
     var myCount = all.Count;
@@ -86378,9 +86378,9 @@ app.MapGet("/api/reports/car-colorchange-history", async (
     // đŸ”´ Cá»™t tráº£ vá» do client chá»n; Rá»–NG â‡’ KHĂ”NG tráº£ báº£ng chi tiáº¿t (nguá»“n giá»¯ "-- Nothing.").
     var wantDetail = !string.IsNullOrWhiteSpace(cols);
 
-    var colors = wantDetail ? await db.MstCarColors.Where(cl => cl.OrgId == t.OrgId).ToListAsync() : new List<MstCarColor>();
-    var models = wantDetail ? await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync() : new List<CarModelStd>();
-    var specs = wantDetail ? await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync() : new List<CarSpec>();
+    var colors = wantDetail ? await db.MstCarColors.Where(cl => cl.OrgId == t.OrgId).AsNoTracking().ToListAsync() : new List<MstCarColor>();
+    var models = wantDetail ? await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync() : new List<CarModelStd>();
+    var specs = wantDetail ? await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync() : new List<CarSpec>();
 
     return Results.Ok(new
     {
@@ -86483,7 +86483,7 @@ static async Task<IResult> HtcBackOrder01Async(
 
     // âœ… RBAC tá»• há»£p (3) â€” lá»c dĂ²ng báº±ng BUPattern (builder chung khĂ´ng cĂ³ cá»•ng, cÅ©ng khĂ´ng che cá»™t).
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .ToDictionary(d => d.DealerCode, d => d, StringComparer.OrdinalIgnoreCase);
 
@@ -86498,7 +86498,7 @@ static async Task<IResult> HtcBackOrder01Async(
     var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && (v.FlagActive ?? "1") == "1").ToListAsync())
         .Where(v => v.DealerCode != null && dealers.ContainsKey(v.DealerCode)
                     && !deliveredCarIds.Contains(v.CarId ?? v.VIN)).ToList();
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
 
     var carIds = cvs.Select(v => v.CarId ?? v.VIN).Distinct().ToList();
@@ -86526,7 +86526,7 @@ static async Task<IResult> HtcBackOrder01Async(
     var soHeadIds = soHeads.Keys.ToList();
     var soLines = await db.SalesOrderLines
         .Where(l => l.OrgId == t.OrgId && (soHeadIds.Contains(l.SalesOrderId) || (l.CarId != null && carIds.Contains(l.CarId))))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var soLineByCar = cvs.ToDictionary(
         v => v.CarId ?? v.VIN,
         v => soLines.FirstOrDefault(l => (l.CarId != null && l.CarId == (v.CarId ?? v.VIN))
@@ -86687,27 +86687,27 @@ app.MapGet("/api/reports/baocaomoi", async (
     AppDbContext db, ITenantContext t, string? isGetDetail, string? buPattern) =>
 {
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .ToDictionary(d => d.DealerCode, d => d, StringComparer.OrdinalIgnoreCase);
 
-    var areas = (await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync())
+    var areas = (await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(a => a.AreaCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(p => p.ProvinceCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-    var cvs = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId).ToListAsync();
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var cvs = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     var allCarIds = cvs.Where(v => v.CarId != null).Select(v => v.CarId!).Distinct().ToList();
-    var allDtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId && allCarIds.Contains(d.CarId)).ToListAsync();
+    var allDtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId && allCarIds.Contains(d.CarId)).AsNoTracking().ToListAsync();
     var allDealIds = allDtls.Select(d => d.DealId).Distinct().ToList();
-    var allDeals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && allDealIds.Contains(d.Id)).ToListAsync())
+    var allDeals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && allDealIds.Contains(d.Id)).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.Id);
 
-    var salesOrders = (await db.SalesOrders.Where(o => o.OrgId == t.OrgId).ToListAsync())
+    var salesOrders = (await db.SalesOrders.Where(o => o.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(o => o.SoCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     var allIntermediate = cvs.Count;
@@ -86821,11 +86821,11 @@ app.MapGet("/api/reports/htc-stockout-onway", async (
 {
     var asOf = tDate ?? DateTime.Now.Date;
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .ToDictionary(d => d.DealerCode, d => d, StringComparer.OrdinalIgnoreCase);
 
-    var heads = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var heads = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => d.DealerCode != null && dealers.ContainsKey(d.DealerCode))
         .Where(d => string.IsNullOrWhiteSpace(dealerCode)
                  || string.Equals(d.DealerCode, dealerCode!.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -86837,7 +86837,7 @@ app.MapGet("/api/reports/htc-stockout-onway", async (
                      && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F")
                      && c.DeliveryOutDate != null && c.DeliveryOutDate <= asOf
                      && c.DeliveryEndDate == null)
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .Where(c => heads.ContainsKey(c.DoId))
         .ToList();
     var carIds = filterCars.Select(c => c.CarId!).Distinct().ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -86848,29 +86848,29 @@ app.MapGet("/api/reports/htc-stockout-onway", async (
     var rptCars = (await db.DeliveryOrderCars
             .Where(c => c.OrgId == t.OrgId && c.CarId != null
                      && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F"))
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .Where(c => carIds.Contains(c.CarId!))
         .ToList();
 
     var cvs = (await db.CarVinMasters
-            .Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).ToListAsync())
+            .Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
-    var thung = (await db.LoaiThungMsts.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var thung = (await db.LoaiThungMsts.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.LoaiThung).ToDictionary(g => g.Key, g => g.First().TenLoaiThung);
 
     var rtrCars = await db.RetrieveReqCars
         .Where(x => x.OrgId == t.OrgId && x.CarId != null && carIds.Contains(x.CarId)
                  && (x.TranspReqDtlStatus == "A" || x.TranspReqDtlStatus == "F"))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var rtrReqIds = rtrCars.Select(x => x.ReqId).Distinct().ToList();
-    var rtrReqs = (await db.RetrieveRequests.Where(x => x.OrgId == t.OrgId && rtrReqIds.Contains(x.Id)).ToListAsync())
+    var rtrReqs = (await db.RetrieveRequests.Where(x => x.OrgId == t.OrgId && rtrReqIds.Contains(x.Id)).AsNoTracking().ToListAsync())
         .ToDictionary(x => x.Id);
 
     var trCars = await db.TransportReqCars
         .Where(x => x.OrgId == t.OrgId && carIds.Contains(x.Vin))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var trReqIds = trCars.Select(x => x.ReqId).Distinct().ToList();
-    var trReqs = (await db.TransportRequests.Where(x => x.OrgId == t.OrgId && trReqIds.Contains(x.Id)).ToListAsync())
+    var trReqs = (await db.TransportRequests.Where(x => x.OrgId == t.OrgId && trReqIds.Contains(x.Id)).AsNoTracking().ToListAsync())
         .ToDictionary(x => x.Id);
 
     var rows = rptCars.Select(c =>
@@ -86972,14 +86972,14 @@ app.MapGet("/api/reports/carcar-summary01", async (
     string? buPattern, int? recordStart, int? recordCount) =>
 {
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .Select(d => d.DealerCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     var q = db.CarVinMasters.Where(v => v.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(dealerCode))
         q = q.Where(v => v.DealerCode == dealerCode!.Trim().ToUpperInvariant());
-    var all = (await q.ToListAsync()).Where(v => v.DealerCode != null && dealers.Contains(v.DealerCode)).ToList();
+    var all = (await q.AsNoTracking().ToListAsync()).Where(v => v.DealerCode != null && dealers.Contains(v.DealerCode)).ToList();
     if (!string.IsNullOrWhiteSpace(flagAllowChangeVIN))
         all = all.Where(v => (v.FlagAllowChangeVIN ?? "") == flagAllowChangeVIN!.Trim()).ToList();
 
@@ -87009,7 +87009,7 @@ app.MapGet("/api/reports/carcar-summary01", async (
         .ToDictionary(g => g.Key, g => g.First());
 
     var discounts = await db.Discounts.Where(d => d.OrgId == t.OrgId && d.EffectiveDate != null)
-        .OrderBy(d => d.EffectiveDate).ToListAsync();
+        .OrderBy(d => d.EffectiveDate).AsNoTracking().ToListAsync();
 
     decimal CalcDiscount(decimal amount, DateTime? paymentEndDate, DateTime? grtDateEnd)
     {
@@ -87119,18 +87119,18 @@ app.MapGet("/api/reports/master-instock-dealer", async (
     var from = tDateFrom ?? DateTime.MinValue;
     var to = tDateTo ?? new DateTime(9999, 12, 31);
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .Where(d => string.IsNullOrWhiteSpace(dealerCode) || string.Equals(d.DealerCode, dealerCode!.Trim(), StringComparison.OrdinalIgnoreCase))
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     var doCars = await db.DeliveryOrderCars.Where(c => c.OrgId == t.OrgId && c.CarId != null
-        && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F") && c.DeliveryOutDate != null && c.DeliveryOutDate <= to).ToListAsync();
+        && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F") && c.DeliveryOutDate != null && c.DeliveryOutDate <= to).AsNoTracking().ToListAsync();
     var allCarIds = doCars.Select(c => c.CarId!).Distinct().ToList();
 
-    var allDtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId && allCarIds.Contains(d.CarId)).ToListAsync();
+    var allDtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId && allCarIds.Contains(d.CarId)).AsNoTracking().ToListAsync();
     var allDealIds = allDtls.Select(d => d.DealId).Distinct().ToList();
-    var allDeals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && allDealIds.Contains(d.Id)).ToListAsync()).ToDictionary(d => d.Id);
+    var allDeals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId && allDealIds.Contains(d.Id)).AsNoTracking().ToListAsync()).ToDictionary(d => d.Id);
 
     // Loáº¡i xe Ä‘Ă£ bĂ¡n láº» trÆ°á»›c má»‘c `from`
     var excludedCarIds = allDtls.Where(d => allDeals.TryGetValue(d.DealId, out var dl)
@@ -87144,10 +87144,10 @@ app.MapGet("/api/reports/master-instock-dealer", async (
     var deals = allDeals.Where(kvp => dealIds.Contains(kvp.Key)).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
 
     var contractNos = deals.Values.Select(d => d.DlrContractNo).Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
-    var contracts = await db.DlrContracts.Where(c => c.OrgId == t.OrgId && contractNos.Contains(c.DlrContractNo)).ToListAsync();
+    var contracts = await db.DlrContracts.Where(c => c.OrgId == t.OrgId && contractNos.Contains(c.DlrContractNo)).AsNoTracking().ToListAsync();
     var contractMap = contracts.GroupBy(c => c.DlrContractNo).ToDictionary(g => g.Key, g => g.First());
     var smCodes = contracts.Select(c => c.SalesManCode).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
-    var salesMen = await db.DealerSalesMen.Where(s => s.OrgId == t.OrgId && smCodes.Contains(s.SMCode)).ToListAsync();
+    var salesMen = await db.DealerSalesMen.Where(s => s.OrgId == t.OrgId && smCodes.Contains(s.SMCode)).AsNoTracking().ToListAsync();
     var smMap = salesMen.GroupBy(s => s.SMCode).ToDictionary(g => g.Key, g => g.First());
 
     var info1 = dtls.Where(d => deals.ContainsKey(d.DealId)).Select(d =>
@@ -87159,8 +87159,8 @@ app.MapGet("/api/reports/master-instock-dealer", async (
         return new { d.CarId, Dtl = d, Deal = deal, DoCar = doCar, OwnerCode = deal.DealerCodeBuyer, SourceCode = deal.DealerCode, DCDlrContractNo = deal.DlrContractNo, DSMSMCode = ctr?.SalesManCode, DSMSMName = sm?.SMName };
     }).ToList();
 
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).ToListAsync()).GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync()).GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).AsNoTracking().ToListAsync()).GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync()).GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
 
     var detail = new List<dynamic>();
     foreach (var f in info1)
@@ -87275,7 +87275,7 @@ app.MapGet("/api/reports/grpdealer03", async (
         .Select(x => x.Trim().ToUpperInvariant()).Where(x => x.Length > 0).ToList();
 
     var dealersQ = db.Dealers.Where(d => d.OrgId == t.OrgId);
-    var dealers = (await dealersQ.ToListAsync())
+    var dealers = (await dealersQ.AsNoTracking().ToListAsync())
         .Where(d => grp.Count == 0 || grp.Contains(d.DealerCode.ToUpperInvariant()))
         .ToList();
     var dealerSet = dealers.Select(d => d.DealerCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -87285,23 +87285,23 @@ app.MapGet("/api/reports/grpdealer03", async (
         .Where(c => c.OrgId == t.OrgId && c.CarId != null
                  && c.DeliveryEndDate != null && c.DeliveryEndDate <= asOf
                  && c.ConfirmStatus == "F")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var carIds = doCars.Select(c => c.CarId!).Distinct().ToList();
     var cvs = (await db.CarVinMasters
             .Where(v => v.OrgId == t.OrgId && v.FlagActive == "1" && v.CarId != null && carIds.Contains(v.CarId))
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
 
     // Báº£ng con "Ä‘Ă£ bĂ¡n tá»›i NGÆ¯á»œI TIĂU DĂ™NG": DealerCodeBuyer is null + DeliveryStatus in ('A','F').
-    var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => d.DealerCodeBuyer == null).ToDictionary(d => d.Id);
-    var soldByCar = (await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var soldByCar = (await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => deals.ContainsKey(d.DealId))
         .GroupBy(d => d.CarId)
         .ToDictionary(g => g.Key, g => g.OrderBy(x => x.DeliveryDate).First());
 
     var doIds = doCars.Select(c => c.DoId).Distinct().ToList();
-    var dos = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId && doIds.Contains(d.Id)).ToListAsync())
+    var dos = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId && doIds.Contains(d.Id)).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.Id, d => d.DoNo);
 
     // #tbl_Car_Car_Filter â€” Lá»ŒC NGÆ¯á»¢C: chÆ°a cĂ³ HÄ bĂ¡n, hoáº·c giao sau má»‘c.
@@ -87392,7 +87392,7 @@ app.MapGet("/api/reports/grpdealer03", async (
 app.MapGet("/api/reports/share-htcstock03", async (AppDbContext db, ITenantContext t, string? buPattern) =>
 {
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var inScope = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var inScope = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .Select(d => d.DealerCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -87455,20 +87455,20 @@ app.MapGet("/api/reports/grpdealer-instock02", async (
 {
     // âœ… Lá»c pháº¡m vi á»Ÿ NGUá»’N chá»‰ cĂ²n sá»‘ng táº¡i cĂ¢u cuá»‘i (#tbl_Detail_return) â€” port Ă¡p Ä‘Ăºng chá»— Ä‘Ă³.
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .ToDictionary(d => d.DealerCode, d => d, StringComparer.OrdinalIgnoreCase);
 
     var doCars = await db.DeliveryOrderCars
         .Where(c => c.OrgId == t.OrgId && c.CarId != null && c.DeliveryEndDate != null)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var carIds = doCars.Select(c => c.CarId!).Distinct().ToList();
     var cvs = (await db.CarVinMasters
-            .Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).ToListAsync())
+            .Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
 
     var allVins = cvs.Values.Select(v => v.VIN).Distinct().ToList();
@@ -87603,16 +87603,16 @@ app.MapGet("/api/reports/pi-instock-trspplan", async (
     var q = db.OrdPerformanceInvoices.Where(p => p.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(productionMonth))
         q = q.Where(p => p.ProductionMonth == productionMonth!.Trim());
-    var pis = await q.ToListAsync();
+    var pis = await q.AsNoTracking().ToListAsync();
     var refNos = pis.Select(p => p.RefNo).Distinct().ToList();
-    var dtls = (await db.OrdPerformanceInvoiceDetails.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dtls = (await db.OrdPerformanceInvoiceDetails.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => refNos.Contains(d.RefNo) && (d.Quantity ?? 0m) > 0m).ToList();
 
     var targetDate = inputDate ?? DateTime.Now;
 
     // LiĂªn káº¿t PackingList vĂ  CarVinMaster
-    var pls = await db.PackingLists.Where(p => p.OrgId == t.OrgId).ToListAsync();
-    var plVins = await db.PackingListVins.Where(v => v.OrgId == t.OrgId).ToListAsync();
+    var pls = await db.PackingLists.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var plVins = await db.PackingListVins.Where(v => v.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var plDict = pls.ToDictionary(p => p.Id);
 
     var plVinList = plVins
@@ -87621,7 +87621,7 @@ app.MapGet("/api/reports/pi-instock-trspplan", async (
         .ToList();
 
     var vinCodes = plVinList.Select(x => x.Vin).Distinct().ToList();
-    var carVins = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vinCodes.Contains(c.VIN)).ToListAsync())
+    var carVins = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vinCodes.Contains(c.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(c => c.VIN).ToDictionary(g => g.Key, g => g.First());
 
     // 5. ÄĂ£ lĂªn tĂ u nhÆ°ng chÆ°a tá»›i cáº£ng: ShippingDateStart <= targetDate vĂ  (ShippingDateEnd == null hoáº·c > targetDate)
@@ -87775,12 +87775,12 @@ app.MapGet("/api/reports/grpdealer-retail01", async (
     // âœ… RBAC tá»• há»£p (3): inner join Mst_Dealer + BUCode like @strBUPatternOfUser.
     // đŸ”´ KHĂ”NG lá»c `md.FlagActive` â€” Ä‘Ăºng nguá»“n (helper báº£n CÅ¨, khĂ´ng nháº­n tham sá»‘ lá»c active).
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .ToDictionary(d => d.DealerCode, d => d, StringComparer.OrdinalIgnoreCase);
 
-    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId).ToListAsync();
-    var dtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId).ToListAsync();
+    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var dtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var dealById = deals.ToDictionary(d => d.Id);
 
     // #tbl_Car_Car_Filter: giao dá»‹ch NHáº¬P (owner) cĂ³ DealerCodeBuyer trong pháº¡m vi,
@@ -87809,12 +87809,12 @@ app.MapGet("/api/reports/grpdealer-retail01", async (
     }
 
     var carIds = rows0.Select(x => x.CarId).Distinct().ToList();
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).ToListAsync())
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.CarId != null && carIds.Contains(v.CarId)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
     // đŸ”´ Port dĂ²ng ACTIVE: LoaiThungText láº¥y tá»« master Mst_LoaiThung, KHĂ”NG dĂ¹ng `case` cá»©ng (Ä‘Ă£ bá»‹ comment).
-    var thung = (await db.LoaiThungMsts.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var thung = (await db.LoaiThungMsts.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.LoaiThung).ToDictionary(g => g.Key, g => g.First().TenLoaiThung);
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
 
     var detail = rows0.Select(x =>
@@ -87862,15 +87862,15 @@ app.MapGet("/api/reports/grpdealer-instock01", async (
     var asOf = tDate ?? DateTime.Now.Date;
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
     // đŸ”´ KHĂC Retail01: helper báº£n `_New20180726` truyá»n `and md.FlagActive = '1'` â‡’ CHá»ˆ Ä‘áº¡i lĂ½ active.
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .ToDictionary(d => d.DealerCode, d => d, StringComparer.OrdinalIgnoreCase);
 
-    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId).ToListAsync();
-    var dtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId).ToListAsync();
+    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var dtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var dealById = deals.ToDictionary(d => d.Id);
     var carIdsAll = dtls.Select(d => d.CarId).Distinct().ToList();
-    var cvsAll = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.CarId != null && carIdsAll.Contains(v.CarId)).ToListAsync())
+    var cvsAll = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.CarId != null && carIdsAll.Contains(v.CarId)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.CarId!).ToDictionary(g => g.Key, g => g.First());
 
     // #tblCarOwner â€” GIá»® hai Ä‘iá»u kiá»‡n ká»³ (khĂ¡c háº³n Retail01, xem periodFilterMismatchNote á»Ÿ endpoint kia).
@@ -87990,7 +87990,7 @@ app.MapGet("/api/reports/dlr-drivetest-pivot", async (
 {
     // âœ… Bá»™ lá»c pháº¡m vi CĂ’N NGUYĂN (inner join Mst_Dealer + FlagActive='1' + BUCode like @strBUPatternOfUser).
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .ToDictionary(d => d.DealerCode, d => d.DealerName, StringComparer.OrdinalIgnoreCase);
 
@@ -87999,15 +87999,15 @@ app.MapGet("/api/reports/dlr-drivetest-pivot", async (
     var q = db.DriveTests.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1");
     if (driveDTimeFrom != null) q = q.Where(x => x.DriveDate >= driveDTimeFrom);
     if (driveDTimeTo != null) q = q.Where(x => x.DriveDate <= driveDTimeTo);
-    var all = await q.ToListAsync();
+    var all = await q.AsNoTracking().ToListAsync();
     var rows0 = all.Where(x => dealers.ContainsKey(x.DealerCode)).ToList();
 
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First().ModelName);
-    var ages = (await db.CtmRangeAgeMsts.Where(a => a.OrgId == t.OrgId).ToListAsync())
+    var ages = (await db.CtmRangeAgeMsts.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(a => a.RangeAgeCode).ToDictionary(g => g.Key, g => g.First().RangeAgeName);
     var custCodes = rows0.Where(x => x.CustomerCode != null).Select(x => x.CustomerCode!).Distinct().ToList();
-    var custs = (await db.DealerCustomers.Where(c => c.OrgId == t.OrgId && custCodes.Contains(c.CustomerCode)).ToListAsync())
+    var custs = (await db.DealerCustomers.Where(c => c.OrgId == t.OrgId && custCodes.Contains(c.CustomerCode)).AsNoTracking().ToListAsync())
         .GroupBy(c => c.CustomerCode).ToDictionary(g => g.Key, g => g.First());
 
     var rows = rows0.Select(x =>
@@ -88048,7 +88048,7 @@ app.MapGet("/api/reports/dlr-ctmvisit-pivot", async (
     DateTime? visitDTimeFrom, DateTime? visitDTimeTo, string? buPattern) =>
 {
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .ToDictionary(d => d.DealerCode, d => d.DealerName, StringComparer.OrdinalIgnoreCase);
 
@@ -88056,12 +88056,12 @@ app.MapGet("/api/reports/dlr-ctmvisit-pivot", async (
     var q = db.CtmVisits.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1");
     if (visitDTimeFrom != null) q = q.Where(x => x.VisitDTime >= visitDTimeFrom);
     if (visitDTimeTo != null) q = q.Where(x => x.VisitDTime <= visitDTimeTo);
-    var all = await q.ToListAsync();
+    var all = await q.AsNoTracking().ToListAsync();
     var rows0 = all.Where(x => dealers.ContainsKey(x.DealerCode)).ToList();
 
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First().ModelName);
-    var ages = (await db.CtmRangeAgeMsts.Where(a => a.OrgId == t.OrgId).ToListAsync())
+    var ages = (await db.CtmRangeAgeMsts.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(a => a.RangeAgeCode).ToDictionary(g => g.Key, g => g.First().RangeAgeName);
 
     // đŸ”´ KHĂ”NG join DLS_DealerCustomer â€” báº£n nguá»“n CtmVisit khĂ´ng cĂ³ (xem twinAsymmetryNote).
@@ -88153,18 +88153,18 @@ app.MapGet("/api/reports/htc-cardocreq", async (
     // đŸ”´đŸ”´đŸ”´ Lá»– RBAC CA 32: nguá»“n KHĂ”NG cá»•ng vĂ  KHĂ”NG lá»c. Port KHĂ”NG tá»± bá»‹t â€” chá»‰ Ä‘o vĂ  tráº£ cá».
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
     var enforce = enforceBuScope == "1";
-    var inScope = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var inScope = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(d => pattern == null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .Select(d => d.DealerCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // đŸ”´ Bá»™ lá»c nguá»“n: cdrd.DRDtlStatus='A' vĂ  cdrl.DRListStatus='A'.
-    var reqs = await db.CarDocRequests.Where(r => r.OrgId == t.OrgId && r.Status == "A").ToListAsync();
+    var reqs = await db.CarDocRequests.Where(r => r.OrgId == t.OrgId && r.Status == "A").AsNoTracking().ToListAsync();
     var reqIds = reqs.Select(r => r.Id).ToHashSet();
-    var reqCars = (await db.CarDocRequestCars.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var reqCars = (await db.CarDocRequestCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(c => reqIds.Contains(c.RequestId)).ToList();
 
     var vins = reqCars.Select(c => c.CarId).Where(v => !string.IsNullOrEmpty(v)).Distinct().ToList();
-    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).ToListAsync())
+    var cvs = (await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(v => v.VIN).ToDictionary(g => g.Key, g => g.First());
 
     var carIds = cvs.Values.Select(v => v.CarId ?? v.VIN).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
@@ -88411,7 +88411,7 @@ app.MapGet("/api/reports/principle-contract", async (
     if (!string.IsNullOrWhiteSpace(dealerSignStatus)) q = q.Where(p => p.DealerSignStatus == dealerSignStatus!.Trim());
     if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(p => p.FlagActive == flagActive!.Trim());
 
-    var all = await q.ToListAsync();
+    var all = await q.AsNoTracking().ToListAsync();
     var rows = all.Where(p => inScope.Contains(p.DealerCode)).ToList();
 
     return Results.Ok(new
@@ -89937,7 +89937,7 @@ app.MapGet("/api/salesmanhistory", async (AppDbContext db, ITenantContext t,
     var activeQ = db.SalesMen.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(smHyundaiCode)) activeQ = activeQ.Where(x => x.SMHyundaiCode == smHyundaiCode);
     if (!string.IsNullOrWhiteSpace(dealerCode)) activeQ = activeQ.Where(x => x.DealerCode == dealerCode);
-    var activeRows = (await activeQ.ToListAsync())
+    var activeRows = (await activeQ.AsNoTracking().ToListAsync())
         .Where(x => MatchName(x.SalesManName) && MatchStart(x.StartDate) && MatchEnd(x.EndDate))
         .Select(x => new { x.SalesManCode, SMStartDate = x.StartDate, SMEndDate = x.EndDate, x.SMHyundaiCode,
             SMName = x.SalesManName, x.SMReason, x.SMDesc, x.DealerCode, SMType = x.SalesType });
@@ -89945,7 +89945,7 @@ app.MapGet("/api/salesmanhistory", async (AppDbContext db, ITenantContext t,
     var inactiveQ = db.SalesManHistoryInactives.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(smHyundaiCode)) inactiveQ = inactiveQ.Where(x => x.SMHyundaiCode == smHyundaiCode);
     if (!string.IsNullOrWhiteSpace(dealerCode)) inactiveQ = inactiveQ.Where(x => x.DealerCode == dealerCode);
-    var inactiveRaw = await inactiveQ.ToListAsync();
+    var inactiveRaw = await inactiveQ.AsNoTracking().ToListAsync();
     var smCodes = inactiveRaw.Select(x => x.SMCode).Distinct().ToList();
     var nameTypeByCode = await db.SalesMen.Where(x => x.OrgId == t.OrgId && smCodes.Contains(x.SalesManCode))
         .Select(x => new { x.SalesManCode, x.SalesManName, x.SalesType }).ToDictionaryAsync(x => x.SalesManCode);
@@ -90433,13 +90433,13 @@ app.MapGet("/api/dlrcontracts/{no}/report", async (string no, AppDbContext db, I
     object? detailBySpec = null;
     if (string.Equals(getDetail, "1", StringComparison.OrdinalIgnoreCase))
     {
-        var contractCars = await db.DlrContractCars.Where(x => x.OrgId == t.OrgId && x.DlrContractNo == no).ToListAsync();
+        var contractCars = await db.DlrContractCars.Where(x => x.OrgId == t.OrgId && x.DlrContractNo == no).AsNoTracking().ToListAsync();
         var carIds = contractCars.Select(x => x.CtrCarId).ToList();
         soCodes = await db.CarVinMasters.Where(x => x.OrgId == t.OrgId && x.CarId != null && carIds.Contains(x.CarId!)
             && x.SOCode != null).Select(x => x.SOCode!).Distinct().OrderBy(s => s).ToListAsync();
 
         var specCodes = contractCars.Select(x => x.SpecCode).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
-        var specs = await db.CarSpecs.Where(x => x.OrgId == t.OrgId && specCodes.Contains(x.SpecCode)).ToListAsync();
+        var specs = await db.CarSpecs.Where(x => x.OrgId == t.OrgId && specCodes.Contains(x.SpecCode)).AsNoTracking().ToListAsync();
         var specDescMap = specs.GroupBy(x => x.SpecCode).ToDictionary(g => g.Key, g => g.First().SpecDesc ?? "", StringComparer.OrdinalIgnoreCase);
 
         detailBySpec = contractCars.GroupBy(x => new { SpecCode = x.SpecCode ?? "", UnitPrice = x.UnitPrice ?? 0m })
@@ -90824,17 +90824,17 @@ app.MapGet("/api/report/ssi", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(dealer)) deals = deals.Where(d => d.DealerCode == dealer!.Trim().ToUpperInvariant());
     if (ctmCareFrom.HasValue) deals = deals.Where(d => d.CtmCareUpdDate != null && d.CtmCareUpdDate >= ctmCareFrom.Value);
     if (ctmCareTo.HasValue) deals = deals.Where(d => d.CtmCareUpdDate != null && d.CtmCareUpdDate <= ctmCareTo.Value);
-    var dealList = await deals.ToListAsync();
+    var dealList = await deals.AsNoTracking().ToListAsync();
     var dealIds = dealList.Select(d => d.Id).ToList();
 
     var lines = await db.DealerDealDetails
         .Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId)
                     && (deliveryFrom == null || (x.DeliveryDate != null && x.DeliveryDate >= deliveryFrom))
                     && (deliveryTo == null || (x.DeliveryDate != null && x.DeliveryDate <= deliveryTo)))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     var vins = lines.Select(l => l.CarId).Distinct().ToList();
-    var surveys = await db.DlsVinSurveys.Where(s => s.OrgId == t.OrgId && vins.Contains(s.VIN)).ToListAsync();
+    var surveys = await db.DlsVinSurveys.Where(s => s.OrgId == t.OrgId && vins.Contains(s.VIN)).AsNoTracking().ToListAsync();
 
     // ÄĂºng cĂ´ng thá»©c nguá»“n: rá»—ng/null/"0" â‡’ CHÆ¯A tráº£ lá»i.
     static int Answered(string? v) => string.IsNullOrWhiteSpace(v) || v.Trim() == "0" ? 0 : 1;
@@ -91168,7 +91168,7 @@ app.MapGet("/api/editdeal/plateno", async (AppDbContext db, ITenantContext t, st
             select new { d.Id, h.DealNo, d.CarId, d.PlateNo };
     if (!string.IsNullOrWhiteSpace(dealNo)) q = q.Where(x => x.DealNo.Contains(dealNo!));
     if (!string.IsNullOrWhiteSpace(vin)) q = q.Where(x => x.CarId.Contains(vin!));
-    var rows = await q.OrderBy(x => x.DealNo).Take(500).ToListAsync();
+    var rows = await q.OrderBy(x => x.DealNo).Take(500).AsNoTracking().ToListAsync();
     return Results.Ok(new { count = rows.Count, rows });
 }).RequireAuthorization();
 
@@ -91411,7 +91411,7 @@ app.MapGet("/api/support/deal-prices", async (AppDbContext db, ITenantContext t,
             select new { d.Id, h.DealNo, h.DealerCode, d.CarId, d.PriceAFVAT };
     if (!string.IsNullOrWhiteSpace(dealNo)) q = q.Where(x => x.DealNo.Contains(dealNo!));
     if (!string.IsNullOrWhiteSpace(vin)) q = q.Where(x => x.CarId.Contains(vin!));
-    var rows = await q.OrderBy(x => x.DealNo).ThenBy(x => x.CarId).Take(500).ToListAsync();
+    var rows = await q.OrderBy(x => x.DealNo).ThenBy(x => x.CarId).Take(500).AsNoTracking().ToListAsync();
     return Results.Ok(new { count = rows.Count, rows });
 }).RequireAuthorization();
 
@@ -91949,7 +91949,7 @@ app.MapGet("/api/dealerdeals/cars-to-pdi", async (
 
     // `from DLS_Deal dlsd inner join Mst_Dealer md on dlsd.DealerCodeBuyer = md.DealerCode and BUCode like â€¦`
     var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => new { d.DealerCode, d.BUCode }).ToListAsync();
-    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId && d.DealerCodeBuyer != null && d.DealerCodeBuyer != "").ToListAsync();
+    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId && d.DealerCodeBuyer != null && d.DealerCodeBuyer != "").AsNoTracking().ToListAsync();
     if (buyerKey is not null) deals = deals.Where(d => d.DealerCodeBuyer == buyerKey).ToList();     // "=" tuyá»‡t Ä‘á»‘i
     int droppedByDealerJoin = 0;
     deals = deals.Where(d =>
@@ -91961,13 +91961,13 @@ app.MapGet("/api/dealerdeals/cars-to-pdi", async (
     }).ToList();
 
     var dealIds = deals.Select(d => d.Id).ToList();
-    var details = await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId)).ToListAsync();
+    var details = await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId)).AsNoTracking().ToListAsync();
     // Ă´ tick "cĂ²n trong kho" â‡’ `dlsdd.FlagCurrent = '1'` (Flag.Active) â€” láº¡i lĂ  cá»™t FlagCurrent.
     if (inStock == "1" || inStock == "true") details = details.Where(x => x.FlagCurrent == "1").ToList();
 
     // MiniHTC khĂ´ng cĂ³ `Car_Car`; `DealerDealDetail.CarId` chĂ­nh lĂ  VIN (ghi rĂµ á»Ÿ entity) â‡’ ná»‘i tháº³ng Car_VIN.
     var carIds = details.Select(x => x.CarId).Distinct().ToList();
-    var carsVin = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && carIds.Contains(c.VIN)).ToListAsync();
+    var carsVin = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && carIds.Contains(c.VIN)).AsNoTracking().ToListAsync();
     // `inner join Car_DeliveryOrderDetail cdod on cc.CarId = cdod.CarId and cdod.ConfirmStatus = 'F'`
     //   -- chĂº thĂ­ch nguá»“n: "Äáº¡i lĂ½ Ä‘Ă£ nháº­p Kho."  (Stage.Finished = "F")
     var confirmedVins = (await db.DeliveryOrderCars
@@ -91976,10 +91976,10 @@ app.MapGet("/api/dealerdeals/cars-to-pdi", async (
 
     var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).Select(s => new { s.SpecCode, s.SpecDesc }).ToListAsync();
     var ctrDtls = hasContract
-        ? await db.DlrContractDetails.Where(x => x.OrgId == t.OrgId && x.DlrContractNo == ctrKey).ToListAsync()
+        ? await db.DlrContractDetails.Where(x => x.OrgId == t.OrgId && x.DlrContractNo == ctrKey).AsNoTracking().ToListAsync()
         : new List<DlrContractDetail>();
     var contracts = hasContract
-        ? await db.DlrContracts.Where(c => c.OrgId == t.OrgId && c.DlrContractNo == ctrKey).ToListAsync()
+        ? await db.DlrContracts.Where(c => c.OrgId == t.OrgId && c.DlrContractNo == ctrKey).AsNoTracking().ToListAsync()
         : new List<DlrContract>();
     var dealerCustomers = hasContract
         ? await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).Select(c => new { c.CustomerCode, c.FullName }).ToListAsync()
@@ -92053,7 +92053,7 @@ app.MapGet("/api/dealerdeals/cars-to-sell-to-dealer", async (
     var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
     var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => new { d.DealerCode, d.DealerName, d.BUCode }).ToListAsync();
 
-    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId && d.DealerCodeBuyer != null).ToListAsync();
+    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId && d.DealerCodeBuyer != null).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(dealerCodeBuyer))
     {
         var k = dealerCodeBuyer.Trim().ToUpperInvariant();      // GenLikeCondition â‡’ LIKE '%â€¦%'
@@ -92061,7 +92061,7 @@ app.MapGet("/api/dealerdeals/cars-to-sell-to-dealer", async (
     }
     // `inner join Mst_Dealer` â€” Ä‘áº¡i lĂ½ mua khĂ´ng cĂ³ trong danh má»¥c â‡’ dĂ²ng bá»‹ LOáº I (khĂ´ng pháº£i left join).
     var dealIds = deals.Select(d => d.Id).ToList();
-    var details = await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId)).ToListAsync();
+    var details = await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId)).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(carId))
     {
         var k = carId.Trim().ToUpperInvariant();                 // GenLikeCondition â‡’ LIKE '%â€¦%'
@@ -92074,7 +92074,7 @@ app.MapGet("/api/dealerdeals/cars-to-sell-to-dealer", async (
     // `inner join Car_VIN cv on cc.VIN = cv.VIN` â€” MiniHTC khĂ´ng cĂ³ `Car_Car`, `DealerDealDetail.CarId`
     // chĂ­nh lĂ  VIN (Ä‘Ă£ ghi á»Ÿ entity: "CarId // VIN/CarID") â‡’ ná»‘i tháº³ng sang `CarVinMaster`.
     var carIds = details.Select(x => x.CarId).Distinct().ToList();
-    var carsVin = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && carIds.Contains(c.VIN)).ToListAsync();
+    var carsVin = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && carIds.Contains(c.VIN)).AsNoTracking().ToListAsync();
     // `inner join Car_DeliveryOrderDetail cdod on cc.CarId = cdod.CarId and cdod.ConfirmStatus = 'F'`
     //   -- chĂº thĂ­ch cá»§a nguá»“n: "Äáº¡i lĂ½ Ä‘Ă£ nháº­p Kho".
     var doneVins = (await db.DeliveryOrderCars
@@ -92253,7 +92253,7 @@ app.MapGet("/api/dlrpdirequests/search", async (
     var count = recordCount ?? 200;
 
     var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => new { d.DealerCode, d.BUCode }).ToListAsync();
-    var reqs = await db.DlrPdiRequests.Where(r => r.OrgId == t.OrgId).ToListAsync();
+    var reqs = await db.DlrPdiRequests.Where(r => r.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     int droppedByDealerJoin = 0;
     reqs = reqs.Where(r =>
     {
@@ -92271,7 +92271,7 @@ app.MapGet("/api/dlrpdirequests/search", async (
     if (!string.IsNullOrWhiteSpace(dlrPDIReqStatus)) reqs = reqs.Where(r => r.Status == dlrPDIReqStatus.Trim()).ToList();
 
     var reqIds = reqs.Select(r => r.Id).ToList();
-    var dtls = await db.DlrPdiRequestDetails.Where(x => x.OrgId == t.OrgId && reqIds.Contains(x.DlrPdiReqId)).ToListAsync();
+    var dtls = await db.DlrPdiRequestDetails.Where(x => x.OrgId == t.OrgId && reqIds.Contains(x.DlrPdiReqId)).AsNoTracking().ToListAsync();
     // Bá»™ lá»c trĂªn DĂ’NG.
     if (!string.IsNullOrWhiteSpace(vin)) { var k = vin.Trim().ToUpperInvariant(); dtls = dtls.Where(x => (x.VIN ?? "").ToUpperInvariant().Contains(k)).ToList(); }
     if (!string.IsNullOrWhiteSpace(dlrContractNo)) { var k = dlrContractNo.Trim().ToUpperInvariant(); dtls = dtls.Where(x => (x.DlrContractNo ?? "").ToUpperInvariant().Contains(k)).ToList(); }
@@ -92281,7 +92281,7 @@ app.MapGet("/api/dlrpdirequests/search", async (
     // đŸ”´ `inner join Car_VIN` sau `left join` â‡’ dĂ²ng cĂ³ VIN chÆ°a khai bá»‹ LOáº I, vĂ  yĂªu cáº§u khĂ´ng cĂ²n dĂ²ng nĂ o
     //    cÅ©ng biáº¿n máº¥t khá»i káº¿t quáº£.
     var vinKeys = dtls.Where(x => x.VIN != null).Select(x => x.VIN!).Distinct().ToList();
-    var carsVin = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vinKeys.Contains(c.VIN)).ToListAsync();
+    var carsVin = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vinKeys.Contains(c.VIN)).AsNoTracking().ToListAsync();
     var knownVins = carsVin.Select(c => c.VIN).ToHashSet();
     var droppedNoCarVin = dtls.Count(x => x.VIN == null || !knownVins.Contains(x.VIN));
     dtls = dtls.Where(x => x.VIN != null && knownVins.Contains(x.VIN)).ToList();
@@ -92307,7 +92307,7 @@ app.MapGet("/api/dlrpdirequests/search", async (
     var models = await db.CarModelStds.Where(m => m.OrgId == t.OrgId).Select(m => new { m.ModelCode, m.ModelName }).ToListAsync();
     var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).Select(s => new { s.SpecCode, s.SpecDesc }).ToListAsync();
     var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).Select(c => new { c.ModelCode, c.ColorCode, c.ColorExtNameVN, c.ColorIntNameVN }).ToListAsync();
-    var ctrDtls = await db.DlrContractDetails.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var ctrDtls = await db.DlrContractDetails.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var custs = await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).Select(c => new { c.CustomerCode, c.FullName, c.DealerCode }).ToListAsync();
 
     var items = dtls.Select(x =>
@@ -92436,7 +92436,7 @@ app.MapGet("/api/masterdata/from-dmssales", async (AppDbContext db, ITenantConte
     else
     {
         var rows = await db.CarModelStds.Where(x => x.OrgId == t.OrgId)
-            .OrderBy(x => x.Id).Take(2000).ToListAsync();
+            .OrderBy(x => x.Id).Take(2000).AsNoTracking().ToListAsync();
         payload = new { table = "Mst_CarModel", count = rows.Count, rows };
     }
     return Results.Ok(new
@@ -92454,7 +92454,7 @@ app.MapGet("/api/dlrpdirequests/from-dmssales", async (AppDbContext db, ITenantC
     var wh = string.Equals(scope, "wh", StringComparison.OrdinalIgnoreCase);
     var q = db.DlrPdiRequests.Where(p => p.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(p => p.DealerCode == dealer);
-    var heads = await q.OrderByDescending(p => p.Id).Take(500).ToListAsync();
+    var heads = await q.OrderByDescending(p => p.Id).Take(500).AsNoTracking().ToListAsync();
     var ids = heads.Select(h => h.Id).ToList();
     var lines = await db.DlrPdiRequestDetails.Where(c => c.OrgId == t.OrgId && ids.Contains(c.DlrPdiReqId))
         .Select(c => new { c.DlrPdiReqId, c.RONo, c.ROCreatedDate, c.ROStatus, c.DlrPDIReqDtlStatus }).ToListAsync();
@@ -94883,7 +94883,7 @@ app.MapPost("/api/payments/unc-content", async (
         return Results.BadRequest(new { error = "Pmt_Payment_GetUNCContent_InputVinTblNotFound" });
 
     // `myCar_CheckCar(â€¦, Active, Active, â€¦)` cho Tá»ªNG CarId.
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && carIds.Contains(c.VIN)).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && carIds.Contains(c.VIN)).AsNoTracking().ToListAsync();
     var missing = carIds.Where(id => !cars.Any(c => c.VIN == id)).ToList();
     if (missing.Count > 0)
         return Results.BadRequest(new { error = "Common_InvalidCarId", check = new { CarId = missing[0] }, missing });
@@ -95371,7 +95371,7 @@ app.MapGet("/api/idealer/carmodels", async (
     var q = db.CarModelStds.Where(m => m.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(modelCode)) q = q.Where(m => m.ModelCode.Contains(modelCode.Trim()));
     if (!string.IsNullOrWhiteSpace(modelName)) q = q.Where(m => m.ModelName != null && m.ModelName.Contains(modelName.Trim()));
-    var all = await q.OrderBy(m => m.ModelCode).ToListAsync();
+    var all = await q.OrderBy(m => m.ModelCode).AsNoTracking().ToListAsync();
     var myCount = all.Count;                       // `MyCount` Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var items = all.Skip(start).Take(count).Select(m => new
     {
@@ -95406,7 +95406,7 @@ app.MapGet("/api/idealer/cardrivetests", async (
         .Select(d => d.DealerCode).ToHashSet();
 
     var q = db.CarDriverTests.Where(x => x.OrgId == t.OrgId);
-    var all = await q.ToListAsync();
+    var all = await q.AsNoTracking().ToListAsync();
     var beforeScope = all.Count;
     all = all.Where(x => x.DealerCode != null && inScope.Contains(x.DealerCode)).ToList();
     var droppedOutOfBuPattern = beforeScope - all.Count;
@@ -95711,7 +95711,7 @@ app.MapGet("/api/zones", async (
     var q = db.MstZones.Where(z => z.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(zoneCode)) q = q.Where(z => z.ZoneCode.Contains(zoneCode.Trim()));
     if (!string.IsNullOrWhiteSpace(flagActive)) q = q.Where(z => z.FlagActive == flagActive.Trim());
-    var all = await q.OrderBy(z => z.ZoneCode).ToListAsync();     // `order by mz.ZoneCode asc`
+    var all = await q.OrderBy(z => z.ZoneCode).AsNoTracking().ToListAsync();     // `order by mz.ZoneCode asc`
     var myCount = all.Count;                                       // `MyCount` Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var items = all.Skip(start).Take(count).Select(z => new
     {
@@ -95782,7 +95782,7 @@ app.MapGet("/api/os/dealercustomers", async (
     var inScope = dealers.Where(d => (d.BUCode ?? "").ToUpperInvariant().StartsWith(prefix))
         .Select(d => d.DealerCode).ToHashSet();
 
-    var all = await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var all = await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var beforeScope = all.Count;
     all = all.Where(c => inScope.Contains(c.DealerCode)).ToList();
     var droppedOutOfScope = beforeScope - all.Count;
@@ -95886,7 +95886,7 @@ app.MapGet("/api/icic/rpt-ssi", async (
     var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId
             && (d.DealerCodeBuyer == null || d.DealerCodeBuyer == "")   // "KhĂ´ng tĂ­nh giao dá»‹ch bĂ¡n ngang"
             && d.FlagInitDeal == "0")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     deals = deals.Where(d => d.DealerCode != null && inScope.Contains(d.DealerCode)).ToList();
     if (!string.IsNullOrWhiteSpace(dealerCode))
         deals = deals.Where(d => d.DealerCode == dealerCode.Trim().ToUpperInvariant()).ToList();
@@ -95894,7 +95894,7 @@ app.MapGet("/api/icic/rpt-ssi", async (
     if (ctmCareUpdTo is not null) deals = deals.Where(d => d.CtmCareUpdDate <= ctmCareUpdTo).ToList();
     var dealById = deals.ToDictionary(d => d.Id);
 
-    var lines = await db.DealerDealDetails.Where(l => l.OrgId == t.OrgId).ToListAsync();
+    var lines = await db.DealerDealDetails.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     lines = lines.Where(l => dealById.ContainsKey(l.DealId)).ToList();
     if (deliveryFrom is not null) lines = lines.Where(l => l.DeliveryDate >= deliveryFrom).ToList();
     if (deliveryTo is not null) lines = lines.Where(l => l.DeliveryDate <= deliveryTo).ToList();
@@ -95906,7 +95906,7 @@ app.MapGet("/api/icic/rpt-ssi", async (
         .Skip(start).Take(count).ToList();
 
     var vins = page.Select(l => l.CarId).Where(x => x != null).Distinct().ToList()!;
-    var cars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).ToListAsync())
+    var cars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(c => c.VIN).ToDictionary(g => g.Key, g => g.First());
     var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId)
         .Select(s => new { s.SpecCode, s.SpecDesc, s.GradeCode }).ToListAsync())
@@ -95914,7 +95914,7 @@ app.MapGet("/api/icic/rpt-ssi", async (
     var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId)
         .Select(c => new { c.ModelCode, c.ColorCode, c.ColorExtNameVN, c.ColorIntNameVN }).ToListAsync())
         .GroupBy(c => (c.ModelCode ?? "", c.ColorCode ?? "")).ToDictionary(g => g.Key, g => g.First());
-    var custs = (await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var custs = (await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.DealerCode, c.CustomerCode)).ToDictionary(g => g.Key, g => g.First());
     var provinces = (await db.MstProvinces.Where(m => m.OrgId == t.OrgId) /* #325 nguá»“n duy nháº¥t tá»‰nh */
         .Select(m => new { Code = m.ProvinceCode, Name = m.ProvinceName ?? "" }).ToListAsync())
@@ -96029,7 +96029,7 @@ app.MapGet("/api/icic/dealercustomers", async (
             buPatternApplied = applied, buPatternFromClient
         });
 
-    var all = await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var all = await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     all = all.Where(c => inScope.Contains(c.DealerCode)).ToList();
 
     // đŸ”´ Má»˜T Ă´ tĂ¬m Ă¡p vĂ o CHĂN cá»™t báº±ng OR (ká»ƒ cáº£ CreatedDate/CreatedBy).
@@ -96112,7 +96112,7 @@ app.MapGet("/api/icic/drivetests", async (
             guardNote = "Doi tac BAT BUOC phai biet SO DIEN THOAI moi tra duoc - day moi la ranh gioi that, KHONG phai RBAC. Cung y do voi hat giong 'AND (1=2 ...)' o #B103 nhung lam bang guard o tang C#."
         });
 
-    var custs = await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var custs = await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var custByCode = custs.GroupBy(c => c.CustomerCode).ToDictionary(g => g.Key, g => g.First());
     // `inner join DLS_DealerCustomer` + lá»c theo sá»‘ Ä‘iá»‡n thoáº¡i.
     var matchCust = custs.Where(c => (c.PhoneNo ?? "").Contains(phone, StringComparison.OrdinalIgnoreCase))
@@ -96121,7 +96121,7 @@ app.MapGet("/api/icic/drivetests", async (
     var q = db.DriveTests.Where(d => d.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(dealerCode))
         q = q.Where(d => d.DealerCode == dealerCode.Trim().ToUpperInvariant());
-    var all = await q.ToListAsync();
+    var all = await q.AsNoTracking().ToListAsync();
     var beforeCust = all.Count;
     // `inner join` á»Ÿ Cáº¢ HAI bÆ°á»›c â‡’ lÆ°á»£t khĂ´ng gáº¯n khĂ¡ch hĂ ng bá»‹ LOáº I Háº²N.
     all = all.Where(d => d.CustomerCode != null && matchCust.Contains(d.CustomerCode)).ToList();
@@ -96134,7 +96134,7 @@ app.MapGet("/api/icic/drivetests", async (
         .Select(m => new { m.ModelCode, m.ModelName }).ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First().ModelName);
     // `left join Mst_CarDriverTest` theo Cáº¶P (DrvTestPlateNo, DealerCode).
-    var drvCars = (await db.CarDriverTests.Where(x => x.OrgId == t.OrgId).ToListAsync())
+    var drvCars = (await db.CarDriverTests.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(x => (x.DrvTestPlateNo, x.DealerCode)).ToDictionary(g => g.Key, g => g.First());
 
     // `inner join Mst_Dealer` + `inner join Mst_CarModel` â‡’ thiáº¿u danh má»¥c lĂ  LOáº I dĂ²ng.
@@ -96214,13 +96214,13 @@ app.MapGet("/api/icic/vinsurveys", async (
     var inScope = dealers.Where(d => (d.BUCode ?? "").ToUpperInvariant().StartsWith(prefix))
         .Select(d => d.DealerCode).ToHashSet();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(vin)) cars = cars.Where(c => c.VIN == vin.Trim().ToUpperInvariant()).ToList();
     if (!string.IsNullOrWhiteSpace(carId)) cars = cars.Where(c => c.VIN == carId.Trim().ToUpperInvariant()).ToList();
 
-    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId).ToListAsync();
+    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var dealById = deals.ToDictionary(d => d.Id);
-    var lines = await db.DealerDealDetails.Where(l => l.OrgId == t.OrgId).ToListAsync();
+    var lines = await db.DealerDealDetails.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var lineByCar = lines.GroupBy(l => l.CarId).ToDictionary(g => g.Key, g => g.First());
 
     // đŸ”´ `left join Mst_Dealer` mang Ä‘iá»u kiá»‡n BU â‡’ CHá»ˆ Bá» GHĂ‰P, KHĂ”NG loáº¡i dĂ²ng.
@@ -96253,7 +96253,7 @@ app.MapGet("/api/icic/vinsurveys", async (
             && string.IsNullOrEmpty(x.Deal.DealerCodeBuyer))
         || singleVinFallbackApplied).ToList();
 
-    var surveys = (await db.DlsVinSurveys.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var surveys = (await db.DlsVinSurveys.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.VIN).ToDictionary(g => g.Key, g => g.First());
     var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId)
         .Select(m => new { m.ModelCode, m.ModelName }).ToListAsync())
@@ -96332,7 +96332,7 @@ app.MapGet("/api/icic/deals", async (
     var inScope = dealers.Where(d => (d.BUCode ?? "").ToUpperInvariant().StartsWith(prefix))
         .Select(d => d.DealerCode).ToHashSet();
 
-    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId).ToListAsync();
+    var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var beforeScope = deals.Count;
     deals = deals.Where(d => d.DealerCode != null && inScope.Contains(d.DealerCode)).ToList();
     var droppedOutOfScope = beforeScope - deals.Count;
@@ -96344,13 +96344,13 @@ app.MapGet("/api/icic/deals", async (
     if (dealDateTo is not null) deals = deals.Where(d => d.DealDate <= dealDateTo).ToList();
     var dealById = deals.ToDictionary(d => d.Id);
 
-    var lines = (await db.DealerDealDetails.Where(l => l.OrgId == t.OrgId).ToListAsync())
+    var lines = (await db.DealerDealDetails.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Where(l => dealById.ContainsKey(l.DealId)).ToList();
     if (!string.IsNullOrWhiteSpace(vin))
         lines = lines.Where(l => l.CarId == vin.Trim().ToUpperInvariant()).ToList();
 
     // Ná»‘i tá»›i kháº£o sĂ¡t VIN â€” lĂ½ do kĂªnh báº£o hiá»ƒm dĂ¹ng hĂ m nĂ y.
-    var surveys = (await db.DlsVinSurveys.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var surveys = (await db.DlsVinSurveys.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.VIN).ToDictionary(g => g.Key, g => g.First());
     if (!string.IsNullOrWhiteSpace(statusAnswer))
     {
@@ -96366,7 +96366,7 @@ app.MapGet("/api/icic/deals", async (
     var myCount = frame.Count;                        // `MyCount` Ä‘áº¿m TRÆ¯á»C khi cáº¯t trang
     var page = frame.Skip(start).Take(count).ToList();
 
-    var custs = (await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var custs = (await db.DealerCustomers.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.DealerCode, c.CustomerCode)).ToDictionary(g => g.Key, g => g.First());
     var contracts = (await db.DlrContracts.Where(c => c.OrgId == t.OrgId)
         .Select(c => new { c.DlrContractNo, c.SalesManCode }).ToListAsync())
@@ -96601,7 +96601,7 @@ app.MapGet("/api/departments", async (AppDbContext db, ITenantContext t, string?
     var q = db.Departments.Where(d => d.OrgId == t.OrgId);
     if (codes.Count > 0) q = q.Where(d => codes.Contains(d.DepartmentCode));
     // Hai láº§n `select distinct`, láº§n sau xĂ©t TOĂ€N Bá»˜ cá»™t â‡’ KHĂ”NG gá»™p theo mĂ£.
-    var items = (await q.OrderBy(d => d.DepartmentCode).ToListAsync())
+    var items = (await q.OrderBy(d => d.DepartmentCode).AsNoTracking().ToListAsync())
         .Select(d => new
         {
             mdpmDepartmentCode = d.DepartmentCode,
@@ -96912,11 +96912,11 @@ app.MapGet("/api/salesmanviolates", async (AppDbContext db, ITenantContext t,
     int? violateNumber, string? violateTypeId, DateTime? violateDateStart, DateTime? violateDateEnd,
     DateTime? violateDateEndFrom, DateTime? violateDateEndTo, string? callerDealerCode) =>
 {
-    var all = await db.SalesManViolates.Where(v => v.OrgId == t.OrgId).ToListAsync();
-    var smMap = (await db.SalesMen.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var all = await db.SalesManViolates.Where(v => v.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var smMap = (await db.SalesMen.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SalesManCode).ToDictionary(g => g.Key, g => g.First());
-    var smTypes = await db.SalesManTypes.Where(s => s.OrgId == t.OrgId).ToListAsync();
-    var vTypes = await db.MstViolateTypes.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var smTypes = await db.SalesManTypes.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var vTypes = await db.MstViolateTypes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var vTypeMap = vTypes.GroupBy(x => x.ViolateTypeId ?? "").ToDictionary(g => g.Key, g => g.First().ViolateTypeName);
 
     string? ResolveSMTypeName(SalesManViolate v)
@@ -98210,7 +98210,7 @@ app.MapGet("/api/engineers", async (AppDbContext db, ITenantContext t, string? g
         query = query.Where(e => e.StartWorkDate > today
             || (e.FinishWorkDate != null && e.FinishWorkDate < today));
 
-    var rowsE = await query.OrderBy(e => e.EngineerNo).Take(500).ToListAsync();
+    var rowsE = await query.OrderBy(e => e.EngineerNo).Take(500).AsNoTracking().ToListAsync();
     // #1497 (session-a) echo TypeEngineer = Mst_Staff.StaffName theo IsEngineer (nguá»“n join `sp.IsEngineer = ms.StaffCode`).
     var staffCodes = rowsE.Where(e => !string.IsNullOrWhiteSpace(e.IsEngineer)).Select(e => e.IsEngineer!).Distinct().ToList();
     var staffByCode = await db.MstStaffs.Where(s => s.OrgId == t.OrgId && staffCodes.Contains(s.StaffCode)).Select(s => new { s.StaffCode, s.StaffName }).ToListAsync();
@@ -98625,7 +98625,7 @@ app.MapGet("/api/mstvinmodelorginals/search", async (AppDbContext db, ITenantCon
     var total = await qy.CountAsync();
     var skip = recordStart is > 0 ? recordStart!.Value : 0;
     var take = recordCount is > 0 and <= 5000 ? recordCount!.Value : 1000;
-    var items = await qy.OrderBy(x => x.VINCode).ThenBy(x => x.Id).Skip(skip).Take(take).ToListAsync();
+    var items = await qy.OrderBy(x => x.VINCode).ThenBy(x => x.Id).Skip(skip).Take(take).AsNoTracking().ToListAsync();
     // Äo Ä‘Ăºng rá»§i ro khoĂ¡: cĂ¹ng VINCode nhÆ°ng khĂ¡c ModelCode/OrginalCode.
     var dupVin = items.GroupBy(x => x.VINCode).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
 
@@ -99033,7 +99033,7 @@ app.MapGet("/api/report/kpi-by-year", async (AppDbContext db, ITenantContext t,
 {
     var qy = db.ReportKpis.Where(x => x.OrgId == t.OrgId);   // #723 dĂ¹ng ÄĂNG `Report_KPI` (bá»™ BDD/SCC/SCD/SCS)
     if (!string.IsNullOrWhiteSpace(status)) qy = qy.Where(x => x.Status == status!.Trim());
-    var raw = await qy.ToListAsync();
+    var raw = await qy.AsNoTracking().ToListAsync();
 
     // inner join Mst_Dealer + BuildClause Ä‘áº·t trĂªn md.DealerCode â‡’ lá»c VĂ€ loáº¡i Ä‘á»u qua báº£ng danh má»¥c.
     var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => d.DealerCode).ToListAsync();
@@ -99144,7 +99144,7 @@ app.MapGet("/api/report/kpi-formatted", async (AppDbContext db, ITenantContext t
     if (!string.IsNullOrWhiteSpace(rptMonth)) qy = qy.Where(x => x.RptMonth == rptMonth!.Trim());
     if (!string.IsNullOrWhiteSpace(status)) qy = qy.Where(x => x.Status == status!.Trim());
 
-    var raw = await qy.ToListAsync();
+    var raw = await qy.AsNoTracking().ToListAsync();
 
     // === inner join mst_Dealer + FlagDealerHTC = 1 (nguá»“n) ===
     var htcDealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => d.DealerCode).ToListAsync();
@@ -99291,7 +99291,7 @@ app.MapGet("/api/report/station-inv-qtymin-bom", async (AppDbContext db, ITenant
 
     // Nguá»“n dá»±ng #tbl_Mst_BOM_Filter (lá»c theo bomCode) rá»“i Ná»I SAI nĂªn vá»©t Ä‘i.
     // Port: tĂ­nh Cáº¢ HAI Ä‘á»ƒ Ä‘o Ä‘Ăºng pháº§n nguá»“n Ä‘ang láº¥y thá»«a.
-    var linesAll = await db.BomLines.Where(x => x.OrgId == t.OrgId && x.PartCode != null).ToListAsync();
+    var linesAll = await db.BomLines.Where(x => x.OrgId == t.OrgId && x.PartCode != null).AsNoTracking().ToListAsync();
     var linesFiltered = bc.Length == 0 ? linesAll
         : linesAll.Where(x => x.BOMCode == bc).ToList();
 
@@ -99850,7 +99850,7 @@ app.MapGet("/api/email/reports/customer-received", async (AppDbContext db, ITena
     if (!string.IsNullOrWhiteSpace(typeEmail)) qy = qy.Where(x => x.EmailType == typeEmail!.Trim());
 
     var mails = await qy.OrderByDescending(x => x.SendDate).ThenBy(x => x.EmailType).ThenBy(x => x.Status)
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var cusIds = mails.Where(m => m.CusId != null).Select(m => m.CusId!).Distinct().ToList();
     // đŸ”´ Nguá»“n ná»‘i CHá»ˆ theo CusID, KHĂ”NG theo Ä‘áº¡i lĂ½ â‡’ cĂ³ thá»ƒ khá»›p nhiá»u khĂ¡ch.
     var cusAll = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && c.CusCode != null && cusIds.Contains(c.CusCode))
@@ -100339,7 +100339,7 @@ app.MapGet("/api/osveloca/stockouts/{stockOutNo}/detail", async (string stockOut
     var invCode = InvOf(so.DealerCode);
     var dealerIsInHardcodedList = so.DealerCode is "VN029" or "VN068" or "V3601" or "VN012" or "VN063";
 
-    var lines = await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && l.StockOutId == so.Id).ToListAsync();
+    var lines = await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && l.StockOutId == so.Id).AsNoTracking().ToListAsync();
     var cus = await db.ServiceCustomers.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.CusCode == so.CusID);
 
     // Nguá»“n: (Factor*Price)*(1+VAT/100) náº¿u cĂ³ dĂ²ng RO, ngÆ°á»£c láº¡i Price*(1+VAT/100).
@@ -100450,10 +100450,10 @@ app.MapGet("/api/osveloca/stockins", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(flagSyncVeloca)) qy = qy.Where(x => x.FlagSyncVeloca == flagSyncVeloca!.Trim());
     if (!string.IsNullOrWhiteSpace(userCode)) qy = qy.Where(x => x.UserCode == userCode!.Trim());
 
-    var heads = await qy.ToListAsync();
+    var heads = await qy.AsNoTracking().ToListAsync();
     var supIds = heads.Where(h => h.SupplierID != null).Select(h => h.SupplierID!).Distinct().ToList();
     var sups = await db.SerMstSuppliers.Where(s => s.OrgId == t.OrgId && s.SupplierID != null && supIds.Contains(s.SupplierID))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     SerMstSupplier? Sup(string? sid) => sid is null ? null : sups.FirstOrDefault(s => s.SupplierID == sid);
 
     // Nguá»“n lá»c NCC trong WHERE trĂªn báº£ng LEFT â‡’ left join CHáº¾T khi cĂ³ lá»c: phiáº¿u khĂ´ng cĂ³ NCC bá»‹ loáº¡i.
@@ -100556,8 +100556,8 @@ app.MapGet("/api/osveloca/repairorders/{roId}/incomplete-detail", async (string 
     var car = await db.ServiceCars.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.CarID == anyRo.CarID);
     var ins = car == null ? null : await db.ServiceInsurances.FirstOrDefaultAsync(i => i.OrgId == t.OrgId && i.InsNo == car.InsNo);
 
-    var svc = await db.RoServiceItems.Where(i => i.OrgId == t.OrgId && i.RoId == anyRo.Id).ToListAsync();
-    var prt = await db.RoPartItems.Where(i => i.OrgId == t.OrgId && i.RoId == anyRo.Id).ToListAsync();
+    var svc = await db.RoServiceItems.Where(i => i.OrgId == t.OrgId && i.RoId == anyRo.Id).AsNoTracking().ToListAsync();
+    var prt = await db.RoPartItems.Where(i => i.OrgId == t.OrgId && i.RoId == anyRo.Id).AsNoTracking().ToListAsync();
     decimal SvcAmt(RoServiceItem i) => i.Factor * i.Price;
     decimal PrtAmt(RoPartItem i) => i.Factor * i.UnitPrice * i.NeedQty;
 
@@ -101250,7 +101250,7 @@ app.MapGet("/api/report/parts-order-detail-to-hmc", async (AppDbContext db, ITen
 
     // #989 TRáº¢ Ná»¢ `miniModelGap`: báº£ng `RptPartsOrderDetailPart` (~Rpt_PartsOrderDetail_Part, thĂªm á»Ÿ #983)
     // nay Ä‘Ă£ cĂ³ â€” Ă¡p ÄĂNG anti-join nguá»“n (rpodp.OrderPartNo is null -- ChÆ°a tá»«ng gá»­i HMC), khoĂ¡ (OrderSuppierNo, PartID).
-    var sentKeys = (await db.RptPartsOrderDetailParts.Where(x => x.OrgId == t.OrgId).ToListAsync())
+    var sentKeys = (await db.RptPartsOrderDetailParts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .Select(x => (x.OrderPartNo, x.PartID)).ToHashSet();
     var notYetSent = eligible.Where(x => !sentKeys.Contains((orderById[x.OrderPartId].OrderSuppierNo ?? "", x.PartID ?? ""))).ToList();
     var droppedAsAlreadySent = eligible.Count - notYetSent.Count;
@@ -101342,7 +101342,7 @@ app.MapGet("/api/report/dealer-net-price-to-hmc", async (AppDbContext db, ITenan
     // #988: TRáº¢ Ná»¢ `miniModelGap` â€” báº£ng `TST_Mst_Part_DNP` (Mini: `TstMstPartDnp`, thĂªm á»Ÿ #982) nay Ä‘Ă£ cĂ³,
     // dĂ¹ng ÄĂNG Ä‘iá»u kiá»‡n nguá»“n (`f.TSTPartCode is null or t.TSTWarrantyPrice <> f.TSTWarrantyPrice`) thay
     // cho phĂ©p so táº¡m báº±ng `TSTPriceBefore`.
-    var dnpCache = (await db.TstMstPartDnps.Where(x => x.OrgId == t.OrgId).ToListAsync())
+    var dnpCache = (await db.TstMstPartDnps.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(x => x.TSTPartCode).ToDictionary(g => g.Key, g => g.First());
 
     // Nguá»“n: loáº¡i giĂ¡ 0/NULL, vĂ  chá»‰ láº¥y dĂ²ng CHÆ¯A Gá»¬I hoáº·c GIĂ ÄĂƒ Äá»”I (so vá»›i báº£ng DNP).
@@ -101954,11 +101954,11 @@ app.MapGet("/api/ordercomplains/search-paged", async (AppDbContext db, ITenantCo
     var total = await query.CountAsync();
     var skip = start ?? 0;
     var take = count is > 0 and <= 500 ? count!.Value : 100;
-    var page = await query.OrderBy(x => x.OrderComplainNo).Skip(skip).Take(take).ToListAsync();
+    var page = await query.OrderBy(x => x.OrderComplainNo).Skip(skip).Take(take).AsNoTracking().ToListAsync();
 
-    var types = await db.MstOrderComplainTypes.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var types = await db.MstOrderComplainTypes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var dealerCodes = page.Select(x => x.DealerCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var dealers = await db.Dealers.Where(x => x.OrgId == t.OrgId && dealerCodes.Contains(x.DealerCode)).ToListAsync();
+    var dealers = await db.Dealers.Where(x => x.OrgId == t.OrgId && dealerCodes.Contains(x.DealerCode)).AsNoTracking().ToListAsync();
     var orphanTypeCount = page.Count(x => x.ComplainType != null && !types.Any(y => y.OrderComplainType == x.ComplainType));
     var orphanDealerCount = page.Count(x => x.DealerCode != null && !dealers.Any(y => y.DealerCode == x.DealerCode));
 
@@ -102002,7 +102002,7 @@ app.MapGet("/api/suggestprices", async (AppDbContext db, ITenantContext t,
     var total = await query.CountAsync();
     var skip = start ?? 0;
     var take = count is > 0 and <= 500 ? count!.Value : 100;
-    var page = await query.OrderBy(x => x.SuggestPriceNo).Skip(skip).Take(take).ToListAsync();
+    var page = await query.OrderBy(x => x.SuggestPriceNo).Skip(skip).Take(take).AsNoTracking().ToListAsync();
     return Results.Ok(new
     {
         totalCount = total, start = skip, count = page.Count,
@@ -103163,7 +103163,7 @@ app.MapGet("/api/orderparts/{no}/lines", async (string no, AppDbContext db, ITen
     //   `ExchangeRate`:            OTHER â‡’ **háº±ng 1.0** Â· TST â‡’ `ISNULL(tmeu.ExchangeRate, 1.0)`
     // â ï¸ Cáº£ ba khá»‘i `case` Ä‘á»u **KHĂ”NG cĂ³ `else`** â‡’ `OrderPartType` ngoĂ i {TST, OTHER} cho ra **NULL**,
     //   KHĂ”NG pháº£i rÆ¡i vá» giĂ¡ trá»‹ cá»§a OTHER. Giá»¯ Ä‘Ăºng (whitelist).
-    var lineRows = await db.OrderPartLines.Where(l => l.OrgId == t.OrgId && l.OrderPartId == o.Id).ToListAsync();
+    var lineRows = await db.OrderPartLines.Where(l => l.OrgId == t.OrgId && l.OrderPartId == o.Id).AsNoTracking().ToListAsync();
 
     // ===== đŸ”´ #312 ÄĂNH CHĂNH #307: SL ÄĂƒ NHáº¬P lĂ  **DáºªN XUáº¤T**, khĂ´ng pháº£i cá»™t lÆ°u =====
     // Nguá»“n `Ser_Order_Part_Get` (`A.02.OrderPart.cs:1717-1770`) dá»±ng `TotalQuantityIn` báº±ng cĂ¡ch
@@ -103218,12 +103218,12 @@ app.MapGet("/api/orderparts/{no}/lines", async (string no, AppDbContext db, ITen
         ? new Dictionary<string, decimal>()
         : (await db.PartStockInLines
                 .Where(l => l.OrgId == t.OrgId && stockInIds.Contains(l.StockInId))
-                .ToListAsync())
+                .AsNoTracking().ToListAsync())
             .GroupBy(l => l.PartCode).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
     var tstCodes = lineRows.Select(l => l.PartCode).Distinct().ToList();
     var tmeuMap = (await db.TstExchangeUnits
             .Where(x => x.OrgId == t.OrgId && tstCodes.Contains(x.TSTPartCode) && x.FlagActive == "1")
-            .ToListAsync())
+            .AsNoTracking().ToListAsync())
         .GroupBy(x => x.TSTPartCode).ToDictionary(g => g.Key, g => g.First());
 
     var lines = lineRows.Select(l =>
@@ -103508,7 +103508,7 @@ app.MapGet("/api/servicecustomers", async (AppDbContext db, ITenantContext t, st
     if (!string.IsNullOrWhiteSpace(q))
         query = query.Where(c => c.CusName.Contains(q) || c.CusCode.Contains(q.ToUpper())
             || (c.Mobile != null && c.Mobile.Contains(q)) || (c.Tel != null && c.Tel.Contains(q)) || (c.TaxCode != null && c.TaxCode.Contains(q)));
-    var rows = await query.OrderBy(c => c.CusName).Take(500).ToListAsync();
+    var rows = await query.OrderBy(c => c.CusName).Take(500).AsNoTracking().ToListAsync();
     var items = rows.Select(c => new
     { c.CusCode, c.SalesCusID, c.CusName, c.CusTypeID, c.Address, c.Mobile, c.Tel, c.Email, c.TaxCode, c.Sex, c.DOB, c.ContName, c.ContMobile,
       // #221 Â§12: 15 trÆ°á»ng má»›i pháº£i chiáº¿u á»Ÿ Cáº¢ GET
@@ -104598,23 +104598,23 @@ app.MapGet("/api/customercares/get-new-all", async (AppDbContext db, ITenantCont
     string? cusNameConditionList, string? frameNoConditionList, string? plateNoConditionList,
     string? statusConditionList, string? careTypeConditionList) =>
 {
-    var cares = await db.CustomerCares.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cares = await db.CustomerCares.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var cusIds = cares.Select(c => c.CusID).Where(x => x != null).Select(x => x!).Distinct().ToList();
     var carIds = cares.Select(c => c.CarID).Where(x => x != null).Select(x => x!).Distinct().ToList();
     var careNos = cares.Select(c => c.CareNo).Distinct().ToList();
     var roNos = cares.Select(c => c.RONo).Where(x => x != null).Select(x => x!).Distinct().ToList();
 
     var cusMap = (await db.ServiceCustomers.Where(x => x.OrgId == t.OrgId && cusIds.Contains(x.CusCode))
-        .ToListAsync()).GroupBy(x => x.CusCode).ToDictionary(g => g.Key, g => g.First());
+        .AsNoTracking().ToListAsync()).GroupBy(x => x.CusCode).ToDictionary(g => g.Key, g => g.First());
     var carMap = (await db.ServiceCars.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarID!))
-        .ToListAsync()).GroupBy(x => x.CarID!).ToDictionary(g => g.Key, g => g.First());
+        .AsNoTracking().ToListAsync()).GroupBy(x => x.CarID!).ToDictionary(g => g.Key, g => g.First());
     var surveyMap = (await db.CustomerCareSurveys.Where(x => x.OrgId == t.OrgId && careNos.Contains(x.CareNo))
-        .ToListAsync()).GroupBy(x => x.CareNo).ToDictionary(g => g.Key, g => g.First());
+        .AsNoTracking().ToListAsync()).GroupBy(x => x.CareNo).ToDictionary(g => g.Key, g => g.First());
     var roMap = (await db.RepairOrders.Where(x => x.OrgId == t.OrgId && roNos.Contains(x.RONo))
-        .ToListAsync()).GroupBy(x => x.RONo).ToDictionary(g => g.Key, g => g.First());
+        .AsNoTracking().ToListAsync()).GroupBy(x => x.RONo).ToDictionary(g => g.Key, g => g.First());
     var modelCodes = carMap.Values.Select(c => c.ModelCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
     var modelMap = (await db.ServiceModels.Where(x => x.OrgId == t.OrgId && modelCodes.Contains(x.ModelCode))
-        .ToListAsync()).GroupBy(x => x.ModelCode).ToDictionary(g => g.Key, g => g.First());
+        .AsNoTracking().ToListAsync()).GroupBy(x => x.ModelCode).ToDictionary(g => g.Key, g => g.First());
 
     // INNER join Ser_Customer + ser_car (ná»‘i HAI cá»™t) â€” Ä‘áº¿m sá»‘ phiáº¿u bá»‹ nuá»‘t (luáº­t #410).
     var beforeJoin = cares.Count;
@@ -104895,7 +104895,7 @@ app.MapGet("/api/customercarebirthdays", async (
     if (from.HasValue) q = q.Where(x => x.DateBth >= from);
     if (to.HasValue) q = q.Where(x => x.DateBth <= to);
 
-    var rows = await q.OrderBy(x => x.DateBth).Take(1000).ToListAsync();
+    var rows = await q.OrderBy(x => x.DateBth).Take(1000).AsNoTracking().ToListAsync();
     var items = rows.Select(x => new
     {
         x.CareBthId, x.CusId, x.DealerCode, x.CarId, x.DateBth, x.Status,
@@ -105339,9 +105339,9 @@ app.MapGet("/api/report/customercare-summary", async (AppDbContext db, ITenantCo
 
     // --- nhĂ³m 1+2: 24h / 72h trĂªn báº£ng CustomerCares (mĂ£ PEND / CINFB|CIFB / REJ) ---
     // #492: má»‘c thá»i gian láº¥y tá»« Lá»†NH Sá»¬A CHá»®A, khĂ´ng pháº£i ContactDate cá»§a phiáº¿u.
-    var allRos = await db.RepairOrders.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var allRos = await db.RepairOrders.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var roByNoAll = allRos.GroupBy(x => x.RONo).ToDictionary(g => g.Key, g => g.First());
-    var cares = await db.CustomerCares.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var cares = await db.CustomerCares.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
     // 72h: IsReRepair = "0", cá»­a sá»• Dá»CH (âˆ’1 / âˆ’3 ngĂ y) trĂªn ActualDeliveryDate.
     var cares72 = cares.Where(x => x.CareType == "72h").Where(x =>
@@ -105382,7 +105382,7 @@ app.MapGet("/api/report/customercare-summary", async (AppDbContext db, ITenantCo
     var g72 = CareGroup("72h", cares72);
 
     // --- nhĂ³m 3: nháº¯c báº£o dÆ°á»¡ng (mĂ£ 0/1/2) ---
-    var maces = await db.CustomerCareMaces.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var maces = await db.CustomerCareMaces.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     // #492: nguá»“n lá»c MaceRecomentDate (ngĂ y Háº¸N báº£o dÆ°á»¡ng), KHĂ”NG pháº£i ContactDate.
     if (!string.IsNullOrWhiteSpace(dealerCode)) maces = maces.Where(x => x.DealerCode == dealerCode).ToList();
     if (from.HasValue) maces = maces.Where(x => x.MaceRecomentDate != null && x.MaceRecomentDate.Value.Date >= from.Value).ToList();
@@ -105393,7 +105393,7 @@ app.MapGet("/api/report/customercare-summary", async (AppDbContext db, ITenantCo
         isNotContact = maces.Count(x => x.Status == "2") };
 
     // --- nhĂ³m 4: sinh nháº­t (mĂ£ 0/1/2) ---
-    var bths = await db.CustomerCareBirthdays.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var bths = await db.CustomerCareBirthdays.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(dealerCode)) bths = bths.Where(x => x.DealerCode == dealerCode).ToList();
     // #492: nguá»“n lá»c DateBth vĂ  báº¯t buá»™c `DateBth is not null`, KHĂ”NG pháº£i ContactDate.
     bths = bths.Where(x => x.DateBth != null).ToList();
@@ -105405,7 +105405,7 @@ app.MapGet("/api/report/customercare-summary", async (AppDbContext db, ITenantCo
         isNotContact = bths.Count(x => x.Status == "2") };
 
     // --- nhĂ³m 5: chiáº¿n dá»‹ch â€” đŸ”´ báº£ng mĂ£ Äáº¢O: 2 = chÆ°a liĂªn há»‡, 1 = Ä‘Ă£ liĂªn há»‡, 3 = khĂ´ng liĂªn há»‡ ---
-    var camps = await db.CampaignContacts.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var camps = await db.CampaignContacts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var gCamp = new { group = "CAMPAIGN", total = camps.Count,
         pending = camps.Count(x => x.ContactStatus == "2"),
         isContact = camps.Count(x => x.ContactStatus == "1"),
@@ -105721,7 +105721,7 @@ app.MapGet("/api/servicecustomers/by-phone", async (AppDbContext db, ITenantCont
         .Select(s => s.Trim().ToUpperInvariant()).Where(s => s.Length > 0).ToList();
     if (reject.Count > 0) cus = cus.Where(c => c.DealerCode == null || !reject.Contains(c.DealerCode));
 
-    var cusList = await cus.ToListAsync();
+    var cusList = await cus.AsNoTracking().ToListAsync();
 
     // Tel HOáº¶C Mobile â€” khá»›p báº¥t ká»³ sá»‘ nĂ o trong danh sĂ¡ch.
     if (phoneList.Count > 0)
@@ -105731,7 +105731,7 @@ app.MapGet("/api/servicecustomers/by-phone", async (AppDbContext db, ITenantCont
     var codes = cusList.Select(c => c.CusCode).ToList();
     var cars = await db.ServiceCars.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1"
             && x.CusID != null && codes.Contains(x.CusID))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(plateNo)) cars = cars.Where(x => x.PlateNo != null && x.PlateNo.Contains(plateNo!.ToUpperInvariant())).ToList();
     if (!string.IsNullOrWhiteSpace(frameNo)) cars = cars.Where(x => x.FrameNo.Contains(frameNo!.ToUpperInvariant())).ToList();
     if (reject.Count > 0) cars = cars.Where(x => x.DealerCode == null || !reject.Contains(x.DealerCode)).ToList();
@@ -106185,11 +106185,11 @@ app.MapGet("/api/stockbalance/available", async (AppDbContext db, ITenantContext
     var q = db.SerInvStockBalances.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(partId)) q = q.Where(x => x.PartID == partId);
     if (!string.IsNullOrWhiteSpace(locationId)) q = q.Where(x => x.LocationID == locationId);
-    var rows = await q.ToListAsync();
+    var rows = await q.AsNoTracking().ToListAsync();
     var partIds = rows.Select(x => x.PartID).Where(x => x != null).Select(x => x!).Distinct().ToList();
     var locCodes = rows.Select(x => x.LocationCode).Where(x => x != null).Select(x => x!).Distinct().ToList();
-    var parts = await db.ServiceParts.Where(x => x.OrgId == t.OrgId && partIds.Contains(x.PartID)).ToListAsync();
-    var locs = await db.PartLocations.Where(x => x.OrgId == t.OrgId && locCodes.Contains(x.LocationCode)).ToListAsync();
+    var parts = await db.ServiceParts.Where(x => x.OrgId == t.OrgId && partIds.Contains(x.PartID)).AsNoTracking().ToListAsync();
+    var locs = await db.PartLocations.Where(x => x.OrgId == t.OrgId && locCodes.Contains(x.LocationCode)).AsNoTracking().ToListAsync();
     var items = rows.Select(x =>
     {
         var p = parts.FirstOrDefault(pp => pp.PartID == x.PartID);
@@ -106532,7 +106532,7 @@ app.MapGet("/api/stockouts/veloca-pending", async (AppDbContext db, ITenantConte
     var qy = db.PartStockOuts.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrEmpty(flagSync)) qy = qy.Where(x => x.FlagSyncVeloca == flagSync);
     if (!string.IsNullOrWhiteSpace(dealer)) qy = qy.Where(x => x.DealerCode == dealer!.Trim().ToUpperInvariant());
-    var rows = await qy.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var rows = await qy.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     return Results.Ok(new
     {
         count = rows.Count,
@@ -106552,7 +106552,7 @@ app.MapGet("/api/stockouts/{id:long}/veloca-payload", async (long id, AppDbConte
     var h = await db.PartStockOuts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
     if (h is null) return Results.NotFound(new { stockOutId = id });
     var inv = VelocaInvCode(velocaDealerInv, h.DealerCode);
-    var lines = await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && l.StockOutId == h.Id).ToListAsync();
+    var lines = await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && l.StockOutId == h.Id).AsNoTracking().ToListAsync();
 
     return Results.Ok(new
     {
@@ -106632,7 +106632,7 @@ app.MapGet("/api/stockouts/cover", async (AppDbContext db, ITenantContext t, str
     var ids = heads.Select(h => h.Id).ToList();
     var noOf = heads.ToDictionary(h => h.Id, h => h.StockOutNo);
 
-    var raw = await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.StockOutId)).ToListAsync();
+    var raw = await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.StockOutId)).AsNoTracking().ToListAsync();
 
     // --- Táº§ng _Filter: tĂ­nh tá»«ng dĂ²ng, hai cĂ¡ch Ä‘á»‹nh giĂ¡.
     var filt = raw.Select(l =>
@@ -107395,7 +107395,7 @@ async Task<object?> SerPartOrderApplyStockIn(AppDbContext db, Guid org, PartStoc
     if (si.OrderPartId is not { } opId) return null;
     var order = await db.SerPartOrders.FirstOrDefaultAsync(x => x.OrgId == org && x.Id == opId);
     if (order is null) return null;
-    var dlines = await db.SerPartOrderDetails.Where(x => x.OrgId == org && x.OrderPartID == opId).ToListAsync();
+    var dlines = await db.SerPartOrderDetails.Where(x => x.OrgId == org && x.OrderPartID == opId).AsNoTracking().ToListAsync();
     bool isUpdate = false, ableToFinish = true, confirmRollback = true;
     foreach (var d in dlines)
     {
@@ -107523,7 +107523,7 @@ app.MapGet("/api/stockins/veloca-pending", async (AppDbContext db, ITenantContex
     if (syncFrom.HasValue) qy = qy.Where(x => x.SyncVelocaDTime >= syncFrom);
     if (syncTo.HasValue) qy = qy.Where(x => x.SyncVelocaDTime <= syncTo);
 
-    var rows = await qy.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var rows = await qy.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     return Results.Ok(new
     {
         count = rows.Count,
@@ -107549,7 +107549,7 @@ app.MapGet("/api/stockins/{id:long}/veloca-payload", async (long id, AppDbContex
     var h = await db.PartStockIns.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.Id == id);
     if (h is null) return Results.NotFound(new { stockInId = id });
     var inv = VelocaInvCode(velocaDealerInv, h.DealerCode);
-    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId && l.StockInId == h.Id).ToListAsync();
+    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId && l.StockInId == h.Id).AsNoTracking().ToListAsync();
 
     return Results.Ok(new
     {
@@ -108021,7 +108021,7 @@ app.MapGet("/api/receptions", async (AppDbContext db, ITenantContext t, string? 
     if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.ReceptionFStatus == status);
     if (!string.IsNullOrWhiteSpace(plate)) q = q.Where(r => r.PlateNo.Contains(plate.ToUpper()));
     if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(r => r.DealerCode == dealerCode);
-    var rows = await q.OrderByDescending(r => r.Id).Take(500).ToListAsync();
+    var rows = await q.OrderByDescending(r => r.Id).Take(500).AsNoTracking().ToListAsync();
 
     // ===== đŸ”´ #310 Má»˜T PHIáº¾U TIáº¾P NHáº¬N cĂ³ thá»ƒ sinh NHIá»€U Lá»†NH Sá»¬A CHá»®A =====
     // Nguá»“n `Ser_ReceptionF_Delivery` (`Tab.cs:8487`) KHĂ”NG Ä‘á»c má»™t cá»™t lá»‡nh Ä‘Ă£ lÆ°u; nĂ³ TĂNH:
@@ -108575,7 +108575,7 @@ app.MapGet("/api/stockouts/veloca-by-rono", async (string rono, AppDbContext db,
     // Äiá»u kiá»‡n Cá»¨NG Status = "3" (Káº¿t thĂºc).
     var rows = await db.PartStockOuts
         .Where(x => x.OrgId == t.OrgId && stockOutIds.Contains(x.Id) && x.Status == "3")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     var orderNoById = await (from soo in db.SerStockOutOrders
                              join lk in db.SerStockOutOrderStockOuts on soo.Id equals lk.StockOutOrderId
@@ -109465,7 +109465,7 @@ app.MapGet("/api/cusservicefactors", async (AppDbContext db, ITenantContext t,
     services = services.Where(x => x.DealerCode == HTCDealerCode
         || (x.DealerCode != null && dealers.Contains(x.DealerCode))).ToList();
 
-    var factors = await db.CusServiceFactors.Where(f => f.OrgId == t.OrgId).ToListAsync();
+    var factors = await db.CusServiceFactors.Where(f => f.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
     var factorFellBackToOne = 0;
     var rows = new List<object>();
@@ -109597,7 +109597,7 @@ app.MapGet("/api/cuspartfactors", async (AppDbContext db, ITenantContext t,
     var parts = await partsQ.Where(p => p.DealerCode == HTCDealerCode || (p.DealerCode != null && dealers.Contains(p.DealerCode)))
         .Select(p => new { p.PartID, p.PartCode, p.Price, p.DealerCode }).ToListAsync();
 
-    var factors = await db.CusPartFactors.Where(f => f.OrgId == t.OrgId).ToListAsync();
+    var factors = await db.CusPartFactors.Where(f => f.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
     var factorFellBackToOne = 0;
     var rows = new List<object>();
@@ -110430,7 +110430,7 @@ app.MapGet("/api/repairorders/status-history", async (AppDbContext db, ITenantCo
     }
 
     // TOP 500 + sáº¯p theo ngĂ y tiáº¿p nháº­n GIáº¢M Dáº¦N â€” Ä‘Ăºng vá»‹ trĂ­ cá»§a nguá»“n: cáº¯t TRÆ¯á»C khi ghĂ©p dá»¯ liá»‡u.
-    var rows = await qy.OrderByDescending(r => r.CheckInDate).Take(500).ToListAsync();
+    var rows = await qy.OrderByDescending(r => r.CheckInDate).Take(500).AsNoTracking().ToListAsync();
 
     // ===== đŸ”´ #301 Báº¢N CHá»¤P TRĂN Lá»†NH, MASTER CHá»ˆ LĂ€ Dá»° PHĂ’NG =====
     // Nguá»“n tráº£ **má»i** cá»™t khĂ¡ch/xe qua `isnull(ro.X, <master>.X)` â‡’ lá»‡nh giá»¯ dá»¯ liá»‡u **táº¡i thá»i Ä‘iá»ƒm
@@ -110446,12 +110446,12 @@ app.MapGet("/api/repairorders/status-history", async (AppDbContext db, ITenantCo
     var cusIds = rows.Select(r => r.CusID).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
     var vins = rows.Select(r => r.Vin).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
     var cusMap = cusIds.Count == 0 ? new Dictionary<string, ServiceCustomer>()
-        : (await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && cusIds.Contains(c.CusCode)).ToListAsync())
+        : (await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && cusIds.Contains(c.CusCode)).AsNoTracking().ToListAsync())
             .GroupBy(c => c.CusCode).ToDictionary(g => g.Key, g => g.First());
     // â ï¸ Xáº¤P Xá»ˆ ÄĂƒ KHAI: nguá»“n ghĂ©p xe theo `ro.CarID = car.CarID`; MiniHTC chÆ°a cĂ³ `CarID` trĂªn lá»‡nh nĂªn
     //   ghĂ©p theo sá»‘ khung. TrĂ¹ng khung trong cĂ¹ng Ä‘áº¡i lĂ½ lĂ  báº¥t thÆ°á»ng â‡’ cháº¥p nháº­n Ä‘Æ°á»£c, nhÆ°ng ghi rĂµ.
     var carMap = vins.Count == 0 ? new Dictionary<string, ServiceCar>()
-        : (await db.ServiceCars.Where(c => c.OrgId == t.OrgId && vins.Contains(c.FrameNo)).ToListAsync())
+        : (await db.ServiceCars.Where(c => c.OrgId == t.OrgId && vins.Contains(c.FrameNo)).AsNoTracking().ToListAsync())
             .GroupBy(c => c.FrameNo).ToDictionary(g => g.Key, g => g.First());
 
     static string? Co(params string?[] vs) { foreach (var v in vs) if (!string.IsNullOrWhiteSpace(v)) return v; return null; }
@@ -110562,15 +110562,15 @@ app.MapGet("/api/repairorders/status-list", async (AppDbContext db, ITenantConte
     if (checkInDateTo.HasValue) { var d1 = checkInDateTo.Value.Date.AddDays(1); qy = qy.Where(r => r.CheckInDate != null && r.CheckInDate < d1); }
 
     // Nguá»“n: TOP 500 + order by CheckInDate desc (k1), rá»“i order láº¡i láº§n cuá»‘i (k3) theo cĂ¹ng chiá»u.
-    var rows = await qy.OrderByDescending(r => r.CheckInDate).Take(500).ToListAsync();
+    var rows = await qy.OrderByDescending(r => r.CheckInDate).Take(500).AsNoTracking().ToListAsync();
 
     var cusIds = rows.Select(r => r.CusID).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
     var vins = rows.Select(r => r.Vin).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
     var cusMap = cusIds.Count == 0 ? new Dictionary<string, ServiceCustomer>()
-        : (await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && cusIds.Contains(c.CusCode)).ToListAsync())
+        : (await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && cusIds.Contains(c.CusCode)).AsNoTracking().ToListAsync())
             .GroupBy(c => c.CusCode).ToDictionary(g => g.Key, g => g.First());
     var carMap = vins.Count == 0 ? new Dictionary<string, ServiceCar>()
-        : (await db.ServiceCars.Where(c => c.OrgId == t.OrgId && vins.Contains(c.FrameNo)).ToListAsync())
+        : (await db.ServiceCars.Where(c => c.OrgId == t.OrgId && vins.Contains(c.FrameNo)).AsNoTracking().ToListAsync())
             .GroupBy(c => c.FrameNo).ToDictionary(g => g.Key, g => g.First());
 
     var items = rows
@@ -110695,12 +110695,12 @@ app.MapGet("/api/repairorders/search-tab", async (AppDbContext db, ITenantContex
     else if (flagHasAW == "1") q = q.Where(r => db.SerAssignmentWorks.Any(a => a.OrgId == t.OrgId && a.RONo == r.RONo));
 
     var totalCount = await q.CountAsync();
-    var page = await q.OrderBy(r => r.RONo).Skip(start).Take(count).ToListAsync();
+    var page = await q.OrderBy(r => r.RONo).Skip(start).Take(count).AsNoTracking().ToListAsync();
 
     var cusCodes = page.Where(r => r.CusID != null).Select(r => r.CusID!).Distinct().ToList();
     var cusById = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && cusCodes.Contains(c.CusCode)).ToDictionaryAsync(c => c.CusCode);
     var carIds = page.Where(r => r.CarID != null).Select(r => r.CarID!).Distinct().ToList();
-    var carsByCarId = (await db.ServiceCars.Where(c => c.OrgId == t.OrgId && c.CarID != null && carIds.Contains(c.CarID!)).ToListAsync())
+    var carsByCarId = (await db.ServiceCars.Where(c => c.OrgId == t.OrgId && c.CarID != null && carIds.Contains(c.CarID!)).AsNoTracking().ToListAsync())
         .GroupBy(c => c.CarID!).ToDictionary(g => g.Key, g => g.First());
     var modelCodes = carsByCarId.Values.Where(c => c.ModelCode != null).Select(c => c.ModelCode!).Distinct().ToList();
     var modelsByCode = await db.ServiceModels.Where(m => m.OrgId == t.OrgId && modelCodes.Contains(m.ModelCode)).ToDictionaryAsync(m => m.ModelCode);
@@ -110717,10 +110717,10 @@ app.MapGet("/api/repairorders/search-tab", async (AppDbContext db, ITenantContex
     Dictionary<string, GroupRepair>? groupsByCode = null;
     if (includeServices == true)
     {
-        svcRows = await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && roIds.Contains(s.RoId)).ToListAsync();
+        svcRows = await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && roIds.Contains(s.RoId)).AsNoTracking().ToListAsync();
         var svcIds = svcRows.Select(s => s.Id).ToList();
         // #970: nguá»“n láº¥y `min(EngineerID)` má»—i háº¡ng má»¥c qua Ser_ROServiceItemsEngineer â€” KTV "Ä‘áº¡i diá»‡n" Ä‘áº§u tiĂªn.
-        firstEngineerBySvcId = (await db.RoServiceItemEngineers.Where(e => e.OrgId == t.OrgId && svcIds.Contains(e.RoServiceItemId)).ToListAsync())
+        firstEngineerBySvcId = (await db.RoServiceItemEngineers.Where(e => e.OrgId == t.OrgId && svcIds.Contains(e.RoServiceItemId)).AsNoTracking().ToListAsync())
             .GroupBy(e => e.RoServiceItemId).ToDictionary(g => g.Key, g => (string?)g.Select(e => e.EngineerNo).OrderBy(x => x).First());
         var engNos = firstEngineerBySvcId.Values.Where(x => x != null).Select(x => x!).Distinct().ToList();
         engineersByNo = await db.ServiceEngineers.Where(e => e.OrgId == t.OrgId && engNos.Contains(e.EngineerNo)).ToDictionaryAsync(e => e.EngineerNo);
@@ -110743,7 +110743,7 @@ app.MapGet("/api/repairorders/search-tab", async (AppDbContext db, ITenantContex
         }).ToList())
         : null;
     var partsByRo = includeParts == true
-        ? (await db.RoPartItems.Where(p => p.OrgId == t.OrgId && roIds.Contains(p.RoId)).ToListAsync())
+        ? (await db.RoPartItems.Where(p => p.OrgId == t.OrgId && roIds.Contains(p.RoId)).AsNoTracking().ToListAsync())
             .GroupBy(p => p.RoId).ToDictionary(g => g.Key, g => (object)g.Select(p => new
             { p.PartCode, p.PartName, p.NeedQty, p.UnitPrice, p.Factor, p.Vat, p.Note, p.Remark,   // #972
               p.CamID, p.CamMarketingNo, p.FlagAccrual }).ToList())   // #969
@@ -110986,7 +110986,7 @@ app.MapGet("/api/repairorders/{no}", async (string no, AppDbContext db, ITenantC
     if (r is null) return Results.NotFound(new { no });
     var services = await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && s.RoId == r.Id)
         .Select(s => new { s.SerCode, s.SerName, s.Cause, s.Result, s.Engineer, s.ROType, s.Factor, s.Price, s.Vat, s.ActManHour, s.Amount, s.ExpenseType, s.CamMarketingNo, s.FlagAccrual, s.Remark, s.InsurancePrice, s.CamID, s.Note }).ToListAsync();
-    var partRows = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && p.RoId == r.Id).ToListAsync();
+    var partRows = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && p.RoId == r.Id).AsNoTracking().ToListAsync();
     // #955 (session-a) tá»“n kho theo mĂ£ PT â€” nguá»“n left join; GroupBy trĂ¡nh crash khi trĂ¹ng mĂ£ giá»¯a cĂ¡c Ä‘áº¡i lĂ½.
     var stockByCode = (await db.ServiceParts.Where(x => x.OrgId == t.OrgId).Select(x => new { x.PartCode, x.Quantity }).ToListAsync())
         .GroupBy(x => x.PartCode).ToDictionary(g => g.Key, g => g.First().Quantity);
@@ -111163,7 +111163,7 @@ app.MapGet("/api/repairorders/invoice-bill-summary", async (AppDbContext db, ITe
     var list = (roNos ?? "").Split(new[] { ',', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(x => x.ToUpperInvariant()).Distinct().ToList();
     if (list.Count == 0) return Results.BadRequest(new { error = "Cáº§n roNos (danh sĂ¡ch RONo, phĂ¢n cĂ¡ch bá»Ÿi , hoáº·c |)." });
-    var ros = await db.RepairOrders.Where(x => x.OrgId == t.OrgId && list.Contains(x.RONo)).ToListAsync();
+    var ros = await db.RepairOrders.Where(x => x.OrgId == t.OrgId && list.Contains(x.RONo)).AsNoTracking().ToListAsync();
     var ids = ros.Select(x => x.Id).ToList();
 
     static decimal VatAdjustedSum(IEnumerable<(decimal vat, decimal raw)> lines) =>
@@ -111177,9 +111177,9 @@ app.MapGet("/api/repairorders/invoice-bill-summary", async (AppDbContext db, ITe
         .GroupBy(x => x.RONo!).Select(g => new { RONo = g.Key, sum = g.Sum(x => x.DebitAmount) }).ToListAsync();
     var debitByRoNo = debits.ToDictionary(x => x.RONo, x => x.sum);
 
-    var custByCode = (await db.ServiceCustomers.Where(x => x.OrgId == t.OrgId).ToListAsync()).ToDictionary(c => c.CusCode, c => c);
-    var provinces = (await db.MstProvinces.Where(x => x.OrgId == t.OrgId).ToListAsync()).ToDictionary(p => p.ProvinceCode, p => p.ProvinceName);
-    var districts = await db.MstDistricts.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var custByCode = (await db.ServiceCustomers.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(c => c.CusCode, c => c);
+    var provinces = (await db.MstProvinces.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(p => p.ProvinceCode, p => p.ProvinceName);
+    var districts = await db.MstDistricts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
     var rows = ros.Select(r =>
     {
@@ -111319,7 +111319,7 @@ app.MapGet("/api/repairorders/{no}/warranty", async (string no, AppDbContext db,
 
     // DĂ²ng dá»‹ch vá»¥: sáº¯p theo odrby CVC=1 Â· CVPSN=2 Â· cĂ²n láº¡i=100.
     static int OdrBy(string? rowSerType) => rowSerType switch { "CVC" => 1, "CVPSN" => 2, _ => 100 };
-    var svcRows = await db.RoServiceItems.Where(x => x.OrgId == t.OrgId && x.RoId == r.Id).ToListAsync();
+    var svcRows = await db.RoServiceItems.Where(x => x.OrgId == t.OrgId && x.RoId == r.Id).AsNoTracking().ToListAsync();
     var services = svcRows.Select(x => new
     {
         x.SerCode, x.SerName, x.ActManHour, x.Factor, x.Price, x.Vat,
@@ -111330,7 +111330,7 @@ app.MapGet("/api/repairorders/{no}/warranty", async (string no, AppDbContext db,
         FlagAdd = "0",   // union bá»• sung FlagAdd=1 Ä‘Ă£ bá»‹ COMMENT á»Ÿ nguá»“n
     }).OrderBy(x => x.odrby).ToList();
 
-    var partRows = await db.RoPartItems.Where(x => x.OrgId == t.OrgId && x.RoId == r.Id).ToListAsync();
+    var partRows = await db.RoPartItems.Where(x => x.OrgId == t.OrgId && x.RoId == r.Id).AsNoTracking().ToListAsync();
 
     return Results.Ok(new
     {
@@ -111386,7 +111386,7 @@ app.MapGet("/api/repairorders/warranty-lookup", async (AppDbContext db, ITenantC
         && (plateList.Count == 0 || plateList.Contains(r.LicensePlate))
         && (roNoList.Count == 0 || roNoList.Contains(r.RONo))
         && (quotationList.Count == 0 || quotationList.Contains(r.RONo)))
-        .OrderBy(r => r.Id).ToListAsync();
+        .OrderBy(r => r.Id).AsNoTracking().ToListAsync();
     var r = candidates.FirstOrDefault();
     if (r is null)
         return Results.Ok(new { header = (object?)null, services = Array.Empty<object>(), parts = Array.Empty<object>(),
@@ -111437,7 +111437,7 @@ app.MapGet("/api/repairorders/warranty-lookup", async (AppDbContext db, ITenantC
         .Select(x => new { x.SerCode, x.SerName, x.ActManHour, x.Factor, x.Price, x.Vat,
             Amount = x.Factor * x.Price * (1 + x.Vat / 100), x.ExpenseType, x.InsurancePrice, x.Note }).ToListAsync();
     var claimServiceByCode = claim is null ? new Dictionary<string, WarrantyClaimServiceItem>()
-        : (await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == claim.Id).ToListAsync())
+        : (await db.WarrantyClaimServiceItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == claim.Id).AsNoTracking().ToListAsync())
             .Where(x => x.SerCode != null).GroupBy(x => x.SerCode!).ToDictionary(g => g.Key, g => g.First());
     var servicesOut = services.Select(x => new
     {
@@ -111450,7 +111450,7 @@ app.MapGet("/api/repairorders/warranty-lookup", async (AppDbContext db, ITenantC
     var parts = await db.RoPartItems.Where(x => x.OrgId == t.OrgId && x.RoId == r.Id).OrderBy(x => x.Id)
         .Select(x => new { x.PartCode, x.PartName, x.NeedQty, x.UnitPrice, x.Factor, x.Vat, x.Note, x.ExpenseType, x.InsurancePrice }).ToListAsync();
     var claimPartByCode = claim is null ? new Dictionary<string, WarrantyClaimPartItem>()
-        : (await db.WarrantyClaimPartItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == claim.Id).ToListAsync())
+        : (await db.WarrantyClaimPartItems.Where(x => x.OrgId == t.OrgId && x.ClaimId == claim.Id).AsNoTracking().ToListAsync())
             .GroupBy(x => x.PartCode).ToDictionary(g => g.Key, g => g.First());
     var partsOut = parts.Select(x => new
     {
@@ -111462,7 +111462,7 @@ app.MapGet("/api/repairorders/warranty-lookup", async (AppDbContext db, ITenantC
 
     var transactions = claim is null ? new List<object>()
         : (await db.WarrantyClaimTransactions.Where(x => x.OrgId == t.OrgId && x.ClaimId == claim.Id)
-            .OrderBy(x => x.Id).ToListAsync())
+            .OrderBy(x => x.Id).AsNoTracking().ToListAsync())
             .Select(x => new { x.Id, claim.ROWNo, x.ClaimId, x.Creator, x.CreatedDate, x.CurrentStatus, x.Note })
             .Cast<object>().ToList();
 
@@ -111581,13 +111581,13 @@ app.MapGet("/api/reports/total-stockout", async (AppDbContext db, ITenantContext
     var soQ = db.ServiceStockOuts.Where(x => x.OrgId == t.OrgId
         && x.Status == "3"                                            // nguá»“n: so.status = 3
         && x.StockOutDate >= from && x.StockOutDate <= to);
-    var soRows = await soQ.ToListAsync();
+    var soRows = await soQ.AsNoTracking().ToListAsync();
     // Äáº¿m Ä‘Ăºng sá»‘ dĂ²ng mĂ  nguá»“n ÄĂNH RÆ I vĂ¬ má»‘c thĂ´ (khĂ´ng pháº£i Æ°á»›c lÆ°á»£ng).
     var lostByRawEndDate = soRows.Count(x => x.StockOutDate > toRawMidnight);
 
     var soIds = soRows.Select(x => x.Id).ToList();
     var soLines = await db.ServiceStockOutLines
-        .Where(l => l.OrgId == t.OrgId && soIds.Contains(l.ServiceStockOutId)).ToListAsync();
+        .Where(l => l.OrgId == t.OrgId && soIds.Contains(l.ServiceStockOutId)).AsNoTracking().ToListAsync();
     var lineByHead = soLines.GroupBy(l => l.ServiceStockOutId)
         .ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity * l.Price + l.Quantity * l.Price * 0.01m * (l.Vat)));
 
@@ -111616,10 +111616,10 @@ app.MapGet("/api/reports/total-stockout", async (AppDbContext db, ITenantContext
     {
         payQ = payQ.Where(x => x.DealerCode == dealerCode);
     }
-    var pays = await payQ.ToListAsync();
+    var pays = await payQ.AsNoTracking().ToListAsync();
     var payNos = pays.Select(x => x.PaymentNo).ToList();
     var payLines = await db.SupplierPaymentLines
-        .Where(l => l.OrgId == t.OrgId && payNos.Contains(l.PaymentNo)).ToListAsync();
+        .Where(l => l.OrgId == t.OrgId && payNos.Contains(l.PaymentNo)).AsNoTracking().ToListAsync();
     var partB = pays.Select(p => new
     {
         StockOutTime = p.ApprovedAt,
@@ -111742,7 +111742,7 @@ app.MapGet("/api/reports/total-stockout", async (AppDbContext db, ITenantContext
 app.MapGet("/api/ro/{roNo}/payment-precheck", async (AppDbContext db, ITenantContext t, string roNo) =>
 {
     var orders = await db.SerStockOutOrders
-        .Where(o => o.OrgId == t.OrgId && o.RONo == roNo).ToListAsync();
+        .Where(o => o.OrgId == t.OrgId && o.RONo == roNo).AsNoTracking().ToListAsync();
     if (orders.Count == 0)
     {
         return Results.Ok(new { roNo, orderCount = 0, mismatches = Array.Empty<object>(), canPay = true,
@@ -111750,16 +111750,16 @@ app.MapGet("/api/ro/{roNo}/payment-precheck", async (AppDbContext db, ITenantCon
     }
     var orderIds = orders.Select(o => o.Id).ToList();
     var lines = await db.SerStockOutOrderLines
-        .Where(l => l.OrgId == t.OrgId && orderIds.Contains(l.OrderId)).ToListAsync();
+        .Where(l => l.OrgId == t.OrgId && orderIds.Contains(l.OrderId)).AsNoTracking().ToListAsync();
     var links = await db.SerStockOutOrderStockOuts
-        .Where(x => x.OrgId == t.OrgId && orderIds.Contains(x.StockOutOrderId)).ToListAsync();
+        .Where(x => x.OrgId == t.OrgId && orderIds.Contains(x.StockOutOrderId)).AsNoTracking().ToListAsync();
     var stockOutIds = links.Select(x => x.StockOutId).Distinct().ToList();
     // Nguá»“n Ä‘áº·t Status = 3 TREN JOIN (khong phai WHERE) => phieu chua duyet lam QuantitySO = 0 chu khong loai dong.
     var postedIds = await db.PartStockOuts
         .Where(x => x.OrgId == t.OrgId && stockOutIds.Contains(x.Id) && x.Status == "3")
         .Select(x => x.Id).ToListAsync();
     var outLines = await db.PartStockOutLines
-        .Where(l => l.OrgId == t.OrgId && postedIds.Contains(l.StockOutId)).ToListAsync();
+        .Where(l => l.OrgId == t.OrgId && postedIds.Contains(l.StockOutId)).AsNoTracking().ToListAsync();
     var orderById = orders.ToDictionary(o => o.Id);
     var linkByOrder = links.GroupBy(x => x.StockOutOrderId)
         .ToDictionary(g => g.Key, g => g.Select(x => x.StockOutId).ToHashSet());
@@ -111914,13 +111914,13 @@ app.MapGet("/api/master/init", async (AppDbContext db, ITenantContext t, string?
     var dealers = await db.Dealers.Where(x => x.OrgId == t.OrgId)
         .Where(x => dl == "" || x.DealerCode == dl)
         .Select(x => new { x.DealerCode, x.DealerName, x.BUCode, x.ProvinceCode, x.Address }).ToListAsync();
-    var mstParams = await db.MstParams.Where(x => x.OrgId == t.OrgId).Take(2000).ToListAsync();
-    var customerTypes = await db.CustomerTypes.Where(x => x.OrgId == t.OrgId).ToListAsync();
-    var models = await db.ServiceModels.Where(x => x.OrgId == t.OrgId).Take(2000).ToListAsync();
-    var tradeMarks = await db.ServiceTradeMarks.Where(x => x.OrgId == t.OrgId).ToListAsync();
-    var partTypes = await db.TstMstPartTypes.Where(x => x.OrgId == t.OrgId).ToListAsync();
-    var campaigns = await db.Campaigns.Where(x => x.OrgId == t.OrgId).Take(1000).ToListAsync();
-    var insurances = await db.ServiceInsurances.Where(x => x.OrgId == t.OrgId).Take(1000).ToListAsync();
+    var mstParams = await db.MstParams.Where(x => x.OrgId == t.OrgId).Take(2000).AsNoTracking().ToListAsync();
+    var customerTypes = await db.CustomerTypes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var models = await db.ServiceModels.Where(x => x.OrgId == t.OrgId).Take(2000).AsNoTracking().ToListAsync();
+    var tradeMarks = await db.ServiceTradeMarks.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var partTypes = await db.TstMstPartTypes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var campaigns = await db.Campaigns.Where(x => x.OrgId == t.OrgId).Take(1000).AsNoTracking().ToListAsync();
+    var insurances = await db.ServiceInsurances.Where(x => x.OrgId == t.OrgId).Take(1000).AsNoTracking().ToListAsync();
     // Nguon tra select t.* tu Sms_Account â€” Mini CHI dem, khong tra cot nhay cam.
     var smsAccountCount = await db.SmsAccounts.CountAsync(x => x.OrgId == t.OrgId);
     return Results.Ok(new
@@ -111978,10 +111978,10 @@ app.MapPost("/api/stockin/adjust-precheck", async (StockInAdjustPrecheckDto dto,
 {
     var oldId = dto.OldStockInId;
     var oldLines = await db.PartStockInLines
-        .Where(l => l.OrgId == t.OrgId && l.StockInId == oldId).ToListAsync();
+        .Where(l => l.OrgId == t.OrgId && l.StockInId == oldId).AsNoTracking().ToListAsync();
     // Nguá»“n: so luong da XUAT cua chinh phieu nhap do, theo PartCode.
     var outLines = await db.PartStockOutLines
-        .Where(l => l.OrgId == t.OrgId).ToListAsync();
+        .Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var issuedByPart = outLines.GroupBy(l => l.PartCode)
         .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
     var rows = (dto.Lines ?? new List<StockInAdjustLineDto>()).Select(l =>
@@ -113107,7 +113107,7 @@ app.MapGet("/api/report/dealernetprice/send-preview", async (AppDbContext db, IT
 {
     // #988 TRA NO dnpTableNotModelled: bang TstMstPartDnp (~TST_Mst_Part_DNP) da them o #982 â€” ap DUNG
     // dieu kien nguon (f.TSTPartCode is null or t.TSTWarrantyPrice <> f.TSTWarrantyPrice), khong chi loc gia > 0.
-    var dnpCache = (await db.TstMstPartDnps.Where(x => x.OrgId == t.OrgId).ToListAsync())
+    var dnpCache = (await db.TstMstPartDnps.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(x => x.TSTPartCode).ToDictionary(g => g.Key, g => g.First());
     var all = (await db.TstParts.Where(x => x.OrgId == t.OrgId && (x.TSTWarrantyPrice ?? 0m) > 0m)
         .Select(x => new { x.TSTPartCode, x.EngName, x.TSTWarrantyPrice, x.LUDTime }).ToListAsync())
@@ -113563,8 +113563,8 @@ app.MapGet("/api/reports/inventory-balance", async (AppDbContext db, ITenantCont
     var isFifo = string.Equals(mcc, "FIFO", StringComparison.OrdinalIgnoreCase);
 
     var inst = await db.PartInstances.Where(x => x.OrgId == t.OrgId && x.DealerCode == dealer
-            && x.Status != "4" && x.Status != "5").ToListAsync();
-    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).ToListAsync();
+            && x.Status != "4" && x.Status != "5").AsNoTracking().ToListAsync();
+    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     // KhoĂ¡ ná»‘i BA cá»™t cá»§a nguá»“n (á»Ÿ MiniHTC: StockInId + PartCode + Location).
     var lineByKey = lines.Where(l => l.PartCode != null)
         .GroupBy(l => l.StockInId + "|" + l.PartCode + "|" + (l.Location ?? ""))
@@ -113677,8 +113677,8 @@ app.MapGet("/api/reports/inventory-balance-by-location", async (AppDbContext db,
     var isFifo = string.Equals(mcc, "FIFO", StringComparison.OrdinalIgnoreCase);
 
     var inst = await db.PartInstances.Where(x => x.OrgId == t.OrgId && x.DealerCode == dealer
-            && x.Status != "4" && x.Status != "5").ToListAsync();
-    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).ToListAsync();
+            && x.Status != "4" && x.Status != "5").AsNoTracking().ToListAsync();
+    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var lineByKey = lines.Where(l => l.PartCode != null)
         .GroupBy(l => l.StockInId + "|" + l.PartCode + "|" + (l.Location ?? ""))
         .ToDictionary(g => g.Key, g => g.First());
@@ -113935,10 +113935,10 @@ app.MapGet("/api/reports/part-cost-history", async (AppDbContext db, ITenantCont
     var inst = await db.PartInstances.Where(x => x.OrgId == t.OrgId && x.DealerCode == dealer
             && x.PartID == part.PartID
             && x.DateIn != null && x.DateIn >= from && x.DateIn <= to
-            && x.Status != "4" && x.Status != "5").ToListAsync();
+            && x.Status != "4" && x.Status != "5").AsNoTracking().ToListAsync();
     var lostByRawEndDate = inst.Count(x => x.DateIn > toRawMidnight);
 
-    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).ToListAsync();
+    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var lineByKey = lines.Where(l => l.PartCode != null)
         .GroupBy(l => l.StockInId + "|" + l.PartCode)
         .ToDictionary(g => g.Key, g => g.First());
@@ -114055,7 +114055,7 @@ app.MapGet("/api/reports/ro-variance-cost", async (AppDbContext db, ITenantConte
     var ros = await db.RepairOrders.Where(r => r.OrgId == t.OrgId && r.DealerCode == dealer
             && r.Status == "Finished"
             && r.ActualDeliveryDate >= from && r.ActualDeliveryDate <= to
-            && r.CheckInDate >= from && r.CheckInDate <= to).ToListAsync();
+            && r.CheckInDate >= from && r.CheckInDate <= to).AsNoTracking().ToListAsync();
     var lostByRawEndDate = ros.Count(r => r.ActualDeliveryDate > toRawMidnight || r.CheckInDate > toRawMidnight);
 
     if (!string.IsNullOrWhiteSpace(plateNo))
@@ -114079,15 +114079,15 @@ app.MapGet("/api/reports/ro-variance-cost", async (AppDbContext db, ITenantConte
     // #925: doi nguon tu ServiceMstService (KHONG co duong ghi, luon RONG) sang ServiceItemMst (nguon that,
     // ghi qua POST /api/serviceitems) â€” dong thoi sua khoa gom SerID->SerCode cho khop voi RoServiceItem.SerCode
     // ma cho tieu thu (`x.SerCode != null && serById.ContainsKey(x.SerCode)`) da dung tu truoc.
-    var stdSer = await db.ServiceItemMsts.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var stdSer = await db.ServiceItemMsts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var serById = stdSer.GroupBy(x => x.SerCode).ToDictionary(g => g.Key, g => g.First());
-    var stdPart = await db.ServiceParts.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var stdPart = await db.ServiceParts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var partByCode = stdPart.Where(x => x.PartCode != null)
         .GroupBy(x => x.PartCode!).ToDictionary(g => g.Key, g => g.First());
 
     var roIds = ros.Select(r => r.Id).ToList();
-    var svc = await db.RoServiceItems.Where(x => x.OrgId == t.OrgId && roIds.Contains(x.RoId)).ToListAsync();
-    var prt = await db.RoPartItems.Where(x => x.OrgId == t.OrgId && roIds.Contains(x.RoId)).ToListAsync();
+    var svc = await db.RoServiceItems.Where(x => x.OrgId == t.OrgId && roIds.Contains(x.RoId)).AsNoTracking().ToListAsync();
+    var prt = await db.RoPartItems.Where(x => x.OrgId == t.OrgId && roIds.Contains(x.RoId)).AsNoTracking().ToListAsync();
     var roById = ros.ToDictionary(r => r.Id);
 
     var rows = new List<object>();
@@ -114190,7 +114190,7 @@ app.MapGet("/api/reports/customer-serviced", async (AppDbContext db, ITenantCont
     var from = fromDate.Value.Date;
     var to = toDate.Value.Date;            // so theo NGĂ€Y â€” Ä‘Ăºng nguá»“n, khĂ´ng cáº§n 23:59:59
 
-    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(dealerPattern))
     {
         // LIKE nguyĂªn vÄƒn cá»§a nguá»“n: ngÆ°á»i gá»i tá»± Ä‘Æ°a % vĂ o.
@@ -114207,16 +114207,16 @@ app.MapGet("/api/reports/customer-serviced", async (AppDbContext db, ITenantCont
 
     var ros = await db.RepairOrders.Where(r => r.OrgId == t.OrgId
             && (r.Status == "Paid" || r.Status == "Finished")
-            && r.CheckInDate != null).ToListAsync();
+            && r.CheckInDate != null).AsNoTracking().ToListAsync();
     ros = ros.Where(r => r.CheckInDate!.Value.Date >= from && r.CheckInDate!.Value.Date <= to).ToList();
 
-    var custs = await db.ServiceCustomers.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var custs = await db.ServiceCustomers.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var cusByKey = custs.Where(x => x.DealerCode != null)
         .GroupBy(x => x.CusCode + "|" + x.DealerCode).ToDictionary(g => g.Key, g => g.First());
-    var models = await db.ServiceModels.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var models = await db.ServiceModels.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var mdlByKey = models.Where(x => x.DealerCode != null)
         .GroupBy(x => x.ModelCode + "|" + x.DealerCode).ToDictionary(g => g.Key, g => g.First());
-    var marks = await db.ServiceTradeMarks.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var marks = await db.ServiceTradeMarks.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var tmByCode = marks.GroupBy(x => x.TradeMarkCode).ToDictionary(g => g.Key, g => g.First());
 
     var carById = cars.Where(c => c.CarID != null).GroupBy(c => c.CarID!).ToDictionary(g => g.Key, g => g.First());
@@ -114297,15 +114297,15 @@ app.MapGet("/api/reports/care-mace", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(maceType)) q = q.Where(x => x.MaceType == maceType!.Trim());
     if (recomentFrom.HasValue) q = q.Where(x => x.MaceRecomentDate >= recomentFrom);
     if (recomentTo.HasValue) q = q.Where(x => x.MaceRecomentDate <= recomentTo);
-    var maces = await q.ToListAsync();
+    var maces = await q.AsNoTracking().ToListAsync();
 
-    var custs = await db.ServiceCustomers.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var custs = await db.ServiceCustomers.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var cusByCode = custs.GroupBy(x => x.CusCode).ToDictionary(g => g.Key, g => g.First());
-    var cars = await db.ServiceCars.Where(x => x.OrgId == t.OrgId && x.CarID != null).ToListAsync();
+    var cars = await db.ServiceCars.Where(x => x.OrgId == t.OrgId && x.CarID != null).AsNoTracking().ToListAsync();
     var carById = cars.GroupBy(x => x.CarID!).ToDictionary(g => g.Key, g => g.First());
-    var ros = await db.RepairOrders.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var ros = await db.RepairOrders.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var roByNo = ros.GroupBy(x => x.RONo).ToDictionary(g => g.Key, g => g.First());
-    var models = await db.ServiceModels.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var models = await db.ServiceModels.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var modelName = models.GroupBy(x => x.ModelCode).ToDictionary(g => g.Key, g => g.First().ModelName);
 
     static string? MaceTypeText(string? c) => c switch
@@ -114418,9 +114418,9 @@ app.MapGet("/api/report/stockout-variance", async (AppDbContext db, ITenantConte
     q = q.Where(x => x.StockOutType == "2");
     var dl = (dealerCode ?? "").Trim().ToUpperInvariant();
     if (dl.Length > 0) q = q.Where(x => x.DealerCode == dl);
-    var heads = await q.Take(2000).ToListAsync();
+    var heads = await q.Take(2000).AsNoTracking().ToListAsync();
     var ids = heads.Select(h => h.Id).ToList();
-    var lines = await db.PartStockOutLines.Where(x => x.OrgId == t.OrgId && ids.Contains(x.StockOutId)).ToListAsync();
+    var lines = await db.PartStockOutLines.Where(x => x.OrgId == t.OrgId && ids.Contains(x.StockOutId)).AsNoTracking().ToListAsync();
     var partCodes = lines.Select(l => l.PartCode).Distinct().ToList();
     var parts = await db.ServiceParts.Where(x => x.OrgId == t.OrgId && partCodes.Contains(x.PartCode))
         .Select(x => new { x.PartCode, x.Price, x.VAT }).ToListAsync();
@@ -114515,7 +114515,7 @@ app.MapGet("/api/reports/slow-moving-parts", async (AppDbContext db, ITenantCont
     var st = Math.Max(0, start ?? 0);
     var cnt = Math.Clamp(count ?? 50, 1, 500);
 
-    var inst = await db.PartInstances.Where(x => x.OrgId == t.OrgId && x.DateIn != null).ToListAsync();
+    var inst = await db.PartInstances.Where(x => x.OrgId == t.OrgId && x.DateIn != null).AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(dealerCode))
         inst = inst.Where(x => x.DealerCode == dealerCode!.Trim()).ToList();
     // MaxStockInDate theo tá»«ng phá»¥ tĂ¹ng.
@@ -114524,7 +114524,7 @@ app.MapGet("/api/reports/slow-moving-parts", async (AppDbContext db, ITenantCont
         .ToDictionary(g => g.Key, g => g.Max(x => x.DateIn!.Value).Date);
 
     var today = DateTime.Now.Date;
-    var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).ToListAsync();
+    var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var rows = parts.Where(p => p.PartCode != null && maxIn.ContainsKey(p.PartCode))
         .Select(p =>
         {
@@ -114615,8 +114615,8 @@ app.MapGet("/api/reports/part-stock-card", async (AppDbContext db, ITenantContex
     var dateDK = from.AddDays(-1);          // má»‘c Tá»’N Äáº¦U cá»§a nguá»“n
 
     var inst = await db.PartInstances.Where(x => x.OrgId == t.OrgId && x.DealerCode == dealer
-            && x.PartID == part.PartID && x.Status != "4" && x.Status != "5").ToListAsync();
-    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).ToListAsync();
+            && x.PartID == part.PartID && x.Status != "4" && x.Status != "5").AsNoTracking().ToListAsync();
+    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var lineByKey = lines.Where(l => l.PartCode != null)
         .GroupBy(l => l.StockInId + "|" + l.PartCode).ToDictionary(g => g.Key, g => g.First());
 
@@ -114722,8 +114722,8 @@ app.MapGet("/api/reports/part-in-out-balance", async (AppDbContext db, ITenantCo
     var isFifo = string.Equals(mcc, "FIFO", StringComparison.OrdinalIgnoreCase);
 
     var inst = await db.PartInstances.Where(x => x.OrgId == t.OrgId && x.DealerCode == dealer
-            && x.Status != "4" && x.Status != "5").ToListAsync();
-    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).ToListAsync();
+            && x.Status != "4" && x.Status != "5").AsNoTracking().ToListAsync();
+    var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var lineByKey = lines.Where(l => l.PartCode != null)
         .GroupBy(l => l.StockInId + "|" + l.PartCode).ToDictionary(g => g.Key, g => g.First());
     decimal Val(PartInstance x, decimal? price)
@@ -114817,7 +114817,7 @@ app.MapGet("/api/reports/part-min-quantity", async (AppDbContext db, ITenantCont
 
     // Tá»“n LUá»¸ Káº¾ tá»›i má»‘c: ["1900-01-01", effective] â€” Ä‘Ăºng khoáº£ng macro cá»§a nguá»“n.
     var inst = await db.PartInstances.Where(x => x.OrgId == t.OrgId && x.DealerCode == dealer
-            && x.Status != "4" && x.Status != "5").ToListAsync();
+            && x.Status != "4" && x.Status != "5").AsNoTracking().ToListAsync();
     var qtyIn = inst.Where(x => x.DateIn != null && x.DateIn.Value.Date <= effective)
         .GroupBy(x => x.PartID ?? "").ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
     var qtyOut = inst.Where(x => x.DateOut != null && x.DateOut.Value.Date <= effective)
@@ -114825,7 +114825,7 @@ app.MapGet("/api/reports/part-min-quantity", async (AppDbContext db, ITenantCont
 
     // Hai left join bá»‹ Ă©p INNER: phá»¥ tĂ¹ng pháº£i cĂ²n hiá»‡u lá»±c VĂ€ Ä‘Ăºng Ä‘áº¡i lĂ½.
     var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId
-            && p.FlagActive == "1" && p.DealerCode == dealer).ToListAsync();
+            && p.FlagActive == "1" && p.DealerCode == dealer).AsNoTracking().ToListAsync();
     var partById = parts.Where(p => p.PartID != null).GroupBy(p => p.PartID!)
         .ToDictionary(g => g.Key, g => g.First());
 
@@ -114943,7 +114943,7 @@ app.MapGet("/api/reports/reception-qty-by-period", async (AppDbContext db, ITena
     }
 
     var recs = await db.Receptions.Where(x => x.OrgId == t.OrgId && x.DealerCode == dealer
-            && x.CreatedDateTime >= from && x.CreatedDateTime <= to).ToListAsync();
+            && x.CreatedDateTime >= from && x.CreatedDateTime <= to).AsNoTracking().ToListAsync();
 
     // TĂ­ch Descartes cĂ³ kiá»ƒm soĂ¡t: má»—i phiáº¿u rÆ¡i vĂ o Má»ŒI rá»• chá»©a nĂ³ (Ä‘Ăºng nguá»“n).
     var items = buckets.Select(b => new
@@ -115124,11 +115124,11 @@ app.MapGet("/api/reports/ro-warranty-htmv", async (AppDbContext db, ITenantConte
     if (fromDate is not null) qy = qy.Where(x => x.CreatedAt >= fromDate.Value.Date);
     if (toDate is not null) qy = qy.Where(x => x.CreatedAt <= toDate.Value.Date.AddDays(1).AddSeconds(-1));
 
-    var heads = await qy.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var heads = await qy.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     var ids = heads.Select(x => x.Id).ToList();
 
     var svc = await db.WarrantyClaimServiceItems.Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     // ===== đŸ”´ #510 TRáº¢ Ná»¢ #502 â€” Sá» Äá»€ NGHá» Báº¢O HĂ€NH PHĂA HTC (`HTCROWNo`) =====
     // Nguá»“n SQL viáº¿t `(select dbo.ROWarrantyGetHTCWRID(srr.ROWID))` â€” hĂ m vĂ´ hÆ°á»›ng **chá»‰ cĂ³ trong DB**,
@@ -115166,7 +115166,7 @@ app.MapGet("/api/reports/ro-warranty-htmv", async (AppDbContext db, ITenantConte
         }
     }
     var prt = await db.WarrantyClaimPartItems.Where(i => i.OrgId == t.OrgId && ids.Contains(i.ClaimId))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     // VAT: dĂ²ng ÄANG CHáº Y cá»§a nguá»“n (comment `(1+1/VAT)` lĂ  cĂ´ng thá»©c sai, khĂ´ng port).
     decimal AmtS(WarrantyClaimServiceItem i) => (i.VAT ?? 0) == 0m ? (i.Factor ?? 0) * (i.Price ?? 0)
         : (i.Factor ?? 0) * (i.Price ?? 0) * (1m + (i.VAT ?? 0) / 100m);
@@ -115661,7 +115661,7 @@ app.MapGet("/api/reports/ro-revenue-part-shell", async (AppDbContext db, ITenant
     var from = fromDate.Value.Date;
     var to = toDate.Value.Date.AddDays(1).AddSeconds(-1);
 
-    var prm = (await db.DealerServiceOptions.Where(x => x.OrgId == t.OrgId).ToListAsync())
+    var prm = (await db.DealerServiceOptions.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(x => x.ParamCode).ToDictionary(g => g.Key, g => g.First().ParamValue);
     var shellCodes = (prm.TryGetValue("ListShellCode", out var sc) ? sc : "")
         .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
@@ -116005,7 +116005,7 @@ app.MapGet("/api/reports/inventory-out", async (AppDbContext db, ITenantContext 
             date = g.Key.StockOutDate, g.Key.PartCode, partName = g.Key.PartName, unit = g.Key.UnitCode,
             outQuantity = g.Sum(x => x.Quantity), inPrice = g.Key.Price ?? 0, roNo = g.Key.RONo,
         }
-    ).OrderByDescending(x => x.date).Take(2000).ToListAsync();
+    ).OrderByDescending(x => x.date).Take(2000).AsNoTracking().ToListAsync();
 
     return Results.Ok(new { count = rows.Count, items = rows,
         sourceUsesPartInstanceMiniUsesLine = "nguon gom theo lo (Ser_Inv_PartInstance), Mini gom theo dong phieu xuat (PartStockOutLine) â€” cung y nghia so lieu, khac muc chi tiet lo" });
@@ -116794,20 +116794,20 @@ app.MapGet("/api/campaignmarketings/for-ro-batch", async (AppDbContext db, ITena
     if (wantedRoNos.Count == 0) return Results.BadRequest(new { error = "roNos rong" });
     DateTime? effDateParam = DateTime.TryParse(effDate, out var ed) ? ed : (DateTime?)null;
 
-    var ros = await db.RepairOrders.Where(x => x.OrgId == t.OrgId && wantedRoNos.Contains(x.RONo)).ToListAsync();
+    var ros = await db.RepairOrders.Where(x => x.OrgId == t.OrgId && wantedRoNos.Contains(x.RONo)).AsNoTracking().ToListAsync();
     var foundRoNos = ros.Select(x => x.RONo).ToHashSet();
     var missingRoNos = wantedRoNos.Where(x => !foundRoNos.Contains(x)).ToList();
 
     var carIds = ros.Select(x => x.CarID).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
-    var cars = await db.ServiceCars.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarID)).ToListAsync();
+    var cars = await db.ServiceCars.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarID)).AsNoTracking().ToListAsync();
     var carsByCarId = cars.ToDictionary(x => x.CarID!, x => x);
 
-    var cams = await db.CampaignMarketings.Where(x => x.OrgId == t.OrgId && x.CamMarketingStatus == StatusActive).ToListAsync();
+    var cams = await db.CampaignMarketings.Where(x => x.OrgId == t.OrgId && x.CamMarketingStatus == StatusActive).AsNoTracking().ToListAsync();
     var camNos = cams.Select(c => c.CamMarketingNo).ToList();
-    var plateRows = await db.CampaignMarketingPlateNos.Where(x => x.OrgId == t.OrgId && camNos.Contains(x.CamNo)).ToListAsync();
-    var dealerRows = await db.CampaignMarketingDealers.Where(x => x.OrgId == t.OrgId && camNos.Contains(x.CamNo)).ToListAsync();
-    var vinRows = await db.CampaignMarketingVins.Where(x => x.OrgId == t.OrgId && camNos.Contains(x.CamNo)).ToListAsync();
-    var fullVinRows = await db.CampaignMarketingFullVins.Where(x => x.OrgId == t.OrgId && camNos.Contains(x.CamNo)).ToListAsync();
+    var plateRows = await db.CampaignMarketingPlateNos.Where(x => x.OrgId == t.OrgId && camNos.Contains(x.CamNo)).AsNoTracking().ToListAsync();
+    var dealerRows = await db.CampaignMarketingDealers.Where(x => x.OrgId == t.OrgId && camNos.Contains(x.CamNo)).AsNoTracking().ToListAsync();
+    var vinRows = await db.CampaignMarketingVins.Where(x => x.OrgId == t.OrgId && camNos.Contains(x.CamNo)).AsNoTracking().ToListAsync();
+    var fullVinRows = await db.CampaignMarketingFullVins.Where(x => x.OrgId == t.OrgId && camNos.Contains(x.CamNo)).AsNoTracking().ToListAsync();
     var plateByCam = plateRows.GroupBy(x => x.CamNo).ToDictionary(g => g.Key, g => g.ToList());
     var dealerByCam = dealerRows.GroupBy(x => x.CamNo).ToDictionary(g => g.Key, g => g.ToList());
     var vinByCam = vinRows.GroupBy(x => x.CamNo).ToDictionary(g => g.Key, g => g.ToList());
@@ -116878,7 +116878,7 @@ app.MapGet("/api/campaignmarketings/for-car", async (AppDbContext db, ITenantCon
         return Results.Ok(new { count = 0, rows = Array.Empty<object>(), reason = "BRAND_NOT_HYUNDAI", brand });
 
     var cams = await db.CampaignMarketings
-        .Where(x => x.OrgId == t.OrgId && x.CamMarketingStatus == StatusActive).ToListAsync();
+        .Where(x => x.OrgId == t.OrgId && x.CamMarketingStatus == StatusActive).AsNoTracking().ToListAsync();
 
     // Äiá»u kiá»‡n Báº¢O HĂ€NH â€” nguá»“n CĂ“ ngoáº·c Ä‘Ăºng, port giá»¯ nguyĂªn ngá»¯ nghÄ©a.
     DateTime? wrd = car.WarrantyRegistrationDate;
@@ -116950,7 +116950,7 @@ app.MapGet("/api/sermstcolors", async (AppDbContext db, ITenantContext t,
     var total = await qy.CountAsync();
     var skip = recordStart is > 0 ? recordStart!.Value : 0;
     var take = recordCount is > 0 and <= 2000 ? recordCount!.Value : 500;
-    var items = await qy.OrderBy(x => x.ColorCode).ThenBy(x => x.Id).Skip(skip).Take(take).ToListAsync();
+    var items = await qy.OrderBy(x => x.ColorCode).ThenBy(x => x.Id).Skip(skip).Take(take).AsNoTracking().ToListAsync();
     return Results.Ok(new
     {
         count = items.Count, total, skip, take, items,
@@ -117176,12 +117176,12 @@ app.MapGet("/api/appointments/lookup", async (AppDbContext db, ITenantContext t,
         });
 
     var app = await db.ServiceAppointments.FirstAsync(x => x.Id == picked.Id);
-    var svc = await db.AppointmentServiceItems.Where(i => i.OrgId == t.OrgId && i.AppNo == app.AppNo).ToListAsync();
+    var svc = await db.AppointmentServiceItems.Where(i => i.OrgId == t.OrgId && i.AppNo == app.AppNo).AsNoTracking().ToListAsync();
     // #1500 VĂ Ná»¢: nguá»“n `Ser_App_GetX_New20190624` tráº£ BA báº£ng â€” báº£ng thá»© ba lĂ  `Ser_AppPartItems`
     //   (`zzB_Select_Ser_AppPartItems_zzE`, `BizCarSv.Tab.cs:2937`). Báº£n port cÅ© tráº£ `partItems` Rá»–NG
     //   ("Mini chÆ°a mĂ´ hĂ¬nh hoĂ¡ Ser_AppPartItems â‡’ ghi Ná»¢") â€” nhÆ°ng entity `AppointmentPartItem` ÄĂƒ cĂ³
     //   tá»« lĂ¢u (dĂ¹ng á»Ÿ `/api/appointments/{no}/items` #544). Nay echo Ä‘Ăºng nhÆ° route twin Ä‘Ă³.
-    var partRows = await db.AppointmentPartItems.Where(i => i.OrgId == t.OrgId && i.AppNo == app.AppNo).ToListAsync();
+    var partRows = await db.AppointmentPartItems.Where(i => i.OrgId == t.OrgId && i.AppNo == app.AppNo).AsNoTracking().ToListAsync();
     var partCodes = partRows.Select(x => x.PartCode).Where(x => x != null).Select(x => x!).ToList();
     var partMaster = await db.ServiceParts.Where(m => m.OrgId == t.OrgId && partCodes.Contains(m.PartCode))
         .Select(m => new { m.PartCode, m.PartName, m.Unit }).ToListAsync();
@@ -117592,7 +117592,7 @@ app.MapGet("/api/repairorders/status-list-wh-masked", async (AppDbContext db, IT
         query = query.Where(x => x.ActualDeliveryDate != null && x.ActualDeliveryDate.Value.Date == adDate.Date);
 
     // Vi FIX #415: SAP TRUOC roi moi cat.
-    var items = await query.OrderByDescending(x => x.CheckInDate).Take(500).ToListAsync();
+    var items = await query.OrderByDescending(x => x.CheckInDate).Take(500).AsNoTracking().ToListAsync();
 
     return Results.Ok(new
     {
@@ -117631,7 +117631,7 @@ app.MapGet("/api/repairorders/status-list-with-parts", async (AppDbContext db, I
         query = query.Where(x => x.CheckInDate != null && x.CheckInDate.Value.Date == ciDate.Date);   // #899: mot lop loc ngay DUY NHAT, ap tren tap DA sap dung (vs nguon: hai lop, mot lop chet)
 
     // Vi FIX #415: SAP TRUOC roi moi cat â€” khong TOP truoc ORDER BY nhu nguon.
-    var items = await query.OrderByDescending(x => x.CheckInDate).Take(500).ToListAsync();
+    var items = await query.OrderByDescending(x => x.CheckInDate).Take(500).AsNoTracking().ToListAsync();
 
     return Results.Ok(new
     {
@@ -118845,7 +118845,7 @@ app.MapGet("/api/report/total-stockin", async (AppDbContext db, ITenantContext t
                   SUMAMOUNT = g.Sum(x => (x.spi.Quantity) * (x.spi.SIPrice ?? 0m)
                                        + (x.spi.Quantity) * (x.spi.SIPrice ?? 0m) * 0.01m * (x.sidd != null ? x.sidd.Vat : 0m)),
               };
-    var items = await qry.ToListAsync();
+    var items = await qry.AsNoTracking().ToListAsync();
     return Results.Ok(new { count = items.Count, items,
         onlyLiveConfirmed1533 = "#1533: Ser_InvReportTotalStockInRpt â€” BizCarSv.Inventory.Report.cs:4598, LIVE xac nhan qua HTCWSCarSv/WSCarSv.asmx.cs:13641",
         startsFromPartInstanceNotStockIn = "Nguon di tu ser_inv_PartInstance spi (tung TEM phu tung) roi moi noi xuong dong phieu nhap â€” KHAC bao cao chi tiet #666 di tu Ser_Inv_StockIn so (phieu) => hai bao cao KHONG cong ra nhau",
@@ -118909,7 +118909,7 @@ app.MapGet("/api/report/total-stockin-wh", async (AppDbContext db, ITenantContex
                   SUMAMOUNT = g.Sum(x => (x.spi.Quantity) * (x.spi.SIPrice ?? 0m)
                                        + (x.spi.Quantity) * (x.spi.SIPrice ?? 0m) * 0.01m * (x.sidd != null ? x.sidd.Vat : 0m)),
               };
-    var items = await qry.ToListAsync();
+    var items = await qry.AsNoTracking().ToListAsync();
     return Results.Ok(new { count = items.Count, items,
         onlyLiveConfirmed1538 = "#1538: Ser_InvReportTotalStockInRpt_WH â€” BizCarSv.WH.cs:9359, LIVE xac nhan qua HTCWSCarSv/WSCarSv.asmx.cs:30318 (goi thang khong hau to)",
         whTwinIdentical = true,
@@ -119870,7 +119870,7 @@ app.MapGet("/api/stockouts/search-wh", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(status)) qy = qy.Where(x => x.Status == status);
     if (!string.IsNullOrWhiteSpace(stockOutType)) qy = qy.Where(x => x.StockOutType == stockOutType!.Trim());
 
-    var heads = await qy.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var heads = await qy.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     var ids = heads.Select(h => h.Id).ToList();
     var allLines = await db.ServiceStockOutLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.ServiceStockOutId))
         .Select(l => new { l.ServiceStockOutId, l.PartCode, l.PartName, l.Quantity, l.Price }).ToListAsync();
@@ -119969,7 +119969,7 @@ app.MapGet("/api/stockins/search-wh", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(supplierCode)) qy = qy.Where(x => x.SupplierCode == supplierCode!.Trim());
     if (!string.IsNullOrWhiteSpace(status)) qy = qy.Where(x => x.Status == status);
 
-    var heads = await qy.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var heads = await qy.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     var supCodes = heads.Select(h => h.SupplierCode).Where(x => x != null).Distinct().ToList();
     var sups = await db.SerMstSuppliers.Where(x => x.OrgId == t.OrgId && supCodes.Contains(x.SupplierCode))
         .Select(x => new { x.SupplierCode, x.SupplierName }).ToListAsync();
@@ -120258,7 +120258,7 @@ app.MapGet("/api/rowarranty-reports/htc", async (AppDbContext db, ITenantContext
     if (!string.IsNullOrWhiteSpace(plateNo)) qy = qy.Where(x => x.PlateNo == plateNo!.Trim().ToUpperInvariant());
     if (!string.IsNullOrWhiteSpace(status)) qy = qy.Where(x => x.WarrantyStatus == status);
 
-    var claims = await qy.OrderBy(x => x.Id).Take(500).ToListAsync();
+    var claims = await qy.OrderBy(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     var roNos = claims.Select(c => c.RONo).Where(x => x != null).Distinct().ToList();
     var ros = await db.RepairOrders.Where(r => r.OrgId == t.OrgId && roNos.Contains(r.RONo))
         .Select(r => new { r.RONo, r.Vin, r.LicensePlate }).ToListAsync();
@@ -120650,7 +120650,7 @@ app.MapGet("/api/receptions/search-carsv", async (AppDbContext db, ITenantContex
     var total = await qy.CountAsync();
     var skip = recordStart is > 0 ? recordStart!.Value : 0;
     var take = recordCount is > 0 and <= 1000 ? recordCount!.Value : 500;
-    var heads = await qy.OrderBy(x => x.ReceptionFNo).Skip(skip).Take(take).ToListAsync();
+    var heads = await qy.OrderBy(x => x.ReceptionFNo).Skip(skip).Take(take).AsNoTracking().ToListAsync();
 
     var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId)
         .Select(c => new { c.FrameNo, c.PlateNo, c.ModelCode, c.TradeMark, c.EngineNo, c.ColorCode, c.ProductYear })
@@ -120741,7 +120741,7 @@ app.MapGet("/api/tab/receptions", async (AppDbContext db, ITenantContext t,
     var total = await qy.CountAsync();
     var skip = recordStart is > 0 ? recordStart!.Value : 0;
     var take = recordCount is > 0 and <= 1000 ? recordCount!.Value : 500;
-    var heads = await qy.OrderBy(x => x.ReceptionFNo).Skip(skip).Take(take).ToListAsync();
+    var heads = await qy.OrderBy(x => x.ReceptionFNo).Skip(skip).Take(take).AsNoTracking().ToListAsync();
     var nos = heads.Select(x => x.ReceptionFNo).ToList();
 
     var details = await db.ReceptionDetails.Where(x => x.OrgId == t.OrgId && nos.Contains(x.ReceptionFNo))
@@ -121369,7 +121369,7 @@ app.MapGet("/api/roattachfiles", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(roNo)) qy = qy.Where(x => x.RONo == roNo!.Trim().ToUpperInvariant());
     if (!string.IsNullOrWhiteSpace(roFileType)) qy = qy.Where(x => x.ROFileType == roFileType!.Trim());
 
-    var all = await qy.OrderBy(x => x.RONo).ThenByDescending(x => x.ROFileType).ThenBy(x => x.Id).ToListAsync();
+    var all = await qy.OrderBy(x => x.RONo).ThenByDescending(x => x.ROFileType).ThenBy(x => x.Id).AsNoTracking().ToListAsync();
 
     // Nguá»“n: Count(0) cháº¡y trĂªn báº£ng DISTINCT(ROID, ROFileType) â‡’ Ä‘áº¿m Cáº¶P, khĂ´ng Ä‘áº¿m FILE.
     var distinctPairs = all.Select(x => new { x.RONo, x.ROFileType }).Distinct().Count();
@@ -122077,7 +122077,7 @@ app.MapGet("/api/serassignmentworks", async (AppDbContext db, ITenantContext t, 
 {
     var qy = db.SerAssignmentWorks.Where(x => x.OrgId == t.OrgId);
     if (!string.IsNullOrWhiteSpace(roNo)) qy = qy.Where(x => x.RONo == roNo!.Trim());
-    var items = await qy.OrderByDescending(x => x.Id).Take(200).ToListAsync();
+    var items = await qy.OrderByDescending(x => x.Id).Take(200).AsNoTracking().ToListAsync();
     return Results.Ok(new { count = items.Count, items });
 }).RequireAuthorization();
 
@@ -122548,7 +122548,7 @@ app.MapGet("/api/serassignmentworks/search", async (AppDbContext db, ITenantCont
         qy = qy.Where(x => ids.Contains(x.w.Id));
     }
 
-    var rows = await qy.ToListAsync();
+    var rows = await qy.AsNoTracking().ToListAsync();
 
     if (onDate is not null)
     {
@@ -122955,10 +122955,10 @@ app.MapGet("/api/serviceitems/workarising", async (AppDbContext db, ITenantConte
     if (!string.IsNullOrWhiteSpace(serName)) qy = qy.Where(x => x.SerName != null && x.SerName!.Contains(serName!.Trim()));
     if (!string.IsNullOrWhiteSpace(flagActive)) qy = qy.Where(x => x.FlagActive == flagActive!.Trim());
 
-    var svcs = await qy.ToListAsync();
+    var svcs = await qy.AsNoTracking().ToListAsync();
     var codes = svcs.Select(x => x.SerCode).ToList();
     var arising = await db.ExtraWorkMsts.Where(x => x.OrgId == t.OrgId && codes.Contains(x.ExtraWorkCode))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     // inner join cá»§a nguá»“n: dá»‹ch vá»¥ khĂ´ng cĂ³ Ä‘á»‹nh má»©c phĂ¡t sinh thĂ¬ BIáº¾N Máº¤T.
     var joined = svcs.Join(arising, x => x.SerCode, y => y.ExtraWorkCode, (x, y) => new
@@ -124167,7 +124167,7 @@ app.MapGet("/api/maintext", async (AppDbContext db, ITenantContext t, string? st
     // Nguá»“n `StoF_MaintainMain_Get(cboStorage)` lá»c theo KHO HIá»†N Táº I cá»§a xe.
     if (!string.IsNullOrWhiteSpace(storage)) q = q.Where(m => m.StorageCodeCurrent == storage);
     if (!string.IsNullOrWhiteSpace(sfMtnNo)) q = q.Where(m => m.SfMtnNo == sfMtnNo);
-    var rows = await q.OrderByDescending(m => m.Id).Take(500).ToListAsync();
+    var rows = await q.OrderByDescending(m => m.Id).Take(500).AsNoTracking().ToListAsync();
     var slipNos = rows.Select(r => r.SfMtnNo).Distinct().ToList();
     // đŸ”´ Luáº­t HIá»‚N THá» cá»§a nguá»“n (`FrmMaintenanceWarehouse.cs:99`): `MtnExtStartDTime` bá»‹ GHI ÄĂˆ báº±ng
     //    `APPROVEEVALDATETIME` cá»§a phiáº¿u báº£o trĂ¬ cĂ¹ng `SF_MtnNo` â€” KHĂ”NG pháº£i giá» báº¥m nĂºt.
@@ -124405,11 +124405,11 @@ app.MapGet("/api/smviolates", async (AppDbContext db, ITenantContext t, string? 
     if (!string.IsNullOrWhiteSpace(salesman)) q = q.Where(v => v.SalesManCode == salesman);
     if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(v => v.DealerCode == dealer);
     if (!string.IsNullOrWhiteSpace(type)) q = q.Where(v => v.ViolateTypeId == type);
-    var raw = await q.OrderByDescending(v => v.Id).Take(500).ToListAsync();
-    var smMap = (await db.SalesMen.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var raw = await q.OrderByDescending(v => v.Id).Take(500).AsNoTracking().ToListAsync();
+    var smMap = (await db.SalesMen.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SalesManCode).ToDictionary(g => g.Key, g => g.First());
-    var smTypes = await db.SalesManTypes.Where(s => s.OrgId == t.OrgId).ToListAsync();
-    var vTypes = await db.MstViolateTypes.Where(x => x.OrgId == t.OrgId).ToListAsync();
+    var smTypes = await db.SalesManTypes.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+    var vTypes = await db.MstViolateTypes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var vTypeMap = vTypes.GroupBy(x => x.ViolateTypeId ?? "").ToDictionary(g => g.Key, g => g.First().ViolateTypeName);
     string? ResolveSMTypeName(SalesManViolate v)
     {
@@ -125253,7 +125253,7 @@ app.MapGet("/api/reqpaymentdiscounts", async (AppDbContext db, ITenantContext t,
     if (!string.IsNullOrWhiteSpace(status)) qry = qry.Where(x => x.PmtDctStatus == status);
     if (!string.IsNullOrWhiteSpace(dlrSignStatus)) qry = qry.Where(x => x.DlrSignStatus == dlrSignStatus);
     if (!string.IsNullOrWhiteSpace(htcSignStatus)) qry = qry.Where(x => x.HTCSignStatus == htcSignStatus);
-    var heads = await qry.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+    var heads = await qry.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
     var ids = heads.Select(x => x.Id).ToList();
     // Cá»™ng á»Ÿ phĂ­a client: SQLite (fallback) khĂ´ng SUM Ä‘Æ°á»£c decimal.
     var agg = (await db.ReqPaymentDiscountLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.ReqId))
@@ -125534,7 +125534,7 @@ app.MapGet("/api/reports/dealer-cars-summary", async (
         .Where(d => pattern is null || (d.BUCode ?? "").ToUpperInvariant().StartsWith(pattern))
         .Select(d => d.DealerCode).ToHashSet();
 
-    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+    var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
     var beforeScope = cars.Count;
     cars = cars.Where(c => c.DealerCode != null && scope.Contains(c.DealerCode)).ToList();
     var droppedByDealerJoin = beforeScope - cars.Count;
@@ -125569,9 +125569,9 @@ app.MapGet("/api/reports/dealer-cars-summary", async (
     var sos = await db.SalesOrders.Where(o => o.OrgId == t.OrgId && soCodes.Contains(o.SoCode))
         .Select(o => new { o.SoCode, o.OrderType, o.DealerCode, o.Status, o.ProductionMonth, o.ExpectedMonth }).ToListAsync();
     var plNos = cars.Where(c => c.PackingListNo != null).Select(c => c.PackingListNo!).Distinct().ToList();
-    var pls = await db.PackingLists.Where(p => p.OrgId == t.OrgId && plNos.Contains(p.PLNo)).ToListAsync();
+    var pls = await db.PackingLists.Where(p => p.OrgId == t.OrgId && plNos.Contains(p.PLNo)).AsNoTracking().ToListAsync();
     var declNos = cars.Where(c => c.DeclarationNo != null).Select(c => c.DeclarationNo!).Distinct().ToList();
-    var tkhqs = await db.CtTkhqs.Where(k => k.OrgId == t.OrgId && declNos.Contains(k.DeclarationNo)).ToListAsync();
+    var tkhqs = await db.CtTkhqs.Where(k => k.OrgId == t.OrgId && declNos.Contains(k.DeclarationNo)).AsNoTracking().ToListAsync();
 
     var pageVinList = cars.Select(c => c.VIN).ToList();
     var grtDetails = await db.BankGuaranteeDtls
@@ -125675,7 +125675,7 @@ app.MapGet("/api/reports/pivot-instock-by-htcv-invoice", async (
     var toEnd = to.AddDays(1);   // so sĂ¡nh khoáº£ng ngĂ y, khĂ´ng `==`
 
     var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.VIN != ""
-        && c.StoreDate != null && c.StoreDate < toEnd).ToListAsync();
+        && c.StoreDate != null && c.StoreDate < toEnd).AsNoTracking().ToListAsync();
     var vins = cars.Select(c => c.VIN).Distinct().ToList();
 
     var invDtls = await db.VatHtcInvoiceDetails.Where(d => d.OrgId == t.OrgId && vins.Contains(d.VIN)
@@ -125702,15 +125702,15 @@ app.MapGet("/api/reports/pivot-instock-by-htcv-invoice", async (
         }
     }
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var colors = (await db.MstCarColors.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => (s.ModelCode, s.ColorCode)).ToDictionary(g => g.Key, g => g.First());
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
-    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(p => p.ProvinceCode).ToDictionary(g => g.Key, g => g.First());
-    var areas = (await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync())
+    var areas = (await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(a => a.AreaCode).ToDictionary(g => g.Key, g => g.First());
 
     // DutyCompletePercent â€” #5800: dĂ¹ng helper chung DutyCompletedInfoAsync (báº£n Ä‘áº§u #5798 lá»c header báº£o lĂ£nh
@@ -125890,7 +125890,7 @@ app.MapGet("/api/reports/pivot-ordsalesdetail-by-htcv-invoice", async (
     var d2100 = new DateTime(2100, 1, 1); var d1900 = new DateTime(1900, 1, 1);
 
     var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.CarCancelType == "NONE"
-        && c.CarId != null && c.CarId != "").ToListAsync();
+        && c.CarId != null && c.CarId != "").AsNoTracking().ToListAsync();
     var soLines = await (from l in db.SalesOrderLines
                          join o in db.SalesOrders on l.SalesOrderId equals o.Id
                          where l.OrgId == t.OrgId && o.OrgId == t.OrgId
@@ -125906,10 +125906,10 @@ app.MapGet("/api/reports/pivot-ordsalesdetail-by-htcv-invoice", async (
     var liveVhdVins = (await db.VatHtcInvoiceDetails.Where(d => d.OrgId == t.OrgId && vins.Contains(d.VIN)
         && d.HTCStatusDetail != "R" && d.HTCStatusDetail != "C").Select(d => d.VIN).ToListAsync())
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
-    var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId).ToListAsync()).ToDictionary(d => d.Id);
+    var deals = (await db.DealerDeals.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(d => d.Id);
     var carIdsAll = cars.Select(c => c.CarId!).Distinct().ToList();
     var dealDtlByCar = (await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId && carIdsAll.Contains(d.CarId))
-        .ToListAsync()).GroupBy(d => d.CarId).ToDictionary(g => g.Key, g => g.ToList());
+        .AsNoTracking().ToListAsync()).GroupBy(d => d.CarId).ToDictionary(g => g.Key, g => g.ToList());
     List<DealerDealDetail> DealDtls(string cid) => dealDtlByCar.TryGetValue(cid, out var l) ? l : new();
 
     // #tbl_Filter (DISTINCT)
@@ -125979,15 +125979,15 @@ app.MapGet("/api/reports/pivot-ordsalesdetail-by-htcv-invoice", async (
         g => g.SelectMany(d => ivF.TryGetValue(d.HTCInvoiceCode, out var ds) ? ds : new List<DateTime?> { null }).ToList(),
         StringComparer.OrdinalIgnoreCase);
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var colors = (await db.MstCarColors.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => (s.ModelCode, s.ColorCode)).ToDictionary(g => g.Key, g => g.First());
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
-    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(p => p.ProvinceCode).ToDictionary(g => g.Key, g => g.First());
-    var areas = (await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync())
+    var areas = (await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(a => a.AreaCode).ToDictionary(g => g.Key, g => g.First());
 
     var rows = new List<object>();
@@ -126103,7 +126103,7 @@ app.MapGet("/api/reports/pivot-vathtcvinvoice-by-month", async (
         .Select(c => c.VIN).Distinct().ToListAsync();
     var dtlF = await db.VatHtcInvoiceDetails.Where(d => d.OrgId == t.OrgId && d.HTCStatusDetail == "F"
         && vinsAll.Contains(d.VIN)).Select(d => new { d.VIN, d.HTCInvoiceCode }).ToListAsync();
-    var hdrByCode = (await db.VatHtcInvoices.Where(h => h.OrgId == t.OrgId).ToListAsync())
+    var hdrByCode = (await db.VatHtcInvoices.Where(h => h.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(h => h.HTCInvoiceCode).ToDictionary(g => g.Key, g => g.ToList());
     var filterVins = new List<string>();
     foreach (var d in dtlF)
@@ -126112,30 +126112,30 @@ app.MapGet("/api/reports/pivot-vathtcvinvoice-by-month", async (
                 if (h.HTCInvoiceDate != null && h.HTCInvoiceDate >= from) filterVins.Add(d.VIN);
 
     var cars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.CarId != null && c.CarId != "")
-        .ToListAsync()).GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase)
+        .AsNoTracking().ToListAsync()).GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     // SELECT chĂ­nh: má»—i dĂ²ng #tbl_Filter Ă— TOĂ€N Bá»˜ vhd(status not R/C) cá»§a VIN Ä‘Ă³ Ă— vh(status not R/C).
     var dtlLive = await db.VatHtcInvoiceDetails.Where(d => d.OrgId == t.OrgId
-        && d.HTCStatusDetail != "R" && d.HTCStatusDetail != "C").ToListAsync();
+        && d.HTCStatusDetail != "R" && d.HTCStatusDetail != "C").AsNoTracking().ToListAsync();
     var dtlLiveByVin = dtlLive.GroupBy(d => d.VIN, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
     var hdrLive = (await db.VatHtcInvoices.Where(h => h.OrgId == t.OrgId
-        && h.VatHTCStatus != "R" && h.VatHTCStatus != "C").ToListAsync())
+        && h.VatHTCStatus != "R" && h.VatHTCStatus != "C").AsNoTracking().ToListAsync())
         .GroupBy(h => h.HTCInvoiceCode).ToDictionary(g => g.Key, g => g.ToList());
 
     var carsForDci = filterVins.Where(cars.ContainsKey).Select(v => cars[v]).ToList();
     var dci = await DutyCompletedInfoAsync(db, t.OrgId, carsForDci);
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var colors = (await db.MstCarColors.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => (s.ModelCode, s.ColorCode)).ToDictionary(g => g.Key, g => g.First());
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
-    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(p => p.ProvinceCode).ToDictionary(g => g.Key, g => g.First());
-    var areas = (await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync())
+    var areas = (await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(a => a.AreaCode).ToDictionary(g => g.Key, g => g.First());
 
     var rows = new List<object>();
@@ -126233,20 +126233,20 @@ app.MapGet("/api/reports/pivot-tonhoso", async (
             && (c.StatusMortageEnd == "A" || c.StatusMortageEnd == "F")
             && (c.MortageEndDate == null)
             && c.StoreDate != null)
-        .ToListAsync())
+        .AsNoTracking().ToListAsync())
         .Where(c => string.CompareOrdinal(D4(c.StoreDate!.Value), storeKey) >= 0)
         .Select(c => c.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-    var cars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && filterVins.Contains(c.VIN)).ToListAsync())
+    var cars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && filterVins.Contains(c.VIN)).AsNoTracking().ToListAsync())
         .GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
-    var loaiThungs = (await db.LoaiThungMsts.Where(l => l.OrgId == t.OrgId).ToListAsync())
+    var loaiThungs = (await db.LoaiThungMsts.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(l => l.LoaiThung).ToDictionary(g => g.Key, g => g.First());
 
     // #tbl_Car_Car_DeliveryOutDate â€” khĂ´ng distinct, cĂ³ thá»ƒ nhiá»u dĂ²ng/VIN.
@@ -126259,12 +126259,12 @@ app.MapGet("/api/reports/pivot-tonhoso", async (
                               && hdr0.TranspReqType == "CARTRANSPORT"
                         select new { sdm.VIN, hdr0.RefOrdNo }).ToListAsync();
     var doNos = dlvCars.Where(x => x.RefOrdNo != null).Select(x => x.RefOrdNo!).Distinct().ToList();
-    var dos = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId && doNos.Contains(d.DoNo)).ToListAsync())
+    var dos = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId && doNos.Contains(d.DoNo)).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.DoNo);
     var doIds = dos.Values.Select(d => d.Id).ToList();
     var doCars = await db.DeliveryOrderCars.Where(dc => dc.OrgId == t.OrgId && doIds.Contains(dc.DoId)
             && dc.ConfirmStatus != "R" && dc.ConfirmStatus != "C")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     var doCarsByDoIdVin = doCars.ToLookup(dc => (dc.DoId, dc.Vin.ToUpperInvariant()));
     var deliveryOutByVin = new Dictionary<string, List<DateTime?>>(StringComparer.OrdinalIgnoreCase);
     foreach (var x in dlvCars)
@@ -126381,7 +126381,7 @@ app.MapGet("/api/reports/car-vin-for-rd-invoice", async (
     var cars = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId
             && c.MortageBankCode == "HTC.HO" && c.RedeemDate != null && c.MortageEndDate == null
             && c.DocumentsStatus == "A")
-        .ToListAsync())
+        .AsNoTracking().ToListAsync())
         .Where(c => vinFilter.Length == 0 || string.Equals(c.VIN, vinFilter, StringComparison.OrdinalIgnoreCase))
         .ToList();
     var vins = cars.Select(c => c.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -126392,10 +126392,10 @@ app.MapGet("/api/reports/car-vin-for-rd-invoice", async (
         .Select(r => r.VIN!).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     var docReqHdr = (await db.DocReqs.Where(d => d.OrgId == t.OrgId && d.Status != "R" && d.Status != "C")
-        .ToListAsync()).ToDictionary(d => d.Id);
+        .AsNoTracking().ToListAsync()).ToDictionary(d => d.Id);
     var docReqCarsByVin = (await db.DocReqCars.Where(x => x.OrgId == t.OrgId && vins.Contains(x.Vin)
             && x.DRDtlStatus != "R" && x.DRDtlStatus != "C")
-        .ToListAsync()).GroupBy(x => x.Vin, StringComparer.OrdinalIgnoreCase)
+        .AsNoTracking().ToListAsync()).GroupBy(x => x.Vin, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => g.Where(x => docReqHdr.ContainsKey(x.DocReqId)).ToList(), StringComparer.OrdinalIgnoreCase);
 
     // #tbl_Car_VIN_Filter: pháº£i cĂ³ â‰¥1 dĂ²ng DRDtlStatus='A2' (riĂªng bÆ°á»›c lá»c nĂ y, KHĂ”NG dĂ¹ng param).
@@ -126418,7 +126418,7 @@ app.MapGet("/api/reports/car-vin-for-rd-invoice", async (
                           join h0 in db.VatHtcInvoices on d.HTCInvoiceCode equals h0.HTCInvoiceCode into hj
                           from h in hj.DefaultIfEmpty()
                           select new { d, h = (h != null && h.VatHTCStatus != "R" && h.VatHTCStatus != "C") ? h : null })
-        .ToListAsync()).GroupBy(x => x.d.VIN, StringComparer.OrdinalIgnoreCase)
+        .AsNoTracking().ToListAsync()).GroupBy(x => x.d.VIN, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
     var tcgByVin = (await (from d in db.VatTcgInvoiceDetails
@@ -126426,17 +126426,17 @@ app.MapGet("/api/reports/car-vin-for-rd-invoice", async (
                           join h0 in db.VatTcgInvoices on d.TCGInvoiceCode equals h0.TCGInvoiceCode into hj
                           from h in hj.DefaultIfEmpty()
                           select new { d, h = (h != null && h.VatTCGStatus != "R" && h.VatTCGStatus != "C") ? h : null })
-        .ToListAsync()).GroupBy(x => x.d.VIN, StringComparer.OrdinalIgnoreCase)
+        .AsNoTracking().ToListAsync()).GroupBy(x => x.d.VIN, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
     var contractByCar = (await db.DealerContractDetails.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarId)
             && x.ContractDetailStatus != "R" && x.ContractDetailStatus != "C")
-        .ToListAsync()).GroupBy(x => x.CarId).ToDictionary(g => g.Key, g => g.ToList());
+        .AsNoTracking().ToListAsync()).GroupBy(x => x.CarId).ToDictionary(g => g.Key, g => g.ToList());
 
     var transpByCar = (await db.TransportMinutesCars.Where(x => x.OrgId == t.OrgId && x.CarId != null && carIds.Contains(x.CarId)
             && x.DtlStatus != "R" && x.DtlStatus != "C")
-        .ToListAsync()).GroupBy(x => x.CarId!).ToDictionary(g => g.Key, g => g.ToList());
-    var transpHdr = (await db.TransportMinutes.Where(x => x.OrgId == t.OrgId).ToListAsync()).ToDictionary(x => x.Id);
+        .AsNoTracking().ToListAsync()).GroupBy(x => x.CarId!).ToDictionary(g => g.Key, g => g.ToList());
+    var transpHdr = (await db.TransportMinutes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(x => x.Id);
 
     var pmpdGuaranteeSumByVin = (await (from pd in db.PmtPaymentDetails
                                        join p in db.PmtPayments on pd.PaymentNo equals p.PaymentNo
@@ -126445,9 +126445,9 @@ app.MapGet("/api/reports/car-vin-for-rd-invoice", async (
                                        select new { pd.CarId, pd.Amount }).ToListAsync())
         .GroupBy(x => x.CarId!).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount ?? 0m));
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
 
     var rows = new List<object>();
@@ -126611,7 +126611,7 @@ app.MapGet("/api/reports/car-vin-for-req-mortgage", async (
         var d0 = mmsDocReqApprDTime.Value.Date; var d1 = d0.AddDays(1);
         q = q.Where(c => c.MMSDocReqApprDTime != null && c.MMSDocReqApprDTime >= d0 && c.MMSDocReqApprDTime < d1);
     }
-    var cars = await q.ToListAsync();
+    var cars = await q.AsNoTracking().ToListAsync();
     if (!string.IsNullOrWhiteSpace(orderNoMnfPlMMS))
         cars = cars.Where(c => (c.OrderNoMnfPlMMS ?? "").Contains(orderNoMnfPlMMS!.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
     if (!string.IsNullOrWhiteSpace(mmsDocReqNo))
@@ -126633,10 +126633,10 @@ app.MapGet("/api/reports/car-vin-for-req-mortgage", async (
     // VĂ²ng Ä‘á»i tháº¿ cháº¥p/giáº£i cháº¥p.
     var liveMortgageCars = await db.ReqMortgageCars.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)
             && x.RMDtlStatus != "R" && x.RMDtlStatus != "C")
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
     // ReqMortgageCar.ReqMortgageId la FK (long) toi ReqMortgage.Id, khong phai ReqRMNo string â€” noi dung theo Id.
     var mortgageHdrLive = (await db.ReqMortgages.Where(h => h.OrgId == t.OrgId && h.Status != "R" && h.Status != "C")
-        .ToListAsync()).ToDictionary(h => h.Id);
+        .AsNoTracking().ToListAsync()).ToDictionary(h => h.Id);
 
     // Thu tháº­p cĂ¡c (VIN, ReqRMNo) Ä‘ang cĂ³ tháº¿ cháº¥p sá»‘ng
     var activeMortgagePairs = new HashSet<(string VIN, string ReqRMNo)>();
@@ -126666,9 +126666,9 @@ app.MapGet("/api/reports/car-vin-for-req-mortgage", async (
     }).ToList();
 
     var docReqCarsByVin = (await db.DocReqCars.Where(x => x.OrgId == t.OrgId && eligibleVins.Contains(x.Vin))
-        .ToListAsync()).GroupBy(x => x.Vin, StringComparer.OrdinalIgnoreCase)
+        .AsNoTracking().ToListAsync()).GroupBy(x => x.Vin, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
-    var docReqHdrAll = (await db.DocReqs.Where(h => h.OrgId == t.OrgId).ToListAsync()).ToDictionary(h => h.Id);
+    var docReqHdrAll = (await db.DocReqs.Where(h => h.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(h => h.Id);
 
     var ctTkhqCodes = (await db.CtTkhqs.Where(x => x.OrgId == t.OrgId).Select(x => x.DeclarationNo).ToListAsync())
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -126755,7 +126755,7 @@ app.MapGet("/api/reports/car-vin-for-req-redeem", async (
         .Select(x => x.Trim()).Where(x => x.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // Äiá»u kiá»‡n ná»n: CHá»ˆ xe Ä‘ang tháº¿ cháº¥p hiá»‡u lá»±c (RMDtlStatus='A' Ä‘Ăºng â€” khĂ´ng pháº£i not-in-R,C).
-    var liveMortgage = await db.ReqMortgageCars.Where(x => x.OrgId == t.OrgId && x.RMDtlStatus == "A").ToListAsync();
+    var liveMortgage = await db.ReqMortgageCars.Where(x => x.OrgId == t.OrgId && x.RMDtlStatus == "A").AsNoTracking().ToListAsync();
     var vinsWithMortgage = liveMortgage.Select(x => x.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     var q = db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.CarId != null && vinsWithMortgage.Contains(c.VIN));
@@ -126766,13 +126766,13 @@ app.MapGet("/api/reports/car-vin-for-req-redeem", async (
     if (!string.IsNullOrWhiteSpace(mortageBankCode)) q = q.Where(c => c.MortageBankCode == mortageBankCode!.Trim());
     if (!string.IsNullOrWhiteSpace(documentsStatus)) q = q.Where(c => c.DocumentsStatus == documentsStatus!.Trim());
     if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(c => c.DealerCode == dealerCode!.Trim());
-    var cars = await q.ToListAsync();
+    var cars = await q.AsNoTracking().ToListAsync();
 
     // left join cdrd rá»“i inner join cdrl => thá»±c cháº¥t lĂ  INNER: chá»‰ xe cĂ³ â‰¥1 ÄNGT má»›i qua Ä‘Æ°á»£c.
     var vins0 = cars.Select(c => c.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-    var docReqCarsByVin = (await db.DocReqCars.Where(x => x.OrgId == t.OrgId && vins0.Contains(x.Vin)).ToListAsync())
+    var docReqCarsByVin = (await db.DocReqCars.Where(x => x.OrgId == t.OrgId && vins0.Contains(x.Vin)).AsNoTracking().ToListAsync())
         .GroupBy(x => x.Vin, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
-    var docReqHdrAll = (await db.DocReqs.Where(h => h.OrgId == t.OrgId).ToListAsync()).ToDictionary(h => h.Id);
+    var docReqHdrAll = (await db.DocReqs.Where(h => h.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(h => h.Id);
     cars = cars.Where(c => docReqCarsByVin.ContainsKey(c.VIN)).ToList();
 
     // Báº£o lĂ£nh hiá»‡u lá»±c (CHá»ˆ status 'A', Ä‘Ăºng nguá»“n) â€” ná»‘i qua CarId (Mini CarVinMaster cĂ³ CarId tháº­t).
@@ -126794,8 +126794,8 @@ app.MapGet("/api/reports/car-vin-for-req-redeem", async (
 
     // BiĂªn báº£n giao xe.
     var transp = (await db.TransportMinutesCars.Where(x => x.OrgId == t.OrgId && x.CarId != null && carIds.Contains(x.CarId))
-        .ToListAsync());
-    var transpHdr = (await db.TransportMinutes.Where(x => x.OrgId == t.OrgId).ToListAsync()).ToDictionary(x => x.Id);
+        .AsNoTracking().ToListAsync());
+    var transpHdr = (await db.TransportMinutes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(x => x.Id);
     var transpByCarId = transp.GroupBy(x => x.CarId!).ToDictionary(g => g.Key, g => g.Select(x =>
         transpHdr.TryGetValue(x.MinutesId, out var h) ? h : null).Where(h => h != null).Select(h => h!).ToList());
     if (!string.IsNullOrWhiteSpace(transportMinutesNo))
@@ -126803,9 +126803,9 @@ app.MapGet("/api/reports/car-vin-for-req-redeem", async (
     if (tmStatusSet.Count > 0)
         cars = cars.Where(c => transpByCarId.TryGetValue(c.CarId!, out var tl) && tl.Any(h => tmStatusSet.Contains(h.Status))).ToList();
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
     var today = DateTime.Today;
 
@@ -126928,13 +126928,13 @@ app.MapGet("/api/servicecustomers/cars-search-dealer", async (
     if (!string.IsNullOrWhiteSpace(tradeMarkCode)) qy = qy.Where(x => x.car != null && x.car.TradeMark == tradeMarkCode!.Trim());
     if (!string.IsNullOrWhiteSpace(modelCode)) qy = qy.Where(x => x.car != null && x.car.ModelCode == modelCode!.Trim());
 
-    var all = await qy.ToListAsync();
+    var all = await qy.AsNoTracking().ToListAsync();
     var totalRows = all.Count;
     // PhĂ¢n trang theo CusName (Ä‘Ăºng #tbl_ID cá»§a nguá»“n) â€” thá»© tá»± hiá»ƒn thá»‹ cuá»‘i láº¡i khĂ¡c (xem dÆ°á»›i).
     var page = all.OrderBy(x => x.c.CusName).Skip((currentPage - 1) * pageSize).Take(pageSize).ToList();
     var cusIds = page.Select(x => x.c.CusCode).Distinct().ToList();
 
-    var ros = await db.RepairOrders.Where(r => r.OrgId == t.OrgId && r.CusID != null && cusIds.Contains(r.CusID)).ToListAsync();
+    var ros = await db.RepairOrders.Where(r => r.OrgId == t.OrgId && r.CusID != null && cusIds.Contains(r.CusID)).AsNoTracking().ToListAsync();
     var fnsByCus = ros.Where(r => r.Status == "FNS").GroupBy(r => r.CusID!).ToDictionary(g => g.Key, g => g.ToList());
     var checkInCountByCus = ros.GroupBy(r => r.CusID!).ToDictionary(g => g.Key, g => g.Count());
     var firstCheckInByCus = ros.Where(r => r.CheckInDate != null).GroupBy(r => r.CusID!)
@@ -126949,16 +126949,16 @@ app.MapGet("/api/servicecustomers/cars-search-dealer", async (
         lastServiceByCus[grp.Key] = grp.Value.FirstOrDefault(r => r.CheckInDate == maxCheckIn && r.FinishedDate == maxFinished);
     }
 
-    var models = (await db.ServiceModels.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.ServiceModels.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
-    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(p => p.ProvinceCode).ToDictionary(g => g.Key, g => g.First());
-    var districts = (await db.MstDistricts.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var districts = (await db.MstDistricts.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => (d.ProvinceCode, d.DistrictCode)).ToDictionary(g => g.Key, g => g.First());
-    var cusTypes = (await db.CustomerTypes.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var cusTypes = (await db.CustomerTypes.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => c.CusTypeCode).ToDictionary(g => g.Key, g => g.First());
     var insNos = page.Where(x => x.car?.InsNo != null).Select(x => x.car!.InsNo!).Distinct().ToList();
-    var insurances = (await db.ServiceInsurances.Where(i => i.OrgId == t.OrgId && insNos.Contains(i.InsNo)).ToListAsync())
+    var insurances = (await db.ServiceInsurances.Where(i => i.OrgId == t.OrgId && insNos.Contains(i.InsNo)).AsNoTracking().ToListAsync())
         .GroupBy(i => i.InsNo).ToDictionary(g => g.Key, g => g.First());
 
     var items = page.Select(x =>
@@ -127034,18 +127034,18 @@ app.MapGet("/api/dms40/search-car-for-transport-minutes", async (
     if (!string.IsNullOrWhiteSpace(carId)) q = q.Where(c => c.CarId!.Contains(carId!.Trim()));
     if (!string.IsNullOrWhiteSpace(vin)) q = q.Where(c => c.VIN.Contains(vin!.Trim()));
     if (!string.IsNullOrWhiteSpace(dlrCtrNo)) q = q.Where(c => c.DlrCtrNo != null && c.DlrCtrNo.Contains(dlrCtrNo!.Trim()));
-    var cars = await q.ToListAsync();
+    var cars = await q.AsNoTracking().ToListAsync();
     var carIds = cars.Select(c => c.CarId!).Distinct().ToList();
 
     var doCars = (await db.DeliveryOrderCars.Where(x => x.OrgId == t.OrgId && x.CarId != null && carIds.Contains(x.CarId)
             && (x.ConfirmStatus == "P" || x.ConfirmStatus == "A" || x.ConfirmStatus == "F"))
-        .ToListAsync());
-    var doHdr = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).ToListAsync()).ToDictionary(d => d.Id);
+        .AsNoTracking().ToListAsync());
+    var doHdr = (await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(d => d.Id);
     var doByCarId = doCars.GroupBy(x => x.CarId!).ToDictionary(g => g.Key, g => g.Select(x =>
         (x, Hdr: doHdr.TryGetValue(x.DoId, out var h) ? h : null)).ToList());
 
     var contracts = (await db.DealerContractDetails.Where(x => x.OrgId == t.OrgId && carIds.Contains(x.CarId))
-        .ToListAsync()).GroupBy(x => x.CarId).ToDictionary(g => g.Key, g => g.First());
+        .AsNoTracking().ToListAsync()).GroupBy(x => x.CarId).ToDictionary(g => g.Key, g => g.First());
 
     // Báº£o lĂ£nh: lá»c trĂªn Má»ŒI tráº¡ng thĂ¡i (khá»›p Draft nguá»“n â€” join má»Ÿ); hiá»ƒn thá»‹ chá»‰ láº¥y status='A' (khá»›p SELECT cuá»‘i nguá»“n).
     var vins = cars.Select(c => c.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -127061,14 +127061,14 @@ app.MapGet("/api/dms40/search-car-for-transport-minutes", async (
         .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     var retrieveCars = (await db.RetrieveReqCars.Where(x => x.OrgId == t.OrgId && x.CarId != null && carIds.Contains(x.CarId))
-        .ToListAsync());
-    var retrieveHdr = (await db.RetrieveRequests.Where(r => r.OrgId == t.OrgId).ToListAsync()).ToDictionary(r => r.Id);
+        .AsNoTracking().ToListAsync());
+    var retrieveHdr = (await db.RetrieveRequests.Where(r => r.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(r => r.Id);
     var retrieveByCarId = retrieveCars.GroupBy(x => x.CarId!).ToDictionary(g => g.Key, g => g.Select(x =>
         (x, Hdr: retrieveHdr.TryGetValue(x.ReqId, out var h) ? h : null)).ToList());
 
     var tmCars = (await db.TransportMinutesCars.Where(x => x.OrgId == t.OrgId && x.CarId != null && carIds.Contains(x.CarId))
-        .ToListAsync());
-    var tmHdr = (await db.TransportMinutes.Where(x => x.OrgId == t.OrgId).ToListAsync()).ToDictionary(x => x.Id);
+        .AsNoTracking().ToListAsync());
+    var tmHdr = (await db.TransportMinutes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync()).ToDictionary(x => x.Id);
     var tmByCarId = tmCars.GroupBy(x => x.CarId!).ToDictionary(g => g.Key, g => g.Select(x =>
         (x, Hdr: tmHdr.TryGetValue(x.MinutesId, out var h) ? h : null)).ToList());
 
@@ -127103,9 +127103,9 @@ app.MapGet("/api/dms40/search-car-for-transport-minutes", async (
         cars = cars.Where(c => tmByCarId.TryGetValue(c.CarId!, out var l) && l.Any(x => set.Contains(x.x.DtlStatus))).ToList();
     }
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
 
     var items = cars.OrderByDescending(c => c.CarId).Select(c =>
@@ -127162,18 +127162,18 @@ app.MapGet("/api/dms40/search-car-for-fnexp-calc", async (
     var q = db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.CarId != null);
     if (!string.IsNullOrWhiteSpace(dealerCode)) q = q.Where(c => c.DealerCode == dealerCode!.Trim());
     if (!string.IsNullOrWhiteSpace(cptcStatus)) q = q.Where(c => c.CPTCStatus == cptcStatus!.Trim());
-    var cars = await q.ToListAsync();
+    var cars = await q.AsNoTracking().ToListAsync();
 
-    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
     if (!string.IsNullOrWhiteSpace(flagTCG))
         cars = cars.Where(c => dealers.TryGetValue(c.DealerCode ?? "", out var dl) && dl.FlagTCG == flagTCG!.Trim()).ToList();
 
     var soCodes = cars.Where(c => c.SOCode != null).Select(c => c.SOCode!).Distinct().ToList();
-    var salesOrders = (await db.SalesOrders.Where(o => o.OrgId == t.OrgId && soCodes.Contains(o.SoCode)).ToListAsync())
+    var salesOrders = (await db.SalesOrders.Where(o => o.OrgId == t.OrgId && soCodes.Contains(o.SoCode)).AsNoTracking().ToListAsync())
         .GroupBy(o => o.SoCode).ToDictionary(g => g.Key, g => g.First());
     var soIds = salesOrders.Values.Select(o => o.Id).ToList();
-    var soLines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && soIds.Contains(l.SalesOrderId)).ToListAsync();
+    var soLines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && soIds.Contains(l.SalesOrderId)).AsNoTracking().ToListAsync();
     // osod join nguá»“n khá»›p bá»‘n cá»™t (SOCode qua SalesOrderId, SpecCode=cc.RootSpec, ModelCode, ColorCode).
     var lineByKey = soLines.GroupBy(l => (l.SalesOrderId, l.SpecCode ?? "", l.ModelCode, l.ColorCode ?? ""))
         .ToDictionary(g => g.Key, g => g.First());
@@ -127190,11 +127190,11 @@ app.MapGet("/api/dms40/search-car-for-fnexp-calc", async (
         }).ToList();
     }
 
-    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
-    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
 
     var items = cars.OrderBy(c => c.CarId).Select(c =>
@@ -127424,28 +127424,28 @@ app.MapGet("/api/reports/dms40-estimate-delivery-plan", async (
     var baseQ = db.RptEstimateDeliveryPlans.Where(x => x.OrgId == t.OrgId
         && x.Date >= from && x.Date <= to);
     if (!string.IsNullOrWhiteSpace(dealer)) baseQ = baseQ.Where(x => x.DealerCode == dealer);
-    var rows = await baseQ.ToListAsync();
+    var rows = await baseQ.AsNoTracking().ToListAsync();
 
-    var activeZones = await db.DealerZones.Where(z => z.OrgId == t.OrgId && z.FlagActive == "1").ToListAsync();
+    var activeZones = await db.DealerZones.Where(z => z.OrgId == t.OrgId && z.FlagActive == "1").AsNoTracking().ToListAsync();
     var zoneByDealer = activeZones.GroupBy(z => z.DealerCode).ToDictionary(g => g.Key, g => g.First());
     // đŸ”´ lá»c "INNER áº¨N": chá»‰ giá»¯ dĂ²ng cá»§a Ä‘áº¡i lĂ½ CĂ“ Mst_DealerZone Ä‘ang hiá»‡u lá»±c.
     rows = rows.Where(x => zoneByDealer.ContainsKey(x.DealerCode)).ToList();
     if (!string.IsNullOrWhiteSpace(zone))
         rows = rows.Where(x => zoneByDealer.TryGetValue(x.DealerCode, out var dz) && dz.ZoneCode == zone).ToList();
 
-    var zonesByCode = (await db.MstZones.Where(z => z.OrgId == t.OrgId).ToListAsync())
+    var zonesByCode = (await db.MstZones.Where(z => z.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(z => z.ZoneCode, z => z);
-    var dealersByCode = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+    var dealersByCode = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(d => d.DealerCode, d => d);
-    var specsByCode = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+    var specsByCode = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-    var colorsByModelColor = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colorsByModelColor = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorExtCode)).ToDictionary(g => g.Key, g => g.First());
-    var provincesByCode = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+    var provincesByCode = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(p => p.ProvinceCode, p => p);
-    var areasByCode = (await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync())
+    var areasByCode = (await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .ToDictionary(a => a.AreaCode, a => a);
-    var modelsByCode = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+    var modelsByCode = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
 
     var soCodes = rows.Select(x => x.SOCode).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
@@ -127460,12 +127460,12 @@ app.MapGet("/api/reports/dms40-estimate-delivery-plan", async (
                              l.ApprovedDate
                          }).ToListAsync();
 
-    var colorsByModelColorCode = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+    var colorsByModelColorCode = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
         .GroupBy(c => (c.ModelCode, c.ColorCode)).ToDictionary(g => g.Key, g => g.First());
 
     var carMasters = await db.CarVinMasters
         .Where(v => v.OrgId == t.OrgId && v.SOCode != null && soCodes.Contains(v.SOCode))
-        .ToListAsync();
+        .AsNoTracking().ToListAsync();
 
     var notMapCounts = new Dictionary<(string DealerCode, string ModelCode, string SpecCode, string ColorExtCode, DateTime? ApprovedDate, string SOCode), int>();
     var mapCounts = new Dictionary<(string DealerCode, string ModelCode, string SpecCode, string ColorExtCode, DateTime? ApprovedDate, string SOCode), int>();

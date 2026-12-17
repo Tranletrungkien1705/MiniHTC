@@ -120,12 +120,12 @@ public static class MasterModuleWave5Endpoints
                 await db.Database.ExecuteSqlRawAsync(alterSql);
             }
         }
-        catch { }
+        catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave5Endpoints non-critical fallback: {ex.Message}"); }
     }
 
     private static async Task RollbackSafeAsync(IDbContextTransaction tx, AppDbContext db)
     {
-        try { await tx.RollbackAsync(); } catch { }
+        try { await tx.RollbackAsync(); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave5Endpoints non-critical fallback: {ex.Message}"); }
         db.ChangeTracker.Clear();
     }
 
@@ -198,7 +198,7 @@ public static class MasterModuleWave5Endpoints
             };
             foreach (var sql in pgSqls)
             {
-                try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave5Endpoints non-critical fallback: {ex.Message}"); }
             }
         }
         else if (db.Database.IsSqlite())
@@ -217,7 +217,7 @@ public static class MasterModuleWave5Endpoints
             };
             foreach (var sql in sqliteCreates)
             {
-                try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave5Endpoints non-critical fallback: {ex.Message}"); }
             }
 
             await EnsureSqliteColumnAsync(db, "MstParams", "LogLUDateTime", "TEXT NULL");
@@ -488,7 +488,7 @@ public static class MasterModuleWave5Endpoints
             var ordered = q.OrderBy(x => x.ModelCode).ThenBy(x => x.SpecCode).ThenBy(x => x.ColorExtCode);
             var total = await ordered.CountAsync();
             var (pg, ps, skip) = NormalizePage(page, pageSize);
-            var rows = await ordered.Skip(skip).Take(ps).ToListAsync();
+            var rows = await ordered.Skip(skip).Take(ps).AsNoTracking().ToListAsync();
 
             var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId)
                 .Select(m => new { m.ModelCode, m.ModelName }).ToListAsync())
@@ -658,7 +658,7 @@ public static class MasterModuleWave5Endpoints
             var ordered = q.OrderBy(x => x.StorageCode).ThenBy(x => x.ModelCode).ThenBy(x => x.SpecCode).ThenBy(x => x.ColorExtCode);
             var total = await ordered.CountAsync();
             var (pg, ps, skip) = NormalizePage(page, pageSize);
-            var rows = await ordered.Skip(skip).Take(ps).ToListAsync();
+            var rows = await ordered.Skip(skip).Take(ps).AsNoTracking().ToListAsync();
 
             var storages = (await db.Storages.Where(s => s.OrgId == t.OrgId).Select(s => new { s.StorageCode, s.StorageName }).ToListAsync())
                 .GroupBy(s => s.StorageCode).ToDictionary(g => g.Key, g => g.First().StorageName);
@@ -802,7 +802,7 @@ public static class MasterModuleWave5Endpoints
                 while (await rdr.ReadAsync())
                     paymentTypes.Add(new { dcpType = rdr.GetString(0), dcpTypeName = rdr.IsDBNull(1) ? "" : rdr.GetString(1) });
             }
-            catch { }
+            catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave5Endpoints non-critical fallback: {ex.Message}"); }
             if (paymentTypes.Count == 0)
             {
                 var mPts = await db.Masters.Where(x => x.OrgId == t.OrgId && x.Category == "PaymentType" && x.Status == "1")
@@ -846,7 +846,7 @@ public static class MasterModuleWave5Endpoints
             var ordered = q.OrderBy(x => x.ModelCode).ThenBy(x => x.EffDateStart);
             var total = await ordered.CountAsync();
             var (pg, ps, skip) = NormalizePage(page, pageSize);
-            var heads = await ordered.Skip(skip).Take(ps).ToListAsync();
+            var heads = await ordered.Skip(skip).Take(ps).AsNoTracking().ToListAsync();
 
             var codes = heads.Select(h => h.CfgATMVIpCode).ToList();
             var dtlCounts = (await db.ConfigMapVinInputDtls
@@ -958,7 +958,7 @@ public static class MasterModuleWave5Endpoints
             var details = await db.ConfigMapVinInputDtls
                 .Where(x => x.OrgId == t.OrgId && x.CfgATMVIpCode == code)
                 .OrderBy(x => x.DCPType).ThenBy(x => x.Id)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             return Results.Ok(new { head, details });
         }).RequireAuthorization();
 
@@ -1097,7 +1097,7 @@ public static class MasterModuleWave5Endpoints
             if (latestOnly == true)
             {
                 var pivotNextDay = (asOfDate ?? DateTime.Now).Date.AddDays(1);
-                var filtered = await ordered.Where(x => x.EffectiveDate < pivotNextDay).ToListAsync();
+                var filtered = await ordered.Where(x => x.EffectiveDate < pivotNextDay).AsNoTracking().ToListAsync();
                 var latest = filtered
                     .GroupBy(x => new { x.SOType, x.SpecCode })
                     .Select(g => g.OrderByDescending(x => x.EffectiveDate).First())
@@ -1108,7 +1108,7 @@ public static class MasterModuleWave5Endpoints
             else
             {
                 total = await ordered.CountAsync();
-                rows = await ordered.Skip(skip).Take(ps).ToListAsync();
+                rows = await ordered.Skip(skip).Take(ps).AsNoTracking().ToListAsync();
             }
 
             var soMap = (await db.SalesOrderTypeMsts.Where(s => s.OrgId == t.OrgId).Select(s => new { s.SOType, s.SOTypeName }).ToListAsync())
@@ -1304,7 +1304,7 @@ public static class MasterModuleWave5Endpoints
                 .Select(x => new { x.Code, x.Name }).ToListAsync())
                 .GroupBy(x => x.Code).ToDictionary(g => g.Key, g => g.First().Name);
             var rawCerts = await db.SalesManTypeCertificates.Where(x => x.OrgId == t.OrgId)
-                .OrderBy(x => x.SMType).ThenBy(x => x.CertificateCode).ToListAsync();
+                .OrderBy(x => x.SMType).ThenBy(x => x.CertificateCode).AsNoTracking().ToListAsync();
             var certificates = rawCerts.Select(x => new
             {
                 x.DepartmentCode,
@@ -1351,10 +1351,10 @@ public static class MasterModuleWave5Endpoints
             var ordered = q.OrderBy(x => x.DealerCode).ThenBy(x => x.SalesManCode);
             var total = await ordered.CountAsync();
             var (pg, ps, skip) = NormalizePage(page, pageSize);
-            var rows = await ordered.Skip(skip).Take(ps).ToListAsync();
+            var rows = await ordered.Skip(skip).Take(ps).AsNoTracking().ToListAsync();
 
             var smCodes = rows.Select(r => r.SalesManCode).ToList();
-            var dlMap = (await db.DlSalesMen.Where(d => d.OrgId == t.OrgId && smCodes.Contains(d.SMCode)).ToListAsync())
+            var dlMap = (await db.DlSalesMen.Where(d => d.OrgId == t.OrgId && smCodes.Contains(d.SMCode)).AsNoTracking().ToListAsync())
                 .GroupBy(d => d.SMCode).ToDictionary(g => g.Key, g => g.First());
 
             var items = rows.Select((s, i) =>
@@ -1683,7 +1683,7 @@ public static class MasterModuleWave5Endpoints
             var ordered = q.OrderBy(x => x.ModelCode).ThenBy(x => x.SpecCode);
             var total = await ordered.CountAsync();
             var (pg, ps, skip) = NormalizePage(page, pageSize);
-            var rows = await ordered.Skip(skip).Take(ps).ToListAsync();
+            var rows = await ordered.Skip(skip).Take(ps).AsNoTracking().ToListAsync();
 
             var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).Select(m => new { m.ModelCode, m.ModelName }).ToListAsync())
                 .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First().ModelName);
@@ -1869,7 +1869,7 @@ public static class MasterModuleWave5Endpoints
             var ordered = q.OrderByDescending(x => x.Id);
             var total = await ordered.CountAsync();
             var (pg, ps, skip) = NormalizePage(page, pageSize);
-            var rows = await ordered.Skip(skip).Take(ps).ToListAsync();
+            var rows = await ordered.Skip(skip).Take(ps).AsNoTracking().ToListAsync();
             var ids = rows.Select(r => r.Id).ToList();
             var dtlCounts = (await db.DOATConditionModels.Where(m => m.OrgId == t.OrgId && ids.Contains(m.DOATConditionId))
                 .Select(m => m.DOATConditionId).ToListAsync())
@@ -2233,7 +2233,7 @@ public static class MasterModuleWave5Endpoints
             var ordered = q.OrderByDescending(x => x.LogLUDateTime).ThenBy(x => x.VIN);
             var total = await ordered.CountAsync();
             var (pg, ps, skip) = NormalizePage(page, pageSize);
-            var rows = await ordered.Skip(skip).Take(ps).ToListAsync();
+            var rows = await ordered.Skip(skip).Take(ps).AsNoTracking().ToListAsync();
 
             var items = rows.Select((x, i) => new
             {
@@ -2353,7 +2353,7 @@ public static class MasterModuleWave5Endpoints
             var ordered = q.OrderBy(x => x.DealerCode).ThenBy(x => x.ParamType).ThenBy(x => x.ParamCode);
             var total = await ordered.CountAsync();
             var (pg, ps, skip) = NormalizePage(page, pageSize);
-            var rows = await ordered.Skip(skip).Take(ps).ToListAsync();
+            var rows = await ordered.Skip(skip).Take(ps).AsNoTracking().ToListAsync();
 
             var items = rows.Select((x, i) => new
             {
@@ -2489,7 +2489,7 @@ public static class MasterModuleWave5Endpoints
             var ordered = q.OrderByDescending(x => x.Id);
             var total = await ordered.CountAsync();
             var (pg, ps, skip) = NormalizePage(page, pageSize);
-            var rows = await ordered.Skip(skip).Take(ps).ToListAsync();
+            var rows = await ordered.Skip(skip).Take(ps).AsNoTracking().ToListAsync();
             var items = rows.Select((x, i) => new
             {
                 index = skip + i + 1,
@@ -2647,9 +2647,9 @@ public static class MasterModuleWave5Endpoints
                     && l.DealId == d.Id
                     && (EF.Functions.Like(l.CarId, carPtn, "\\") || (l.VIN != null && EF.Functions.Like(l.VIN, carPtn, "\\")))));
             }
-            var deals = await dq.OrderByDescending(x => x.Id).Take(200).ToListAsync();
+            var deals = await dq.OrderByDescending(x => x.Id).Take(200).AsNoTracking().ToListAsync();
             var dealIds = deals.Select(d => d.Id).ToList();
-            var dtls = await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId)).ToListAsync();
+            var dtls = await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && dealIds.Contains(x.DealId)).AsNoTracking().ToListAsync();
             var dtlByDeal = dtls.GroupBy(x => x.DealId).ToDictionary(g => g.Key, g => g.ToList());
 
             var items = deals.Select(d =>

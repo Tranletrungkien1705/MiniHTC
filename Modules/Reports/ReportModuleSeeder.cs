@@ -33,7 +33,7 @@ public static class ReportModuleSeeder
         foreach (var sql in alterStmts)
         {
             try { await db.Database.ExecuteSqlRawAsync(sql); }
-            catch { /* Cột đã tồn tại — bỏ qua idempotent */ }
+            catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] ReportModuleSeeder non-critical fallback: {ex.Message}"); }
         }
 
         // Seed tối thiểu danh mục loại BCBH (Ser_MST_ROWarrantyType) nếu tenant chưa có bản ghi nào

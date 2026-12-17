@@ -77,7 +77,7 @@ public static class AuthEndpoints
                     if (doc.RootElement.TryGetProperty("access_token", out var at)) accessToken = at.GetString();
                     if (doc.RootElement.TryGetProperty("expires_in", out var ex) && ex.TryGetInt32(out var secs) && secs > 0) expiresIn = secs;
                 }
-                catch { }
+                catch (Exception parseEx) { Console.Error.WriteLine($"[MiniHTC] AuthEndpoints token response parse fallback: {parseEx.GetType().Name}"); }
 
                 if (string.IsNullOrWhiteSpace(accessToken))
                     return Results.Json(new { error = "Phản hồi từ máy chủ SSO không hợp lệ." }, statusCode: 502);

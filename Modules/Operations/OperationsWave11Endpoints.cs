@@ -331,7 +331,7 @@ public static class OperationsWave11Endpoints
 
             if (string.Equals(export, "csv", StringComparison.OrdinalIgnoreCase))
             {
-                var allRows = await ordered.ToListAsync();
+                var allRows = await ordered.AsNoTracking().ToListAsync();
                 var sb = new StringBuilder();
                 sb.AppendLine("CarId,VIN,ModelCode,SpecCode,ColorCode,DealerCode,InvoiceNoFactory,InvoiceFactoryDate,InvoiceNoTransferred,InvoiceTransferredDate,InvoiceType");
                 foreach (var r in allRows)
@@ -351,7 +351,7 @@ public static class OperationsWave11Endpoints
             var total = await ordered.CountAsync();
             var p = Math.Max(1, page ?? 1);
             var ps = Math.Clamp(pageSize ?? 50, 1, 500);
-            var items = await ordered.Skip((p - 1) * ps).Take(ps).ToListAsync();
+            var items = await ordered.Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync();
             return Results.Ok(new { flagInvoice = mode, total, page = p, pageSize = ps, count = items.Count, items });
         }).RequireAuthorization();
 
@@ -408,7 +408,7 @@ public static class OperationsWave11Endpoints
                 mQuery = mQuery.Where(m => m.DeliveryOrderNo != null && EF.Functions.Like(m.DeliveryOrderNo.ToUpper(), doPat, "\\"));
             }
 
-            var headers = await mQuery.ToListAsync();
+            var headers = await mQuery.AsNoTracking().ToListAsync();
             if (headers.Count == 0)
                 return Results.Ok(new { count = 0, items = Array.Empty<object>(), history = Array.Empty<object>() });
 
@@ -475,7 +475,7 @@ public static class OperationsWave11Endpoints
             var history = await histQuery
                 .OrderByDescending(x => x.UpdDTime)
                 .Take(50)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             return Results.Ok(new { count = items.Count, items, history });
         }).RequireAuthorization();
@@ -656,7 +656,7 @@ public static class OperationsWave11Endpoints
                 cQuery = cQuery.Where(c => EF.Functions.Like(c.DlrContractNo.ToUpper(), pat, "\\"));
             }
 
-            var contracts = (await cQuery.OrderByDescending(c => c.CreatedDate).Take(200).ToListAsync())
+            var contracts = (await cQuery.OrderByDescending(c => c.CreatedDate).Take(200).AsNoTracking().ToListAsync())
                 .Select(c => new
                 {
                     c.DlrContractNo,
@@ -823,7 +823,7 @@ public static class OperationsWave11Endpoints
                 vinQuery = vinQuery.Where(c => EF.Functions.Like(c.VIN, pat, "\\"));
             }
 
-            var vins = await vinQuery.OrderByDescending(c => c.CreatedDate).ToListAsync();
+            var vins = await vinQuery.OrderByDescending(c => c.CreatedDate).AsNoTracking().ToListAsync();
 
             // INNER JOIN DocReqCars (DRDtlStatus == "A2") + DocReqs (Status not in ("R","C"))
             var docPairs = await (from dc in db.DocReqCars.AsNoTracking()
@@ -1009,7 +1009,7 @@ public static class OperationsWave11Endpoints
                 q = q.Where(d => EF.Functions.Like(d.DealNo.ToUpper(), pat, "\\"));
             }
 
-            var deals = await q.OrderByDescending(d => d.CreatedAt).Take(100).ToListAsync();
+            var deals = await q.OrderByDescending(d => d.CreatedAt).Take(100).AsNoTracking().ToListAsync();
             var dealIds = deals.Select(d => d.Id).ToList();
             var dealNos = deals.Select(d => d.DealNo.ToUpper()).Distinct().ToList();
             var dtls = await db.DealerDealDetails.AsNoTracking()
@@ -1270,7 +1270,7 @@ public static class OperationsWave11Endpoints
             var ordered = query.OrderByDescending(l => l.CreatedDateTime).ThenByDescending(l => l.Id);
             if (string.Equals(export, "csv", StringComparison.OrdinalIgnoreCase))
             {
-                var all = await ordered.ToListAsync();
+                var all = await ordered.AsNoTracking().ToListAsync();
                 var sb = new StringBuilder();
                 sb.AppendLine("Id,FuncCode,ErrCode,DealNo,DealerCode,CarId,VIN,CreatedDateTime,CreatedBy");
                 foreach (var r in all)
@@ -1287,7 +1287,7 @@ public static class OperationsWave11Endpoints
             var total = await ordered.CountAsync();
             var p = Math.Max(1, page ?? 1);
             var ps = Math.Clamp(pageSize ?? 50, 1, 500);
-            var items = await ordered.Skip((p - 1) * ps).Take(ps).ToListAsync();
+            var items = await ordered.Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync();
 
             var progressRows = await db.Configs.AsNoTracking()
                 .Where(c => c.OrgId == t.OrgId && EF.Functions.Like(c.ConfigKey, "OPS\\_W11\\_PROGRESS\\_%", "\\"))
@@ -1401,7 +1401,7 @@ public static class OperationsWave11Endpoints
                 pQuery = pQuery.Where(p => EF.Functions.Like(p.PartName, pat, "\\"));
             }
 
-            var parts = await pQuery.OrderBy(p => p.PartCode).Take(200).ToListAsync();
+            var parts = await pQuery.OrderBy(p => p.PartCode).Take(200).AsNoTracking().ToListAsync();
             var sQuery = db.ShareParts.AsNoTracking().Where(s => s.OrgId == t.OrgId && s.FlagLatest == "1");
             var rQuery = db.ShareParts.AsNoTracking().Where(s => s.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(scopedDealer))
@@ -1410,7 +1410,7 @@ public static class OperationsWave11Endpoints
                 rQuery = rQuery.Where(s => s.DealerCode.ToUpper() == scopedDealer);
             }
 
-            var shares = await sQuery.ToListAsync();
+            var shares = await sQuery.AsNoTracking().ToListAsync();
             var shareMap = shares.GroupBy(s => $"{s.PartCode.ToUpperInvariant()}|{s.DealerCode.ToUpperInvariant()}", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Id).First(), StringComparer.OrdinalIgnoreCase);
 
@@ -1441,7 +1441,7 @@ public static class OperationsWave11Endpoints
             var recentShares = await rQuery
                 .OrderByDescending(s => s.Id)
                 .Take(50)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             return Results.Ok(new { count = items.Count, items, recentShares });
         }).RequireAuthorization();
@@ -1579,7 +1579,7 @@ public static class OperationsWave11Endpoints
                 batchQuery = batchQuery.Where(b => b.DealerCode != null && b.DealerCode.ToUpper() == udc);
             }
 
-            var sendAutos = await saQuery.OrderByDescending(c => c.Id).Take(50).ToListAsync();
+            var sendAutos = await saQuery.OrderByDescending(c => c.Id).Take(50).AsNoTracking().ToListAsync();
             var batches = await batchQuery.OrderByDescending(b => b.Id).Take(50)
                 .Select(b => new { b.Id, b.BatchNo, b.DealerCode, b.EffectDate, b.BatchStatus, b.TEmailCode, b.SendBy, b.CreatedAt })
                 .ToListAsync();
@@ -1788,7 +1788,7 @@ public static class OperationsWave11Endpoints
             if (string.Equals(onlyPending, "true", StringComparison.OrdinalIgnoreCase))
                 q = q.Where(a => a.ImagePath == null || a.ImagePath == "" || !a.ImagePath.StartsWith("UploadedFiles/"));
 
-            var items = await q.OrderByDescending(a => a.Id).Take(200).ToListAsync();
+            var items = await q.OrderByDescending(a => a.Id).Take(200).AsNoTracking().ToListAsync();
             var allCount = await baseQ.CountAsync();
             var pendingCount = await baseQ.CountAsync(a =>
                 a.ImagePath == null || a.ImagePath == "" || !a.ImagePath.StartsWith("UploadedFiles/"));
@@ -1983,7 +1983,7 @@ public static class OperationsWave11Endpoints
             var recentLogs = await logQ
                 .OrderByDescending(l => l.CreatedDateTime)
                 .Take(20)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             return Results.Ok(new { types, recentLogs });
         }).RequireAuthorization();

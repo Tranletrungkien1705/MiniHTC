@@ -102,7 +102,7 @@ public static class WarrantyWave3Endpoints
 
             foreach (var sql in ddl)
             {
-                try { db.Database.ExecuteSqlRaw(sql); } catch { }
+                try { db.Database.ExecuteSqlRaw(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] WarrantyWave3Endpoints non-critical fallback: {ex.Message}"); }
             }
 
             if (!isPg)
@@ -120,10 +120,7 @@ public static class WarrantyWave3Endpoints
 
             SeedWave3DemoData(db);
         }
-        catch
-        {
-            // Bỏ qua khi design-time / DB chưa khởi tạo
-        }
+        catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] WarrantyWave3Endpoints non-critical fallback: {ex.Message}"); }
     }
 
     private static void EnsureSqliteColumns(AppDbContext db, string table, Dictionary<string, string> cols)
@@ -442,15 +439,15 @@ public static class WarrantyWave3Endpoints
             var claims = await query
                 .OrderByDescending(c => c.CreatedAt)
                 .Take(500)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var ids = claims.Select(c => c.Id).ToList();
             var parts = ids.Count == 0
                 ? new()
-                : await db.WarrantyClaimPartItems.Where(p => p.OrgId == t.OrgId && ids.Contains(p.ClaimId)).ToListAsync();
+                : await db.WarrantyClaimPartItems.Where(p => p.OrgId == t.OrgId && ids.Contains(p.ClaimId)).AsNoTracking().ToListAsync();
             var services = ids.Count == 0
                 ? new()
-                : await db.WarrantyClaimServiceItems.Where(s => s.OrgId == t.OrgId && ids.Contains(s.ClaimId)).ToListAsync();
+                : await db.WarrantyClaimServiceItems.Where(s => s.OrgId == t.OrgId && ids.Contains(s.ClaimId)).AsNoTracking().ToListAsync();
             var dealerMap = await db.Dealers.Where(d => d.OrgId == t.OrgId)
                 .ToDictionaryAsync(d => d.DealerCode.ToUpperInvariant(), d => d.DealerName);
 
@@ -620,7 +617,7 @@ public static class WarrantyWave3Endpoints
                 q = q.Where(c => c.DealerCode != null && c.DealerCode.ToUpper() == dc);
             }
 
-            var cars = await q.OrderByDescending(c => c.Id).Take(500).ToListAsync();
+            var cars = await q.OrderByDescending(c => c.Id).Take(500).AsNoTracking().ToListAsync();
             var vins = cars.Select(c => c.FrameNo).Distinct().ToList();
             var logs = vins.Count == 0
                 ? new()
@@ -628,7 +625,7 @@ public static class WarrantyWave3Endpoints
                     .Where(h => h.OrgId == t.OrgId && vins.Contains(h.VIN))
                     .OrderByDescending(h => h.UpdDTime)
                     .Take(100)
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
 
             return Results.Ok(new
             {
@@ -804,7 +801,7 @@ public static class WarrantyWave3Endpoints
                 var cn = Norm(camNo);
                 camQuery = camQuery.Where(c => c.CamNo.ToUpper() == cn);
             }
-            var cams = await camQuery.ToListAsync();
+            var cams = await camQuery.AsNoTracking().ToListAsync();
             var camSet = cams.Select(c => c.CamNo.ToUpperInvariant()).ToHashSet();
 
             var roIdsWithCam = await db.RoPartItems
@@ -831,19 +828,19 @@ public static class WarrantyWave3Endpoints
                 var td = toDate.Value.Date.AddDays(1);
                 roQuery = roQuery.Where(r => (r.ActualDeliveryDate ?? r.CheckInDate ?? r.CreatedAt) < td);
             }
-            var ros = await roQuery.OrderByDescending(r => r.CreatedAt).Take(500).ToListAsync();
+            var ros = await roQuery.OrderByDescending(r => r.CreatedAt).Take(500).AsNoTracking().ToListAsync();
             var roIds = ros.Select(r => r.Id).ToList();
 
             var partRows = roIds.Count == 0
                 ? new()
                 : await db.RoPartItems
                     .Where(p => p.OrgId == t.OrgId && roIds.Contains(p.RoId) && p.CamID != null && p.CamID != "")
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
             var serRows = roIds.Count == 0
                 ? new()
                 : await db.RoServiceItems
                     .Where(s => s.OrgId == t.OrgId && roIds.Contains(s.RoId) && s.CamID != null && s.CamID != "")
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
 
             if (!string.IsNullOrWhiteSpace(camNo))
             {
@@ -993,7 +990,7 @@ public static class WarrantyWave3Endpoints
                 q = q.Where(r => r.DealerCode != null && r.DealerCode.ToUpper() == dc);
             }
 
-            var ros = await q.OrderByDescending(r => r.CheckInDate ?? r.CreatedAt).Take(500).ToListAsync();
+            var ros = await q.OrderByDescending(r => r.CheckInDate ?? r.CreatedAt).Take(500).AsNoTracking().ToListAsync();
             var dealerMap = await db.Dealers.Where(d => d.OrgId == t.OrgId)
                 .ToDictionaryAsync(d => d.DealerCode.ToUpperInvariant(), d => d.DealerName);
 
@@ -1041,8 +1038,8 @@ public static class WarrantyWave3Endpoints
             var cus = await db.ServiceCustomers.FirstOrDefaultAsync(c => c.OrgId == t.OrgId
                 && ro.CusID != null && c.CusCode == ro.CusID);
 
-            var services = await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && s.RoId == ro.Id).ToListAsync();
-            var parts = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && p.RoId == ro.Id).ToListAsync();
+            var services = await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && s.RoId == ro.Id).AsNoTracking().ToListAsync();
+            var parts = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && p.RoId == ro.Id).AsNoTracking().ToListAsync();
 
             var serTotal = Math.Round(services.Sum(s => s.Amount > 0 ? s.Amount : s.Factor * s.Price * (1m + s.Vat * 0.01m)), 2);
             var partTotal = Math.Round(parts.Sum(p => p.Amount > 0 ? p.Amount : p.Factor * p.NeedQty * p.UnitPrice * (1m + p.Vat * 0.01m)), 2);
@@ -1175,7 +1172,7 @@ public static class WarrantyWave3Endpoints
                 q = q.Where(c => c.CreatedAt < td);
             }
 
-            var cares = await q.OrderByDescending(c => c.CreatedAt).Take(500).ToListAsync();
+            var cares = await q.OrderByDescending(c => c.CreatedAt).Take(500).AsNoTracking().ToListAsync();
             var roNos = cares.Where(c => !string.IsNullOrWhiteSpace(c.RONo)).Select(c => c.RONo!).Distinct().ToList();
             var roMap = roNos.Count == 0
                 ? new()
@@ -1322,7 +1319,7 @@ public static class WarrantyWave3Endpoints
                 q = q.Where(m => m.MaceRecomentDate != null && m.MaceRecomentDate < rt);
             }
 
-            var items = await q.OrderBy(m => m.ApointDate).Take(500).ToListAsync();
+            var items = await q.OrderBy(m => m.ApointDate).Take(500).AsNoTracking().ToListAsync();
             return Results.Ok(new
             {
                 count = items.Count,
@@ -1455,7 +1452,7 @@ public static class WarrantyWave3Endpoints
                 q = q.Where(m => m.MaceType == maceType.Trim());
             }
 
-            var items = await q.OrderByDescending(m => m.CreatedDate ?? m.CreatedAt).Take(500).ToListAsync();
+            var items = await q.OrderByDescending(m => m.CreatedDate ?? m.CreatedAt).Take(500).AsNoTracking().ToListAsync();
             return Results.Ok(new
             {
                 count = items.Count,
@@ -1622,12 +1619,12 @@ public static class WarrantyWave3Endpoints
                 .OrderByDescending(c => c.UpdatedAt)
                 .Skip((curPage - 1) * curSize)
                 .Take(curSize)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var codes = customers.Select(c => c.CusCode).ToList();
             var cars = codes.Count == 0
                 ? new()
-                : await db.ServiceCars.Where(c => c.OrgId == t.OrgId && c.CusID != null && codes.Contains(c.CusID)).ToListAsync();
+                : await db.ServiceCars.Where(c => c.OrgId == t.OrgId && c.CusID != null && codes.Contains(c.CusID)).AsNoTracking().ToListAsync();
             var carsByCus = cars.GroupBy(c => c.CusID ?? "").ToDictionary(g => g.Key, g => g.ToList());
 
             return Results.Ok(new
@@ -1672,7 +1669,7 @@ public static class WarrantyWave3Endpoints
             var cars = await db.ServiceCars
                 .Where(c => c.OrgId == t.OrgId && c.CusID == cus.CusCode && c.FlagActive == "1")
                 .OrderByDescending(c => c.Id)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var cusTypes = await db.CustomerTypes.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1")
                 .Select(x => new { x.CusTypeCode, x.CusTypeName }).ToListAsync();
@@ -1944,14 +1941,14 @@ public static class WarrantyWave3Endpoints
                 q = q.Where(a => (a.CreatedDate ?? a.CreatedAt) < ctd);
             }
 
-            var apps = await q.OrderBy(a => a.AppDateTime ?? "").ThenBy(a => a.AppFrom).Take(500).ToListAsync();
+            var apps = await q.OrderBy(a => a.AppDateTime ?? "").ThenBy(a => a.AppFrom).Take(500).AsNoTracking().ToListAsync();
             var appNos = apps.Select(a => a.AppNo).ToList();
             var serItems = appNos.Count == 0
                 ? new()
-                : await db.AppointmentServiceItems.Where(s => s.OrgId == t.OrgId && appNos.Contains(s.AppNo)).ToListAsync();
+                : await db.AppointmentServiceItems.Where(s => s.OrgId == t.OrgId && appNos.Contains(s.AppNo)).AsNoTracking().ToListAsync();
             var partItems = appNos.Count == 0
                 ? new()
-                : await db.AppointmentPartItems.Where(p => p.OrgId == t.OrgId && appNos.Contains(p.AppNo)).ToListAsync();
+                : await db.AppointmentPartItems.Where(p => p.OrgId == t.OrgId && appNos.Contains(p.AppNo)).AsNoTracking().ToListAsync();
 
             var dealerMap = await db.Dealers.Where(d => d.OrgId == t.OrgId)
                 .ToDictionaryAsync(d => d.DealerCode.ToUpperInvariant(), d => d.DealerName);

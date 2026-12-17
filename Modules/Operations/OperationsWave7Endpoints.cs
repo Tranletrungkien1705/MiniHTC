@@ -434,7 +434,7 @@ public static class OperationsWave7Endpoints
                     || EF.Functions.Like(c.ConfigValue, pat, "\\")
                     || (c.Description != null && EF.Functions.Like(c.Description, pat, "\\")));
             }
-            var rows = await query.OrderBy(c => c.ConfigKey).Take(100).ToListAsync();
+            var rows = await query.OrderBy(c => c.ConfigKey).Take(100).AsNoTracking().ToListAsync();
             var items = rows.Select((c, idx) => new
             {
                 stt = idx + 1,
@@ -548,7 +548,7 @@ public static class OperationsWave7Endpoints
                     EF.Functions.Like(c.ConfigKey, pat, "\\")
                     || (c.Description != null && EF.Functions.Like(c.Description, pat, "\\")));
             }
-            var rows = await query.OrderBy(c => c.ConfigKey).Take(100).ToListAsync();
+            var rows = await query.OrderBy(c => c.ConfigKey).Take(100).AsNoTracking().ToListAsync();
             var items = rows.Select((c, idx) =>
             {
                 var rawVal = c.ConfigValue ?? "";
@@ -726,7 +726,7 @@ public static class OperationsWave7Endpoints
                 .ThenByDescending(x => x.Id)
                 .Skip((p - 1) * ps)
                 .Take(ps)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var items = list.Select((x, idx) => new
             {
@@ -801,7 +801,7 @@ public static class OperationsWave7Endpoints
                 .FirstOrDefaultAsync(j => j.OrgId == t.OrgId && j.JobCode == "Auto_ApprOrd_AmplitudeApprOrd");
             var lastRunConfigs = await db.Configs
                 .Where(c => c.OrgId == t.OrgId && EF.Functions.Like(c.ConfigKey, "W7\\_JOB\\_LAST:%", "\\"))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var lastByJob = lastRunConfigs.ToDictionary(c => c.ConfigKey, c => c, StringComparer.OrdinalIgnoreCase);
 
             var items = Dms40Jobs.Select((j, idx) =>
@@ -1221,7 +1221,7 @@ public static class OperationsWave7Endpoints
                 .ThenBy(x => x.ParamCode)
                 .Skip((p - 1) * ps)
                 .Take(ps)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var items = list.Select((x, idx) => new
             {
@@ -1413,7 +1413,7 @@ public static class OperationsWave7Endpoints
                 .ThenBy(x => x.FileIndex)
                 .Skip((p - 1) * ps)
                 .Take(ps)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var dealNos = list.Select(x => x.DealNo).Distinct().ToList();
             var deals = await db.DealerDeals
@@ -1659,7 +1659,7 @@ public static class OperationsWave7Endpoints
                 .ThenBy(x => x.FileIndex)
                 .Skip((p - 1) * ps)
                 .Take(ps)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var items = list.Select((x, idx) => new
             {
@@ -1933,7 +1933,7 @@ public static class OperationsWave7Endpoints
                 .OrderByDescending(x => x.Id)
                 .Skip((p - 1) * ps)
                 .Take(ps)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var items = list.Select((x, idx) => new
             {
@@ -1990,7 +1990,7 @@ public static class OperationsWave7Endpoints
                     || (o.ObjectName != null && EF.Functions.Like(o.ObjectName, pat, "\\"))
                     || (o.PhysicalClass != null && EF.Functions.Like(o.PhysicalClass, pat, "\\")));
             }
-            var allObjects = await objQuery.OrderBy(o => o.ObjectType).ThenBy(o => o.ObjectCode).Take(500).ToListAsync();
+            var allObjects = await objQuery.OrderBy(o => o.ObjectType).ThenBy(o => o.ObjectCode).Take(500).AsNoTracking().ToListAsync();
 
             if (string.IsNullOrWhiteSpace(userCode))
             {

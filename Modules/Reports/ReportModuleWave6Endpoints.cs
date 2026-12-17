@@ -95,7 +95,7 @@ public static class ReportModuleWave6Endpoints
                 .Where(d => d.OrgId == t.OrgId && (d.FlagActive == "1" || d.FlagActive == null)
                     && d.DealerCode != "HTC" && d.DealerCode != "HTCV" && d.DealerCode != "HTCVN")
                 .OrderBy(d => d.DealerCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             if (!isHtc && effUserDealer is not null)
                 dealers = dealers.Where(d => string.Equals(d.DealerCode, effUserDealer, StringComparison.OrdinalIgnoreCase)).ToList();
 
@@ -158,12 +158,12 @@ public static class ReportModuleWave6Endpoints
             var statusSet = statusList.ToHashSet(StringComparer.OrdinalIgnoreCase);
             bool HasFlag(string f) => statusSet.Contains(f);
 
-            var allAreas = await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync();
-            var provinces = await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync();
+            var allAreas = await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var provinces = await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var dealers = await db.Dealers
                 .Where(d => d.OrgId == t.OrgId && (d.FlagActive == "1" || d.FlagActive == null)
                     && d.DealerCode != "HTC" && d.DealerCode != "HTCV" && d.DealerCode != "HTCVN")
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var areaByCode = allAreas.GroupBy(a => a.AreaCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -201,22 +201,22 @@ public static class ReportModuleWave6Endpoints
                 targetDealers[dl.DealerCode.Trim()] = (dl, rootAreaCode, rootAreaName);
             }
 
-            var models = await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync();
-            var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync();
-            var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync();
-            var contracts = await db.DlrContracts.Where(c => c.OrgId == t.OrgId && c.Status == "A" && c.DealerCodeBuyer == null).ToListAsync();
-            var contractDtls = await db.DlrContractDetails.Where(d => d.OrgId == t.OrgId).ToListAsync();
-            var cancelHdrs = await db.DlrContractCancels.Where(c => c.OrgId == t.OrgId && c.ContractCancelStatus == "A").ToListAsync();
-            var cancelDtls = await db.DlrContractCancelDtls.Where(d => d.OrgId == t.OrgId).ToListAsync();
-            var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId).ToListAsync();
-            var dealDtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId).ToListAsync();
-            var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
-            var doHdrs = await db.DeliveryOrders.Where(o => o.OrgId == t.OrgId).ToListAsync();
-            var doCars = await db.DeliveryOrderCars.Where(c => c.OrgId == t.OrgId && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F")).ToListAsync();
-            var dlvConfirms = await db.TranspDlvConfirms.Where(m => m.OrgId == t.OrgId).ToListAsync();
-            var dlvConfirmCars = await db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId).ToListAsync();
-            var rearrangeDtls = await db.StorageRearrangeDetails.Where(d => d.OrgId == t.OrgId).ToListAsync();
-            var estPlans = await db.RptEstimateDeliveryPlans.Where(p => p.OrgId == t.OrgId).ToListAsync();
+            var models = await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var contracts = await db.DlrContracts.Where(c => c.OrgId == t.OrgId && c.Status == "A" && c.DealerCodeBuyer == null).AsNoTracking().ToListAsync();
+            var contractDtls = await db.DlrContractDetails.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var cancelHdrs = await db.DlrContractCancels.Where(c => c.OrgId == t.OrgId && c.ContractCancelStatus == "A").AsNoTracking().ToListAsync();
+            var cancelDtls = await db.DlrContractCancelDtls.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var deals = await db.DealerDeals.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var dealDtls = await db.DealerDealDetails.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var doHdrs = await db.DeliveryOrders.Where(o => o.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var doCars = await db.DeliveryOrderCars.Where(c => c.OrgId == t.OrgId && (c.ConfirmStatus == "A" || c.ConfirmStatus == "F")).AsNoTracking().ToListAsync();
+            var dlvConfirms = await db.TranspDlvConfirms.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var dlvConfirmCars = await db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var rearrangeDtls = await db.StorageRearrangeDetails.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var estPlans = await db.RptEstimateDeliveryPlans.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             var modelMap = models.GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First().ModelName ?? g.Key, StringComparer.OrdinalIgnoreCase);
@@ -559,8 +559,8 @@ public static class ReportModuleWave6Endpoints
             var lastPrevMonth = new DateTime(today.Year, today.Month, 1).AddDays(-1);
             var isRealTime = monthStart > lastPrevMonth;
 
-            var models = await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync();
-            var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync();
+            var models = await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var modelMap = models.GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First().ModelName ?? g.Key, StringComparer.OrdinalIgnoreCase);
             var specMap = specs.GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase)
@@ -576,7 +576,7 @@ public static class ReportModuleWave6Endpoints
                     .Where(r => r.OrgId == t.OrgId && r.RptDate.Year == monthStart.Year && r.RptDate.Month == monthStart.Month)
                     .OrderBy(r => r.ModelCode)
                     .ThenBy(r => r.SpecCode)
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
 
                 foreach (var r in snaps)
                 {
@@ -613,11 +613,11 @@ public static class ReportModuleWave6Endpoints
                 var dtFrom = new DateTime(2022, 4, 1);
                 var dtTo = monthStart.AddMonths(1).AddDays(-1).Date.AddHours(23).AddMinutes(59).AddSeconds(59);
 
-                var allocs = await db.CarAllocationByAreas.Where(a => a.OrgId == t.OrgId && a.FlagActive == "1").OrderBy(a => a.ModelCode).ThenBy(a => a.SpecCode).ToListAsync();
-                var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
-                var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
-                var provinces = await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync();
-                var areas = await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync();
+                var allocs = await db.CarAllocationByAreas.Where(a => a.OrgId == t.OrgId && a.FlagActive == "1").OrderBy(a => a.ModelCode).ThenBy(a => a.SpecCode).AsNoTracking().ToListAsync();
+                var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+                var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+                var provinces = await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+                var areas = await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
                 var areaByCode = areas.GroupBy(a => a.AreaCode, StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -735,12 +735,12 @@ public static class ReportModuleWave6Endpoints
                 return denied;
             var effDealer = (!isHtc && effUserDealer is not null) ? effUserDealer : reqDealer;
 
-            var headers = await db.HrSalesManOfMonths.Where(h => h.OrgId == t.OrgId).ToListAsync();
-            var dtls = await db.HrSalesManOfMonthDtls.Where(d => d.OrgId == t.OrgId && d.SMFlagActive == "1").ToListAsync();
-            var certs = await db.SalesManTypeCertificates.Where(c => c.OrgId == t.OrgId).ToListAsync();
-            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").ToListAsync();
-            var provinces = await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync();
-            var areas = await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync();
+            var headers = await db.HrSalesManOfMonths.Where(h => h.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var dtls = await db.HrSalesManOfMonthDtls.Where(d => d.OrgId == t.OrgId && d.SMFlagActive == "1").AsNoTracking().ToListAsync();
+            var certs = await db.SalesManTypeCertificates.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").AsNoTracking().ToListAsync();
+            var provinces = await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var areas = await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             var validSmTypes = certs
                 .Where(c => !string.Equals(Clean(c.CertificateCode), "NONE", StringComparison.OrdinalIgnoreCase))
@@ -852,7 +852,7 @@ public static class ReportModuleWave6Endpoints
             var dealers = await db.Dealers
                 .Where(d => d.OrgId == t.OrgId && d.FlagActive == "1")
                 .OrderBy(d => d.DealerCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             if (!isHtc && effUserDealer is not null)
                 dealers = dealers.Where(d => string.Equals(d.DealerCode, effUserDealer, StringComparison.OrdinalIgnoreCase)).ToList();
 
@@ -935,11 +935,11 @@ public static class ReportModuleWave6Endpoints
             var effDealer = (!isHtc && effUserDealer is not null) ? effUserDealer : reqDealer;
             var reqSmType = Clean(smType);
 
-            var headers = await db.HrSalesManOfMonths.Where(h => h.OrgId == t.OrgId).ToListAsync();
-            var dtls = await db.HrSalesManOfMonthDtls.Where(d => d.OrgId == t.OrgId).ToListAsync();
-            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").ToListAsync();
-            var provinces = await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync();
-            var areas = await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync();
+            var headers = await db.HrSalesManOfMonths.Where(h => h.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var dtls = await db.HrSalesManOfMonthDtls.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").AsNoTracking().ToListAsync();
+            var provinces = await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var areas = await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             var hdrKeys = headers
                 .Where(h => h.HRMonth.HasValue)
@@ -1082,7 +1082,7 @@ public static class ReportModuleWave6Endpoints
             var dealers = await db.Dealers
                 .Where(d => d.OrgId == t.OrgId && d.FlagActive == "1")
                 .OrderBy(d => d.DealerCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             if (!isHtc && effUserDealer is not null)
                 dealers = dealers.Where(d => string.Equals(d.DealerCode, effUserDealer, StringComparison.OrdinalIgnoreCase)).ToList();
 
@@ -1155,12 +1155,12 @@ public static class ReportModuleWave6Endpoints
                 return denied;
             var effDealer = (!isHtc && effUserDealer is not null) ? effUserDealer : reqDealer;
 
-            var headers = await db.BusinessPlanHeaders.Where(h => h.OrgId == t.OrgId && h.YearPlan == yearPlan.Value).ToListAsync();
-            var dtls = await db.BusinessPlanDtls.Where(d => d.OrgId == t.OrgId && d.YearPlan == yearPlan.Value).ToListAsync();
-            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
-            var provinces = await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync();
-            var areas = await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync();
-            var models = await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync();
+            var headers = await db.BusinessPlanHeaders.Where(h => h.OrgId == t.OrgId && h.YearPlan == yearPlan.Value).AsNoTracking().ToListAsync();
+            var dtls = await db.BusinessPlanDtls.Where(d => d.OrgId == t.OrgId && d.YearPlan == yearPlan.Value).AsNoTracking().ToListAsync();
+            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var provinces = await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var areas = await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var models = await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             var dealerMap = dealers.GroupBy(d => d.DealerCode.Trim(), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -1279,7 +1279,7 @@ public static class ReportModuleWave6Endpoints
             var dealers = await db.Dealers
                 .Where(d => d.OrgId == t.OrgId && d.FlagActive == "1")
                 .OrderBy(d => d.DealerCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             if (!isHtc && effUserDealer is not null)
                 dealers = dealers.Where(d => string.Equals(d.DealerCode, effUserDealer, StringComparison.OrdinalIgnoreCase)).ToList();
 
@@ -1321,21 +1321,21 @@ public static class ReportModuleWave6Endpoints
             var effDealer = (!isHtc && effUserDealer is not null) ? effUserDealer : reqDealer;
 
             var bom = await db.Boms.FirstOrDefaultAsync(b => b.OrgId == t.OrgId && b.BomCode == reqBom);
-            var bomLines = await db.BomLines.Where(l => l.OrgId == t.OrgId).ToListAsync();
+            var bomLines = await db.BomLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var matchedBomLines = bomLines.Where(l =>
                 string.Equals(Clean(l.BOMCode), reqBom, StringComparison.OrdinalIgnoreCase)
                 || (bom is not null && l.BomId == bom.Id)).ToList();
 
-            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").OrderBy(d => d.DealerCode).ToListAsync();
+            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagActive == "1").OrderBy(d => d.DealerCode).AsNoTracking().ToListAsync();
             if (effDealer is not null)
                 dealers = dealers.Where(d => string.Equals(d.DealerCode, effDealer, StringComparison.OrdinalIgnoreCase)).ToList();
 
-            var svcParts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId && p.FlagActive == "1").ToListAsync();
+            var svcParts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId && p.FlagActive == "1").AsNoTracking().ToListAsync();
             var partIdToCode = svcParts
                 .Where(p => !string.IsNullOrWhiteSpace(p.DealerCode) && !string.IsNullOrWhiteSpace(p.PartID) && !string.IsNullOrWhiteSpace(p.PartCode))
                 .GroupBy(p => (p.DealerCode!.Trim().ToUpperInvariant(), p.PartID!.Trim().ToUpperInvariant()))
                 .ToDictionary(g => g.Key, g => g.First().PartCode.Trim().ToUpperInvariant());
-            var balances = await db.SerInvStockBalances.Where(b => b.OrgId == t.OrgId).ToListAsync();
+            var balances = await db.SerInvStockBalances.Where(b => b.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var stockByDealerPart = new Dictionary<(string dl, string partCode), decimal>();
             foreach (var b in balances)
             {
@@ -1408,8 +1408,8 @@ public static class ReportModuleWave6Endpoints
                 .OrderByDescending(r => r.CreatedDateTime)
                 .FirstOrDefaultAsync();
 
-            var parts = await db.TstParts.Where(p => p.OrgId == t.OrgId).ToListAsync();
-            var dnpMap = (await db.TstMstPartDnps.Where(d => d.OrgId == t.OrgId).ToListAsync())
+            var parts = await db.TstParts.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var dnpMap = (await db.TstMstPartDnps.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(d => d.TSTPartCode.Trim(), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -1497,10 +1497,10 @@ public static class ReportModuleWave6Endpoints
                 .OrderByDescending(r => r.CreatedDateTime)
                 .FirstOrDefaultAsync();
 
-            var orders = await db.OrderParts.Where(o => o.OrgId == t.OrgId).ToListAsync();
-            var lines = await db.OrderPartLines.Where(l => l.OrgId == t.OrgId).ToListAsync();
-            var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).ToListAsync();
-            var sentParts = await db.RptPartsOrderDetailParts.Where(s => s.OrgId == t.OrgId).ToListAsync();
+            var orders = await db.OrderParts.Where(o => o.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var lines = await db.OrderPartLines.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var sentParts = await db.RptPartsOrderDetailParts.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             var orderById = orders.ToDictionary(o => o.Id);
             var partById = parts.Where(p => !string.IsNullOrWhiteSpace(p.PartID))
@@ -1595,13 +1595,13 @@ public static class ReportModuleWave6Endpoints
 
         var mccParams = await db.MstParams
             .Where(p => p.OrgId == t.OrgId && p.ParamCode == "MCC" && p.ParamType == "MCC")
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
         var mccByDealer = mccParams.GroupBy(p => p.DealerCode, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => (g.First().ParamValue ?? "").Trim().ToUpperInvariant(), StringComparer.OrdinalIgnoreCase);
 
         var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId && p.FlagActive == "1").ToListAsync();
         var partTypes = await db.SerPartTypes.Where(pt => pt.OrgId == t.OrgId).ToListAsync();
-        var locations = await db.SerMstLocations.Where(l => l.OrgId == t.OrgId).ToListAsync();
+        var locations = await db.SerMstLocations.Where(l => l.OrgId == t.OrgId).AsNoTracking().ToListAsync();
         var instances = await db.PartInstances.Where(pi => pi.OrgId == t.OrgId).ToListAsync();
         var stockIns = await db.ServiceStockIns.Where(si => si.OrgId == t.OrgId).ToListAsync();
         var stockInLines = await db.ServiceStockInLines.Where(l => l.OrgId == t.OrgId).ToListAsync();

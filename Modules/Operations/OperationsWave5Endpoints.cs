@@ -89,7 +89,7 @@ public static class OperationsWave5Endpoints
                 .OrderBy(x => x.DepartmentCode)
                 .ThenBy(x => x.SMType)
                 .ThenBy(x => x.CertificateCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var items = list.Select((x, idx) => new
             {
@@ -234,9 +234,9 @@ public static class OperationsWave5Endpoints
                 query = query.Where(u => u.BankCode != null && u.BankCode.ToUpper() == b);
             }
 
-            var users = await query.OrderBy(u => u.UserCode).Take(300).ToListAsync();
+            var users = await query.OrderBy(u => u.UserCode).Take(300).AsNoTracking().ToListAsync();
             var bankCodes = users.Select(u => u.BankCode).Where(b => !string.IsNullOrWhiteSpace(b)).Distinct().ToList();
-            var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId && bankCodes.Contains(b.BankCode)).ToListAsync())
+            var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId && bankCodes.Contains(b.BankCode)).AsNoTracking().ToListAsync())
                 .GroupBy(b => b.BankCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -563,11 +563,11 @@ public static class OperationsWave5Endpoints
                 q = q.Where(x => x.FlagActive == fl);
             }
 
-            var colors = await q.OrderBy(c => c.ModelCode).ThenBy(c => c.ColorCode).ToListAsync();
+            var colors = await q.OrderBy(c => c.ModelCode).ThenBy(c => c.ColorCode).AsNoTracking().ToListAsync();
             var colorSpecs = await db.MstCarColorSpecs
                 .Where(s => s.OrgId == t.OrgId)
                 .OrderBy(s => s.SpecCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var specMap = colorSpecs
                 .GroupBy(s => s.ModelCode.ToUpperInvariant() + "|#|" + s.ColorCode.ToUpperInvariant())
@@ -913,14 +913,14 @@ public static class OperationsWave5Endpoints
                 q = q.Where(x => x.FlagActive == f);
             }
 
-            var heads = await q.OrderByDescending(x => x.CreateDTime).ThenBy(x => x.ModelCode).ToListAsync();
+            var heads = await q.OrderByDescending(x => x.CreateDTime).ThenBy(x => x.ModelCode).AsNoTracking().ToListAsync();
             var codes = heads.Select(h => h.CfgATMVIpCode).Distinct().ToList();
             var dtls = await db.ConfigMapVinCarCarInputDtls
                 .Where(d => d.OrgId == t.OrgId && codes.Contains(d.CfgATMVIpCode))
                 .OrderBy(d => d.DCPType)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
-            var ptMap = (await db.PaymentTermMsts.Where(p => p.OrgId == t.OrgId).ToListAsync())
+            var ptMap = (await db.PaymentTermMsts.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(p => p.DCPType, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First().DCPTypeName, StringComparer.OrdinalIgnoreCase);
 
@@ -970,15 +970,15 @@ public static class OperationsWave5Endpoints
             var heads = await db.ConfigMapVinCarCarInputs
                 .Where(x => x.OrgId == t.OrgId && x.CfgATMVIpCode.ToUpper() == code)
                 .OrderBy(x => x.ModelCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             if (heads.Count == 0)
                 return Results.NotFound(new { error = "Config_MapVINCarCarInput_CheckDB_CfgATMVIpCodeNotFound", cfgATMVIpCode = code });
 
             var dtls = await db.ConfigMapVinCarCarInputDtls
                 .Where(d => d.OrgId == t.OrgId && d.CfgATMVIpCode.ToUpper() == code)
                 .OrderBy(d => d.ModelCode).ThenBy(d => d.DCPType)
-                .ToListAsync();
-            var ptMap = (await db.PaymentTermMsts.Where(p => p.OrgId == t.OrgId).ToListAsync())
+                .AsNoTracking().ToListAsync();
+            var ptMap = (await db.PaymentTermMsts.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(p => p.DCPType, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First().DCPTypeName, StringComparer.OrdinalIgnoreCase);
 
@@ -1252,7 +1252,7 @@ public static class OperationsWave5Endpoints
                 query = query.Where(d => d.DistrictCode.ToUpper().Contains(k) || (d.DistrictName != null && d.DistrictName.ToUpper().Contains(k)));
             }
 
-            var list = await query.OrderBy(d => d.ProvinceCode).ThenBy(d => d.DistrictCode).ToListAsync();
+            var list = await query.OrderBy(d => d.ProvinceCode).ThenBy(d => d.DistrictCode).AsNoTracking().ToListAsync();
             var provinces = await db.MstProvinces
                 .Where(p => p.OrgId == t.OrgId)
                 .OrderBy(p => p.ProvinceCode)
@@ -1433,7 +1433,7 @@ public static class OperationsWave5Endpoints
                 q = q.Where(x => x.StorageCode != null && x.StorageCode.ToUpper() == sc);
             }
 
-            var markers = await q.OrderByDescending(x => x.Id).Take(200).ToListAsync();
+            var markers = await q.OrderByDescending(x => x.Id).Take(200).AsNoTracking().ToListAsync();
             var storages = await db.Storages
                 .Where(s => s.OrgId == t.OrgId && s.FlagActive == "1")
                 .OrderBy(s => s.StorageCode)
@@ -1619,7 +1619,7 @@ public static class OperationsWave5Endpoints
                 .Where(l => l.OrgId == t.OrgId && l.FunctionName == "GetVehicleOnlineByListIMEI")
                 .OrderByDescending(l => l.Id)
                 .Take(30)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             return Results.Ok(new { count = items.Count, items });
         }).RequireAuthorization();
 
@@ -1665,8 +1665,8 @@ public static class OperationsWave5Endpoints
                 markerQ = markerQ.Where(m => m.DealerCode != null && m.DealerCode.ToUpper() == resolvedDealer);
             }
 
-            var balances = await balQ.OrderByDescending(b => b.Id).Take(100).ToListAsync();
-            var markers = await markerQ.OrderByDescending(m => m.Id).Take(100).ToListAsync();
+            var balances = await balQ.OrderByDescending(b => b.Id).Take(100).AsNoTracking().ToListAsync();
+            var markers = await markerQ.OrderByDescending(m => m.Id).Take(100).AsNoTracking().ToListAsync();
             var dealers = await db.Dealers
                 .Where(d => d.OrgId == t.OrgId && (d.FlagActive == "1" || (d.FlagActive == null && d.Status == "1")))
                 .OrderBy(d => d.DealerCode)

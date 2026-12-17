@@ -776,7 +776,7 @@ public static class OperationsWave8Endpoints
                     || (c.ConfigValue != null && EF.Functions.Like(c.ConfigValue, pat, "\\")));
             }
 
-            var list = await query.OrderBy(c => c.ConfigKey).Take(200).ToListAsync();
+            var list = await query.OrderBy(c => c.ConfigKey).Take(200).AsNoTracking().ToListAsync();
             var items = list.Select((c, idx) => new
             {
                 stt = idx + 1,
@@ -1007,7 +1007,7 @@ public static class OperationsWave8Endpoints
                     || (m.ModelName != null && EF.Functions.Like(m.ModelName, pat, "\\")));
             }
 
-            var list = await query.OrderBy(m => m.ModelCode).Take(300).ToListAsync();
+            var list = await query.OrderBy(m => m.ModelCode).Take(300).AsNoTracking().ToListAsync();
             var items = list.Select((m, idx) => new
             {
                 stt = idx + 1,
@@ -1027,7 +1027,7 @@ public static class OperationsWave8Endpoints
                 .Where(c => c.OrgId == t.OrgId && c.ConfigKey.StartsWith("SEARCH_MODEL_PRESET_"))
                 .OrderBy(c => c.ConfigKey)
                 .Take(100)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var items = rows.Select((r, idx) => new
             {
                 stt = idx + 1,
@@ -1124,7 +1124,7 @@ public static class OperationsWave8Endpoints
                 var pat = EscapeLikePattern(q);
                 query = query.Where(c => EF.Functions.Like(c.ConfigKey, pat, "\\") || (c.ConfigValue != null && EF.Functions.Like(c.ConfigValue, pat, "\\")));
             }
-            var rows = await query.OrderBy(c => c.ConfigKey).Take(200).ToListAsync();
+            var rows = await query.OrderBy(c => c.ConfigKey).Take(200).AsNoTracking().ToListAsync();
             var parsed = rows.Select(r =>
             {
                 var dict = ParseJsonDict(r.ConfigValue);
@@ -1506,7 +1506,7 @@ public static class OperationsWave8Endpoints
             var p = Math.Max(1, page ?? 1);
             var ps = Math.Clamp(pageSize ?? 50, 1, 500);
             var total = await query.CountAsync();
-            var rows = await query.OrderBy(c => c.VIN).Skip((p - 1) * ps).Take(ps).ToListAsync();
+            var rows = await query.OrderBy(c => c.VIN).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync();
 
             var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).Select(m => new { m.ModelCode, m.ModelName }).ToListAsync())
                 .GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().ModelName, StringComparer.OrdinalIgnoreCase);
@@ -1610,7 +1610,7 @@ public static class OperationsWave8Endpoints
                 carsQ = carsQ.Where(c => (c.SpecCode != null && c.SpecCode.ToUpper() == sp) || (c.ActualSpec != null && c.ActualSpec.ToUpper() == sp));
             }
 
-            var cars = await carsQ.ToListAsync();
+            var cars = await carsQ.AsNoTracking().ToListAsync();
             var carByVin = cars.GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var vinSet = carByVin.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
 

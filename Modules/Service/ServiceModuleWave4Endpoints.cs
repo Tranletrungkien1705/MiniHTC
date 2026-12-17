@@ -381,7 +381,7 @@ public static class ServiceModuleWave4Endpoints
             var dl = (dealerCode ?? "").Trim().ToUpperInvariant();
             if (dl.Length > 0 && dl != "HTC" && dl != "FL001")
             {
-                var dealerRows = await db.CampaignMarketingDealers.Where(d => d.OrgId == t.OrgId && d.CamNo == c.CamMarketingNo).ToListAsync();
+                var dealerRows = await db.CampaignMarketingDealers.Where(d => d.OrgId == t.OrgId && d.CamNo == c.CamMarketingNo).AsNoTracking().ToListAsync();
                 if (!MatchesDealerScope(c.ConditionDealer, dealerRows, dl))
                 {
                     return Results.BadRequest(new
@@ -424,7 +424,7 @@ public static class ServiceModuleWave4Endpoints
             var fullVins = await db.CampaignMarketingFullVins.Where(x => x.OrgId == t.OrgId && x.CamNo == c.CamMarketingNo).Select(x => x.VinNo).ToListAsync();
             var vins = await db.CampaignMarketingVins.Where(x => x.OrgId == t.OrgId && x.CamNo == c.CamMarketingNo).Select(x => x.VIN).ToListAsync();
             var plates = await db.CampaignMarketingPlateNos.Where(x => x.OrgId == t.OrgId && x.CamNo == c.CamMarketingNo).Select(x => x.StartPlateNo).ToListAsync();
-            var dealers = await db.CampaignMarketingDealers.Where(x => x.OrgId == t.OrgId && x.CamNo == c.CamMarketingNo).ToListAsync();
+            var dealers = await db.CampaignMarketingDealers.Where(x => x.OrgId == t.OrgId && x.CamNo == c.CamMarketingNo).AsNoTracking().ToListAsync();
 
             var dealerMatched = dl.Length == 0 || dl == "HTC" || dl == "FL001" || MatchesDealerScope(c.ConditionDealer, dealers, dl);
             var vinMatched = true;
@@ -1067,7 +1067,7 @@ public static class ServiceModuleWave4Endpoints
             var rows = await db.SerFilePathVideos
                 .Where(x => x.OrgId == t.OrgId)
                 .OrderBy(x => x.IdxView).ThenBy(x => x.FilePathVideoCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var items = rows
                 .Where(x => (cFilter.Length == 0 || string.Equals(x.FilePathVideoCode, cFilter, StringComparison.OrdinalIgnoreCase))
@@ -1240,7 +1240,7 @@ public static class ServiceModuleWave4Endpoints
             var rows = await db.SerModelAudImages
                 .Where(x => x.OrgId == t.OrgId)
                 .OrderBy(x => x.ModelCode).ThenBy(x => x.ReceptionFAudType)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var items = rows
                 .Where(x => (audFilter.Length == 0 || string.Equals(x.ReceptionFAudType, audFilter, StringComparison.OrdinalIgnoreCase))
@@ -1506,7 +1506,7 @@ public static class ServiceModuleWave4Endpoints
         var rows = await db.OrderComplains
             .Where(x => x.OrgId == orgId)
             .OrderByDescending(x => x.CreateDTime).ThenBy(x => x.OrderComplainNo)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var noF = (orderComplainNo ?? "").Trim();
         var partF = (partCode ?? "").Trim();
@@ -1592,7 +1592,7 @@ public static class ServiceModuleWave4Endpoints
         var campaigns = await db.CampaignMarketings
             .Where(x => x.OrgId == orgId)
             .OrderByDescending(x => x.CreateDTime).ThenBy(x => x.CamMarketingNo)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var fullVinCounts = (await db.CampaignMarketingFullVins.Where(x => x.OrgId == orgId).Select(x => x.CamNo).ToListAsync())
             .GroupBy(x => x, StringComparer.OrdinalIgnoreCase)
@@ -1785,7 +1785,7 @@ public static class ServiceModuleWave4Endpoints
         var headers = await db.PartStockIns
             .Where(si => si.OrgId == orgId && si.Status == "3")
             .OrderBy(si => si.StockInNo).ThenBy(si => si.StockInDate)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var filteredHeaders = headers
             .Where(h => (dlF.Length == 0 || string.Equals(h.DealerCode, dlF, StringComparison.OrdinalIgnoreCase))
@@ -1800,7 +1800,7 @@ public static class ServiceModuleWave4Endpoints
         var headerIds = headerMap.Keys.ToList();
         var lines = await db.PartStockInLines
             .Where(l => l.OrgId == orgId && headerIds.Contains(l.StockInId))
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var suppliers = await db.SerMstSuppliers.Where(s => s.OrgId == orgId).ToListAsync();
         var parts = await db.ServiceParts.Where(p => p.OrgId == orgId).ToListAsync();
@@ -1879,7 +1879,7 @@ public static class ServiceModuleWave4Endpoints
         var headers = await db.PartStockOuts
             .Where(so => so.OrgId == orgId && so.Status == "3")
             .OrderBy(so => so.StockOutNo).ThenBy(so => so.StockOutDate)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var filteredHeaders = headers
             .Where(h =>
@@ -1899,7 +1899,7 @@ public static class ServiceModuleWave4Endpoints
         var lines = await db.PartStockOutLines
             .Where(l => l.OrgId == orgId && headerIds.Contains(l.StockOutId))
             .OrderBy(l => l.PartCode)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var stockOutOrders = await db.SerStockOutOrders.Where(x => x.OrgId == orgId).ToListAsync();
         var parts = await db.ServiceParts.Where(p => p.OrgId == orgId).ToListAsync();
@@ -1965,7 +1965,7 @@ public static class ServiceModuleWave4Endpoints
         var ros = await db.RepairOrders
             .Where(r => r.OrgId == orgId)
             .OrderByDescending(r => r.CheckInDate ?? r.CreatedAt)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var filteredRos = ros.Where(r =>
         {
@@ -1993,10 +1993,10 @@ public static class ServiceModuleWave4Endpoints
         var roIds = filteredRos.Select(r => r.Id).ToList();
         var svcItems = roIds.Count == 0
             ? new List<RoServiceItem>()
-            : await db.RoServiceItems.Where(s => s.OrgId == orgId && roIds.Contains(s.RoId)).ToListAsync();
+            : await db.RoServiceItems.Where(s => s.OrgId == orgId && roIds.Contains(s.RoId)).AsNoTracking().ToListAsync();
         var partItems = roIds.Count == 0
             ? new List<RoPartItem>()
-            : await db.RoPartItems.Where(p => p.OrgId == orgId && roIds.Contains(p.RoId)).ToListAsync();
+            : await db.RoPartItems.Where(p => p.OrgId == orgId && roIds.Contains(p.RoId)).AsNoTracking().ToListAsync();
 
         if (reportKey == "RO_SUMARY_DATE")
         {
@@ -2149,7 +2149,7 @@ public static class ServiceModuleWave4Endpoints
             new("partIn", "Giá vốn PT", "r"),
             new("profit", "Lợi nhuận", "r")
         };
-        var allParts = await db.ServiceParts.Where(p => p.OrgId == orgId).ToListAsync();
+        var allParts = await db.ServiceParts.Where(p => p.OrgId == orgId).AsNoTracking().ToListAsync();
         var costMap = allParts.GroupBy(p => p.PartCode, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().Cost, StringComparer.OrdinalIgnoreCase);
 
@@ -2165,13 +2165,13 @@ public static class ServiceModuleWave4Endpoints
         {
             var soOrders = await db.SerStockOutOrders
                 .Where(o => o.OrgId == orgId && o.RONo != null && paidRoNos.Contains(o.RONo))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             if (soOrders.Count > 0)
             {
                 var orderIds = soOrders.Select(o => o.Id).ToHashSet();
                 var orderLinks = await db.SerStockOutOrderStockOuts
                     .Where(l => l.OrgId == orgId && orderIds.Contains(l.StockOutOrderId))
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
                 var soIds = orderLinks.Select(l => l.StockOutId).ToHashSet();
                 if (soIds.Count > 0)
                 {
@@ -2190,11 +2190,11 @@ public static class ServiceModuleWave4Endpoints
                         var finishedKeys = soToRoMap.Keys.ToList();
                         var insts = await db.PartInstances
                             .Where(pi => pi.OrgId == orgId && pi.StockOutId.HasValue && finishedKeys.Contains(pi.StockOutId.Value) && pi.StockInId.HasValue)
-                            .ToListAsync();
+                            .AsNoTracking().ToListAsync();
                         var siIds = insts.Select(pi => pi.StockInId!.Value).Distinct().ToList();
                         var siLines = siIds.Count == 0
                             ? new List<PartStockInLine>()
-                            : await db.PartStockInLines.Where(l => l.OrgId == orgId && siIds.Contains(l.StockInId)).ToListAsync();
+                            : await db.PartStockInLines.Where(l => l.OrgId == orgId && siIds.Contains(l.StockInId)).AsNoTracking().ToListAsync();
                         var siPriceMap = siLines
                             .GroupBy(l => (l.StockInId, l.PartCode.ToUpperInvariant()))
                             .ToDictionary(g => g.Key, g => g.First().Price);

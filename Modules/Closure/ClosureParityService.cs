@@ -348,7 +348,7 @@ public sealed class ClosureParityService : IClosureParityService
                 x.CreatedDate,
                 x.CreatedBy
             })
-            .ToListAsync(ct);
+            .AsNoTracking().ToListAsync(ct);
         return new { count = items.Count, items };
     }
 

@@ -1001,7 +1001,7 @@ public sealed class LegacyWsParityController : ControllerBase
         if (!string.IsNullOrWhiteSpace(vin)) q = q.Where(x => x.Vin != null && x.Vin.Contains(vin.Trim()));
         if (!string.IsNullOrWhiteSpace(plateNo)) q = q.Where(x => x.PlateNo != null && x.PlateNo.Contains(plateNo.Trim()));
 
-        var items = await q.OrderByDescending(x => x.CreatedAt).Take(200).ToListAsync(ct);
+        var items = await q.OrderByDescending(x => x.CreatedAt).Take(200).AsNoTracking().ToListAsync(ct);
         return Ok(new { ok = true, method = "Ser_ROWarrantyReportHTC_RLUU_Get_WH", count = items.Count, items });
     }
 
@@ -1147,7 +1147,7 @@ public sealed class LegacyWsParityController : ControllerBase
         if (!string.IsNullOrWhiteSpace(plateNo)) q = q.Where(x => x.PlateNo != null && x.PlateNo.Contains(plateNo.Trim()));
         if (!string.IsNullOrWhiteSpace(cusName)) q = q.Where(x => x.CusName != null && x.CusName.Contains(cusName.Trim()));
 
-        var apps = await q.OrderByDescending(x => x.AppFrom).Take(100).ToListAsync(ct);
+        var apps = await q.OrderByDescending(x => x.AppFrom).Take(100).AsNoTracking().ToListAsync(ct);
         var appNos = apps.Select(a => a.AppNo).ToList();
         var serItems = await _db.AppointmentServiceItems.AsNoTracking().Where(s => s.OrgId == _tenant.OrgId && appNos.Contains(s.AppNo)).ToListAsync(ct);
         var partItems = await _db.AppointmentPartItems.AsNoTracking().Where(p => p.OrgId == _tenant.OrgId && appNos.Contains(p.AppNo)).ToListAsync(ct);

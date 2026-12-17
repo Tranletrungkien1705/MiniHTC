@@ -51,7 +51,7 @@ public static class WarehouseWave5Endpoints
             if (stoFilter.Length > 0)
                 doCarQ = doCarQ.Where(x => x.StorageCode == stoFilter);
 
-            var doCars = await doCarQ.OrderByDescending(x => x.DeliveryEndDate).ToListAsync();
+            var doCars = await doCarQ.OrderByDescending(x => x.DeliveryEndDate).AsNoTracking().ToListAsync();
             var vins = doCars.Select(x => x.Vin).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var carIds = doCars.Where(x => !string.IsNullOrWhiteSpace(x.CarId)).Select(x => x.CarId!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var doNos = doCars.Select(x => x.DoNo).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -85,19 +85,19 @@ public static class WarehouseWave5Endpoints
             if (syncFilter.Length > 0)
                 gpsQ = gpsQ.Where(x => x.SyncStatus == syncFilter);
 
-            var gpsList = await gpsQ.ToListAsync();
+            var gpsList = await gpsQ.AsNoTracking().ToListAsync();
             var gpsByVin = gpsList
                 .GroupBy(x => x.Vin, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.OrderByDescending(z => z.DateActive).First(), StringComparer.OrdinalIgnoreCase);
 
-            var cvmMap = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).ToListAsync())
+            var cvmMap = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).AsNoTracking().ToListAsync())
                 .GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
             var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).Select(m => new { m.ModelCode, m.ModelName }).ToListAsync())
                 .GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().ModelName ?? "", StringComparer.OrdinalIgnoreCase);
-            var dlLocals = (await db.DealerStorageLocals.Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").ToListAsync())
+            var dlLocals = (await db.DealerStorageLocals.Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").AsNoTracking().ToListAsync())
                 .GroupBy(s => s.DealerCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
-            var gpsAddrs = (await db.GpsDlvMinutesAddresses.Where(a => a.OrgId == t.OrgId && vins.Contains(a.VIN)).ToListAsync())
+            var gpsAddrs = (await db.GpsDlvMinutesAddresses.Where(a => a.OrgId == t.OrgId && vins.Contains(a.VIN)).AsNoTracking().ToListAsync())
                 .GroupBy(a => a.VIN, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.OrderByDescending(z => z.DlvEndGPSDateTime).First(), StringComparer.OrdinalIgnoreCase);
 
@@ -217,7 +217,7 @@ public static class WarehouseWave5Endpoints
             if (fromDate.HasValue) sdmQ = sdmQ.Where(s => s.DlvStartDate >= fromDate.Value.Date);
             if (toDate.HasValue) sdmQ = sdmQ.Where(s => s.DlvStartDate <= toDate.Value.Date.AddDays(1).AddSeconds(-1));
 
-            var heads = await sdmQ.OrderByDescending(s => s.DlvStartDate).ToListAsync();
+            var heads = await sdmQ.OrderByDescending(s => s.DlvStartDate).AsNoTracking().ToListAsync();
             var headIds = heads.Select(h => h.Id).ToList();
 
             var carQ = db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId && headIds.Contains(c.TranspDlvConfirmId));
@@ -226,17 +226,17 @@ public static class WarehouseWave5Endpoints
                 var pat = LikePattern(vinFilter);
                 carQ = carQ.Where(c => EF.Functions.Like(c.VIN, pat, "\\"));
             }
-            var headCars = await carQ.ToListAsync();
+            var headCars = await carQ.AsNoTracking().ToListAsync();
             var vins = headCars.Select(c => c.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-            var gpsInstalls = (await db.GpsInstalls.Where(g => g.OrgId == t.OrgId && vins.Contains(g.Vin)).ToListAsync())
+            var gpsInstalls = (await db.GpsInstalls.Where(g => g.OrgId == t.OrgId && vins.Contains(g.Vin)).AsNoTracking().ToListAsync())
                 .GroupBy(g => g.Vin, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.OrderByDescending(z => z.DateActive).First(), StringComparer.OrdinalIgnoreCase);
             var transporters = (await db.Transporters.Where(x => x.OrgId == t.OrgId).Select(x => new { x.TransporterCode, x.TransporterName }).ToListAsync())
                 .GroupBy(x => x.TransporterCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().TransporterName ?? "", StringComparer.OrdinalIgnoreCase);
             var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).Select(p => new { p.ProvinceCode, p.ProvinceName }).ToListAsync())
                 .GroupBy(p => p.ProvinceCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().ProvinceName ?? "", StringComparer.OrdinalIgnoreCase);
-            var gpsAddrs = (await db.GpsDlvMinutesAddresses.Where(a => a.OrgId == t.OrgId && vins.Contains(a.VIN)).ToListAsync())
+            var gpsAddrs = (await db.GpsDlvMinutesAddresses.Where(a => a.OrgId == t.OrgId && vins.Contains(a.VIN)).AsNoTracking().ToListAsync())
                 .GroupBy(a => a.VIN, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.OrderByDescending(z => z.DlvEndGPSDateTime).First(), StringComparer.OrdinalIgnoreCase);
 
@@ -375,21 +375,21 @@ public static class WarehouseWave5Endpoints
             var activeDoCars = await db.DeliveryOrderCars
                 .Where(c => c.OrgId == t.OrgId && c.ConfirmStatus != "R" && c.ConfirmStatus != "C")
                 .OrderByDescending(c => c.Id)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var doMap = await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).ToDictionaryAsync(d => d.Id);
 
             var inTransitKeys = (await db.TranspDlvConfirms
                 .Where(s => s.OrgId == t.OrgId && s.TranspReqType == "CARTRANSPORT"
                     && ((s.FDlvMnStatus == "A" && s.TDlvMnStatus == "A") || (s.FDlvMnStatus == "A" && s.TDlvMnStatus == "P")))
                 .Join(db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId), s => s.Id, c => c.TranspDlvConfirmId, (s, c) => new { c.VIN, s.RefOrdNo })
-                .ToListAsync())
+                .AsNoTracking().ToListAsync())
                 .Select(x => $"{x.VIN}|{x.RefOrdNo}".ToUpperInvariant())
                 .ToHashSet();
 
             var cvQ = db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (c.FlagActive == null || c.FlagActive == "1"));
             if (mcFilter.Length > 0) cvQ = cvQ.Where(c => c.ModelCode == mcFilter);
             if (scFilter.Length > 0) cvQ = cvQ.Where(c => c.SpecCode == scFilter || c.ActualSpec == scFilter);
-            var allCars = await cvQ.ToListAsync();
+            var allCars = await cvQ.AsNoTracking().ToListAsync();
 
             var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).Select(s => new { s.SpecCode, s.SpecDesc }).ToListAsync())
                 .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().SpecDesc ?? "", StringComparer.OrdinalIgnoreCase);
@@ -556,28 +556,28 @@ public static class WarehouseWave5Endpoints
                 && c.PackingListNo != null && c.CarId == null);
             if (mcFilter.Length > 0) cvQ = cvQ.Where(c => c.ModelCode == mcFilter);
             if (stoFilter.Length > 0) cvQ = cvQ.Where(c => c.StorageCodeCurrent == stoFilter);
-            var cvs = await cvQ.ToListAsync();
+            var cvs = await cvQ.AsNoTracking().ToListAsync();
 
             var pdiQ = db.StoragePdiVins.Where(p => p.OrgId == t.OrgId
                 && p.PDIStorageStatus == "P" && p.ModelCode != "HR-CKD" && p.FlagActive == "1");
             if (mcFilter.Length > 0) pdiQ = pdiQ.Where(p => p.ModelCode == mcFilter);
-            var pdis = (stoFilter.Length == 0 || stoFilter == "PDI") ? await pdiQ.ToListAsync() : new List<StoragePdiVin>();
+            var pdis = (stoFilter.Length == 0 || stoFilter == "PDI") ? await pdiQ.AsNoTracking().ToListAsync() : new List<StoragePdiVin>();
 
             var plNos = cvs.Select(c => c.PackingListNo!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var pls = (await db.PackingLists.Where(p => p.OrgId == t.OrgId && plNos.Contains(p.PLNo)).ToListAsync())
+            var pls = (await db.PackingLists.Where(p => p.OrgId == t.OrgId && plNos.Contains(p.PLNo)).AsNoTracking().ToListAsync())
                 .GroupBy(p => p.PLNo, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
             var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).Select(m => new { m.ModelCode, m.ModelName }).ToListAsync())
                 .GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().ModelName ?? "", StringComparer.OrdinalIgnoreCase);
             var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).Select(s => new { s.SpecCode, s.SpecDesc }).ToListAsync())
                 .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().SpecDesc ?? "", StringComparer.OrdinalIgnoreCase);
-            var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+            var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(c => $"{c.ModelCode}|{c.ColorCode}", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
             var prices = await db.CarPrices
                 .Where(p => p.OrgId == t.OrgId && p.SoType == "P" && p.EffectiveDate <= DateTime.Now)
                 .OrderByDescending(p => p.EffectiveDate)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             decimal LookupPrice(string mc, string sc, string cc)
             {
@@ -726,7 +726,7 @@ public static class WarehouseWave5Endpoints
                 .Where(s => s.OrgId == t.OrgId && s.TranspReqType == "CARTRANSPORT"
                     && ((s.FDlvMnStatus == "A" && s.TDlvMnStatus == "A") || (s.FDlvMnStatus == "A" && s.TDlvMnStatus == "P")))
                 .Join(db.TranspDlvConfirmCars.Where(c => c.OrgId == t.OrgId), s => s.Id, c => c.TranspDlvConfirmId, (s, c) => new { c.VIN, s.RefOrdNo })
-                .ToListAsync())
+                .AsNoTracking().ToListAsync())
                 .Select(x => $"{x.VIN}|{x.RefOrdNo}".ToUpperInvariant())
                 .ToHashSet();
 
@@ -737,14 +737,14 @@ public static class WarehouseWave5Endpoints
             if (scopedDealer.Length > 0) cvQ = cvQ.Where(c => c.DealerCode == scopedDealer);
             if (mcFilter.Length > 0) cvQ = cvQ.Where(c => c.ModelCode == mcFilter);
 
-            var cars = await cvQ.ToListAsync();
+            var cars = await cvQ.AsNoTracking().ToListAsync();
             var carIds = cars.Select(c => c.CarId!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var vins = cars.Select(c => c.VIN).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
             var doCars = await db.DeliveryOrderCars
                 .Where(c => c.OrgId == t.OrgId && c.CarId != null && carIds.Contains(c.CarId)
                     && c.ConfirmStatus != "R" && c.ConfirmStatus != "C")
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var doHdrs = await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).ToDictionaryAsync(d => d.Id);
 
             // Thanh toán & bảo lãnh (tính tổng trên memory, KHÔNG dùng SumAsync decimal; lọc d.GuaranteeNo == null theo RptSQLQuery.cs:5910,5929 để không tính trùng bảo lãnh)
@@ -776,7 +776,7 @@ public static class WarehouseWave5Endpoints
                 .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().SpecDesc ?? "", StringComparer.OrdinalIgnoreCase);
             var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).Select(m => new { m.ModelCode, m.ModelName }).ToListAsync())
                 .GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().ModelName ?? "", StringComparer.OrdinalIgnoreCase);
-            var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+            var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(c => $"{c.ModelCode}|{c.ColorCode}", StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
             var rows = new List<WhTonKhoDlRow>();
@@ -876,7 +876,7 @@ public static class WarehouseWave5Endpoints
             if (dlFilter.Length > 0) deliveredQ = deliveredQ.Where(x => x.DealerCode == dlFilter);
             if (mcFilter.Length > 0) deliveredQ = deliveredQ.Where(x => x.ModelCode == mcFilter);
 
-            var delivered = await deliveredQ.ToListAsync();
+            var delivered = await deliveredQ.AsNoTracking().ToListAsync();
             var carIds = delivered.Select(x => x.CarId ?? x.Vin).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
             var retailedCarIds = (await (from dd in db.DealerDealDetails
@@ -886,7 +886,7 @@ public static class WarehouseWave5Endpoints
                                             && (dd.DeliveryStatus == "A" || dd.DeliveryStatus == "F")
                                             && dd.DeliveryDate != null && dd.DeliveryDate <= asOfEnd
                                             && carIds.Contains(dd.CarId)
-                                         select dd.CarId).Distinct().ToListAsync())
+                                         select dd.CarId).Distinct().AsNoTracking().ToListAsync())
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId && fiveGroupCodes.Contains(d.DealerCode))
@@ -895,7 +895,7 @@ public static class WarehouseWave5Endpoints
             var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).Select(m => new { m.ModelCode, m.ModelName }).ToListAsync())
                 .GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().ModelName ?? "", StringComparer.OrdinalIgnoreCase);
             var vins = delivered.Select(x => x.Vin).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var cvMap = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (c.FlagActive == null || c.FlagActive == "1") && vins.Contains(c.VIN)).ToListAsync())
+            var cvMap = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (c.FlagActive == null || c.FlagActive == "1") && vins.Contains(c.VIN)).AsNoTracking().ToListAsync())
                 .GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
             var raw = new List<(string DealerCode, string DealerName, string ModelCode, string ModelName, string SpecCode, string ColorCode)>();
@@ -988,7 +988,7 @@ public static class WarehouseWave5Endpoints
             var cvQ = db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (c.FlagActive == null || c.FlagActive == "1"));
             if (scopedDealer.Length > 0) cvQ = cvQ.Where(c => c.DealerCode == scopedDealer);
             if (mcFilter.Length > 0) cvQ = cvQ.Where(c => c.ModelCode == mcFilter);
-            var cars = await cvQ.ToListAsync();
+            var cars = await cvQ.AsNoTracking().ToListAsync();
 
             if (scopedBu.Length > 0)
             {
@@ -998,9 +998,9 @@ public static class WarehouseWave5Endpoints
             }
 
             var plNos = cars.Where(c => !string.IsNullOrWhiteSpace(c.PackingListNo)).Select(c => c.PackingListNo!).Distinct().ToList();
-            var pls = (await db.PackingLists.Where(p => p.OrgId == t.OrgId && plNos.Contains(p.PLNo)).ToListAsync())
+            var pls = (await db.PackingLists.Where(p => p.OrgId == t.OrgId && plNos.Contains(p.PLNo)).AsNoTracking().ToListAsync())
                 .GroupBy(p => p.PLNo, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
-            var storages = (await db.Storages.Where(s => s.OrgId == t.OrgId).ToListAsync())
+            var storages = (await db.Storages.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(s => s.StorageCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
             string MapRegion(string? storageCode)
@@ -1113,14 +1113,14 @@ public static class WarehouseWave5Endpoints
                 && c.MortageBankCode != null && c.MortageBankCode != ""
                 && c.DocumentsStatus == "A");
             if (bkFilter.Length > 0) cvQ = cvQ.Where(c => c.MortageBankCode == bkFilter);
-            var cvs = await cvQ.ToListAsync();
+            var cvs = await cvQ.AsNoTracking().ToListAsync();
 
             var banks = (await db.MstBanks.Where(b => b.OrgId == t.OrgId).Select(b => new { b.BankCode, b.BankName }).ToListAsync())
                 .GroupBy(b => b.BankCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().BankName ?? "", StringComparer.OrdinalIgnoreCase);
             var prices = await db.CarPrices
                 .Where(p => p.OrgId == t.OrgId && p.SoType == "P" && p.EffectiveDate <= DateTime.Now)
                 .OrderByDescending(p => p.EffectiveDate)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).Select(s => new { s.SpecCode, s.SpecDesc }).ToListAsync())
                 .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().SpecDesc ?? "", StringComparer.OrdinalIgnoreCase);
 
@@ -1267,13 +1267,13 @@ public static class WarehouseWave5Endpoints
             if (cdoApprDate2To.HasValue)
                 baseQ = baseQ.Where(x => x.cdo.Approved2At <= cdoApprDate2To.Value.Date.AddDays(1).AddSeconds(-1));
 
-            var doList = await baseQ.OrderByDescending(x => x.cdod.DeliveryOutDate ?? x.cdo.CreatedAt).ToListAsync();
+            var doList = await baseQ.OrderByDescending(x => x.cdod.DeliveryOutDate ?? x.cdo.CreatedAt).AsNoTracking().ToListAsync();
             var vins = doList.Select(x => x.cdod.Vin).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-            var cvMap = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (c.FlagActive == null || c.FlagActive == "1") && vins.Contains(c.VIN)).ToListAsync())
+            var cvMap = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (c.FlagActive == null || c.FlagActive == "1") && vins.Contains(c.VIN)).AsNoTracking().ToListAsync())
                 .GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
-            var sos = (await db.SalesOrders.Where(s => s.OrgId == t.OrgId).ToListAsync())
+            var sos = (await db.SalesOrders.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(s => s.SoCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
             var soLineMap = (await (from sol in db.SalesOrderLines
                                     join so0 in db.SalesOrders on sol.SalesOrderId equals so0.Id
@@ -1281,17 +1281,17 @@ public static class WarehouseWave5Endpoints
                                     select new { so0.SoCode, sol.SpecCode, sol.ModelCode, sol.ColorCode, sol.ApprovedDate }).ToListAsync())
                 .GroupBy(x => $"{x.SoCode}|{x.SpecCode}|{x.ModelCode}|{x.ColorCode}", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.First().ApprovedDate, StringComparer.OrdinalIgnoreCase);
-            var soRoots = (await db.Dms40SoRoots.Where(r => r.OrgId == t.OrgId).ToListAsync())
+            var soRoots = (await db.Dms40SoRoots.Where(r => r.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(r => r.SORCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
-            var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+            var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().ModelName ?? "", StringComparer.OrdinalIgnoreCase);
-            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(s => s.SpecCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().SpecDesc ?? "", StringComparer.OrdinalIgnoreCase);
-            var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+            var colors = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(c => $"{c.ModelCode}|{c.ColorCode}", StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
-            var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+            var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(p => p.ProvinceCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First().AreaCode ?? "", StringComparer.OrdinalIgnoreCase);
-            var areas = (await db.Areas.Where(a => a.OrgId == t.OrgId).ToListAsync())
+            var areas = (await db.Areas.Where(a => a.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(a => a.AreaCode, StringComparer.OrdinalIgnoreCase).ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
             var htcInvs = await (from d in db.VatHtcInvoiceDetails
@@ -1415,7 +1415,7 @@ public static class WarehouseWave5Endpoints
             if (dateFrom.HasValue) tpQ = tpQ.Where(tp => tp.ExpectedDate >= dateFrom.Value.Date);
             if (dateTo.HasValue) tpQ = tpQ.Where(tp => tp.ExpectedDate <= dateTo.Value.Date.AddDays(1).AddSeconds(-1));
 
-            var plans = await tpQ.OrderByDescending(tp => tp.ExpectedDate).ToListAsync();
+            var plans = await tpQ.OrderByDescending(tp => tp.ExpectedDate).AsNoTracking().ToListAsync();
             foreach (var tp in plans)
             {
                 models.TryGetValue(tp.ModelCode ?? "", out var mName);
@@ -1446,7 +1446,7 @@ public static class WarehouseWave5Endpoints
             if (dateFrom.HasValue) dlvQ = dlvQ.Where(s => s.DlvStartDate >= dateFrom.Value.Date);
             if (dateTo.HasValue) dlvQ = dlvQ.Where(s => s.DlvStartDate <= dateTo.Value.Date.AddDays(1).AddSeconds(-1));
 
-            var dlvHeads = await dlvQ.OrderByDescending(s => s.DlvStartDate).ToListAsync();
+            var dlvHeads = await dlvQ.OrderByDescending(s => s.DlvStartDate).AsNoTracking().ToListAsync();
             var dlvIds = dlvHeads.Select(s => s.Id).ToList();
             var dlvCars = await db.TranspDlvConfirmCars.Where(c => c.OrgId == orgId && dlvIds.Contains(c.TranspDlvConfirmId)).ToListAsync();
             var dlvVins = dlvCars.Select(c => c.VIN).Distinct().ToList();

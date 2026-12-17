@@ -636,7 +636,7 @@ public static partial class HtcExportService
                     $"Dữ liệu tổng hợp từ HtcParityRecords cho mẫu {fileName}");
             }
         }
-        catch { }
+        catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] HtcExportService non-critical fallback: {ex.Message}"); }
 
         return new RptDataset(
             new[] { "STT", "Mã mẫu", "Tên mẫu báo cáo", "Phân hệ", "Trạng thái" },

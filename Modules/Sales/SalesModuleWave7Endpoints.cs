@@ -1741,7 +1741,7 @@ public static class SalesModuleWave7Endpoints
                 doCarsQ = doCarsQ.Where(d => d.ModelCode == mc);
             }
 
-            var rawCars = await doCarsQ.OrderByDescending(d => d.Id).ToListAsync();
+            var rawCars = await doCarsQ.OrderByDescending(d => d.Id).AsNoTracking().ToListAsync();
             var vinMap = await db.CarVinMasters.AsNoTracking()
                 .Where(c => c.OrgId == t.OrgId)
                 .GroupBy(c => c.VIN.ToUpper())
@@ -2326,7 +2326,7 @@ public static class SalesModuleWave7Endpoints
         if (fromDate.HasValue) q = q.Where(o => o.CreatedAt >= fromDate.Value.Date);
         if (toDate.HasValue) q = q.Where(o => o.CreatedAt < toDate.Value.Date.AddDays(1));
 
-        var headers = await q.OrderByDescending(o => o.Id).ToListAsync();
+        var headers = await q.OrderByDescending(o => o.Id).AsNoTracking().ToListAsync();
         var ids = headers.Select(h => h.Id).ToList();
         var dtls = ids.Count == 0
             ? new List<MnfPlOrderDtl>()
@@ -2437,7 +2437,7 @@ public static class SalesModuleWave7Endpoints
         if (cqEndFrom.HasValue) q = q.Where(c => c.CQEndDate >= cqEndFrom.Value.Date);
         if (cqEndTo.HasValue) q = q.Where(c => c.CQEndDate < cqEndTo.Value.Date.AddDays(1));
 
-        return await q.OrderByDescending(c => c.Id).ToListAsync();
+        return await q.OrderByDescending(c => c.Id).AsNoTracking().ToListAsync();
     }
 
     private static async Task<List<CarVinMaster>> QueryVinProfilesAsync(
@@ -2486,7 +2486,7 @@ public static class SalesModuleWave7Endpoints
             q = q.Where(c => c.InvoiceNoTransferred != null && EF.Functions.Like(c.InvoiceNoTransferred.ToUpper(), kw, "\\"));
         }
 
-        return await q.OrderByDescending(c => c.Id).ToListAsync();
+        return await q.OrderByDescending(c => c.Id).AsNoTracking().ToListAsync();
     }
 
     private static async Task<List<W7TransportMinutesRow>> QueryTransportMinutesAsync(
@@ -2655,7 +2655,7 @@ public static class SalesModuleWave7Endpoints
         if (fromDate.HasValue) q = q.Where(x => x.CreatedDateTime >= fromDate.Value.Date);
         if (toDate.HasValue) q = q.Where(x => x.CreatedDateTime < toDate.Value.Date.AddDays(1));
 
-        return await q.OrderByDescending(x => x.CreatedDateTime).ThenByDescending(x => x.Id).ToListAsync();
+        return await q.OrderByDescending(x => x.CreatedDateTime).ThenByDescending(x => x.Id).AsNoTracking().ToListAsync();
     }
 
     private static async Task InsertDealUpdLogAsync(

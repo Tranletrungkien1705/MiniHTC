@@ -161,7 +161,7 @@ public static class ServiceModuleSeeder
         foreach (var sql in stmts)
         {
             try { await db.Database.ExecuteSqlRawAsync(sql); }
-            catch { /* idempotent: bỏ qua nếu đã có */ }
+            catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] ServiceModuleSeeder non-critical fallback: {ex.Message}"); }
         }
 
         // Bổ sung danh mục nền Wave 2 idempotent (chỉ thêm khi bảng trống) để UI dropdown sẵn dữ liệu
@@ -661,6 +661,6 @@ public static class ServiceModuleSeeder
                 await db.SaveChangesAsync();
             }
         }
-        catch { /* idempotent: bỏ qua nếu chưa sẵn bảng */ }
+        catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] ServiceModuleSeeder non-critical fallback: {ex.Message}"); }
     }
 }

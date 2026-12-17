@@ -143,7 +143,7 @@ public static class OperationsWave6Endpoints
                 .OrderBy(d => d.DepartmentCode)
                 .Skip((p - 1) * ps)
                 .Take(ps)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var items = list.Select((d, idx) => new
             {
@@ -321,7 +321,7 @@ public static class OperationsWave6Endpoints
                 .OrderBy(g => g.GroupCode)
                 .Skip((p - 1) * ps)
                 .Take(ps)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var gCodes = list.Select(g => g.GroupCode).ToList();
             var userCounts = (await db.MapSysGroupSysUsers
@@ -608,7 +608,7 @@ public static class OperationsWave6Endpoints
                 .OrderBy(u => u.UserCode)
                 .Skip((p - 1) * ps)
                 .Take(ps)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var items = users.Select((u, idx) => new
             {
@@ -1433,7 +1433,7 @@ public static class OperationsWave6Endpoints
                 var jc = jobCode.Trim();
                 q = q.Where(j => j.JobCode == jc);
             }
-            var list = await q.OrderBy(j => j.JobCode).Take(200).ToListAsync();
+            var list = await q.OrderBy(j => j.JobCode).Take(200).AsNoTracking().ToListAsync();
             var items = list.Select((j, idx) => new
             {
                 stt = idx + 1,
@@ -1576,12 +1576,12 @@ public static class OperationsWave6Endpoints
             var p = Math.Max(1, page ?? 1);
             var ps = Math.Clamp(pageSize ?? 50, 1, 500);
             var total = await q.CountAsync();
-            var deals = await q.OrderByDescending(d => d.Id).Skip((p - 1) * ps).Take(ps).ToListAsync();
+            var deals = await q.OrderByDescending(d => d.Id).Skip((p - 1) * ps).Take(ps).AsNoTracking().ToListAsync();
 
             var dealIds = deals.Select(d => d.Id).ToList();
             var details = await db.DealerDealDetails
                 .Where(dt => dt.OrgId == t.OrgId && dealIds.Contains(dt.DealId))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var detailByDeal = details.GroupBy(dt => dt.DealId).ToDictionary(g => g.Key, g => g.ToList());
 
             var items = new List<object>();
@@ -1827,7 +1827,7 @@ public static class OperationsWave6Endpoints
                 .OrderByDescending(c => c.Id)
                 .Skip((p - 1) * ps)
                 .Take(ps)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var models = await db.CarModelStds
                 .Where(m => m.OrgId == t.OrgId && (m.FlagActive == null || m.FlagActive == "1"))

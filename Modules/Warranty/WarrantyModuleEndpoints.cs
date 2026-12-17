@@ -44,13 +44,10 @@ public static class WarrantyModuleEndpoints
                 };
             foreach (var sql in stmts)
             {
-                try { db.Database.ExecuteSqlRaw(sql); } catch { /* bảng có thể khác tên migration cũ */ }
+                try { db.Database.ExecuteSqlRaw(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] WarrantyModuleEndpoints non-critical fallback: {ex.Message}"); }
             }
         }
-        catch
-        {
-            // Bỏ qua nếu môi trường design-time chưa khởi tạo DB
-        }
+        catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] WarrantyModuleEndpoints non-critical fallback: {ex.Message}"); }
     }
 
     private static async Task<List<WarrantyChartRow>> ComputeWarrantyChartRowsAsync(
@@ -580,9 +577,9 @@ public static class WarrantyModuleEndpoints
                 || !string.IsNullOrWhiteSpace(bankGuaranteeNo) || !string.IsNullOrWhiteSpace(vin)
                 || !string.IsNullOrWhiteSpace(dlrContractNo);
 
-            var grts = await db.BankGuarantees.Where(g => g.OrgId == t.OrgId && g.Status == "A").ToListAsync();
+            var grts = await db.BankGuarantees.Where(g => g.OrgId == t.OrgId && g.Status == "A").AsNoTracking().ToListAsync();
             var grtMap = grts.ToDictionary(g => g.Id, g => g);
-            var grtDtls = await db.BankGuaranteeDtls.Where(d => d.OrgId == t.OrgId && d.GuaranteeDetailStatus == "A").ToListAsync();
+            var grtDtls = await db.BankGuaranteeDtls.Where(d => d.OrgId == t.OrgId && d.GuaranteeDetailStatus == "A").AsNoTracking().ToListAsync();
             var grtDtlByVin = grtDtls.Where(d => !string.IsNullOrWhiteSpace(d.VIN))
                 .GroupBy(d => Norm(d.VIN)).ToDictionary(g => g.Key, g => g.First());
 
@@ -591,7 +588,7 @@ public static class WarrantyModuleEndpoints
                 var allCandidateIds = await hq.Select(h => h.Id).ToListAsync();
                 var allDtls = await db.GrtClaimDetails
                     .Where(d => d.OrgId == t.OrgId && allCandidateIds.Contains(d.GrtClaimId))
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
                 var allVins = allDtls.Select(d => Norm(d.VIN)).Distinct().ToList();
                 var allCars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && allVins.Contains(c.VIN))
                     .ToDictionaryAsync(c => c.VIN);
@@ -621,12 +618,12 @@ public static class WarrantyModuleEndpoints
                 hq = hq.Where(h => matchedClaimIds.Contains(h.Id));
             }
 
-            var headers = await hq.OrderByDescending(g => g.Id).Take(500).ToListAsync();
+            var headers = await hq.OrderByDescending(g => g.Id).Take(500).AsNoTracking().ToListAsync();
             var headerIds = headers.Select(h => h.Id).ToList();
 
             var details = await db.GrtClaimDetails
                 .Where(d => d.OrgId == t.OrgId && headerIds.Contains(d.GrtClaimId))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId)
                 .Select(d => new { d.DealerCode, d.DealerName }).ToListAsync();
@@ -637,7 +634,7 @@ public static class WarrantyModuleEndpoints
             var bankMap = banks.GroupBy(b => b.BankCode).ToDictionary(g => g.Key, g => g.First().BankName);
 
             var vins = details.Select(d => Norm(d.VIN)).Distinct().ToList();
-            var carMasters = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).ToListAsync();
+            var carMasters = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN)).AsNoTracking().ToListAsync();
             var carByVin = carMasters.GroupBy(c => c.VIN).ToDictionary(g => g.Key, g => g.First());
 
             var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId)
@@ -739,14 +736,14 @@ public static class WarrantyModuleEndpoints
                 linkQ = linkQ.Where(v => v.Status == null || v.Status == "" || v.Status == "P");
             }
 
-            var links = await linkQ.ToListAsync();
+            var links = await linkQ.AsNoTracking().ToListAsync();
             var bNos = links.Select(l => l.BulletinNo).Distinct().ToList();
             var today = DateTime.Today;
 
             var bulletins = await db.Bulletins
                 .Where(b => b.OrgId == t.OrgId && bNos.Contains(b.BulletinNo) && b.FlagActive == "1"
                             && (b.DateExpired == null || b.DateExpired >= today))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var bMap = bulletins.ToDictionary(b => b.BulletinNo, b => b);
 
             var rows = links.Where(l => bMap.ContainsKey(l.BulletinNo)).Select(l =>
@@ -962,7 +959,7 @@ public static class WarrantyModuleEndpoints
                 q = q.Where(b => matchedNos.Contains(b.BulletinNo));
             }
 
-            var bulletins = await q.OrderByDescending(b => b.CreateDate).ThenByDescending(b => b.Id).Take(500).ToListAsync();
+            var bulletins = await q.OrderByDescending(b => b.CreateDate).ThenByDescending(b => b.Id).Take(500).AsNoTracking().ToListAsync();
 
             var bNos = bulletins.Select(b => b.BulletinNo).ToList();
             var vinRows = await db.BulletinVins.Where(v => v.OrgId == t.OrgId && bNos.Contains(v.BulletinNo))
@@ -1002,9 +999,9 @@ public static class WarrantyModuleEndpoints
             if (!string.IsNullOrWhiteSpace(cusName)) cusQ = cusQ.Where(c => c.CusName.Contains(cusName.Trim()));
             if (!string.IsNullOrWhiteSpace(cusAddress)) cusQ = cusQ.Where(c => c.Address != null && c.Address.Contains(cusAddress.Trim()));
 
-            var custs = await cusQ.ToListAsync();
-            var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1").ToListAsync();
-            var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).ToListAsync();
+            var custs = await cusQ.AsNoTracking().ToListAsync();
+            var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1").AsNoTracking().ToListAsync();
+            var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var modelByCode = models.GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First());
 
             var joined = (from cu in custs
@@ -1185,9 +1182,9 @@ public static class WarrantyModuleEndpoints
                 var qq = q.Trim();
                 cq = cq.Where(c => c.CareNo.Contains(qq) || (c.CusName != null && c.CusName.Contains(qq)) || (c.PlateNo != null && c.PlateNo.Contains(qq)));
             }
-            var cares = await cq.OrderByDescending(c => c.Id).Take(200).ToListAsync();
+            var cares = await cq.OrderByDescending(c => c.Id).Take(200).AsNoTracking().ToListAsync();
             var careNos = cares.Select(c => c.CareNo).ToList();
-            var maints = await db.CustomerCareMaintances.Where(m => m.OrgId == t.OrgId && careNos.Contains(m.CareNo)).ToListAsync();
+            var maints = await db.CustomerCareMaintances.Where(m => m.OrgId == t.OrgId && careNos.Contains(m.CareNo)).AsNoTracking().ToListAsync();
             var maintMap = maints.GroupBy(m => m.CareNo).ToDictionary(g => g.Key, g => g.First());
 
             var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId)
@@ -1271,11 +1268,11 @@ public static class WarrantyModuleEndpoints
             AppDbContext db, ITenantContext t,
             string? cusName, string? phone, string? tradeMarkCode, string? modelCode) =>
         {
-            var custs = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1").ToListAsync();
-            var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1").ToListAsync();
+            var custs = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1").AsNoTracking().ToListAsync();
+            var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1").AsNoTracking().ToListAsync();
             var ros = await db.RepairOrders.Where(r => r.OrgId == t.OrgId && r.ReminderMaintanceDate != null)
-                .OrderByDescending(r => r.ReminderMaintanceDate).ToListAsync();
-            var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).ToListAsync();
+                .OrderByDescending(r => r.ReminderMaintanceDate).AsNoTracking().ToListAsync();
+            var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             var roByVin = ros.Where(r => !string.IsNullOrWhiteSpace(r.Vin))
                 .GroupBy(r => Norm(r.Vin)).ToDictionary(g => g.Key, g => g.First());

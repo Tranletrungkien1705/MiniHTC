@@ -83,15 +83,12 @@ public static class WarrantyWave4Endpoints
 
             foreach (var sql in ddl)
             {
-                try { db.Database.ExecuteSqlRaw(sql); } catch { }
+                try { db.Database.ExecuteSqlRaw(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] WarrantyWave4Endpoints non-critical fallback: {ex.Message}"); }
             }
 
             SeedWave4DemoData(db);
         }
-        catch
-        {
-            // Bỏ qua khi design-time / DB chưa khởi tạo
-        }
+        catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] WarrantyWave4Endpoints non-critical fallback: {ex.Message}"); }
     }
 
     private static void SeedWave4DemoData(AppDbContext db)
@@ -565,7 +562,7 @@ public static class WarrantyWave4Endpoints
                 soldQuery = soldQuery.Where(x => matchedDealers.Contains(x.DealerCode));
             }
 
-            var sold = await soldQuery.OrderByDescending(x => x.DeliveryDate).Take(500).ToListAsync();
+            var sold = await soldQuery.OrderByDescending(x => x.DeliveryDate).Take(500).AsNoTracking().ToListAsync();
 
             var vins = sold.Select(x => x.CarId).Distinct().ToList();
             var carMap = vins.Count == 0
@@ -719,7 +716,7 @@ public static class WarrantyWave4Endpoints
                     logLUDateTime = x.LogLUDateTime.HasValue ? x.LogLUDateTime.Value.ToString("yyyy-MM-dd HH:mm") : null,
                     x.LogLUBy
                 })
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             return Results.Ok(new { count = items.Count, items });
         });
@@ -806,11 +803,11 @@ public static class WarrantyWave4Endpoints
             if (!string.IsNullOrWhiteSpace(phoneNo))
                 q = q.Where(x => x.PhoneNo.Contains(phoneNo.Trim()));
 
-            var queries = await q.OrderByDescending(x => x.QueriedAt).Take(500).ToListAsync();
+            var queries = await q.OrderByDescending(x => x.QueriedAt).Take(500).AsNoTracking().ToListAsync();
             var memNos = queries.Select(x => x.MemberNo).Distinct().ToList();
             var cardMap = memNos.Count == 0
                 ? new Dictionary<string, LoyaltyCard>()
-                : (await db.LoyaltyCards.Where(c => c.OrgId == t.OrgId && memNos.Contains(c.MemberNo)).ToListAsync())
+                : (await db.LoyaltyCards.Where(c => c.OrgId == t.OrgId && memNos.Contains(c.MemberNo)).AsNoTracking().ToListAsync())
                     .GroupBy(c => c.MemberNo).ToDictionary(g => g.Key, g => g.First());
 
             var items = queries.Select(x =>
@@ -911,10 +908,10 @@ public static class WarrantyWave4Endpoints
             var vq = db.MemberVouchers.Where(v => v.OrgId == t.OrgId);
             if (mNo.Length > 0) vq = vq.Where(v => v.MemberNo == mNo);
 
-            var vouchers = await vq.OrderBy(v => v.PointExpireDate).Take(500).ToListAsync();
+            var vouchers = await vq.OrderBy(v => v.PointExpireDate).Take(500).AsNoTracking().ToListAsync();
             var usedMap = ro is null
                 ? new Dictionary<string, decimal>()
-                : (await db.RoVoucherUses.Where(u => u.OrgId == t.OrgId && u.RoId == ro.Id).ToListAsync())
+                : (await db.RoVoucherUses.Where(u => u.OrgId == t.OrgId && u.RoId == ro.Id).AsNoTracking().ToListAsync())
                     .GroupBy(u => Norm(u.VoucherNo))
                     .ToDictionary(g => g.Key, g => g.Sum(x => x.PointVCUse));
 
@@ -1170,7 +1167,7 @@ public static class WarrantyWave4Endpoints
             var totalCount = await q.CountAsync();
             var pageCount = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
             var rows = await q.OrderByDescending(x => x.c.Id)
-                .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+                .Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
 
             var modelMap = await db.ServiceModels.Where(m => m.OrgId == t.OrgId)
                 .ToDictionaryAsync(m => Norm(m.ModelCode), m => m.ModelName ?? m.ModelCode);
@@ -1476,12 +1473,12 @@ public static class WarrantyWave4Endpoints
 
             var totalCount = await cq.CountAsync();
             var pageCount = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
-            var customers = await cq.OrderBy(c => c.CusName).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+            var customers = await cq.OrderBy(c => c.CusName).Skip((page - 1) * pageSize).Take(pageSize).AsNoTracking().ToListAsync();
 
             var cusCodes = customers.Select(c => c.CusCode).ToList();
             var cars = cusCodes.Count == 0
                 ? new List<ServiceCar>()
-                : await db.ServiceCars.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1" && x.CusID != null && cusCodes.Contains(x.CusID)).ToListAsync();
+                : await db.ServiceCars.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1" && x.CusID != null && cusCodes.Contains(x.CusID)).AsNoTracking().ToListAsync();
             var carsByCus = cars.GroupBy(x => x.CusID!).ToDictionary(g => g.Key, g => g.ToList());
             var modelMap = await db.ServiceModels.Where(m => m.OrgId == t.OrgId)
                 .ToDictionaryAsync(m => Norm(m.ModelCode), m => m.ModelName ?? m.ModelCode);
@@ -1596,7 +1593,7 @@ public static class WarrantyWave4Endpoints
             if (autoDate.HasValue)
                 q = q.Where(x => x.ConfigDate != null && x.ConfigDate.Value.Date == autoDate.Value.Date);
 
-            var rows = await q.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+            var rows = await q.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
             var items = rows.Select(x => new
             {
                 x.Id,
@@ -1791,15 +1788,15 @@ public static class WarrantyWave4Endpoints
                 bq = bq.Where(b => matchedBatches.Contains(b.BatchNo));
             }
 
-            var batches = await bq.OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync();
+            var batches = await bq.OrderByDescending(x => x.CreatedAt).Take(500).AsNoTracking().ToListAsync();
             var batchNos = batches.Select(b => b.BatchNo).ToList();
 
             var sends = batchNos.Count == 0
                 ? new List<EmailSend>()
-                : await db.EmailSends.Where(s => s.OrgId == t.OrgId && batchNos.Contains(s.BatchNo)).ToListAsync();
+                : await db.EmailSends.Where(s => s.OrgId == t.OrgId && batchNos.Contains(s.BatchNo)).AsNoTracking().ToListAsync();
             var temps = batchNos.Count == 0
                 ? new List<EmailSendAutoTemp>()
-                : await db.EmailSendAutoTemps.Where(x => x.OrgId == t.OrgId && x.BatchId != null && batchNos.Contains(x.BatchId)).ToListAsync();
+                : await db.EmailSendAutoTemps.Where(x => x.OrgId == t.OrgId && x.BatchId != null && batchNos.Contains(x.BatchId)).AsNoTracking().ToListAsync();
 
             var sendsByBatch = sends.GroupBy(s => s.BatchNo).ToDictionary(g => g.Key, g => g.ToList());
             var tempsByBatch = temps.GroupBy(x => x.BatchId!).ToDictionary(g => g.Key, g => g.ToList());
@@ -1851,8 +1848,8 @@ public static class WarrantyWave4Endpoints
             if (batch is null)
                 return Results.NotFound(new { errorCode = "ErrCarSv.Email_SendEmail_Get", error = $"Không tìm thấy lô email '{no}'." });
 
-            var temps = await db.EmailSendAutoTemps.Where(x => x.OrgId == t.OrgId && x.BatchId == no).ToListAsync();
-            var sends = await db.EmailSends.Where(x => x.OrgId == t.OrgId && x.BatchNo == no).ToListAsync();
+            var temps = await db.EmailSendAutoTemps.Where(x => x.OrgId == t.OrgId && x.BatchId == no).AsNoTracking().ToListAsync();
+            var sends = await db.EmailSends.Where(x => x.OrgId == t.OrgId && x.BatchNo == no).AsNoTracking().ToListAsync();
 
             var cusIds = temps.Select(x => x.CusID).Concat(sends.Select(x => x.CusId))
                 .Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
@@ -1922,13 +1919,13 @@ public static class WarrantyWave4Endpoints
             if (!string.IsNullOrWhiteSpace(batchType))
                 bq = bq.Where(x => x.BatchType == Norm(batchType));
 
-            var batches = await bq.OrderByDescending(x => x.CreatedDTime).Take(500).ToListAsync();
+            var batches = await bq.OrderByDescending(x => x.CreatedDTime).Take(500).AsNoTracking().ToListAsync();
             var ids = batches.Select(b => b.BatchId).ToList();
 
             // Không dùng SumAsync trên decimal trong SQLite — tải về rồi Sum in-memory
             var sends = ids.Count == 0
                 ? new List<SmsSend>()
-                : await db.SmsSends.Where(s => s.OrgId == t.OrgId && ids.Contains(s.BatchId)).ToListAsync();
+                : await db.SmsSends.Where(s => s.OrgId == t.OrgId && ids.Contains(s.BatchId)).AsNoTracking().ToListAsync();
             var sendsByBatch = sends.GroupBy(s => s.BatchId).ToDictionary(g => g.Key, g => g.ToList());
 
             var items = batches.Select(b =>
@@ -1978,7 +1975,7 @@ public static class WarrantyWave4Endpoints
                 return Results.NotFound(new { errorCode = "ErrCarSv.SmsAccount_Get", error = $"Không tìm thấy lô SMS '{id}'." });
 
             var sends = await db.SmsSends.Where(s => s.OrgId == t.OrgId && s.BatchId == id)
-                .OrderBy(s => s.Id).ToListAsync();
+                .OrderBy(s => s.Id).AsNoTracking().ToListAsync();
 
             return Results.Ok(new
             {

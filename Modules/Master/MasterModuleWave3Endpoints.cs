@@ -96,7 +96,7 @@ public static class MasterModuleWave3Endpoints
                 await db.Database.ExecuteSqlRawAsync(alterSql);
             }
         }
-        catch { }
+        catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave3Endpoints non-critical fallback: {ex.Message}"); }
     }
 
     /// <summary>
@@ -137,7 +137,7 @@ public static class MasterModuleWave3Endpoints
             };
             foreach (var sql in pgSqls)
             {
-                try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave3Endpoints non-critical fallback: {ex.Message}"); }
             }
         }
         else if (db.Database.IsSqlite())
@@ -158,7 +158,7 @@ public static class MasterModuleWave3Endpoints
             };
             foreach (var sql in sqliteCreates)
             {
-                try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave3Endpoints non-critical fallback: {ex.Message}"); }
             }
 
             await EnsureSqliteColumnAsync(db, "Areas", "AreaRootCode", "TEXT NULL");
@@ -344,7 +344,7 @@ public static class MasterModuleWave3Endpoints
                 var s = status.Trim();
                 q = q.Where(x => x.Status == s);
             }
-            var list = await q.OrderBy(x => x.Level).ThenBy(x => x.AreaCode).Take(500).ToListAsync();
+            var list = await q.OrderBy(x => x.Level).ThenBy(x => x.AreaCode).Take(500).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -1014,7 +1014,7 @@ public static class MasterModuleWave3Endpoints
                 var s = status.Trim();
                 q = q.Where(x => x.Status == s);
             }
-            var list = await q.OrderBy(x => x.PortType).Take(500).ToListAsync();
+            var list = await q.OrderBy(x => x.PortType).Take(500).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -1363,7 +1363,7 @@ public static class MasterModuleWave3Endpoints
                 var s = status.Trim();
                 q = q.Where(x => x.Status == s);
             }
-            var list = await q.OrderBy(x => x.SOType).Take(500).ToListAsync();
+            var list = await q.OrderBy(x => x.SOType).Take(500).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -1525,7 +1525,7 @@ public static class MasterModuleWave3Endpoints
                 var fa = flagActive.Trim();
                 q = q.Where(x => x.FlagActive == fa);
             }
-            var list = await q.OrderBy(x => x.SalesGroupType).ThenBy(x => x.SalesType).Take(500).ToListAsync();
+            var list = await q.OrderBy(x => x.SalesGroupType).ThenBy(x => x.SalesType).Take(500).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -1766,7 +1766,7 @@ public static class MasterModuleWave3Endpoints
             var dEnd = ParseFlexibleDate(endDate);
             if (dEnd is not null) q = q.Where(x => x.SOApprDateTo != null && x.SOApprDateTo.Value.Date == dEnd.Value.Date);
 
-            var rows = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.QuotaCode).Take(500).ToListAsync();
+            var rows = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.QuotaCode).Take(500).AsNoTracking().ToListAsync();
             var dealerMap = (await db.Dealers.Where(x => x.OrgId == t.OrgId).Select(x => new { x.DealerCode, x.DealerName }).ToListAsync())
                 .GroupBy(x => x.DealerCode).ToDictionary(g => g.Key, g => g.First().DealerName);
             var modelMap = (await db.Masters.Where(x => x.OrgId == t.OrgId && x.Category == "Model").Select(x => new { x.Code, x.Name }).ToListAsync())
@@ -2300,7 +2300,7 @@ public static class MasterModuleWave3Endpoints
                 q = q.Where(x => x.DealerCode == dc);
             }
 
-            var rows = await q.OrderBy(x => x.SMHyundaiCode).ThenBy(x => x.EffStartDate).Take(500).ToListAsync();
+            var rows = await q.OrderBy(x => x.SMHyundaiCode).ThenBy(x => x.EffStartDate).Take(500).AsNoTracking().ToListAsync();
             var codes = rows.Select(r => r.SMHyundaiCode).Distinct().ToList();
 
             var dlMap = (await db.DlSalesMen
@@ -2394,7 +2394,7 @@ public static class MasterModuleWave3Endpoints
                 .OrderBy(x => x.SMHyundaiCode)
                 .ThenBy(x => x.StartDate)
                 .Take(500)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             // Nhánh 2: Mst_SalesManHistoryInactive (SalesManHistoryInactives) — UNION 1:1 nguồn
             var q2 = db.SalesManHistoryInactives.Where(x => x.OrgId == t.OrgId);
@@ -2418,7 +2418,7 @@ public static class MasterModuleWave3Endpoints
                 .OrderBy(x => x.SMHyundaiCode)
                 .ThenBy(x => x.SMStartDate)
                 .Take(500)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var smMeta = (await db.SalesMen
                 .Where(x => x.OrgId == t.OrgId)

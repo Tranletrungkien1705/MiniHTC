@@ -110,21 +110,26 @@ public sealed class AuthAndExportTests
             BaseAddress = baseUri
         };
 
-        // 1. OIDC PKCE redirect
+        // 1. Edge SSO Broker silent check redirect + same-origin /sso-signin fallback
         var ssoLoginRes = await noRedirectClient.GetAsync("/api/auth/sso/login?returnTo=%2F%23%2Fmod%2Fsales");
         Assert.Equal(HttpStatusCode.Redirect, ssoLoginRes.StatusCode);
         var loc = ssoLoginRes.Headers.Location?.ToString() ?? "";
-        Assert.StartsWith($"{authority}/oauth/authorize", loc);
-        Assert.Contains("client_id=vinacore-fleet-sso", loc);
-        Assert.Contains("code_challenge_method=S256", loc);
-        Assert.Contains("redirect_uri=", loc);
+        Assert.Contains("/edge/sso/check", loc);
+        Assert.Contains("returnTo=%2F%23%2Fmod%2Fsales", loc);
+
+        var signInRes = await noRedirectClient.GetAsync("/sso-signin?checked=1&returnTo=%2F%23%2Fmod%2Fsales");
+        Assert.Equal(HttpStatusCode.OK, signInRes.StatusCode);
+        Assert.Equal("text/html", signInRes.Content.Headers.ContentType?.MediaType);
+        var signInHtml = await signInRes.Content.ReadAsStringAsync();
+        Assert.Contains("VinaCore Cloud SSO", signInHtml);
+        Assert.Contains("/api/auth/sso/direct-login", signInHtml);
 
         // 2. Anonymous /api/auth/session
         var anonSessRes = await noRedirectClient.GetAsync("/api/auth/session");
         Assert.Equal(HttpStatusCode.OK, anonSessRes.StatusCode);
         var anonSess = await anonSessRes.Content.ReadFromJsonAsync<JsonElement>();
         Assert.False(anonSess.GetProperty("authenticated").GetBoolean());
-        Assert.Equal("/api/auth/sso/login", anonSess.GetProperty("ssoLoginUrl").GetString());
+        Assert.Equal("/sso-signin", anonSess.GetProperty("ssoLoginUrl").GetString());
         Assert.Equal($"{authority}/register", anonSess.GetProperty("ssoRegisterUrl").GetString());
         Assert.Equal($"{authority}/portal", anonSess.GetProperty("ssoPortalUrl").GetString());
 
@@ -138,12 +143,12 @@ public sealed class AuthAndExportTests
         Assert.Equal("HTC-Main", authedSess.GetProperty("tenant").GetString());
         Assert.Equal("Nguyễn Thị A", authedSess.GetProperty("name").GetString());
 
-        // 4. Logout returns central MiniSSO SLO URL
+        // 4. Logout returns central MiniSSO Edge SLO URL
         var logoutRes = await noRedirectClient.PostAsync("/api/auth/logout", null);
         Assert.Equal(HttpStatusCode.OK, logoutRes.StatusCode);
         var logoutJson = await logoutRes.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(logoutJson.GetProperty("ok").GetBoolean());
-        Assert.StartsWith($"{authority}/oauth/logout", logoutJson.GetProperty("ssoLogoutUrl").GetString());
+        Assert.Contains("/edge/sso/logout", logoutJson.GetProperty("ssoLogoutUrl").GetString());
 
         // 5. Legacy /api/auth/login remains reachable without collision (empty body -> 400)
         var emptyLoginRes = await noRedirectClient.PostAsJsonAsync("/api/auth/login", new { email = "", password = "" });

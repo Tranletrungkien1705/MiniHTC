@@ -108,7 +108,7 @@ public static class ServiceModuleEndpoints
             var allActiveDealers = await db.Dealers
                 .Where(d => d.OrgId == t.OrgId && (d.Status == "1" || d.FlagActive == "1"))
                 .OrderBy(d => d.DealerCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var htcDealers = allActiveDealers
                 .Where(d => !string.Equals(d.DealerCode, "HTC", StringComparison.OrdinalIgnoreCase)
@@ -123,7 +123,7 @@ public static class ServiceModuleEndpoints
 
             var auditNames = await db.ReceptionFAuditMsts
                 .Where(x => x.OrgId == t.OrgId && x.FlagActive == "1")
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var auditNameMap = auditNames
                 .GroupBy(x => x.ReceptionFAudCode.ToUpperInvariant())
                 .ToDictionary(gg => gg.Key, gg => gg.First().ReceptionFAudName);
@@ -249,15 +249,15 @@ public static class ServiceModuleEndpoints
                 }
             }
 
-            var orders = await q.OrderBy(o => o.OrderPartNo).Take(500).ToListAsync();
+            var orders = await q.OrderBy(o => o.OrderPartNo).Take(500).AsNoTracking().ToListAsync();
 
             var suppliers = await db.SerMstSuppliers
                 .Where(s => s.OrgId == t.OrgId)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var deliveryFormMap = (await db.MstDeliveryForms
                     .Where(x => x.OrgId == t.OrgId)
-                    .ToListAsync())
+                    .AsNoTracking().ToListAsync())
                 .GroupBy(x => x.DeliveryFormCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(gg => gg.Key, gg => gg.First().DeliveryFormName ?? gg.Key, StringComparer.OrdinalIgnoreCase);
 
@@ -266,7 +266,7 @@ public static class ServiceModuleEndpoints
                 ? new Dictionary<long, (int Count, decimal SumBeforeDc, decimal SumAfterDc, decimal SumAfterVat)>()
                 : (await db.OrderPartLines
                         .Where(l => l.OrgId == t.OrgId && orderIds.Contains(l.OrderPartId))
-                        .ToListAsync())
+                        .AsNoTracking().ToListAsync())
                     .GroupBy(l => l.OrderPartId)
                     .ToDictionary(
                         gg => gg.Key,
@@ -1012,12 +1012,12 @@ public static class ServiceModuleEndpoints
                 }
             }
 
-            var orders = await q.OrderBy(o => o.OrderPartNo).ToListAsync();
-            var suppliers = await db.SerMstSuppliers.Where(s => s.OrgId == t.OrgId).ToListAsync();
+            var orders = await q.OrderBy(o => o.OrderPartNo).AsNoTracking().ToListAsync();
+            var suppliers = await db.SerMstSuppliers.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var orderIds = orders.Select(o => o.Id).ToList();
             var allLines = orderIds.Count == 0
                 ? new List<OrderPartLine>()
-                : await db.OrderPartLines.Where(l => l.OrgId == t.OrgId && orderIds.Contains(l.OrderPartId)).OrderBy(l => l.OrderPartId).ThenBy(l => l.Id).ToListAsync();
+                : await db.OrderPartLines.Where(l => l.OrgId == t.OrgId && orderIds.Contains(l.OrderPartId)).OrderBy(l => l.OrderPartId).ThenBy(l => l.Id).AsNoTracking().ToListAsync();
             var orderNoById = orders.ToDictionary(o => o.Id, o => o.OrderPartNo);
 
             var masterRows = orders.Select(o =>
@@ -1119,17 +1119,17 @@ public static class ServiceModuleEndpoints
             }
 
             // SQL nguồn BizCarSv.Tab.cs:7678: ORDER BY serrf.ReceptionFNo DESC
-            var rows = await q.OrderByDescending(r => r.ReceptionFNo).Take(500).ToListAsync();
+            var rows = await q.OrderByDescending(r => r.ReceptionFNo).Take(500).AsNoTracking().ToListAsync();
 
-            var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync())
+            var dealers = (await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(d => d.DealerCode.ToUpperInvariant()).ToDictionary(gg => gg.Key, gg => gg.First());
-            var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).ToListAsync();
-            var customers = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync();
-            var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).ToListAsync();
-            var tradeMarks = await db.ServiceTradeMarks.Where(tm => tm.OrgId == t.OrgId).ToListAsync();
-            var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).ToListAsync())
+            var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var customers = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var tradeMarks = await db.ServiceTradeMarks.Where(tm => tm.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var provinces = (await db.MstProvinces.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(p => p.ProvinceCode.ToUpperInvariant()).ToDictionary(gg => gg.Key, gg => gg.First());
-            var districts = (await db.MstDistricts.Where(d => d.OrgId == t.OrgId).ToListAsync())
+            var districts = (await db.MstDistricts.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(d => $"{d.ProvinceCode}|{d.DistrictCode}".ToUpperInvariant()).ToDictionary(gg => gg.Key, gg => gg.First());
 
             var recNos = rows.Select(r => r.ReceptionFNo).ToList();
@@ -1252,8 +1252,8 @@ public static class ServiceModuleEndpoints
                     receptionFNo = key
                 });
 
-            var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).ToListAsync();
-            var customers = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId).ToListAsync();
+            var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var customers = await db.ServiceCustomers.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var car = FindCar(cars, r.CarID, r.PlateNo, r.DealerCode);
             var cus = FindCustomer(customers, r.CusID ?? car?.CusID, r.DealerCode);
             var dealer = string.IsNullOrWhiteSpace(r.DealerCode)
@@ -1262,12 +1262,12 @@ public static class ServiceModuleEndpoints
 
             var dtlRows = await db.ReceptionFDtls
                 .Where(x => x.OrgId == t.OrgId && x.ReceptionFNo.ToUpper() == key)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var attachRows = await db.ReceptionFAttachFiles
                 .Where(x => x.OrgId == t.OrgId && x.ReceptionFNo.ToUpper() == key)
                 .OrderBy(x => x.Id)
-                .ToListAsync();
-            var auditMstMap = (await db.ReceptionFAuditMsts.Where(x => x.OrgId == t.OrgId).ToListAsync())
+                .AsNoTracking().ToListAsync();
+            var auditMstMap = (await db.ReceptionFAuditMsts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(x => x.ReceptionFAudCode.ToUpperInvariant())
                 .ToDictionary(gg => gg.Key, gg => gg.First().ReceptionFAudName);
 
@@ -1758,7 +1758,7 @@ public static class ServiceModuleEndpoints
     private static async Task<(object Header, List<OrderPartDetailRowProjection> Details)> BuildOrderPartDetailPayloadAsync(
         AppDbContext db, Guid orgId, OrderPart o)
     {
-        var suppliers = await db.SerMstSuppliers.Where(s => s.OrgId == orgId).ToListAsync();
+        var suppliers = await db.SerMstSuppliers.Where(s => s.OrgId == orgId).AsNoTracking().ToListAsync();
         var sup = FindSupplier(suppliers, o.SupplierID, o.SupplierCode);
         var mspCode = sup?.SupplierCode ?? o.SupplierCode;
         var mspName = sup?.SupplierName ?? o.SupplierCode;
@@ -1770,7 +1770,7 @@ public static class ServiceModuleEndpoints
         var lineRows = await db.OrderPartLines
             .Where(l => l.OrgId == orgId && l.OrderPartId == o.Id)
             .OrderBy(l => l.Id)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var partCodes = lineRows.Select(l => l.PartCode.ToUpperInvariant()).Distinct().ToList();
         var partByCode = partCodes.Count == 0
@@ -1780,7 +1780,7 @@ public static class ServiceModuleEndpoints
 
         var tmeuByCode = partCodes.Count == 0
             ? new Dictionary<string, TstExchangeUnit>()
-            : (await db.TstExchangeUnits.Where(u => u.OrgId == orgId && partCodes.Contains(u.TSTPartCode.ToUpper()) && u.FlagActive == "1").ToListAsync())
+            : (await db.TstExchangeUnits.Where(u => u.OrgId == orgId && partCodes.Contains(u.TSTPartCode.ToUpper()) && u.FlagActive == "1").AsNoTracking().ToListAsync())
                 .GroupBy(u => u.TSTPartCode.ToUpperInvariant()).ToDictionary(gg => gg.Key, gg => gg.First());
 
         // Tính Band 2 (Thông tin hàng về kho) trực tiếp từ Ser_Inv_StockIn + Ser_Inv_StockInDetail

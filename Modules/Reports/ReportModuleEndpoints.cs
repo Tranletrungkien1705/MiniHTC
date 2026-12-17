@@ -57,13 +57,13 @@ public static class ReportModuleEndpoints
             AppDbContext db, ITenantContext t, string? bankBUPattern) =>
         {
             var pattern = Clean(bankBUPattern)?.TrimEnd('%').ToUpperInvariant();
-            var banks = await db.MstBanks.Where(b => b.OrgId == t.OrgId).ToListAsync();
+            var banks = await db.MstBanks.Where(b => b.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var allowedBankCodes = pattern is null
                 ? banks.Select(b => b.BankCode).ToHashSet(StringComparer.OrdinalIgnoreCase)
                 : banks.Where(b => (b.BankBUCode ?? "").ToUpperInvariant().StartsWith(pattern))
                        .Select(b => b.BankCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            var grts = await db.BankGuarantees.Where(g => g.OrgId == t.OrgId).ToListAsync();
+            var grts = await db.BankGuarantees.Where(g => g.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             // Pmt_Guarantee_DealerCode_GetX: UNION đại lý qua BankCode (phát hành) và BankCodeMonitor (giám sát)
             var grtDealerCodes = grts
                 .Where(g => allowedBankCodes.Contains(g.BankCode)
@@ -170,42 +170,42 @@ public static class ReportModuleEndpoints
             var fBuPat = Clean(bankBUPattern)?.TrimEnd('%').ToUpperInvariant();
 
             // Tải các bảng tham gia chuỗi JOIN của Rpt_CarGuarantee_GPS_New20190326 (Report.cs:6130-6374)
-            var grts = await db.BankGuarantees.Where(x => x.OrgId == t.OrgId).ToListAsync();
+            var grts = await db.BankGuarantees.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             // Pmt_GuaranteeDetail: CHỈ xét GuaranteeDetailStatus IN ('A','F') (dòng 6137)
             var grtDtls = await db.BankGuaranteeDtls
                 .Where(x => x.OrgId == t.OrgId && (x.GuaranteeDetailStatus == "A" || x.GuaranteeDetailStatus == "F"))
-                .ToListAsync();
-            var banks = await db.MstBanks.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var dealers = await db.Dealers.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var cars = await db.CarVinMasters.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var specs = await db.CarSpecs.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var models = await db.CarModelStds.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var colors = await db.MstCarColors.Where(x => x.OrgId == t.OrgId).ToListAsync();
+                .AsNoTracking().ToListAsync();
+            var banks = await db.MstBanks.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var dealers = await db.Dealers.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var cars = await db.CarVinMasters.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var specs = await db.CarSpecs.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var models = await db.CarModelStds.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var colors = await db.MstCarColors.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             // Hỗ trợ đọc cả bảng BankTransportMinutes/BankDoCars lẫn TransportMinutes/DeliveryOrderCars
-            var bankTms = await db.BankTransportMinutes.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var bankTmCars = await db.BankTmCars.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var stdTms = await db.TransportMinutes.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var stdTmCars = await db.TransportMinutesCars.Where(x => x.OrgId == t.OrgId).ToListAsync();
+            var bankTms = await db.BankTransportMinutes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var bankTmCars = await db.BankTmCars.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var stdTms = await db.TransportMinutes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var stdTmCars = await db.TransportMinutesCars.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
-            var bankDos = await db.BankDeliveryOrders.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var bankDoCars = await db.BankDoCars.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var stdDos = await db.DeliveryOrders.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var stdDoCars = await db.DeliveryOrderCars.Where(x => x.OrgId == t.OrgId).ToListAsync();
+            var bankDos = await db.BankDeliveryOrders.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var bankDoCars = await db.BankDoCars.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var stdDos = await db.DeliveryOrders.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var stdDoCars = await db.DeliveryOrderCars.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             // Bán lẻ: Dls_DealDetail (FlagCurrent='1') + DLS_Deal (DealerCodeBuyer IS NULL AND FlagInitDeal='0')
             var dealDtls = await db.DealerDealDetails
                 .Where(x => x.OrgId == t.OrgId && x.FlagCurrent == "1")
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var deals = await db.DealerDeals
                 .Where(x => x.OrgId == t.OrgId && x.DealerCodeBuyer == null && (x.FlagInitDeal == "0" || x.FlagInitDeal == null))
-                .ToListAsync();
-            var dlrContracts = await db.DlrContracts.Where(x => x.OrgId == t.OrgId).ToListAsync();
+                .AsNoTracking().ToListAsync();
+            var dlrContracts = await db.DlrContracts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             // Hợp đồng đại lý DMS40 + biên bản huỷ (phục vụ đủ 66 cột nguồn FrmRptDMS40_GuaranteeBank)
-            var dmsContracts = await db.DmsDealerContracts.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var dmsContractDtls = await db.DmsDealerContractDtls.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var contractCancels = await db.DlrContractCancels.Where(x => x.OrgId == t.OrgId).ToListAsync();
+            var dmsContracts = await db.DmsDealerContracts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var dmsContractDtls = await db.DmsDealerContractDtls.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var contractCancels = await db.DlrContractCancels.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             // Thanh toán: Pmt_Payment (PaymentStatus IN ('A','F')) + Pmt_PaymentDetail
             var paidPayments = await db.PmtPayments
@@ -215,11 +215,11 @@ public static class ReportModuleEndpoints
             var paidPaymentSet = paidPayments.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var paidDetails = await db.PmtPaymentDetails
                 .Where(x => x.OrgId == t.OrgId && paidPaymentSet.Contains(x.PaymentNo))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             // GPS: Sto_StoTransactionGPS & Sto_StoBalanceGPS
-            var gpsTx = await db.GpsTransactions.Where(x => x.OrgId == t.OrgId).ToListAsync();
-            var gpsBalances = await db.GpsBalances.Where(x => x.OrgId == t.OrgId).ToListAsync();
+            var gpsTx = await db.GpsTransactions.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var gpsBalances = await db.GpsBalances.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             // Tra cứu nhanh
             var bankByCode = banks.GroupBy(b => b.BankCode, StringComparer.OrdinalIgnoreCase)
@@ -584,7 +584,7 @@ public static class ReportModuleEndpoints
 
             var today = DateTime.Now.Date;
             var bulletinsQuery = db.Bulletins.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1");
-            var bulletinsRaw = await bulletinsQuery.OrderBy(x => x.BulletinNo).ToListAsync();
+            var bulletinsRaw = await bulletinsQuery.OrderBy(x => x.BulletinNo).AsNoTracking().ToListAsync();
             if (!string.IsNullOrWhiteSpace(vin))
             {
                 var vNorm = vin.Trim().ToUpperInvariant();
@@ -625,7 +625,7 @@ public static class ReportModuleEndpoints
                     inventoryQuantity = p.InventoryQuantity ?? p.Quantity,
                     p.FlagInTST
                 })
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             return Results.Ok(new
             {
@@ -698,7 +698,7 @@ public static class ReportModuleEndpoints
             if (createdDateFrom is not null) q = q.Where(x => x.CreatedAt >= createdDateFrom.Value.Date);
             if (createdDateTo is not null) q = q.Where(x => x.CreatedAt < createdDateTo.Value.Date.AddDays(1));
 
-            var claims = await q.OrderByDescending(x => x.CreatedAt).Take(200).ToListAsync();
+            var claims = await q.OrderByDescending(x => x.CreatedAt).Take(200).AsNoTracking().ToListAsync();
             var payload = await BuildWarrantyReportRowsAsync(db, t.OrgId, claims, frameNo, plateNo, isGetDetail);
 
             return Results.Ok(new
@@ -1247,7 +1247,7 @@ public static class ReportModuleEndpoints
             if (createdDateFrom is not null) q = q.Where(x => x.CreatedAt >= createdDateFrom.Value.Date);
             if (createdDateTo is not null) q = q.Where(x => x.CreatedAt < createdDateTo.Value.Date.AddDays(1));
 
-            var claims = await q.OrderByDescending(x => x.CreatedAt).Take(200).ToListAsync();
+            var claims = await q.OrderByDescending(x => x.CreatedAt).Take(200).AsNoTracking().ToListAsync();
             var rows = await BuildWarrantyReportRowsAsync(db, t.OrgId, claims, frameNo, plateNo, includeDetail: true);
 
             return Results.Ok(new
@@ -1641,20 +1641,20 @@ public static class ReportModuleEndpoints
         var customers = await db.ServiceCustomers.Where(u => u.OrgId == orgId).ToListAsync();
         var dealers = await db.Dealers.Where(d => d.OrgId == orgId).ToListAsync();
         var users = await db.SysUsers.Where(u => u.OrgId == orgId).ToListAsync();
-        var rowTypes = await db.ROWarrantyTypes.Where(w => w.OrgId == orgId).ToListAsync();
+        var rowTypes = await db.ROWarrantyTypes.Where(w => w.OrgId == orgId).AsNoTracking().ToListAsync();
         var errCodes = await db.RoComplaintDiagnosticErrors.Where(e => e.OrgId == orgId).ToListAsync();
         var partsMst = await db.ServiceParts.Where(p => p.OrgId == orgId).ToListAsync();
         var svcsMst = await db.ServiceMstServices.Where(s => s.OrgId == orgId).ToListAsync();
         var bulletins = await db.Bulletins.Where(b => b.OrgId == orgId).ToListAsync();
 
         var svcItemsAll = includeDetail
-            ? await db.WarrantyClaimServiceItems.Where(x => x.OrgId == orgId && claimIds.Contains(x.ClaimId)).ToListAsync()
+            ? await db.WarrantyClaimServiceItems.Where(x => x.OrgId == orgId && claimIds.Contains(x.ClaimId)).AsNoTracking().ToListAsync()
             : new List<WarrantyClaimServiceItem>();
         var partItemsAll = includeDetail
             ? await db.WarrantyClaimPartItems.Where(x => x.OrgId == orgId && claimIds.Contains(x.ClaimId)).ToListAsync()
             : new List<WarrantyClaimPartItem>();
         var txAll = includeDetail
-            ? await db.WarrantyClaimTransactions.Where(x => x.OrgId == orgId && claimIds.Contains(x.ClaimId)).OrderBy(x => x.Id).ToListAsync()
+            ? await db.WarrantyClaimTransactions.Where(x => x.OrgId == orgId && claimIds.Contains(x.ClaimId)).OrderBy(x => x.Id).AsNoTracking().ToListAsync()
             : new List<WarrantyClaimTransaction>();
 
         var roIdsLong = ros.Select(r => r.Id).ToList();

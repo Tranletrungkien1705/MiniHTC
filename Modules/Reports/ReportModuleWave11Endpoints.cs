@@ -447,7 +447,7 @@ public static class ReportModuleWave11Endpoints
             foreach (var ddl in ddls)
             {
                 try { await db.Database.ExecuteSqlRawAsync(ddl); }
-                catch { /* Bảng đã tồn tại — bỏ qua idempotent */ }
+                catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] ReportModuleWave11Endpoints non-critical fallback: {ex.Message}"); }
             }
 
             var conn = db.Database.GetDbConnection();
@@ -960,7 +960,7 @@ public static class ReportModuleWave11Endpoints
             if (cFrom != null) q = q.Where(x => x.CreateDTime != null && x.CreateDTime >= cFrom.Value);
             if (cTo != null) q = q.Where(x => x.CreateDTime != null && x.CreateDTime <= cTo.Value);
 
-            var rows = await q.OrderByDescending(x => x.CreateDTime).ThenBy(x => x.RptSaleExpTgNo).ToListAsync();
+            var rows = await q.OrderByDescending(x => x.CreateDTime).ThenBy(x => x.RptSaleExpTgNo).AsNoTracking().ToListAsync();
             return (null, rows);
         }
 
@@ -1405,7 +1405,7 @@ public static class ReportModuleWave11Endpoints
             if (cFrom != null) q = q.Where(x => x.CreatedDate >= cFrom.Value);
             if (cTo != null) q = q.Where(x => x.CreatedDate <= cTo.Value);
 
-            var headers = await q.OrderByDescending(x => x.CreatedDate).ThenBy(x => x.OrderPlanNo).ToListAsync();
+            var headers = await q.OrderByDescending(x => x.CreatedDate).ThenBy(x => x.OrderPlanNo).AsNoTracking().ToListAsync();
             var dtlCounts = await db.OrdOrderPlanHtmvDetails.AsNoTracking()
                 .Where(d => d.OrgId == t.OrgId)
                 .GroupBy(d => d.OrderPlanNo)
@@ -2553,7 +2553,7 @@ public static class ReportModuleWave11Endpoints
             if (TryParseDate(cqStartFrom, out var cqF)) q = q.Where(v => v.CQStartDate != null && v.CQStartDate >= cqF.Date);
             if (TryParseDate(cqStartTo, out var cqT)) q = q.Where(v => v.CQStartDate != null && v.CQStartDate <= cqT.Date.AddDays(1).AddTicks(-1));
 
-            var vins = await q.OrderBy(v => v.VIN).ToListAsync();
+            var vins = await q.OrderBy(v => v.VIN).AsNoTracking().ToListAsync();
             var pls = (await db.PackingLists.AsNoTracking().Where(p => p.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(p => p.PLNo, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var tkhqs = (await db.CtTkhqs.AsNoTracking().Where(x => x.OrgId == t.OrgId).ToListAsync())

@@ -59,7 +59,7 @@ public static class SalesModuleWave2Endpoints
                 var kw = $"%{LikeEsc(q.Trim())}%";
                 qy = qy.Where(x => EF.Functions.Like(x.DealerCode, kw, "\\") || EF.Functions.Like(x.SpecCode, kw, "\\"));
             }
-            var rows = await qy.OrderBy(x => x.DealerCode).ThenBy(x => x.SpecCode).Take(500).ToListAsync();
+            var rows = await qy.OrderBy(x => x.DealerCode).ThenBy(x => x.SpecCode).Take(500).AsNoTracking().ToListAsync();
 
             var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToDictionaryAsync(d => d.DealerCode, d => d.DealerName);
             var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToDictionaryAsync(s => s.SpecCode, s => s);
@@ -568,7 +568,7 @@ public static class SalesModuleWave2Endpoints
             var carIds = rows.Where(r => !string.IsNullOrWhiteSpace(r.CarId))
                 .Select(r => r.CarId!.Trim().ToUpperInvariant()).Distinct().ToList();
             var cars = carIds.Count == 0 ? new List<CarVinMaster>() :
-                await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (carIds.Contains(c.VIN) || (c.CarId != null && carIds.Contains(c.CarId)))).ToListAsync();
+                await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && (carIds.Contains(c.VIN) || (c.CarId != null && carIds.Contains(c.CarId)))).AsNoTracking().ToListAsync();
 
             var warnings = new List<object>();
             foreach (var r in rows)
@@ -758,22 +758,22 @@ public static class SalesModuleWave2Endpoints
                 q = q.Where(x => nosQ.Contains(x.ContractCNo));
             }
 
-            var heads = await q.OrderByDescending(x => x.Id).Take(300).ToListAsync();
+            var heads = await q.OrderByDescending(x => x.Id).Take(300).AsNoTracking().ToListAsync();
             var nos = heads.Select(h => h.ContractCNo).ToList();
 
-            var dtls = await db.DlrContractCancelDtls.Where(d => d.OrgId == t.OrgId && nos.Contains(d.ContractCNo)).ToListAsync();
-            var cars = await db.DlrContractCancelCars.Where(c => c.OrgId == t.OrgId && nos.Contains(c.ContractCNo)).ToListAsync();
+            var dtls = await db.DlrContractCancelDtls.Where(d => d.OrgId == t.OrgId && nos.Contains(d.ContractCNo)).AsNoTracking().ToListAsync();
+            var cars = await db.DlrContractCancelCars.Where(c => c.OrgId == t.OrgId && nos.Contains(c.ContractCNo)).AsNoTracking().ToListAsync();
 
             var finalNos = heads.Select(h => h.ContractCNo).ToHashSet();
             var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToDictionaryAsync(d => d.DealerCode, d => d);
-            var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+            var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First().ModelName ?? "");
-            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First().SpecDesc ?? "");
             var reasons = await db.CtrCancelTypeDtls.Where(r => r.OrgId == t.OrgId)
                 .ToDictionaryAsync(r => r.CtrCTDNo, r => r.CtrCTDName ?? "");
             var ctrNos = dtls.Where(d => finalNos.Contains(d.ContractCNo)).Select(d => d.DlrContractNo).Distinct().ToList();
-            var contracts = (await db.DlrContracts.Where(c => c.OrgId == t.OrgId && ctrNos.Contains(c.DlrContractNo)).ToListAsync())
+            var contracts = (await db.DlrContracts.Where(c => c.OrgId == t.OrgId && ctrNos.Contains(c.DlrContractNo)).AsNoTracking().ToListAsync())
                 .ToDictionary(c => c.DlrContractNo, c => c);
 
             var items = heads.Select((h, i) =>
@@ -912,12 +912,12 @@ public static class SalesModuleWave2Endpoints
                 q = q.Where(c => nos.Contains(c.DlrCtrNo));
             }
 
-            var list = await q.OrderByDescending(c => c.Id).Take(300).ToListAsync();
+            var list = await q.OrderByDescending(c => c.Id).Take(300).AsNoTracking().ToListAsync();
             var ctrNos = list.Select(c => c.DlrCtrNo).ToList();
             var lineCounts = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && ctrNos.Contains(l.DlrCtrNo))
                 .GroupBy(l => l.DlrCtrNo).ToDictionaryAsync(g => g.Key, g => g.Count());
             var cancelMinutes = (await db.DmsCancelMinutesSet.Where(m => m.OrgId == t.OrgId && ctrNos.Contains(m.DlrCtrNo) && m.CancelMinutesStatus != "C")
-                .ToListAsync()).GroupBy(m => m.DlrCtrNo).ToDictionary(g => g.Key, g => g.First().CancelMinutesNo);
+                .AsNoTracking().ToListAsync()).GroupBy(m => m.DlrCtrNo).ToDictionary(g => g.Key, g => g.First().CancelMinutesNo);
 
             var items = list.Select((c, idx) => new
             {
@@ -1295,7 +1295,7 @@ public static class SalesModuleWave2Endpoints
             if (createDTimeFrom.HasValue) q = q.Where(m => m.CreateDTime >= createDTimeFrom.Value.Date);
             if (createDTimeTo.HasValue) q = q.Where(m => m.CreateDTime <= createDTimeTo.Value.Date.AddDays(1).AddSeconds(-1));
 
-            var list = await q.OrderByDescending(m => m.Id).Take(300).ToListAsync();
+            var list = await q.OrderByDescending(m => m.Id).Take(300).AsNoTracking().ToListAsync();
             var items = list.Select((m, idx) => new
             {
                 index = idx + 1,
@@ -1489,18 +1489,18 @@ public static class SalesModuleWave2Endpoints
                 q = q.Where(r => matchedReqIds.Contains(r.Id));
             }
 
-            var heads = await q.OrderByDescending(r => r.Id).Take(300).ToListAsync();
+            var heads = await q.OrderByDescending(r => r.Id).Take(300).AsNoTracking().ToListAsync();
             var headIds = heads.Select(h => h.Id).ToList();
-            var dtls = await db.CarDocRequestCars.Where(c => c.OrgId == t.OrgId && headIds.Contains(c.RequestId)).ToListAsync();
+            var dtls = await db.CarDocRequestCars.Where(c => c.OrgId == t.OrgId && headIds.Contains(c.RequestId)).AsNoTracking().ToListAsync();
 
             var carKeys = dtls.Select(c => c.CarId).Distinct().ToList();
-            var cars = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && (carKeys.Contains(v.VIN) || (v.CarId != null && carKeys.Contains(v.CarId)))).ToListAsync();
+            var cars = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && (carKeys.Contains(v.VIN) || (v.CarId != null && carKeys.Contains(v.CarId)))).AsNoTracking().ToListAsync();
 
             var finalIds = heads.Select(h => h.Id).ToHashSet();
             var pmtMap = await ComputePaymentTotalsWave2Async(db, t.OrgId, carKeys, new[] { "A", "F" }, false);
-            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First().SpecDesc ?? "");
-            var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync();
+            var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             var masters = heads.Select((h, i) => new
             {
@@ -1802,11 +1802,11 @@ public static class SalesModuleWave2Endpoints
                 q = q.Where(x => matchedIds.Contains(x.Id));
             }
 
-            var heads = await q.OrderByDescending(x => x.Id).Take(300).ToListAsync();
+            var heads = await q.OrderByDescending(x => x.Id).Take(300).AsNoTracking().ToListAsync();
             var headIds = heads.Select(h => h.Id).ToList();
-            var dtls = await db.DocReqCars.Where(c => c.OrgId == t.OrgId && headIds.Contains(c.DocReqId)).ToListAsync();
+            var dtls = await db.DocReqCars.Where(c => c.OrgId == t.OrgId && headIds.Contains(c.DocReqId)).AsNoTracking().ToListAsync();
             var vinKeys = dtls.Select(c => c.Vin).Distinct().ToList();
-            var cars = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vinKeys.Contains(v.VIN)).ToListAsync();
+            var cars = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && vinKeys.Contains(v.VIN)).AsNoTracking().ToListAsync();
 
             var finalIds = heads.Select(h => h.Id).ToHashSet();
             var carIdsForPmt = dtls.Select(d => d.CarId ?? d.Vin).Distinct().ToList();
@@ -1927,7 +1927,7 @@ public static class SalesModuleWave2Endpoints
             if (!string.IsNullOrWhiteSpace(flagActive))
                 q = q.Where(o => o.FlagActive == flagActive.Trim());
 
-            var allHeads = await q.OrderByDescending(o => o.Id).ToListAsync();
+            var allHeads = await q.OrderByDescending(o => o.Id).AsNoTracking().ToListAsync();
             if (!string.IsNullOrWhiteSpace(orderMonthFrom))
             {
                 var mf = orderMonthFrom.Trim();
@@ -1940,10 +1940,10 @@ public static class SalesModuleWave2Endpoints
             }
             var heads = allHeads.Take(300).ToList();
             var ids = heads.Select(h => h.Id).ToList();
-            var lines = await db.POCommandLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.PoCmdId)).ToListAsync();
-            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+            var lines = await db.POCommandLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.PoCmdId)).AsNoTracking().ToListAsync();
+            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First().SpecDesc ?? "");
-            var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync();
+            var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             var items = heads.Select((o, i) => new
             {
@@ -2130,14 +2130,14 @@ public static class SalesModuleWave2Endpoints
             if (dateFrom.HasValue) q = q.Where(o => o.CreatedAt >= dateFrom.Value.Date);
             if (dateTo.HasValue) q = q.Where(o => o.CreatedAt <= dateTo.Value.Date.AddDays(1).AddSeconds(-1));
 
-            var heads = await q.OrderByDescending(o => o.Id).Take(300).ToListAsync();
+            var heads = await q.OrderByDescending(o => o.Id).Take(300).AsNoTracking().ToListAsync();
             var ids = heads.Select(h => h.Id).ToList();
-            var lines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.SalesOrderId)).ToListAsync();
-            var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+            var lines = await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && ids.Contains(l.SalesOrderId)).AsNoTracking().ToListAsync();
+            var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First().ModelName ?? "");
-            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
-            var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync();
+            var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             var items = heads.Select((o, i) => new
             {
@@ -2496,7 +2496,7 @@ public static class SalesModuleWave2Endpoints
                 join h in db.PmtPayments.Where(x => x.OrgId == orgId && statuses.Contains(x.PaymentStatus))
                     on d.PaymentNo equals h.PaymentNo
                 select new { d.CarId, d.GuaranteeNo, Amount = d.AmountTotal ?? d.Amount ?? 0m };
-        var rows = await q.ToListAsync();
+        var rows = await q.AsNoTracking().ToListAsync();
         return rows
             .Where(r => r.CarId != null && set.Contains(r.CarId))
             .Where(r => !depositOnly || string.IsNullOrWhiteSpace(r.GuaranteeNo))

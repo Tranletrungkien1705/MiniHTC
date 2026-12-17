@@ -134,7 +134,7 @@ public static class OperationsEndpoints
                 q = q.Where(o => o.DoNo.Contains(n));
             }
 
-            var orders = await q.OrderByDescending(o => o.Id).Take(300).ToListAsync();
+            var orders = await q.OrderByDescending(o => o.Id).Take(300).AsNoTracking().ToListAsync();
             var doIds = orders.Select(o => o.Id).ToList();
             var carCounts = await db.DeliveryOrderCars
                 .Where(c => c.OrgId == t.OrgId && doIds.Contains(c.DoId))
@@ -145,7 +145,7 @@ public static class OperationsEndpoints
             var dealerCodes = orders.Select(o => o.DealerCode).Distinct().ToList();
             var dealers = (await db.Dealers
                 .Where(d => d.OrgId == t.OrgId && dealerCodes.Contains(d.DealerCode))
-                .ToListAsync())
+                .AsNoTracking().ToListAsync())
                 .GroupBy(d => d.DealerCode)
                 .ToDictionary(g => g.Key, g => g.First());
 
@@ -195,12 +195,12 @@ public static class OperationsEndpoints
             var rawCars = await db.DeliveryOrderCars
                 .Where(c => c.OrgId == t.OrgId && c.DoId == o.Id)
                 .OrderBy(c => c.Id)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var vins = rawCars.Select(c => c.Vin).Where(v => !string.IsNullOrWhiteSpace(v)).Distinct().ToList();
             var vinMap = (await db.CarVinMasters
                 .Where(v => v.OrgId == t.OrgId && vins.Contains(v.VIN))
-                .ToListAsync())
+                .AsNoTracking().ToListAsync())
                 .GroupBy(v => v.VIN)
                 .ToDictionary(g => g.Key, g => g.First());
 
@@ -531,12 +531,12 @@ public static class OperationsEndpoints
                 q = q.Where(c => c.SOCode != null && c.SOCode.Contains(s));
             }
 
-            var list = await q.OrderByDescending(c => c.Id).Take(300).ToListAsync();
-            var modelMap = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+            var list = await q.OrderByDescending(c => c.Id).Take(300).AsNoTracking().ToListAsync();
+            var modelMap = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First().ModelName);
-            var specMap = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+            var specMap = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First().SpecDesc);
-            var colorMap = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync())
+            var colorMap = (await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(c => (c.ModelCode ?? "") + "|" + c.ColorCode).ToDictionary(g => g.Key, g => g.First());
 
             var items = list.Select(c =>
@@ -853,7 +853,7 @@ public static class OperationsEndpoints
 
             var details = await db.PmtPaymentDetails
                 .Where(d => d.OrgId == t.OrgId && d.PaymentNo == pmtNo)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             if (details.Count == 0)
                 return (true, null, new());
 
@@ -862,7 +862,7 @@ public static class OperationsEndpoints
 
             var cars = await db.CarVinMasters
                 .Where(c => c.OrgId == t.OrgId && (carKeys.Contains(c.VIN) || (c.CarId != null && carKeys.Contains(c.CarId))))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             // Tập VIN ứng với từng CarId trong Pmt_PaymentDetail
             var carIdToVins = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
@@ -882,7 +882,7 @@ public static class OperationsEndpoints
             // Nguồn Biz.HTC.WH.cs:46166-46176: vhd.HTCStatusDetail='F', vh.VatHTCStatus='F', loại bỏ hóa đơn đã bị thay thế (vh2.RefNo = vh.HTCInvoiceCode), HTCInvoiceNo <> ''
             var invDtls = await db.VatHtcInvoiceDetails
                 .Where(d => d.OrgId == t.OrgId && d.HTCStatusDetail == "F" && allVins.Contains(d.VIN))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var invCodes = invDtls.Select(d => d.HTCInvoiceCode).Distinct().ToList();
 
             var replacedCodes = (await db.VatHtcInvoices
@@ -895,14 +895,14 @@ public static class OperationsEndpoints
                     && invCodes.Contains(v.HTCInvoiceCode)
                     && v.VatHTCStatus == "F"
                     && v.HTCInvoiceNo != null && v.HTCInvoiceNo != "")
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             validInvs = validInvs.Where(v => !replacedCodes.Contains(v.HTCInvoiceCode)).ToList();
 
             var validInvCodes = validInvs.Select(v => v.HTCInvoiceCode).Distinct().ToList();
             // Tổng tiền trên hóa đơn (#tblVAT_HTCInvoiceTotal): sum(f.HTCUnitPrice * (1 + f.HTCVAT * 0.00)) trên TẤT CẢ dòng của hóa đơn
             var allLinesOfValidInvs = await db.VatHtcInvoiceDetails
                 .Where(d => d.OrgId == t.OrgId && validInvCodes.Contains(d.HTCInvoiceCode))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var rows = new List<object>();
             int idx = 1;
@@ -949,7 +949,7 @@ public static class OperationsEndpoints
 
             var details = await db.PmtPaymentDetails
                 .Where(d => d.OrgId == t.OrgId && d.PaymentNo == pmtNo)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             if (details.Count == 0)
                 return (true, null, new());
 
@@ -961,13 +961,13 @@ public static class OperationsEndpoints
 
             var contracts = (await db.DmsDealerContracts
                 .Where(c => c.OrgId == t.OrgId && dlrCtrNos.Contains(c.DlrCtrNo))
-                .ToListAsync())
+                .AsNoTracking().ToListAsync())
                 .GroupBy(c => c.DlrCtrNo, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
             var contractDtls = await db.DmsDealerContractDtls
                 .Where(d => d.OrgId == t.OrgId && dlrCtrNos.Contains(d.DlrCtrNo))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var rows = new List<object>();
             int idx = 1;
@@ -1118,7 +1118,7 @@ public static class OperationsEndpoints
 
             var pmts = await db.PmtPayments
                 .Where(p => p.OrgId == t.OrgId && nos.Contains(p.PaymentNo))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var byNo = pmts.ToDictionary(p => p.PaymentNo, StringComparer.OrdinalIgnoreCase);
 
             foreach (var no in nos)
@@ -1301,15 +1301,15 @@ public static class OperationsEndpoints
                 q = q.Where(x => x.FlagAllDealer == "1" || matchDealerNos.Contains(x.StMinInvNo));
             }
 
-            var headers = await q.OrderByDescending(x => x.Id).Take(300).ToListAsync();
+            var headers = await q.OrderByDescending(x => x.Id).Take(300).AsNoTracking().ToListAsync();
             var nos = headers.Select(h => h.StMinInvNo).ToList();
 
             var allSpecs = await db.StMinInvBalanceSpecs
                 .Where(s => s.OrgId == t.OrgId && nos.Contains(s.StMinInvNo))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var allDealers = await db.StMinInvBalanceDealers
                 .Where(d => d.OrgId == t.OrgId && nos.Contains(d.StMinInvNo))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var specsByNo = allSpecs.GroupBy(s => s.StMinInvNo)
                 .ToDictionary(g => g.Key, g => g.Select(x => x.SpecCode).OrderBy(x => x).ToList());
@@ -1641,7 +1641,7 @@ public static class OperationsEndpoints
             if (!string.IsNullOrWhiteSpace(colorExtCode)) q = q.Where(r => r.ColorExtCode == colorExtCode.Trim());
 
             var all = await q.OrderBy(r => r.StorageCode).ThenBy(r => r.ModelCode)
-                .ThenBy(r => r.SpecCode).ThenBy(r => r.ColorExtCode).ToListAsync();
+                .ThenBy(r => r.SpecCode).ThenBy(r => r.ColorExtCode).AsNoTracking().ToListAsync();
             var myCount = all.Count;
             var start = Math.Max(0, recordStart ?? 0);
             var count = recordCount ?? myCount;

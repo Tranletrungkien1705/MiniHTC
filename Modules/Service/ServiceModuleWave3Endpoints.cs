@@ -161,7 +161,7 @@ public static class ServiceModuleWave3Endpoints
                 q = q.Where(e => e.DealerCode == null || e.DealerCode == "" || e.DealerCode.ToUpper() == dl);
             }
 
-            var allActive = await q.OrderBy(e => e.GroupRID).ThenBy(e => e.EngineerNo).ToListAsync();
+            var allActive = await q.OrderBy(e => e.GroupRID).ThenBy(e => e.EngineerNo).AsNoTracking().ToListAsync();
 
             // Lọc ngày công tác: StartWorkDate <= today && (FinishWorkDate == null || FinishWorkDate >= today)
             allActive = allActive.Where(e =>
@@ -189,7 +189,7 @@ public static class ServiceModuleWave3Endpoints
 
             var grpMap = await db.GroupRepairs.Where(gr => gr.OrgId == t.OrgId)
                 .ToDictionaryAsync(gr => gr.Id, gr => gr);
-            var staffMap = (await db.MstStaffs.Where(ms => ms.OrgId == t.OrgId).ToListAsync())
+            var staffMap = (await db.MstStaffs.Where(ms => ms.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(ms => ms.StaffCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(gp => gp.Key, gp => gp.First().StaffName ?? gp.Key, StringComparer.OrdinalIgnoreCase);
 
@@ -432,12 +432,12 @@ public static class ServiceModuleWave3Endpoints
             }
 
             var ros = await q.OrderByDescending(r => r.CheckInDate ?? r.CreatedAt)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             // Join Car, Model, TradeMark để lấy PlateNo, FrameNo, ModelName, TradeMarkName, ColorCode
-            var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).ToListAsync();
-            var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).ToListAsync();
-            var trademarks = await db.ServiceTradeMarks.Where(tm => tm.OrgId == t.OrgId).ToListAsync();
+            var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var trademarks = await db.ServiceTradeMarks.Where(tm => tm.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             var result = new List<object>();
             var hasDateFilter = TryParseDate(checkInDate, out var dtCheckIn);
@@ -645,10 +645,10 @@ public static class ServiceModuleWave3Endpoints
             var plateFilter = (plateNo ?? "").Trim().ToUpperInvariant();
             var vinFilter = (frameNo ?? "").Trim().ToUpperInvariant();
 
-            var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).ToListAsync();
+            var cars = await db.ServiceCars.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var ros = await db.RepairOrders.Where(r => r.OrgId == t.OrgId)
                 .OrderByDescending(r => r.FinishedDate ?? r.CreatedAt)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var plateTokens = (plateNo ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(x => x.ToUpperInvariant()).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -718,9 +718,9 @@ public static class ServiceModuleWave3Endpoints
             var partRows = await db.RoPartItems
                 .Where(p => p.OrgId == t.OrgId && p.RoId == roId)
                 .OrderBy(p => p.Id)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
-            var mstParts = (await db.ServiceParts.Where(mp => mp.OrgId == t.OrgId).ToListAsync())
+            var mstParts = (await db.ServiceParts.Where(mp => mp.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(mp => mp.PartCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(gp => gp.Key, gp => gp.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -810,7 +810,7 @@ public static class ServiceModuleWave3Endpoints
                 q = q.Where(s => s.FlagActive == act);
             }
 
-            var list = await q.OrderByDescending(s => s.Id).ToListAsync();
+            var list = await q.OrderByDescending(s => s.Id).AsNoTracking().ToListAsync();
 
             if (!string.IsNullOrWhiteSpace(serCode))
             {
@@ -837,7 +837,7 @@ public static class ServiceModuleWave3Endpoints
 
             var factorMap = string.IsNullOrWhiteSpace(cusTypeId)
                 ? new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
-                : (await db.CusServiceFactors.Where(f => f.OrgId == t.OrgId && f.CusTypeID == cusTypeId.Trim()).ToListAsync())
+                : (await db.CusServiceFactors.Where(f => f.OrgId == t.OrgId && f.CusTypeID == cusTypeId.Trim()).AsNoTracking().ToListAsync())
                     .Where(f => !string.IsNullOrWhiteSpace(f.SerID))
                     .GroupBy(f => f.SerID!, StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(gp => gp.Key, gp => gp.First().Factor ?? 1m, StringComparer.OrdinalIgnoreCase);
@@ -893,12 +893,12 @@ public static class ServiceModuleWave3Endpoints
                 .Where(ct => ct.OrgId == t.OrgId && ct.FlagActive == "1"
                     && (ct.DealerCode == null || ct.DealerCode == "" || ct.DealerCode.ToUpper() == dl))
                 .OrderBy(ct => ct.Id)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var factorRows = await db.CusServiceFactors
                 .Where(f => f.OrgId == t.OrgId && f.SerID == id.ToString()
                     && (f.DealerCode == null || f.DealerCode == "" || f.DealerCode.ToUpper() == dl))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var items = cusTypes.Select(ct =>
             {
@@ -1168,7 +1168,7 @@ public static class ServiceModuleWave3Endpoints
                 var dl = dealerCode.Trim().ToUpperInvariant();
                 q = q.Where(s => s.DealerCode != null && s.DealerCode.ToUpper() == dl);
             }
-            var list = await q.OrderByDescending(s => s.Id).ToListAsync();
+            var list = await q.OrderByDescending(s => s.Id).AsNoTracking().ToListAsync();
             if (!string.IsNullOrWhiteSpace(serCode))
                 list = list.Where(s => s.SerCode.Contains(serCode.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
             if (!string.IsNullOrWhiteSpace(serName))
@@ -1205,7 +1205,7 @@ public static class ServiceModuleWave3Endpoints
                 q = q.Where(st => st.DealerCode != null && st.DealerCode.ToUpper() == dl);
             }
 
-            var list = await q.OrderBy(st => st.Id).ToListAsync();
+            var list = await q.OrderBy(st => st.Id).AsNoTracking().ToListAsync();
             if (!string.IsNullOrWhiteSpace(typeName))
             {
                 var kw = typeName.Trim();
@@ -1414,7 +1414,7 @@ public static class ServiceModuleWave3Endpoints
                     q = q.Where(p => p.PartGroupCode == pg);
             }
 
-            var parts = await q.OrderBy(p => p.PartCode).ToListAsync();
+            var parts = await q.OrderBy(p => p.PartCode).AsNoTracking().ToListAsync();
 
             if (!string.IsNullOrWhiteSpace(partCode))
             {
@@ -1429,23 +1429,23 @@ public static class ServiceModuleWave3Endpoints
                     || (p.EngName ?? "").Contains(kw, StringComparison.OrdinalIgnoreCase)).ToList();
             }
 
-            var tstParts = (await db.TstParts.Where(x => x.OrgId == t.OrgId).ToListAsync())
+            var tstParts = (await db.TstParts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(x => x.TSTPartCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(gp => gp.Key, gp => gp.First(), StringComparer.OrdinalIgnoreCase);
 
-            var exchUnits = (await db.TstExchangeUnits.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1").ToListAsync())
+            var exchUnits = (await db.TstExchangeUnits.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1").AsNoTracking().ToListAsync())
                 .GroupBy(x => x.TSTPartCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(gp => gp.Key, gp => gp.First(), StringComparer.OrdinalIgnoreCase);
 
             var stockBalances = await db.SerInvStockBalances
                 .Where(sb => sb.OrgId == t.OrgId && (dl.Length == 0 || sb.DealerCode == null || sb.DealerCode == "" || sb.DealerCode.ToUpper() == dl))
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             // Tra bảng giá hiệu lực thực từ Ser_Inv_PartPrice (1:1 BizCarSv.Service.cs:19152-19189 Ser_Mst_Part_Get02)
             var nowPriceDt = DateTime.Now;
             var activePrices = (await db.PartPrices
                 .Where(pp => pp.OrgId == t.OrgId && pp.EffectiveDate <= nowPriceDt && (pp.IsActive == null || pp.IsActive == "1") && pp.Status == "1")
-                .ToListAsync())
+                .AsNoTracking().ToListAsync())
                 .GroupBy(pp => pp.PartCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(gp => gp.Key, gp => gp.OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.Id).First().Price, StringComparer.OrdinalIgnoreCase);
 
@@ -1543,7 +1543,7 @@ public static class ServiceModuleWave3Endpoints
             if (TryParseDate(paymentDTimeTo, out var pTo))
                 q = q.Where(sp => sp.PaymentDate != null && sp.PaymentDate <= pTo.Date.AddDays(1).AddTicks(-1));
 
-            var headers = await q.OrderByDescending(sp => sp.CreatedAt).ThenBy(sp => sp.PaymentNo).ToListAsync();
+            var headers = await q.OrderByDescending(sp => sp.CreatedAt).ThenBy(sp => sp.PaymentNo).AsNoTracking().ToListAsync();
 
             if (!string.IsNullOrWhiteSpace(supplierPaymentNo))
             {
@@ -1554,7 +1554,7 @@ public static class ServiceModuleWave3Endpoints
             var payNos = headers.Select(h => h.PaymentNo).ToList();
             var allLines = payNos.Count == 0
                 ? new List<SupplierPaymentLine>()
-                : await db.SupplierPaymentLines.Where(l => l.OrgId == t.OrgId && payNos.Contains(l.PaymentNo)).ToListAsync();
+                : await db.SupplierPaymentLines.Where(l => l.OrgId == t.OrgId && payNos.Contains(l.PaymentNo)).AsNoTracking().ToListAsync();
 
             if (!string.IsNullOrWhiteSpace(partCode))
             {
@@ -1564,7 +1564,7 @@ public static class ServiceModuleWave3Endpoints
                 headers = headers.Where(h => matchedNos.Contains(h.PaymentNo)).ToList();
             }
 
-            var suppliers = (await db.SerMstSuppliers.Where(s => s.OrgId == t.OrgId).ToListAsync());
+            var suppliers = (await db.SerMstSuppliers.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync());
             var linesByNo = allLines.GroupBy(l => l.PaymentNo, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(gp => gp.Key, gp => gp.ToList(), StringComparer.OrdinalIgnoreCase);
 
@@ -1625,7 +1625,7 @@ public static class ServiceModuleWave3Endpoints
             var lines = await db.SupplierPaymentLines
                 .Where(l => l.OrgId == t.OrgId && l.PaymentNo == h.PaymentNo)
                 .OrderBy(l => l.Id)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var sup = await db.SerMstSuppliers.FirstOrDefaultAsync(s =>
                 s.OrgId == t.OrgId && (s.SupplierID == h.SupplierID || s.SupplierCode == h.SupplierCode));
@@ -2126,7 +2126,7 @@ public static class ServiceModuleWave3Endpoints
             if (TryParseDate(paymentDTimeTo, out var pTo))
                 q = q.Where(sp => sp.PaymentDate != null && sp.PaymentDate <= pTo.Date.AddDays(1).AddTicks(-1));
 
-            var list = await q.OrderByDescending(sp => sp.CreatedAt).ToListAsync();
+            var list = await q.OrderByDescending(sp => sp.CreatedAt).AsNoTracking().ToListAsync();
             if (!string.IsNullOrWhiteSpace(supplierPaymentNo))
                 list = list.Where(sp => sp.PaymentNo.Contains(supplierPaymentNo.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
 
@@ -2136,14 +2136,14 @@ public static class ServiceModuleWave3Endpoints
                 var payNos = list.Select(h => h.PaymentNo).ToList();
                 var matchedNos = (await db.SupplierPaymentLines
                         .Where(l => l.OrgId == t.OrgId && payNos.Contains(l.PaymentNo))
-                        .ToListAsync())
+                        .AsNoTracking().ToListAsync())
                     .Where(l => l.PartCode.Contains(kw, StringComparison.OrdinalIgnoreCase))
                     .Select(l => l.PaymentNo)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
                 list = list.Where(h => matchedNos.Contains(h.PaymentNo)).ToList();
             }
 
-            var supMap = (await db.SerMstSuppliers.Where(s => s.OrgId == t.OrgId).ToListAsync())
+            var supMap = (await db.SerMstSuppliers.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(s => s.SupplierCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(gp => gp.Key, gp => gp.First().SupplierName ?? gp.Key, StringComparer.OrdinalIgnoreCase);
 
@@ -2199,7 +2199,7 @@ public static class ServiceModuleWave3Endpoints
             if (TryParseDate(stockInDateTo, out var dTo))
                 q = q.Where(si => si.StockInDate <= dTo.Date.AddDays(1).AddTicks(-1));
 
-            var stockIns = await q.OrderByDescending(si => si.StockInDate).ToListAsync();
+            var stockIns = await q.OrderByDescending(si => si.StockInDate).AsNoTracking().ToListAsync();
             if (!string.IsNullOrWhiteSpace(stockInNo))
             {
                 var kw = stockInNo.Trim();
@@ -2209,9 +2209,9 @@ public static class ServiceModuleWave3Endpoints
             var siIds = stockIns.Select(si => si.Id).ToList();
             var lines = siIds.Count == 0
                 ? new List<PartStockInLine>()
-                : await db.PartStockInLines.Where(l => l.OrgId == t.OrgId && siIds.Contains(l.StockInId)).ToListAsync();
+                : await db.PartStockInLines.Where(l => l.OrgId == t.OrgId && siIds.Contains(l.StockInId)).AsNoTracking().ToListAsync();
 
-            var mstParts = (await db.ServiceParts.Where(p => p.OrgId == t.OrgId).ToListAsync())
+            var mstParts = (await db.ServiceParts.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(p => p.PartCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(gp => gp.Key, gp => gp.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -2260,12 +2260,12 @@ public static class ServiceModuleWave3Endpoints
 
             var dl = (dto.DealerCode ?? "").Trim().ToUpperInvariant();
             var stockInNos = keys.Select(k => k.StockInNo).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var stockIns = await db.PartStockIns.Where(si => si.OrgId == t.OrgId && stockInNos.Contains(si.StockInNo)).ToListAsync();
+            var stockIns = await db.PartStockIns.Where(si => si.OrgId == t.OrgId && stockInNos.Contains(si.StockInNo)).AsNoTracking().ToListAsync();
             var siIds = stockIns.Select(si => si.Id).ToList();
-            var siLines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId && siIds.Contains(l.StockInId)).ToListAsync();
-            var balances = await db.SerInvStockBalances.Where(sb => sb.OrgId == t.OrgId && sb.InStockQuantity > 0).ToListAsync();
-            var locations = await db.SerMstLocations.Where(loc => loc.OrgId == t.OrgId).ToListAsync();
-            var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).ToListAsync();
+            var siLines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId && siIds.Contains(l.StockInId)).AsNoTracking().ToListAsync();
+            var balances = await db.SerInvStockBalances.Where(sb => sb.OrgId == t.OrgId && sb.InStockQuantity > 0).AsNoTracking().ToListAsync();
+            var locations = await db.SerMstLocations.Where(loc => loc.OrgId == t.OrgId).AsNoTracking().ToListAsync();
+            var parts = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
 
             var result = new List<object>();
             foreach (var k in keys)

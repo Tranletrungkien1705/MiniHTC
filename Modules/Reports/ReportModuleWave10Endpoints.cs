@@ -1082,7 +1082,7 @@ public static class ReportModuleWave10Endpoints
             if (!string.IsNullOrWhiteSpace(soCode)) carsQ = carsQ.Where(c => c.SOCode == soCode.Trim());
             if (!string.IsNullOrWhiteSpace(statusMortageEnd)) carsQ = carsQ.Where(c => c.StatusMortageEnd == statusMortageEnd.Trim());
             if (!string.IsNullOrWhiteSpace(documentsStatus)) carsQ = carsQ.Where(c => c.DocumentsStatus == documentsStatus.Trim());
-            var cars = await carsQ.ToListAsync();
+            var cars = await carsQ.AsNoTracking().ToListAsync();
 
             var sos = await db.SalesOrders.AsNoTracking()
                 .Where(s => s.OrgId == t.OrgId && s.ApprovedDate != null && s.ApprovedDate >= apprFrom.Date
@@ -1424,7 +1424,7 @@ public static class ReportModuleWave10Endpoints
             if (string.Equals(paidStatus, "PAID", StringComparison.OrdinalIgnoreCase)) bgQ = bgQ.Where(g1 => g1.DateEnd != null);
             else if (string.Equals(paidStatus, "UNPAID", StringComparison.OrdinalIgnoreCase)) bgQ = bgQ.Where(g1 => g1.DateEnd == null);
 
-            var bgs = await bgQ.ToListAsync();
+            var bgs = await bgQ.AsNoTracking().ToListAsync();
             if (!string.IsNullOrWhiteSpace(bankCode))
             {
                 var bFilter = bankCode.Trim();
@@ -2137,7 +2137,7 @@ public static class ReportModuleWave10Endpoints
             if (aFrom != null) ordQ = ordQ.Where(o => o.SentAt != null && o.SentAt >= aFrom.Value);
             if (aTo != null) ordQ = ordQ.Where(o => o.SentAt != null && o.SentAt <= aTo.Value);
 
-            var orders = await ordQ.OrderByDescending(o => o.CreatedAt).ToListAsync();
+            var orders = await ordQ.OrderByDescending(o => o.CreatedAt).AsNoTracking().ToListAsync();
             var ordMap = orders.ToDictionary(o => o.Id);
             var ordNos = orders.Select(o => o.OrderNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
 

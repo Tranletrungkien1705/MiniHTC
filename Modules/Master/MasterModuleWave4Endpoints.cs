@@ -110,7 +110,7 @@ public static class MasterModuleWave4Endpoints
                 await db.Database.ExecuteSqlRawAsync(alterSql);
             }
         }
-        catch { }
+        catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave4Endpoints non-critical fallback: {ex.Message}"); }
     }
 
     private static string? ResolveDealerScopeW4(ClaimsPrincipal user, string? requestedDealer)
@@ -191,7 +191,7 @@ public static class MasterModuleWave4Endpoints
             };
             foreach (var sql in pgSqls)
             {
-                try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave4Endpoints non-critical fallback: {ex.Message}"); }
             }
         }
         else if (db.Database.IsSqlite())
@@ -208,7 +208,7 @@ public static class MasterModuleWave4Endpoints
             };
             foreach (var sql in sqliteCreates)
             {
-                try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave4Endpoints non-critical fallback: {ex.Message}"); }
             }
 
             await EnsureSqliteColumnAsync(db, "MstProvinces", "AreaCode", "TEXT NULL");
@@ -556,7 +556,7 @@ public static class MasterModuleWave4Endpoints
 
             var (pg, ps, skip) = NormalizePage(page, pageSize);
             var total = await qry.CountAsync();
-            var list = await qry.OrderBy(x => x.ProvinceCode).Skip(skip).Take(ps).ToListAsync();
+            var list = await qry.OrderBy(x => x.ProvinceCode).Skip(skip).Take(ps).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = skip + i + 1,
@@ -826,7 +826,7 @@ public static class MasterModuleWave4Endpoints
 
             var (pg, ps, skip) = NormalizePage(page, pageSize);
             var total = await qry.CountAsync();
-            var list = await qry.OrderBy(x => x.ProvinceCode).ThenBy(x => x.DistrictCode).Skip(skip).Take(ps).ToListAsync();
+            var list = await qry.OrderBy(x => x.ProvinceCode).ThenBy(x => x.DistrictCode).Skip(skip).Take(ps).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = skip + i + 1,
@@ -2400,12 +2400,12 @@ public static class MasterModuleWave4Endpoints
 
             var (pg, ps, skip) = NormalizePage(page, pageSize);
             var total = await qry.CountAsync();
-            var list = await qry.OrderBy(x => x.ModelCode).ThenBy(x => x.ColorCode).Skip(skip).Take(ps).ToListAsync();
+            var list = await qry.OrderBy(x => x.ModelCode).ThenBy(x => x.ColorCode).Skip(skip).Take(ps).AsNoTracking().ToListAsync();
 
             var keys = list.Select(x => x.ModelCode).Distinct().ToList();
             var specLinks = keys.Count == 0
                 ? new List<MstCarColorSpec>()
-                : await db.MstCarColorSpecs.Where(s => s.OrgId == t.OrgId && keys.Contains(s.ModelCode)).OrderBy(s => s.SpecCode).ToListAsync();
+                : await db.MstCarColorSpecs.Where(s => s.OrgId == t.OrgId && keys.Contains(s.ModelCode)).OrderBy(s => s.SpecCode).AsNoTracking().ToListAsync();
 
             var items = list.Select((x, i) =>
             {
@@ -3037,14 +3037,14 @@ public static class MasterModuleWave4Endpoints
                 .ThenBy(x => x.c.TrainingUserCode)
                 .Skip(skip)
                 .Take(ps)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var smHyCodes = rows.Select(r => r.p.SMHyundaiCode).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
             var salesmen = smHyCodes.Count == 0
                 ? new()
                 : await db.SalesMen
                     .Where(s => s.OrgId == t.OrgId && s.SMHyundaiCode != null && smHyCodes.Contains(s.SMHyundaiCode))
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
 
             var dealerCodes = rows.Select(r => r.c.DealerCode)
                 .Concat(salesmen.Select(s => s.DealerCode))
@@ -3121,7 +3121,7 @@ public static class MasterModuleWave4Endpoints
 
             var (pg, ps, skip) = NormalizePage(page, pageSize);
             var total = await qry.CountAsync();
-            var list = await qry.OrderBy(x => x.JobCode).Skip(skip).Take(ps).ToListAsync();
+            var list = await qry.OrderBy(x => x.JobCode).Skip(skip).Take(ps).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = skip + i + 1,
@@ -3286,7 +3286,7 @@ public static class MasterModuleWave4Endpoints
 
             var (pg, ps, skip) = NormalizePage(page, pageSize);
             var total = await qry.CountAsync();
-            var list = await qry.OrderBy(x => x.DealerCode).ThenBy(x => x.ParamType).ThenBy(x => x.ParamCode).Skip(skip).Take(ps).ToListAsync();
+            var list = await qry.OrderBy(x => x.DealerCode).ThenBy(x => x.ParamType).ThenBy(x => x.ParamCode).Skip(skip).Take(ps).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = skip + i + 1,

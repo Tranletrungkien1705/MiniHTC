@@ -719,7 +719,7 @@ public sealed class HtcParityStoreService
                         }
                     }
                 }
-                catch { }
+                catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] HtcParityStoreService non-critical fallback: {ex.Message}"); }
             }
             _metaCache = map;
             return map;

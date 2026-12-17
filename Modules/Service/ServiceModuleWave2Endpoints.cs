@@ -188,7 +188,7 @@ public static class ServiceModuleWave2Endpoints
             var attachRows = await db.OrderComplainAttachments
                 .Where(x => x.OrgId == t.OrgId && x.OrderComplainNo == oc.OrderComplainNo)
                 .OrderBy(x => x.Id)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var warning = ComputeComplainDeliveryWarning(oc.ComplainType, oc.CreateDTime, oc.DeliveryDateTime);
 
@@ -1572,7 +1572,7 @@ public static class ServiceModuleWave2Endpoints
             q = q.Where(x => x.CreateDTime <= end);
         }
 
-        var list = await q.OrderByDescending(x => x.CreateDTime).ThenBy(x => x.OrderComplainNo).ToListAsync();
+        var list = await q.OrderByDescending(x => x.CreateDTime).ThenBy(x => x.OrderComplainNo).AsNoTracking().ToListAsync();
 
         // LIKE cho OrderComplainNo, PartCode, VINCode (1:1 FrmSer_OrderComplain_Detail.cs:248-273)
         if (!string.IsNullOrWhiteSpace(orderComplainNo))
@@ -1726,7 +1726,7 @@ public static class ServiceModuleWave2Endpoints
             q = q.Where(c => c.WarrantyStatus.ToUpper() != "PEND");
         }
 
-        var claims = await q.OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id).ToListAsync();
+        var claims = await q.OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id).AsNoTracking().ToListAsync();
         if (claims.Count == 0) return new List<WarrantySearchRowProjection>();
 
         var claimIds = claims.Select(c => c.Id).ToList();
@@ -1739,7 +1739,7 @@ public static class ServiceModuleWave2Endpoints
 
         var ros = roNos.Count == 0
             ? new Dictionary<string, RepairOrder>(StringComparer.OrdinalIgnoreCase)
-            : (await db.RepairOrders.Where(r => r.OrgId == orgId && roNos.Contains(r.RONo)).ToListAsync())
+            : (await db.RepairOrders.Where(r => r.OrgId == orgId && roNos.Contains(r.RONo)).AsNoTracking().ToListAsync())
                 .GroupBy(r => r.RONo, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -1747,14 +1747,14 @@ public static class ServiceModuleWave2Endpoints
         var rowTypes = await db.ROWarrantyTypes.Where(r => r.OrgId == orgId).ToListAsync();
         var bulletinsById = await db.Bulletins.Where(b => b.OrgId == orgId)
             .ToDictionaryAsync(b => b.Id, b => b.BulletinNo);
-        var partByIdOrCode = (await db.ServiceParts.Where(p => p.OrgId == orgId).ToListAsync());
+        var partByIdOrCode = (await db.ServiceParts.Where(p => p.OrgId == orgId).AsNoTracking().ToListAsync());
 
         var svcItems = await db.WarrantyClaimServiceItems
             .Where(s => s.OrgId == orgId && claimIds.Contains(s.ClaimId))
             .ToListAsync();
         var partItems = await db.WarrantyClaimPartItems
             .Where(p => p.OrgId == orgId && claimIds.Contains(p.ClaimId))
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var svcByClaim = svcItems.GroupBy(s => s.ClaimId).ToDictionary(grp => grp.Key, grp => grp.ToList());
         var partByClaim = partItems.GroupBy(p => p.ClaimId).ToDictionary(grp => grp.Key, grp => grp.ToList());
@@ -1903,7 +1903,7 @@ public static class ServiceModuleWave2Endpoints
             ? null
             : await db.RepairOrders.FirstOrDefaultAsync(r => r.OrgId == orgId && r.RONo == claim.RONo);
 
-        var cars = await db.ServiceCars.Where(c => c.OrgId == orgId).ToListAsync();
+        var cars = await db.ServiceCars.Where(c => c.OrgId == orgId).AsNoTracking().ToListAsync();
         var car = FindCarForClaim(cars, claim, ro);
 
         var dealer = string.IsNullOrWhiteSpace(claim.DealerCode)
@@ -1943,7 +1943,7 @@ public static class ServiceModuleWave2Endpoints
         var svcRows = await db.WarrantyClaimServiceItems
             .Where(s => s.OrgId == orgId && s.ClaimId == claim.Id)
             .OrderBy(s => s.Id)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var serviceItems = svcRows.Select((s, idx) =>
         {
@@ -1979,7 +1979,7 @@ public static class ServiceModuleWave2Endpoints
         var partRows = await db.WarrantyClaimPartItems
             .Where(p => p.OrgId == orgId && p.ClaimId == claim.Id)
             .OrderBy(p => p.Id)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var partCodes = partRows.Select(p => p.PartCode).Distinct().ToList();
         var mstParts = partCodes.Count == 0
@@ -2025,7 +2025,7 @@ public static class ServiceModuleWave2Endpoints
         var txMain = await db.WarrantyClaimTransactions
             .Where(x => x.OrgId == orgId && x.ClaimId == claim.Id && x.CurrentStatus != "PEND")
             .OrderByDescending(x => x.CreatedDate).ThenByDescending(x => x.Id)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var txTwin = await db.ServiceWarrantyClaimTransactions
             .Where(x => x.OrgId == orgId && x.ClaimId == claim.Id && x.CurrentStatus != "PEND")
@@ -2058,7 +2058,7 @@ public static class ServiceModuleWave2Endpoints
         var roNoForAttach = FirstNonEmpty(claim.RONo, ro?.RONo);
         var attachments = string.IsNullOrWhiteSpace(roNoForAttach)
             ? new List<RoAttachment>()
-            : await db.RoAttachments.Where(a => a.OrgId == orgId && a.RONo == roNoForAttach).OrderBy(a => a.Id).ToListAsync();
+            : await db.RoAttachments.Where(a => a.OrgId == orgId && a.RONo == roNoForAttach).OrderBy(a => a.Id).AsNoTracking().ToListAsync();
 
         var attachmentsNatural = attachments
             .Where(a => string.IsNullOrWhiteSpace(a.AttachmentType)

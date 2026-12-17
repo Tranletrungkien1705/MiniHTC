@@ -118,10 +118,7 @@ public sealed class HtcLowMemPdfWriter : IDisposable
                 // PdfSharpCore 1.3.65+ lazy-inits GlobalFontSettings.FontResolver on read; assign directly inside try/catch.
                 GlobalFontSettings.FontResolver = new SystemTrueTypeFontResolver();
             }
-            catch (InvalidOperationException)
-            {
-                // Font resolver đã được đăng ký trước đó bởi host hoặc VinaCore.Core.
-            }
+            catch (InvalidOperationException ex) { Console.Error.WriteLine($"[MiniHTC] HtcLowMemPdfWriter keeping existing font resolver: {ex.Message}"); }
             _fontResolverInitialized = true;
         }
     }

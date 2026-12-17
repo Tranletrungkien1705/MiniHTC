@@ -108,7 +108,7 @@ public static class MasterModuleWave2Endpoints
             };
             foreach (var sql in pgSqls)
             {
-                try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave2Endpoints non-critical fallback: {ex.Message}"); }
             }
         }
         else if (db.Database.IsSqlite())
@@ -131,7 +131,7 @@ public static class MasterModuleWave2Endpoints
             };
             foreach (var sql in sqliteCreates)
             {
-                try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave2Endpoints non-critical fallback: {ex.Message}"); }
             }
 
             await EnsureSqliteColumnAsync(db, "MstInsuranceCompanies", "Address", "TEXT NULL");
@@ -391,7 +391,7 @@ public static class MasterModuleWave2Endpoints
                 await db.Database.ExecuteSqlRawAsync(alterSql);
             }
         }
-        catch { }
+        catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleWave2Endpoints non-critical fallback: {ex.Message}"); }
     }
 
     public static void MapMasterModuleWave2Endpoints(this WebApplication app)
@@ -420,7 +420,7 @@ public static class MasterModuleWave2Endpoints
                 var fa = flagActive.Trim();
                 q = q.Where(x => x.FlagActive == fa);
             }
-            var list = await q.OrderBy(x => x.InsCompanyCode).ThenBy(x => x.Id).Take(1000).ToListAsync();
+            var list = await q.OrderBy(x => x.InsCompanyCode).ThenBy(x => x.Id).Take(1000).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -573,7 +573,7 @@ public static class MasterModuleWave2Endpoints
                 q = q.Where(x => x.FlagActive == fa);
             }
 
-            var list = await q.OrderBy(x => x.InsCompanyCode).ThenBy(x => x.InsTypeCode).ThenByDescending(x => x.EffectiveDate).Take(1000).ToListAsync();
+            var list = await q.OrderBy(x => x.InsCompanyCode).ThenBy(x => x.InsTypeCode).ThenByDescending(x => x.EffectiveDate).Take(1000).AsNoTracking().ToListAsync();
             var companies = (await db.MstInsuranceCompanies.Where(c => c.OrgId == t.OrgId && c.FlagActive == "1")
                 .OrderBy(c => c.InsCompanyCode).Select(c => new { c.InsCompanyCode, c.InsCompanyName }).ToListAsync())
                 .GroupBy(c => c.InsCompanyCode).Select(g => g.First()).ToList();
@@ -829,7 +829,7 @@ public static class MasterModuleWave2Endpoints
             if (!string.IsNullOrWhiteSpace(drvTestPlateNo)) { var pn = drvTestPlateNo.Trim().ToUpperInvariant(); q = q.Where(x => x.DrvTestPlateNo.Contains(pn)); }
             if (!string.IsNullOrWhiteSpace(drvTestVIN)) { var vn = drvTestVIN.Trim().ToUpperInvariant(); q = q.Where(x => x.DrvTestVIN != null && x.DrvTestVIN.Contains(vn)); }
 
-            var rows = await q.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+            var rows = await q.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
             var dealerMap = (await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => new { d.DealerCode, d.DealerName }).ToListAsync())
                 .GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First().DealerName);
             var modelMap = (await db.Masters.Where(m => m.OrgId == t.OrgId && m.Category == "Model").Select(m => new { m.Code, m.Name }).ToListAsync())
@@ -1058,10 +1058,10 @@ public static class MasterModuleWave2Endpoints
                 var fa = flagActive.Trim();
                 q = q.Where(x => x.FlagActive == fa);
             }
-            var headers = await q.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+            var headers = await q.OrderByDescending(x => x.Id).Take(500).AsNoTracking().ToListAsync();
             var codes = headers.Select(h => h.ATMVNSCode).ToList();
             var dtls = await db.MstAtmvNewSpecDtls.Where(d => d.OrgId == t.OrgId && codes.Contains(d.ATMVNSCode))
-                .OrderBy(d => d.SpecCode).ToListAsync();
+                .OrderBy(d => d.SpecCode).AsNoTracking().ToListAsync();
             var specMap = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).Select(s => new { s.SpecCode, s.ModelCode, s.SpecDesc }).ToListAsync())
                 .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First());
 
@@ -1206,7 +1206,7 @@ public static class MasterModuleWave2Endpoints
                 var fa = flagActive.Trim();
                 q = q.Where(x => x.FlagActive == fa);
             }
-            var list = await q.OrderBy(x => x.DeliveryFormCode).Take(500).ToListAsync();
+            var list = await q.OrderBy(x => x.DeliveryFormCode).Take(500).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -1316,7 +1316,7 @@ public static class MasterModuleWave2Endpoints
                 qy = qy.Where(x => x.d.FlagActive == fa);
             }
 
-            var list = await qy.OrderBy(x => x.d.DeliveryLocationCode).ThenBy(x => x.d.DealerCode).ToListAsync();
+            var list = await qy.OrderBy(x => x.d.DeliveryLocationCode).ThenBy(x => x.d.DealerCode).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -1470,7 +1470,7 @@ public static class MasterModuleWave2Endpoints
                 var fa = flagActive.Trim();
                 q = q.Where(x => x.FlagActive == fa);
             }
-            var list = await q.OrderBy(x => x.OrderComplainType).Take(500).ToListAsync();
+            var list = await q.OrderBy(x => x.OrderComplainType).Take(500).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -1556,7 +1556,7 @@ public static class MasterModuleWave2Endpoints
                 var fa = flagActive.Trim();
                 q = q.Where(x => x.FlagActive == fa);
             }
-            var list = await q.OrderBy(x => x.OrderComplainImageType).Take(500).ToListAsync();
+            var list = await q.OrderBy(x => x.OrderComplainImageType).Take(500).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -1632,7 +1632,7 @@ public static class MasterModuleWave2Endpoints
                 var fa = flagActive.Trim();
                 q = q.Where(x => x.FlagActive == fa);
             }
-            var list = await q.OrderBy(x => x.WrtReneCateCode).Take(1000).ToListAsync();
+            var list = await q.OrderBy(x => x.WrtReneCateCode).Take(1000).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -1747,7 +1747,7 @@ public static class MasterModuleWave2Endpoints
                 var fa = flagActive.Trim();
                 q = q.Where(x => x.FlagActive == fa);
             }
-            var list = await q.OrderBy(x => x.ROWPTCode).Take(500).ToListAsync();
+            var list = await q.OrderBy(x => x.ROWPTCode).Take(500).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,

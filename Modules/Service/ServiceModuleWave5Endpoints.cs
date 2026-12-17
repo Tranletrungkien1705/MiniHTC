@@ -158,7 +158,7 @@ public static class ServiceModuleWave5Endpoints
                     createdBy = x.CreatedBy ?? "",
                     createdDate = (x.CreatedDate ?? x.CreatedAt).ToString("yyyy-MM-dd HH:mm")
                 })
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             return Results.Ok(new { total = list.Count, items = list });
         });
@@ -445,12 +445,12 @@ public static class ServiceModuleWave5Endpoints
             var services = await db.RoServiceItems
                 .Where(s => s.OrgId == t.OrgId && s.RoId == ro.Id)
                 .OrderBy(s => s.Id)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var parts = await db.RoPartItems
                 .Where(p => p.OrgId == t.OrgId && p.RoId == ro.Id)
                 .OrderBy(p => p.Id)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             // Tính tổng trên bộ nhớ (không dùng SumAsync decimal)
             var totalService = services.Sum(s => Math.Round(s.Factor * s.Price * (1m + s.Vat / 100m), 2, MidpointRounding.AwayFromZero));
@@ -618,10 +618,10 @@ public static class ServiceModuleWave5Endpoints
             var ros = await q
                 .OrderByDescending(r => r.CheckInDate ?? r.CreatedAt)
                 .Take(500)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var roIds = ros.Select(r => r.Id).ToList();
-            var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).ToListAsync();
+            var models = await db.ServiceModels.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var partCounts = await db.RoPartItems
                 .Where(p => p.OrgId == t.OrgId && roIds.Contains(p.RoId))
                 .GroupBy(p => p.RoId)
@@ -677,7 +677,7 @@ public static class ServiceModuleWave5Endpoints
                     p.Vat,
                     amount = Math.Round(p.NeedQty * p.Factor * p.UnitPrice * (1m + p.Vat / 100m), 2, MidpointRounding.AwayFromZero)
                 })
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             return Results.Ok(new { roId = ro.Id, roNo = ro.RONo, plateNo = ro.LicensePlate, cusName = ro.CusName ?? "", parts });
         });
@@ -1102,9 +1102,9 @@ public static class ServiceModuleWave5Endpoints
                 .ThenByDescending(x => x.RptMonth)
                 .ThenByDescending(x => x.Id)
                 .Take(500)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
-            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
+            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var items = list.Select(k => ProjectRptKpi(k, dealers)).ToList();
 
             return Results.Ok(new { total = items.Count, items });
@@ -1116,7 +1116,7 @@ public static class ServiceModuleWave5Endpoints
             if (k is null)
                 return Results.NotFound(new { error = "ErrCarSv.Ser_RptKPI_NotFound", message = $"Không tìm thấy báo cáo KPI Id={id}." });
 
-            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
+            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             return Results.Ok(ProjectRptKpi(k, dealers));
         });
 
@@ -1137,8 +1137,8 @@ public static class ServiceModuleWave5Endpoints
             if (!string.IsNullOrWhiteSpace(rptMonth)) { var mo = NormalizeMonth(rptMonth); q = q.Where(x => x.RptMonth == mo); }
             if (!string.IsNullOrWhiteSpace(status)) { var st = status.Trim(); q = q.Where(x => x.Status == st); }
 
-            var list = await q.OrderByDescending(x => x.RptYear).ThenByDescending(x => x.RptMonth).ThenByDescending(x => x.Id).ToListAsync();
-            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
+            var list = await q.OrderByDescending(x => x.RptYear).ThenByDescending(x => x.RptMonth).ThenByDescending(x => x.Id).AsNoTracking().ToListAsync();
+            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var sb = new StringBuilder();
             sb.AppendLine("STT,AutoID,Dai ly,Ten dai ly,Nam,Thang,Nguoi lap,Ngay tao,Tong NS,Tong khoang,Luot GJ,Luot BP,DT Cong GJ,DT Cong BP,DT PT RO,DT PT SO,DT Dau nhot,Gio GJ,Gio BP");
             for (var i = 0; i < list.Count; i++)
@@ -1183,7 +1183,7 @@ public static class ServiceModuleWave5Endpoints
             string? rptYear,
             string? rptMonth) =>
         {
-            var allDealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
+            var allDealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var htcCodes = allDealers
                 .Where(d => !string.Equals(d.DealerCode, "HTC", StringComparison.OrdinalIgnoreCase)
                     && !string.Equals(d.DealerCode, "FL001", StringComparison.OrdinalIgnoreCase)
@@ -1212,7 +1212,7 @@ public static class ServiceModuleWave5Endpoints
                 .OrderByDescending(x => x.RptYear)
                 .ThenByDescending(x => x.RptMonth)
                 .ThenByDescending(x => x.Id)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             var items = rawList
                 .Where(x => string.IsNullOrWhiteSpace(x.DealerCode) || htcCodes.Count == 0 || htcCodes.Contains(x.DealerCode.ToUpperInvariant()))
@@ -1249,21 +1249,21 @@ public static class ServiceModuleWave5Endpoints
                         && (r.Status == "FNS" || r.Status == "PAID")
                         && ((r.CheckInDate ?? r.CreatedAt) >= monthStart && (r.CheckInDate ?? r.CreatedAt) < monthEnd
                             || (ymCode.Length > 0 && r.RONo.Contains(ymCode))))
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
 
                 var roIds = ros.Select(r => r.Id).ToList();
                 var roMap = ros.ToDictionary(r => r.Id);
                 var svItems = roIds.Count == 0
                     ? new List<RoServiceItem>()
-                    : await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && roIds.Contains(s.RoId)).ToListAsync();
+                    : await db.RoServiceItems.Where(s => s.OrgId == t.OrgId && roIds.Contains(s.RoId)).AsNoTracking().ToListAsync();
                 var ptItems = roIds.Count == 0
                     ? new List<RoPartItem>()
-                    : await db.RoPartItems.Where(p => p.OrgId == t.OrgId && roIds.Contains(p.RoId)).ToListAsync();
+                    : await db.RoPartItems.Where(p => p.OrgId == t.OrgId && roIds.Contains(p.RoId)).AsNoTracking().ToListAsync();
 
                 // Nhân sự (Ser_Engineer.IsEngineer 1..4) & Khoang (Ser_Cavity.CavityType 1..3)
                 var engs = await db.ServiceEngineers
                     .Where(e => e.OrgId == t.OrgId && e.IsActive == "1" && (e.DealerCode == null || e.DealerCode == "" || e.DealerCode.ToUpper() == dl))
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
                 bool InMonth(DateTime? start, DateTime? finish)
                 {
                     var sYm = start?.ToString("yyyy-MM", CultureInfo.InvariantCulture);
@@ -1281,7 +1281,7 @@ public static class ServiceModuleWave5Endpoints
 
                 var cavs = await db.Cavities
                     .Where(c => c.OrgId == t.OrgId && c.FlagActive == "1" && (c.DealerCode == null || c.DealerCode == "" || c.DealerCode.ToUpper() == dl))
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
                 var activeCavs = cavs.Where(c =>
                 {
                     var sYm = string.IsNullOrWhiteSpace(c.StartUseDate) ? null : c.StartUseDate.Trim()[..Math.Min(7, c.StartUseDate.Trim().Length)];
@@ -1355,11 +1355,11 @@ public static class ServiceModuleWave5Endpoints
                     .Where(so => so.OrgId == t.OrgId && so.DealerCode != null && so.DealerCode.ToUpper() == dl
                         && so.StockOutType == "2" && so.Status == "3"
                         && ((so.StockOutDate >= monthStart && so.StockOutDate < monthEnd) || (ymCode.Length > 0 && so.StockOutNo.Contains(ymCode))))
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
                 var soIds = soHeaders.Select(x => x.Id).ToList();
                 var soLines = soIds.Count == 0
                     ? new List<PartStockOutLine>()
-                    : await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && soIds.Contains(l.StockOutId)).ToListAsync();
+                    : await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && soIds.Contains(l.StockOutId)).AsNoTracking().ToListAsync();
                 var amountPartSO = Math.Round(soLines.Where(l => !oilExcludeCodes.Contains(l.PartCode))
                     .Sum(l => l.Quantity * (l.Price ?? 0m) * (1m + l.VAT * 0.01m)), 2, MidpointRounding.AwayFromZero);
                 var amountOillSO = Math.Round(soLines.Where(l => oilIncludeCodes.Contains(l.PartCode))
@@ -1438,7 +1438,7 @@ public static class ServiceModuleWave5Endpoints
     {
         var list = await db.MstParams
             .Where(x => x.OrgId == orgId && x.ParamType == "Optional")
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         string GetVal(string code, string def)
         {
@@ -1501,13 +1501,13 @@ public static class ServiceModuleWave5Endpoints
         var matched = await q
             .OrderByDescending(r => r.PlanedDeliveryDate ?? r.CheckInDate ?? r.CreatedAt)
             .Take(500)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
 
         var total = matched.Count;
         var paged = matched.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
         var cars = await db.ServiceCars.Where(c => c.OrgId == orgId).ToListAsync();
-        var models = await db.ServiceModels.Where(m => m.OrgId == orgId).ToListAsync();
+        var models = await db.ServiceModels.Where(m => m.OrgId == orgId).AsNoTracking().ToListAsync();
         var trademarks = await db.ServiceTradeMarks.Where(tm => tm.OrgId == orgId).ToListAsync();
         var now = DateTime.Now;
 
@@ -1655,7 +1655,7 @@ public static class ServiceModuleWave5Endpoints
             q = q.Where(r => r.CusName != null && r.CusName.ToUpper().Contains(cn));
         }
 
-        var ros = await q.OrderByDescending(r => r.CheckInDate ?? r.CreatedAt).ToListAsync();
+        var ros = await q.OrderByDescending(r => r.CheckInDate ?? r.CreatedAt).AsNoTracking().ToListAsync();
         var cars = await db.ServiceCars.Where(c => c.OrgId == orgId).ToListAsync();
         var models = await db.ServiceModels.Where(m => m.OrgId == orgId).ToListAsync();
         var trademarks = await db.ServiceTradeMarks.Where(tm => tm.OrgId == orgId).ToListAsync();
@@ -1829,7 +1829,7 @@ public static class ServiceModuleWave5Endpoints
             .OrderByDescending(a => a.AppFrom)
             .ThenByDescending(a => a.Id);
         var list = isExport
-            ? await ordered.ToListAsync()
+            ? await ordered.AsNoTracking().ToListAsync()
             : await ordered.Take(500).ToListAsync();
 
         var users = await db.SysUsers.Where(u => u.OrgId == orgId).ToListAsync();
@@ -1892,7 +1892,7 @@ public static class ServiceModuleWave5Endpoints
             .Where(l => l.OrgId == orgId && (l.BomId == bom.Id || (l.BOMCode != null && l.BOMCode.ToUpper() == bom.BomCode.ToUpper())))
             .OrderBy(l => l.PartCode);
         var lines = isExport
-            ? await linesQ.ToListAsync()
+            ? await linesQ.AsNoTracking().ToListAsync()
             : await linesQ.Take(500).ToListAsync();
 
         var dealersQ = db.Dealers.Where(d => d.OrgId == orgId && (d.Status == "1" || d.FlagActive == "1"));
@@ -1901,7 +1901,7 @@ public static class ServiceModuleWave5Endpoints
             var dl = dealerCode.Trim().ToUpperInvariant();
             dealersQ = dealersQ.Where(d => d.DealerCode.ToUpper() == dl);
         }
-        var dealers = await dealersQ.OrderBy(d => d.DealerCode).ToListAsync();
+        var dealers = await dealersQ.OrderBy(d => d.DealerCode).AsNoTracking().ToListAsync();
 
         var partCodes = lines.Select(l => (l.PartCode ?? "").ToUpperInvariant()).Where(c => c.Length > 0).ToHashSet();
         var parts = await db.ServiceParts

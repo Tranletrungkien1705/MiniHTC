@@ -5241,7 +5241,7 @@ public static class Seeder
                 "ALTER TABLE public.\"Departments\" ADD COLUMN IF NOT EXISTS \"LogLUDateTime\" timestamp NULL",
                 "ALTER TABLE public.\"Departments\" ADD COLUMN IF NOT EXISTS \"LogLUBy\" text NULL",
                 "ALTER TABLE public.\"Departments\" ADD COLUMN IF NOT EXISTS \"UpdatedAt\" timestamp NOT NULL DEFAULT now()",
-            }) try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+            }) try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] Seeder non-critical fallback: {ex.Message}"); }
         if (db.Database.IsSqlite())
             foreach (var sql in new[]
             {
@@ -5256,7 +5256,7 @@ public static class Seeder
                 "ALTER TABLE \"Departments\" ADD COLUMN \"LogLUDateTime\" TEXT NULL",
                 "ALTER TABLE \"Departments\" ADD COLUMN \"LogLUBy\" TEXT NULL",
                 "ALTER TABLE \"Departments\" ADD COLUMN \"UpdatedAt\" TEXT NOT NULL DEFAULT ''",
-            }) try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+            }) try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] Seeder non-critical fallback: {ex.Message}"); }
         if (!await db.Orgs.AnyAsync(o => o.Id == TenantContext.DefaultOrgId))
             db.Orgs.Add(new Org { Id = TenantContext.DefaultOrgId, Name = "HTC", ApiKey = "demo-htc" });
         if (!await db.Areas.AnyAsync())

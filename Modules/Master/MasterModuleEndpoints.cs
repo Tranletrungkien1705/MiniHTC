@@ -69,7 +69,7 @@ public static class MasterModuleEndpoints
             };
             foreach (var sql in pgSqls)
             {
-                try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleEndpoints non-critical fallback: {ex.Message}"); }
             }
         }
         else if (db.Database.IsSqlite())
@@ -87,7 +87,7 @@ public static class MasterModuleEndpoints
             };
             foreach (var sql in sqliteCreates)
             {
-                try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleEndpoints non-critical fallback: {ex.Message}"); }
             }
 
             await EnsureSqliteColumnAsync(db, "SalesManCertificates", "SMCerNo", "TEXT NOT NULL DEFAULT ''");
@@ -184,7 +184,7 @@ public static class MasterModuleEndpoints
                 await db.Database.ExecuteSqlRawAsync(alterSql);
             }
         }
-        catch { }
+        catch (Exception ex) { Console.Error.WriteLine($"[MiniHTC] MasterModuleEndpoints non-critical fallback: {ex.Message}"); }
     }
 
     public static void MapMasterModuleEndpoints(this WebApplication app)
@@ -208,7 +208,7 @@ public static class MasterModuleEndpoints
                 var fa = flagActive.Trim();
                 q = q.Where(x => x.FlagActive == fa);
             }
-            var list = await q.OrderBy(x => x.SPDBSCode).ToListAsync();
+            var list = await q.OrderBy(x => x.SPDBSCode).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -302,7 +302,7 @@ public static class MasterModuleEndpoints
                 q = q.Where(x => x.FlagActive == "1");
             }
 
-            var list = await q.OrderBy(x => x.MarriageCode).ToListAsync();
+            var list = await q.OrderBy(x => x.MarriageCode).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -367,7 +367,7 @@ public static class MasterModuleEndpoints
                 q = q.Where(x => x.FlagActive == "1");
             }
 
-            var list = await q.OrderBy(x => x.PositionCode).ToListAsync();
+            var list = await q.OrderBy(x => x.PositionCode).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -430,7 +430,7 @@ public static class MasterModuleEndpoints
                 q = q.Where(x => x.FlagActive == "1");
             }
 
-            var list = await q.OrderBy(x => x.QualificationCode).ToListAsync();
+            var list = await q.OrderBy(x => x.QualificationCode).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -491,7 +491,7 @@ public static class MasterModuleEndpoints
                 q = q.Where(x => x.FlagActive == fa);
             }
 
-            var list = await q.OrderBy(x => x.CostTypeCode).ToListAsync();
+            var list = await q.OrderBy(x => x.CostTypeCode).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
@@ -556,11 +556,11 @@ public static class MasterModuleEndpoints
             var matrixCerts = await db.SalesManTypeCertificates
                 .Where(x => x.OrgId == t.OrgId)
                 .OrderBy(x => x.DepartmentCode).ThenBy(x => x.SMType).ThenBy(x => x.CertificateCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var masterCertMap = (await db.Masters
                 .Where(x => x.OrgId == t.OrgId && x.Category == "Certificate" && x.Status == "1")
                 .OrderBy(x => x.Code)
-                .ToListAsync())
+                .AsNoTracking().ToListAsync())
                 .GroupBy(x => x.Code)
                 .ToDictionary(g => g.Key, g => g.First().Name);
 
@@ -610,7 +610,7 @@ public static class MasterModuleEndpoints
                 q = q.Where(x => x.SMHyundaiCode.Contains(sh));
             }
 
-            var rows = await q.OrderBy(x => x.SMHyundaiCode).ThenBy(x => x.CertificateCode).Take(1000).ToListAsync();
+            var rows = await q.OrderBy(x => x.SMHyundaiCode).ThenBy(x => x.CertificateCode).Take(1000).AsNoTracking().ToListAsync();
             var hyundaiCodes = rows.Select(r => r.SMHyundaiCode).Distinct().ToList();
 
             var dlMap = (await db.DlSalesMen
@@ -1077,7 +1077,7 @@ public static class MasterModuleEndpoints
                 q = q.Where(x => cids.Contains(x.CourseId));
             }
 
-            var rows = await q.OrderBy(x => x.OrganizeDate).ThenBy(x => x.SMHyundaiCode).Take(1000).ToListAsync();
+            var rows = await q.OrderBy(x => x.OrganizeDate).ThenBy(x => x.SMHyundaiCode).Take(1000).AsNoTracking().ToListAsync();
             var courseIds = rows.Select(r => r.CourseId).Distinct().ToList();
             var courseMap = await db.TrainingCourses
                 .Where(c => c.OrgId == t.OrgId && courseIds.Contains(c.Id))
@@ -1415,7 +1415,7 @@ public static class MasterModuleEndpoints
                 q = q.Where(x => x.TrainerCode == tr);
             }
 
-            var list = await q.OrderBy(x => x.TrainingUserCode).Take(1000).ToListAsync();
+            var list = await q.OrderBy(x => x.TrainingUserCode).Take(1000).AsNoTracking().ToListAsync();
             var items = list.Select((x, i) => new
             {
                 index = i + 1,
