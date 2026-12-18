@@ -1269,7 +1269,7 @@ public static class SalesModuleWave3Endpoints
             if (await db.BusinessPlanHeaders.AnyAsync(h => h.OrgId == t.OrgId && (h.BusinessPlanCode.ToUpper() == code || (h.DealerCode.ToUpper() == dealerCode && h.YearPlan == dto.YearPlan.Value))))
                 return Results.BadRequest(new { error = "ErrHTC.BPL_BusinessPlan_Create_ExistBusinessPlanDealer", message = $"Đại lý '{dealerCode}' đã có kế hoạch năm {dto.YearPlan.Value} hoặc trùng mã '{code}'." });
 
-            var modelMap = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+            var modelMap = (await db.CarModelStds.AsNoTracking().Where(m => m.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
             var dtls = new List<BusinessPlanDtl>();

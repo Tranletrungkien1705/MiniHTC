@@ -879,7 +879,7 @@ internal static partial class LegacyRoutesRegistry
             var h = await db.PartStockOuts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.StockOutNo == no);
             if (h is null) return Results.NotFound(new { no });
             if (h.Status != "2") return Results.BadRequest(new { error = "Chá»‰ káº¿t thĂºc Ä‘Æ°á»£c phiáº¿u Ä‘ang á»Ÿ tráº¡ng thĂ¡i Tiáº¿n hĂ nh (2).", code = h.Status == "1" ? "Ser_Inv_StockOut_NotExecuting" : "Ser_Inv_StockOut_NotPendingExecuting", status = h.Status });
-            var lines = await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && l.StockOutId == h.Id).ToListAsync();
+            var lines = await db.PartStockOutLines.AsNoTracking().Where(l => l.OrgId == t.OrgId && l.StockOutId == h.Id).ToListAsync();
             // kiá»ƒm tá»“n Ä‘á»§ trÆ°á»›c
             foreach (var l in lines)
             {
@@ -953,7 +953,7 @@ internal static partial class LegacyRoutesRegistry
             var stillShort = new List<object>();
             foreach (var h in headers)
             {
-                var lines = await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && l.StockOutId == h.Id).ToListAsync();
+                var lines = await db.PartStockOutLines.AsNoTracking().Where(l => l.OrgId == t.OrgId && l.StockOutId == h.Id).ToListAsync();
                 foreach (var l in lines)
                 {
                     var need = l.Quantity;
@@ -1054,7 +1054,7 @@ internal static partial class LegacyRoutesRegistry
             if (h.Status != "2") return Results.BadRequest(new { error = "Chá»‰ káº¿t thĂºc Ä‘Æ°á»£c phiáº¿u Ä‘ang á»Ÿ tráº¡ng thĂ¡i Tiáº¿n hĂ nh (2)." });
             var destWarehouse = (dto.DestWarehouseCode ?? "").Trim().ToUpperInvariant();
             if (destWarehouse.Length == 0) return Results.BadRequest(new { error = "ChÆ°a chá»n kho Ä‘Ă­ch nháº­n hĂ ng Ä‘iá»u chuyá»ƒn." });
-            var lines = await db.PartStockOutLines.Where(l => l.OrgId == t.OrgId && l.StockOutId == h.Id).ToListAsync();
+            var lines = await db.PartStockOutLines.AsNoTracking().Where(l => l.OrgId == t.OrgId && l.StockOutId == h.Id).ToListAsync();
             foreach (var l in lines)
             {
                 var loc = l.Location ?? "";
@@ -1569,7 +1569,7 @@ internal static partial class LegacyRoutesRegistry
             //    `strCurrentStatus == Executing` â‡’ `CheckStockInNotFinished`) â€” KHĂ”NG cĂ³ Ä‘Æ°á»ng 1â†’3 tháº³ng.
             //    MĂ£ lá»—i: Ä‘ang Má»›i táº¡o (1) mĂ  Ä‘Ă²i sang "3" â‡’ nhĂ¡nh Pending â‡’ `CheckStockInNotExecuting`; ngoĂ i {1,2} â‡’ `NotPendingExecuting`.
             if (h.Status != "2") return Results.BadRequest(new { error = "Chá»‰ káº¿t thĂºc Ä‘Æ°á»£c phiáº¿u Ä‘ang á»Ÿ tráº¡ng thĂ¡i Tiáº¿n hĂ nh (2).", code = h.Status == "1" ? "Ser_Inv_StockIn_NotExecuting" : "Ser_Inv_StockIn_NotPendingExecuting", status = h.Status });
-            var lines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId && l.StockInId == h.Id).ToListAsync();
+            var lines = await db.PartStockInLines.AsNoTracking().Where(l => l.OrgId == t.OrgId && l.StockInId == h.Id).ToListAsync();
             foreach (var l in lines)
             {
                 var loc = l.Location ?? "";
@@ -1798,7 +1798,7 @@ internal static partial class LegacyRoutesRegistry
             if (h.Status != "3")
                 return Results.BadRequest(new { error = "Chá»‰ huá»· Ä‘Æ°á»£c phiáº¿u nháº­p Ä‘Ă£ Káº¿t thĂºc (3).", code = "SerStockInReject", h.Status });
             var who = http.User.Identity?.Name ?? http.User.FindFirst("email")?.Value ?? "system";
-            var siLines = await db.PartStockInLines.Where(l => l.OrgId == t.OrgId && l.StockInId == h.Id).ToListAsync();
+            var siLines = await db.PartStockInLines.AsNoTracking().Where(l => l.OrgId == t.OrgId && l.StockInId == h.Id).ToListAsync();
             var stocks = new List<(PartStock S, decimal Q)>();
             foreach (var l in siLines)
             {

@@ -2986,7 +2986,7 @@ internal static partial class LegacyRoutesRegistry
             async Task<string?> FindCavityOverlapCreate(string? cavityId, DateTime? planStart, DateTime? planFinish)
             {
                 if (string.IsNullOrWhiteSpace(cavityId) || planStart is null || planFinish is null) return null;
-                var candidates = await db.SerAssignmentWorks.Where(x => x.OrgId == t.OrgId &&
+                var candidates = await db.SerAssignmentWorks.AsNoTracking().Where(x => x.OrgId == t.OrgId &&
                     (x.SCCCavityID == cavityId || x.SCDCavityID == cavityId || x.SCNCavityID == cavityId
                      || x.SCSCavityID == cavityId || x.SCDBCavityID == cavityId || x.SCLRCavityID == cavityId
                      || x.SCKSCCavityID == cavityId)).ToListAsync();
@@ -3135,7 +3135,7 @@ internal static partial class LegacyRoutesRegistry
             async Task<string?> FindCavityOverlap(string? cavityId, DateTime? planStart, DateTime? planFinish)
             {
                 if (string.IsNullOrWhiteSpace(cavityId) || planStart is null || planFinish is null) return null;
-                var candidates = await db.SerAssignmentWorks.Where(x => x.OrgId == t.OrgId && x.ROID != roNo &&
+                var candidates = await db.SerAssignmentWorks.AsNoTracking().Where(x => x.OrgId == t.OrgId && x.ROID != roNo &&
                     (x.SCCCavityID == cavityId || x.SCDCavityID == cavityId || x.SCNCavityID == cavityId
                      || x.SCSCavityID == cavityId || x.SCDBCavityID == cavityId || x.SCLRCavityID == cavityId
                      || x.SCKSCCavityID == cavityId)).ToListAsync();
@@ -3681,7 +3681,7 @@ internal static partial class LegacyRoutesRegistry
             async Task<string?> FindActualPointConflict(string? cavityId, DateTime? point)
             {
                 if (string.IsNullOrWhiteSpace(cavityId) || point is null) return null;
-                var candidates = await db.SerAssignmentWorks.Where(x => x.OrgId == t.OrgId &&
+                var candidates = await db.SerAssignmentWorks.AsNoTracking().Where(x => x.OrgId == t.OrgId &&
                     (x.SCCCavityID == cavityId || x.SCDCavityID == cavityId || x.SCNCavityID == cavityId
                      || x.SCSCavityID == cavityId || x.SCDBCavityID == cavityId || x.SCLRCavityID == cavityId
                      || x.SCKSCCavityID == cavityId)).ToListAsync();

@@ -1051,6 +1051,7 @@ public static class ReportModuleWave3Endpoints
             {
                 // Tự động tổng hợp từ SalesOrders đã duyệt + SalesOrderLines + CarVinMasters khả dụng
                 var approvedOrders = await db.SalesOrders
+                    .AsNoTracking()
                     .Where(o => o.OrgId == t.OrgId && (o.Status == "A" || o.Status == "A2" || o.Status == "Approved"))
                     .ToListAsync();
                 var orderMap = approvedOrders.ToDictionary(o => o.Id);
@@ -1058,7 +1059,7 @@ public static class ReportModuleWave3Endpoints
 
                 var lines = orderIds.Count == 0
                     ? new List<SalesOrderLine>()
-                    : await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && orderIds.Contains(l.SalesOrderId)).ToListAsync();
+                    : await db.SalesOrderLines.AsNoTracking().Where(l => l.OrgId == t.OrgId && orderIds.Contains(l.SalesOrderId)).ToListAsync();
 
                 var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
                 var colorExtLookup = colors

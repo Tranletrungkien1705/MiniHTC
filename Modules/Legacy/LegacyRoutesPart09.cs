@@ -4415,8 +4415,9 @@ internal static partial class LegacyRoutesRegistry
                     if (wt is not null)
                     {
                         var requiredCodes = await db.ROWarrantyTypePhotos
+                            .AsNoTracking()
                             .Where(x => x.OrgId == t.OrgId && x.ROWarrantyTypeId == wt.Id && x.ROWPTCode != "KHAC")
-                            .Join(db.RoWarrantyPhotoTypes.Where(p => p.OrgId == t.OrgId && p.FlagActive == "1"),
+                            .Join(db.RoWarrantyPhotoTypes.AsNoTracking().Where(p => p.OrgId == t.OrgId && p.FlagActive == "1"),
                                 rp => rp.ROWPTCode, pt => pt.ROWPTCode, (rp, pt) => rp.ROWPTCode)
                             .Distinct().ToListAsync();
                         if (requiredCodes.Count > 0)
@@ -4724,8 +4725,9 @@ internal static partial class LegacyRoutesRegistry
                     if (wt is not null)
                     {
                         var requiredCodes = await db.ROWarrantyTypePhotos
+                            .AsNoTracking()
                             .Where(x => x.OrgId == t.OrgId && x.ROWarrantyTypeId == wt.Id && x.ROWPTCode != "KHAC")
-                            .Join(db.RoWarrantyPhotoTypes.Where(p => p.OrgId == t.OrgId && p.FlagActive == "1"),
+                            .Join(db.RoWarrantyPhotoTypes.AsNoTracking().Where(p => p.OrgId == t.OrgId && p.FlagActive == "1"),
                                 rp => rp.ROWPTCode, pt => pt.ROWPTCode, (rp, pt) => rp.ROWPTCode)
                             .Distinct().ToListAsync();
                         if (requiredCodes.Count > 0)
