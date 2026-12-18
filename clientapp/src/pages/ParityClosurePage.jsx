@@ -671,13 +671,15 @@ export default function ParityClosurePage({ initialScreen = '' }) {
             <table>
               <thead>
                 <tr>
-                  {rptData.items[0] ? Object.keys(rptData.items[0]).map(k => <th key={k}>{k}</th>) : <th>Kết quả</th>}
+                  {rptData.items[0] ? Object.keys(rptData.items[0]).slice(0, 6).map(k => <th key={k}>{k}</th>) : <th>Kết quả</th>}
                 </tr>
               </thead>
               <tbody>
                 {rptPager.slice.map((row, idx) => (
                   <tr key={idx}>
-                    {Object.values(row).map((v, j) => <td key={j}>{v === null || v === undefined ? '—' : String(v)}</td>)}
+                    {(rptData.items[0] ? Object.keys(rptData.items[0]).slice(0, 6) : []).map((k) => (
+                      <td key={k}>{row[k] === null || row[k] === undefined ? '—' : String(row[k])}</td>
+                    ))}
                   </tr>
                 ))}
                 {rptData.items.length === 0 && <tr><td className="muted center">Không có dữ liệu báo cáo.</td></tr>}
