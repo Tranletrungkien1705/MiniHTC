@@ -1088,7 +1088,7 @@ internal static partial class LegacyRoutesRegistry
                 return Results.BadRequest(new { error = "PaymentGuaranteeDetailCancel_GrtDtlStatusNotApproved" });
 
             // Guard 1: YĂªu cáº§u há»“ sÆ¡ xe (DocReqCar)
-            var docReqs = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && (x.Vin == dtl.VIN || (dtl.CarId != null && x.Vin == dtl.CarId))).ToListAsync();
+            var docReqs = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && (x.Vin == dtl.VIN || (dtl.CarId != null && x.Vin == dtl.CarId))).AsNoTracking().ToListAsync();
             if (docReqs.Any(x => x.DRDtlStatus != "C" && x.DRDtlStatus != "R"))
                 return Results.BadRequest(new { error = "PaymentGuaranteeDetailCancel_InvalidDRDtlStatus" });
 

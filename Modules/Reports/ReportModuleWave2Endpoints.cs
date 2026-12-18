@@ -623,7 +623,7 @@ public static class ReportModuleWave2Endpoints
                     && x.PlanTimes == prevTimesStr && x.PRStatus == "A");
                 if (prevHdr is not null)
                 {
-                    var prevDtls = await db.PlanRetailDtls.Where(d => d.OrgId == t.OrgId && d.PlanRetailId == prevHdr.Id).ToListAsync();
+                    var prevDtls = await db.PlanRetailDtls.Where(d => d.OrgId == t.OrgId && d.PlanRetailId == prevHdr.Id).AsNoTracking().ToListAsync();
                     foreach (var pd in prevDtls)
                         prevDict[$"{pd.ModelCode}|{pd.SpecCode}"] = pd;
                 }

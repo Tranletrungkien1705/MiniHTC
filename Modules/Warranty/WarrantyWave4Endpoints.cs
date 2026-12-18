@@ -2090,7 +2090,7 @@ public static class WarrantyWave4Endpoints
 
             var failed = await db.SmsSends
                 .Where(s => s.OrgId == t.OrgId && s.BatchId == id && s.SendStatus == "R" && !s.InvalidMobile)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             if (failed.Count == 0)
                 return Results.BadRequest(new
                 {

@@ -516,7 +516,7 @@ internal static partial class LegacyRoutesRegistry
             //   `DealerServiceOptCatalog` cá»§a MiniHTC).
             // â ï¸ **BDD dĂ¹ng tham sá»‘ tĂªn BDN**: loáº¡i cĂ´ng viá»‡c lĂ  `BDD` (Báº£o DÆ°á»¡ng) nhÆ°ng Ä‘Æ¡n giĂ¡ tra báº±ng
             //   `UnitPrice**BDN**` (Báº£o DÆ°á»¡ng Nhanh). Lá»‡ch tĂªn CĂ“ THáº¬T trong nguá»“n â€” khĂ´ng pháº£i gĂµ nháº§m á»Ÿ Ä‘Ă¢y.
-            var prm = (await db.DealerServiceOptions.Where(x => x.OrgId == t.OrgId).ToListAsync())
+            var prm = (await db.DealerServiceOptions.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(x => x.ParamCode).ToDictionary(g => g.Key, g => g.First().ParamValue);
             decimal Prm(string code) => prm.TryGetValue(code, out var v)
                 && decimal.TryParse(v, out var d) ? d : 0m;
@@ -2947,7 +2947,7 @@ internal static partial class LegacyRoutesRegistry
             var row = await db.MktFees.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.MKTFeeCode == code);
             if (row is null) return Results.NotFound(new { error = $"KhĂ´ng cĂ³ phiáº¿u {code} (MKT_MarketingFee_CheckDB_MKT_MarketingFeeNotFound)." });
             if (row.MKTStatus != "P") return Results.BadRequest(new { error = $"Phiáº¿u Ä‘ang {row.MKTStatus}, chá»‰ duyá»‡t Ä‘Æ°á»£c khi 'P' (MKT_MarketingFee_CheckDB_MKTStatusNotMatched)." });
-            var dtls = await db.MktFeeDetails.Where(d => d.OrgId == t.OrgId && d.MKTFeeCode == code).ToListAsync();
+            var dtls = await db.MktFeeDetails.Where(d => d.OrgId == t.OrgId && d.MKTFeeCode == code).AsNoTracking().ToListAsync();
             // Guard nguá»“n: má»i dĂ²ng chi tiáº¿t pháº£i cĂ²n "P" (dĂ²ng Ä‘á»ƒ trá»‘ng tráº¡ng thĂ¡i thĂ¬ bá» qua).
             var bad = dtls.Where(d => !string.IsNullOrWhiteSpace(d.MKTFeeDetailStatus) && d.MKTFeeDetailStatus != "P")
                           .Select(d => d.MKTActivityCode).ToList();

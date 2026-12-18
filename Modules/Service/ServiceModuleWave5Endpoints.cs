@@ -2140,7 +2140,7 @@ public static class ServiceModuleWave5Endpoints
             }
 
             await tx.CommitAsync();
-            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).ToListAsync();
+            var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             return Results.Ok(new { saved = true, isUpdate, item = ProjectRptKpi(entity, dealers) });
         }
         catch

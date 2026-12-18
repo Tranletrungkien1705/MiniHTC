@@ -2416,7 +2416,7 @@ public static class WarrantyWave5Endpoints
                 && p.TelCoCode == telCo
                 && (p.BatchType == null || p.BatchType == batchType))
             .OrderByDescending(p => p.EffectDate)
-            .ToListAsync();
+            .AsNoTracking().ToListAsync();
         var unitPrice = dto.UnitPrice ?? activePrices.FirstOrDefault()?.UnitPrice ?? (batchType == "QC" ? 850m : 550m);
         if (unitPrice < 0m)
             return Results.BadRequest(new { errorCode = "ErrCarSv.SmsAccount_Get", error = "Đơn giá SMS không hợp lệ." });

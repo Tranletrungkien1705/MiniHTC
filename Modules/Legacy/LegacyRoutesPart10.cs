@@ -479,7 +479,7 @@ internal static partial class LegacyRoutesRegistry
                 var grts = await (from d in db.BankGuaranteeDtls
                                   join g in db.BankGuarantees on d.GuaranteeId equals g.Id
                                   where d.OrgId == t.OrgId && d.VIN == vin
-                                  select g).ToListAsync();
+                                  select g).AsNoTracking().ToListAsync();
                 if (grts.Count == 0)
                     return Results.BadRequest(new { error = $"VIN {vin}: khĂ´ng tĂ¬m tháº¥y báº£o lĂ£nh (Pmt_GuaranteeDetail).", vin });
                 if (grts.Count > 1)
@@ -1441,7 +1441,7 @@ internal static partial class LegacyRoutesRegistry
             no = no.Trim().ToUpperInvariant();
             var ro = await db.RepairOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RONo == no);
             if (ro is null) return Results.NotFound(new { no });
-            var parts = await db.RoPartItems.Where(x => x.OrgId == t.OrgId && x.RoId == ro.Id).ToListAsync();
+            var parts = await db.RoPartItems.Where(x => x.OrgId == t.OrgId && x.RoId == ro.Id).AsNoTracking().ToListAsync();
             if (parts.Count == 0) return Results.Ok(new { no, synced = false, note = "RO chua co dong phu tung nao (dung nguon: CheckNoPartInRO)." });
 
             var order = await db.SerStockOutOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.SourceType == "RO" && x.RONo == no);

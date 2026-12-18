@@ -94,7 +94,7 @@ internal static partial class LegacyRoutesRegistry
         app.MapPost("/api/orderparts/hmc-report/send-hmc", async (AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             var userCode = user.Identity?.Name ?? "system";
-            var sentKeys = (await db.RptPartsOrderDetailParts.Where(x => x.OrgId == t.OrgId).ToListAsync())
+            var sentKeys = (await db.RptPartsOrderDetailParts.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .Select(x => (x.OrderPartNo, x.PartID)).ToHashSet();
             var orders = await db.OrderParts.Where(x => x.OrgId == t.OrgId && x.OrderPartType == "TST"
                 && x.DeliveryFormCode == "2" && x.SupplierStatus != null && (x.SupplierStatus == "2" || x.SupplierStatus == "4")).ToListAsync();
@@ -1842,7 +1842,7 @@ internal static partial class LegacyRoutesRegistry
             var had = batch.AttachmentName;
             batch.AttachmentName = null;                       // nguon gan Attachment = DBNull.Value
             // Nguon chi dong den cot Attachment cua header; cac dong file dinh kem rieng thi Mini danh dau luon.
-            var files = await db.EmailBatchFileAttaches.Where(x => x.OrgId == t.OrgId && x.BatchNo == no).ToListAsync();
+            var files = await db.EmailBatchFileAttaches.Where(x => x.OrgId == t.OrgId && x.BatchNo == no).AsNoTracking().ToListAsync();
             await db.SaveChangesAsync();
             return Results.Ok(new
             {

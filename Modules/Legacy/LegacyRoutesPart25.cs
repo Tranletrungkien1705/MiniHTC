@@ -3591,7 +3591,7 @@ internal static partial class LegacyRoutesRegistry
                     return Results.BadRequest(new { error = "NgĂ y xĂ¡c nháº­n khĂ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng", code = "Ser_Order_Part_Appr_InvalidRequestSuppierDate" });
                 if (dto.Lines is { Count: > 0 })
                 {
-                    var qtyOrdByCode = (await db.OrderPartLines.Where(x => x.OrgId == t.OrgId && x.OrderPartId == o.Id).ToListAsync())
+                    var qtyOrdByCode = (await db.OrderPartLines.Where(x => x.OrgId == t.OrgId && x.OrderPartId == o.Id).AsNoTracking().ToListAsync())
                         .GroupBy(x => x.PartCode).ToDictionary(g => g.Key, g => g.First().OrderQty);
                     foreach (var dl in dto.Lines)
                         if (dl.QtyAppr is not null && !string.IsNullOrWhiteSpace(dl.PartCode)

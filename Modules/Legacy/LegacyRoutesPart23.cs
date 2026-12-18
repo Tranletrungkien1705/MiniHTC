@@ -3388,7 +3388,7 @@ internal static partial class LegacyRoutesRegistry
                 var dlr = await db.Dealers.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DealerCode == dealerCode);
                 if (dlr is null) return Results.BadRequest(new { error = $"Äáº¡i lĂ½ {dealerCode} khĂ´ng tá»“n táº¡i.", dealerCode });
 
-                var cars = await db.AutoDoCars.Where(x => x.OrgId == t.OrgId && x.D4CDONo == batchNo && x.DealerCode == dealerCode).ToListAsync();
+                var cars = await db.AutoDoCars.Where(x => x.OrgId == t.OrgId && x.D4CDONo == batchNo && x.DealerCode == dealerCode).AsNoTracking().ToListAsync();
                 if (cars.Count == 0) continue;   // Ä‘áº¡i lĂ½ khĂ´ng cĂ³ xe trong Ä‘á»£t thĂ¬ bá» qua
 
                 var doNo = "DO" + now.ToString("yyMMddHHmmss") + created.Count.ToString("00");

@@ -413,7 +413,7 @@ public static class ServiceModuleEndpoints
                     code = "Ser_Order_Part_Save_InvalidSupplierID"
                 });
 
-            var suppliers = await db.SerMstSuppliers.Where(s => s.OrgId == t.OrgId).ToListAsync();
+            var suppliers = await db.SerMstSuppliers.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var sup = FindSupplier(suppliers, supInput, dto.SupplierCode);
             if (sup is null)
                 return Results.BadRequest(new
@@ -557,7 +557,7 @@ public static class ServiceModuleEndpoints
             var tstUnits = isTST
                 ? (await db.TstExchangeUnits
                         .Where(u => u.OrgId == t.OrgId && partCodesUpper.Contains(u.TSTPartCode.ToUpper()) && u.FlagActive == "1")
-                        .ToListAsync())
+                        .AsNoTracking().ToListAsync())
                     .GroupBy(u => u.TSTPartCode.ToUpperInvariant()).ToDictionary(gg => gg.Key, gg => gg.First())
                 : new Dictionary<string, TstExchangeUnit>();
 

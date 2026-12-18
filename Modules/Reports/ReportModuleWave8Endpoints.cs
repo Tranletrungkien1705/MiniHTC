@@ -93,7 +93,7 @@ public static class ReportModuleWave8Endpoints
     {
         var q = db.ServiceParts.Where(p => p.OrgId == orgId);
         if (activeOnly) q = q.Where(p => p.FlagActive == "1");
-        var parts = await q.ToListAsync();
+        var parts = await q.AsNoTracking().ToListAsync();
         var byCode = new Dictionary<(string dl, string code), ServicePart>();
         var byId = new Dictionary<(string dl, string pid), ServicePart>();
         foreach (var p in parts)

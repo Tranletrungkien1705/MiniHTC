@@ -1060,14 +1060,14 @@ public static class ReportModuleWave3Endpoints
                     ? new List<SalesOrderLine>()
                     : await db.SalesOrderLines.Where(l => l.OrgId == t.OrgId && orderIds.Contains(l.SalesOrderId)).ToListAsync();
 
-                var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync();
+                var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
                 var colorExtLookup = colors
                     .GroupBy(c => $"{c.ModelCode}|{c.ColorCode}", StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(g => g.Key, g => g.First().ColorExtCode ?? g.First().ColorCode, StringComparer.OrdinalIgnoreCase);
 
                 var availVins = await db.CarVinMasters
                     .Where(v => v.OrgId == t.OrgId && (v.FlagActive == "1" || v.FlagActive == null) && v.FlagMapVIN != "1")
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
 
                 foreach (var ln in lines)
                 {

@@ -771,7 +771,7 @@ public static class ReportModuleEndpoints
                 return Results.BadRequest(new { error = "Ser_WarrantyReport_Create_DuplicateCVC", message = "Chỉ có duy nhất 1 CV chính!" });
 
             // Guard 4: Kiểm tra hạn mức công việc phát sinh ngoài (dòng 2050-2056)
-            var extraWorkMap = (await db.ExtraWorkMsts.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1").ToListAsync())
+            var extraWorkMap = (await db.ExtraWorkMsts.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1").AsNoTracking().ToListAsync())
                 .GroupBy(x => x.ExtraWorkCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             foreach (var s in svcInput)
@@ -797,7 +797,7 @@ public static class ReportModuleEndpoints
             if (ptcCount > 1)
                 return Results.BadRequest(new { error = "Ser_WarrantyReport_Create_DuplicatePTC", message = "Chỉ có duy nhất 1 PT chính!" });
 
-            var extraPartMap = (await db.ExtraPartMsts.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1").ToListAsync())
+            var extraPartMap = (await db.ExtraPartMsts.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1").AsNoTracking().ToListAsync())
                 .GroupBy(x => x.PartCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             foreach (var p in partInput)

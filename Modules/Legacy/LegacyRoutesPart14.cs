@@ -1821,7 +1821,7 @@ internal static partial class LegacyRoutesRegistry
             if (repairOrder is not null)
             {
                 var serviceItems = await db.RoServiceItems
-                    .Where(i => i.OrgId == t.OrgId && i.RoId == repairOrder.Id).ToListAsync();
+                    .Where(i => i.OrgId == t.OrgId && i.RoId == repairOrder.Id).AsNoTracking().ToListAsync();
                 var itemIds = serviceItems.Select(i => i.Id).ToList();
                 db.RoServiceItemEngineers.RemoveRange(
                     db.RoServiceItemEngineers.Where(e => e.OrgId == t.OrgId && itemIds.Contains(e.RoServiceItemId)));
@@ -1874,7 +1874,7 @@ internal static partial class LegacyRoutesRegistry
                 "SCKSC" => (dto.SCKSCCavityID, dto.SCKSCPlanStartDTime, dto.SCKSCPlanFinishDTime),
                 _ => (null, null, null)
             };
-            var others = await db.SerAssignmentWorks.Where(x => x.OrgId == t.OrgId && x.RONo != roNo).ToListAsync();
+            var others = await db.SerAssignmentWorks.Where(x => x.OrgId == t.OrgId && x.RONo != roNo).AsNoTracking().ToListAsync();
             var stages = new[] { "SCC", "SCD", "SCN", "SCS", "SCDB", "SCLR", "SCKSC" };
             foreach (var sc in stages)
             {

@@ -662,7 +662,7 @@ public static class OperationsEndpoints
             var colors = await db.MstCarColors.Where(c => c.OrgId == t.OrgId).ToListAsync();
             var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
                 .GroupBy(m => m.ModelCode).ToDictionary(g => g.Key, g => g.First().ModelName);
-            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(s => s.SpecCode).ToDictionary(g => g.Key, g => g.First().SpecDesc);
 
             // Kiểm toàn bộ lô trước khi ghi (transaction semantics)

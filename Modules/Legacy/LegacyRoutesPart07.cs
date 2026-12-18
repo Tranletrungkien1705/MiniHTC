@@ -822,7 +822,7 @@ internal static partial class LegacyRoutesRegistry
                 // Háº­u xá»­ lĂ½ DepositDutyEndDate + GrtEndDate + CarDueDate theo Mst_Calendar (Biz.HTC.WH.My.cs:20285-20485)
                 var calendarDays = await db.MstCalendars
                     .Where(c => c.OrgId == t.OrgId && c.CalendarType == "WORKINGDAY" && c.StatusValue == "0" && c.Date >= newDate.Date)
-                    .OrderBy(c => c.Date).ToListAsync();
+                    .OrderBy(c => c.Date).AsNoTracking().ToListAsync();
                 DateTime? targetDepositDate = null;
                 DateTime? targetGrtDate = null;
                 if (calendarDays.Count > 0)
@@ -1798,7 +1798,7 @@ internal static partial class LegacyRoutesRegistry
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var now = DateTime.Now;
             var by = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
-            var heads = await db.HtmvPdis.Where(h => h.OrgId == t.OrgId).ToListAsync();
+            var heads = await db.HtmvPdis.Where(h => h.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var headByNo = heads.GroupBy(h => h.PDINo).ToDictionary(g => g.Key, g => g.First());
 
             var targets = new List<HtmvPdiDtl>();
@@ -2550,7 +2550,7 @@ internal static partial class LegacyRoutesRegistry
             {
                 var cfg = await db.Masters
                     .Where(m => m.OrgId == t.OrgId && m.Category == "MaxAttachmentSize" && m.Code == dc)
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
                 if (cfg.Count != 1)
                     return Results.BadRequest(new
                     {

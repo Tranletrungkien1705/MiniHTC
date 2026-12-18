@@ -787,14 +787,14 @@ public static class WarehouseWave3Endpoints
             var headerDealer = (dto.DealerCode ?? "").Trim().ToUpperInvariant();
             var storageDict = (await db.Storages
                     .Where(s => s.OrgId == t.OrgId && s.FlagActive == "1")
-                    .ToListAsync())
+                    .AsNoTracking().ToListAsync())
                 .GroupBy(s => s.StorageCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
-            var allCars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).ToListAsync();
+            var allCars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId).AsNoTracking().ToListAsync();
             var openRetrieves = await db.CarRetrieves
                 .Where(r => r.OrgId == t.OrgId && (r.RetrieveStatus == "P" || r.RetrieveStatus == "A") && r.RetrieveEndDate == null)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var openDocReqCars = await db.DocReqCars
                 .Where(d => d.OrgId == t.OrgId && d.DRDtlStatus != "C" && d.DRDtlStatus != "R")
                 .Select(d => new { d.CarId, d.Vin })
@@ -808,7 +808,7 @@ public static class WarehouseWave3Endpoints
                 .ToDictionaryAsync(o => o.Id, o => o.DoNo);
             var allDoCars = await db.DeliveryOrderCars
                 .Where(d => d.OrgId == t.OrgId && d.ConfirmStatus != "R" && d.ConfirmStatus != "C")
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
             var openRearrDetails = await db.StorageRearrangeDetails
                 .Where(s => s.OrgId == t.OrgId && s.RearrangeDtlStatus != "R" && s.RearrangeDtlStatus != "C" && s.RearrangeEndDate == null)
                 .Select(s => s.VIN)
@@ -934,7 +934,7 @@ public static class WarehouseWave3Endpoints
 
             var storageDict = (await db.Storages
                     .Where(s => s.OrgId == t.OrgId && s.FlagActive == "1")
-                    .ToListAsync())
+                    .AsNoTracking().ToListAsync())
                 .GroupBy(s => s.StorageCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -1033,7 +1033,7 @@ public static class WarehouseWave3Endpoints
                 // Kiểm tra biên bản giao nhận chưa ký (TransportMinutesDtlStatus = 'P') khớp CarId + DeliveryOrderNo
                 var tmPending = await db.TransportMinutesCars
                     .Where(tm => tm.OrgId == t.OrgId && tm.DtlStatus == "P" && tm.CarId != null && carKeys.Contains(tm.CarId))
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
                 var pendingMatch = tmPending.FirstOrDefault(tm => rows.Any(r =>
                     string.Equals(r.CarId, tm.CarId, StringComparison.OrdinalIgnoreCase)
                     && (string.IsNullOrWhiteSpace(r.DeliveryOrderNo) || string.Equals(r.DeliveryOrderNo, tm.DoNo, StringComparison.OrdinalIgnoreCase))));
@@ -1233,11 +1233,11 @@ public static class WarehouseWave3Endpoints
             if (await db.StoRearCBs.AnyAsync(x => x.OrgId == t.OrgId && x.StoRearCBNo == cbNo))
                 return Results.BadRequest(new { error = $"Lệnh chuyển kho đóng thùng '{cbNo}' đã tồn tại.", code = "ErrHTC.CommonAppData_StorageRearCBFound" });
 
-            var storageDict = (await db.Storages.Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").ToListAsync())
+            var storageDict = (await db.Storages.Where(s => s.OrgId == t.OrgId && s.FlagActive == "1").AsNoTracking().ToListAsync())
                 .GroupBy(s => s.StorageCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
-            var carByVin = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.VIN != null && c.VIN != "").ToListAsync())
+            var carByVin = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.VIN != null && c.VIN != "").AsNoTracking().ToListAsync())
                 .GroupBy(c => c.VIN, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 

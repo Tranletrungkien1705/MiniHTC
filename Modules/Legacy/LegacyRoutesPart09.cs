@@ -3844,7 +3844,7 @@ internal static partial class LegacyRoutesRegistry
                 return Results.BadRequest(new { error = $"RO {roNo} Ä‘Ă£ cĂ³ bĂ¡o cĂ¡o báº£o hĂ nh.", code = "Ser_WarrantyReportCode_Exist" });
             var rowtid = S(dto.ROWTID);
             if (rowtid is null) return Results.BadRequest(new { error = "ChÆ°a chá»n loáº¡i bĂ¡o cĂ¡o báº£o hĂ nh (ROWTID).", code = "Ser_WarrantyReport_Create_InvalidROWTID" });
-            var wtype = (await db.ROWarrantyTypes.Where(x => x.OrgId == t.OrgId).ToListAsync()).FirstOrDefault(x => x.ROWTID == rowtid || x.Id.ToString() == rowtid);
+            var wtype = (await db.ROWarrantyTypes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync()).FirstOrDefault(x => x.ROWTID == rowtid || x.Id.ToString() == rowtid);
             if (wtype is null) return Results.BadRequest(new { error = "KhĂ´ng tĂ¬m tháº¥y loáº¡i BCBH hoáº·c loáº¡i chi tiáº¿t BH!", code = "Ser_WarrantyReport_Update_InvalidROWTID", ROWTID = rowtid });
             if (S(dto.ErrorCodePN) is null) return Results.BadRequest(new { error = "ChÆ°a nháº­p mĂ£ lá»—i PN.", code = "Ser_WarrantyReport_Create_InvalidErrorCodePN" });
             if (S(dto.ErrorCodeCD) is null) return Results.BadRequest(new { error = "ChÆ°a nháº­p mĂ£ lá»—i CD.", code = "Ser_WarrantyReport_Create_InvalidErrorCodeCD" });
@@ -4327,7 +4327,7 @@ internal static partial class LegacyRoutesRegistry
             if (c is null) return Results.BadRequest(new { error = "KhĂ´ng tĂ¬m tháº¥y bĂ¡o cĂ¡o báº£o hĂ nh.", code = "Ser_WarrantyReport_NotFound" });
             static string? S(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
             var rowtid = S(dto.ROWTID);
-            var wtype = rowtid is null ? null : (await db.ROWarrantyTypes.Where(x => x.OrgId == t.OrgId).ToListAsync()).FirstOrDefault(x => x.ROWTID == rowtid || x.Id.ToString() == rowtid);
+            var wtype = rowtid is null ? null : (await db.ROWarrantyTypes.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync()).FirstOrDefault(x => x.ROWTID == rowtid || x.Id.ToString() == rowtid);
             if (wtype is null) return Results.BadRequest(new { error = "KhĂ´ng tĂ¬m tháº¥y loáº¡i BCBH hoáº·c loáº¡i chi tiáº¿t BH!", code = "Ser_WarrantyReport_Update_InvalidROWTID", ROWTID = rowtid });
             if (S(dto.ErrorCodePN) is null) return Results.BadRequest(new { error = "ChÆ°a nháº­p mĂ£ lá»—i PN.", code = "Ser_WarrantyReport_Update_InvalidErrorCodePN" });
             if (S(dto.ErrorCodeCD) is null) return Results.BadRequest(new { error = "ChÆ°a nháº­p mĂ£ lá»—i CD.", code = "Ser_WarrantyReport_Update_InvalidErrorCodeCD" });
@@ -4434,7 +4434,7 @@ internal static partial class LegacyRoutesRegistry
 
                 // ===== #1018 `â€¦_WarrantyFile_VIN` / `_KM` (WarrantyReport.cs:6289/6378) =====
                 var vinAttachments = await db.RoAttachments
-                    .Where(x => x.OrgId == t.OrgId && x.RONo == c.RONo && x.ROWPTCode == "VIN").ToListAsync();
+                    .Where(x => x.OrgId == t.OrgId && x.RONo == c.RONo && x.ROWPTCode == "VIN").AsNoTracking().ToListAsync();
                 if (vinAttachments.Count != 1)
                     return Results.BadRequest(new { error = "DMSSer_ROWarrantyReport_Approve_Check_InvalidWarrantyFile_VIN",
                         message = vinAttachments.Count == 0 ? "BCBH chÆ°a cĂ³ áº£nh VIN!" : "BCBH cĂ³ nhiá»u hÆ¡n 1 áº£nh VIN!" });
@@ -4443,7 +4443,7 @@ internal static partial class LegacyRoutesRegistry
                         message = "GiĂ¡ trá»‹ cá»§a áº£nh VIN khĂ´ng trĂ¹ng vá»›i sá»‘ VIN cá»§a xe!" });
 
                 var kmAttachments = await db.RoAttachments
-                    .Where(x => x.OrgId == t.OrgId && x.RONo == c.RONo && x.ROWPTCode == "KM").ToListAsync();
+                    .Where(x => x.OrgId == t.OrgId && x.RONo == c.RONo && x.ROWPTCode == "KM").AsNoTracking().ToListAsync();
                 if (kmAttachments.Count != 1)
                     return Results.BadRequest(new { error = "DMSSer_ROWarrantyReport_Approve_Check_InvalidWarrantyFile_KM",
                         message = kmAttachments.Count == 0 ? "BCBH chÆ°a cĂ³ áº£nh KM!" : "BCBH cĂ³ nhiá»u hÆ¡n 1 áº£nh KM!" });
@@ -4473,7 +4473,7 @@ internal static partial class LegacyRoutesRegistry
                 if (!isTCR)
                 {
                     var cvcItems = await db.WarrantyClaimServiceItems
-                        .Where(x => x.OrgId == t.OrgId && x.ClaimId == id && x.ROWSerType == "CVC").ToListAsync();
+                        .Where(x => x.OrgId == t.OrgId && x.ClaimId == id && x.ROWSerType == "CVC").AsNoTracking().ToListAsync();
                     if (cvcItems.Count != 1)
                         return Results.BadRequest(new { error = "DMSSer_ROWarrantyReport_Approve_Check_InvalidCVC",
                             message = cvcItems.Count == 0 ? "BCBH chÆ°a cĂ³ cĂ´ng viá»‡c chĂ­nh!" : "BCBH cĂ³ nhiá»u hÆ¡n cĂ´ng viá»‡c chĂ­nh!" });
@@ -4745,7 +4745,7 @@ internal static partial class LegacyRoutesRegistry
                 // Nguá»“n: PHáº¢I cĂ³ ÄĂNG Má»˜T áº£nh mang mĂ£ "VIN"/"KM" cho RO, vĂ  giĂ¡ trá»‹ ngÆ°á»i dĂ¹ng gĂµ vĂ o Ă´ `Remark` lĂºc
                 // táº£i áº£nh lĂªn pháº£i KHá»P CHĂNH XĂC vá»›i `claim.Vin`/`claim.WarrantyKM` (so chuá»—i, giá»¯ nguyĂªn khuĂ´n nguá»“n).
                 var vinAttachments = await db.RoAttachments
-                    .Where(x => x.OrgId == t.OrgId && x.RONo == claim.RONo && x.ROWPTCode == "VIN").ToListAsync();
+                    .Where(x => x.OrgId == t.OrgId && x.RONo == claim.RONo && x.ROWPTCode == "VIN").AsNoTracking().ToListAsync();
                 if (vinAttachments.Count != 1)
                     return Results.BadRequest(new { error = "DMSSer_ROWarrantyReport_Approve_Check_InvalidWarrantyFile_VIN",
                         message = vinAttachments.Count == 0 ? "BCBH chÆ°a cĂ³ áº£nh VIN!" : "BCBH cĂ³ nhiá»u hÆ¡n 1 áº£nh VIN!" });
@@ -4754,7 +4754,7 @@ internal static partial class LegacyRoutesRegistry
                         message = "GiĂ¡ trá»‹ cá»§a áº£nh VIN khĂ´ng trĂ¹ng vá»›i sá»‘ VIN cá»§a xe!" });
 
                 var kmAttachments = await db.RoAttachments
-                    .Where(x => x.OrgId == t.OrgId && x.RONo == claim.RONo && x.ROWPTCode == "KM").ToListAsync();
+                    .Where(x => x.OrgId == t.OrgId && x.RONo == claim.RONo && x.ROWPTCode == "KM").AsNoTracking().ToListAsync();
                 if (kmAttachments.Count != 1)
                     return Results.BadRequest(new { error = "DMSSer_ROWarrantyReport_Approve_Check_InvalidWarrantyFile_KM",
                         message = kmAttachments.Count == 0 ? "BCBH chÆ°a cĂ³ áº£nh KM!" : "BCBH cĂ³ nhiá»u hÆ¡n 1 áº£nh KM!" });
@@ -4792,7 +4792,7 @@ internal static partial class LegacyRoutesRegistry
                 if (!isTCR)
                 {
                     var cvcItems = await db.WarrantyClaimServiceItems
-                        .Where(x => x.OrgId == t.OrgId && x.ClaimId == claimId && x.ROWSerType == "CVC").ToListAsync();
+                        .Where(x => x.OrgId == t.OrgId && x.ClaimId == claimId && x.ROWSerType == "CVC").AsNoTracking().ToListAsync();
                     if (cvcItems.Count != 1)
                         return Results.BadRequest(new { error = "DMSSer_ROWarrantyReport_Approve_Check_InvalidCVC",
                             message = cvcItems.Count == 0 ? "BCBH chÆ°a cĂ³ cĂ´ng viá»‡c chĂ­nh!" : "BCBH cĂ³ nhiá»u hÆ¡n cĂ´ng viá»‡c chĂ­nh!" });

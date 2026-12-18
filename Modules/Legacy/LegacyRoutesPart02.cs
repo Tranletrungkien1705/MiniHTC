@@ -914,7 +914,7 @@ internal static partial class LegacyRoutesRegistry
             //   Chá»‰ khi qua cáº£ hai, nguá»“n má»›i `delete Mst_TranspFeeHist` rá»“i `delete Mst_TranspFeeVer`
             //   (**chá»‰ khi khĂ´ng cĂ²n `Mst_TranspFee` tÆ°Æ¡ng á»©ng** â€” chĂº thĂ­ch nguá»“n ghi rĂµ).
             var vers = await db.TranspFeeVers
-                .Where(v => v.OrgId == t.OrgId && codes.Contains(v.TFVCode)).ToListAsync();
+                .Where(v => v.OrgId == t.OrgId && codes.Contains(v.TFVCode)).AsNoTracking().ToListAsync();
             var activeVers = vers.Where(v => v.FlagActive == "1").Select(v => v.TFVCode).ToList();
             if (activeVers.Count > 0)
                 return Results.BadRequest(new

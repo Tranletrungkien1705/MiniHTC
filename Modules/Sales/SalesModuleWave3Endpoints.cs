@@ -801,7 +801,7 @@ public static class SalesModuleWave3Endpoints
             if (await db.DocReqs.AnyAsync(d => d.OrgId == t.OrgId && d.DocReqNo.ToUpper() == code))
                 return Results.Conflict(new { error = "ErrHTC.CarDocReqTCGCreateDealer_InvalidDRTCGListCode", message = $"Số đề nghị '{code}' đã tồn tại." });
 
-            var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN.ToUpper())).ToListAsync();
+            var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vins.Contains(c.VIN.ToUpper())).AsNoTracking().ToListAsync();
             var carIds = cars.Select(c => c.CarId ?? c.VIN).Distinct().ToList();
 
             var activeTcgVins = (await (from d in db.DocReqCars.Where(x => x.OrgId == t.OrgId && vins.Contains(x.Vin.ToUpper()) && x.DRDtlStatus != "C" && x.DRDtlStatus != "R")

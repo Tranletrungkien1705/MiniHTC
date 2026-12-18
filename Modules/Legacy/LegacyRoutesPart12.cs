@@ -3569,7 +3569,7 @@ internal static partial class LegacyRoutesRegistry
             var existingSos = await db.SalesOrders
                 .Where(x => x.OrgId == t.OrgId && x.SORCode == h.SORCode && (x.OrderType == "Plan" || x.OrderType == "P"))
                 .OrderByDescending(x => x.SoCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             string strSOCode;
             if (existingSos.Count == 0)
@@ -3808,7 +3808,7 @@ internal static partial class LegacyRoutesRegistry
             var existingSos = await db.SalesOrders
                 .Where(x => x.OrgId == t.OrgId && x.SORCode == h.SORCode && (x.OrderType == "Plan" || x.OrderType == "P"))
                 .OrderByDescending(x => x.SoCode)
-                .ToListAsync();
+                .AsNoTracking().ToListAsync();
 
             string strSOCode;
             if (existingSos.Count == 0)

@@ -431,12 +431,12 @@ public static class SalesModuleWave2Endpoints
                 var eff = soLine.ApprovedDate ?? now;
                 var terms = await db.PaymentTerms.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1"
                     && x.SpecCode == car.SpecCode
-                    && x.EffectiveDateFrom <= eff && x.EffectiveDateTo >= eff).ToListAsync();
+                    && x.EffectiveDateFrom <= eff && x.EffectiveDateTo >= eff).AsNoTracking().ToListAsync();
                 if (terms.Count == 0 && !string.IsNullOrWhiteSpace(car.ModelCode))
                 {
                     terms = await db.PaymentTerms.Where(x => x.OrgId == t.OrgId && x.FlagActive == "1"
                         && x.ModelCode == car.ModelCode
-                        && x.EffectiveDateFrom <= eff && x.EffectiveDateTo >= eff).ToListAsync();
+                        && x.EffectiveDateFrom <= eff && x.EffectiveDateTo >= eff).AsNoTracking().ToListAsync();
                 }
                 if (terms.Count != 1)
                     return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_SaveAdjustX_Input_InvalidPaymentTerm", message = $"Xe '{carId}' tìm thấy {terms.Count} điều khoản thanh toán hiệu lực (đòi đúng 1)." });
@@ -2378,7 +2378,7 @@ public static class SalesModuleWave2Endpoints
         List<DlrContractCancelCar> cancelCars = new();
         if (target == "A")
         {
-            cancelCars = await db.DlrContractCancelCars.Where(c => c.OrgId == t.OrgId && nos.Contains(c.ContractCNo.ToUpper())).ToListAsync();
+            cancelCars = await db.DlrContractCancelCars.Where(c => c.OrgId == t.OrgId && nos.Contains(c.ContractCNo.ToUpper())).AsNoTracking().ToListAsync();
             var chkCtrNos = cancelCars.Select(c => c.DlrContractNo).Concat(dtls.Select(d => d.DlrContractNo))
                 .Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (chkCtrNos.Count > 0)
@@ -2387,7 +2387,7 @@ public static class SalesModuleWave2Endpoints
                 var approvedCancels = await (from d in db.DlrContractCancelDtls.Where(x => x.OrgId == t.OrgId && chkCtrNos.Contains(x.DlrContractNo))
                                              join h in db.DlrContractCancels.Where(x => x.OrgId == t.OrgId && x.ContractCancelStatus == "A")
                                                  on d.ContractCNo equals h.ContractCNo
-                                             select d).ToListAsync();
+                                             select d).AsNoTracking().ToListAsync();
                 var deliveredCars = await (from dd in db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && x.DeliveryStatus != "C" && x.DeliveryStatus != "R")
                                            join dh in db.DealerDeals.Where(x => x.OrgId == t.OrgId && x.DlrContractNo != null && chkCtrNos.Contains(x.DlrContractNo))
                                                on dd.DealId equals dh.Id

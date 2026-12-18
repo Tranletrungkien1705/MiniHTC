@@ -721,7 +721,7 @@ internal static partial class LegacyRoutesRegistry
                       Price = l.Price, VAT = l.VAT, UnitCode = l.UnitCode,
                       RoFactor = l.RoFactor, RoPrice = l.RoPrice,
                   }).ToList()
-                : (await db.PartStockOutLines.Where(x => x.OrgId == t.OrgId && x.StockOutId == old.Id).ToListAsync())
+                : (await db.PartStockOutLines.Where(x => x.OrgId == t.OrgId && x.StockOutId == old.Id).AsNoTracking().ToListAsync())
                   .Select(l => new PartStockOutLine
                   {
                       OrgId = t.OrgId, StockOutId = neu.Id,
@@ -802,7 +802,7 @@ internal static partial class LegacyRoutesRegistry
             }
             else
             {
-                var oldLines = await db.PartStockOutLines.Where(x => x.OrgId == t.OrgId && x.StockOutId == old.Id).ToListAsync();
+                var oldLines = await db.PartStockOutLines.Where(x => x.OrgId == t.OrgId && x.StockOutId == old.Id).AsNoTracking().ToListAsync();
                 foreach (var l in oldLines)
                     db.PartStockOutLines.Add(new PartStockOutLine
                     {
@@ -814,7 +814,7 @@ internal static partial class LegacyRoutesRegistry
 
             // --- BÆ°á»›c 3: báº£ng ná»‘i â€” phiáº¿u má»›i gáº¯n vĂ o ÄĂNG cĂ¡c lá»‡nh xuáº¥t cá»§a phiáº¿u cÅ© (#294).
             var links = await db.SerStockOutOrderStockOuts
-                .Where(x => x.OrgId == t.OrgId && x.StockOutId == old.Id).ToListAsync();
+                .Where(x => x.OrgId == t.OrgId && x.StockOutId == old.Id).AsNoTracking().ToListAsync();
             foreach (var lk in links)
                 db.SerStockOutOrderStockOuts.Add(new SerStockOutOrderStockOut
                 {
@@ -2209,7 +2209,7 @@ internal static partial class LegacyRoutesRegistry
             List<StockReqLine> pulled = new();
             if (dto.FromRO)
             {
-                var roParts = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && p.RoId == ro.Id).ToListAsync();
+                var roParts = await db.RoPartItems.Where(p => p.OrgId == t.OrgId && p.RoId == ro.Id).AsNoTracking().ToListAsync();
                 pulled = roParts.Select(p => new StockReqLine { OrgId = t.OrgId, PartCode = p.PartCode, PartName = p.PartName, Quantity = p.NeedQty, Unit = p.Unit }).ToList();
             }
             if (lines.Count == 0 && pulled.Count == 0) return Results.BadRequest(new { error = "KhĂ´ng cĂ³ dĂ²ng phá»¥ tĂ¹ng (Ä‘áº·t fromRO=true Ä‘á»ƒ kĂ©o tá»« RO, hoáº·c gá»­i lines)." });

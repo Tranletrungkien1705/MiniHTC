@@ -3547,7 +3547,7 @@ public static class SalesModuleWave6Endpoints
             if (await db.SalesManViolates.AnyAsync(v => v.OrgId == t.OrgId && v.SalesManCode.ToUpper() == smCode && v.ViolateTypeId == "VV"))
                 return Err("ErrHTC.HR_SalesManViolate_Create_SaleManVVExist", $"NVBH '{smCode}' đã có chế tài vĩnh viễn (VV).");
 
-            var allForSm = await db.SalesManViolates.Where(v => v.OrgId == t.OrgId && v.SalesManCode.ToUpper() == smCode).ToListAsync();
+            var allForSm = await db.SalesManViolates.Where(v => v.OrgId == t.OrgId && v.SalesManCode.ToUpper() == smCode).AsNoTracking().ToListAsync();
             var maxPrev = allForSm.OrderByDescending(x => x.ViolateNumber).FirstOrDefault();
             if (maxPrev != null && maxPrev.ViolateDateEnd.HasValue && dto.ViolateDateStart.Value.Date <= maxPrev.ViolateDateEnd.Value.Date)
                 return Err("ErrHTC.HR_SalesManViolate_Create_ViolateDateStartInvalid", $"Ngày bắt đầu vi phạm phải > ngày kết thúc lần trước ({maxPrev.ViolateDateEnd:yyyy-MM-dd}).");
@@ -3602,7 +3602,7 @@ public static class SalesModuleWave6Endpoints
                     if (v == null)
                         return Err("ErrHTC.HR_SalesManViolate_Update_SalesManViolateNotExist", $"Không tìm thấy vi phạm '{smCode}' lần {r.ViolateNumber}.", 404);
 
-                    var allForSm = await db.SalesManViolates.Where(x => x.OrgId == t.OrgId && x.SalesManCode.ToUpper() == smCode).ToListAsync();
+                    var allForSm = await db.SalesManViolates.Where(x => x.OrgId == t.OrgId && x.SalesManCode.ToUpper() == smCode).AsNoTracking().ToListAsync();
                     var maxNum = allForSm.Max(x => x.ViolateNumber);
                     if (maxNum != r.ViolateNumber)
                         return Err("ErrHTC.HR_SalesManViolate_Update_ViolateUpdateInvalid", $"Chỉ được sửa vi phạm lần lớn nhất ({maxNum}) của NVBH '{smCode}'.");

@@ -666,7 +666,7 @@ internal static partial class LegacyRoutesRegistry
                 return Results.BadRequest(new { error = $"Sá»‘ hoĂ¡ Ä‘Æ¡n {no} Ä‘Ă£ tá»“n táº¡i trong máº«u {idCode}." });
 
             var scope = await db.VatTcgInvoices.Where(x => x.OrgId == t.OrgId && x.InvoiceIDCode == idCode
-                && x.TCGInvoiceCode != code && x.VatTCGStatus != "C" && x.TCGInvoiceNo != null).ToListAsync();
+                && x.TCGInvoiceCode != code && x.VatTCGStatus != "C" && x.TCGInvoiceNo != null).AsNoTracking().ToListAsync();
             var canDuoi = scope.Where(x => long.TryParse(x.TCGInvoiceNo, out var n) && n < noVal)
                 .OrderByDescending(x => long.Parse(x.TCGInvoiceNo!)).FirstOrDefault();
             var canTren = scope.Where(x => long.TryParse(x.TCGInvoiceNo, out var n) && n > noVal)
@@ -2003,7 +2003,7 @@ internal static partial class LegacyRoutesRegistry
 
             var chain = await db.ConfigMapVinInputs
                 .Where(c => c.OrgId == t.OrgId && c.ModelCode == model)
-                .OrderBy(c => c.EffDateStart).ToListAsync();
+                .OrderBy(c => c.EffDateStart).AsNoTracking().ToListAsync();
 
             return Results.Ok(new
             {
@@ -2076,7 +2076,7 @@ internal static partial class LegacyRoutesRegistry
 
             var chain = await db.ConfigMapVinInputs
                 .Where(c => c.OrgId == t.OrgId && c.ModelCode == head.ModelCode)
-                .OrderBy(c => c.EffDateStart).ToListAsync();
+                .OrderBy(c => c.EffDateStart).AsNoTracking().ToListAsync();
 
             return Results.Ok(new
             {

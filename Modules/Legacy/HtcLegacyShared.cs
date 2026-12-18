@@ -266,7 +266,7 @@ internal static partial class HtcLegacyShared
 
         // đŸ”´ Cáº¢ HAI phĂ¡p nhĂ¢n Ä‘á»u Ä‘á»c báº£ng "VAT_HTCInvoice" â€” nguá»“n KHĂ”NG Ä‘á»•i tĂªn báº£ng theo phĂ¡p nhĂ¢n.
         var invs = await db.VatInvoices   // #348 báº£n chuáº©n
-            .Where(i => i.OrgId == t.OrgId && codes.Contains(i.HTCInvoiceCode)).ToListAsync();
+            .Where(i => i.OrgId == t.OrgId && codes.Contains(i.HTCInvoiceCode)).AsNoTracking().ToListAsync();
         var missing = codes.Where(c => !invs.Any(i => i.HTCInvoiceCode == c)).ToList();
 
         var preview = new List<object>();
@@ -2335,9 +2335,9 @@ internal static partial class HtcLegacyShared
                           where d.OrgId == orgId && vinsAvn.Contains(d.VIN) && d.PaymentAVNDtlStatus != "R" && d.PaymentAVNDtlStatus != "C"
                                 && p.PaymentAVNStatus != "R" && p.PaymentAVNStatus != "C"
                           select new { d.VIN, d.PaymentAVNNo, p.PaymentAVNStatus }).ToListAsync();
-        var cars = await db.CarVinMasters.Where(x => x.OrgId == orgId && vinsAvn.Contains(x.VIN)).ToListAsync();
-        var packs = await db.VinPackings.Where(x => x.OrgId == orgId && vinsAvn.Contains(x.Vin)).ToListAsync();
-        var prices = await db.AVNPrices.Where(x => x.OrgId == orgId).ToListAsync();
+        var cars = await db.CarVinMasters.Where(x => x.OrgId == orgId && vinsAvn.Contains(x.VIN)).AsNoTracking().ToListAsync();
+        var packs = await db.VinPackings.Where(x => x.OrgId == orgId && vinsAvn.Contains(x.Vin)).AsNoTracking().ToListAsync();
+        var prices = await db.AVNPrices.Where(x => x.OrgId == orgId).AsNoTracking().ToListAsync();
         var now = DateTime.Now;
         var no = "PAVN" + now.ToString("yyMMddHHmmss");
         var dtls = new List<PmtPaymentAvnDetail>();

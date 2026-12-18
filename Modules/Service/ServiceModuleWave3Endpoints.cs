@@ -333,7 +333,7 @@ public static class ServiceModuleWave3Endpoints
                 // Side-effect 1:1 nguồn: đồng bộ RoServiceItemEngineer cho các hạng mục RO cùng loại công việc
                 var roSvcItems = await db.RoServiceItems
                     .Where(s => s.OrgId == t.OrgId && s.RoId == ro.Id && (s.ROType == null || s.ROType.ToUpper() == workType))
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
                 var roSvcIds = roSvcItems.Select(s => s.Id).ToList();
                 if (roSvcIds.Count > 0)
                 {
@@ -1771,8 +1771,8 @@ public static class ServiceModuleWave3Endpoints
             {
                 var stockBalances = await db.SerInvStockBalances
                     .Where(sb => sb.OrgId == t.OrgId && (sb.DealerCode == null || sb.DealerCode == "" || sb.DealerCode.ToUpper() == dealerCode))
-                    .ToListAsync();
-                var partsMaster = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).ToListAsync();
+                    .AsNoTracking().ToListAsync();
+                var partsMaster = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
                 var stockInNos = lines.Where(x => !string.IsNullOrWhiteSpace(x.StockInNo))
                     .Select(x => x.StockInNo!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 var stockIns = stockInNos.Count == 0
@@ -1784,7 +1784,7 @@ public static class ServiceModuleWave3Endpoints
                     : await db.PartStockInLines.Where(sl => sl.OrgId == t.OrgId && stockInIds.Contains(sl.StockInId)).ToListAsync();
                 var otherPayLines = stockInNos.Count == 0
                     ? new List<SupplierPaymentLine>()
-                    : await db.SupplierPaymentLines.Where(pl => pl.OrgId == t.OrgId && pl.StockInNo != null && stockInNos.Contains(pl.StockInNo) && pl.PaymentNo != no).ToListAsync();
+                    : await db.SupplierPaymentLines.Where(pl => pl.OrgId == t.OrgId && pl.StockInNo != null && stockInNos.Contains(pl.StockInNo) && pl.PaymentNo != no).AsNoTracking().ToListAsync();
 
                 var supCode = sup?.SupplierCode ?? dto.SupplierCode ?? existing?.SupplierCode ?? "";
                 var supId = sup?.SupplierID ?? dto.SupplierID ?? existing?.SupplierID ?? "";
@@ -1997,7 +1997,7 @@ public static class ServiceModuleWave3Endpoints
                 var stockBalances = await db.SerInvStockBalances
                     .Where(sb => sb.OrgId == t.OrgId && (dl.Length == 0 || sb.DealerCode == null || sb.DealerCode == "" || sb.DealerCode.ToUpper() == dl))
                     .ToListAsync();
-                var partsMaster = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).ToListAsync();
+                var partsMaster = await db.ServiceParts.Where(p => p.OrgId == t.OrgId).AsNoTracking().ToListAsync();
                 var partInstances = await db.PartInstances
                     .Where(pi => pi.OrgId == t.OrgId && pi.Status != "OUTSTOCK" && pi.Status != "2" && pi.Status != "4" && pi.Status != "5")
                     .OrderBy(pi => pi.DateIn ?? DateTime.MaxValue).ThenBy(pi => pi.Id)

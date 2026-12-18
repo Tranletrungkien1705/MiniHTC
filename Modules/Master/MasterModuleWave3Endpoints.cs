@@ -1825,7 +1825,7 @@ public static class MasterModuleWave3Endpoints
                 int added = 0;
                 var existingQuotas = await db.Quotas
                     .Where(x => x.OrgId == t.OrgId && x.QuotaCode != null && x.QuotaCode != "")
-                    .ToListAsync();
+                    .AsNoTracking().ToListAsync();
                 var pendingAdded = new List<Quota>();
                 var versionCode = now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 

@@ -2204,7 +2204,7 @@ internal static partial class LegacyRoutesRegistry
                 // `Mst_PaymentTerm_CheckSpecCode(SpecCode, EffectiveDate = ApprovedDate cá»§a DĂ’NG SO)` â€” pháº£i ra ÄĂNG Má»˜T dĂ²ng.
                 var eff = soLine.ApprovedDate ?? now;
                 var terms = await db.PaymentTerms.Where(x => x.OrgId == t.OrgId && x.SpecCode == car.SpecCode && x.FlagActive == "1"
-                        && x.EffectiveDateFrom <= eff && (x.EffectiveDateTo == null || x.EffectiveDateTo >= eff)).ToListAsync();
+                        && x.EffectiveDateFrom <= eff && (x.EffectiveDateTo == null || x.EffectiveDateTo >= eff)).AsNoTracking().ToListAsync();
                 if (terms.Count != 1)
                     return Results.BadRequest(new { error = $"Xe {carId} (spec {car.SpecCode}): tĂ¬m tháº¥y {terms.Count} Ä‘iá»u khoáº£n thanh toĂ¡n hiá»‡u lá»±c ngĂ y {eff:yyyy-MM-dd} â€” nguá»“n Ä‘Ă²i Ä‘Ăºng 1.", carId });
                 var term = terms[0];

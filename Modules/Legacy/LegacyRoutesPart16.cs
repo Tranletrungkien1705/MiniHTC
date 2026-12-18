@@ -1422,7 +1422,7 @@ internal static partial class LegacyRoutesRegistry
 
             var dealers = db.Dealers.Where(d => d.OrgId == t.OrgId && d.OrgHCCID != null);
             if (!string.IsNullOrWhiteSpace(dealer)) dealers = dealers.Where(d => d.DealerCode == dealer!.Trim().ToUpperInvariant());
-            var dealerList = await dealers.ToListAsync();
+            var dealerList = await dealers.AsNoTracking().ToListAsync();
 
             var created = new List<HccNoShowPush>();
             foreach (var d in dealerList)

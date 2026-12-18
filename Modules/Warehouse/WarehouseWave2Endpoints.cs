@@ -194,10 +194,10 @@ public static class WarehouseWave2Endpoints
             if (rows.Count == 0)
                 return Results.BadRequest(new { error = "Danh sách tồn kho tối thiểu trống.", code = "ErrHTC.Mst_MinInventory_CreateMulti_TableBlank" });
 
-            var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).ToListAsync())
+            var models = (await db.CarModelStds.Where(m => m.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(m => m.ModelCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
-            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToListAsync())
+            var specs = (await db.CarSpecs.Where(s => s.OrgId == t.OrgId).AsNoTracking().ToListAsync())
                 .GroupBy(s => $"{(s.ModelCode ?? "").ToUpperInvariant()}|{s.SpecCode.ToUpperInvariant()}")
                 .ToDictionary(grp => grp.Key, grp => grp.First());
 
@@ -353,7 +353,7 @@ public static class WarehouseWave2Endpoints
             // Guard 1:1 FrmMapVINTuDong.InitControl: các bước vét Remain1/Remain2 bị khóa nếu bất kỳ dòng Mst_MapVINSupplyDistributionSum có FlagActive = '0'
             if (step.Contains("Remain", StringComparison.OrdinalIgnoreCase))
             {
-                var supplyFlags = await db.MapVinSupplyDistSums.Where(x => x.OrgId == t.OrgId).ToListAsync();
+                var supplyFlags = await db.MapVinSupplyDistSums.Where(x => x.OrgId == t.OrgId).AsNoTracking().ToListAsync();
                 if (supplyFlags.Count > 0 && supplyFlags.Any(x => x.FlagActive == "0"))
                     return Results.BadRequest(new
                     {

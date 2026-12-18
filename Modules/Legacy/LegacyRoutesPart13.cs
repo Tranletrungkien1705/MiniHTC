@@ -1221,7 +1221,7 @@ internal static partial class LegacyRoutesRegistry
                             cachedWorkingDays = await db.MstCalendars
                                 .Where(x => x.OrgId == t.OrgId && (x.CalendarType == "WorkingDay" || x.CalendarType == "WORKINGDAY") && x.StatusValue == "0" && x.Date >= msDate)
                                 .OrderBy(x => x.Date)
-                                .ToListAsync();
+                                .AsNoTracking().ToListAsync();
                         }
                         const int nDayT = 5;
                         if (cachedWorkingDays.Count <= nDayT)
