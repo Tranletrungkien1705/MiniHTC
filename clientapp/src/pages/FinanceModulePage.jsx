@@ -228,7 +228,7 @@ export default function FinanceModulePage() {
         subtitle: `Tổng số ${vats.length} hóa đơn`,
         sheetName: 'HoaDonVAT',
         columns: ['Mã HĐ VAT', 'Đại lý', 'Ký hiệu', 'Tổng tiền', 'Trạng thái'],
-        rows: vats.map(v => [v.htcInvoiceCode || '', v.dealerCode || '', v.invoiceIDCode || '', fmtMoney(v.totalAmount), v.status || '']),
+        rows: vats.map(v => [v.htcInvoiceCode || '', v.dealerCode || '', v.invoiceIDCode || '', fmtMoney(v.totalValPmt ?? v.totalValInvoice ?? v.totalPrice ?? v.totalAmount), v.vatHTCStatus ?? v.status ?? '']),
       }
     }
     return {
@@ -511,19 +511,23 @@ export default function FinanceModulePage() {
               <table data-no-row-detail="true">
                 <thead><tr><th>Mã HĐ VAT</th><th>Đại lý</th><th>Ký hiệu</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>
-                  {vatPager.slice.map(v => (
+                  {vatPager.slice.map(v => {
+                    const vatTotal = v.totalValPmt ?? v.totalValInvoice ?? v.totalPrice ?? v.totalAmount
+                    const vatStatus = v.vatHTCStatus ?? v.status
+                    return (
                     <tr key={v.htcInvoiceCode} data-no-row-detail="true" className="clickable" onClick={() => openVatDetail(v)}>
                       <td className="mono"><b>{v.htcInvoiceCode}</b></td>
                       <td>{v.dealerCode}</td>
                       <td>{v.invoiceIDCode}</td>
-                      <td className="right">{fmtMoney(v.totalAmount)}</td>
-                      <td><StatusBadge value={v.status} /></td>
+                      <td className="right">{fmtMoney(vatTotal)}</td>
+                      <td><StatusBadge value={vatStatus} /></td>
                       <td className="row" onClick={e => e.stopPropagation()}>
                         <button type="button" className="btn xs ghost" onClick={() => openVatDetail(v)}>Chi tiết</button>
-                        {v.status === 'P' && <button type="button" className="btn xs success" onClick={() => doVatAct(v.htcInvoiceCode, 'approve')}>Duyệt</button>}
+                        {vatStatus === 'P' && <button type="button" className="btn xs success" onClick={() => doVatAct(v.htcInvoiceCode, 'approve')}>Duyệt</button>}
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                   {vatPager.slice.length === 0 && <tr><td colSpan={6} className="muted center">Không có hóa đơn VAT phù hợp.</td></tr>}
                 </tbody>
               </table>

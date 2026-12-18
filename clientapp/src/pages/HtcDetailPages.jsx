@@ -1416,7 +1416,7 @@ export function HtcWarrantyDetailPage() {
         setRecord(found || null)
       } else {
         const r = await api.warrantyReportsHtc({})
-        const found = (r.items || []).find(x => String(x.warrantyReportNo || x.claimNo || x.id) === code)
+        const found = (r.items || []).find(x => [x.rowNo, x.htcrowNo, x.rowid, x.warrantyReportNo, x.claimNo, x.id].some(v => v != null && String(v) === code))
         setRecord(found || null)
       }
     } catch (e) {
@@ -1439,22 +1439,27 @@ export function HtcWarrantyDetailPage() {
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
-  const buildExport = useCallback(() => ({
-    title: kind === 'claim' ? `Yêu cầu Bảo hành ${code}` : `Báo cáo Bảo hành HTC ${code}`,
-    subtitle: `VIN ${record?.vin || '—'} · Đại lý ${record?.dealerCode || '—'}`,
-    sheetName: 'ChiTiet_BaoHanh',
-    columns: ['Hạng mục', 'Giá trị'],
-    rows: [
-      ['Mã hồ sơ', code],
-      ['Số khung VIN', record?.vin || '—'],
-      ['Đại lý', record?.dealerCode || '—'],
-      ['Mã lỗi', record?.errorCode || '—'],
-      ['Tiền phụ tùng', fmtMoney(record?.partsCost)],
-      ['Tiền nhân công', fmtMoney(record?.laborCost)],
-      ['Tổng chi phí', fmtMoney(record?.total ?? record?.totalAmount)],
-      ['Trạng thái', record?.status || record?.claimStatus || '—'],
-    ],
-  }), [kind, code, record])
+  const buildExport = useCallback(() => {
+    const vinVal = record?.frameNo || record?.vin || '—'
+    const statusVal = record?.warrantyStatus || record?.status || record?.claimStatus || '—'
+    const errVal = record?.errorCode || record?.naturalCode || record?.causeCode || record?.partCodeError || '—'
+    return {
+      title: kind === 'claim' ? `Yêu cầu Bảo hành ${code}` : `Báo cáo Bảo hành HTC ${code}`,
+      subtitle: `VIN ${vinVal} · Đại lý ${record?.dealerCode || '—'}`,
+      sheetName: 'ChiTiet_BaoHanh',
+      columns: ['Hạng mục', 'Giá trị'],
+      rows: [
+        ['Mã hồ sơ', code],
+        ['Số khung VIN', vinVal],
+        ['Đại lý', record?.dealerCode || '—'],
+        ['Mã lỗi', errVal],
+        ['Tiền phụ tùng', fmtMoney(record?.partsCost)],
+        ['Tiền nhân công', fmtMoney(record?.laborCost)],
+        ['Tổng chi phí', fmtMoney(record?.total ?? record?.totalAmount)],
+        ['Trạng thái', statusVal],
+      ],
+    }
+  }, [kind, code, record])
 
   useVinaPageExport({
     title: `Chi tiết Bảo hành ${code}`,
@@ -1475,23 +1480,25 @@ export function HtcWarrantyDetailPage() {
     )
   }
 
-  const status = record.status || record.claimStatus || ''
+  const status = record.warrantyStatus || record.status || record.claimStatus || ''
+  const vinVal = record.frameNo || record.vin || ''
+  const errorCodeVal = record.errorCode || record.naturalCode || record.causeCode || record.partCodeError || ''
   const totalVal = record.total ?? record.totalAmount ?? ((Number(record.partsCost) || 0) + (Number(record.laborCost) || 0))
   const defaultDocs = [
     {
       id: 'war-photo-1',
-      title: `Ảnh tem Số khung VIN & Chi tiết lỗi (${record.errorCode || code})`,
-      subtitle: `VIN: ${record.vin || '—'} · Đại lý ${record.dealerCode || '—'}`,
+      title: `Ảnh tem Số khung VIN & Chi tiết lỗi (${errorCodeVal || code})`,
+      subtitle: `VIN: ${vinVal || '—'} · Đại lý ${record.dealerCode || '—'}`,
       category: 'Ảnh hiện trạng lỗi',
       src: makeSpecimenSvg({
         title: 'HỒ SƠ THẨM ĐỊNH BẢO HÀNH XE',
-        subtitle: `Mã lỗi ${record.errorCode || '—'} · Đại lý ${record.dealerCode || '—'}`,
+        subtitle: `Mã lỗi ${errorCodeVal || '—'} · Đại lý ${record.dealerCode || '—'}`,
         code,
         accent: '#b45309',
         lines: [
           { k: 'Số hồ sơ bảo hành', v: code },
-          { k: 'Số khung VIN', v: record.vin || '—' },
-          { k: 'Mã lỗi kỹ thuật', v: record.errorCode || '—' },
+          { k: 'Số khung VIN', v: vinVal || '—' },
+          { k: 'Mã lỗi kỹ thuật', v: errorCodeVal || '—' },
           { k: 'Chi phí phụ tùng', v: fmtMoney(record.partsCost) },
           { k: 'Chi phí nhân công', v: fmtMoney(record.laborCost) },
           { k: 'Tổng đề nghị quyết toán', v: fmtMoney(totalVal) },
@@ -1506,7 +1513,7 @@ export function HtcWarrantyDetailPage() {
       src: makeSpecimenSvg({
         title: 'CHỨNG TỪ PHỤ TÙNG & QUYẾT TOÁN BH',
         subtitle: 'Kiểm định Hãng HTC · Đối chiếu điều kiện bảo hành',
-        code: record.vin || code,
+        code: vinVal || code,
         lines: [
           { k: 'Kiểm tra hạn nộp hồ sơ', v: 'Đạt chuẩn (<= 7 ngày sau RPRD)' },
           { k: 'Đối chiếu bảo hành VIN', v: 'Còn hiệu lực bảo hành' },
@@ -1523,7 +1530,7 @@ export function HtcWarrantyDetailPage() {
       backTo={`/mod/warranty?tab=${kind === 'report' ? 'reports' : 'claims'}`}
       backLabel={kind === 'report' ? 'Quay lại Báo cáo Bảo hành HTC' : 'Quay lại Danh sách Yêu cầu Bảo hành'}
       title={kind === 'report' ? `Báo cáo Bảo hành HTC: ${code}` : `Yêu cầu Bảo hành: ${code}`}
-      subtitle={`VIN ${record.vin || '—'} · Đại lý ${record.dealerCode || '—'} · Mã lỗi ${record.errorCode || '—'}`}
+      subtitle={`VIN ${vinVal || '—'} · Đại lý ${record.dealerCode || '—'} · Mã lỗi ${errorCodeVal || '—'}`}
       badges={<StatusBadge value={status} />}
       msg={msg}
       onClearMsg={() => setMsg(null)}
@@ -1557,7 +1564,7 @@ export function HtcWarrantyDetailPage() {
             { label: 'Tiền phụ tùng', value: fmtMoney(record.partsCost) },
             { label: 'Tiền nhân công', value: fmtMoney(record.laborCost) },
             { label: 'Tổng chi phí bảo hành', value: fmtMoney(totalVal), color: 'var(--brand)', mono: true },
-            { label: 'Mã lỗi / VIN', value: record.errorCode || '—', sub: record.vin || '—', mono: true },
+            { label: 'Mã lỗi / VIN', value: errorCodeVal || '—', sub: vinVal || '—', mono: true },
           ]} />
           <div className="card">
             <WorkflowStepper
@@ -1566,9 +1573,9 @@ export function HtcWarrantyDetailPage() {
             />
             <div className="dl" style={{ marginTop: 12 }}>
               <div className="dl-item"><span className="k">Số hồ sơ</span><span className="v mono">{code}</span></div>
-              <div className="dl-item"><span className="k">Số khung VIN</span><span className="v mono">{record.vin || '—'}</span></div>
+              <div className="dl-item"><span className="k">Số khung VIN</span><span className="v mono">{vinVal || '—'}</span></div>
               <div className="dl-item"><span className="k">Đại lý</span><span className="v">{record.dealerCode || '—'}</span></div>
-              <div className="dl-item"><span className="k">Mã lỗi</span><span className="v">{record.errorCode || '—'}</span></div>
+              <div className="dl-item"><span className="k">Mã lỗi</span><span className="v">{errorCodeVal || '—'}</span></div>
               <div className="dl-item"><span className="k">Ngày gửi</span><span className="v">{fmtDate(record.createdDate || record.reportDate)}</span></div>
               <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={status} /></span></div>
             </div>
@@ -2247,7 +2254,8 @@ export function HtcFinanceDetailPage() {
   if (kind === 'vat' && vatDetail) {
     const vh = vatDetail.header || {}
     const cars = vatDetail.cars || []
-    const vatStatus = vh.status || vh.vatHTCStatus || 'P'
+    const vatStatus = vh.vatHTCStatus ?? vh.status ?? 'P'
+    const vatTotal = vh.totalValPmt ?? vh.totalValInvoice ?? vh.totalPrice ?? vh.totalAmount
     const defaultDocs = [
       {
         id: 'vat-einv',
@@ -2264,7 +2272,7 @@ export function HtcFinanceDetailPage() {
             { k: 'Ký hiệu mẫu số', v: vh.invoiceIDCode || '—' },
             { k: 'Đơn vị mua hàng (Đại lý)', v: vh.dealerCode || '—' },
             { k: 'Số xe xuất hóa đơn', v: `${cars.length} xe` },
-            { k: 'Tổng tiền thanh toán', v: fmtMoney(vh.totalAmount) },
+            { k: 'Tổng tiền thanh toán', v: fmtMoney(vatTotal) },
           ],
         }),
       },
@@ -2299,7 +2307,7 @@ export function HtcFinanceDetailPage() {
               { label: 'Mã HĐ VAT', value: vh.htcInvoiceCode || code, mono: true },
               { label: 'Số hóa đơn chính thức', value: vh.htcInvoiceNo || 'Chưa gán số', mono: true },
               { label: 'Số lượng xe', value: `${cars.length} xe`, sub: `Ký hiệu ${vh.invoiceIDCode || '—'}` },
-              { label: 'Tổng tiền hóa đơn', value: fmtMoney(vh.totalAmount), color: 'var(--brand)', mono: true },
+              { label: 'Tổng tiền hóa đơn', value: fmtMoney(vatTotal), color: 'var(--brand)', mono: true },
             ]} />
             <div className="card">
               <WorkflowStepper steps={['Chờ duyệt (P)', 'Đã duyệt / Phát hành (F)']} currentIdx={vatStatus === 'F' ? 1 : 0} />
@@ -2308,7 +2316,7 @@ export function HtcFinanceDetailPage() {
                 <div className="dl-item"><span className="k">Số hóa đơn</span><span className="v mono">{vh.htcInvoiceNo || 'Chưa gán số'}</span></div>
                 <div className="dl-item"><span className="k">Ký hiệu HĐ</span><span className="v">{vh.invoiceIDCode || '—'}</span></div>
                 <div className="dl-item"><span className="k">Đại lý</span><span className="v">{vh.dealerCode || '—'}</span></div>
-                <div className="dl-item"><span className="k">Tổng tiền</span><span className="v"><b>{fmtMoney(vh.totalAmount)}</b></span></div>
+                <div className="dl-item"><span className="k">Tổng tiền</span><span className="v"><b>{fmtMoney(vatTotal)}</b></span></div>
                 <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={vatStatus} /></span></div>
               </div>
 

@@ -161,7 +161,7 @@ export default function WarrantyModulePage() {
         subtitle: `Tổng số ${reports.length} báo cáo bảo hành`,
         sheetName: 'BaoCaoBaoHanh',
         columns: ['Số BC', 'Đại lý', 'VIN', 'Ngày gửi', 'Tổng tiền', 'Trạng thái'],
-        rows: reports.map(r => [String(r.warrantyReportNo || r.claimNo || r.id || ''), r.dealerCode || '—', r.vin || '—', fmtDate(r.createdDate || r.reportDate), fmtMoney(r.totalAmount || r.total), r.status || r.claimStatus || '']),
+        rows: reports.map(r => [String(r.rowNo || r.htcrowNo || r.rowid || r.warrantyReportNo || r.claimNo || r.id || ''), r.dealerCode || '—', r.frameNo || r.vin || '—', fmtDate(r.createdDate || r.reportDate), fmtMoney(r.totalAmount ?? r.total), r.warrantyStatus || r.status || r.claimStatus || '']),
       }
     }
     return {
@@ -399,15 +399,15 @@ export default function WarrantyModulePage() {
               <thead><tr><th>Số BC</th><th>Đại lý</th><th>VIN</th><th>Ngày gửi</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>
                 {reportsPager.slice.map((r, i) => {
-                  const repCode = String(r.warrantyReportNo || r.claimNo || r.id || '')
+                  const repCode = String(r.rowNo || r.htcrowNo || r.rowid || r.warrantyReportNo || r.claimNo || r.id || '')
                   return (
                     <tr key={repCode || i} data-no-row-detail="true" className="clickable" onClick={() => nav(`/mod/warranty/report/${encodeURIComponent(repCode)}`)}>
                       <td className="mono"><b>{repCode}</b></td>
                       <td>{r.dealerCode || '—'}</td>
-                      <td className="mono">{r.vin || '—'}</td>
+                      <td className="mono">{r.frameNo || r.vin || '—'}</td>
                       <td>{fmtDate(r.createdDate || r.reportDate)}</td>
-                      <td className="right">{fmtMoney(r.totalAmount || r.total)}</td>
-                      <td><StatusBadge value={r.status || r.claimStatus} /></td>
+                      <td className="right">{fmtMoney(r.totalAmount ?? r.total)}</td>
+                      <td><StatusBadge value={r.warrantyStatus || r.status || r.claimStatus} /></td>
                       <td onClick={e => e.stopPropagation()}>
                         <button type="button" className="btn xs ghost" onClick={() => nav(`/mod/warranty/report/${encodeURIComponent(repCode)}`)}>Chi tiết</button>
                       </td>

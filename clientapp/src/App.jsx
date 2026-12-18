@@ -300,8 +300,8 @@ function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionChecked, isAuthed, ssoError])
 
-  const EXPORT_ROUTES = ['/mod/sales', '/mod/warehouse', '/mod/finance', '/mod/service', '/mod/warranty', '/mod/master', '/mod/reports']
-  const isExportRoute = isScreenView || EXPORT_ROUTES.some(r => loc.pathname === r || loc.pathname.startsWith(r + '/'))
+  const EXPORT_ROUTES = ['/', '/mod/sales', '/mod/warehouse', '/mod/finance', '/mod/service', '/mod/warranty', '/mod/master', '/mod/reports', '/mod/operations', '/mod/closure']
+  const isExportRoute = isScreenView || EXPORT_ROUTES.some(r => r === '/' ? loc.pathname === '/' : (loc.pathname === r || loc.pathname.startsWith(r + '/')))
   const canExportExcel = isExportRoute && typeof exportConfig?.onExportExcel === 'function'
   const canExportPdf = isExportRoute && typeof exportConfig?.onExportPdf === 'function'
   const showPageExport = canExportExcel || canExportPdf
