@@ -62,6 +62,7 @@ public static class OperationsWave6Endpoints
     private static async Task RebuildW6CarCarInputEffChainAsync(AppDbContext db, Guid orgId, string modelCode, DateTime sysDate)
     {
         var activeRows = await db.ConfigMapVinCarCarInputs
+            .AsTracking() // vinacore:tracked-write
             .Where(c => c.OrgId == orgId && c.ModelCode == modelCode && c.FlagActive == "1" && c.EffDateStart != null)
             .OrderBy(c => c.EffDateStart)
             .ThenBy(c => c.Id)

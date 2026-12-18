@@ -132,6 +132,7 @@ public static class MasterModuleWave5Endpoints
     private static async Task RebuildMapVinEffChainAsync(AppDbContext db, Guid orgId, string modelCode, DateTime sysDate, bool preserveLastEnd = false)
     {
         var chain = await db.ConfigMapVinInputs
+            .AsTracking() // vinacore:tracked-write
             .Where(c => c.OrgId == orgId && c.ModelCode == modelCode)
             .OrderBy(c => c.EffDateStart)
             .ThenBy(c => c.Id)

@@ -1349,7 +1349,8 @@ static class GrtDiscount
     {
         var nos = guaranteeNos.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
         if (nos.Count == 0) return 0;
-        var grts = await db.BankGuarantees.Where(g => g.OrgId == org && nos.Contains(g.GuaranteeNo)).ToListAsync();
+        var grts = await db.BankGuarantees.AsTracking() // vinacore:tracked-write
+            .Where(g => g.OrgId == org && nos.Contains(g.GuaranteeNo)).ToListAsync();
         var activeNos = grts.Where(g => g.Status == "A" || g.Status == "F").Select(g => g.GuaranteeNo).ToList();
         var pays = await (from d in db.PmtPaymentDetails
                           join p in db.PmtPayments on d.PaymentNo equals p.PaymentNo
@@ -1358,7 +1359,7 @@ static class GrtDiscount
         var sums = pays.GroupBy(x => (x.GuaranteeNo, x.CarId))
             .ToDictionary(g => g.Key, g => (Amount: g.Sum(x => x.Amount ?? 0m), Date: g.Max(x => x.PaymentEndDate)));
         var ids = grts.Select(g => g.Id).ToList();
-        var dtls = await db.BankGuaranteeDtls.Where(d => d.OrgId == org && ids.Contains(d.GuaranteeId)).ToListAsync();
+        var dtls = await db.BankGuaranteeDtls.AsNoTracking().Where(d => d.OrgId == org && ids.Contains(d.GuaranteeId)).ToListAsync();
         var vins = dtls.Select(d => d.VIN).Distinct().ToList();
         var cars = (await db.CarVinMasters.Where(c => c.OrgId == org && vins.Contains(c.VIN)).Select(c => new { c.VIN, c.CarId, c.UnitPriceActual }).ToListAsync())
             .GroupBy(c => c.VIN).ToDictionary(g => g.Key, g => g.First());

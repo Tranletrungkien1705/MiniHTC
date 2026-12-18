@@ -4075,7 +4075,7 @@ internal static partial class HtcLegacyShared
 
     // Má»‘c giá» cĂ´ng cá»§a RO = Ä‘Ă£ lÆ°u + Ä‘ang chá» lÆ°u trong change tracker.
     internal static async Task<List<RoWorkTime>> RoWorkTimesOf(AppDbContext db, Guid org, long roId) =>
-        (await db.RoWorkTimes.Where(x => x.OrgId == org && x.RoId == roId).ToListAsync())
+        (await db.RoWorkTimes.AsNoTracking().Where(x => x.OrgId == org && x.RoId == roId).ToListAsync())
             .Concat(db.RoWorkTimes.Local.Where(x => x.OrgId == org && x.RoId == roId && x.Id == 0)).Distinct().ToList();
 
     // `GetTotalActualHours` (:507): sáº¯p má»‘c theo PointDateTime (MyIdxSeq 0..m-1); CHá»ˆ khi cĂ³ ÄĂNG 1 má»‘c FlagEnd = 1: n = 1, cá»™ng phĂºt
