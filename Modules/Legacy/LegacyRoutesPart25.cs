@@ -385,7 +385,7 @@ internal static partial class LegacyRoutesRegistry
         {
             var key = (tempIDEmail ?? "").Trim();
             // đŸ”´ Nguá»“n KHĂ”NG lá»c theo Ä‘áº¡i lĂ½. Giá»¯ 1:1 vĂ  Äáº¾M sá»‘ báº£n ghi khá»›p Ä‘á»ƒ lá»™ rá»§i ro xuyĂªn Ä‘áº¡i lĂ½.
-            var matches = await db.EmailTemplates.Where(x => x.OrgId == t.OrgId && x.TempIDEmail == key)
+            var matches = await db.EmailTemplates.AsTracking().Where(x => x.OrgId == t.OrgId && x.TempIDEmail == key) // vinacore:tracked-write
                 .OrderBy(x => x.Id).ToListAsync();
 
             if (matches.Count == 0)

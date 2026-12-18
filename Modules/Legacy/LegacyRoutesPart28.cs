@@ -3120,7 +3120,7 @@ internal static partial class LegacyRoutesRegistry
             if (ro is null) return Results.BadRequest(new { error = "MyCheckUpdate_Ser_RO: khĂ´ng tĂ¬m tháº¥y lá»‡nh sá»­a chá»¯a." });
 
             // Nguá»“n: `top 1 *` KHĂ”NG order by â‡’ dĂ²ng báº¥t ká»³. á» Ä‘Ă¢y láº¥y báº£n má»›i nháº¥t vĂ  nĂªu cá».
-            var all = await db.SerAssignmentWorks.Where(x => x.OrgId == t.OrgId && x.RONo == roNo)
+            var all = await db.SerAssignmentWorks.AsTracking().Where(x => x.OrgId == t.OrgId && x.RONo == roNo) // vinacore:tracked-write
                 .OrderByDescending(x => x.Id).ToListAsync();
             var w = all.FirstOrDefault();
             if (w is null) return Results.NotFound(new { error = "ChÆ°a cĂ³ báº£n phĂ¢n cĂ´ng cho lá»‡nh " + roNo });

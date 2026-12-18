@@ -4817,7 +4817,7 @@ internal static partial class LegacyRoutesRegistry
             if (subject == "cus")
             {
                 var debts = await db.CusDebits.Where(x => x.OrgId == t.OrgId && x.CusId == dto.SubjectKey
-                                && x.DebitAmount > x.PaidAmount).OrderBy(x => x.Id).ToListAsync();
+                                && x.DebitAmount > x.PaidAmount).AsTracking().OrderBy(x => x.Id).ToListAsync(); // vinacore:tracked-write
                 foreach (var h in debts)
                 {
                     if (remaining <= 0) break;
@@ -4835,7 +4835,7 @@ internal static partial class LegacyRoutesRegistry
             else if (subject == "ins")
             {
                 var debts = await db.InsDebits.Where(x => x.OrgId == t.OrgId && x.InsNo == dto.SubjectKey
-                                && x.DebitAmount > x.PaidAmount).OrderBy(x => x.Id).ToListAsync();
+                                && x.DebitAmount > x.PaidAmount).AsTracking().OrderBy(x => x.Id).ToListAsync(); // vinacore:tracked-write
                 foreach (var h in debts)
                 {
                     if (remaining <= 0) break;
@@ -4853,7 +4853,7 @@ internal static partial class LegacyRoutesRegistry
             else
             {
                 var debts = await db.SupplierDebits.Where(x => x.OrgId == t.OrgId && x.SupplierCode == dto.SubjectKey
-                                && x.DebitAmount > x.PaidAmount).OrderBy(x => x.Id).ToListAsync();
+                                && x.DebitAmount > x.PaidAmount).AsTracking().OrderBy(x => x.Id).ToListAsync(); // vinacore:tracked-write
                 foreach (var h in debts)
                 {
                     if (remaining <= 0) break;

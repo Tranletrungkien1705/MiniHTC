@@ -903,7 +903,7 @@ internal static partial class LegacyRoutesRegistry
             foreach (var l in lines)
             {
                 var need = l.Quantity;
-                var lots = await db.PartInstances.Where(x => x.OrgId == t.OrgId && x.PartCode == l.PartCode
+                var lots = await db.PartInstances.AsTracking().Where(x => x.OrgId == t.OrgId && x.PartCode == l.PartCode // vinacore:tracked-write
                     && x.StockOutId == null && x.Quantity > 0)
                     .OrderBy(x => x.DateIn).ToListAsync();
                 foreach (var lot in lots)
@@ -957,7 +957,7 @@ internal static partial class LegacyRoutesRegistry
                 foreach (var l in lines)
                 {
                     var need = l.Quantity;
-                    var lots = await db.PartInstances.Where(x => x.OrgId == t.OrgId && x.PartCode == l.PartCode
+                    var lots = await db.PartInstances.AsTracking().Where(x => x.OrgId == t.OrgId && x.PartCode == l.PartCode // vinacore:tracked-write
                         && x.StockOutId == null && x.Quantity > 0).OrderBy(x => x.DateIn).ToListAsync();
                     foreach (var lot in lots)
                     {

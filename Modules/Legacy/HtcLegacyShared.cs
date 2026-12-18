@@ -728,7 +728,7 @@ internal static partial class HtcLegacyShared
     {
         var chain = await db.ConfigMapVinInputs
             .Where(c => c.OrgId == orgId && c.ModelCode == modelCode)
-            .OrderBy(c => c.EffDateStart).ToListAsync();
+            .AsTracking().OrderBy(c => c.EffDateStart).ToListAsync(); // vinacore:tracked-write
         for (var i = 0; i + 1 < chain.Count; i++)
             chain[i].EffDateEnd = chain[i + 1].EffDateStart.AddDays(-1);      // báº£n trÆ°á»›c = báº£n sau âˆ’ 1 ngĂ y
         if (chain.Count > 0)
