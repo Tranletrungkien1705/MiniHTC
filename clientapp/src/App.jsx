@@ -162,6 +162,7 @@ function Shell() {
     const onReq = () => {
       setSession(getSessionState())
       setUser(getAuthUser())
+      setShowAuth(true)
     }
     const onKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -283,6 +284,7 @@ function Shell() {
       try { sessionStorage.removeItem('vc_sso_retried') } catch (err) { console.warn('[VinaCore]', err?.message || err); }
       return
     }
+    if (showAuth) return
     if (!sessionChecked) return
     if (!ssoError) {
       window.location.assign(ssoLoginTarget())
@@ -298,7 +300,7 @@ function Shell() {
       }
     } catch (err) { console.warn('[VinaCore]', err?.message || err); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionChecked, isAuthed, ssoError])
+  }, [sessionChecked, isAuthed, ssoError, showAuth])
 
   const EXPORT_ROUTES = ['/', '/mod/sales', '/mod/warehouse', '/mod/finance', '/mod/service', '/mod/warranty', '/mod/master', '/mod/reports', '/mod/operations', '/mod/closure']
   const isExportRoute = isScreenView || EXPORT_ROUTES.some(r => r === '/' ? loc.pathname === '/' : (loc.pathname === r || loc.pathname.startsWith(r + '/')))
@@ -306,25 +308,48 @@ function Shell() {
   const canExportPdf = isExportRoute && typeof exportConfig?.onExportPdf === 'function'
   const showPageExport = canExportExcel || canExportPdf
 
+  const authModalEl = showAuth ? (
+    <AuthModal
+      session={session}
+      onClose={() => setShowAuth(false)}
+      onSuccess={() => {
+        setSession(getSessionState())
+        setUser(getAuthUser())
+        setShowAuth(false)
+      }}
+    />
+  ) : null
+
   if (!sessionChecked || (!isAuthed && (!ssoError || ssoRetrying))) {
     return (
-      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', fontSize: 15, padding: 24, textAlign: 'center' }}>
-        Đang đồng bộ phiên đăng nhập tập trung MiniSSO...
-      </div>
+      <>
+        <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', fontSize: 15, padding: 24, textAlign: 'center' }}>
+          Đang đồng bộ phiên đăng nhập tập trung MiniSSO...
+        </div>
+        {authModalEl}
+      </>
     )
   }
 
   if (!isAuthed) {
     return (
-      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', padding: 24 }}>
-        <div className="card" style={{ maxWidth: 420, width: '100%', textAlign: 'center', marginBottom: 0 }}>
-          <h2 className="card-title" style={{ marginBottom: 8 }}>MiniHTC Enterprise ERP</h2>
-          <div className="flash err" style={{ justifyContent: 'center' }}>Lỗi đăng nhập MiniSSO: {ssoError}</div>
-          <button type="button" className="btn" onClick={() => startSsoLogin(session?.ssoLoginUrl)}>
-            Đăng nhập qua MiniSSO
-          </button>
+      <>
+        <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', padding: 24 }}>
+          <div className="card" style={{ maxWidth: 420, width: '100%', textAlign: 'center', marginBottom: 0 }}>
+            <h2 className="card-title" style={{ marginBottom: 8 }}>MiniHTC Enterprise ERP</h2>
+            <div className="flash err" style={{ justifyContent: 'center' }}>Lỗi đăng nhập MiniSSO: {ssoError}</div>
+            <div className="row" style={{ justifyContent: 'center', gap: 8 }}>
+              <button type="button" className="btn" onClick={() => startSsoLogin(session?.ssoLoginUrl)}>
+                Đăng nhập qua MiniSSO
+              </button>
+              <button type="button" className="btn ghost" onClick={() => setShowAuth(true)}>
+                Tài khoản nội bộ / API Key
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+        {authModalEl}
+      </>
     )
   }
 
@@ -439,17 +464,7 @@ function Shell() {
         onNavigate={p => nav(p)}
       />
 
-      {showAuth && (
-        <AuthModal
-          session={session}
-          onClose={() => setShowAuth(false)}
-          onSuccess={() => {
-            setSession(getSessionState())
-            setUser(getAuthUser())
-            setShowAuth(false)
-          }}
-        />
-      )}
+      {authModalEl}
 
       <VinaCopilotDrawer
         key={`${session?.tenant || 'default'}-${user?.sub || user?.role || 'guest'}`}

@@ -39,9 +39,10 @@ public static class FullParityEndpoints
             JsonElement body,
             HtcParityStoreService store,
             AppDbContext db,
+            ITenantContext t,
             CancellationToken ct) =>
         {
-            var created = await store.CreateAsync(db, screenCode, body, ct);
+            var created = await store.CreateAsync(db, t.OrgId, screenCode, body, ct);
             return Results.Ok(created);
         });
 
@@ -51,9 +52,10 @@ public static class FullParityEndpoints
             JsonElement body,
             HtcParityStoreService store,
             AppDbContext db,
+            ITenantContext t,
             CancellationToken ct) =>
         {
-            var updated = await store.UpdateAsync(db, screenCode, id, body, ct);
+            var updated = await store.UpdateAsync(db, t.OrgId, screenCode, id, body, ct);
             return updated is null
                 ? Results.NotFound(new { error = $"Không tìm thấy bản ghi #{id} trên màn hình '{screenCode}'." })
                 : Results.Ok(updated);
@@ -64,9 +66,10 @@ public static class FullParityEndpoints
             long id,
             HtcParityStoreService store,
             AppDbContext db,
+            ITenantContext t,
             CancellationToken ct) =>
         {
-            var ok = await store.DeleteAsync(db, screenCode, id, ct);
+            var ok = await store.DeleteAsync(db, t.OrgId, screenCode, id, ct);
             return ok
                 ? Results.Ok(new { deleted = true, id, screenCode })
                 : Results.NotFound(new { error = $"Không tìm thấy bản ghi #{id} trên màn hình '{screenCode}'." });

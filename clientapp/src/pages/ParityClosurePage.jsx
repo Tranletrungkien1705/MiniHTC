@@ -4,7 +4,7 @@
  * Báo cáo quản trị bổ sung, Mẫu in dịch vụ/phụ tùng, và Danh mục màn hình nghiệp vụ.
  */
 import React, { useCallback, useEffect, useState } from 'react'
-import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, fmtNum, getApiKey, isAuthenticated, todayIso } from '../api'
+import { api, apiFetch, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, fmtNum, isAuthenticated, todayIso } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 import { Icon } from '../components/EnterprisePrimitives'
@@ -165,11 +165,11 @@ export default function ParityClosurePage({ initialScreen = '' }) {
   }
 
   const loadErrAndWs = async () => {
+    if (!(await isAuthenticated())) return
     try {
-      const hdrs = { 'X-Api-Key': getApiKey() }
       const [er, wr] = await Promise.all([
-        fetch('/api/v1/error-codes', { credentials: 'same-origin', headers: hdrs }).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))),
-        fetch('/api/v1/ws/catalog', { credentials: 'same-origin', headers: hdrs }).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))),
+        apiFetch('/api/v1/error-codes'),
+        apiFetch('/api/v1/ws/catalog'),
       ])
       setErrCodes(Array.isArray(er?.items) ? er.items : [])
       setErrMeta({ total: er?.total ?? 493, modules: er?.modules || [], moduleCounts: er?.moduleCounts || {} })
@@ -418,15 +418,11 @@ export default function ParityClosurePage({ initialScreen = '' }) {
     }
     setWsBusyRoute(item.route)
     try {
-      const res = await fetch(item.route, {
-        credentials: 'same-origin',
-        headers: { 'X-Api-Key': getApiKey() },
-      })
-      const json = await res.json().catch(() => null)
+      const json = await apiFetch(item.route)
       setWsTestModal({
-        title: `${item.methodName} (HTTP ${res.status})`,
+        title: `${item.methodName} (HTTP 200)`,
         route: item.route,
-        status: res.ok ? `Thành công (${json?.count ?? json?.items?.length ?? 0} bản ghi)` : `Lỗi HTTP ${res.status}`,
+        status: `Thành công (${json?.count ?? json?.items?.length ?? 0} bản ghi)`,
         payloadText: JSON.stringify(json, null, 2),
       })
     } catch (e) {
