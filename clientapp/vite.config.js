@@ -14,6 +14,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const p = id.replace(/\\/g, '/');
+          if (p.includes('/node_modules/three/')) return 'three';
           if (p.includes('/node_modules/')) {
             if (
               p.includes('/node_modules/react/') ||

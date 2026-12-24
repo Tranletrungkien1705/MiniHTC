@@ -283,16 +283,17 @@ public sealed class HtcCopilotAndConsentTests
     public async Task ConsentEndpoints_ShouldEnforceTier1_PersistExportAndRevokeTier2()
     {
         await using var host = await HtcCopilotTestHost.CreateAsync();
+        using var client = host.CreateRoleClient("Sales", "htc-u1");
 
-        var policyRes = await host.BaseClient.GetAsync("/api/v1/consent/policy");
+        var policyRes = await client.GetAsync("/api/v1/consent/policy");
         Assert.Equal(HttpStatusCode.OK, policyRes.StatusCode);
         var policyText = await policyRes.Content.ReadAsStringAsync();
         Assert.Contains("2026.1", policyText);
 
-        var badRes = await host.BaseClient.PostAsJsonAsync("/api/v1/consent/accept", new
+        var badRes = await client.PostAsJsonAsync("/api/v1/consent/accept", new
         {
             userId = "htc-u1",
-            email = "sales@vinacore.vn",
+            email = "htc-u1@minihtc.local",
             fullName = "Nguyễn Văn Sales",
             role = "Sales",
             systemCode = "MiniHTC",
@@ -303,10 +304,10 @@ public sealed class HtcCopilotAndConsentTests
         var badJson = await badRes.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("CONSENT_TIER1_REQUIRED", badJson.GetProperty("error").GetString());
 
-        var okRes = await host.BaseClient.PostAsJsonAsync("/api/v1/consent/accept", new
+        var okRes = await client.PostAsJsonAsync("/api/v1/consent/accept", new
         {
             userId = "htc-u1",
-            email = "sales@vinacore.vn",
+            email = "htc-u1@minihtc.local",
             fullName = "Nguyễn Văn Sales",
             phone = "0903123456",
             role = "Sales",
@@ -316,24 +317,24 @@ public sealed class HtcCopilotAndConsentTests
         });
         Assert.Equal(HttpStatusCode.OK, okRes.StatusCode);
 
-        var meRes = await host.BaseClient.GetAsync("/api/v1/consent/me?userId=htc-u1");
+        var meRes = await client.GetAsync("/api/v1/consent/me");
         Assert.Equal(HttpStatusCode.OK, meRes.StatusCode);
         var meJson = await meRes.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(meJson.GetProperty("hasAcceptedTier1").GetBoolean());
         Assert.True(meJson.GetProperty("hasAcceptedTier2").GetBoolean());
 
-        var exportRes = await host.BaseClient.GetAsync("/api/v1/consent/export?userId=htc-u1");
+        var exportRes = await client.GetAsync("/api/v1/consent/export");
         Assert.Equal(HttpStatusCode.OK, exportRes.StatusCode);
-        Assert.Contains("sales@vinacore.vn", await exportRes.Content.ReadAsStringAsync());
+        Assert.Contains("htc-u1@minihtc.local", await exportRes.Content.ReadAsStringAsync());
 
-        var revokeRes = await host.BaseClient.PostAsJsonAsync("/api/v1/consent/revoke", new
+        var revokeRes = await client.PostAsJsonAsync("/api/v1/consent/revoke", new
         {
             userId = "htc-u1",
             revokeTier2Only = true
         });
         Assert.Equal(HttpStatusCode.OK, revokeRes.StatusCode);
 
-        var afterRevoke = await host.BaseClient.GetFromJsonAsync<JsonElement>("/api/v1/consent/me?userId=htc-u1");
+        var afterRevoke = await client.GetFromJsonAsync<JsonElement>("/api/v1/consent/me");
         Assert.True(afterRevoke.GetProperty("hasAcceptedTier1").GetBoolean());
         Assert.False(afterRevoke.GetProperty("hasAcceptedTier2").GetBoolean());
     }

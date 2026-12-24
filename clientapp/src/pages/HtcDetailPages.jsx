@@ -35,7 +35,7 @@ function daysUntil(dateVal) {
   return Math.round((d.getTime() - now.getTime()) / 86400000)
 }
 
-function makeSpecimenSvg({ title, subtitle, code, lines = [], accent = '#00703c' }) {
+function makeSpecimenSvg({ title, subtitle, code, lines = [], accent = '#364ba7' }) {
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const rowsSvg = lines.slice(0, 6).map((l, idx) => (
     `<g transform="translate(36, ${175 + idx * 44})">
@@ -297,7 +297,7 @@ export function HtcSalesDetailPage() {
           specCode: l.specCode || '',
           colorCode: l.colorCode || '',
           requestedQuantity: Number(l.requestedQuantity) || 1,
-          approvedQuantity: Number(l.approvedQuantity ?? l.requestedQuantity) || 1,
+          approvedQuantity: Number(l.approvedQuantity ?? l.requestedQuantity ?? 1),
           unitPriceInit: Number(l.unitPriceInit ?? l.unitPrice) >= 1 ? Number(l.unitPriceInit ?? l.unitPrice) : 650000000,
           yearProduction: l.yearProduction || '',
           approvedDate: todayIso(),

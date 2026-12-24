@@ -690,8 +690,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> opt) : DbContext
     public DbSet<StoFMaintainMain> StoFMaintainMains => Set<StoFMaintainMain>();
     public DbSet<CtmVisit> CtmVisits => Set<CtmVisit>();
     public DbSet<DriveTest> DriveTests => Set<DriveTest>();
+    public DbSet<RecordMedia> RecordMedia => Set<RecordMedia>();
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<RecordMedia>().HasIndex(x => new { x.OrgId, x.Kind, x.RecordKey }).IsUnique();
         // #149: Sys_ValidateId — nguồn dùng CHÍNH khoá chính làm khoá chống trùng lệnh.
         b.Entity<SysValidateId>().HasKey(x => new { x.OrgId, x.ValidateId });
         b.Entity<Org>().HasIndex(x => x.ApiKey).IsUnique();

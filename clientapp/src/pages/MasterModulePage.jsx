@@ -4,11 +4,12 @@ import { api, exportTablePdf, exportTableXlsx, isAuthenticated } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, Flash, Modal, PageHeader, Pager, PickerField, ScreenListPanel, StatusBadge, TabBar, useClientPager, useQueryTab } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
+import { getMedia, pickMedia, saveMedia, useRecordMedia } from '../recordMedia'
 
 function splitMediaList(raw = '') {
   const s = String(raw || '').trim()
   if (!s) return []
-  return s.split(/(?:\r?\n|;\s*(?=https?:|data:|\/)|,\s*(?=https?:|data:|\/))/i).map(x => x.trim()).filter(Boolean)
+  return s.split(/(?:\r?\n|;\s*(?=https?:|data:|\/)|(?<!base64),\s*(?=https?:|data:|\/))/i).map(x => x.trim()).filter(Boolean)
 }
 
 function isVideoMediaSrc(src = '') {
@@ -26,26 +27,6 @@ function buildHtcModelSvgDataUrl(code = '', name = '') {
   const n = String(name || 'Model Hyundai').slice(0, 22).replace(/[<>&"']/g, '')
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 96"><defs><linearGradient id="h" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#002c5f"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs><rect width="160" height="96" rx="10" fill="url(#h)"/><path d="M26 66 C30 56 42 50 56 48 L74 36 C84 31 100 30 116 33 L134 40 C141 44 146 53 148 64 L26 66 Z" fill="#93c5fd" fill-opacity="0.88"/><circle cx="54" cy="68" r="10" fill="#0f172a" stroke="#e2e8f0" stroke-width="2"/><circle cx="122" cy="68" r="10" fill="#0f172a" stroke="#e2e8f0" stroke-width="2"/><text x="12" y="22" font-family="Segoe UI,Arial,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">${c}</text><text x="12" y="88" font-family="Segoe UI,Arial,sans-serif" font-size="9" font-weight="600" fill="#dbeafe">${n}</text></svg>`
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
-}
-
-function getHtcModelMedia(modelCode) {
-  if (!modelCode) return { imageUrl: '', mediaUrls: '' }
-  try {
-    const raw = localStorage.getItem(`minihtc_model_media_${String(modelCode).toUpperCase()}`)
-    if (raw) return JSON.parse(raw)
-  } catch (err) {
-    console.warn('[MasterModulePage] Không đọc được media model từ localStorage:', err)
-  }
-  return { imageUrl: '', mediaUrls: '' }
-}
-
-function saveHtcModelMedia(modelCode, media) {
-  if (!modelCode) return
-  try {
-    localStorage.setItem(`minihtc_model_media_${String(modelCode).toUpperCase()}`, JSON.stringify(media || {}))
-  } catch (err) {
-    console.warn('[MasterModulePage] Không lưu được media model vào localStorage:', err)
-  }
 }
 
 const MST_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'master')
@@ -86,7 +67,7 @@ export default function MasterModulePage() {
   const [parityPageSize, setParityPageSize] = useState(15)
   const [msg, setMsg] = useState(null)
   const [masterDetail, setMasterDetail] = useState(null)
-  const [mediaTick, setMediaTick] = useState(0)
+  useRecordMedia('model')
   const [tabCounts, setTabCounts] = useState({ dealers: 0, areas: 0, storages: 0, banks: 0 })
 
   // 1. Dealers
@@ -614,12 +595,12 @@ export default function MasterModulePage() {
               <input placeholder="Tên Model" value={mdForm.modelName} onChange={e => setMdForm({ ...mdForm, modelName: e.target.value })} style={{ flex: 1 }} required />
               <button type="submit" className="btn sm">Lưu Model</button>
             </form>
-            <div className="table-wrap" data-media-tick={mediaTick}>
+            <div className="table-wrap">
               <table>
                 <thead><tr><th>Ảnh</th><th>Mã</th><th>Tên Model</th><th>TT</th></tr></thead>
                 <tbody>
                   {modelsPager.slice.map(m => {
-                    const mMedia = getHtcModelMedia(m.modelCode)
+                    const mMedia = getMedia('model', m.modelCode)
                     const thumb = splitMediaList(mMedia.imageUrl)[0] || buildHtcModelSvgDataUrl(m.modelCode, m.modelName)
                     return (
                       <tr key={m.modelCode} className="clickable" onClick={() => setMasterDetail({ kind: 'model', title: `Chi tiết Model: ${m.modelCode}`, data: m })}>
@@ -925,7 +906,7 @@ export default function MasterModulePage() {
               </>
             )}
             {masterDetail.kind === 'model' && (() => {
-              const mMedia = getHtcModelMedia(masterDetail.data.modelCode)
+              const mMedia = getMedia('model', masterDetail.data.modelCode)
               const primaryImg = splitMediaList(mMedia.imageUrl)[0] || buildHtcModelSvgDataUrl(masterDetail.data.modelCode, masterDetail.data.modelName)
               const mediaList = splitMediaList(mMedia.mediaUrls)
               return (
@@ -950,10 +931,7 @@ export default function MasterModulePage() {
                       <input
                         style={{ flex: 1, minWidth: 190 }}
                         value={mMedia.imageUrl}
-                        onChange={e => {
-                          saveHtcModelMedia(masterDetail.data.modelCode, { ...mMedia, imageUrl: e.target.value })
-                          setMediaTick(t => t + 1)
-                        }}
+                        onChange={e => saveMedia('model', masterDetail.data.modelCode, { ...mMedia, imageUrl: e.target.value })}
                         placeholder="URL ảnh Model xe (https://, data:image/...)"
                       />
                       <label className="btn ghost xs" style={{ margin: 0, cursor: 'pointer' }}>
@@ -962,15 +940,7 @@ export default function MasterModulePage() {
                           type="file"
                           accept="image/*"
                           style={{ display: 'none' }}
-                          onChange={ev => {
-                            const file = ev.target.files?.[0]; ev.target.value = ''; if (!file) return
-                            const rd = new FileReader()
-                            rd.onload = () => {
-                              saveHtcModelMedia(masterDetail.data.modelCode, { ...mMedia, imageUrl: String(rd.result || '') })
-                              setMediaTick(t => t + 1)
-                            }
-                            rd.readAsDataURL(file)
-                          }}
+                          onChange={pickMedia(v => saveMedia('model', masterDetail.data.modelCode, { ...mMedia, imageUrl: v }))}
                         />
                       </label>
                     </div>
@@ -978,10 +948,7 @@ export default function MasterModulePage() {
                       <input
                         style={{ flex: 1, minWidth: 190 }}
                         value={mMedia.mediaUrls}
-                        onChange={e => {
-                          saveHtcModelMedia(masterDetail.data.modelCode, { ...mMedia, mediaUrls: e.target.value })
-                          setMediaTick(t => t + 1)
-                        }}
+                        onChange={e => saveMedia('model', masterDetail.data.modelCode, { ...mMedia, mediaUrls: e.target.value })}
                         placeholder="URL Video MP4/WebM hoặc Brochure PDF (ngăn cách ; hoặc xuống dòng)"
                       />
                       <label className="btn ghost xs" style={{ margin: 0, cursor: 'pointer' }}>
@@ -990,16 +957,7 @@ export default function MasterModulePage() {
                           type="file"
                           accept="video/mp4,video/webm,.pdf,application/pdf,image/*"
                           style={{ display: 'none' }}
-                          onChange={ev => {
-                            const file = ev.target.files?.[0]; ev.target.value = ''; if (!file) return
-                            const rd = new FileReader()
-                            rd.onload = () => {
-                              const v = String(rd.result || '')
-                              saveHtcModelMedia(masterDetail.data.modelCode, { ...mMedia, mediaUrls: mMedia.mediaUrls ? `${mMedia.mediaUrls}\n${v}` : v })
-                              setMediaTick(t => t + 1)
-                            }
-                            rd.readAsDataURL(file)
-                          }}
+                          onChange={pickMedia(v => saveMedia('model', masterDetail.data.modelCode, { ...mMedia, mediaUrls: mMedia.mediaUrls ? `${mMedia.mediaUrls}\n${v}` : v }))}
                         />
                       </label>
                     </div>

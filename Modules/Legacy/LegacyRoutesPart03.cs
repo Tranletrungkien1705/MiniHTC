@@ -30,7 +30,7 @@ internal static partial class LegacyRoutesRegistry
             var count = recordCount ?? 200;
             var pattern = string.IsNullOrWhiteSpace(buPattern) ? null : buPattern.Trim().TrimEnd('%').ToUpperInvariant();
 
-            // Luá»“ng TCG náº±m cĂ¹ng báº£ng vá»›i ÄNGT thÆ°á»ng, phĂ¢n biá»‡t báº±ng `TypeCRR` (ná»£ mĂ´ hĂ¬nh Ä‘Ă£ ghi á»Ÿ #B40).
+            // Luồng TCG nằm cùng bảng với ĐNGT thường, phân biệt bằng `TypeCRR` (nợ mô hình đã ghi ở #B40).
             var heads = await db.DocReqs.Where(x => x.OrgId == t.OrgId && x.TypeCRR == "DEALERTCG").AsNoTracking().ToListAsync();
             if (!string.IsNullOrWhiteSpace(drTcgListCode))
             { var k = drTcgListCode.Trim().ToUpperInvariant(); heads = heads.Where(h => h.DocReqNo.ToUpperInvariant().Contains(k)).ToList(); }
@@ -45,7 +45,7 @@ internal static partial class LegacyRoutesRegistry
             { var k = vin.Trim().ToUpperInvariant(); dtls = dtls.Where(x => x.Vin.ToUpperInvariant().Contains(k)).ToList(); }
             if (!string.IsNullOrWhiteSpace(drTcgDtlStatus)) dtls = dtls.Where(x => x.DRDtlStatus == drTcgDtlStatus.Trim()).ToList();
 
-            // `inner join Car_VIN` â€” VIN chÆ°a khai bá»‹ LOáº I.
+            // `inner join Car_VIN` — VIN chưa khai bị LOẠI.
             var vinKeys = dtls.Select(x => x.Vin).Distinct().ToList();
             var cars = await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && vinKeys.Contains(c.VIN)).AsNoTracking().ToListAsync();
             var known = cars.Select(c => c.VIN).ToHashSet();
@@ -54,7 +54,7 @@ internal static partial class LegacyRoutesRegistry
             if (!string.IsNullOrWhiteSpace(carId))
             { var k = carId.Trim().ToUpperInvariant(); dtls = dtls.Where(x => x.Vin.ToUpperInvariant().Contains(k)).ToList(); }
 
-            // Pháº¡m vi BU: nguá»“n dĂ¹ng LEFT JOIN â‡’ **khĂ´ng loáº¡i**. Äo sá»‘ dĂ²ng láº½ ra bá»‹ loáº¡i; chá»‰ lá»c khi báº­t cá».
+            // Phạm vi BU: nguồn dùng LEFT JOIN ⇒ **không loại**. Đo số dòng lẽ ra bị loại; chỉ lọc khi bật cờ.
             var dealers = await db.Dealers.Where(d => d.OrgId == t.OrgId).Select(d => new { d.DealerCode, d.BUCode }).ToListAsync();
             bool InScope(string? dealerCode)
             {
@@ -67,7 +67,7 @@ internal static partial class LegacyRoutesRegistry
             if (enforceBuScope == "1")
                 dtls = dtls.Where(x => InScope(carDealer.TryGetValue(x.Vin, out var dc) ? dc : null)).ToList();
 
-            // PhĂ¢n trang trĂªn `distinct DRTCGListCode`, `order by DRTCGListCode`; MyCount Ä‘áº¿m TRÆ¯á»C khi cáº¯t.
+            // Phân trang trên `distinct DRTCGListCode`, `order by DRTCGListCode`; MyCount đếm TRƯỚC khi cắt.
             var keptHeadIds = dtls.Select(x => x.DocReqId).ToHashSet();
             heads = heads.Where(h => keptHeadIds.Contains(h.Id)).ToList();
             var orderedNos = heads.Select(h => h.DocReqNo).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
@@ -96,9 +96,9 @@ internal static partial class LegacyRoutesRegistry
                 myCount, recordStart = start, recordCount = count, count = items.Count, items,
                 droppedNoCarVin,
                 outOfScopeCount, buScopeEnforced = enforceBuScope == "1",
-                rbacQuirk = "Nguá»“n dĂ¹ng LEFT JOIN Mst_Dealer nhÆ°ng chĂº thĂ­ch ghi 'Must inner join to filter AbilityOfUser' â‡’ pháº¡m vi BU KHĂ”NG lá»c Ä‘Æ°á»£c. Port giá»¯ Ä‘Ăºng nguá»“n; báº­t enforceBuScope=1 Ä‘á»ƒ lá»c theo Ă½ Ä‘á»‹nh trong chĂº thĂ­ch. Cáº¦N NGHIá»†P Vá»¤ CHá»T.",
-                filterShapes = "LIKE: DRTCGListCode/VIN/CarId Â· 'in': DRTCGListStatus Â· '=': DRTCGDtlStatus Â· khoáº£ng: CreatedDate",
-                joinNote = "inner join Car_VIN â‡’ VIN chÆ°a khai bá»‹ LOáº I; Ä‘iá»u kiá»‡n ConfirmStatus not in ('R','C') náº±m TRONG má»‡nh Ä‘á» on, khĂ´ng loáº¡i cáº£ xe."
+                rbacQuirk = "Nguồn dùng LEFT JOIN Mst_Dealer nhưng chú thích ghi 'Must inner join to filter AbilityOfUser' ⇒ phạm vi BU KHÔNG lọc được. Port giữ đúng nguồn; bật enforceBuScope=1 để lọc theo ý định trong chú thích. CẦN NGHIỆP VỤ CHỐT.",
+                filterShapes = "LIKE: DRTCGListCode/VIN/CarId · 'in': DRTCGListStatus · '=': DRTCGDtlStatus · khoảng: CreatedDate",
+                joinNote = "inner join Car_VIN ⇒ VIN chưa khai bị LOẠI; điều kiện ConfirmStatus not in ('R','C') nằm TRONG mệnh đề on, không loại cả xe."
             });
         }).RequireAuthorization();
 
@@ -109,45 +109,45 @@ internal static partial class LegacyRoutesRegistry
             // `..._TableDetailBeBlank`
             var vins = (dto.Vins ?? new()).Where(v => !string.IsNullOrWhiteSpace(v))
                 .Select(v => v.Trim().ToUpperInvariant()).ToList();
-            if (vins.Count == 0) return Results.BadRequest(new { error = "Car_DocReqTCGDtlDelete_ByDealer_TableDetailBeBlank", message = "ChÆ°a chá»n xe nĂ o Ä‘á»ƒ xoĂ¡." });
+            if (vins.Count == 0) return Results.BadRequest(new { error = "Car_DocReqTCGDtlDelete_ByDealer_TableDetailBeBlank", message = "Chưa chọn xe nào để xoá." });
             // `..._DuplicateKeyDetail`
             var dup = vins.GroupBy(v => v).FirstOrDefault(g => g.Count() > 1);
-            if (dup != null) return Results.BadRequest(new { error = "Car_DocReqTCGDtlDelete_ByDealer_DuplicateKeyDetail", vin = dup.Key, message = $"VIN {dup.Key} bá»‹ trĂ¹ng trong danh sĂ¡ch!" });
+            if (dup != null) return Results.BadRequest(new { error = "Car_DocReqTCGDtlDelete_ByDealer_DuplicateKeyDetail", vin = dup.Key, message = $"VIN {dup.Key} bị trùng trong danh sách!" });
             vins = vins.Distinct().ToList();
 
             var d = await db.DocReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DocReqNo == no);
             if (d is null) return Results.NotFound(new { error = "CommonAppData_Car_DocReqDtlNotFound", no });
-            // `myCar_CheckCar_DocReqTCGList(â€¦, Flag.Active, Stage.Pending)` â€” theo CODE lĂ  "P", khĂ´ng pháº£i "C".
+            // `myCar_CheckCar_DocReqTCGList(…, Flag.Active, Stage.Pending)` — theo CODE là "P", không phải "C".
             if (d.Status != "P")
                 return Results.BadRequest(new
                 {
                     error = "CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched",
-                    message = $"Äá» nghá»‹ TCG Ä‘ang á»Ÿ '{d.Status}' â€” chá»‰ xoĂ¡ Ä‘Æ°á»£c khi Ä‘ang chá» duyá»‡t 'P'.",
+                    message = $"Đề nghị TCG đang ở '{d.Status}' — chỉ xoá được khi đang chờ duyệt 'P'.",
                     guard = "myCar_CheckCar_DocReqTCGList(Stage.Pending)",
-                    sourceQuirk = "ChĂº thĂ­ch nguá»“n viáº¿t 'chá»‰ xĂ³a Äá» nghá»‹ á»Ÿ tráº¡ng thĂ¡i C' nhÆ°ng THAM Sá» thá»±c lĂ  Stage.Pending â€” port theo CODE."
+                    sourceQuirk = "Chú thích nguồn viết 'chỉ xóa Đề nghị ở trạng thái C' nhưng THAM SỐ thực là Stage.Pending — port theo CODE."
                 });
 
             var lines = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId == d.Id && vins.Contains(x.Vin)).ToListAsync();
             foreach (var vin in vins)
             {
-                // `myCar_CheckCar_DocReqTCGDtl(â€¦, Flag.Active, Stage.Pending)`
+                // `myCar_CheckCar_DocReqTCGDtl(…, Flag.Active, Stage.Pending)`
                 var line = lines.FirstOrDefault(x => x.Vin == vin);
-                if (line is null) return Results.BadRequest(new { error = "CommonAppData_Car_DocReqDtlNotFound", vin, message = $"Xe {vin} khĂ´ng náº±m trong Ä‘á» nghá»‹ {no}." });
+                if (line is null) return Results.BadRequest(new { error = "CommonAppData_Car_DocReqDtlNotFound", vin, message = $"Xe {vin} không nằm trong đề nghị {no}." });
                 if (line.DRDtlStatus != "P")
-                    return Results.BadRequest(new { error = "CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", vin, message = $"Xe {vin} Ä‘ang á»Ÿ '{line.DRDtlStatus}' â€” luá»“ng TCG chá»‰ xoĂ¡ Ä‘Æ°á»£c dĂ²ng Ä‘ang 'P'.", note = "KhĂ¡c luá»“ng thÆ°á»ng: á»Ÿ Ä‘Ă³ pháº£i HUá»¶ vá» 'C' trÆ°á»›c rá»“i má»›i xoĂ¡ (#B31)." });
+                    return Results.BadRequest(new { error = "CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", vin, message = $"Xe {vin} đang ở '{line.DRDtlStatus}' — luồng TCG chỉ xoá được dòng đang 'P'.", note = "Khác luồng thường: ở đó phải HUỶ về 'C' trước rồi mới xoá (#B31)." });
             }
 
             db.DocReqCars.RemoveRange(lines);
             await db.SaveChangesAsync();
 
-            // "Ká»¹ thuáº­t lá»c ngÆ°á»£c": háº¿t dĂ²ng thĂ¬ xoĂ¡ luĂ´n Ä‘áº§u Ä‘á» nghá»‹.
+            // "Kỹ thuật lọc ngược": hết dòng thì xoá luôn đầu đề nghị.
             var remain = await db.DocReqCars.CountAsync(x => x.OrgId == t.OrgId && x.DocReqId == d.Id);
             var headerDeleted = false;
             string? headerStatusNew = null;
             if (remain == 0) { db.DocReqs.Remove(d); await db.SaveChangesAsync(); headerDeleted = true; }
             else
             {
-                // `SetStatusCar_DocReqTCGList_New20181119(â€¦)` táº¡i `:85481` â€” cĂ¹ng hĂ m rollup cá»§a #B40.
+                // `SetStatusCar_DocReqTCGList_New20181119(…)` tại `:85481` — cùng hàm rollup của #B40.
                 var allDtl = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId == d.Id)
                     .Select(x => x.DRDtlStatus).ToListAsync();
                 headerStatusNew = RollupDocReqTcgListStatus(allDtl);
@@ -158,8 +158,8 @@ internal static partial class LegacyRoutesRegistry
             {
                 requestNo = no, deleted = vins.Count, vins, remainingCars = remain, headerDeleted,
                 headerStatus = headerDeleted ? null : d.Status, headerStatusChanged = headerStatusNew is not null,
-                rbacNote = "myCommon_CheckHTCDirect á»Ÿ nguá»“n Bá» COMMENT â€” khĂ´ng port (lá»‡nh ByDealer).",
-                headerDeleteRule = "Nguá»“n xoĂ¡ luĂ´n Car_DocReqTCGList khi khĂ´ng cĂ²n Car_DocReqTCGDtl tÆ°Æ¡ng á»©ng."
+                rbacNote = "myCommon_CheckHTCDirect ở nguồn BỊ COMMENT — không port (lệnh ByDealer).",
+                headerDeleteRule = "Nguồn xoá luôn Car_DocReqTCGList khi không còn Car_DocReqTCGDtl tương ứng."
             });
         }).RequireAuthorization();
 
@@ -169,7 +169,7 @@ internal static partial class LegacyRoutesRegistry
             var d = await db.DocReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DocReqNo == no);
             if (d is null) return Results.NotFound(new { error = "CommonAppData_DocReqNotFound", no });
             var rows = (dto.Rows ?? new()).Where(r => !string.IsNullOrWhiteSpace(r.Vin)).ToList();
-            if (rows.Count == 0) return Results.BadRequest(new { error = "KhĂ´ng cĂ³ dá»¯ liá»‡u Ä‘Æ°á»£c thay Ä‘á»•i" });
+            if (rows.Count == 0) return Results.BadRequest(new { error = "Không có dữ liệu được thay đổi" });
             int updated = 0; var notFound = new List<string>();
             foreach (var r in rows)
             {
@@ -184,23 +184,23 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // đŸ”´ DUYá»†T Cáº¤P 1 á»Ÿ HEADER â€” `CarDocReqApprove1_New20181119` (Biz.HTC.WH.cs:82296-82380). VĂ o tá»« "P".
-        //    â ï¸ Luáº­t ráº½ nhĂ¡nh theo LOáº I Äá»€ NGHá»: `TypeCRR == "NORMAL"` â‡’ **nháº£y tháº³ng "A2"** vĂ  ghi luĂ´n
-        //    ApprovedDate2/By2 (Ä‘á» nghá»‹ thÆ°á»ng duyá»‡t má»™t láº§n lĂ  xong); loáº¡i khĂ¡c chá»‰ lĂªn "A1", cĂ²n pháº£i
-        //    duyá»‡t cáº¥p 2 **theo Tá»ªNG XE**. Port cÅ© cĂ³ submit/complete pháº³ng â€” máº¥t háº³n nhĂ¡nh nĂ y.
+        // 🔴 DUYỆT CẤP 1 ở HEADER — `CarDocReqApprove1_New20181119` (Biz.HTC.WH.cs:82296-82380). Vào từ "P".
+        //    ⚠️ Luật rẽ nhánh theo LOẠI ĐỀ NGHỊ: `TypeCRR == "NORMAL"` ⇒ **nhảy thẳng "A2"** và ghi luôn
+        //    ApprovedDate2/By2 (đề nghị thường duyệt một lần là xong); loại khác chỉ lên "A1", còn phải
+        //    duyệt cấp 2 **theo TỪNG XE**. Port cũ có submit/complete phẳng — mất hẳn nhánh này.
         app.MapPost("/api/docreqs/{no}/approve1", async (string no, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             no = no.Trim().ToUpperInvariant();
             var d = await db.DocReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DocReqNo == no);
             if (d is null) return Results.NotFound(new { error = "CommonAppData_DocReqNotFound", no });
-            if (d.Status != "P") return Results.BadRequest(new { error = "CommonAppData_DRListStatusNotMatched", message = "Chá»‰ duyá»‡t cáº¥p 1 Ä‘á» nghá»‹ Ä‘ang chá» duyá»‡t (P)." });
+            if (d.Status != "P") return Results.BadRequest(new { error = "CommonAppData_DRListStatusNotMatched", message = "Chỉ duyệt cấp 1 đề nghị đang chờ duyệt (P)." });
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
             d.ApprovedDate1 = now; d.ApprovedBy1 = who;
             if (string.Equals(d.TypeCRR, "NORMAL", StringComparison.OrdinalIgnoreCase))
             { d.Status = "A2"; d.ApprovedDate2 = now; d.ApprovedBy2 = who; }
             else d.Status = "A1";
-            // DĂ²ng Ä‘i theo header á»Ÿ bÆ°á»›c nĂ y (nguá»“n duyá»‡t cáº¥p 2 vĂ o tá»« "A1" cá»§a DĂ’NG).
+            // Dòng đi theo header ở bước này (nguồn duyệt cấp 2 vào từ "A1" của DÒNG).
             foreach (var c in await db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId == d.Id && x.DRDtlStatus == "P").ToListAsync())
                 c.DRDtlStatus = d.Status;
             await db.SaveChangesAsync();
@@ -208,48 +208,48 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // đŸ”´ HUá»¶ Cáº¢ Äá»€ NGHá» â€” `CarDocReqListCancel_New20181119` (Biz.HTC.WH.cs:84912-85170).
-        // KhĂ¡c háº³n huá»· tá»«ng xe: chá»‰ vĂ o tá»« **"P"** (Ä‘á» nghá»‹ chÆ°a duyá»‡t), vĂ  **lan tráº¡ng thĂ¡i "C" xuá»‘ng Má»ŒI dĂ²ng**.
+        // 🔴 HUỶ CẢ ĐỀ NGHỊ — `CarDocReqListCancel_New20181119` (Biz.HTC.WH.cs:84912-85170).
+        // Khác hẳn huỷ từng xe: chỉ vào từ **"P"** (đề nghị chưa duyệt), và **lan trạng thái "C" xuống MỌI dòng**.
         app.MapPost("/api/docreqs/{no}/cancel", async (string no, DocReqCarActionDto? dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             no = no.Trim().ToUpperInvariant();
             var d = await db.DocReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DocReqNo == no);
             if (d is null) return Results.NotFound(new { error = "CommonAppData_DocReqNotFound", no });
-            if (d.Status != "P") return Results.BadRequest(new { error = "CommonAppData_DRListStatusNotMatched", message = "Chá»‰ huá»· Ä‘Æ°á»£c Ä‘á» nghá»‹ Ä‘ang chá» duyá»‡t (P)." });
+            if (d.Status != "P") return Results.BadRequest(new { error = "CommonAppData_DRListStatusNotMatched", message = "Chỉ huỷ được đề nghị đang chờ duyệt (P)." });
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
 
-            // đŸ”´ RBAC theo NGÆ¯á»œI Táº O, khĂ´ng theo Ä‘áº¡i lĂ½ ghi trĂªn Ä‘á» nghá»‹: nguá»“n láº¥y `CreatedBy` â†’ Ä‘áº¡i lĂ½ cá»§a
-            //    ngÆ°á»i Ä‘Ă³ â†’ `myCommon_CheckAccessDealerData(BUPattern, BUCode)`. NguyĂªn vÄƒn comment nguá»“n:
-            //    "Äáº¡i lĂ½ Ä‘Æ°á»£c Há»§y Ä‘á» nghá»‹ do Äáº¡i lĂ½ táº¡o ra. KhĂ´ng Ä‘Æ°á»£c há»§y Ä‘á» nghá»‹ do HTC táº¡o há»™".
-            //    â ï¸ MiniHTC chÆ°a cĂ³ táº§ng BUPattern/ability â‡’ táº¡m kiá»ƒm báº±ng chĂ­nh ngÆ°á»i táº¡o; Ä‘Ă£ ghi ná»£ RBAC.
+            // 🔴 RBAC theo NGƯỜI TẠO, không theo đại lý ghi trên đề nghị: nguồn lấy `CreatedBy` → đại lý của
+            //    người đó → `myCommon_CheckAccessDealerData(BUPattern, BUCode)`. Nguyên văn comment nguồn:
+            //    "Đại lý được Hủy đề nghị do Đại lý tạo ra. Không được hủy đề nghị do HTC tạo hộ".
+            //    ⚠️ MiniHTC chưa có tầng BUPattern/ability ⇒ tạm kiểm bằng chính người tạo; đã ghi nợ RBAC.
             if (!string.IsNullOrWhiteSpace(d.CreatedBy) && !string.Equals(d.CreatedBy, who, StringComparison.OrdinalIgnoreCase))
-                return Results.BadRequest(new { error = $"Äá» nghá»‹ do '{d.CreatedBy}' táº¡o â€” báº¡n khĂ´ng huá»· Ä‘Æ°á»£c Ä‘á» nghá»‹ ngÆ°á»i khĂ¡c táº¡o há»™." });
+                return Results.BadRequest(new { error = $"Đề nghị do '{d.CreatedBy}' tạo — bạn không huỷ được đề nghị người khác tạo hộ." });
 
             var cars = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId == d.Id).ToListAsync();
             var vins = cars.Select(x => x.Vin).ToList();
 
-            // Huá»· Ä‘á» nghá»‹ NORMAL thĂ¬ pháº£i huá»· Ä‘á» nghá»‹ SPECIAL cá»§a cĂ¹ng xe TRÆ¯á»C (nguá»“n kiá»ƒm tá»«ng VIN).
+            // Huỷ đề nghị NORMAL thì phải huỷ đề nghị SPECIAL của cùng xe TRƯỚC (nguồn kiểm từng VIN).
             if (string.Equals(d.TypeCRR, "NORMAL", StringComparison.OrdinalIgnoreCase))
             {
                 var specialIds = db.DocReqs.Where(x => x.OrgId == t.OrgId && x.TypeCRR == "SPECIAL" && x.Id != d.Id).Select(x => x.Id);
                 var blocked = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && vins.Contains(x.Vin) && specialIds.Contains(x.DocReqId))
                     .Select(x => x.Vin).FirstOrDefaultAsync();
                 if (blocked != null)
-                    return Results.BadRequest(new { error = "CarDocReqListCancel_ExistAnotherSpecial", vin = blocked, message = $"Xe {blocked} cĂ²n Ä‘á» nghá»‹ loáº¡i Ä‘áº·c biá»‡t â€” pháº£i huá»· Ä‘á» nghá»‹ Ä‘áº·c biá»‡t trÆ°á»›c." });
+                    return Results.BadRequest(new { error = "CarDocReqListCancel_ExistAnotherSpecial", vin = blocked, message = $"Xe {blocked} còn đề nghị loại đặc biệt — phải huỷ đề nghị đặc biệt trước." });
             }
-            // Guard háº¡ nguá»“n: Ä‘á» nghá»‹ giáº£i cháº¥p (ReqDMNo) vĂ  Ä‘á» nghá»‹ hoĂ¡ Ä‘Æ¡n (ReqIVNo).
+            // Guard hạ nguồn: đề nghị giải chấp (ReqDMNo) và đề nghị hoá đơn (ReqIVNo).
             var dm = await db.RedeemRequestLines.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN!)).Select(x => x.VIN).FirstOrDefaultAsync();
-            if (dm != null) return Results.BadRequest(new { error = "CarDocReqListCancel_ExistRedeem", vin = dm, message = $"Xe {dm} Ä‘Ă£ cĂ³ Ä‘á» nghá»‹ giáº£i cháº¥p â€” khĂ´ng huá»· Ä‘Æ°á»£c Ä‘á» nghá»‹ há»“ sÆ¡." });
+            if (dm != null) return Results.BadRequest(new { error = "CarDocReqListCancel_ExistRedeem", vin = dm, message = $"Xe {dm} đã có đề nghị giải chấp — không huỷ được đề nghị hồ sơ." });
             var iv = await db.RedeemInvoiceRequestLines.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN!)).Select(x => x.VIN).FirstOrDefaultAsync();
-            if (iv != null) return Results.BadRequest(new { error = "CarDocReqListCancel_ExistRDInvoice", vin = iv, message = $"Xe {iv} Ä‘Ă£ cĂ³ Ä‘á» nghá»‹ hoĂ¡ Ä‘Æ¡n â€” khĂ´ng huá»· Ä‘Æ°á»£c Ä‘á» nghá»‹ há»“ sÆ¡." });
+            if (iv != null) return Results.BadRequest(new { error = "CarDocReqListCancel_ExistRDInvoice", vin = iv, message = $"Xe {iv} đã có đề nghị hoá đơn — không huỷ được đề nghị hồ sơ." });
 
             var now = DateTime.Now;
             d.Status = "C"; d.CancelDate = now; d.CancelBy = who;
-            // Nguá»“n lan xuá»‘ng Má»ŒI dĂ²ng báº±ng má»™t cĂ¢u update (khĂ´ng lá»c theo tráº¡ng thĂ¡i dĂ²ng).
+            // Nguồn lan xuống MỌI dòng bằng một câu update (không lọc theo trạng thái dòng).
             // #B45 SS12 - ghi luon CancelDate/CancelBy cho DONG (nguon Car_DocReqTCGDtl co hai cot nay)
             foreach (var c in cars) { c.DRDtlStatus = "C"; c.CancelDate = now; c.CancelBy = who; }
 
-            // Nguá»“n gá»­i email thĂ´ng bĂ¡o khi Ä‘á» nghá»‹ do Äáº I LĂ táº¡o (`TypeCRR == DEALER`) â€” nhĂ¡nh dá»… bá»‹ bá» sĂ³t.
+            // Nguồn gửi email thông báo khi đề nghị do ĐẠI LÝ tạo (`TypeCRR == DEALER`) — nhánh dễ bị bỏ sót.
             var mailed = false;
             if (string.Equals(d.TypeCRR, "DEALER", StringComparison.OrdinalIgnoreCase))
             {
@@ -259,23 +259,23 @@ internal static partial class LegacyRoutesRegistry
                     BatchNo = "DRCANCEL" + now.ToString("yyMMddHHmmss"),
                     Email = "",
                     EmailType = "DOCREQ_CANCEL",
-                    Subject = $"Huá»· Ä‘á» nghá»‹ giáº¥y tá» {d.DocReqNo}",
-                    Body = $"Äá» nghá»‹ {d.DocReqNo} (Ä‘áº¡i lĂ½ {d.DealerCode}, {cars.Count} xe) Ä‘Ă£ bá»‹ huá»· bá»Ÿi {who}." + (dto?.Remark is null ? "" : $" LĂ½ do: {dto.Remark}"),
+                    Subject = $"Huỷ đề nghị giấy tờ {d.DocReqNo}",
+                    Body = $"Đề nghị {d.DocReqNo} (đại lý {d.DealerCode}, {cars.Count} xe) đã bị huỷ bởi {who}." + (dto?.Remark is null ? "" : $" Lý do: {dto.Remark}"),
                     DealerCode = d.DealerCode,
-                    Status = "0",   // hĂ ng Ä‘á»£i â€” Ä‘Ăºng cá» nguá»“n, chÆ°a gá»­i
+                    Status = "0",   // hàng đợi — đúng cờ nguồn, chưa gửi
                 });
                 mailed = true;
             }
             await db.SaveChangesAsync();
-            return Results.Ok(new { d.DocReqNo, status = d.Status, statusName = "Huá»·", carsCancelled = cars.Count, mailQueued = mailed });
+            return Results.Ok(new { d.DocReqNo, status = d.Status, statusName = "Huỷ", carsCancelled = cars.Count, mailQueued = mailed });
         }).RequireAuthorization();
 
 
-        // đŸ”´ DUYá»†T Cáº¤P 2 / Tá»ª CHá»I / HUá»¶ â€” nguá»“n thao tĂ¡c theo **Tá»ªNG XE**, khĂ´ng theo cáº£ Ä‘á» nghá»‹:
-        //    `CarDocReqDtlApprove2_New20181119` (82492) Â· `CarDocReqDtlReject_New20181119` (83426) Â·
+        // 🔴 DUYỆT CẤP 2 / TỪ CHỐI / HUỶ — nguồn thao tác theo **TỪNG XE**, không theo cả đề nghị:
+        //    `CarDocReqDtlApprove2_New20181119` (82492) · `CarDocReqDtlReject_New20181119` (83426) ·
         //    `CarDocReqDtlCancel_New20210223` (82986).
-        //    â ï¸ TWIN: WS 32-bit gá»i báº£n Cancel `_New20181119`, cĂ²n **`TERP.WSHTC.64` gá»i `_New20210223`**
-        //    (báº£n 64-bit lĂ  báº£n CI/CD Ä‘ang cháº¡y) â‡’ port theo `_New20210223`.
+        //    ⚠️ TWIN: WS 32-bit gọi bản Cancel `_New20181119`, còn **`TERP.WSHTC.64` gọi `_New20210223`**
+        //    (bản 64-bit là bản CI/CD đang chạy) ⇒ port theo `_New20210223`.
         app.MapPost("/api/docreqs/{no}/cars/{vin}/{action}", async (string no, string vin, string action, DocReqCarActionDto? dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             if (action is not ("approve2" or "reject" or "cancel"))
@@ -290,93 +290,93 @@ internal static partial class LegacyRoutesRegistry
 
             if (action == "approve2")
             {
-                // đŸ”´ Luá»“ng TCG dĂ¹ng hĂ m RIĂNG `CarDocReqTCGDtlApprove2_New20181119` (Biz.HTC.WH.cs:82847-82931):
-                //    vĂ o tá»« **"P"** (khĂ´ng pháº£i "A1") rá»“i lĂªn tháº³ng "A2", vĂ  ghi **Cáº¢ Bá»N** cá»™t duyá»‡t cĂ¹ng lĂºc â€”
-                //    duyá»‡t má»™t láº§n lĂ  qua cáº£ hai cáº¥p.
-                //    â ï¸ Ná»£ cáº¥u trĂºc: nguá»“n Ä‘á»ƒ luá»“ng TCG á»Ÿ **báº£ng RIĂNG** `Car_DocReqTCGList`/`Car_DocReqTCGDtl`
-                //    (cá»™t tráº¡ng thĂ¡i `DRTCGDtlStatus`), MiniHTC Ä‘ang gá»™p chung vĂ  phĂ¢n biá»‡t báº±ng `TypeCRR`.
+                // 🔴 Luồng TCG dùng hàm RIÊNG `CarDocReqTCGDtlApprove2_New20181119` (Biz.HTC.WH.cs:82847-82931):
+                //    vào từ **"P"** (không phải "A1") rồi lên thẳng "A2", và ghi **CẢ BỐN** cột duyệt cùng lúc —
+                //    duyệt một lần là qua cả hai cấp.
+                //    ⚠️ Nợ cấu trúc: nguồn để luồng TCG ở **bảng RIÊNG** `Car_DocReqTCGList`/`Car_DocReqTCGDtl`
+                //    (cột trạng thái `DRTCGDtlStatus`), MiniHTC đang gộp chung và phân biệt bằng `TypeCRR`.
                 if (string.Equals(d.TypeCRR, "DEALERTCG", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (c.DRDtlStatus != "P") return Results.BadRequest(new { error = "CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", message = $"Xe {vin} (luá»“ng TCG) pháº£i Ä‘ang chá» duyá»‡t (P)." });
+                    if (c.DRDtlStatus != "P") return Results.BadRequest(new { error = "CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", message = $"Xe {vin} (luồng TCG) phải đang chờ duyệt (P)." });
                     c.DRDtlStatus = "A2";
                     c.ApprovedDate1 = now; c.ApprovedBy1 = who; c.ApprovedDate2 = now; c.ApprovedBy2 = who;
                     await db.SaveChangesAsync();
 
-                    // ===== #B40 GAP â€” SIDE-EFFECT `SetStatusCar_DocReqTCGList_New20181119` (`Biz.HTC.WH.cs:82627`) =====
-                    // Nguá»“n gá»i ngay sau khi ghi dĂ²ng (`:82936`) Ä‘á»ƒ **TĂNH Láº I tráº¡ng thĂ¡i Äáº¦U Ä‘á» nghá»‹** tá»« tráº¡ng thĂ¡i
-                    // cá»§a Táº¤T Cáº¢ cĂ¡c dĂ²ng. Port cÅ© thiáº¿u háº³n â‡’ Ä‘áº§u Ä‘á» nghá»‹ **Ä‘á»©ng nguyĂªn tráº¡ng thĂ¡i cÅ© mĂ£i mĂ£i**,
-                    // dĂ¹ má»i dĂ²ng Ä‘Ă£ duyá»‡t xong. Chuá»—i `if / else if` â€” **nhĂ¡nh Ä‘áº§u khá»›p lĂ  dá»«ng**, Ä‘Ăºng thá»© tá»±:
-                    //   1. cĂ³ **Báº¤T Ká»²** dĂ²ng "A1"            â†’ "A1"   (má»™t dĂ²ng A1 tháº¯ng táº¥t cáº£)
-                    //   2. `countF + countC == countAll && countF > 0` â†’ "F"
-                    //   3. `countC == countAll`               â†’ "C"
-                    //   4. `countP == countAll`               â†’ "P"
-                    //   5. `countA2 == countAll`              â†’ "A2"
-                    //   6. `countAll == countF + countA2`     â†’ "A2"
-                    //   7. `else`                             â†’ **KHĂ”NG LĂ€M GĂŒ** (thĂ¢n Ä‘Ă£ bá»‹ comment sáº¡ch á»Ÿ nguá»“n)
+                    // ===== #B40 GAP — SIDE-EFFECT `SetStatusCar_DocReqTCGList_New20181119` (`Biz.HTC.WH.cs:82627`) =====
+                    // Nguồn gọi ngay sau khi ghi dòng (`:82936`) để **TÍNH LẠI trạng thái ĐẦU đề nghị** từ trạng thái
+                    // của TẤT CẢ các dòng. Port cũ thiếu hẳn ⇒ đầu đề nghị **đứng nguyên trạng thái cũ mãi mãi**,
+                    // dù mọi dòng đã duyệt xong. Chuỗi `if / else if` — **nhánh đầu khớp là dừng**, đúng thứ tự:
+                    //   1. có **BẤT KỲ** dòng "A1"            → "A1"   (một dòng A1 thắng tất cả)
+                    //   2. `countF + countC == countAll && countF > 0` → "F"
+                    //   3. `countC == countAll`               → "C"
+                    //   4. `countP == countAll`               → "P"
+                    //   5. `countA2 == countAll`              → "A2"
+                    //   6. `countAll == countF + countA2`     → "A2"
+                    //   7. `else`                             → **KHÔNG LÀM GÌ** (thân đã bị comment sạch ở nguồn)
                     var allDtl = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && x.DocReqId == d.Id)
                         .Select(x => x.DRDtlStatus).ToListAsync();
                     var headerStatusNew = RollupDocReqTcgListStatus(allDtl);
                     if (headerStatusNew is not null) { d.Status = headerStatusNew; await db.SaveChangesAsync(); }
                     return Results.Ok(new
                     {
-                        no, vin, status = c.DRDtlStatus, statusName = "Duyá»‡t cáº¥p 2 (TCG, má»™t bÆ°á»›c)",
+                        no, vin, status = c.DRDtlStatus, statusName = "Duyệt cấp 2 (TCG, một bước)",
                         headerStatus = d.Status, headerStatusChanged = headerStatusNew is not null,
-                        rollupRule = "SetStatusCar_DocReqTCGList: A1 náº¿u cĂ³ báº¥t ká»³ dĂ²ng A1; F náº¿u F+C=All vĂ  F>0; C náº¿u toĂ n C; P náº¿u toĂ n P; A2 náº¿u toĂ n A2 hoáº·c F+A2=All; else GIá»® NGUYĂN."
+                        rollupRule = "SetStatusCar_DocReqTCGList: A1 nếu có bất kỳ dòng A1; F nếu F+C=All và F>0; C nếu toàn C; P nếu toàn P; A2 nếu toàn A2 hoặc F+A2=All; else GIỮ NGUYÊN."
                     });
                 }
-                // Nguá»“n: `strRequestStatusListToCheck = Stage.Approved1` â‡’ CHá»ˆ tá»« "A1".
-                if (c.DRDtlStatus != "A1") return Results.BadRequest(new { error = "CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", message = $"Xe {vin} pháº£i á»Ÿ tráº¡ng thĂ¡i duyá»‡t cáº¥p 1 (A1)." });
+                // Nguồn: `strRequestStatusListToCheck = Stage.Approved1` ⇒ CHỈ từ "A1".
+                if (c.DRDtlStatus != "A1") return Results.BadRequest(new { error = "CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", message = $"Xe {vin} phải ở trạng thái duyệt cấp 1 (A1)." });
                 c.DRDtlStatus = "A2"; c.ApprovedDate2 = now; c.ApprovedBy2 = who;
                 await db.SaveChangesAsync();
-                return Results.Ok(new { no, vin, status = c.DRDtlStatus, statusName = "Duyá»‡t cáº¥p 2" });
+                return Results.Ok(new { no, vin, status = c.DRDtlStatus, statusName = "Duyệt cấp 2" });
             }
 
-            // Hai nhĂ¡nh cĂ²n láº¡i Ä‘á»u yĂªu cáº§u HEADER thuá»™c "P,A1,A2,F" (nguá»“n guard cáº£ hai táº§ng).
+            // Hai nhánh còn lại đều yêu cầu HEADER thuộc "P,A1,A2,F" (nguồn guard cả hai tầng).
             if (d.Status is not ("P" or "A1" or "A2" or "F"))
-                return Results.BadRequest(new { error = "CommonAppData_DRListStatusNotMatched", message = $"Äá» nghá»‹ Ä‘ang á»Ÿ tráº¡ng thĂ¡i '{d.Status}' â€” khĂ´ng thao tĂ¡c Ä‘Æ°á»£c." });
+                return Results.BadRequest(new { error = "CommonAppData_DRListStatusNotMatched", message = $"Đề nghị đang ở trạng thái '{d.Status}' — không thao tác được." });
 
             if (action == "reject")
             {
-                // đŸ”´ Nguá»“n cho tá»« chá»‘i CHá»ˆ tá»« "A2" â€” tá»©c lĂ  **tá»« chá»‘i SAU khi Ä‘Ă£ duyá»‡t cáº¥p 2**, khĂ´ng pháº£i trÆ°á»›c.
-                if (c.DRDtlStatus != "A2") return Results.BadRequest(new { error = "CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", message = $"Xe {vin} chá»‰ tá»« chá»‘i Ä‘Æ°á»£c sau khi Ä‘Ă£ duyá»‡t cáº¥p 2 (A2)." });
+                // 🔴 Nguồn cho từ chối CHỈ từ "A2" — tức là **từ chối SAU khi đã duyệt cấp 2**, không phải trước.
+                if (c.DRDtlStatus != "A2") return Results.BadRequest(new { error = "CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", message = $"Xe {vin} chỉ từ chối được sau khi đã duyệt cấp 2 (A2)." });
                 c.DRDtlStatus = "R"; c.RejectDate = now; c.RejectBy = who; c.Remark = dto?.Remark;
                 await db.SaveChangesAsync();
-                return Results.Ok(new { no, vin, status = c.DRDtlStatus, statusName = "Tá»« chá»‘i" });
+                return Results.Ok(new { no, vin, status = c.DRDtlStatus, statusName = "Từ chối" });
             }
 
-            // cancel: dĂ²ng pháº£i thuá»™c "A1,A2" + 3 rĂ ng buá»™c háº¡ nguá»“n cá»§a nguá»“n.
+            // cancel: dòng phải thuộc "A1,A2" + 3 ràng buộc hạ nguồn của nguồn.
             if (c.DRDtlStatus is not ("A1" or "A2"))
-                return Results.BadRequest(new { error = "CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", message = $"Xe {vin} chá»‰ huá»· Ä‘Æ°á»£c khi Ä‘ang á»Ÿ A1 hoáº·c A2." });
-            // (1) ÄĂ£ phĂ¡t hĂ nh hoĂ¡ Ä‘Æ¡n HTC hoáº·c TCG cho xe â‡’ cáº¥m huá»·.
+                return Results.BadRequest(new { error = "CommonAppData_Car_DocReqDtl_DRDtlStatusNotMatched", message = $"Xe {vin} chỉ huỷ được khi đang ở A1 hoặc A2." });
+            // (1) Đã phát hành hoá đơn HTC hoặc TCG cho xe ⇒ cấm huỷ.
             if (await db.InvoiceLines.AnyAsync(x => x.OrgId == t.OrgId && x.Vin == vin))
-                return Results.BadRequest(new { error = "CarDocReqDtlCancel_ExistInvoice", message = $"Xe {vin} Ä‘Ă£ cĂ³ hoĂ¡ Ä‘Æ¡n â€” khĂ´ng huá»· Ä‘Æ°á»£c Ä‘á» nghá»‹ há»“ sÆ¡." });
-            // (2) ÄĂ£ cĂ³ Ä‘á» nghá»‹ giáº£i cháº¥p (`ReqDMNo`) â‡’ cáº¥m.
+                return Results.BadRequest(new { error = "CarDocReqDtlCancel_ExistInvoice", message = $"Xe {vin} đã có hoá đơn — không huỷ được đề nghị hồ sơ." });
+            // (2) Đã có đề nghị giải chấp (`ReqDMNo`) ⇒ cấm.
             if (await db.RedeemRequestLines.AnyAsync(x => x.OrgId == t.OrgId && x.VIN == vin))
-                return Results.BadRequest(new { error = "CarDocReqDtlCancel_ExistRedeem", message = $"Xe {vin} Ä‘Ă£ cĂ³ Ä‘á» nghá»‹ giáº£i cháº¥p â€” khĂ´ng huá»· Ä‘Æ°á»£c." });
-            // (3) Xe Ä‘ang náº±m trong má»™t Ä‘á» nghá»‹ loáº¡i SPECIAL khĂ¡c â‡’ cáº¥m.
+                return Results.BadRequest(new { error = "CarDocReqDtlCancel_ExistRedeem", message = $"Xe {vin} đã có đề nghị giải chấp — không huỷ được." });
+            // (3) Xe đang nằm trong một đề nghị loại SPECIAL khác ⇒ cấm.
             var specialIds = db.DocReqs.Where(x => x.OrgId == t.OrgId && x.TypeCRR == "SPECIAL" && x.Id != d.Id).Select(x => x.Id);
             if (await db.DocReqCars.AnyAsync(x => x.OrgId == t.OrgId && x.Vin == vin && specialIds.Contains(x.DocReqId)))
-                return Results.BadRequest(new { error = "CarDocReqDtlCancel_ExistAnotherSpecial", message = $"Xe {vin} Ä‘ang thuá»™c má»™t Ä‘á» nghá»‹ loáº¡i Ä‘áº·c biá»‡t khĂ¡c â€” khĂ´ng huá»· Ä‘Æ°á»£c." });
+                return Results.BadRequest(new { error = "CarDocReqDtlCancel_ExistAnotherSpecial", message = $"Xe {vin} đang thuộc một đề nghị loại đặc biệt khác — không huỷ được." });
             c.DRDtlStatus = "C"; c.Remark = dto?.Remark; c.CancelDate = DateTime.Now; c.CancelBy = user.Identity?.Name ?? "system";   // #B45 SS12
             await db.SaveChangesAsync();
-            return Results.Ok(new { no, vin, status = c.DRDtlStatus, statusName = "Huá»·" });
+            return Results.Ok(new { no, vin, status = c.DRDtlStatus, statusName = "Huỷ" });
         }).RequireAuthorization();
 
 
-        // ===== Thiáº¿t láº­p hĂ³a Ä‘Æ¡n theo model (InvoiceSetup â€” port 1:1 FrmMst_InvoiceSetup, 2010.HTC/Admin/Product) =====
+        // ===== Thiết lập hóa đơn theo model (InvoiceSetup — port 1:1 FrmMst_InvoiceSetup, 2010.HTC/Admin/Product) =====
         app.MapGet("/api/invoicesetups", async (AppDbContext db, ITenantContext t, string? active, string? model) =>
         {
             var q = db.InvoiceSetups.Where(s => s.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(active)) q = q.Where(s => s.FlagActive == active);
             if (!string.IsNullOrWhiteSpace(model)) q = q.Where(s => s.ModelCode == model);
-            var items = await q.OrderByDescending(s => s.Id).Take(500).Select(s => new { s.ModelCode, s.FlagInvoiceHTMV, s.FlagInvoiceTCG, s.FlagActive, s.LogLUDateTime, s.LogLUBy, s.CreatedAt }).ToListAsync();   // #1254 Â§12
+            var items = await q.OrderByDescending(s => s.Id).Take(500).Select(s => new { s.ModelCode, s.FlagInvoiceHTMV, s.FlagInvoiceTCG, s.FlagActive, s.LogLUDateTime, s.LogLUBy, s.CreatedAt }).ToListAsync();   // #1254 §12
             return Results.Ok(new { count = items.Count, items });
         }).RequireAuthorization();
 
 
         app.MapPost("/api/invoicesetups", async (InvoiceSetupDto dto, AppDbContext db, ITenantContext t) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.ModelCode)) return Results.BadRequest(new { error = "ChÆ°a nháº­p model." });
+            if (string.IsNullOrWhiteSpace(dto.ModelCode)) return Results.BadRequest(new { error = "Chưa nhập model." });
             var md = dto.ModelCode.Trim().ToUpperInvariant();
             var ex = await db.InvoiceSetups.FirstOrDefaultAsync(s => s.OrgId == t.OrgId && s.ModelCode == md);
             if (ex is not null) { ex.FlagInvoiceHTMV = dto.FlagInvoiceHTMV == "1" ? "1" : "0"; ex.FlagInvoiceTCG = dto.FlagInvoiceTCG == "1" ? "1" : "0"; ex.FlagActive = "1"; await db.SaveChangesAsync(); return Results.Ok(new { ex.ModelCode, updated = true }); }
@@ -386,25 +386,25 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== #185 THIáº¾T Láº¬P HOĂ ÄÆ N theo model â€” cá»¥m `Mst_InvoiceSetup_*` =====
-        // Nguá»“n: `TERP.BizHTC/DataWH/Biz.HTC.WH.cs` (csproj 272) â€” `_CreateMulti` (206588), `_Update` (207257).
-        // BÆ¯á»C 3B: hĂ m `_Update` báº¯t Ä‘áº§u **KHĂC DĂ’NG** (laptop 207257 / mĂ¡y 150 207262) â€” cÄƒn theo Má»C HĂ€M
-        //   (luáº­t #156), vĂ¹ng 160 dĂ²ng md5 `5cdaec42` KHá»P. ÄĂ£ liá»‡t kĂª ranh giá»›i hĂ m: 207257 â†’ 207415.
-        // đŸ”´ TWIN: cá»¥m nĂ y **CHá»ˆ cĂ³ á»Ÿ WS 64-bit** (`_CreateMulti` Â· `_Get` Â· `_Update`); WS 32-bit **khĂ´ng cĂ³ hĂ m nĂ o**.
+        // ===== #185 THIẾT LẬP HOÁ ĐƠN theo model — cụm `Mst_InvoiceSetup_*` =====
+        // Nguồn: `TERP.BizHTC/DataWH/Biz.HTC.WH.cs` (csproj 272) — `_CreateMulti` (206588), `_Update` (207257).
+        // BƯỚC 3B: hàm `_Update` bắt đầu **KHÁC DÒNG** (laptop 207257 / máy 150 207262) — căn theo MỐC HÀM
+        //   (luật #156), vùng 160 dòng md5 `5cdaec42` KHỚP. Đã liệt kê ranh giới hàm: 207257 → 207415.
+        // 🔴 TWIN: cụm này **CHỈ có ở WS 64-bit** (`_CreateMulti` · `_Get` · `_Update`); WS 32-bit **không có hàm nào**.
         //
-        // đŸ”´ CĂ¡ch tĂ¬m ra: danh sĂ¡ch 36 hĂ m field-mask (#184). ÄĂ¢y lĂ  hĂ m thá»© BA Ä‘Æ°á»£c port.
-        //    Port cÅ© chá»‰ cĂ³ POST upsert Ä‘Æ¡n â€” **ghi Cáº¢ HAI cá» má»—i láº§n gá»i**, tá»©c rá»™ng hÆ¡n nguá»“n.
+        // 🔴 Cách tìm ra: danh sách 36 hàm field-mask (#184). Đây là hàm thứ BA được port.
+        //    Port cũ chỉ có POST upsert đơn — **ghi CẢ HAI cờ mỗi lần gọi**, tức rộng hơn nguồn.
         //
-        // đŸ”´ `_CreateMulti` â€” táº¡o HĂ€NG LOáº T, ba guard má»—i dĂ²ng:
-        //    Â· `Mst_InvoiceSetup_CheckDB(..., Flag.No)` â€” model **CHÆ¯A cĂ³** thiáº¿t láº­p (cháº·n trĂ¹ng);
-        //    Â· `Mst_CarModel_CheckDB_New20210604(..., Flag.Yes)` â€” model pháº£i Tá»’N Táº I trong master xe;
-        //    Â· hai cá» pháº£i lĂ  **Ä‘Ăºng "0" hoáº·c "1"**, rá»—ng cÅ©ng lĂ  lá»—i
+        // 🔴 `_CreateMulti` — tạo HÀNG LOẠT, ba guard mỗi dòng:
+        //    · `Mst_InvoiceSetup_CheckDB(..., Flag.No)` — model **CHƯA có** thiết lập (chặn trùng);
+        //    · `Mst_CarModel_CheckDB_New20210604(..., Flag.Yes)` — model phải TỒN TẠI trong master xe;
+        //    · hai cờ phải là **đúng "0" hoặc "1"**, rỗng cũng là lỗi
         //      (`CreateMulti_InvalidFlagInvoiceHTMV` / `_InvalidFlagInvoiceTCG`).
-        //      â ï¸ Port cÅ© dĂ¹ng `dto.X == "1" ? "1" : "0"` â‡’ **nuá»‘t má»i giĂ¡ trá»‹ rĂ¡c thĂ nh "0"** thay vĂ¬ bĂ¡o lá»—i.
+        //      ⚠️ Port cũ dùng `dto.X == "1" ? "1" : "0"` ⇒ **nuốt mọi giá trị rác thành "0"** thay vì báo lỗi.
         app.MapPost("/api/invoicesetups/create-multi", async (InvoiceSetupMultiDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             var rows = (dto.Items ?? new()).Where(x => !string.IsNullOrWhiteSpace(x.ModelCode)).ToList();
-            if (rows.Count == 0) return Results.BadRequest(new { error = "ChÆ°a cĂ³ dĂ²ng thiáº¿t láº­p nĂ o." });   // CreateMulti_TableBlank
+            if (rows.Count == 0) return Results.BadRequest(new { error = "Chưa có dòng thiết lập nào." });   // CreateMulti_TableBlank
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
             var built = new List<InvoiceSetup>();
@@ -412,14 +412,14 @@ internal static partial class LegacyRoutesRegistry
             {
                 var md = r.ModelCode!.Trim().ToUpperInvariant();
                 if (await db.InvoiceSetups.AnyAsync(s => s.OrgId == t.OrgId && s.ModelCode == md))
-                    return Results.BadRequest(new { error = $"Model {md} Ä‘Ă£ cĂ³ thiáº¿t láº­p hoĂ¡ Ä‘Æ¡n.", modelCode = md });
+                    return Results.BadRequest(new { error = $"Model {md} đã có thiết lập hoá đơn.", modelCode = md });
                 if (!await db.CarModelStds.AnyAsync(m => m.OrgId == t.OrgId && m.ModelCode == md))
-                    return Results.BadRequest(new { error = $"Model {md} khĂ´ng tá»“n táº¡i trong danh má»¥c xe.", modelCode = md });
-                // Hai cá» PHáº¢I lĂ  "0" hoáº·c "1" â€” rá»—ng/giĂ¡ trá»‹ láº¡ Ä‘á»u lĂ  Lá»–I, khĂ´ng tá»± quy vá» "0".
+                    return Results.BadRequest(new { error = $"Model {md} không tồn tại trong danh mục xe.", modelCode = md });
+                // Hai cờ PHẢI là "0" hoặc "1" — rỗng/giá trị lạ đều là LỖI, không tự quy về "0".
                 if (r.FlagInvoiceHTMV is not ("0" or "1"))
-                    return Results.BadRequest(new { error = $"Model {md}: cá» hoĂ¡ Ä‘Æ¡n HTMV pháº£i lĂ  \"0\" hoáº·c \"1\".", modelCode = md });
+                    return Results.BadRequest(new { error = $"Model {md}: cờ hoá đơn HTMV phải là \"0\" hoặc \"1\".", modelCode = md });
                 if (r.FlagInvoiceTCG is not ("0" or "1"))
-                    return Results.BadRequest(new { error = $"Model {md}: cá» hoĂ¡ Ä‘Æ¡n TCG pháº£i lĂ  \"0\" hoáº·c \"1\".", modelCode = md });
+                    return Results.BadRequest(new { error = $"Model {md}: cờ hoá đơn TCG phải là \"0\" hoặc \"1\".", modelCode = md });
                 built.Add(new InvoiceSetup { OrgId = t.OrgId, ModelCode = md,
                     FlagInvoiceHTMV = r.FlagInvoiceHTMV!, FlagInvoiceTCG = r.FlagInvoiceTCG!,
                     FlagActive = "1", CreatedAt = now, LogLUDateTime = now, LogLUBy = who });
@@ -430,15 +430,15 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // đŸ”´ `_Update` (207257) â€” FIELD-MASK hai cá»:
+        // 🔴 `_Update` (207257) — FIELD-MASK hai cờ:
         //    `bUpd_FlagInvoiceHTMV = mask.Contains("Mst_InvoiceSetup.FlagInvoiceHTMV".ToUpper())`
         //    `bUpd_FlagInvoiceTCG  = mask.Contains("Mst_InvoiceSetup.FlagInvoiceTCG".ToUpper())`
-        //    Chá»‰ cá» cĂ³ trong mask má»›i Ä‘Æ°á»£c ghi; `LogLUDateTime`/`LogLUBy` **luĂ´n** ghi.
-        //    Guard duy nháº¥t: `Mst_InvoiceSetup_CheckDB(..., Flag.Yes)` â€” báº£n ghi pháº£i tá»“n táº¡i.
-        //    â ï¸ **KHĂ”NG cĂ³ guard theo cá»™t** á»Ÿ lá»‡nh nĂ y (khĂ¡c #184) â€” mask chá»‰ chá»n cá»™t, khĂ´ng kĂ©o theo kiá»ƒm tra.
-        // â ï¸ Lá»†CH CĂ“ CHá»¦ ÄĂCH: nguá»“n ghi `LogLUDateTime` vá»›i format **"yyyyMMddHH:mm:ss"** (thiáº¿u dáº¥u gáº¡ch/khoáº£ng
-        //    tráº¯ng) â€” toĂ n há»‡ dĂ¹ng "yyyy-MM-dd HH:mm:ss" á»Ÿ **671** chá»—, format kia chá»‰ **10** chá»— â‡’ lá»—i gĂµ cá»§a nguá»“n,
-        //    khĂ´ng pháº£i quy Æ°á»›c. Ghi má»‘c báº±ng `DateTime` chuáº©n (luáº­t `C0-ducentesimustricesimussecundus`).
+        //    Chỉ cờ có trong mask mới được ghi; `LogLUDateTime`/`LogLUBy` **luôn** ghi.
+        //    Guard duy nhất: `Mst_InvoiceSetup_CheckDB(..., Flag.Yes)` — bản ghi phải tồn tại.
+        //    ⚠️ **KHÔNG có guard theo cột** ở lệnh này (khác #184) — mask chỉ chọn cột, không kéo theo kiểm tra.
+        // ⚠️ LỆCH CÓ CHỦ ĐÍCH: nguồn ghi `LogLUDateTime` với format **"yyyyMMddHH:mm:ss"** (thiếu dấu gạch/khoảng
+        //    trắng) — toàn hệ dùng "yyyy-MM-dd HH:mm:ss" ở **671** chỗ, format kia chỉ **10** chỗ ⇒ lỗi gõ của nguồn,
+        //    không phải quy ước. Ghi mốc bằng `DateTime` chuẩn (luật `C0-ducentesimustricesimussecundus`).
         app.MapPost("/api/invoicesetups/{model}/update", async (string model, InvoiceSetupUpdateDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             model = model.Trim().ToUpperInvariant();
@@ -470,16 +470,16 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== NgÆ°á»¡ng bĂ¡n hĂ ng â€” â›” #389 Há»¢P NHáº¤T SONG SINH Mst_MngRateTonKhoBanHang: SalesInventoryThreshold â‰¡ MngRateTonKhoBanHang. Báº£n chuáº©n port Ä‘Ăºng
-        // `_Get`/`_Save` (/api/dms40/mngrate-tonkho-banhang). Route nĂ y lĂ  BĂ DANH: GET Ä‘á»c báº£n chuáº©n (FlagActive luĂ´n "1" â€” nguá»“n khĂ´ng cĂ³ cá»);
-        // POST = _Save má»™t dĂ²ng (xoĂ¡ theo khoĂ¡ Ä‘Ă´i rá»“i chĂ¨n, guard nguá»“n ModelCode pháº£i tá»“n táº¡i); /toggle â‡’ 400 (nguá»“n khĂ´ng cĂ³ "táº¯t" â€” muá»‘n bá» thĂ¬ xoĂ¡).
+        // ===== Ngưỡng bán hàng — ⛔ #389 HỢP NHẤT SONG SINH Mst_MngRateTonKhoBanHang: SalesInventoryThreshold ≡ MngRateTonKhoBanHang. Bản chuẩn port đúng
+        // `_Get`/`_Save` (/api/dms40/mngrate-tonkho-banhang). Route này là BÍ DANH: GET đọc bản chuẩn (FlagActive luôn "1" — nguồn không có cờ);
+        // POST = _Save một dòng (xoá theo khoá đôi rồi chèn, guard nguồn ModelCode phải tồn tại); /toggle ⇒ 400 (nguồn không có "tắt" — muốn bỏ thì xoá).
         app.MapGet("/api/salesinvthresholds", async (AppDbContext db, ITenantContext t, string? dealer, string? model, string? active) =>
         {
             var q = db.MngRateTonKhoBanHangs.Where(x => x.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(x => x.DealerCode == dealer);
             if (!string.IsNullOrWhiteSpace(model)) q = q.Where(x => x.ModelCode == model);
             if (active == "0") q = q.Where(x => false);
-            var items = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.ModelCode).Take(500).Select(x => new { x.DealerCode, x.ModelCode, x.NguongBH, FlagActive = "1", x.Remark, x.CreatedDate, x.CreatedBy, x.LogLUDateTime, x.LogLUBy }).ToListAsync();   // #1254 & #Round129 Â§12
+            var items = await q.OrderBy(x => x.DealerCode).ThenBy(x => x.ModelCode).Take(500).Select(x => new { x.DealerCode, x.ModelCode, x.NguongBH, FlagActive = "1", x.Remark, x.CreatedDate, x.CreatedBy, x.LogLUDateTime, x.LogLUBy }).ToListAsync();   // #1254 & #Round129 §12
             return Results.Ok(new { count = items.Count, items, mergedInto = "/api/dms40/mngrate-tonkho-banhang" });
         }).RequireAuthorization();
 
@@ -495,7 +495,7 @@ internal static partial class LegacyRoutesRegistry
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
             var ex = await db.MngRateTonKhoBanHangs.Where(x => x.OrgId == t.OrgId && x.DealerCode == dl && x.ModelCode == md).ToListAsync();
-            db.MngRateTonKhoBanHangs.RemoveRange(ex);   // _Save: xoĂ¡ theo khoĂ¡ Ä‘Ă´i rá»“i chĂ¨n láº¡i
+            db.MngRateTonKhoBanHangs.RemoveRange(ex);   // _Save: xoá theo khoá đôi rồi chèn lại
             var item = new MngRateTonKhoBanHang { OrgId = t.OrgId, DealerCode = dl, ModelCode = md, NguongBH = dto.NguongBH, Remark = dto.Remark,
                 CreatedDate = dto.CreatedDate ?? now, CreatedBy = dto.CreatedBy ?? who,
                 LogLUDateTime = now, LogLUBy = who };
@@ -506,44 +506,44 @@ internal static partial class LegacyRoutesRegistry
 
 
         app.MapPost("/api/salesinvthresholds/{dealer}/{model}/toggle", (string dealer, string model) =>
-            Results.BadRequest(new { error = "Mst_MngRateTonKhoBanHang khĂ´ng cĂ³ cá» hiá»‡u lá»±c â€” muá»‘n bá» thĂ¬ XOĂ (_Save FlagIsDelete=1).", route = "/api/dms40/mngrate-tonkho-banhang/save" })).RequireAuthorization();
+            Results.BadRequest(new { error = "Mst_MngRateTonKhoBanHang không có cờ hiệu lực — muốn bỏ thì XOÁ (_Save FlagIsDelete=1).", route = "/api/dms40/mngrate-tonkho-banhang/save" })).RequireAuthorization();
 
 
-        // ===== Xe tháº¿ cháº¥p táº¡i ngĂ¢n hĂ ng (BankCarMortage â€” port 1:1 FrmBankCarMortage + FrmDeliveryPlan, cá»¥m Bank) =====
-        // MĂ n 1: tra cá»©u list xe Ä‘ang tháº¿ cháº¥p (dealer/bank/vin/socode/ngĂ y giao tĂ i sáº£n).
+        // ===== Xe thế chấp tại ngân hàng (BankCarMortage — port 1:1 FrmBankCarMortage + FrmDeliveryPlan, cụm Bank) =====
+        // Màn 1: tra cứu list xe đang thế chấp (dealer/bank/vin/socode/ngày giao tài sản).
         app.MapGet("/api/bankmortages", async (AppDbContext db, ITenantContext t, string? dealer, string? bank, string? vin, string? soCode, string? guaranteeType, string? active, string? mortageBankPattern) =>
         {
             var q = db.BankCarMortages.Where(m => m.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(m => m.DealerCode == dealer);
             if (!string.IsNullOrWhiteSpace(bank)) q = q.Where(m => m.BankCode == bank || m.MortageBankCode == bank);
             if (!string.IsNullOrWhiteSpace(vin)) q = q.Where(m => m.VIN.Contains(vin!));
-            // đŸ”´ RBAC cá»§a `Bank_CarVIN_Mortage_Get` (TERP.BizBank/Report.cs:1527+) dĂ¹ng BIáº¾N THá»‚ KHĂC:
-            // pattern láº¥y tá»« **`MBBankBUPattern`** (KHĂ”NG pháº£i `MBBankCode`) vĂ  lá»c theo **ngĂ¢n hĂ ng Ä‘ang nháº­n
-            // tháº¿ cháº¥p Cá»¦A XE** (`mb.BankCode = cv.MortageBankCode`) â€” KHĂ”NG ráº½ nhĂ¡nh theo vai trĂ².
+            // 🔴 RBAC của `Bank_CarVIN_Mortage_Get` (TERP.BizBank/Report.cs:1527+) dùng BIẾN THỂ KHÁC:
+            // pattern lấy từ **`MBBankBUPattern`** (KHÔNG phải `MBBankCode`) và lọc theo **ngân hàng đang nhận
+            // thế chấp CỦA XE** (`mb.BankCode = cv.MortageBankCode`) — KHÔNG rẽ nhánh theo vai trò.
             if (!string.IsNullOrWhiteSpace(mortageBankPattern))
             { var pmb = mortageBankPattern!.Trim().Replace("%", ""); q = q.Where(m => m.MortageBankCode.Contains(pmb)); }
             if (!string.IsNullOrWhiteSpace(soCode)) q = q.Where(m => m.SOCode == soCode);
             if (!string.IsNullOrWhiteSpace(guaranteeType)) q = q.Where(m => m.GuaranteeType == guaranteeType);
             if (!string.IsNullOrWhiteSpace(active)) q = q.Where(m => m.FlagActive == active);
             var items = await q.OrderByDescending(m => m.Id).Take(500)
-                .Select(m => new { m.VIN, m.CarId, m.SOCode, m.DealerCode, m.BankCode, m.MortageBankCode, m.ModelCode, m.SpecCode, m.GuaranteeType, m.DeliveryRangeType, m.MortageStartDate, m.DlvStartDate, m.DlvEndDate, m.FlagActive, m.CreatedAt }).ToListAsync();   // #1254 Â§12
+                .Select(m => new { m.VIN, m.CarId, m.SOCode, m.DealerCode, m.BankCode, m.MortageBankCode, m.ModelCode, m.SpecCode, m.GuaranteeType, m.DeliveryRangeType, m.MortageStartDate, m.DlvStartDate, m.DlvEndDate, m.FlagActive, m.CreatedAt }).ToListAsync();   // #1254 §12
             return Results.Ok(new { count = items.Count, items });
         }).RequireAuthorization();
 
 
-        // ÄÄƒng kĂ½/cáº­p nháº­t xe tháº¿ cháº¥p (upsert theo VIN).
+        // Đăng ký/cập nhật xe thế chấp (upsert theo VIN).
         app.MapPost("/api/bankmortages", async (BankMortageDto dto, AppDbContext db, ITenantContext t) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.VIN)) return Results.BadRequest(new { error = "ChÆ°a nháº­p sá»‘ khung (VIN)." });
-            if (string.IsNullOrWhiteSpace(dto.MortageBankCode)) return Results.BadRequest(new { error = "ChÆ°a chá»n ngĂ¢n hĂ ng nháº­n tháº¿ cháº¥p." });
-            // đŸ”´ #186 Sá»¬A BUG Dá»® LIá»†U: `GuaranteeType` KHĂ”NG pháº£i cá» 0/1 mĂ  lĂ  **loáº¡i báº£o lĂ£nh**
-            //    (`TConst.GuaranteeType`, Const.Main.cs:1139): **"BL"** báº£o lĂ£nh Â· **"LCTC"** LC tráº£ cháº­m
-            //    Â· **"LCUP"** LC Upas Â· **"EPLC"**. Port cÅ© Ă©p `dto.GuaranteeType == "1" ? "1" : "0"`
-            //    â‡’ Má»ŒI loáº¡i báº£o lĂ£nh Ä‘á»u thĂ nh "0"/"1" vĂ  guard á»Ÿ #161 (`grtType == "BL"` â‡’ BANKBL,
-            //    `LCTC`/`LCUP` â‡’ BANKLC) **KHĂ”NG BAO GIá»œ khá»›p** â€” bug cĂ¢m LIĂN Cá»¤M.
+            if (string.IsNullOrWhiteSpace(dto.VIN)) return Results.BadRequest(new { error = "Chưa nhập số khung (VIN)." });
+            if (string.IsNullOrWhiteSpace(dto.MortageBankCode)) return Results.BadRequest(new { error = "Chưa chọn ngân hàng nhận thế chấp." });
+            // 🔴 #186 SỬA BUG DỮ LIỆU: `GuaranteeType` KHÔNG phải cờ 0/1 mà là **loại bảo lãnh**
+            //    (`TConst.GuaranteeType`, Const.Main.cs:1139): **"BL"** bảo lãnh · **"LCTC"** LC trả chậm
+            //    · **"LCUP"** LC Upas · **"EPLC"**. Port cũ ép `dto.GuaranteeType == "1" ? "1" : "0"`
+            //    ⇒ MỌI loại bảo lãnh đều thành "0"/"1" và guard ở #161 (`grtType == "BL"` ⇒ BANKBL,
+            //    `LCTC`/`LCUP` ⇒ BANKLC) **KHÔNG BAO GIỜ khớp** — bug câm LIÊN CỤM.
             var gtIn = (dto.GuaranteeType ?? "").Trim().ToUpperInvariant();
             if (gtIn is not ("BL" or "LCTC" or "LCUP" or "EPLC"))
-                return Results.BadRequest(new { error = "Loáº¡i báº£o lĂ£nh pháº£i lĂ  BL | LCTC | LCUP | EPLC." });
+                return Results.BadRequest(new { error = "Loại bảo lãnh phải là BL | LCTC | LCUP | EPLC." });
             var gt = gtIn;
             var range = dto.DeliveryRangeType is "DlvThisWeek" or "DlvNextWeek" ? dto.DeliveryRangeType : "DlvImmediate";
             var vin = dto.VIN.Trim().ToUpperInvariant();
@@ -579,13 +579,13 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // MĂ n 2: Káº¿ hoáº¡ch giao xe (FrmDeliveryPlan) â€” pivot Ä‘áº¿m xe theo khoáº£ng giao Ă— model, lá»c dealer/bank/loáº¡i BL.
+        // Màn 2: Kế hoạch giao xe (FrmDeliveryPlan) — pivot đếm xe theo khoảng giao × model, lọc dealer/bank/loại BL.
         app.MapGet("/api/bankmortages/deliveryplan", async (AppDbContext db, ITenantContext t, string? dealer, string? bank, string? guaranteeType, string? mortageBankPattern) =>
         {
             var q = db.BankCarMortages.Where(m => m.OrgId == t.OrgId && m.FlagActive == "1");
-            // đŸ”´ RBAC cá»§a `Bank_CarVIN_Mortage_Get` (TERP.BizBank/Report.cs:1527+) dĂ¹ng BIáº¾N THá»‚ KHĂC:
-            // pattern láº¥y tá»« **`MBBankBUPattern`** (KHĂ”NG pháº£i `MBBankCode`) vĂ  lá»c theo **ngĂ¢n hĂ ng Ä‘ang nháº­n
-            // tháº¿ cháº¥p Cá»¦A XE** (`mb.BankCode = cv.MortageBankCode`) â€” KHĂ”NG ráº½ nhĂ¡nh theo vai trĂ².
+            // 🔴 RBAC của `Bank_CarVIN_Mortage_Get` (TERP.BizBank/Report.cs:1527+) dùng BIẾN THỂ KHÁC:
+            // pattern lấy từ **`MBBankBUPattern`** (KHÔNG phải `MBBankCode`) và lọc theo **ngân hàng đang nhận
+            // thế chấp CỦA XE** (`mb.BankCode = cv.MortageBankCode`) — KHÔNG rẽ nhánh theo vai trò.
             if (!string.IsNullOrWhiteSpace(mortageBankPattern))
             { var pmb = mortageBankPattern!.Trim().Replace("%", ""); q = q.Where(m => m.MortageBankCode.Contains(pmb)); }
             if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(m => m.DealerCode == dealer);
@@ -595,14 +595,14 @@ internal static partial class LegacyRoutesRegistry
             var pivot = rows.GroupBy(r => r.ModelCode)
                 .Select(g => new
                 {
-                    modelCode = string.IsNullOrEmpty(g.Key) ? "(chÆ°a rĂµ)" : g.Key,
+                    modelCode = string.IsNullOrEmpty(g.Key) ? "(chưa rõ)" : g.Key,
                     giaoNgay = g.Count(x => x.DeliveryRangeType == "DlvImmediate"),
                     trongTuan = g.Count(x => x.DeliveryRangeType == "DlvThisWeek"),
                     tuanToi = g.Count(x => x.DeliveryRangeType == "DlvNextWeek"),
                     total = g.Count()
                 })
                 .OrderByDescending(x => x.total).ToList();
-            return Results.Ok(new { total = rows.Count, byRange = new[] { new { key = "Giao ngay", value = rows.Count(r => r.DeliveryRangeType == "DlvImmediate") }, new { key = "Trong tuáº§n", value = rows.Count(r => r.DeliveryRangeType == "DlvThisWeek") }, new { key = "Tuáº§n tá»›i", value = rows.Count(r => r.DeliveryRangeType == "DlvNextWeek") } }, pivot });
+            return Results.Ok(new { total = rows.Count, byRange = new[] { new { key = "Giao ngay", value = rows.Count(r => r.DeliveryRangeType == "DlvImmediate") }, new { key = "Trong tuần", value = rows.Count(r => r.DeliveryRangeType == "DlvThisWeek") }, new { key = "Tuần tới", value = rows.Count(r => r.DeliveryRangeType == "DlvNextWeek") } }, pivot });
         }).RequireAuthorization();
 
 
@@ -612,20 +612,20 @@ internal static partial class LegacyRoutesRegistry
         app.MapGet("/api/bankgrts/rbac", () => Results.Ok(new
         {
             roles = new[] {
-                new { guaranteeType = "0", name = "NgĂ¢n hĂ ng GIĂM SĂT", filterColumn = "BankCodeMonitor", param = "bankAbilityPattern" },
-                new { guaranteeType = "1", name = "NgĂ¢n hĂ ng PHĂT HĂ€NH", filterColumn = "BankBUCode", param = "buAbilityPattern" } },
-            note = "Nguá»“n Ráº¼ NHĂNH táº§ng lá»c theo vai trĂ² ngĂ¢n hĂ ng (TERP.BizBank/Report.cs:703-713); pattern rá»—ng = xem táº¥t cáº£ (ná»™i bá»™ HTC).",
+                new { guaranteeType = "0", name = "Ngân hàng GIÁM SÁT", filterColumn = "BankCodeMonitor", param = "bankAbilityPattern" },
+                new { guaranteeType = "1", name = "Ngân hàng PHÁT HÀNH", filterColumn = "BankBUCode", param = "buAbilityPattern" } },
+            note = "Nguồn RẼ NHÁNH tầng lọc theo vai trò ngân hàng (TERP.BizBank/Report.cs:703-713); pattern rỗng = xem tất cả (nội bộ HTC).",
         })).RequireAuthorization();
 
         app.MapGet("/api/bankgrts/statuses", () => Results.Ok(new
         {
             guaranteeTypes = new[] { "BL", "LCTC", "LCUP", "EPLC" }.Select(c => new { GuaranteeType = c, GuaranteeTypeName = GuaranteeTypeName(c) }),
             statuses = new[] {
-                new { code = "P", name = "Chá» duyá»‡t" },
-                new { code = "A", name = "ÄĂ£ duyá»‡t" },
-                new { code = "R", name = "Bá»‹ tá»« chá»‘i" } },
+                new { code = "P", name = "Chờ duyệt" },
+                new { code = "A", name = "Đã duyệt" },
+                new { code = "R", name = "Bị từ chối" } },
             warningPeriod = BankGrtWarningPeriod,
-            note = "Duyá»‡t yĂªu cáº§u Term vĂ  TermActual Ä‘á»u >= WarningPeriod; TermWarning = TermActual - WarningPeriod.",
+            note = "Duyệt yêu cầu Term và TermActual đều >= WarningPeriod; TermWarning = TermActual - WarningPeriod.",
         })).RequireAuthorization();
 
 
@@ -639,11 +639,11 @@ internal static partial class LegacyRoutesRegistry
             if (!string.IsNullOrWhiteSpace(status)) q = q.Where(g => g.Status == status);
             if (!string.IsNullOrWhiteSpace(type)) q = q.Where(g => g.GuaranteeType == type);
             if (!string.IsNullOrWhiteSpace(settled)) q = q.Where(g => g.FlagSettled == settled);
-            // đŸ”´ RBAC cá»§a cá»•ng ngĂ¢n hĂ ng (`TERP.BizBank/Report.cs:703-713`) â€” **Ráº¼ NHĂNH THEO VAI TRĂ’**:
-            //   GuaranteeType "0" (NH GIĂM SĂT)  â‡’ lá»c `BankCodeMonitor like @strAbilityOfBank`
-            //   GuaranteeType "1" (NH PHĂT HĂ€NH) â‡’ lá»c `BankBUCode      like @strAbilityOfUser`
-            // Port cÅ© KHĂ”NG cĂ³ táº§ng lá»c nĂ y â‡’ má»™t ngĂ¢n hĂ ng Ä‘Äƒng nháº­p **tháº¥y báº£o lĂ£nh cá»§a má»i ngĂ¢n hĂ ng khĂ¡c**.
-            // Truyá»n pattern rá»—ng = xem táº¥t cáº£ (ngÆ°á»i dĂ¹ng ná»™i bá»™ HTC).
+            // 🔴 RBAC của cổng ngân hàng (`TERP.BizBank/Report.cs:703-713`) — **RẼ NHÁNH THEO VAI TRÒ**:
+            //   GuaranteeType "0" (NH GIÁM SÁT)  ⇒ lọc `BankCodeMonitor like @strAbilityOfBank`
+            //   GuaranteeType "1" (NH PHÁT HÀNH) ⇒ lọc `BankBUCode      like @strAbilityOfUser`
+            // Port cũ KHÔNG có tầng lọc này ⇒ một ngân hàng đăng nhập **thấy bảo lãnh của mọi ngân hàng khác**.
+            // Truyền pattern rỗng = xem tất cả (người dùng nội bộ HTC).
             if (!string.IsNullOrWhiteSpace(bankAbilityPattern))
             {
                 var pm = bankAbilityPattern!.Trim().Replace("%", "");
@@ -656,9 +656,9 @@ internal static partial class LegacyRoutesRegistry
             }
             var items = await q.OrderByDescending(g => g.Id).Take(500).Select(g => new
             {
-                g.GuaranteeNo, g.DealerCode, g.BankCode, g.BankGuaranteeNo, g.GuaranteeType, // biá»ƒu thá»©c CASE (EF khĂ´ng dá»‹ch Ä‘Æ°á»£c local function) â€” cĂ¹ng báº£ng mĂ£ vá»›i GuaranteeTypeName()
-                GuaranteeTypeName = g.GuaranteeType == "BL" ? "Báº£o lĂ£nh" : g.GuaranteeType == "LCTC" ? "LC tráº£ cháº­m" : g.GuaranteeType == "LCUP" ? "LC Upas" : g.GuaranteeType == "EPLC" ? "EPLC" : g.GuaranteeType, g.Term, g.DateOpen, g.DateExpired, g.DateEnd, g.DateRecieveGrtRoot, g.TotalAmount, g.Status, g.FlagSettled, g.CreatedAt,
-                g.CreatedDate, g.CreatedBy,   // #Round124 Â§12: TblGuarantee.CreatedDate/CreatedBy
+                g.GuaranteeNo, g.DealerCode, g.BankCode, g.BankGuaranteeNo, g.GuaranteeType, // biểu thức CASE (EF không dịch được local function) — cùng bảng mã với GuaranteeTypeName()
+                GuaranteeTypeName = g.GuaranteeType == "BL" ? "Bảo lãnh" : g.GuaranteeType == "LCTC" ? "LC trả chậm" : g.GuaranteeType == "LCUP" ? "LC Upas" : g.GuaranteeType == "EPLC" ? "EPLC" : g.GuaranteeType, g.Term, g.DateOpen, g.DateExpired, g.DateEnd, g.DateRecieveGrtRoot, g.TotalAmount, g.Status, g.FlagSettled, g.CreatedAt,
+                g.CreatedDate, g.CreatedBy,   // #Round124 §12: TblGuarantee.CreatedDate/CreatedBy
                 g.ApprovedAt,
                 g.DiscountPmtDate, g.DiscountPmtValue, g.Fee,
                 g.DateEnd_Discount, g.LogLUDateTime, g.LogLUBy,   // #342
@@ -668,23 +668,23 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== #5830 TĂŒM Báº¢O LĂƒNH Má»¨C CHI TIáº¾T (theo xe) â€” `FrmMngGrtDetail` (2021.1.TCMotor) =====
-        // Trace: menu sá»‘ng `FrmMain.cs:1818` â†’ `btnSearch_Click` â†’ `salesSv.Pmt_GuaranteeDetailGet(...)` (13 tham
-        // sá»‘ bá» máº·t client) â†’ `SalesService.cs:6966` xĂ¢y CHUá»–I ÄIá»€U KIá»†N rá»“i gá»i `_dbService.PaymentGuaranteeGet`
-        // (báº£n dá»‹ch vá»¥ chá»‰ CĂ“ á» CĂ‚Y TCMotor â€” `TERP.WSHTC.64/WSHTC.asmx.cs:8433` â†’ biz
-        // `TERP.BizHTC/BizHTC.Payment.cs:1176`, hĂ m "BuildWhere" khá»•ng lá»“ ~45 tham sá»‘ 7 báº£ng, CHá»ˆ má»™t overload).
-        // `/api/bankgrts` (phĂ­a trĂªn) tráº£ HEADER (Ä‘áº¿m `cars`), cĂ²n mĂ n nĂ y cáº§n DĂ’NG CHI TIáº¾T THEO XE â€” khĂ¡c má»©c
-        // dá»¯ liá»‡u, khĂ´ng pháº£i chá»‰ thiáº¿u filter.
-        // Báº£y tham sá»‘ THá»°C Sá»° Ä‘Æ°á»£c client truyá»n (pháº§n cĂ²n láº¡i trong ~45 tham sá»‘ luĂ´n truyá»n rá»—ng, bá» qua, khĂ´ng
-        // bá»‹a thĂªm filter nguá»“n khĂ´ng há» dĂ¹ng á»Ÿ mĂ n nĂ y):
-        //   `grtNo/dealerCode/bankCode/grtBankNo` â†’ `Pmt_Guarantee` (header); `status` LUĂ”N hardcode **"A"**
-        //   (nguá»“n comment dĂ²ng gĂ¡n Ä‘á»™ng, chá»‰ cĂ²n gĂ¡n cá»©ng â€” mĂ n nĂ y CHá»ˆ xem báº£o lĂ£nh Ä‘Ă£ duyá»‡t);
-        //   `dateFrom/dateTo` â†’ khoáº£ng `Pmt_Guarantee.CreatedDate`; `grtType` â†’ `Pmt_Guarantee.GuaranteeType`;
-        //   `tatToan` (0=táº¥t cáº£ Â· 1=Ä‘Ă£ táº¥t toĂ¡n Â· 2=chÆ°a) â†’ `Pmt_Guarantee.DateEnd` is/is not null;
-        //   `carId`/`vin` â†’ **`Car_Car.CarID`/`Car_Car.VIN`** (KHĂ”NG pháº£i cá»™t trĂªn `Pmt_GuaranteeDetail` â€” tham sá»‘
-        //   `strPMGDCarIdConditionList` cá»§a detail luĂ´n truyá»n rá»—ng, dá»… nháº§m);
-        //   `soCode` â†’ `Ord_SalesOrder.SOCode` (qua VIN â†’ `CarVinMaster.SOCode`);
-        //   `actRecordNo` â†’ `Pmt_Payment.AccountingRecordNo` (qua `Pmt_PaymentDetail.GuaranteeNo` rá»“i `PaymentNo`).
+        // ===== #5830 TÌM BẢO LÃNH MỨC CHI TIẾT (theo xe) — `FrmMngGrtDetail` (2021.1.TCMotor) =====
+        // Trace: menu sống `FrmMain.cs:1818` → `btnSearch_Click` → `salesSv.Pmt_GuaranteeDetailGet(...)` (13 tham
+        // số bề mặt client) → `SalesService.cs:6966` xây CHUỖI ĐIỀU KIỆN rồi gọi `_dbService.PaymentGuaranteeGet`
+        // (bản dịch vụ chỉ CÓ Ở CÂY TCMotor — `TERP.WSHTC.64/WSHTC.asmx.cs:8433` → biz
+        // `TERP.BizHTC/BizHTC.Payment.cs:1176`, hàm "BuildWhere" khổng lồ ~45 tham số 7 bảng, CHỈ một overload).
+        // `/api/bankgrts` (phía trên) trả HEADER (đếm `cars`), còn màn này cần DÒNG CHI TIẾT THEO XE — khác mức
+        // dữ liệu, không phải chỉ thiếu filter.
+        // Bảy tham số THỰC SỰ được client truyền (phần còn lại trong ~45 tham số luôn truyền rỗng, bỏ qua, không
+        // bịa thêm filter nguồn không hề dùng ở màn này):
+        //   `grtNo/dealerCode/bankCode/grtBankNo` → `Pmt_Guarantee` (header); `status` LUÔN hardcode **"A"**
+        //   (nguồn comment dòng gán động, chỉ còn gán cứng — màn này CHỈ xem bảo lãnh đã duyệt);
+        //   `dateFrom/dateTo` → khoảng `Pmt_Guarantee.CreatedDate`; `grtType` → `Pmt_Guarantee.GuaranteeType`;
+        //   `tatToan` (0=tất cả · 1=đã tất toán · 2=chưa) → `Pmt_Guarantee.DateEnd` is/is not null;
+        //   `carId`/`vin` → **`Car_Car.CarID`/`Car_Car.VIN`** (KHÔNG phải cột trên `Pmt_GuaranteeDetail` — tham số
+        //   `strPMGDCarIdConditionList` của detail luôn truyền rỗng, dễ nhầm);
+        //   `soCode` → `Ord_SalesOrder.SOCode` (qua VIN → `CarVinMaster.SOCode`);
+        //   `actRecordNo` → `Pmt_Payment.AccountingRecordNo` (qua `Pmt_PaymentDetail.GuaranteeNo` rồi `PaymentNo`).
         app.MapGet("/api/bankgrts/detail-search", async (AppDbContext db, ITenantContext t,
             string? grtNo, string? dealerCode, string? bankCode, string? grtBankNo, string? soCode,
             string? actRecordNo, DateTime? dateFrom, DateTime? dateTo, string? carId, string? vin,
@@ -751,33 +751,33 @@ internal static partial class LegacyRoutesRegistry
                 };
             }).ToList();
             return Results.Ok(new { count = items.Count, items,
-                realFiltersNote = "7 tham sá»‘ tháº­t dĂ¹ng á»Ÿ mĂ n nĂ y: grtNo/dealerCode/bankCode/grtBankNo (header), " +
-                    "status luĂ´n 'A', dateFrom/to (CreatedDate), grtType, tatToan (DateEnd is/isnot null), " +
-                    "carId/vin (Car_Car, KHĂ”NG pháº£i Pmt_GuaranteeDetail), soCode (Ord_SalesOrder qua VIN), " +
+                realFiltersNote = "7 tham số thật dùng ở màn này: grtNo/dealerCode/bankCode/grtBankNo (header), " +
+                    "status luôn 'A', dateFrom/to (CreatedDate), grtType, tatToan (DateEnd is/isnot null), " +
+                    "carId/vin (Car_Car, KHÔNG phải Pmt_GuaranteeDetail), soCode (Ord_SalesOrder qua VIN), " +
                     "actRecordNo (Pmt_Payment.AccountingRecordNo qua Pmt_PaymentDetail.GuaranteeNo)." });
         }).RequireAuthorization();
 
 
         app.MapPost("/api/bankgrts", async (BankGrtDto dto, AppDbContext db, ITenantContext t) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.DealerCode)) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_InvalidDetailDealerCode", message = "ChÆ°a chá»n Ä‘áº¡i lĂ½." });
-            if (string.IsNullOrWhiteSpace(dto.BankCode)) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_InvalidBankCode", message = "ChÆ°a chá»n ngĂ¢n hĂ ng báº£o lĂ£nh." });
+            if (string.IsNullOrWhiteSpace(dto.DealerCode)) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_InvalidDetailDealerCode", message = "Chưa chọn đại lý." });
+            if (string.IsNullOrWhiteSpace(dto.BankCode)) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_InvalidBankCode", message = "Chưa chọn ngân hàng bảo lãnh." });
             var cars = (dto.Cars ?? new()).Where(c => !string.IsNullOrWhiteSpace(c.VIN)).ToList();
-            if (cars.Count == 0) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_TableDetailBeBlank", message = "ChÆ°a cĂ³ chi tiáº¿t xe báº£o lĂ£nh." });
+            if (cars.Count == 0) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_TableDetailBeBlank", message = "Chưa có chi tiết xe bảo lãnh." });
             var dupe = cars.GroupBy(c => c.VIN.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_DuplicateKeyDetail", vin = dupe.Key, message = $"VIN {dupe.Key} bá»‹ trĂ¹ng!" });
-            // đŸ”´ #186 Sá»¬A BUG Dá»® LIá»†U: `GuaranteeType` KHĂ”NG pháº£i cá» 0/1 mĂ  lĂ  **loáº¡i báº£o lĂ£nh**
-            //    (`TConst.GuaranteeType`, Const.Main.cs:1139): **"BL"** báº£o lĂ£nh Â· **"LCTC"** LC tráº£ cháº­m
-            //    Â· **"LCUP"** LC Upas Â· **"EPLC"**. Port cÅ© Ă©p `dto.GuaranteeType == "1" ? "1" : "0"`
-            //    â‡’ Má»ŒI loáº¡i báº£o lĂ£nh Ä‘á»u thĂ nh "0"/"1" vĂ  guard á»Ÿ #161 (`grtType == "BL"` â‡’ BANKBL,
-            //    `LCTC`/`LCUP` â‡’ BANKLC) **KHĂ”NG BAO GIá»œ khá»›p** â€” bug cĂ¢m LIĂN Cá»¤M.
+            if (dupe != null) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_DuplicateKeyDetail", vin = dupe.Key, message = $"VIN {dupe.Key} bị trùng!" });
+            // 🔴 #186 SỬA BUG DỮ LIỆU: `GuaranteeType` KHÔNG phải cờ 0/1 mà là **loại bảo lãnh**
+            //    (`TConst.GuaranteeType`, Const.Main.cs:1139): **"BL"** bảo lãnh · **"LCTC"** LC trả chậm
+            //    · **"LCUP"** LC Upas · **"EPLC"**. Port cũ ép `dto.GuaranteeType == "1" ? "1" : "0"`
+            //    ⇒ MỌI loại bảo lãnh đều thành "0"/"1" và guard ở #161 (`grtType == "BL"` ⇒ BANKBL,
+            //    `LCTC`/`LCUP` ⇒ BANKLC) **KHÔNG BAO GIỜ khớp** — bug câm LIÊN CỤM.
             var gtIn = (dto.GuaranteeType ?? "").Trim().ToUpperInvariant();
             if (gtIn is not ("BL" or "LCTC" or "LCUP" or "EPLC"))
-                return Results.BadRequest(new { error = "PaymentGuaranteeCreate_InvalidGuaranteeType", message = "Loáº¡i báº£o lĂ£nh pháº£i lĂ  BL | LCTC | LCUP | EPLC." });
+                return Results.BadRequest(new { error = "PaymentGuaranteeCreate_InvalidGuaranteeType", message = "Loại bảo lãnh phải là BL | LCTC | LCUP | EPLC." });
             var gtype = gtIn;
-            // đŸ”´ `LCUP` Báº®T BUá»˜C cĂ³ sá»‘ ngĂ y tráº£ cháº­m >= 0 (`_InvalidNumberOfDaysDeferredPayment`).
+            // 🔴 `LCUP` BẮT BUỘC có số ngày trả chậm >= 0 (`_InvalidNumberOfDaysDeferredPayment`).
             if (gtype == "LCUP" && (dto.NumberOfDaysDeferredPayment is null || dto.NumberOfDaysDeferredPayment < 0))
-                return Results.BadRequest(new { error = "PaymentGuaranteeCreate_InvalidNumberOfDaysDeferredPayment", message = "Báº£o lĂ£nh LC Upas (LCUP) pháº£i cĂ³ sá»‘ ngĂ y tráº£ cháº­m >= 0." });
+                return Results.BadRequest(new { error = "PaymentGuaranteeCreate_InvalidNumberOfDaysDeferredPayment", message = "Bảo lãnh LC Upas (LCUP) phải có số ngày trả chậm >= 0." });
             var no = "BLNH" + DateTime.Now.ToString("yyMMddHHmmss");
             var nowB = DateTime.Now;
             var g2 = new BankGuarantee
@@ -788,14 +788,14 @@ internal static partial class LegacyRoutesRegistry
                 BankCodeMonitor = dto.BankCodeMonitor ?? "", BankBUCode = dto.BankBUCode,
                 DateOpen = dto.DateOpen, DateExpired = dto.DateExpired, DateEnd = dto.DateEnd, Remark = dto.Remark ?? "",
                 TypeFee = dto.TypeFee, NumberOfGuaranteeExt = dto.NumberOfGuaranteeExt,
-                CreatedDate = dto.CreatedDate ?? nowB, CreatedBy = dto.CreatedBy ?? "system",   // #Round124 Â§12
+                CreatedDate = dto.CreatedDate ?? nowB, CreatedBy = dto.CreatedBy ?? "system",   // #Round124 §12
                 LogLUDateTime = nowB, LogLUBy = "system",
-                // Nguá»“n táº¡o á»Ÿ "P" (TConst.Stage.Pending) â€” BizHTC.zTemp.cs:14542.
+                // Nguồn tạo ở "P" (TConst.Stage.Pending) — BizHTC.zTemp.cs:14542.
                 Status = "P", FlagSettled = "0", TotalAmount = cars.Sum(c => c.GrtValue)
             };
             db.BankGuarantees.Add(g2); await db.SaveChangesAsync();
             foreach (var c in cars)
-                // #318 GuaranteeValueOrg = GuaranteeValue lĂºc táº¡o (PaymentGuaranteeCreate_New20230306, TCFIntergration.cs:527).
+                // #318 GuaranteeValueOrg = GuaranteeValue lúc tạo (PaymentGuaranteeCreate_New20230306, TCFIntergration.cs:527).
                 db.BankGuaranteeDtls.Add(new BankGuaranteeDtl { OrgId = t.OrgId, GuaranteeId = g2.Id, VIN = c.VIN.Trim().ToUpperInvariant(), CarId = c.CarId?.Trim(), GrtValue = c.GrtValue, GrtValueOrg = c.GrtValue, GrtPercent = c.GrtPercent, DiscountValue = c.DiscountValue, DiscountPercent = c.DiscountPercent, DateStart = c.DateStart, DateWarning = c.DateWarning, DateExpired = c.DateExpired,
                     GuaranteeDetailStatus = "P", TotalCompletedDate = c.TotalCompletedDate, DiscountDays = c.DiscountDays,
                     DateRecieveGrtRoot = c.DateRecieveGrtRoot, OSODGrtEndDate = c.OSODGrtEndDate, SOCode = c.SOCode, DlrCtrNo = c.DlrCtrNo,
@@ -803,7 +803,7 @@ internal static partial class LegacyRoutesRegistry
                     GrtClaimExtType = c.GrtClaimExtType, GrtDateExpired = c.GrtDateExpired, GrtDateStart = c.GrtDateStart,
                     GrtDateEnd = c.GrtDateEnd, VHHTCInvoiceDate = c.VHHTCInvoiceDate,
                     DateStartUpdateDTime = c.DateStartUpdateDTime, DCPType = c.DCPType, DCPTypeName = c.DCPTypeName,
-                    CreatedDate = c.CreatedDate ?? nowB, CreatedBy = c.CreatedBy ?? "system" });   // #Round124 Â§12
+                    CreatedDate = c.CreatedDate ?? nowB, CreatedBy = c.CreatedBy ?? "system" });   // #Round124 §12
             await db.SaveChangesAsync();
             return Results.Ok(new { g2.GuaranteeNo, cars = cars.Count, totalAmount = g2.TotalAmount, g2.TypeFee, g2.NumberOfGuaranteeExt, g2.CreatedDate, g2.CreatedBy });
         }).RequireAuthorization();
@@ -815,24 +815,24 @@ internal static partial class LegacyRoutesRegistry
             var g = await db.BankGuarantees.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.GuaranteeNo == no);
             if (g is null) return Results.NotFound(new { error = "CommonAppData_PaymentGuaranteeNotFound", no });
             var cars = await db.BankGuaranteeDtls.Where(c => c.OrgId == t.OrgId && c.GuaranteeId == g.Id)
-                .Select(c => new { c.VIN, c.GrtValue, c.GrtValueOrg, c.GrtPercent, c.DiscountValue, c.DiscountPercent, c.DateStart, c.DateWarning, c.DateExpired, c.GuaranteeDetailStatus, c.DateEnd, c.DeferredPaymentDays, c.FlagDtlDiscount, c.CarId, c.RemarkCancel, c.CancelDTime, c.CancelBy, c.TotalCompletedDate, c.DiscountDays, c.DateRecieveGrtRoot, c.OSODGrtEndDate, c.SOCode, c.DlrCtrNo, c.NumberOfDaysDeferredPayment, c.FlagDealerContractDMS40, c.GrtClaimExtType, c.GrtDateExpired, c.GrtDateStart, c.GrtDateEnd, c.VHHTCInvoiceDate, c.DateStartUpdateDTime, c.DCPType, c.DCPTypeName, c.CreatedDate, c.CreatedBy }).ToListAsync();   // #Round124 Â§12
+                .Select(c => new { c.VIN, c.GrtValue, c.GrtValueOrg, c.GrtPercent, c.DiscountValue, c.DiscountPercent, c.DateStart, c.DateWarning, c.DateExpired, c.GuaranteeDetailStatus, c.DateEnd, c.DeferredPaymentDays, c.FlagDtlDiscount, c.CarId, c.RemarkCancel, c.CancelDTime, c.CancelBy, c.TotalCompletedDate, c.DiscountDays, c.DateRecieveGrtRoot, c.OSODGrtEndDate, c.SOCode, c.DlrCtrNo, c.NumberOfDaysDeferredPayment, c.FlagDealerContractDMS40, c.GrtClaimExtType, c.GrtDateExpired, c.GrtDateStart, c.GrtDateEnd, c.VHHTCInvoiceDate, c.DateStartUpdateDTime, c.DCPType, c.DCPTypeName, c.CreatedDate, c.CreatedBy }).ToListAsync();   // #Round124 §12
             return Results.Ok(new { g.GuaranteeNo, g.DealerCode, g.BankCode, g.BankGuaranteeNo, g.GuaranteeType, g.Term, g.TermActual, g.TermWarning, g.DateOpen, g.DateExpired, g.DateEnd, g.DateRecieveGrtRoot,
-                g.Status, g.FlagSettled, g.TotalAmount, g.Fee, g.DiscountPmtValue, g.DiscountPmtDate, g.Remark, g.RemarkReject, g.CreatedAt, g.CreatedDate, g.CreatedBy, g.ApprovedAt, g.ApprovedBy, g.SettledAt, g.CancelDate, g.CancelBy, g.TypeFee, g.NumberOfGuaranteeExt,   // #1371 Â§12 + #30084, Â§12 TotalCompletedDate, DiscountDays, TypeFee, NumberOfGuaranteeExt, #Round124 Â§12
+                g.Status, g.FlagSettled, g.TotalAmount, g.Fee, g.DiscountPmtValue, g.DiscountPmtDate, g.Remark, g.RemarkReject, g.CreatedAt, g.CreatedDate, g.CreatedBy, g.ApprovedAt, g.ApprovedBy, g.SettledAt, g.CancelDate, g.CancelBy, g.TypeFee, g.NumberOfGuaranteeExt,   // #1371 §12 + #30084, §12 TotalCompletedDate, DiscountDays, TypeFee, NumberOfGuaranteeExt, #Round124 §12
                 count = cars.Count, cars });
         }).RequireAuthorization();
 
 
-        // Sá»­a báº£o lĂ£nh â€” cáº­p nháº­t ngĂ y háº¿t háº¡n + ngĂ y káº¿t thĂºc theo VIN (port 1:1 FrmEditGrtExpiredDate, TCMotor/Sales/Payment).
+        // Sửa bảo lãnh — cập nhật ngày hết hạn + ngày kết thúc theo VIN (port 1:1 FrmEditGrtExpiredDate, TCMotor/Sales/Payment).
         app.MapPost("/api/bankgrts/{no}/edit-expiry", async (string no, GrtExpiryEditDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             no = no.Trim().ToUpperInvariant();
             var g = await db.BankGuarantees.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.GuaranteeNo == no);
             if (g is null) return Results.NotFound(new { error = "CommonAppData_PaymentGuaranteeNotFound", no });
             var lines = (dto.Lines ?? new()).Where(l => !string.IsNullOrWhiteSpace(l.VIN)).ToList();
-            if (lines.Count == 0) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_TableDetailBeBlank", message = "KhĂ´ng cĂ³ xe thay Ä‘á»•i." });
+            if (lines.Count == 0) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_TableDetailBeBlank", message = "Không có xe thay đổi." });
             foreach (var l in lines)
                 if (l.DateExpired.HasValue && l.DateEnd.HasValue && l.DateEnd < l.DateExpired)
-                    return Results.BadRequest(new { error = "PaymentGuaranteeDetailUpdate_InvalidDateParams", message = $"VIN {l.VIN}: ngĂ y káº¿t thĂºc pháº£i >= ngĂ y háº¿t háº¡n." });
+                    return Results.BadRequest(new { error = "PaymentGuaranteeDetailUpdate_InvalidDateParams", message = $"VIN {l.VIN}: ngày kết thúc phải >= ngày hết hạn." });
             var cars = await db.BankGuaranteeDtls.Where(c => c.OrgId == t.OrgId && c.GuaranteeId == g.Id).ToListAsync();
             var byVin = cars.ToDictionary(c => c.VIN.ToUpperInvariant(), c => c);
             int updated = 0; var notFound = new List<string>();
@@ -845,7 +845,7 @@ internal static partial class LegacyRoutesRegistry
                 updated++;
             }
             await db.SaveChangesAsync();
-            // #352 hiá»‡u á»©ng phá»¥ nguá»“n (lá»‘i vĂ o theo GuaranteeNo): myPmt_Guarantee_Upd_DateEnd_01 + _DateEnd_Discount â€” cĂ³ á»Ÿ
+            // #352 hiệu ứng phụ nguồn (lối vào theo GuaranteeNo): myPmt_Guarantee_Upd_DateEnd_01 + _DateEnd_Discount — có ở
             //   PaymentGuaranteeApprove_*_20210111 (Biz.HTC.WH.My.cs:10861/11319), PaymentGuaranteeDetailUpdate_New20191225 (TCF :1936),
             //   Pmt_GuaranteeDetail_UpdateDateExpired_Cal/_20210111 (TCF :2405/:3399), PaymentGuaranteeDetailCancel_New20230306 (WH :42505).
             await GrtDiscount.UpdDateEnd01(db, t.OrgId, new[] { no }, user.Identity?.Name ?? "system");
@@ -855,15 +855,15 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // Cáº­p nháº­t giĂ¡ trá»‹ báº£o lĂ£nh theo VIN (port 1:1 FrmEditGrtValue, 2010.HTC).
+        // Cập nhật giá trị bảo lãnh theo VIN (port 1:1 FrmEditGrtValue, 2010.HTC).
         app.MapPost("/api/bankgrts/{no}/edit-value", async (string no, GrtValueEditDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             no = no.Trim().ToUpperInvariant();
             var g = await db.BankGuarantees.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.GuaranteeNo == no);
             if (g is null) return Results.NotFound(new { error = "CommonAppData_PaymentGuaranteeNotFound", no });
             var lines = (dto.Lines ?? new()).Where(l => !string.IsNullOrWhiteSpace(l.VIN)).ToList();
-            if (lines.Count == 0) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_TableDetailBeBlank", message = "KhĂ´ng cĂ³ xe thay Ä‘á»•i." });
-            if (lines.Any(l => l.GrtValue < 0)) return Results.BadRequest(new { error = "PaymentGuaranteeDetailUpdate_InvalidGrtValNew", message = "GiĂ¡ trá»‹ báº£o lĂ£nh khĂ´ng Ä‘Æ°á»£c Ă¢m." });
+            if (lines.Count == 0) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_TableDetailBeBlank", message = "Không có xe thay đổi." });
+            if (lines.Any(l => l.GrtValue < 0)) return Results.BadRequest(new { error = "PaymentGuaranteeDetailUpdate_InvalidGrtValNew", message = "Giá trị bảo lãnh không được âm." });
             var cars = await db.BankGuaranteeDtls.Where(c => c.OrgId == t.OrgId && c.GuaranteeId == g.Id).ToListAsync();
             var byVin = cars.ToDictionary(c => c.VIN.ToUpperInvariant(), c => c);
             int updated = 0; var notFound = new List<string>();
@@ -871,13 +871,13 @@ internal static partial class LegacyRoutesRegistry
             {
                 var key = l.VIN!.Trim().ToUpperInvariant();
                 if (!byVin.TryGetValue(key, out var c)) { notFound.Add(l.VIN!.Trim()); continue; }
-                // #318 sá»­a giĂ¡ trá»‹ KHĂ”NG Ä‘á»¥ng GrtValueOrg (giĂ¡ trá»‹ gá»‘c) â€” PaymentGuaranteeDetailUpdateMulti_GuaranteeValue chá»‰ ghi GuaranteeValue.
+                // #318 sửa giá trị KHÔNG đụng GrtValueOrg (giá trị gốc) — PaymentGuaranteeDetailUpdateMulti_GuaranteeValue chỉ ghi GuaranteeValue.
                 c.GrtValue = l.GrtValue; updated++;
             }
-            // cáº­p nháº­t láº¡i tá»•ng giĂ¡ trá»‹ báº£o lĂ£nh trĂªn header
+            // cập nhật lại tổng giá trị bảo lãnh trên header
             g.TotalAmount = cars.Sum(c => c.GrtValue);
             await db.SaveChangesAsync();
-            // #352 hiá»‡u á»©ng phá»¥ nguá»“n (lá»‘i vĂ o theo GuaranteeNo): myPmt_Guarantee_Upd_DateEnd_01 + _DateEnd_Discount â€” cĂ³ á»Ÿ
+            // #352 hiệu ứng phụ nguồn (lối vào theo GuaranteeNo): myPmt_Guarantee_Upd_DateEnd_01 + _DateEnd_Discount — có ở
             //   PaymentGuaranteeApprove_*_20210111 (Biz.HTC.WH.My.cs:10861/11319), PaymentGuaranteeDetailUpdate_New20191225 (TCF :1936),
             //   Pmt_GuaranteeDetail_UpdateDateExpired_Cal/_20210111 (TCF :2405/:3399), PaymentGuaranteeDetailCancel_New20230306 (WH :42505).
             await GrtDiscount.UpdDateEnd01(db, t.OrgId, new[] { g.GuaranteeNo }, user.Identity?.Name ?? "system");
@@ -887,14 +887,14 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // Sá»­a báº£o lĂ£nh: ngĂ y hiá»‡u lá»±c + giĂ¡ trá»‹ + cá» chiáº¿t kháº¥u theo VIN (port 1:1 FrmEditGrt, 2010.HTC) â€” khá»›p btnApply_Click gá»‘c (chá»‰ dĂ²ng EDIT status má»›i gá»­i).
+        // Sửa bảo lãnh: ngày hiệu lực + giá trị + cờ chiết khấu theo VIN (port 1:1 FrmEditGrt, 2010.HTC) — khớp btnApply_Click gốc (chỉ dòng EDIT status mới gửi).
         app.MapPost("/api/bankgrts/{no}/edit-start", async (string no, GrtStartEditDto dto, AppDbContext db, ITenantContext t) =>
         {
             no = no.Trim().ToUpperInvariant();
             var g = await db.BankGuarantees.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.GuaranteeNo == no);
             if (g is null) return Results.NotFound(new { error = "CommonAppData_PaymentGuaranteeNotFound", no });
             var lines = (dto.Lines ?? new()).Where(l => !string.IsNullOrWhiteSpace(l.VIN)).ToList();
-            if (lines.Count == 0) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_TableDetailBeBlank", message = "KhĂ´ng cĂ³ dá»¯ liá»‡u Ä‘Æ°á»£c thay Ä‘á»•i." });
+            if (lines.Count == 0) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_TableDetailBeBlank", message = "Không có dữ liệu được thay đổi." });
             var cars = await db.BankGuaranteeDtls.Where(c => c.OrgId == t.OrgId && c.GuaranteeId == g.Id).ToListAsync();
             var byVin = cars.ToDictionary(c => c.VIN.ToUpperInvariant(), c => c);
             int updated = 0; var notFound = new List<string>();
@@ -914,15 +914,15 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // Cáº­p nháº­t sá»‘ ngĂ y tráº£ cháº­m (TCLC) theo VIN (port 1:1 FrmEditGrtSoNgayTCLC, 2010.HTC).
+        // Cập nhật số ngày trả chậm (TCLC) theo VIN (port 1:1 FrmEditGrtSoNgayTCLC, 2010.HTC).
         app.MapPost("/api/bankgrts/{no}/edit-deferred", async (string no, GrtDeferredEditDto dto, AppDbContext db, ITenantContext t) =>
         {
             no = no.Trim().ToUpperInvariant();
             var g = await db.BankGuarantees.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.GuaranteeNo == no);
             if (g is null) return Results.NotFound(new { error = "CommonAppData_PaymentGuaranteeNotFound", no });
             var lines = (dto.Lines ?? new()).Where(l => !string.IsNullOrWhiteSpace(l.VIN)).ToList();
-            if (lines.Count == 0) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_TableDetailBeBlank", message = "KhĂ´ng cĂ³ xe thay Ä‘á»•i." });
-            if (lines.Any(l => l.DeferredPaymentDays < 0)) return Results.BadRequest(new { error = "Pmt_Guarantee_UpdateNumberOfDaysDeferredPayment_InvalidNumberOfDaysDeferredPayment", message = "Sá»‘ ngĂ y tráº£ cháº­m khĂ´ng Ä‘Æ°á»£c Ă¢m." });
+            if (lines.Count == 0) return Results.BadRequest(new { error = "PaymentGuaranteeCreate_TableDetailBeBlank", message = "Không có xe thay đổi." });
+            if (lines.Any(l => l.DeferredPaymentDays < 0)) return Results.BadRequest(new { error = "Pmt_Guarantee_UpdateNumberOfDaysDeferredPayment_InvalidNumberOfDaysDeferredPayment", message = "Số ngày trả chậm không được âm." });
             var cars = await db.BankGuaranteeDtls.Where(c => c.OrgId == t.OrgId && c.GuaranteeId == g.Id).ToListAsync();
             var byVin = cars.ToDictionary(c => c.VIN.ToUpperInvariant(), c => c);
             int updated = 0; var notFound = new List<string>();
@@ -937,13 +937,13 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // Cáº­p nháº­t hĂ ng loáº¡t "NgĂ y nháº­n LC/BL gá»‘c" theo sá»‘ báº£o lĂ£nh NH (port 1:1 FrmEditDateRecieveGrtRoot/FrmUpdateGrtDate, 2010.HTC/Sales/Payment).
-        // Khá»›p gá»‘c: khĂ³a theo BankGuaranteeNo (khĂ´ng pháº£i VIN) â€” 1 dĂ²ng lÆ°á»›i = 1 báº£o lĂ£nh; cáº£nh bĂ¡o (khĂ´ng cháº·n) náº¿u BankGuaranteeNo trĂ¹ng nhiá»u báº£n ghi, Ă¡p dá»¥ng cho táº¥t cáº£ báº£n trĂ¹ng.
+        // Cập nhật hàng loạt "Ngày nhận LC/BL gốc" theo số bảo lãnh NH (port 1:1 FrmEditDateRecieveGrtRoot/FrmUpdateGrtDate, 2010.HTC/Sales/Payment).
+        // Khớp gốc: khóa theo BankGuaranteeNo (không phải VIN) — 1 dòng lưới = 1 bảo lãnh; cảnh báo (không chặn) nếu BankGuaranteeNo trùng nhiều bản ghi, áp dụng cho tất cả bản trùng.
         app.MapPost("/api/bankgrts/date-recieve-root", async (GrtDateRecieveRootDto dto, AppDbContext db, ITenantContext t) =>
         {
             var rows = (dto.Rows ?? new()).Where(r => !string.IsNullOrWhiteSpace(r.BankGuaranteeNo)).ToList();
-            if (rows.Count == 0) return Results.BadRequest(new { error = "KhĂ´ng cĂ³ dá»¯ liá»‡u Ä‘Æ°á»£c thay Ä‘á»•i." });
-            if (rows.Any(r => r.DateRecieveGrtRoot is null)) return Results.BadRequest(new { error = "NgĂ y nháº­n LC/BL gá»‘c khĂ´ng Ä‘Æ°á»£c trá»‘ng!" });
+            if (rows.Count == 0) return Results.BadRequest(new { error = "Không có dữ liệu được thay đổi." });
+            if (rows.Any(r => r.DateRecieveGrtRoot is null)) return Results.BadRequest(new { error = "Ngày nhận LC/BL gốc không được trống!" });
             int updated = 0; var notFound = new List<string>();
             foreach (var r in rows)
             {
@@ -957,21 +957,21 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // #316 Cáº­p nháº­t báº£o lĂ£nh â€” PaymentGuaranteeUpdate_New20221212 (Biz.HTC.WH.cs, LIVE WSHTC.64:9171) â† FrmMngGrt.UpdateGrtWorker:2120.
-        // Guard: báº£o lĂ£nh pháº£i tá»“n táº¡i + Ä‘Ă£ duyá»‡t "A" (myPayment_CheckGuarantee); ngĂ y & giĂ¡ trá»‹ CK thá»±c tráº£ Ä‘i Cáº¶P
+        // #316 Cập nhật bảo lãnh — PaymentGuaranteeUpdate_New20221212 (Biz.HTC.WH.cs, LIVE WSHTC.64:9171) ← FrmMngGrt.UpdateGrtWorker:2120.
+        // Guard: bảo lãnh phải tồn tại + đã duyệt "A" (myPayment_CheckGuarantee); ngày & giá trị CK thực trả đi CẶP
         // (InvalidDiscountPmtDate / InvalidDiscountPmtValue). Ghi: BankGuaranteeNo, DateExpired, DiscountPmtDate/Value, DateRecieveGrtRoot, Fee.
-        // #317 má»Ÿ BLOCKED #316: guard Invalid_Req_PaymentDiscount (cĂ³ cáº£ ngĂ y + giĂ¡ trá»‹ CK â‡’ Báº®T BUá»˜C cĂ³ dĂ²ng ÄNCK 'A2' thuá»™c ÄNCK 'S'
-        //    cĂ¹ng GuaranteeNo, xe cĂ²n trong BL â€” GuaranteeDetailStatus âˆ‰ {R,C}) + háº­u xá»­ lĂ½ "má»i BL trong ÄNCK Ä‘Ă£ nháº­p CK â‡’ ÄNCK â†’ 'F'".
-        //    â ï¸ Pháº§n Gá»¬I EMAIL (DMS40_Email_BatchSendEmail) chÆ°a port â€” Mini chÆ°a cĂ³ háº¡ táº§ng email batch.
+        // #317 mở BLOCKED #316: guard Invalid_Req_PaymentDiscount (có cả ngày + giá trị CK ⇒ BẮT BUỘC có dòng ĐNCK 'A2' thuộc ĐNCK 'S'
+        //    cùng GuaranteeNo, xe còn trong BL — GuaranteeDetailStatus ∉ {R,C}) + hậu xử lý "mọi BL trong ĐNCK đã nhập CK ⇒ ĐNCK → 'F'".
+        //    ⚠️ Phần GỬI EMAIL (DMS40_Email_BatchSendEmail) chưa port — Mini chưa có hạ tầng email batch.
         app.MapPost("/api/bankgrts/{no}/update", async (string no, GrtUpdateDto dto, AppDbContext db, ITenantContext t) =>
         {
             no = no.Trim().ToUpperInvariant();
             var g = await db.BankGuarantees.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.GuaranteeNo == no);
             if (g is null) return Results.NotFound(new { error = "CommonAppData_PaymentGuaranteeNotFound", no });
-            if (g.Status != "A") return Results.BadRequest(new { error = "CommonAppData_PaymentGuaranteeStatusNotMatched", status = g.Status, message = $"Chá»‰ cáº­p nháº­t báº£o lĂ£nh Ä‘Ă£ duyá»‡t (Ä‘ang: {g.Status})." });
+            if (g.Status != "A") return Results.BadRequest(new { error = "CommonAppData_PaymentGuaranteeStatusNotMatched", status = g.Status, message = $"Chỉ cập nhật bảo lãnh đã duyệt (đang: {g.Status})." });
             var hasVal = dto.DiscountPmtValue is not null; var hasDate = dto.DiscountPmtDate is not null;
-            if (hasVal && !hasDate) return Results.BadRequest(new { error = "PaymentGuaranteeUpdate_InvalidDiscountPmtDate", message = "CĂ³ giĂ¡ trá»‹ chiáº¿t kháº¥u thá»±c tráº£ nhÆ°ng thiáº¿u ngĂ y." });
-            if (!hasVal && hasDate) return Results.BadRequest(new { error = "PaymentGuaranteeUpdate_InvalidDiscountPmtValue", message = "CĂ³ ngĂ y chiáº¿t kháº¥u thá»±c tráº£ nhÆ°ng thiáº¿u giĂ¡ trá»‹." });
+            if (hasVal && !hasDate) return Results.BadRequest(new { error = "PaymentGuaranteeUpdate_InvalidDiscountPmtDate", message = "Có giá trị chiết khấu thực trả nhưng thiếu ngày." });
+            if (!hasVal && hasDate) return Results.BadRequest(new { error = "PaymentGuaranteeUpdate_InvalidDiscountPmtValue", message = "Có ngày chiết khấu thực trả nhưng thiếu giá trị." });
             if (hasVal && hasDate)
             {
                 var grtVins = await db.BankGuaranteeDtls.Where(d => d.OrgId == t.OrgId && d.GuaranteeId == g.Id && d.GuaranteeDetailStatus != "R" && d.GuaranteeDetailStatus != "C")
@@ -980,9 +980,9 @@ internal static partial class LegacyRoutesRegistry
                                     join h in db.ReqPaymentDiscounts on l.ReqId equals h.Id
                                     where l.OrgId == t.OrgId && l.GuaranteeNo == no && l.PmtDctDtlStatus == "A2" && h.PmtDctStatus == "S" && grtVins.Contains(l.VIN)
                                     select l.Id).AnyAsync();
-                if (!okDnck) return Results.BadRequest(new { error = "PaymentGuaranteeUpdate_Invalid_Req_PaymentDiscount", message = "Báº£o lĂ£nh chÆ°a cĂ³ Äá» nghá»‹ chiáº¿t kháº¥u Ä‘Ă£ kĂ½.", no });
+                if (!okDnck) return Results.BadRequest(new { error = "PaymentGuaranteeUpdate_Invalid_Req_PaymentDiscount", message = "Bảo lãnh chưa có Đề nghị chiết khấu đã ký.", no });
             }
-            // Nguá»“n ghi Ä‘Ă¨ cáº£ 6 cá»™t theo Ä‘Ăºng giĂ¡ trá»‹ gá»­i lĂªn (rá»—ng â‡’ NULL).
+            // Nguồn ghi đè cả 6 cột theo đúng giá trị gửi lên (rỗng ⇒ NULL).
             g.BankGuaranteeNo = (dto.BankGuaranteeNo ?? "").Trim();
             g.DateExpired = dto.DateExpired;
             g.DiscountPmtDate = dto.DiscountPmtDate?.Date;
@@ -990,7 +990,7 @@ internal static partial class LegacyRoutesRegistry
             g.DateRecieveGrtRoot = dto.DateRecieveGrtRoot;
             g.Fee = dto.Fee;
             await db.SaveChangesAsync();
-            // Háº­u xá»­ lĂ½: má»—i ÄNCK 'S' cĂ³ chá»©a BL nĂ y â€” náº¿u Má»ŒI BL trong ÄNCK Ä‘á»u Ä‘Ă£ cĂ³ DiscountPmtValue â‡’ PmtDctStatus = 'F'.
+            // Hậu xử lý: mỗi ĐNCK 'S' có chứa BL này — nếu MỌI BL trong ĐNCK đều đã có DiscountPmtValue ⇒ PmtDctStatus = 'F'.
             var finished = new List<string>();
             if (hasVal)
             {
@@ -1023,19 +1023,19 @@ internal static partial class LegacyRoutesRegistry
             if (g is null) return Results.NotFound(new { error = "CommonAppData_PaymentGuaranteeNotFound", no });
             if (action is "approve" or "reject")
             {
-                if (g.Status != "P") return Results.BadRequest(new { error = "CommonAppData_PaymentGuaranteeStatusNotMatched", status = g.Status, message = $"Báº£o lĂ£nh khĂ´ng á»Ÿ tráº¡ng thĂ¡i chá» duyá»‡t (Ä‘ang: {g.Status})." });
+                if (g.Status != "P") return Results.BadRequest(new { error = "CommonAppData_PaymentGuaranteeStatusNotMatched", status = g.Status, message = $"Bảo lãnh không ở trạng thái chờ duyệt (đang: {g.Status})." });
                 if (action == "approve")
                 {
-                    // Guard cá»§a nguá»“n (Biz.HTC.WH.My.cs:10600-10630): Cáº¢ ká»³ háº¡n Ä‘Äƒng kĂ½ LáºªN ká»³ háº¡n thá»±c táº¿
-                    // pháº£i >= WarningPeriod, má»—i cĂ¡i má»™t mĂ£ lá»—i riĂªng.
+                    // Guard của nguồn (Biz.HTC.WH.My.cs:10600-10630): CẢ kỳ hạn đăng ký LẪN kỳ hạn thực tế
+                    // phải >= WarningPeriod, mỗi cái một mã lỗi riêng.
                     var termActual = termActualQ ?? g.TermActual;
                     if (g.Term < BankGrtWarningPeriod)
-                        return Results.BadRequest(new { error = "PaymentGuaranteeApprove_InvalidTerm", term = g.Term, minTerm = BankGrtWarningPeriod, message = $"Ká»³ háº¡n báº£o lĂ£nh pháº£i >= {BankGrtWarningPeriod} (Ä‘ang: {g.Term})." });
+                        return Results.BadRequest(new { error = "PaymentGuaranteeApprove_InvalidTerm", term = g.Term, minTerm = BankGrtWarningPeriod, message = $"Kỳ hạn bảo lãnh phải >= {BankGrtWarningPeriod} (đang: {g.Term})." });
                     if (termActual < BankGrtWarningPeriod)
-                        return Results.BadRequest(new { error = "PaymentGuaranteeApprove_InvalidTermActual", termActual, minTerm = BankGrtWarningPeriod, message = $"Ká»³ háº¡n thá»±c táº¿ pháº£i >= {BankGrtWarningPeriod} (Ä‘ang: {termActual})." });
+                        return Results.BadRequest(new { error = "PaymentGuaranteeApprove_InvalidTermActual", termActual, minTerm = BankGrtWarningPeriod, message = $"Kỳ hạn thực tế phải >= {BankGrtWarningPeriod} (đang: {termActual})." });
                     g.Status = "A"; g.ApprovedAt = DateTime.Now;
                     g.TermActual = termActual;
-                    // GiĂ¡ trá»‹ DáºªN XUáº¤T cá»§a nguá»“n â€” khĂ´ng pháº£i nháº­p tay.
+                    // Giá trị DẪN XUẤT của nguồn — không phải nhập tay.
                     g.TermWarning = termActual - BankGrtWarningPeriod;
                 }
                 else
@@ -1045,20 +1045,20 @@ internal static partial class LegacyRoutesRegistry
                 }
                 g.ApprovedBy = user.Identity?.Name ?? "system";
 
-                // đŸ”´ Nguá»“n LAN tráº¡ng thĂ¡i xuá»‘ng Táº¤T Cáº¢ dĂ²ng chi tiáº¿t (Biz.HTC.WH.My.cs:10675-10681).
+                // 🔴 Nguồn LAN trạng thái xuống TẤT CẢ dòng chi tiết (Biz.HTC.WH.My.cs:10675-10681).
                 var dtls = await db.BankGuaranteeDtls.Where(x => x.OrgId == t.OrgId && x.GuaranteeId == g.Id).ToListAsync();
                 foreach (var d in dtls) d.GuaranteeDetailStatus = g.Status;
             }
-            else // settle = táº¥t toĂ¡n
+            else // settle = tất toán
             {
-                if (g.Status != "A") return Results.BadRequest(new { error = "CommonAppData_PaymentGuaranteeStatusNotMatched", status = g.Status, message = "Chá»‰ táº¥t toĂ¡n báº£o lĂ£nh Ä‘Ă£ duyá»‡t." });
-                if (g.FlagSettled == "1") return Results.BadRequest(new { error = "PaymentGuaranteeSettle_AlreadySettled", message = "Báº£o lĂ£nh Ä‘Ă£ táº¥t toĂ¡n." });
+                if (g.Status != "A") return Results.BadRequest(new { error = "CommonAppData_PaymentGuaranteeStatusNotMatched", status = g.Status, message = "Chỉ tất toán bảo lãnh đã duyệt." });
+                if (g.FlagSettled == "1") return Results.BadRequest(new { error = "PaymentGuaranteeSettle_AlreadySettled", message = "Bảo lãnh đã tất toán." });
                 g.FlagSettled = "1"; g.SettledAt = DateTime.Now;
             }
             await db.SaveChangesAsync();
             if (action is "approve" or "reject")
             {
-            // #352 hiá»‡u á»©ng phá»¥ nguá»“n (lá»‘i vĂ o theo GuaranteeNo): myPmt_Guarantee_Upd_DateEnd_01 + _DateEnd_Discount â€” cĂ³ á»Ÿ
+            // #352 hiệu ứng phụ nguồn (lối vào theo GuaranteeNo): myPmt_Guarantee_Upd_DateEnd_01 + _DateEnd_Discount — có ở
             //   PaymentGuaranteeApprove_*_20210111 (Biz.HTC.WH.My.cs:10861/11319), PaymentGuaranteeDetailUpdate_New20191225 (TCF :1936),
             //   Pmt_GuaranteeDetail_UpdateDateExpired_Cal/_20210111 (TCF :2405/:3399), PaymentGuaranteeDetailCancel_New20230306 (WH :42505).
                 await GrtDiscount.UpdDateEnd01(db, t.OrgId, new[] { g.GuaranteeNo }, user.Identity?.Name ?? "system");
@@ -1069,7 +1069,7 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // #30084 Ná»£ lá»›n: Huá»· dĂ²ng xe trong báº£o lĂ£nh (PaymentGuaranteeDetailCancel_New20230306)
+        // #30084 Nợ lớn: Huỷ dòng xe trong bảo lãnh (PaymentGuaranteeDetailCancel_New20230306)
         app.MapPost("/api/bankgrts/{no}/cancel-car", async (
             string no, BankGrtCancelCarDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
@@ -1087,12 +1087,12 @@ internal static partial class LegacyRoutesRegistry
             if (dtl.GuaranteeDetailStatus != "A")
                 return Results.BadRequest(new { error = "PaymentGuaranteeDetailCancel_GrtDtlStatusNotApproved" });
 
-            // Guard 1: YĂªu cáº§u há»“ sÆ¡ xe (DocReqCar)
+            // Guard 1: Yêu cầu hồ sơ xe (DocReqCar)
             var docReqs = await db.DocReqCars.Where(x => x.OrgId == t.OrgId && (x.Vin == dtl.VIN || (dtl.CarId != null && x.Vin == dtl.CarId))).AsNoTracking().ToListAsync();
             if (docReqs.Any(x => x.DRDtlStatus != "C" && x.DRDtlStatus != "R"))
                 return Results.BadRequest(new { error = "PaymentGuaranteeDetailCancel_InvalidDRDtlStatus" });
 
-            // Guard 2: Tá»•ng thanh toĂ¡n cho xe nĂ y pháº£i = 0
+            // Guard 2: Tổng thanh toán cho xe này phải = 0
             var pmtDetails = await (from pd in db.PmtPaymentDetails
                                     join p in db.PmtPayments on pd.PaymentNo equals p.PaymentNo
                                     where pd.OrgId == t.OrgId && p.OrgId == t.OrgId
@@ -1109,7 +1109,7 @@ internal static partial class LegacyRoutesRegistry
             dtl.RemarkCancel = dto.RemarkCancel.Trim();
             dtl.CancelDTime = DateTime.Now;
             dtl.CancelBy = user.Identity?.Name ?? "system";
-            dtl.GrtValue = 0; // Tráº£ láº¡i háº¡n má»©c (BizHTC.WH.cs:40003 myPmt_GuaranteeDetail_Upd_GuaranteeValue)
+            dtl.GrtValue = 0; // Trả lại hạn mức (BizHTC.WH.cs:40003 myPmt_GuaranteeDetail_Upd_GuaranteeValue)
 
             // Cascade update header (myPmt_Guarantee_Upd_GrtStatus01_New20181119)
             var allDtls = await db.BankGuaranteeDtls.Where(c => c.OrgId == t.OrgId && c.GuaranteeId == g.Id).ToListAsync();
@@ -1125,7 +1125,7 @@ internal static partial class LegacyRoutesRegistry
 
             await db.SaveChangesAsync();
 
-            // Hiá»‡u á»©ng phá»¥: tĂ­nh láº¡i ngĂ y káº¿t thĂºc
+            // Hiệu ứng phụ: tính lại ngày kết thúc
             await GrtDiscount.UpdDateEnd01(db, t.OrgId, new[] { g.GuaranteeNo }, user.Identity?.Name ?? "system");
             await GrtDiscount.UpdDateEndDiscount(db, t.OrgId, new[] { g.GuaranteeNo }, user.Identity?.Name ?? "system");
 
@@ -1138,7 +1138,7 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== Lá»‡nh xuáº¥t xe - NH xĂ¡c nháº­n nháº­n xe (BankDeliveryOrder â€” port 1:1 FrmBankDO, cá»¥m Bank) =====
+        // ===== Lệnh xuất xe - NH xác nhận nhận xe (BankDeliveryOrder — port 1:1 FrmBankDO, cụm Bank) =====
         app.MapGet("/api/bankdos", async (AppDbContext db, ITenantContext t, string? dealer, string? doNo, string? status,
             string? bankAbilityPattern, string? buAbilityPattern) =>
         {
@@ -1146,8 +1146,8 @@ internal static partial class LegacyRoutesRegistry
             if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(d => d.DealerCode == dealer);
             if (!string.IsNullOrWhiteSpace(doNo)) q = q.Where(d => d.DONo.Contains(doNo!) || d.SOCode.Contains(doNo!));
             if (!string.IsNullOrWhiteSpace(status)) q = q.Where(d => d.Status == status);
-            // đŸ”´ RBAC cá»•ng ngĂ¢n hĂ ng â€” Ráº¼ NHĂNH THEO VAI TRĂ’ (TERP.BizBank/Report.cs:282-294).
-            // Port cÅ© KHĂ”NG cĂ³ táº§ng lá»c â‡’ ngĂ¢n hĂ ng Ä‘Äƒng nháº­p tháº¥y DO cá»§a má»i ngĂ¢n hĂ ng khĂ¡c.
+            // 🔴 RBAC cổng ngân hàng — RẼ NHÁNH THEO VAI TRÒ (TERP.BizBank/Report.cs:282-294).
+            // Port cũ KHÔNG có tầng lọc ⇒ ngân hàng đăng nhập thấy DO của mọi ngân hàng khác.
             if (!string.IsNullOrWhiteSpace(bankAbilityPattern))
             { var pm = bankAbilityPattern!.Trim().Replace("%", ""); q = q.Where(d => d.GuaranteeType != "0" || d.BankCodeMonitor.Contains(pm)); }
             if (!string.IsNullOrWhiteSpace(buAbilityPattern))
@@ -1156,7 +1156,7 @@ internal static partial class LegacyRoutesRegistry
             {
                 d.DONo, d.DealerCode, d.SOCode, d.Status, d.CreatedAt, d.ConfirmedAt,
                 d.BankCode, d.BankCodeMonitor, d.BankBUCode, d.GuaranteeType,
-                d.DealerName, d.DeliveryAddress, d.ApprovedDate, d.ApprovedBy, d.CreatedBy,   // #Round119 Â§12
+                d.DealerName, d.DeliveryAddress, d.ApprovedDate, d.ApprovedBy, d.CreatedBy,   // #Round119 §12
                 cars = db.BankDoCars.Count(c => c.OrgId == t.OrgId && c.DeliveryOrderId == d.Id),
                 confirmed = db.BankDoCars.Count(c => c.OrgId == t.OrgId && c.DeliveryOrderId == d.Id && c.ConfirmStatus == "1")
             }).ToListAsync();
@@ -1190,15 +1190,15 @@ internal static partial class LegacyRoutesRegistry
             if (d is null) return Results.NotFound(new { error = "CommonAppData_CarDeliveryOrderNotFound", no });
             var cars = await db.BankDoCars.Where(c => c.OrgId == t.OrgId && c.DeliveryOrderId == d.Id)
                 .Select(c => new { c.VIN, c.CarId, c.BankGrtNo, c.SpecCode, c.ColorCode, c.DeliveryExpectedDate, c.DeliveryOutDate, c.ConfirmStatus, c.ConfirmRemark, c.ConfirmedAt,
-                    c.StorageCode, c.DeliveryStartDate, c.DeliveryEndDate, c.DeliveryRemark, c.ConfirmBy, c.DlrCtrNo }).ToListAsync();   // #Round119 Â§12
+                    c.StorageCode, c.DeliveryStartDate, c.DeliveryEndDate, c.DeliveryRemark, c.ConfirmBy, c.DlrCtrNo }).ToListAsync();   // #Round119 §12
             return Results.Ok(new { d.DONo, d.DealerCode, d.SOCode, d.Status, d.CreatedAt, d.ConfirmedAt,
-                d.BankCode, d.BankCodeMonitor, d.BankBUCode, d.GuaranteeType,   // #1370 Â§12
-                d.DealerName, d.DeliveryAddress, d.ApprovedDate, d.ApprovedBy, d.CreatedBy,   // #Round119 Â§12
+                d.BankCode, d.BankCodeMonitor, d.BankBUCode, d.GuaranteeType,   // #1370 §12
+                d.DealerName, d.DeliveryAddress, d.ApprovedDate, d.ApprovedBy, d.CreatedBy,   // #Round119 §12
                 count = cars.Count, cars });
         }).RequireAuthorization();
 
 
-        // NH xĂ¡c nháº­n nháº­n 1 xe; khi táº¥t cáº£ xe Ä‘Ă£ nháº­n -> header Confirmed.
+        // NH xác nhận nhận 1 xe; khi tất cả xe đã nhận -> header Confirmed.
         app.MapPost("/api/bankdos/{no}/cars/{vin}/confirm", async (string no, string vin, BankDoConfirmDto? body, AppDbContext db, ITenantContext t) =>
         {
             no = no.Trim().ToUpperInvariant(); vin = vin.Trim().ToUpperInvariant();
@@ -1229,7 +1229,7 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== BiĂªn báº£n váº­n chuyá»ƒn (BankTransportMinute â€” port 1:1 FrmBankTransportMinutes, cá»¥m Bank) =====
+        // ===== Biên bản vận chuyển (BankTransportMinute — port 1:1 FrmBankTransportMinutes, cụm Bank) =====
         app.MapGet("/api/banktms", async (AppDbContext db, ITenantContext t, string? dealer, string? bank, string? tmNo, string? status,
             string? bankAbilityPattern, string? buAbilityPattern) =>
         {
@@ -1244,10 +1244,10 @@ internal static partial class LegacyRoutesRegistry
             { var pu = buAbilityPattern!.Trim().Replace("%", ""); q = q.Where(m => m.GuaranteeType != "1" || (m.BankBUCode != null && m.BankBUCode.Contains(pu))); }
             var items = await q.OrderByDescending(m => m.Id).Take(500).Select(m => new
             {
-            // đŸ”´ RBAC cá»•ng ngĂ¢n hĂ ng â€” cĂ¹ng máº«u ráº½ nhĂ¡nh vai trĂ² (TERP.BizBank/Report.cs:690-713).
+            // 🔴 RBAC cổng ngân hàng — cùng mẫu rẽ nhánh vai trò (TERP.BizBank/Report.cs:690-713).
                 m.TransportMinutesNo, m.DealerCode, m.BankCode, m.BankCodeMonitor, m.Status, m.DLApprDateTime, m.HTCAppr2DateTime, m.CreatedAt,
                 m.BankBUCode, m.GuaranteeType,
-                m.DLApprBy, m.HTCAppr2By, m.HTCCancelDateTime, m.HTCCancelBy, m.DLTransportMinutesStatus, m.HTCTransportMinutesStatus, m.FilePath,   // #Round119 Â§12
+                m.DLApprBy, m.HTCAppr2By, m.HTCCancelDateTime, m.HTCCancelBy, m.DLTransportMinutesStatus, m.HTCTransportMinutesStatus, m.FilePath,   // #Round119 §12
                 cars = db.BankTmCars.Count(c => c.OrgId == t.OrgId && c.TransportMinuteId == m.Id)
             }).ToListAsync();
             return Results.Ok(new { count = items.Count, items });
@@ -1280,15 +1280,15 @@ internal static partial class LegacyRoutesRegistry
             if (m is null) return Results.NotFound(new { error = "Car_TransportMinutes_CheckDB_TransportMinutesNoNotFound", no });
             var cars = await db.BankTmCars.Where(c => c.OrgId == t.OrgId && c.TransportMinuteId == m.Id)
                 .Select(c => new { c.VIN, c.CarId, c.EngineNo, c.SOCode, c.GuaranteeNo, c.DlrCtrNo, c.ColorCode,
-                    c.DeliveryOrderNo, c.TransportReqNo, c.TransportMinutesDtlStatus }).ToListAsync();   // #Round119 Â§12
+                    c.DeliveryOrderNo, c.TransportReqNo, c.TransportMinutesDtlStatus }).ToListAsync();   // #Round119 §12
             return Results.Ok(new { m.TransportMinutesNo, m.DealerCode, m.BankCode, m.BankCodeMonitor, m.Status, m.DLApprDateTime, m.HTCAppr2DateTime, m.CreatedAt,
-                m.BankBUCode, m.GuaranteeType,   // #1373 Â§12
-                m.DLApprBy, m.HTCAppr2By, m.HTCCancelDateTime, m.HTCCancelBy, m.DLTransportMinutesStatus, m.HTCTransportMinutesStatus, m.FilePath,   // #Round119 Â§12
+                m.BankBUCode, m.GuaranteeType,   // #1373 §12
+                m.DLApprBy, m.HTCAppr2By, m.HTCCancelDateTime, m.HTCCancelBy, m.DLTransportMinutesStatus, m.HTCTransportMinutesStatus, m.FilePath,   // #Round119 §12
                 count = cars.Count, cars });
         }).RequireAuthorization();
 
 
-        // KĂ½ kĂ©p: ÄL kĂ½ (dealer) + HTC kĂ½ (htc); Ä‘á»§ 2 chá»¯ kĂ½ -> Approved (ÄĂ£ kĂ½).
+        // Ký kép: ĐL ký (dealer) + HTC ký (htc); đủ 2 chữ ký -> Approved (Đã ký).
         app.MapPost("/api/banktms/{no}/sign/{side}", async (string no, string side, AppDbContext db, ITenantContext t) =>
         {
             if (side is not ("dealer" or "htc")) return Results.BadRequest(new { error = "side = dealer|htc" });
@@ -1325,17 +1325,17 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== Phiáº¿u thanh toĂ¡n ngĂ¢n hĂ ng (BankPayment â€” port 1:1 FrmMngPM, cá»¥m Bank) =====
-        // ===== đŸ”´ #203 Há»¢P NHáº¤T `/api/bankpms` vá» Ä‘Ăºng báº£ng nguá»“n `Pmt_Payment` =====
-        // Tiáº¿p ná»£ #202 (Ä‘Ă£ ghi CĂ“ DANH SĂCH). Äá»‘i chiáº¿u nguá»“n xong:
-        //  Â· `PaymentPaymentCreate_New20191202` (BankIntergration/BizHTC.MBBank.cs:446-460) ghi `Pmt_PaymentDetail`
-        //    Ä‘Ăºng **5 cá»™t**: `PaymentNo` Â· `CarId` Â· `GuaranteeNo` Â· `DlrCtrNo` Â· `Amount`. KhĂ´ng hÆ¡n.
-        //  Â· 11 cá»™t "thá»«a" cá»§a `BankPaymentCar` KHĂ”NG thuá»™c báº£ng chi tiáº¿t mĂ  lĂ  **dá»¯ liá»‡u DáºªN XUáº¤T / cá»§a báº£ng khĂ¡c**:
-        //    `AmountAccum` = `Sum(pmpd_Accum.Amount)` trong bĂ¡o cĂ¡o (DataWH/Biz.HTC.WH.My.cs:1871);
-        //    `UnitPriceActual` lĂ  cá»™t cá»§a `Car_Car` (`cc.UnitPriceActual`); VIN/ModelCode/SpecCode/ColorCode láº¥y báº±ng
-        //    JOIN `Car_Car`â†’`Car_VIN`. Port cÅ© Ä‘Ă£ **lÆ°u cá»©ng dá»¯ liá»‡u dáº«n xuáº¥t vĂ o báº£ng chi tiáº¿t**.
-        //  â‡’ `PmtPayment`/`PmtPaymentDetail` (#155) lĂ  báº£n ÄĂNG; cá»¥m nĂ y chuyá»ƒn sang dĂ¹ng chĂºng.
-        //    `BankPayment`/`BankPaymentCar` trá»Ÿ thĂ nh entity CHáº¾T (giá»¯ class Ä‘á»ƒ khĂ´ng phĂ¡ dá»¯ liá»‡u cÅ©).
+        // ===== Phiếu thanh toán ngân hàng (BankPayment — port 1:1 FrmMngPM, cụm Bank) =====
+        // ===== 🔴 #203 HỢP NHẤT `/api/bankpms` về đúng bảng nguồn `Pmt_Payment` =====
+        // Tiếp nợ #202 (đã ghi CÓ DANH SÁCH). Đối chiếu nguồn xong:
+        //  · `PaymentPaymentCreate_New20191202` (BankIntergration/BizHTC.MBBank.cs:446-460) ghi `Pmt_PaymentDetail`
+        //    đúng **5 cột**: `PaymentNo` · `CarId` · `GuaranteeNo` · `DlrCtrNo` · `Amount`. Không hơn.
+        //  · 11 cột "thừa" của `BankPaymentCar` KHÔNG thuộc bảng chi tiết mà là **dữ liệu DẪN XUẤT / của bảng khác**:
+        //    `AmountAccum` = `Sum(pmpd_Accum.Amount)` trong báo cáo (DataWH/Biz.HTC.WH.My.cs:1871);
+        //    `UnitPriceActual` là cột của `Car_Car` (`cc.UnitPriceActual`); VIN/ModelCode/SpecCode/ColorCode lấy bằng
+        //    JOIN `Car_Car`→`Car_VIN`. Port cũ đã **lưu cứng dữ liệu dẫn xuất vào bảng chi tiết**.
+        //  ⇒ `PmtPayment`/`PmtPaymentDetail` (#155) là bản ĐÚNG; cụm này chuyển sang dùng chúng.
+        //    `BankPayment`/`BankPaymentCar` trở thành entity CHẾT (giữ class để không phá dữ liệu cũ).
         app.MapGet("/api/bankpms", async (AppDbContext db, ITenantContext t, string? dealer, string? pmNo, string? status) =>
         {
             var q = db.PmtPayments.Where(p => p.OrgId == t.OrgId);
@@ -1347,7 +1347,7 @@ internal static partial class LegacyRoutesRegistry
                 p.PaymentNo, p.BankPaymentNo, p.DealerCode, p.BankCodeSend, p.BankCodeReceive, p.Funds, p.TotalAmount,
                 p.PaymentStatus, p.AccountingRecordNo, p.CreatedDate, p.ApprovedDate, p.InterestRate, p.LoanPeriod,
                 p.PaymentEndDate, p.TCF_MaGiaoDich, p.TCF_RemarkTranfer, p.TCF_AutoId, p.TCF_BSInputNo, p.FlagDMS_TCF, p.LogLUDateTime, p.LogLUBy,   // #332
-                p.BulkInfo, p.StatusMapTCF, p.NewAccountingRecordNo, // #Round122 Â§12
+                p.BulkInfo, p.StatusMapTCF, p.NewAccountingRecordNo, // #Round122 §12
                 cars = db.PmtPaymentDetails.Count(c => c.OrgId == t.OrgId && c.PaymentNo == p.PaymentNo)
             }).ToListAsync();
             return Results.Ok(new { count = items.Count, items });
@@ -1356,24 +1356,24 @@ internal static partial class LegacyRoutesRegistry
 
         app.MapPost("/api/bankpms", async (BankPmDto dto, AppDbContext db, ITenantContext t) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.DealerCode)) return Results.BadRequest(new { error = "ErrHTC.CommonAppData_InvalidDealerCode", message = "ChÆ°a chá»n Ä‘áº¡i lĂ½." });
-            if (string.IsNullOrWhiteSpace(dto.BankCodeReceive)) return Results.BadRequest(new { error = "ErrHTC.PaymentPaymentCreate_BankCodeReceiveIsEmpty", message = "ChÆ°a chá»n ngĂ¢n hĂ ng nháº­n." });
+            if (string.IsNullOrWhiteSpace(dto.DealerCode)) return Results.BadRequest(new { error = "ErrHTC.CommonAppData_InvalidDealerCode", message = "Chưa chọn đại lý." });
+            if (string.IsNullOrWhiteSpace(dto.BankCodeReceive)) return Results.BadRequest(new { error = "ErrHTC.PaymentPaymentCreate_BankCodeReceiveIsEmpty", message = "Chưa chọn ngân hàng nhận." });
             var cars = (dto.Cars ?? new()).Where(c => !string.IsNullOrWhiteSpace(c.VIN)).ToList();
-            if (cars.Count == 0) return Results.BadRequest(new { error = "ErrHTC.PaymentPaymentCreate_TableDetailBeBlank", message = "ChÆ°a cĂ³ xe trĂªn phiáº¿u thanh toĂ¡n." });
+            if (cars.Count == 0) return Results.BadRequest(new { error = "ErrHTC.PaymentPaymentCreate_TableDetailBeBlank", message = "Chưa có xe trên phiếu thanh toán." });
             var dupe = cars.GroupBy(c => c.VIN.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = "ErrHTC.PaymentPaymentCreate_DuplicateKeyDetail", message = $"VIN {dupe.Key} bá»‹ trĂ¹ng!" });
-            // #30077 guard nguá»“n `myCar_CheckDlrCtrNo` â€” thĂªm má»›i á»Ÿ báº£n 2025 (BankIntergration/BizHTC.MBBank.cs:239-300,
-            // gá»i táº¡i :3302 trong `Pmt_Payment_Save_New20230306`), KHĂ”NG cĂ³ á»Ÿ báº£n 20220125 (diff 2 cĂ¢y nguá»“n cĂ¹ng brand).
-            // ÄĂ²i DlrCtrNo khĂ´ng rá»—ng VĂ€ pháº£i khá»›p Ä‘Ăºng `Car_Car.DlrCtrNo` hiá»‡n táº¡i cá»§a xe + xe FlagActive="1" â€”
-            // cháº·n phiáº¿u thanh toĂ¡n ghi nháº§m sá»‘ há»£p Ä‘á»“ng Ä‘áº¡i lĂ½.
+            if (dupe != null) return Results.BadRequest(new { error = "ErrHTC.PaymentPaymentCreate_DuplicateKeyDetail", message = $"VIN {dupe.Key} bị trùng!" });
+            // #30077 guard nguồn `myCar_CheckDlrCtrNo` — thêm mới ở bản 2025 (BankIntergration/BizHTC.MBBank.cs:239-300,
+            // gọi tại :3302 trong `Pmt_Payment_Save_New20230306`), KHÔNG có ở bản 20220125 (diff 2 cây nguồn cùng brand).
+            // Đòi DlrCtrNo không rỗng VÀ phải khớp đúng `Car_Car.DlrCtrNo` hiện tại của xe + xe FlagActive="1" —
+            // chặn phiếu thanh toán ghi nhầm số hợp đồng đại lý.
             foreach (var c in cars)
             {
-                if (string.IsNullOrWhiteSpace(c.DlrCtrNo)) return Results.BadRequest(new { error = "ErrHTC.PaymentPaymentCreate_DlrCtrNoIsEmpty", message = $"Xe {c.VIN}: chÆ°a cĂ³ sá»‘ há»£p Ä‘á»“ng Ä‘áº¡i lĂ½ (DlrCtrNo)." });
+                if (string.IsNullOrWhiteSpace(c.DlrCtrNo)) return Results.BadRequest(new { error = "ErrHTC.PaymentPaymentCreate_DlrCtrNoIsEmpty", message = $"Xe {c.VIN}: chưa có số hợp đồng đại lý (DlrCtrNo)." });
                 var carIdResolved = string.IsNullOrWhiteSpace(c.CarId) ? c.VIN.Trim().ToUpperInvariant() : c.CarId!.Trim();
                 var carDlr = await db.CarVinMasters.Where(v => v.OrgId == t.OrgId && v.VIN == carIdResolved)
                     .Select(v => new { v.DlrCtrNo, v.FlagActive }).FirstOrDefaultAsync();
-                if (carDlr is null || carDlr.FlagActive != "1") return Results.BadRequest(new { error = "ErrHTC.PaymentPaymentApprove_CarBeInactive", message = $"Xe {c.VIN}: khĂ´ng tá»“n táº¡i hoáº·c khĂ´ng active.", carId = carIdResolved });
-                if (carDlr.DlrCtrNo != c.DlrCtrNo.Trim()) return Results.BadRequest(new { error = $"Xe {c.VIN}: sá»‘ há»£p Ä‘á»“ng {c.DlrCtrNo} khĂ´ng khá»›p há»£p Ä‘á»“ng hiá»‡n táº¡i cá»§a xe ({carDlr.DlrCtrNo}).", carId = carIdResolved });
+                if (carDlr is null || carDlr.FlagActive != "1") return Results.BadRequest(new { error = "ErrHTC.PaymentPaymentApprove_CarBeInactive", message = $"Xe {c.VIN}: không tồn tại hoặc không active.", carId = carIdResolved });
+                if (carDlr.DlrCtrNo != c.DlrCtrNo.Trim()) return Results.BadRequest(new { error = $"Xe {c.VIN}: số hợp đồng {c.DlrCtrNo} không khớp hợp đồng hiện tại của xe ({carDlr.DlrCtrNo}).", carId = carIdResolved });
             }
             var no = "PTT" + DateTime.Now.ToString("yyMMddHHmmss");
             var p2 = new PmtPayment
@@ -1387,23 +1387,23 @@ internal static partial class LegacyRoutesRegistry
                 TransferType = dto.TransferType,
                 LoanPeriod = dto.LoanPeriod,
                 InterestRate = dto.InterestRate,
-                PaymentType_TTCORTTBL = dto.PaymentType_TTCORTTBL, // #Round113 Â§12
-                BulkInfo = dto.BulkInfo, StatusMapTCF = dto.StatusMapTCF, NewAccountingRecordNo = dto.NewAccountingRecordNo // #Round122 Â§12
+                PaymentType_TTCORTTBL = dto.PaymentType_TTCORTTBL, // #Round113 §12
+                BulkInfo = dto.BulkInfo, StatusMapTCF = dto.StatusMapTCF, NewAccountingRecordNo = dto.NewAccountingRecordNo // #Round122 §12
             };
             db.PmtPayments.Add(p2);
             foreach (var c in cars)
-                // #203: chi tiáº¿t chá»‰ giá»¯ ÄĂNG 5 cá»™t cá»§a `Pmt_PaymentDetail`. CĂ¡c trÆ°á»ng VIN/ModelCode/SpecCode/
-                //   ColorCode/SOCode/AmountAccum/PercentAccum/UnitPriceActual/PercentCurrent/BankGuaranteeNo mĂ  DTO
-                //   cĂ²n nháº­n lĂ  **dá»¯ liá»‡u dáº«n xuáº¥t** â€” nguá»“n KHĂ”NG lÆ°u á»Ÿ Ä‘Ă¢y, GET dá»±ng láº¡i báº±ng join (xem `/cars`).
+                // #203: chi tiết chỉ giữ ĐÚNG 5 cột của `Pmt_PaymentDetail`. Các trường VIN/ModelCode/SpecCode/
+                //   ColorCode/SOCode/AmountAccum/PercentAccum/UnitPriceActual/PercentCurrent/BankGuaranteeNo mà DTO
+                //   còn nhận là **dữ liệu dẫn xuất** — nguồn KHÔNG lưu ở đây, GET dựng lại bằng join (xem `/cars`).
                 db.PmtPaymentDetails.Add(new PmtPaymentDetail
                 {
                     OrgId = t.OrgId, PaymentNo = no,
                     CarId = string.IsNullOrWhiteSpace(c.CarId) ? c.VIN.Trim().ToUpperInvariant() : c.CarId!.Trim(),
                     GuaranteeNo = c.GuaranteeNo, DlrCtrNo = c.DlrCtrNo, Amount = c.AmountCurrent,
-                    PMGBankCode = c.PMGBankCode, // #Round113 Â§12
-                    AmountAccum = c.AmountAccum, PercentAccum = c.PercentAccum, AmountTotal = c.AmountTotal, PaymentTotalPercent = c.PaymentTotalPercent // #Round122 Â§12
+                    PMGBankCode = c.PMGBankCode, // #Round113 §12
+                    AmountAccum = c.AmountAccum, PercentAccum = c.PercentAccum, AmountTotal = c.AmountTotal, PaymentTotalPercent = c.PaymentTotalPercent // #Round122 §12
                 });
-            // #344 PostCheck `myPmt_Payment_CheckTotalValue` (Pmt_Payment_Save_* MBBank.cs:3650) â€” vi pháº¡m â‡’ rollback.
+            // #344 PostCheck `myPmt_Payment_CheckTotalValue` (Pmt_Payment_Save_* MBBank.cs:3650) — vi phạm ⇒ rollback.
             await using (var tx344b = await db.Database.BeginTransactionAsync())
             {
                 await db.SaveChangesAsync();
@@ -1420,40 +1420,40 @@ internal static partial class LegacyRoutesRegistry
             no = no.Trim().ToUpperInvariant();
             var p = await db.PmtPayments.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.PaymentNo == no);
             if (p is null) return Results.NotFound(new { error = "ErrHTC.CommonAppData_PaymentPaymentNotFound", no });
-            // #203: 5 cá»™t tháº­t cá»§a `Pmt_PaymentDetail`; ModelCode/SpecCode láº¥y báº±ng JOIN Ä‘Ăºng nhÆ° nguá»“n
-            //   (`Pmt_PaymentDetail.CarId` â†’ `Car_Car` â†’ `Car_VIN`), KHĂ”NG lÆ°u cá»©ng trong báº£ng chi tiáº¿t.
+            // #203: 5 cột thật của `Pmt_PaymentDetail`; ModelCode/SpecCode lấy bằng JOIN đúng như nguồn
+            //   (`Pmt_PaymentDetail.CarId` → `Car_Car` → `Car_VIN`), KHÔNG lưu cứng trong bảng chi tiết.
             var cars = await db.PmtPaymentDetails.Where(c => c.OrgId == t.OrgId && c.PaymentNo == no)
                 .Select(c => new
                 {
-                    c.CarId, c.GuaranteeNo, c.DlrCtrNo, c.Amount, c.PMGBankCode, // #Round113 Â§12
-                    c.AmountAccum, c.PercentAccum, c.AmountTotal, c.PaymentTotalPercent, // #Round122 Â§12
+                    c.CarId, c.GuaranteeNo, c.DlrCtrNo, c.Amount, c.PMGBankCode, // #Round113 §12
+                    c.AmountAccum, c.PercentAccum, c.AmountTotal, c.PaymentTotalPercent, // #Round122 §12
                     vin       = db.CarVinMasters.Where(m => m.OrgId == t.OrgId && m.VIN == c.CarId).Select(m => m.VIN).FirstOrDefault(),
                     modelCode = db.CarVinMasters.Where(m => m.OrgId == t.OrgId && m.VIN == c.CarId).Select(m => m.ModelCode).FirstOrDefault(),
                     specCode  = db.CarVinMasters.Where(m => m.OrgId == t.OrgId && m.VIN == c.CarId).Select(m => m.SpecCode).FirstOrDefault()
                 }).ToListAsync();
             return Results.Ok(new { p.PaymentNo, p.BankPaymentNo, p.DealerCode, p.BankCodeSend, p.BankCodeReceive, p.Funds,
-                p.PaymentStatus, p.TotalAmount, p.AccountingRecordNo, p.CreatedDate, p.ApprovedDate, p.InterestRate, p.LoanPeriod, p.PaymentType_TTCORTTBL,   // #1372 #Round113 Â§12
-                p.BulkInfo, p.StatusMapTCF, p.NewAccountingRecordNo, // #Round122 Â§12
+                p.PaymentStatus, p.TotalAmount, p.AccountingRecordNo, p.CreatedDate, p.ApprovedDate, p.InterestRate, p.LoanPeriod, p.PaymentType_TTCORTTBL,   // #1372 #Round113 §12
+                p.BulkInfo, p.StatusMapTCF, p.NewAccountingRecordNo, // #Round122 §12
                 count = cars.Count, cars });
         }).RequireAuthorization();
 
 
-        // Duyá»‡t phiáº¿u TT: Draft -> Approved (gĂ¡n sá»‘ ghi sá»• káº¿ toĂ¡n) / Rejected.
+        // Duyệt phiếu TT: Draft -> Approved (gán số ghi sổ kế toán) / Rejected.
         app.MapPost("/api/bankpms/{no}/{action}", async (string no, string action, string? accNo, AppDbContext db, ITenantContext t) =>
         {
             if (action is not ("approve" or "reject")) return Results.BadRequest(new { error = "action = approve|reject" });
             no = no.Trim().ToUpperInvariant();
             var p = await db.PmtPayments.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.PaymentNo == no);
             if (p is null) return Results.NotFound(new { error = "ErrHTC.CommonAppData_PaymentPaymentNotFound", no });
-            // đŸ”´ #202 Tá»ª Vá»°NG: nguá»“n ghi `PaymentStatus` báº±ng `TConst.Stage` (P/A/R/C) â€” Ä‘Ă£ grep má»i chá»— gĂ¡n
-            //    `["PaymentStatus"] =` trong `TERP.BizHTC`: táº¥t cáº£ Ä‘á»u lĂ  `TConst.Stage.*`. Bá»™ Draft/Approved/Rejected
-            //    cá»§a port cÅ© KHĂ”NG cĂ³ á»Ÿ nguá»“n â‡’ Ä‘á»•i + migration trong Seeder.
-            //    Lá»‡nh nguá»“n tÆ°Æ¡ng á»©ng cĂ³ tháº­t á»Ÿ cá»•ng WSHTC (cáº£ 32 láº«n 64 bit):
+            // 🔴 #202 TỪ VỰNG: nguồn ghi `PaymentStatus` bằng `TConst.Stage` (P/A/R/C) — đã grep mọi chỗ gán
+            //    `["PaymentStatus"] =` trong `TERP.BizHTC`: tất cả đều là `TConst.Stage.*`. Bộ Draft/Approved/Rejected
+            //    của port cũ KHÔNG có ở nguồn ⇒ đổi + migration trong Seeder.
+            //    Lệnh nguồn tương ứng có thật ở cổng WSHTC (cả 32 lẫn 64 bit):
             //    `PaymentPaymentApprove_Approve_New20210601` / `PaymentPaymentApprove_Reject_new20200130`.
-            if (p.PaymentStatus != "P") return Results.BadRequest(new { error = "ErrHTC.CommonAppData_PaymentPaymentStatusNotMatched", message = "Phiáº¿u thanh toĂ¡n khĂ´ng á»Ÿ tráº¡ng thĂ¡i chá» duyá»‡t.", current = p.PaymentStatus });
+            if (p.PaymentStatus != "P") return Results.BadRequest(new { error = "ErrHTC.CommonAppData_PaymentPaymentStatusNotMatched", message = "Phiếu thanh toán không ở trạng thái chờ duyệt.", current = p.PaymentStatus });
             if (action == "approve")
             {
-                p.PaymentStatus = "A"; p.ApprovedDate = DateTime.Now;   // #203: tĂªn cá»™t Ä‘Ăºng nguá»“n
+                p.PaymentStatus = "A"; p.ApprovedDate = DateTime.Now;   // #203: tên cột đúng nguồn
                 p.AccountingRecordNo = string.IsNullOrWhiteSpace(accNo) ? "GS" + DateTime.Now.ToString("yyMMddHHmmss") : accNo!.Trim();
             }
             else p.PaymentStatus = "R";
@@ -1462,37 +1462,37 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== #5832 DUYá»†T Tá»° Äá»˜NG A (Ä‘á»‘i soĂ¡t TCF) â€” `FrmMngPM.btnAutoAppA_Click` =====
-        // Trace: menu sá»‘ng qua `FrmMngPM` (`FrmMain.cs:1946/1955`) â†’ `FrmMngPM_ApproveAuto` (dialog gom tham sá»‘,
-        // KHĂ”NG tá»± gá»i biz) â†’ vĂ²ng láº·p gá»i `sv.PaymentPaymentApprove_Approve(...)` má»—i dĂ²ng (`SalesService.cs:34108`)
-        // â†’ WS `PaymentPaymentApprove_Approve` (`WSHTC.asmx.cs:10631`) â†’ biz
-        // `_biz.PaymentPaymentApprove_Approve_New20210601` (`TCFIntergration/BizHTC.TCFIntergration.cs:7119`) â†’
-        // `PaymentPaymentApprove_New20210601` (`DataWH/BizHTC.zTemp.cs:63579`, PRIVATE â€” chá»‰ gá»i Ä‘Æ°á»£c qua lá»›p vá»
-        // trĂªn) â†’ `PaymentPaymentApproveX_20210601` (:63781, báº£n `_New20210601`, KHĂC `_X_20191223` cÅ© hÆ¡n cĂ¹ng
-        // tĂªn gá»‘c â€” dá»… nháº§m, Ä‘Ă£ Ä‘á»c Ä‘Ăºng báº£n dispatch qua WS). Route `/approve` phĂ­a trĂªn lĂ  duyá»‡t THá»¦ CĂ”NG Ä‘Æ¡n
-        // giáº£n (Pâ†’A + AccountingRecordNo); route nĂ y lĂ  duyá»‡t Tá»° Äá»˜NG qua Ä‘á»‘i soĂ¡t sá»• phá»¥ ngĂ¢n hĂ ng (TCF), ghi
-        // THĂM 5 cá»™t TCF + PaymentEndDate â€” khĂ¡c háº³n bá»™ cá»™t, khĂ´ng pháº£i chá»‰ thiáº¿u filter.
-        // đŸ”´ PHĂT HIá»†N â€” NÄ‚M THAM Sá» TRUYá»€N XUYĂN QUA WS NHÆ¯NG Bá» BIZ Ă‚M THáº¦M Bá» RÆ I: chá»¯ kĂ½ WS
-        // `PaymentPaymentApprove_Approve` CĂ“ nháº­n `strTCF_PaymentType/strTCF_BankCodeReceive/strTCF_DealerCode/
-        // strTCF_TotalAmount/strTCF_MaGiaoDich`, nhÆ°ng lá»‡nh gá»i `_biz.PaymentPaymentApprove_Approve_New20210601(...)`
-        // (`WSHTC.asmx.cs:10699-10712`) KHĂ”NG truyá»n 5 tham sá»‘ nĂ y xuá»‘ng â€” client gá»­i lĂªn nhÆ°ng server khĂ´ng
-        // dĂ¹ng. Port CHá»ˆ nháº­n vĂ  Bá» QUA, khĂ´ng bá»‹a cá»™t lÆ°u cho chĂºng (Ä‘Ăºng máº«u #5820).
-        // đŸ”´ `ApprovedBy` KHĂ”NG LUĂ”N lĂ  ngÆ°á»i Ä‘Äƒng nháº­p: náº¿u `FlagDMS_TCF == "1"` (khá»›p tá»± Ä‘á»™ng vá»›i sá»• phá»¥),
-        // nguá»“n ghi cá»©ng `ApprovedBy = "WSHTC"` (váº¿t kiá»ƒm toĂ¡n lĂ  tĂ i khoáº£n há»‡ thá»‘ng, khĂ´ng pháº£i ngÆ°á»i báº¥m nĂºt).
-        // đŸ”´ Guard RIĂNG trÆ°á»›c khi vĂ o biz chĂ­nh: `FlagDMS_TCF` khĂ´ng rá»—ng VĂ€ báº±ng "0" (Inactive) â‡’ lá»—i
-        // `PaymentPaymentApprove_DataTCFInvalid` â€” ngÄƒn duyá»‡t khi dá»¯ liá»‡u TCF Ä‘Æ°á»£c Ä‘Ă¡nh dáº¥u "chÆ°a khá»›p".
-        // đŸ“Œ Ná»¢ â€” HIá»†U á»¨NG RA NGOĂ€I (khĂ´ng bá»‹a): (1) file Excel Ä‘Ă­nh kĂ¨m (`objFileName`/base64) Ä‘Æ°á»£c NHáº¬N nhÆ°ng
-        // KHĂ”NG lÆ°u â€” nguá»“n cĂ²n ná»‘i `DMS40_Email_BatchSendEmail_PmtPmtApproveSendMail` gá»­i mail kĂ¨m file, MiniHTC
-        // khĂ´ng gá»­i mail. #Round113: ÄĂ£ tráº£ ná»£ (2) `myPmt_Payment_CheckTotalValue` (PostCheck rĂ ng buá»™c giĂ¡ trá»‹).
+        // ===== #5832 DUYỆT TỰ ĐỘNG A (đối soát TCF) — `FrmMngPM.btnAutoAppA_Click` =====
+        // Trace: menu sống qua `FrmMngPM` (`FrmMain.cs:1946/1955`) → `FrmMngPM_ApproveAuto` (dialog gom tham số,
+        // KHÔNG tự gọi biz) → vòng lặp gọi `sv.PaymentPaymentApprove_Approve(...)` mỗi dòng (`SalesService.cs:34108`)
+        // → WS `PaymentPaymentApprove_Approve` (`WSHTC.asmx.cs:10631`) → biz
+        // `_biz.PaymentPaymentApprove_Approve_New20210601` (`TCFIntergration/BizHTC.TCFIntergration.cs:7119`) →
+        // `PaymentPaymentApprove_New20210601` (`DataWH/BizHTC.zTemp.cs:63579`, PRIVATE — chỉ gọi được qua lớp vỏ
+        // trên) → `PaymentPaymentApproveX_20210601` (:63781, bản `_New20210601`, KHÁC `_X_20191223` cũ hơn cùng
+        // tên gốc — dễ nhầm, đã đọc đúng bản dispatch qua WS). Route `/approve` phía trên là duyệt THỦ CÔNG đơn
+        // giản (P→A + AccountingRecordNo); route này là duyệt TỰ ĐỘNG qua đối soát sổ phụ ngân hàng (TCF), ghi
+        // THÊM 5 cột TCF + PaymentEndDate — khác hẳn bộ cột, không phải chỉ thiếu filter.
+        // 🔴 PHÁT HIỆN — NĂM THAM SỐ TRUYỀN XUYÊN QUA WS NHƯNG BỊ BIZ ÂM THẦM BỎ RƠI: chữ ký WS
+        // `PaymentPaymentApprove_Approve` CÓ nhận `strTCF_PaymentType/strTCF_BankCodeReceive/strTCF_DealerCode/
+        // strTCF_TotalAmount/strTCF_MaGiaoDich`, nhưng lệnh gọi `_biz.PaymentPaymentApprove_Approve_New20210601(...)`
+        // (`WSHTC.asmx.cs:10699-10712`) KHÔNG truyền 5 tham số này xuống — client gửi lên nhưng server không
+        // dùng. Port CHỈ nhận và BỎ QUA, không bịa cột lưu cho chúng (đúng mẫu #5820).
+        // 🔴 `ApprovedBy` KHÔNG LUÔN là người đăng nhập: nếu `FlagDMS_TCF == "1"` (khớp tự động với sổ phụ),
+        // nguồn ghi cứng `ApprovedBy = "WSHTC"` (vết kiểm toán là tài khoản hệ thống, không phải người bấm nút).
+        // 🔴 Guard RIÊNG trước khi vào biz chính: `FlagDMS_TCF` không rỗng VÀ bằng "0" (Inactive) ⇒ lỗi
+        // `PaymentPaymentApprove_DataTCFInvalid` — ngăn duyệt khi dữ liệu TCF được đánh dấu "chưa khớp".
+        // 📌 NỢ — HIỆU ỨNG RA NGOÀI (không bịa): (1) file Excel đính kèm (`objFileName`/base64) được NHẬN nhưng
+        // KHÔNG lưu — nguồn còn nối `DMS40_Email_BatchSendEmail_PmtPmtApproveSendMail` gửi mail kèm file, MiniHTC
+        // không gửi mail. #Round113: Đã trả nợ (2) `myPmt_Payment_CheckTotalValue` (PostCheck ràng buộc giá trị).
         app.MapPost("/api/bankpms/{no}/approve-tcf", async (string no, BankPmApproveTcfDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             no = no.Trim().ToUpperInvariant();
             var p = await db.PmtPayments.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.PaymentNo == no);
             if (p is null) return Results.NotFound(new { no });
-            if (p.PaymentStatus != "P") return Results.BadRequest(new { error = "Phiáº¿u thanh toĂ¡n khĂ´ng á»Ÿ tráº¡ng thĂ¡i chá» duyá»‡t.", code = "myPayment_CheckPayment_StatusNotMatched", current = p.PaymentStatus });
+            if (p.PaymentStatus != "P") return Results.BadRequest(new { error = "Phiếu thanh toán không ở trạng thái chờ duyệt.", code = "myPayment_CheckPayment_StatusNotMatched", current = p.PaymentStatus });
             var flagTcf = (dto.FlagDMS_TCF ?? "").Trim();
             if (flagTcf.Length > 0 && flagTcf == "0")
-                return Results.BadRequest(new { error = "Dá»¯ liá»‡u TCF Ä‘Æ°á»£c Ä‘Ă¡nh dáº¥u chÆ°a khá»›p (FlagDMS_TCF=0) â€” khĂ´ng thá»ƒ duyá»‡t tá»± Ä‘á»™ng.", code = "PaymentPaymentApprove_DataTCFInvalid" });
+                return Results.BadRequest(new { error = "Dữ liệu TCF được đánh dấu chưa khớp (FlagDMS_TCF=0) — không thể duyệt tự động.", code = "PaymentPaymentApprove_DataTCFInvalid" });
 
             var now = DateTime.Now;
             p.PaymentStatus = "A";
@@ -1504,9 +1504,9 @@ internal static partial class LegacyRoutesRegistry
             p.PaymentEndDate = dto.PaymentEndDate;
             p.ApprovedDate = now;
             p.ApprovedBy = string.Equals(flagTcf, "1", StringComparison.OrdinalIgnoreCase) ? "WSHTC" : (user.Identity?.Name ?? "system");
-            p.RemarkReason = "";   // nguá»“n luĂ´n truyá»n rá»—ng á»Ÿ luá»“ng duyá»‡t tá»± Ä‘á»™ng nĂ y
+            p.RemarkReason = "";   // nguồn luôn truyền rỗng ở luồng duyệt tự động này
 
-            // #Round113 Tráº£ ná»£ 1:1 PostCheck myPmt_Payment_CheckTotalValue (PmtCheck.OverDeposit) trÆ°á»›c khi commit
+            // #Round113 Trả nợ 1:1 PostCheck myPmt_Payment_CheckTotalValue (PmtCheck.OverDeposit) trước khi commit
             await using (var tx = await db.Database.BeginTransactionAsync())
             {
                 await db.SaveChangesAsync();
@@ -1517,24 +1517,24 @@ internal static partial class LegacyRoutesRegistry
             return Results.Ok(new { p.PaymentNo, p.PaymentStatus, p.AccountingRecordNo, p.ApprovedBy, p.ApprovedDate, p.PaymentEndDate,
                 p.TCF_RemarkTranfer, p.TCF_AutoId, p.TCF_BSInputNo, p.FlagDMS_TCF,
                 droppedParamsNote = "TCF_PaymentType/TCF_BankCodeReceive/TCF_DealerCode/TCF_TotalAmount/TCF_MaGiaoDich " +
-                    "nguá»“n nháº­n á»Ÿ WS nhÆ°ng KHĂ”NG truyá»n xuá»‘ng biz â€” nháº­n vĂ  bá» qua, khĂ´ng bá»‹a cá»™t lÆ°u (#5832).",
-                fileAndMailDebtNote = "Ná»¢: file Excel Ä‘Ă­nh kĂ¨m khĂ´ng lÆ°u, mail duyá»‡t khĂ´ng gá»­i (PostCheck myPmt_Payment_CheckTotalValue Ä‘Ă£ tráº£ ná»£ 1:1 #Round113)." });
+                    "nguồn nhận ở WS nhưng KHÔNG truyền xuống biz — nhận và bỏ qua, không bịa cột lưu (#5832).",
+                fileAndMailDebtNote = "NỢ: file Excel đính kèm không lưu, mail duyệt không gửi (PostCheck myPmt_Payment_CheckTotalValue đã trả nợ 1:1 #Round113)." });
         }).RequireAuthorization();
 
 
-        // Cáº­p nháº­t sá»‘ chá»©ng tá»« káº¿ toĂ¡n trĂªn phiáº¿u TT (port 1:1 FrmUpdateChungTuKT, Sales/Payment) â€” ghi old->new.
-        // #333 Trace: FrmUpdateChungTuKT.btnSave â†’ SalesService.UpdateCTKT (map NewAccountingRecordNo â†’ AccountingRecordNo)
-        //   â†’ WS `Pmt_Payment_UpdateFinancial` (TCFIntergration.cs:2771) â€” CĂ™NG hĂ m vá»›i /api/payments/update-financial.
-        //   đŸ”´ Guard nguá»“n = `Pmt_Payment_CheckDB(â€¦, TConst.Stage.Finished)` â‡’ CHá»ˆ phiáº¿u "F". Báº£n cÅ© so vá»›i chuá»—i
-        //   "Approved" (tá»« vá»±ng cÅ©; PaymentStatus nay lĂ  P/A/R/F/C) â‡’ KHĂ”NG BAO GIá»œ qua Ä‘Æ°á»£c. Ghi 3 cá»™t nhÆ° nguá»“n
+        // Cập nhật số chứng từ kế toán trên phiếu TT (port 1:1 FrmUpdateChungTuKT, Sales/Payment) — ghi old->new.
+        // #333 Trace: FrmUpdateChungTuKT.btnSave → SalesService.UpdateCTKT (map NewAccountingRecordNo → AccountingRecordNo)
+        //   → WS `Pmt_Payment_UpdateFinancial` (TCFIntergration.cs:2771) — CÙNG hàm với /api/payments/update-financial.
+        //   🔴 Guard nguồn = `Pmt_Payment_CheckDB(…, TConst.Stage.Finished)` ⇒ CHỈ phiếu "F". Bản cũ so với chuỗi
+        //   "Approved" (từ vựng cũ; PaymentStatus nay là P/A/R/F/C) ⇒ KHÔNG BAO GIỜ qua được. Ghi 3 cột như nguồn
         //   (AccountingRecordNo + LogLUDateTime/LogLUBy).
         app.MapPost("/api/bankpms/{no}/ctkt", async (string no, BankPmCtktDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             no = no.Trim().ToUpperInvariant();
             var p = await db.PmtPayments.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.PaymentNo == no);
             if (p is null) return Results.NotFound(new { no });
-            if (string.IsNullOrWhiteSpace(dto.NewAccountingRecordNo)) return Results.BadRequest(new { error = "ChÆ°a nháº­p sá»‘ chá»©ng tá»« káº¿ toĂ¡n má»›i." });
-            if (p.PaymentStatus != "F") return Results.BadRequest(new { error = "Chá»‰ cáº­p nháº­t chá»©ng tá»« trĂªn phiáº¿u thanh toĂ¡n Ä‘Ă£ hoĂ n táº¥t (F).", code = "Pmt_Payment_CheckDB_StatusNotMatched", current = p.PaymentStatus });
+            if (string.IsNullOrWhiteSpace(dto.NewAccountingRecordNo)) return Results.BadRequest(new { error = "Chưa nhập số chứng từ kế toán mới." });
+            if (p.PaymentStatus != "F") return Results.BadRequest(new { error = "Chỉ cập nhật chứng từ trên phiếu thanh toán đã hoàn tất (F).", code = "Pmt_Payment_CheckDB_StatusNotMatched", current = p.PaymentStatus });
             var oldNo = p.AccountingRecordNo;
             p.AccountingRecordNo = dto.NewAccountingRecordNo.Trim();
             p.LogLUDateTime = DateTime.Now; p.LogLUBy = user.Identity?.Name ?? "system";
@@ -1543,19 +1543,19 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // Sá»­a lĂ£i suáº¥t + ká»³ háº¡n vay theo lĂ´ (port 1:1 FrmUpdate_Pmt_Payment, Sales/Payment) â€” guard: cáº£ 2 báº¯t buá»™c + sá»‘; lĂ£i suáº¥t 0-100; ká»³ háº¡n > 0.
+        // Sửa lãi suất + kỳ hạn vay theo lô (port 1:1 FrmUpdate_Pmt_Payment, Sales/Payment) — guard: cả 2 bắt buộc + số; lãi suất 0-100; kỳ hạn > 0.
         app.MapPost("/api/bankpms/interest-rate", async (BankPmInterestDto dto, AppDbContext db, ITenantContext t) =>
         {
             var rows = (dto.Rows ?? new()).Where(r => !string.IsNullOrWhiteSpace(r.PaymentNo)).ToList();
-            if (rows.Count == 0) return Results.BadRequest(new { error = "KhĂ´ng cĂ³ dá»¯ liá»‡u Ä‘Æ°á»£c thay Ä‘á»•i" });
+            if (rows.Count == 0) return Results.BadRequest(new { error = "Không có dữ liệu được thay đổi" });
             foreach (var r in rows)
             {
                 if (r.InterestRate is null || r.LoanPeriod is null)
-                    return Results.BadRequest(new { error = $"Cáº§n nháº­p Ä‘á»§ thĂ´ng tin lĂ£i suáº¥t vĂ  ká»³ háº¡n cho thanh toĂ¡n {r.PaymentNo}!" });
+                    return Results.BadRequest(new { error = $"Cần nhập đủ thông tin lãi suất và kỳ hạn cho thanh toán {r.PaymentNo}!" });
                 if (r.InterestRate < 0 || r.InterestRate > 100)
-                    return Results.BadRequest(new { error = $"ThĂ´ng tin lĂ£i suáº¥t cá»§a thanh toĂ¡n {r.PaymentNo} pháº£i lá»›n hÆ¡n báº±ng 0(>=0) vĂ  nhá» hÆ¡n báº±ng 100(<=100)!" });
+                    return Results.BadRequest(new { error = $"Thông tin lãi suất của thanh toán {r.PaymentNo} phải lớn hơn bằng 0(>=0) và nhỏ hơn bằng 100(<=100)!" });
                 if (r.LoanPeriod < 0)
-                    return Results.BadRequest(new { error = $"ThĂ´ng tin ká»³ háº¡n cá»§a thanh toĂ¡n {r.PaymentNo} pháº£i lá»›n hÆ¡n 0(>0)!" });
+                    return Results.BadRequest(new { error = $"Thông tin kỳ hạn của thanh toán {r.PaymentNo} phải lớn hơn 0(>0)!" });
             }
             int updated = 0; var notFound = new List<string>();
             foreach (var r in rows)
@@ -1571,19 +1571,19 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // Sá»­a thanh toĂ¡n â€” xĂ¡c nháº­n ngĂ y háº¿t háº¡n TT + sá»‘ ghi sá»• theo lĂ´ (port 1:1 FrmEditPMPayEndDate, Sales/Payment; PmConfirmDateEnd).
-        // Import danh sĂ¡ch (PaymentNo, AccountingRecordNo, PaymentEndDate) -> cáº­p nháº­t tá»«ng phiáº¿u tĂ¬m theo PaymentNo; bĂ¡o matched/notFound.
-        // ===== #332 XĂC NHáº¬N THANH TOĂN + Ä‘á»‘i soĂ¡t TCF (port 1:1 `PaymentPaymentConfirm_MultiAndpushTCF` â†’
-        //   `PaymentPaymentConfirm_MultiX`, TCFIntergration/BizHTC.TCFIntergration.cs:6626/6740). Nguá»“n cháº¡y trong Má»˜T
-        //   giao dá»‹ch, lá»—i báº¥t ká»³ dĂ²ng nĂ o â‡’ rollback cáº£ lĂ´ â‡’ á»Ÿ Ä‘Ă¢y KIá»‚M Háº¾T rá»“i má»›i ghi. Guard theo thá»© tá»± nguá»“n:
-        //   1) báº£ng rá»—ng â‡’ `_PaymentInvalid`; 2) phiáº¿u tá»“n táº¡i & Ä‘ang **A** (`myPayment_CheckPayment` Stage.Approved);
-        //   3) AccountingRecordNo rá»—ng â‡’ `_AccountingRecordNoInvalid`; 4) PaymentEndDate rá»—ng â‡’ `_PaymentEndDateInvalid`;
-        //   5) "Check TCF": TCF_AutoId / TCF_BSInputNo / PaymentEndDate rá»—ng HOáº¶C FlagDMS_TCF != '1' â‡’ `_DataTCFInvalid`.
-        //   Ghi: PaymentStatus = **F** + AccountingRecordNo/PaymentEndDate + 5 cá»™t TCF + LogLU.
-        //   â ï¸ 1:1 nguá»“n: `ConfirmDate`/`ConfirmBy` Ä‘Æ°á»£c Ă‰P thĂªm cá»™t nhÆ°ng KHĂ”NG gĂ¡n â‡’ cĂ¢u update ghi **NULL** (giá»¯ Ä‘Ăºng).
-        //   đŸ”´ Ná»¢ hiá»‡u á»©ng phá»¥ chÆ°a port: myPayment_UpdateCarPaymentStatus_New20181119 (Car_Car), myPmt_Guarantee_Upd_DateEnd_01 /
-        //   _DateEnd_Discount, PostCheck myPmt_Payment_CheckTotalValue, vĂ  Ä‘áº©y sang TCF `OS_DMS_TCF_WA_OSDMS_Bank_BankStatementDtl_UpdateX`
-        //   (hiá»‡u á»©ng RA NGOĂ€I â€” khĂ´ng tá»± báº¯n). Nguá»“n ghi song song _dbMain + _dbWH.
+        // Sửa thanh toán — xác nhận ngày hết hạn TT + số ghi sổ theo lô (port 1:1 FrmEditPMPayEndDate, Sales/Payment; PmConfirmDateEnd).
+        // Import danh sách (PaymentNo, AccountingRecordNo, PaymentEndDate) -> cập nhật từng phiếu tìm theo PaymentNo; báo matched/notFound.
+        // ===== #332 XÁC NHẬN THANH TOÁN + đối soát TCF (port 1:1 `PaymentPaymentConfirm_MultiAndpushTCF` →
+        //   `PaymentPaymentConfirm_MultiX`, TCFIntergration/BizHTC.TCFIntergration.cs:6626/6740). Nguồn chạy trong MỘT
+        //   giao dịch, lỗi bất kỳ dòng nào ⇒ rollback cả lô ⇒ ở đây KIỂM HẾT rồi mới ghi. Guard theo thứ tự nguồn:
+        //   1) bảng rỗng ⇒ `_PaymentInvalid`; 2) phiếu tồn tại & đang **A** (`myPayment_CheckPayment` Stage.Approved);
+        //   3) AccountingRecordNo rỗng ⇒ `_AccountingRecordNoInvalid`; 4) PaymentEndDate rỗng ⇒ `_PaymentEndDateInvalid`;
+        //   5) "Check TCF": TCF_AutoId / TCF_BSInputNo / PaymentEndDate rỗng HOẶC FlagDMS_TCF != '1' ⇒ `_DataTCFInvalid`.
+        //   Ghi: PaymentStatus = **F** + AccountingRecordNo/PaymentEndDate + 5 cột TCF + LogLU.
+        //   ⚠️ 1:1 nguồn: `ConfirmDate`/`ConfirmBy` được ÉP thêm cột nhưng KHÔNG gán ⇒ câu update ghi **NULL** (giữ đúng).
+        //   🔴 NỢ hiệu ứng phụ chưa port: myPayment_UpdateCarPaymentStatus_New20181119 (Car_Car), myPmt_Guarantee_Upd_DateEnd_01 /
+        //   _DateEnd_Discount, PostCheck myPmt_Payment_CheckTotalValue, và đẩy sang TCF `OS_DMS_TCF_WA_OSDMS_Bank_BankStatementDtl_UpdateX`
+        //   (hiệu ứng RA NGOÀI — không tự bắn). Nguồn ghi song song _dbMain + _dbWH.
         app.MapPost("/api/bankpms/confirm-tcf", async (BankPmConfirmTcfDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             var rows = (dto.Rows ?? new()).ToList();
@@ -1593,40 +1593,40 @@ internal static partial class LegacyRoutesRegistry
             {
                 var no = (r.PaymentNo ?? "").Trim().ToUpperInvariant();
                 var p = await db.PmtPayments.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.PaymentNo == no);
-                if (p is null) return Results.BadRequest(new { error = $"Phiáº¿u thanh toĂ¡n '{no}' khĂ´ng tá»“n táº¡i.", code = "Payment_CheckPayment_PaymentNoNotFound" });
-                if (p.PaymentStatus != "A") return Results.BadRequest(new { error = $"Phiáº¿u thanh toĂ¡n '{no}' khĂ´ng á»Ÿ tráº¡ng thĂ¡i Ä‘Ă£ duyá»‡t (A).", code = "Payment_CheckPayment_StatusNotMatched", current = p.PaymentStatus });
+                if (p is null) return Results.BadRequest(new { error = $"Phiếu thanh toán '{no}' không tồn tại.", code = "Payment_CheckPayment_PaymentNoNotFound" });
+                if (p.PaymentStatus != "A") return Results.BadRequest(new { error = $"Phiếu thanh toán '{no}' không ở trạng thái đã duyệt (A).", code = "Payment_CheckPayment_StatusNotMatched", current = p.PaymentStatus });
                 if (string.IsNullOrWhiteSpace(r.AccountingRecordNo)) return Results.BadRequest(new { error = "PaymentPaymentConfirm_MultiAndpushTCF_AccountingRecordNoInvalid", paymentNo = no });
                 if (r.PaymentEndDate is null) return Results.BadRequest(new { error = "PaymentPaymentConfirm_MultiAndpushTCF_PaymentEndDateInvalid", paymentNo = no });
                 plan.Add((p, r));
             }
             var bad = plan.FirstOrDefault(x => string.IsNullOrWhiteSpace(x.r.TCF_AutoId) || string.IsNullOrWhiteSpace(x.r.TCF_BSInputNo) || x.r.FlagDMS_TCF != "1");
             if (bad.p is not null) return Results.BadRequest(new { error = "PaymentPaymentConfirm_MultiAndpushTCF_DataTCFInvalid", paymentNo = bad.p.PaymentNo,
-                rule = "TCF_AutoId / TCF_BSInputNo / PaymentEndDate khĂ´ng Ä‘Æ°á»£c rá»—ng vĂ  FlagDMS_TCF pháº£i = '1'" });
+                rule = "TCF_AutoId / TCF_BSInputNo / PaymentEndDate không được rỗng và FlagDMS_TCF phải = '1'" });
             var who = user.Identity?.Name ?? "system"; var now = DateTime.Now;
-            await using var txTcf = await db.Database.BeginTransactionAsync();   // #344 nguá»“n má»™t giao dá»‹ch â€” PostCheck lá»—i â‡’ rollback cáº£ lĂ´
+            await using var txTcf = await db.Database.BeginTransactionAsync();   // #344 nguồn một giao dịch — PostCheck lỗi ⇒ rollback cả lô
             foreach (var (p, r) in plan)
             {
                 p.PaymentStatus = "F";
                 p.AccountingRecordNo = r.AccountingRecordNo!.Trim(); p.PaymentEndDate = r.PaymentEndDate!.Value.Date;
                 p.TCF_MaGiaoDich = r.TCF_MaGiaoDich?.Trim(); p.TCF_RemarkTranfer = r.TCF_RemarkTranfer;
                 p.TCF_AutoId = r.TCF_AutoId!.Trim(); p.TCF_BSInputNo = r.TCF_BSInputNo!.Trim(); p.FlagDMS_TCF = r.FlagDMS_TCF;
-                p.ConfirmDate = null; p.ConfirmBy = null;   // 1:1 nguá»“n (xem ghi chĂº Ä‘áº§u khá»‘i)
+                p.ConfirmDate = null; p.ConfirmBy = null;   // 1:1 nguồn (xem ghi chú đầu khối)
                 p.LogLUDateTime = now; p.LogLUBy = who;
             }
             await db.SaveChangesAsync();
-            // #342 hiá»‡u á»©ng phá»¥ nguá»“n: myPmt_Guarantee_Upd_DateEnd_Discount_New20181119(strPaymentNo) cho tá»«ng phiáº¿u
-            //   â‡’ #tbl_Grt_Id = distinct GuaranteeNo cá»§a Pmt_PaymentDetail thuá»™c phiáº¿u.
+            // #342 hiệu ứng phụ nguồn: myPmt_Guarantee_Upd_DateEnd_Discount_New20181119(strPaymentNo) cho từng phiếu
+            //   ⇒ #tbl_Grt_Id = distinct GuaranteeNo của Pmt_PaymentDetail thuộc phiếu.
             var confirmedNos = plan.Select(x => x.p.PaymentNo).ToList();
-            // #345 thá»© tá»± nguá»“n (TCFIntergration.cs:6964): Car_Car.PaymentStatus TRÆ¯á»C, rá»“i DateEnd_01/_Discount, rá»“i PostCheck.
+            // #345 thứ tự nguồn (TCFIntergration.cs:6964): Car_Car.PaymentStatus TRƯỚC, rồi DateEnd_01/_Discount, rồi PostCheck.
             var carsUpdated = 0;
             foreach (var pn in confirmedNos) carsUpdated += await PmtCheck.UpdCarPaymentStatus(db, t.OrgId, pn, who);
             var grtNosTcf = await db.PmtPaymentDetails.Where(d => d.OrgId == t.OrgId && confirmedNos.Contains(d.PaymentNo) && d.GuaranteeNo != null)
                 .Select(d => d.GuaranteeNo!).Distinct().ToListAsync();
-            // #343 thá»© tá»± nguá»“n (TCFIntergration.cs:6973-6990): DateEnd_01 rá»“i DateEnd_Discount.
+            // #343 thứ tự nguồn (TCFIntergration.cs:6973-6990): DateEnd_01 rồi DateEnd_Discount.
             await GrtDiscount.UpdDateEnd01(db, t.OrgId, grtNosTcf, who);
             var grtUpdated = await GrtDiscount.UpdDateEndDiscount(db, t.OrgId, grtNosTcf, who);
             await db.SaveChangesAsync();
-            // #344 PostCheck nguá»“n (TCFIntergration.cs:6996) cháº¡y cho Tá»ªNG phiáº¿u, sau cĂ¡c cáº­p nháº­t.
+            // #344 PostCheck nguồn (TCFIntergration.cs:6996) chạy cho TỪNG phiếu, sau các cập nhật.
             foreach (var pn in confirmedNos)
             {
                 var bad344 = await PmtCheck.OverDeposit(db, t.OrgId, pn);
@@ -1634,25 +1634,25 @@ internal static partial class LegacyRoutesRegistry
             }
             await txTcf.CommitAsync();
             return Results.Ok(new { confirmed = plan.Count, paymentNos = confirmedNos, carsUpdated, guaranteesRecalculated = grtUpdated,
-                debt = "ChÆ°a cháº¡y: Ä‘áº©y sao kĂª sang TCF (hiá»‡u á»©ng ra ngoĂ i, khĂ´ng tá»± báº¯n)." });
+                debt = "Chưa chạy: đẩy sao kê sang TCF (hiệu ứng ra ngoài, không tự bắn)." });
         }).RequireAuthorization();
 
 
-        // ===== #346 XĂC NHáº¬N thanh toĂ¡n ÄÆ N Láºº + Há»¦Y XĂC NHáº¬N (port 1:1 `PaymentPaymentConfirm_New20181119` /
+        // ===== #346 XÁC NHẬN thanh toán ĐƠN LẺ + HỦY XÁC NHẬN (port 1:1 `PaymentPaymentConfirm_New20181119` /
         //   `PaymentPaymentUndoConfirm_New20181119`, 2010.HTC Biz.HTC.WH.cs:45650 / 45855; WS WSHTC.asmx.cs:10763 / 10893). =====
-        //   Confirm: guard phiáº¿u tá»“n táº¡i + **A**; AccountingRecordNo dĂ i < `TConst.HTCConst.MinLengthCode` (=5) â‡’
-        //     `PaymentPaymentConfirm_InvalidAccountingRecordNo` (guard ngĂ y háº¿t háº¡n cá»§a nguá»“n ÄĂƒ COMMENT â‡’ khĂ´ng port);
-        //     ghi PaymentStatus=F + AccountingRecordNo + PaymentEndDate + **ConfirmDate = hĂ´m nay, ConfirmBy = ngÆ°á»i dĂ¹ng**
-        //     (KHĂC báº£n TCF #332 vá»‘n ghi NULL); rá»“i Car_Car.PaymentStatus â†’ DateEnd_01 â†’ DateEnd_Discount â†’ PostCheck CheckTotalValue.
-        //   UndoConfirm: guard phiáº¿u **F**; CHá»ˆ Ä‘áº·t láº¡i PaymentStatus=A (ConfirmDate/By giá»¯ nguyĂªn â€” dĂ²ng gĂ¡n Ä‘Ă£ comment; KHĂ”NG LogLU);
-        //     rá»“i Car_Car.PaymentStatus â†’ DateEnd_01 â†’ DateEnd_Discount; KHĂ”NG PostCheck.
-        //   â ï¸ Ná»¢ RBAC: nguá»“n gá»i `myCommon_CheckHTCDirect(FlagDirect=Active)` â€” MiniHTC chÆ°a cĂ³ mĂ´ hĂ¬nh ability ngÆ°á»i dĂ¹ng.
+        //   Confirm: guard phiếu tồn tại + **A**; AccountingRecordNo dài < `TConst.HTCConst.MinLengthCode` (=5) ⇒
+        //     `PaymentPaymentConfirm_InvalidAccountingRecordNo` (guard ngày hết hạn của nguồn ĐÃ COMMENT ⇒ không port);
+        //     ghi PaymentStatus=F + AccountingRecordNo + PaymentEndDate + **ConfirmDate = hôm nay, ConfirmBy = người dùng**
+        //     (KHÁC bản TCF #332 vốn ghi NULL); rồi Car_Car.PaymentStatus → DateEnd_01 → DateEnd_Discount → PostCheck CheckTotalValue.
+        //   UndoConfirm: guard phiếu **F**; CHỈ đặt lại PaymentStatus=A (ConfirmDate/By giữ nguyên — dòng gán đã comment; KHÔNG LogLU);
+        //     rồi Car_Car.PaymentStatus → DateEnd_01 → DateEnd_Discount; KHÔNG PostCheck.
+        //   ⚠️ NỢ RBAC: nguồn gọi `myCommon_CheckHTCDirect(FlagDirect=Active)` — MiniHTC chưa có mô hình ability người dùng.
         app.MapPost("/api/bankpms/{no}/confirm", async (string no, BankPmConfirmDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             no = (no ?? "").Trim().ToUpperInvariant();
             var p = await db.PmtPayments.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.PaymentNo == no);
-            if (p is null) return Results.NotFound(new { error = "ErrHTC.CommonAppData_PaymentPaymentNotFound", code = "Payment_CheckPayment_PaymentNoNotFound", message = $"Phiáº¿u thanh toĂ¡n '{no}' khĂ´ng tá»“n táº¡i." });
-            if (p.PaymentStatus != "A") return Results.BadRequest(new { error = "ErrHTC.CommonAppData_PaymentPaymentStatusNotMatched", code = "Payment_CheckPayment_StatusNotMatched", message = $"Phiáº¿u thanh toĂ¡n '{no}' khĂ´ng á»Ÿ tráº¡ng thĂ¡i Ä‘Ă£ duyá»‡t (A).", current = p.PaymentStatus });
+            if (p is null) return Results.NotFound(new { error = "ErrHTC.CommonAppData_PaymentPaymentNotFound", code = "Payment_CheckPayment_PaymentNoNotFound", message = $"Phiếu thanh toán '{no}' không tồn tại." });
+            if (p.PaymentStatus != "A") return Results.BadRequest(new { error = "ErrHTC.CommonAppData_PaymentPaymentStatusNotMatched", code = "Payment_CheckPayment_StatusNotMatched", message = $"Phiếu thanh toán '{no}' không ở trạng thái đã duyệt (A).", current = p.PaymentStatus });
             var acc = (dto.AccountingRecordNo ?? "").Trim();
             if (acc.Length < 5) return Results.BadRequest(new { error = "ErrHTC.PaymentPaymentConfirm_InvalidAccountingRecordNo", minLength = 5 });
             var who = user.Identity?.Name ?? "system"; var now = DateTime.Now;
@@ -1676,11 +1676,11 @@ internal static partial class LegacyRoutesRegistry
         {
             no = (no ?? "").Trim().ToUpperInvariant();
             var p = await db.PmtPayments.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.PaymentNo == no);
-            if (p is null) return Results.NotFound(new { error = "ErrHTC.CommonAppData_PaymentPaymentNotFound", code = "Payment_CheckPayment_PaymentNoNotFound", message = $"Phiáº¿u thanh toĂ¡n '{no}' khĂ´ng tá»“n táº¡i." });
-            if (p.PaymentStatus != "F") return Results.BadRequest(new { error = "ErrHTC.CommonAppData_PaymentPaymentStatusNotMatched", code = "Payment_CheckPayment_StatusNotMatched", message = $"Phiáº¿u thanh toĂ¡n '{no}' chÆ°a xĂ¡c nháº­n (F) nĂªn khĂ´ng há»§y xĂ¡c nháº­n Ä‘Æ°á»£c.", current = p.PaymentStatus });
+            if (p is null) return Results.NotFound(new { error = "ErrHTC.CommonAppData_PaymentPaymentNotFound", code = "Payment_CheckPayment_PaymentNoNotFound", message = $"Phiếu thanh toán '{no}' không tồn tại." });
+            if (p.PaymentStatus != "F") return Results.BadRequest(new { error = "ErrHTC.CommonAppData_PaymentPaymentStatusNotMatched", code = "Payment_CheckPayment_StatusNotMatched", message = $"Phiếu thanh toán '{no}' chưa xác nhận (F) nên không hủy xác nhận được.", current = p.PaymentStatus });
             var who = user.Identity?.Name ?? "system";
             await using var tx = await db.Database.BeginTransactionAsync();
-            p.PaymentStatus = "A";   // 1:1 nguá»“n: ConfirmDate/ConfirmBy giá»¯ nguyĂªn, khĂ´ng ghi LogLU trĂªn phiáº¿u
+            p.PaymentStatus = "A";   // 1:1 nguồn: ConfirmDate/ConfirmBy giữ nguyên, không ghi LogLU trên phiếu
             await db.SaveChangesAsync();
             var cars = await PmtCheck.UpdCarPaymentStatus(db, t.OrgId, no, who);
             var grtNos = await db.PmtPaymentDetails.Where(d => d.OrgId == t.OrgId && d.PaymentNo == no && d.GuaranteeNo != null).Select(d => d.GuaranteeNo!).Distinct().ToListAsync();
@@ -1705,7 +1705,7 @@ internal static partial class LegacyRoutesRegistry
         app.MapPost("/api/bankpms/confirm-enddate", async (PmConfirmEndDateDto dto, AppDbContext db, ITenantContext t) =>
         {
             var lines = (dto.Lines ?? new List<PmEndDateRowDto>()).Where(l => !string.IsNullOrWhiteSpace(l.PaymentNo)).ToList();
-            if (lines.Count == 0) return Results.BadRequest(new { error = "Pháº£i cĂ³ Ă­t nháº¥t 1 dĂ²ng." });
+            if (lines.Count == 0) return Results.BadRequest(new { error = "Phải có ít nhất 1 dòng." });
             var nos = lines.Select(l => l.PaymentNo!.Trim().ToUpperInvariant()).ToHashSet();
             var rows = await db.PmtPayments.Where(p => p.OrgId == t.OrgId && nos.Contains(p.PaymentNo)).ToListAsync();
             var byNo = rows.ToDictionary(p => p.PaymentNo.ToUpperInvariant(), p => p);
@@ -1723,7 +1723,7 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== HĂ³a Ä‘Æ¡n VAT HTC (VatInvoice â€” port 1:1 FrmMngInvoice, cá»¥m Bank) =====
+        // ===== Hóa đơn VAT HTC (VatInvoice — port 1:1 FrmMngInvoice, cụm Bank) =====
         app.MapGet("/api/vatinvoices", async (AppDbContext db, ITenantContext t, string? dealer, string? invNo, string? status, string? adjType) =>
         {
             var q = db.VatInvoices.Where(v => v.OrgId == t.OrgId);
@@ -1734,14 +1734,14 @@ internal static partial class LegacyRoutesRegistry
             else if (adjType == "root") q = q.Where(v => v.InvoiceAdjType == "");
             var items = await q.OrderByDescending(v => v.Id).Take(500).Select(v => new
             {
-                v.HTCInvoiceCode, v.HTCInvoiceNo, v.InvoiceIDCode, v.InvoiceIDType, v.HTCInvoiceDate, v.VAT, v.DealerCode, v.BankCode, v.SourceInvoiceName, v.InvoiceAdjType, v.RootHTCInvoiceNo, v.OS_HDDT_InvoiceCode, v.VatHTCStatus, v.CreatedAt,   // #274 Â§12
-                v.CreatedDate, v.CreatedBy,   // #Round124 Â§12: TblVAT_HTCInvoice.CreatedDate/CreatedBy
+                v.HTCInvoiceCode, v.HTCInvoiceNo, v.InvoiceIDCode, v.InvoiceIDType, v.HTCInvoiceDate, v.VAT, v.DealerCode, v.BankCode, v.SourceInvoiceName, v.InvoiceAdjType, v.RootHTCInvoiceNo, v.OS_HDDT_InvoiceCode, v.VatHTCStatus, v.CreatedAt,   // #274 §12
+                v.CreatedDate, v.CreatedBy,   // #Round124 §12: TblVAT_HTCInvoice.CreatedDate/CreatedBy
                 v.ApprovedDate, v.ApprovedBy,  v.FlagisHTC,   // #348
                 v.Adj_DeleteReason, v.InvoicePrintNo, v.BeforeAdj_DeleteRemark, v.AfterAdj_DeleteRemark, v.LogLUDateTime, v.LogLUBy,   // #330
-                v.OS_HDDT_RefNo, v.HddtSyncedAt, v.PaymentMethodCode, v.SourceInvoiceCode, v.RefNo,   // #195 Â§12
+                v.OS_HDDT_RefNo, v.HddtSyncedAt, v.PaymentMethodCode, v.SourceInvoiceCode, v.RefNo,   // #195 §12
                 v.ValGoodsNotTaxable, v.ValGoodsNotChargeTax, v.ValGoodsVAT5, v.ValVAT5, v.ValGoodsVAT10, v.ValVAT10,
                 v.TotalValInvoice, v.TotalValVAT, v.TotalValPmt, v.CurrencyCode, v.CurrencyRate,
-                  v.DeleteReason,   // #1225 Â§12: co duong ghi (huy/tu choi) nhung chua tung chieu o day
+                  v.DeleteReason,   // #1225 §12: co duong ghi (huy/tu choi) nhung chua tung chieu o day
                 cars = db.VatInvoiceCars.Count(c => c.OrgId == t.OrgId && c.VatInvoiceId == v.Id),
                 totalPrice = db.VatInvoiceCars.Where(c => c.OrgId == t.OrgId && c.VatInvoiceId == v.Id).Sum(c => (decimal?)c.HTCUnitPrice) ?? 0
             }).ToListAsync();
@@ -1751,35 +1751,35 @@ internal static partial class LegacyRoutesRegistry
 
         app.MapPost("/api/vatinvoices", async (VatInvoiceDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.DealerCode)) return Results.BadRequest(new { error = "ChÆ°a chá»n Ä‘áº¡i lĂ½.", errorCode = "VAT_HTCInvoiceCreate_InvalidDealerCode" });
-            if (string.IsNullOrWhiteSpace(dto.InvoiceIDCode)) return Results.BadRequest(new { error = "ChÆ°a nháº­p kĂ½ hiá»‡u hĂ³a Ä‘Æ¡n.", errorCode = "VAT_HTCInvoiceCreate_InvalidInvoiceIDCode" });
+            if (string.IsNullOrWhiteSpace(dto.DealerCode)) return Results.BadRequest(new { error = "Chưa chọn đại lý.", errorCode = "VAT_HTCInvoiceCreate_InvalidDealerCode" });
+            if (string.IsNullOrWhiteSpace(dto.InvoiceIDCode)) return Results.BadRequest(new { error = "Chưa nhập ký hiệu hóa đơn.", errorCode = "VAT_HTCInvoiceCreate_InvalidInvoiceIDCode" });
             var cars = (dto.Cars ?? new()).Where(c => !string.IsNullOrWhiteSpace(c.VIN)).ToList();
-            if (cars.Count == 0) return Results.BadRequest(new { error = "ChÆ°a cĂ³ xe trĂªn hĂ³a Ä‘Æ¡n.", errorCode = "VAT_HTCInvoiceCreate_TableDetailBeBlank" });
+            if (cars.Count == 0) return Results.BadRequest(new { error = "Chưa có xe trên hóa đơn.", errorCode = "VAT_HTCInvoiceCreate_TableDetailBeBlank" });
             var dupe = cars.GroupBy(c => c.VIN.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = $"VIN {dupe.Key} bá»‹ trĂ¹ng!", errorCode = "VAT_HTCInvoiceCreate_DuplicateKeyDetail", vin = dupe.Key });
-            // ===== đŸ”´ #195 HOĂ ÄÆ N THAY THáº¾ / ÄIá»€U CHá»ˆNH â€” `VAT_HTCInvoiceCreate_Special_New20190816` (8329) =====
+            if (dupe != null) return Results.BadRequest(new { error = $"VIN {dupe.Key} bị trùng!", errorCode = "VAT_HTCInvoiceCreate_DuplicateKeyDetail", vin = dupe.Key });
+            // ===== 🔴 #195 HOÁ ĐƠN THAY THẾ / ĐIỀU CHỈNH — `VAT_HTCInvoiceCreate_Special_New20190816` (8329) =====
             var srcCode = (dto.SourceInvoiceCode ?? "").Trim().ToUpperInvariant();
             if (srcCode.Length > 0 && srcCode is not ("INVOICEROOT" or "INVOICEADJ" or "INVOICEREPLACE"))
-                return Results.BadRequest(new { error = "SourceInvoiceCode pháº£i lĂ  INVOICEROOT | INVOICEADJ | INVOICEREPLACE.", errorCode = "VAT_HTCInvoiceImportNew_InvalidSourceInvoiceCode" });
+                return Results.BadRequest(new { error = "SourceInvoiceCode phải là INVOICEROOT | INVOICEADJ | INVOICEREPLACE.", errorCode = "VAT_HTCInvoiceImportNew_InvalidSourceInvoiceCode" });
 
-            // ===== đŸ”´ #274 hai guard ná»¯a cá»§a Ä‘Æ°á»ng NHáº¬P (`VAT_HTCInvoiceImportNew_New20190816`, :9038 vĂ  :9109) =====
+            // ===== 🔴 #274 hai guard nữa của đường NHẬP (`VAT_HTCInvoiceImportNew_New20190816`, :9038 và :9109) =====
             var idType = string.IsNullOrWhiteSpace(dto.InvoiceIDType) ? "HTC" : dto.InvoiceIDType!.Trim().ToUpperInvariant();
             if (idType != "HTC")
-                return Results.BadRequest(new { error = "InvoiceIDType pháº£i lĂ  HTC (nguá»“n: ..._InvalidInvoiceIDType).", errorCode = "VAT_HTCInvoiceCreate_InvalidInvoiceIDType", invoiceIDType = idType });
+                return Results.BadRequest(new { error = "InvoiceIDType phải là HTC (nguồn: ..._InvalidInvoiceIDType).", errorCode = "VAT_HTCInvoiceCreate_InvalidInvoiceIDType", invoiceIDType = idType });
 
-            // Nguá»“n liá»‡t kĂª nguyĂªn vÄƒn ba giĂ¡ trá»‹ há»£p lá»‡ trong tham sá»‘ lá»—i: "NORMAL, ADJINCREASE, ADJDESCREASE".
+            // Nguồn liệt kê nguyên văn ba giá trị hợp lệ trong tham số lỗi: "NORMAL, ADJINCREASE, ADJDESCREASE".
             var adjType = (dto.InvoiceAdjType ?? "").Trim().ToUpperInvariant();
             if (adjType.Length > 0 && adjType is not ("NORMAL" or "ADJINCREASE" or "ADJDESCREASE"))
-                return Results.BadRequest(new { error = "InvoiceAdjType pháº£i lĂ  NORMAL | ADJINCREASE | ADJDESCREASE.", errorCode = "VAT_HTCInvoiceCreate_InvalidInvoiceAdjType" });
+                return Results.BadRequest(new { error = "InvoiceAdjType phải là NORMAL | ADJINCREASE | ADJDESCREASE.", errorCode = "VAT_HTCInvoiceCreate_InvalidInvoiceAdjType" });
 
             var refNo = (dto.RefNo ?? "").Trim().ToUpperInvariant();
             VatInvoice? rootInv = null;
             if (srcCode == "INVOICEREPLACE")
             {
                 if (refNo.Length == 0)
-                    return Results.BadRequest(new { error = "HoĂ¡ Ä‘Æ¡n thay tháº¿ pháº£i chá»‰ ra mĂ£ hoĂ¡ Ä‘Æ¡n gá»‘c (RefNo).", errorCode = "VAT_HTCInvoiceCreate_InvalidRefNo" });
+                    return Results.BadRequest(new { error = "Hoá đơn thay thế phải chỉ ra mã hoá đơn gốc (RefNo).", errorCode = "VAT_HTCInvoiceCreate_InvalidRefNo" });
                 rootInv = await db.VatInvoices.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.HTCInvoiceCode == refNo);
-                if (rootInv is null) return Results.NotFound(new { error = $"KhĂ´ng tĂ¬m tháº¥y hoĂ¡ Ä‘Æ¡n gá»‘c {refNo}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", refNo });
+                if (rootInv is null) return Results.NotFound(new { error = $"Không tìm thấy hoá đơn gốc {refNo}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", refNo });
             }
 
             var code = "HDVAT" + DateTime.Now.ToString("yyMMddHHmmss");
@@ -1787,11 +1787,11 @@ internal static partial class LegacyRoutesRegistry
             var now = DateTime.Now;
             var v2 = new VatInvoice
             {
-                OrgId = t.OrgId, HTCInvoiceCode = code, InvoiceIDCode = dto.InvoiceIDCode.Trim(), InvoiceIDType = idType, VAT = dto.VAT <= 0 ? 10 : dto.VAT, DealerCode = dto.DealerCode.Trim(), BankCode = dto.BankCode ?? "",
+                OrgId = t.OrgId, HTCInvoiceCode = code, InvoiceIDCode = dto.InvoiceIDCode.Trim(), InvoiceIDType = idType, VAT = dto.VAT is null or < 0 ? 10 : dto.VAT.Value, DealerCode = dto.DealerCode.Trim(), BankCode = dto.BankCode ?? "",
                 SourceInvoiceName = dto.SourceInvoiceName ?? "", InvoiceAdjType = dto.InvoiceAdjType ?? "", RootHTCInvoiceNo = dto.RootHTCInvoiceNo ?? "",
                 SourceInvoiceCode = srcCode, RefNo = refNo,      // #195
-                FlagisHTC = dto.FlagisHTC?.Trim(),   // #348 (nguá»“n ghi lĂºc táº¡o; trÆ°á»›c chá»‰ cĂ³ á»Ÿ song sinh VatHtcInvoice)
-                CreatedDate = dto.CreatedDate ?? now, CreatedBy = dto.CreatedBy ?? who,   // #Round124 Â§12
+                FlagisHTC = dto.FlagisHTC?.Trim(),   // #348 (nguồn ghi lúc tạo; trước chỉ có ở song sinh VatHtcInvoice)
+                CreatedDate = dto.CreatedDate ?? now, CreatedBy = dto.CreatedBy ?? who,   // #Round124 §12
                 LogLUDateTime = now, LogLUBy = who,
                 VatHTCStatus = "P",
                 OS_HDDT_RefNo = dto.OS_HDDT_RefNo,
@@ -1813,11 +1813,11 @@ internal static partial class LegacyRoutesRegistry
                     BrandName = c.BrandName ?? "", CarType = c.CarType ?? "", InvoiceNoFactory = c.InvoiceNoFactory ?? "",
                     ProductionYear = c.ProductionYear ?? "", HTCUnitPrice = c.HTCUnitPrice, CustomsClearanceDate = c.CustomsClearanceDate,
                     InvoiceNoFactoryDate = c.InvoiceNoFactoryDate, ProductionMonth = c.ProductionMonth ?? "",
-                    HTCVAT = htcVat, ActualSpec = c.ActualSpec ?? c.SpecCode ?? "",   // #Round124 Â§12
+                    HTCVAT = htcVat, ActualSpec = c.ActualSpec ?? c.SpecCode ?? "",   // #Round124 §12
                     LogLUDateTime = now, LogLUBy = who
                 });
             }
-            // đŸ”´ #195: huá»· hoĂ¡ Ä‘Æ¡n Gá»C â€” Ä‘Ăºng khá»‘i `if (â€¦InvoiceReplace)` cá»§a nguá»“n.
+            // 🔴 #195: huỷ hoá đơn GỐC — đúng khối `if (…InvoiceReplace)` của nguồn.
             if (rootInv is not null)
             {
                 rootInv.VatHTCStatus = "C";
@@ -1829,21 +1829,21 @@ internal static partial class LegacyRoutesRegistry
             decimal tax = Math.Round(goods * rate / 100m, 0);
             if (rate == 10m) { v2.ValGoodsVAT10 = goods; v2.ValVAT10 = tax; }
             else if (rate == 5m) { v2.ValGoodsVAT5 = goods; v2.ValVAT5 = tax; }
-            else if (rate == 0m) { v2.ValGoodsNotChargeTax = goods; tax = 0m; }   // VAT0: CĂ“ chá»‹u thuáº¿, suáº¥t 0%
-            else { v2.ValGoodsNotTaxable = goods; tax = 0m; }                     // NULL: KHĂ”NG chá»‹u thuáº¿
+            else if (rate == 0m) { v2.ValGoodsNotChargeTax = goods; tax = 0m; }   // VAT0: CÓ chịu thuế, suất 0%
+            else { v2.ValGoodsNotTaxable = goods; tax = 0m; }                     // NULL: KHÔNG chịu thuế
             v2.TotalValInvoice = goods;
             v2.TotalValVAT = tax;
             v2.TotalValPmt = goods + tax;
 
             await db.SaveChangesAsync();
             return Results.Ok(new { v2.HTCInvoiceCode, cars = cars.Count, sourceInvoiceCode = srcCode, refNo,
-                v2.CreatedDate, v2.CreatedBy,   // #Round124 Â§12
+                v2.CreatedDate, v2.CreatedBy,   // #Round124 §12
                 v2.TotalValInvoice, v2.TotalValVAT, v2.TotalValPmt,
                 amountsDerived = true,
-                amountsNote = "ChĂ­n cá»™t tiá»n do MĂY CHá»¦ tĂ­nh tá»« dĂ²ng chi tiáº¿t; nguá»“n khĂ´ng lÆ°u chĂºng vĂ  khĂ´ng nháº­n tá»« client.",
-                notTaxableVsZeroRateNote = "KHĂ”NG chá»‹u thuáº¿ (VATRateCode NULL) vĂ  thuáº¿ suáº¥t 0% (VAT0) lĂ  HAI Ă´ khĂ¡c nhau â€” nguá»“n tĂ¡ch riĂªng.",
+                amountsNote = "Chín cột tiền do MÁY CHỦ tính từ dòng chi tiết; nguồn không lưu chúng và không nhận từ client.",
+                notTaxableVsZeroRateNote = "KHÔNG chịu thuế (VATRateCode NULL) và thuế suất 0% (VAT0) là HAI ô khác nhau — nguồn tách riêng.",
                 perLineVatRateNotModelled = true,
-                perLineNote = "Nguá»“n gom theo thuáº¿ suáº¥t Tá»ªNG DĂ’NG; MiniHTC chÆ°a cĂ³ cá»™t thuáº¿ suáº¥t trĂªn dĂ²ng nĂªn dĂ¹ng thuáº¿ suáº¥t cá»§a Äáº¦U hoĂ¡ Ä‘Æ¡n.",
+                perLineNote = "Nguồn gom theo thuế suất TỪNG DÒNG; MiniHTC chưa có cột thuế suất trên dòng nên dùng thuế suất của ĐẦU hoá đơn.",
                 cancelledRootInvoice = rootInv?.HTCInvoiceCode });
         }).RequireAuthorization();
 
@@ -1852,23 +1852,23 @@ internal static partial class LegacyRoutesRegistry
         {
             code = code.Trim().ToUpperInvariant();
             var v = await db.VatInvoices.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.HTCInvoiceCode == code);
-            if (v is null) return Results.NotFound(new { error = $"KhĂ´ng tĂ¬m tháº¥y hoĂ¡ Ä‘Æ¡n {code}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", code });
+            if (v is null) return Results.NotFound(new { error = $"Không tìm thấy hoá đơn {code}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", code });
             var cars = await db.VatInvoiceCars.Where(c => c.OrgId == t.OrgId && c.VatInvoiceId == v.Id)
                 .Select(c => new { c.VIN, c.ModelCode, c.SpecCode, c.EngineNo, c.BrandName, c.CarType, c.InvoiceNoFactory, c.ProductionYear, c.HTCUnitPrice, c.CustomsClearanceDate,
-                                   c.InvoiceNoFactoryDate, c.ProductionMonth, c.HTCVAT, c.ActualSpec,   // #Round124 Â§12
-                                   c.HTCStatusDetail, c.ApprovedDate, c.ApprovedBy, c.LogLUDateTime, c.LogLUBy }).ToListAsync();   // #194 Â§12
-            return Results.Ok(new { v.HTCInvoiceCode, v.HTCInvoiceNo, v.DealerCode, v.VatHTCStatus, v.SourceInvoiceCode, v.RefNo, v.CreatedDate, v.CreatedBy, count = cars.Count, cars });   // #195 Â§12 + #Round124 Â§12
+                                   c.InvoiceNoFactoryDate, c.ProductionMonth, c.HTCVAT, c.ActualSpec,   // #Round124 §12
+                                   c.HTCStatusDetail, c.ApprovedDate, c.ApprovedBy, c.LogLUDateTime, c.LogLUBy }).ToListAsync();   // #194 §12
+            return Results.Ok(new { v.HTCInvoiceCode, v.HTCInvoiceNo, v.DealerCode, v.VatHTCStatus, v.SourceInvoiceCode, v.RefNo, v.CreatedDate, v.CreatedBy, count = cars.Count, cars });   // #195 §12 + #Round124 §12
         }).RequireAuthorization();
 
 
         app.MapGet("/api/vatinvoices/paymentmethods", () => Results.Ok(new
         {
             methods = paymentMethodNames.Select(kv => new { code = kv.Key, name = kv.Value }),
-            note = "Nguá»“n máº·c Ä‘á»‹nh CK khi Ä‘áº©y hoĂ¡ Ä‘Æ¡n sang HDDT.",
+            note = "Nguồn mặc định CK khi đẩy hoá đơn sang HDDT.",
         })).RequireAuthorization();
 
 
-        // Danh sĂ¡ch hoĂ¡ Ä‘Æ¡n CHá»œ Äáº¨Y sang HDDT: Ä‘Ă£ duyá»‡t, Ä‘Ă£ cĂ³ sá»‘ hoĂ¡ Ä‘Æ¡n, nhÆ°ng chÆ°a cĂ³ mĂ£ tra cá»©u.
+        // Danh sách hoá đơn CHỜ ĐẨY sang HDDT: đã duyệt, đã có số hoá đơn, nhưng chưa có mã tra cứu.
         app.MapGet("/api/vatinvoices/hddt-pending", async (AppDbContext db, ITenantContext t, string? dealer) =>
         {
             var qy = db.VatInvoices.Where(x => x.OrgId == t.OrgId
@@ -1885,7 +1885,7 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // Nháº­n MĂƒ TRA Cá»¨U do há»‡ HDDT cáº¥p vá».
+        // Nhận MÃ TRA CỨU do hệ HDDT cấp về.
         app.MapPost("/api/vatinvoices/{code}/hddt", async (
             string code, VatHddtDto dto, AppDbContext db, ITenantContext t) =>
         {
@@ -1893,18 +1893,18 @@ internal static partial class LegacyRoutesRegistry
             var v = await db.VatInvoices.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.HTCInvoiceCode == code);
             if (v is null) return Results.NotFound(new { code });
 
-            // Nguá»“n chá»‰ Ä‘áº©y hoĂ¡ Ä‘Æ¡n Ä‘Ă£ cĂ³ sá»‘; hoĂ¡ Ä‘Æ¡n chÆ°a duyá»‡t/Ä‘Ă£ huá»· thĂ¬ khĂ´ng Ä‘áº©y.
+            // Nguồn chỉ đẩy hoá đơn đã có số; hoá đơn chưa duyệt/đã huỷ thì không đẩy.
             if (v.VatHTCStatus != "F")
-                return Results.BadRequest(new { error = $"Chá»‰ Ä‘áº©y HDDT cho hoĂ¡ Ä‘Æ¡n Ä‘Ă£ duyá»‡t (Ä‘ang: {v.VatHTCStatus})." });
+                return Results.BadRequest(new { error = $"Chỉ đẩy HDDT cho hoá đơn đã duyệt (đang: {v.VatHTCStatus})." });
             if (string.IsNullOrWhiteSpace(v.HTCInvoiceNo))
-                return Results.BadRequest(new { error = "HoĂ¡ Ä‘Æ¡n chÆ°a Ä‘Æ°á»£c gĂ¡n sá»‘ â€” chÆ°a Ä‘áº©y HDDT Ä‘Æ°á»£c." });
+                return Results.BadRequest(new { error = "Hoá đơn chưa được gán số — chưa đẩy HDDT được." });
 
             var invCode = (dto.OS_HDDT_InvoiceCode ?? "").Trim();
             if (invCode.Length == 0)
-                return Results.BadRequest(new { error = "ChÆ°a cĂ³ mĂ£ tra cá»©u do há»‡ HDDT cáº¥p (khĂ´ng Ä‘Æ°á»£c tá»± sinh)." });
-            // ÄĂ£ cĂ³ mĂ£ tra cá»©u thĂ¬ KHĂ”NG ghi Ä‘Ă¨ â€” trĂ¡nh máº¥t váº¿t hoĂ¡ Ä‘Æ¡n Ä‘Ă£ phĂ¡t hĂ nh trĂªn cá»•ng HDDT.
+                return Results.BadRequest(new { error = "Chưa có mã tra cứu do hệ HDDT cấp (không được tự sinh)." });
+            // Đã có mã tra cứu thì KHÔNG ghi đè — tránh mất vết hoá đơn đã phát hành trên cổng HDDT.
             if (!string.IsNullOrWhiteSpace(v.OS_HDDT_InvoiceCode))
-                return Results.BadRequest(new { error = $"HoĂ¡ Ä‘Æ¡n Ä‘Ă£ cĂ³ mĂ£ tra cá»©u HDDT ({v.OS_HDDT_InvoiceCode})." });
+                return Results.BadRequest(new { error = $"Hoá đơn đã có mã tra cứu HDDT ({v.OS_HDDT_InvoiceCode})." });
 
             v.OS_HDDT_InvoiceCode = invCode;
             if (!string.IsNullOrWhiteSpace(dto.OS_HDDT_RefNo)) v.OS_HDDT_RefNo = dto.OS_HDDT_RefNo!.Trim();
@@ -1917,46 +1917,46 @@ internal static partial class LegacyRoutesRegistry
         app.MapGet("/api/vatinvoices/statuses", () => Results.Ok(new
         {
             statuses = vatStatusNames.Select(kv => new { code = kv.Key, name = kv.Value }),
-            note = "MĂ£ theo TConst.Stage cá»§a nguá»“n. Nguá»“n TĂCH 'duyá»‡t' vĂ  'gĂ¡n sá»‘ hoĂ¡ Ä‘Æ¡n' thĂ nh 2 bÆ°á»›c.",
+            note = "Mã theo TConst.Stage của nguồn. Nguồn TÁCH 'duyệt' và 'gán số hoá đơn' thành 2 bước.",
         })).RequireAuthorization();
 
 
-        // đŸ”´ GĂN Sá» HOĂ ÄÆ N â€” bÆ°á»›c RIĂNG cá»§a nguá»“n (Biz.HTC.WH.cs:123182), port cÅ© gá»™p vĂ o "issue".
-        // Luáº­t quan trá»ng nháº¥t: **Sá» hoĂ¡ Ä‘Æ¡n pháº£i Äá»’NG BIáº¾N vá»›i NGĂ€Y hoĂ¡ Ä‘Æ¡n** trong cĂ¹ng kĂ½ hiá»‡u:
-        //   - so vá»›i hoĂ¡ Ä‘Æ¡n cĂ³ sá»‘ LIá»€N DÆ¯á»I: ngĂ y má»›i KHĂ”NG Ä‘Æ°á»£c sá»›m hÆ¡n ngĂ y cá»§a nĂ³;
-        //   - so vá»›i hoĂ¡ Ä‘Æ¡n cĂ³ sá»‘ LIá»€N TRĂN: ngĂ y má»›i KHĂ”NG Ä‘Æ°á»£c muá»™n hÆ¡n ngĂ y cá»§a nĂ³.
-        // Port cÅ© khĂ´ng cĂ³ luáº­t nĂ y â‡’ phĂ¡t hĂ nh Ä‘Æ°á»£c hoĂ¡ Ä‘Æ¡n sá»‘ lá»›n mang ngĂ y lĂ¹i vá» trÆ°á»›c.
+        // 🔴 GÁN SỐ HOÁ ĐƠN — bước RIÊNG của nguồn (Biz.HTC.WH.cs:123182), port cũ gộp vào "issue".
+        // Luật quan trọng nhất: **SỐ hoá đơn phải ĐỒNG BIẾN với NGÀY hoá đơn** trong cùng ký hiệu:
+        //   - so với hoá đơn có số LIỀN DƯỚI: ngày mới KHÔNG được sớm hơn ngày của nó;
+        //   - so với hoá đơn có số LIỀN TRÊN: ngày mới KHÔNG được muộn hơn ngày của nó.
+        // Port cũ không có luật này ⇒ phát hành được hoá đơn số lớn mang ngày lùi về trước.
         app.MapPost("/api/vatinvoices/{code}/invoiceno", async (
             string code, VatInvoiceNoDto dto, AppDbContext db, ITenantContext t) =>
         {
             code = code.Trim().ToUpperInvariant();
             var v = await db.VatInvoices.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.HTCInvoiceCode == code);
-            if (v is null) return Results.NotFound(new { error = $"KhĂ´ng tĂ¬m tháº¥y hoĂ¡ Ä‘Æ¡n {code}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", code });
+            if (v is null) return Results.NotFound(new { error = $"Không tìm thấy hoá đơn {code}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", code });
 
             var noStr = (dto.HTCInvoiceNo ?? "").Trim();
-            if (noStr.Length == 0) return Results.BadRequest(new { error = "ChÆ°a nháº­p sá»‘ hoĂ¡ Ä‘Æ¡n.", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceNoInvalidLength" });
+            if (noStr.Length == 0) return Results.BadRequest(new { error = "Chưa nhập số hoá đơn.", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceNoInvalidLength" });
             if (!decimal.TryParse(noStr, out var noVal))
-                return Results.BadRequest(new { error = "Sá»‘ hoĂ¡ Ä‘Æ¡n pháº£i lĂ  sá»‘ (nguá»“n so sĂ¡nh báº±ng giĂ¡ trá»‹ sá»‘).", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceNoInvalidFormat1" });
+                return Results.BadRequest(new { error = "Số hoá đơn phải là số (nguồn so sánh bằng giá trị số).", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceNoInvalidFormat1" });
 
-            // đŸ”´ #274 Äá»˜ DĂ€I: nguá»“n `if (strHTCInvoiceNo.Length < 7) throw ..._HTCInvoiceNoInvalidLength`,
-            //   kĂ¨m dĂ²ng cÅ© bá»‹ comment `//if (strHTCInvoiceNo.Length != 7)` vĂ  ghi chĂº *"20180308 ná»›i luáº­t check sá»‘
-            //   hoĂ¡ Ä‘Æ¡n"* â‡’ luáº­t ÄANG CHáº Y lĂ  **tá»‘i thiá»ƒu 7**, KHĂ”NG pháº£i Ä‘Ăºng 7. Port theo dĂ²ng Ä‘ang cháº¡y.
+            // 🔴 #274 ĐỘ DÀI: nguồn `if (strHTCInvoiceNo.Length < 7) throw ..._HTCInvoiceNoInvalidLength`,
+            //   kèm dòng cũ bị comment `//if (strHTCInvoiceNo.Length != 7)` và ghi chú *"20180308 nới luật check số
+            //   hoá đơn"* ⇒ luật ĐANG CHẠY là **tối thiểu 7**, KHÔNG phải đúng 7. Port theo dòng đang chạy.
             if (noStr.Length < 7)
-                return Results.BadRequest(new { error = "Sá»‘ hoĂ¡ Ä‘Æ¡n pháº£i cĂ³ Ă­t nháº¥t 7 kĂ½ tá»±.", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceNoInvalidLength", htcInvoiceNo = noStr });
-            if (dto.HTCInvoiceDate is null) return Results.BadRequest(new { error = "ChÆ°a nháº­p ngĂ y hoĂ¡ Ä‘Æ¡n.", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceDate" });
+                return Results.BadRequest(new { error = "Số hoá đơn phải có ít nhất 7 ký tự.", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceNoInvalidLength", htcInvoiceNo = noStr });
+            if (dto.HTCInvoiceDate is null) return Results.BadRequest(new { error = "Chưa nhập ngày hoá đơn.", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceDate" });
             var idCode = string.IsNullOrWhiteSpace(dto.InvoiceIDCode) ? v.InvoiceIDCode : dto.InvoiceIDCode!.Trim();
-            if (string.IsNullOrWhiteSpace(idCode)) return Results.BadRequest(new { error = "ChÆ°a cĂ³ kĂ½ hiá»‡u hoĂ¡ Ä‘Æ¡n.", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceNoInvalidFormat2" });
+            if (string.IsNullOrWhiteSpace(idCode)) return Results.BadRequest(new { error = "Chưa có ký hiệu hoá đơn.", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceNoInvalidFormat2" });
             var day = dto.HTCInvoiceDate.Value.Date;
 
-            // đŸ”´ #274 TRĂ™NG Sá» HOĂ ÄÆ N â€” nguá»“n `..._HTCInvoiceNoExist` (:9190). Port cÅ© thiáº¿u háº³n.
-            //   CĂ¹ng pháº¡m vi vá»›i phĂ©p tĂ¬m liá»n ká»: cĂ¹ng kĂ½ hiá»‡u + cĂ¹ng loáº¡i + chÆ°a bá»‹ huá»·/tá»« chá»‘i.
+            // 🔴 #274 TRÙNG SỐ HOÁ ĐƠN — nguồn `..._HTCInvoiceNoExist` (:9190). Port cũ thiếu hẳn.
+            //   Cùng phạm vi với phép tìm liền kề: cùng ký hiệu + cùng loại + chưa bị huỷ/từ chối.
             var noExists = await db.VatInvoices.AnyAsync(x => x.OrgId == t.OrgId && x.InvoiceIDCode == idCode
                 && x.InvoiceIDType == "HTC" && x.HTCInvoiceCode != code && x.HTCInvoiceNo == noStr
                 && x.VatHTCStatus != "R" && x.VatHTCStatus != "C");
             if (noExists)
-                return Results.BadRequest(new { error = "Sá»‘ hoĂ¡ Ä‘Æ¡n Ä‘Ă£ tá»“n táº¡i trong cĂ¹ng kĂ½ hiá»‡u.", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceNoExist", htcInvoiceNo = noStr, invoiceIDCode = idCode });
+                return Results.BadRequest(new { error = "Số hoá đơn đã tồn tại trong cùng ký hiệu.", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceNoExist", htcInvoiceNo = noStr, invoiceIDCode = idCode });
 
-            // CĂ¹ng kĂ½ hiá»‡u, khĂ¡c chĂ­nh nĂ³, Ä‘Ă£ cĂ³ sá»‘ + ngĂ y.
+            // Cùng ký hiệu, khác chính nó, đã có số + ngày.
             var siblings = await db.VatInvoices
                 .Where(x => x.OrgId == t.OrgId && x.InvoiceIDCode == idCode && x.HTCInvoiceCode != code
                             && x.InvoiceIDType == "HTC"
@@ -1970,11 +1970,11 @@ internal static partial class LegacyRoutesRegistry
 
             var canDuoi = parsed.Where(x => x.no < noVal).OrderByDescending(x => x.no).FirstOrDefault();
             if (canDuoi != null && day < canDuoi.date)
-                return Results.BadRequest(new { error = $"NgĂ y hoĂ¡ Ä‘Æ¡n ({day:yyyy-MM-dd}) khĂ´ng Ä‘Æ°á»£c sá»›m hÆ¡n ngĂ y cá»§a hoĂ¡ Ä‘Æ¡n sá»‘ liá»n dÆ°á»›i ({canDuoi.no}, {canDuoi.date:yyyy-MM-dd}).", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceDate_CanDuoi" });
+                return Results.BadRequest(new { error = $"Ngày hoá đơn ({day:yyyy-MM-dd}) không được sớm hơn ngày của hoá đơn số liền dưới ({canDuoi.no}, {canDuoi.date:yyyy-MM-dd}).", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceDate_CanDuoi" });
 
             var canTren = parsed.Where(x => x.no > noVal).OrderBy(x => x.no).FirstOrDefault();
             if (canTren != null && day > canTren.date)
-                return Results.BadRequest(new { error = $"NgĂ y hoĂ¡ Ä‘Æ¡n ({day:yyyy-MM-dd}) khĂ´ng Ä‘Æ°á»£c muá»™n hÆ¡n ngĂ y cá»§a hoĂ¡ Ä‘Æ¡n sá»‘ liá»n trĂªn ({canTren.no}, {canTren.date:yyyy-MM-dd}).", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceDate_CanTren" });
+                return Results.BadRequest(new { error = $"Ngày hoá đơn ({day:yyyy-MM-dd}) không được muộn hơn ngày của hoá đơn số liền trên ({canTren.no}, {canTren.date:yyyy-MM-dd}).", errorCode = "VAT_HTCInvoiceUpdate_HTCInvoiceDate_CanTren" });
 
             v.HTCInvoiceNo = noStr; v.InvoiceIDCode = idCode; v.HTCInvoiceDate = dto.HTCInvoiceDate;
             await db.SaveChangesAsync();
@@ -1982,16 +1982,16 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // đŸ”´ DUYá»†T hoĂ¡ Ä‘Æ¡n â€” CHá»ˆ tá»« "P" (nguá»“n: myCheck_VAT_HTCInvoice vá»›i strStatusListToCheck = Stage.Pending).
+        // 🔴 DUYỆT hoá đơn — CHỈ từ "P" (nguồn: myCheck_VAT_HTCInvoice với strStatusListToCheck = Stage.Pending).
         app.MapPost("/api/vatinvoices/{code}/approve", async (
             string code, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             code = code.Trim().ToUpperInvariant();
             var v = await db.VatInvoices.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.HTCInvoiceCode == code);
-            if (v is null) return Results.NotFound(new { error = $"KhĂ´ng tĂ¬m tháº¥y hoĂ¡ Ä‘Æ¡n {code}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", code });
-            if (v.VatHTCStatus != "P") return Results.BadRequest(new { error = $"Chá»‰ duyá»‡t Ä‘Æ°á»£c hoĂ¡ Ä‘Æ¡n Ä‘ang chá» duyá»‡t (Ä‘ang: {v.VatHTCStatus}).", errorCode = "CommonAppData_VAT_HTCInvoiceStatusNotMatched" });
-            // đŸ”´ #194 CASCADE DĂ’NG CHI TIáº¾T â€” nguá»“n `VAT_HTCInvoiceApproveX` (BizHTC.HDDTIntergration.cs:5562,
-            //    **báº£n mĂ¡y 150**; md5 laptop `b61052b7` â‰  150 `2933a7fa`, báº£n 150 má»›i hÆ¡n 93 dĂ²ng â‡’ canonical).
+            if (v is null) return Results.NotFound(new { error = $"Không tìm thấy hoá đơn {code}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", code });
+            if (v.VatHTCStatus != "P") return Results.BadRequest(new { error = $"Chỉ duyệt được hoá đơn đang chờ duyệt (đang: {v.VatHTCStatus}).", errorCode = "CommonAppData_VAT_HTCInvoiceStatusNotMatched" });
+            // 🔴 #194 CASCADE DÒNG CHI TIẾT — nguồn `VAT_HTCInvoiceApproveX` (BizHTC.HDDTIntergration.cs:5562,
+            //    **bản máy 150**; md5 laptop `b61052b7` ≠ 150 `2933a7fa`, bản 150 mới hơn 93 dòng ⇒ canonical).
             var whoAp = user.Identity?.Name ?? "system";
             var nowAp = DateTime.Now;
             v.VatHTCStatus = "F";
@@ -2004,14 +2004,14 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // đŸ”´ HUá»¶ DUYá»†T â€” CHá»ˆ tá»« "F" (nguá»“n dĂ¹ng CHUNG hĂ m vá»›i cá» FlagUnapprove; huá»· Ä‘Æ°a vá» Stage.Cancel).
+        // 🔴 HUỶ DUYỆT — CHỈ từ "F" (nguồn dùng CHUNG hàm với cờ FlagUnapprove; huỷ đưa về Stage.Cancel).
         app.MapPost("/api/vatinvoices/{code}/unapprove", async (
             string code, string? reason, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             code = code.Trim().ToUpperInvariant();
             var v = await db.VatInvoices.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.HTCInvoiceCode == code);
-            if (v is null) return Results.NotFound(new { error = $"KhĂ´ng tĂ¬m tháº¥y hoĂ¡ Ä‘Æ¡n {code}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", code });
-            if (v.VatHTCStatus != "F") return Results.BadRequest(new { error = $"Chá»‰ huá»· Ä‘Æ°á»£c hoĂ¡ Ä‘Æ¡n Ä‘Ă£ duyá»‡t (Ä‘ang: {v.VatHTCStatus}).", errorCode = "CommonAppData_VAT_HTCInvoiceStatusNotMatched" });
+            if (v is null) return Results.NotFound(new { error = $"Không tìm thấy hoá đơn {code}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", code });
+            if (v.VatHTCStatus != "F") return Results.BadRequest(new { error = $"Chỉ huỷ được hoá đơn đã duyệt (đang: {v.VatHTCStatus}).", errorCode = "CommonAppData_VAT_HTCInvoiceStatusNotMatched" });
             var whoUn = user.Identity?.Name ?? "system";
             var nowUn = DateTime.Now;
             v.VatHTCStatus = "C";
@@ -2024,15 +2024,15 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // Tá»ª CHá»I hoĂ¡ Ä‘Æ¡n chá» duyá»‡t â€” nguá»“n cĂ³ mĂ£ "R" (SQL lá»c `not in ('R','C')`).
+        // TỪ CHỐI hoá đơn chờ duyệt — nguồn có mã "R" (SQL lọc `not in ('R','C')`).
         app.MapPost("/api/vatinvoices/{code}/reject", async (
             string code, string? reason, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             code = code.Trim().ToUpperInvariant();
             var v = await db.VatInvoices.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.HTCInvoiceCode == code);
-            if (v is null) return Results.NotFound(new { error = $"KhĂ´ng tĂ¬m tháº¥y hoĂ¡ Ä‘Æ¡n {code}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", code });
-            if (v.VatHTCStatus != "P") return Results.BadRequest(new { error = $"Chá»‰ tá»« chá»‘i Ä‘Æ°á»£c hoĂ¡ Ä‘Æ¡n Ä‘ang chá» duyá»‡t (Ä‘ang: {v.VatHTCStatus}).", errorCode = "CommonAppData_VAT_HTCInvoiceStatusNotMatched" });
-            if (string.IsNullOrWhiteSpace(reason)) return Results.BadRequest(new { error = "Tá»« chá»‘i pháº£i ghi lĂ½ do.", errorCode = "VAT_HTCInvoiceReject_ReasonBeBlank" });
+            if (v is null) return Results.NotFound(new { error = $"Không tìm thấy hoá đơn {code}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", code });
+            if (v.VatHTCStatus != "P") return Results.BadRequest(new { error = $"Chỉ từ chối được hoá đơn đang chờ duyệt (đang: {v.VatHTCStatus}).", errorCode = "CommonAppData_VAT_HTCInvoiceStatusNotMatched" });
+            if (string.IsNullOrWhiteSpace(reason)) return Results.BadRequest(new { error = "Từ chối phải ghi lý do.", errorCode = "VAT_HTCInvoiceReject_ReasonBeBlank" });
             v.VatHTCStatus = "R"; v.DeleteReason = reason!.Trim();
             v.ApprovedDate = DateTime.Now; v.ApprovedBy = user.Identity?.Name ?? "system";
             await db.SaveChangesAsync();
@@ -2040,37 +2040,37 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // XĂ³a/Ä‘iá»u chá»‰nh HÄ Ä‘Ă£ phĂ¡t hĂ nh: Issued -> Deleted (báº¯t buá»™c lĂ½ do).
+        // Xóa/điều chỉnh HĐ đã phát hành: Issued -> Deleted (bắt buộc lý do).
         app.MapPost("/api/vatinvoices/{code}/delete", async (string code, string? reason, AppDbContext db, ITenantContext t) =>
         {
             code = code.Trim().ToUpperInvariant();
             var v = await db.VatInvoices.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.HTCInvoiceCode == code);
-            if (v is null) return Results.NotFound(new { error = $"KhĂ´ng tĂ¬m tháº¥y hoĂ¡ Ä‘Æ¡n {code}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", code });
-            if (v.VatHTCStatus != "F") return Results.BadRequest(new { error = "Chá»‰ xĂ³a Ä‘Æ°á»£c hĂ³a Ä‘Æ¡n Ä‘Ă£ duyá»‡t/phĂ¡t hĂ nh.", errorCode = "CommonAppData_VAT_HTCInvoiceStatusNotMatched" });
-            if (v.SourceInvoiceCode == "INVOICEREPLACE") return Results.BadRequest(new { error = "KhĂ´ng thá»ƒ xĂ³a hĂ³a Ä‘Æ¡n thay tháº¿.", errorCode = "VAT_HTCInvoiceDelete_NotDelInvoiceReplace" });
-            if (string.IsNullOrWhiteSpace(reason)) return Results.BadRequest(new { error = "ChÆ°a nháº­p lĂ½ do xĂ³a hĂ³a Ä‘Æ¡n.", errorCode = "VAT_HTCInvoiceDelete_ReasonBeBlank" });
-            v.VatHTCStatus = "C"; v.DeleteReason = reason!.Trim();   // nguá»“n dĂ¹ng Stage.Cancel
+            if (v is null) return Results.NotFound(new { error = $"Không tìm thấy hoá đơn {code}.", errorCode = "CommonAppData_VAT_HTCInvoiceNotFound", code });
+            if (v.VatHTCStatus != "F") return Results.BadRequest(new { error = "Chỉ xóa được hóa đơn đã duyệt/phát hành.", errorCode = "CommonAppData_VAT_HTCInvoiceStatusNotMatched" });
+            if (v.SourceInvoiceCode == "INVOICEREPLACE") return Results.BadRequest(new { error = "Không thể xóa hóa đơn thay thế.", errorCode = "VAT_HTCInvoiceDelete_NotDelInvoiceReplace" });
+            if (string.IsNullOrWhiteSpace(reason)) return Results.BadRequest(new { error = "Chưa nhập lý do xóa hóa đơn.", errorCode = "VAT_HTCInvoiceDelete_ReasonBeBlank" });
+            v.VatHTCStatus = "C"; v.DeleteReason = reason!.Trim();   // nguồn dùng Stage.Cancel
             await db.SaveChangesAsync();
             return Results.Ok(new { v.HTCInvoiceCode, status = v.VatHTCStatus, v.DeleteReason });
         }).RequireAuthorization();
 
 
-        // ===== CĂ´ng vÄƒn gia háº¡n báº£o lĂ£nh (GrtClaimExt â€” port 1:1 FrmMngGrtClaimPM, cá»¥m Bank) =====
-        // ===== đŸ”´ #5866 `FrmQLCVanGiaHan_PhatHanhBL` dĂ¹ng CHUNG báº£ng nhÆ°ng Ä‘Ă²i 13 bá»™ lá»c â€” route cÅ© chá»‰ cĂ³ 3 =====
-        // Nguá»“n `Pmt_GrtClaimExt_Get` (`SalesService.cs:20602`, dá»±ng WHERE Ä‘á»™ng qua `AddWhereClause`, LIKE trĂªn
-        // háº§u háº¿t cá»™t) lá»c trĂªn 4 báº£ng: `Pmt_GrtClaimExt` (header), `Pmt_GrtClaimExtDtl` (chi tiáº¿t xe),
-        // `Guarantee` (ngĂ¢n hĂ ng), `Car_Car` (sá»‘ HÄ Ä‘áº¡i lĂ½ qua VIN). Route GET cÅ© (port cho `FrmMngGrtClaimPM`)
-        // chá»‰ cĂ³ dealer/no/sign â€” thĂªm Ä‘á»§ pháº§n cĂ²n láº¡i CHO MĂ€N NĂ€Y, giá»¯ nguyĂªn route cÅ© (bá»• sung, khĂ´ng phĂ¡ vá»¡).
-        // â ï¸ `strPGCDCarId` (lá»c CarId trĂªn `Pmt_GrtClaimExtDtl`) nguá»“n LUĂ”N truyá»n "" á»Ÿ mĂ n nĂ y (`txtCarId` bá»‹
-        // comment trong `btnSearch_Click`) â€” KHĂ”NG port tham sá»‘ Ä‘Ă³ riĂªng, dĂ¹ng chung `carId` vá»›i `strCarID`
-        // (tham sá»‘ THáº¬T Sá»° Ä‘Æ°á»£c dĂ¹ng, buá»™c vĂ o `txtCarID`).
+        // ===== Công văn gia hạn bảo lãnh (GrtClaimExt — port 1:1 FrmMngGrtClaimPM, cụm Bank) =====
+        // ===== 🔴 #5866 `FrmQLCVanGiaHan_PhatHanhBL` dùng CHUNG bảng nhưng đòi 13 bộ lọc — route cũ chỉ có 3 =====
+        // Nguồn `Pmt_GrtClaimExt_Get` (`SalesService.cs:20602`, dựng WHERE động qua `AddWhereClause`, LIKE trên
+        // hầu hết cột) lọc trên 4 bảng: `Pmt_GrtClaimExt` (header), `Pmt_GrtClaimExtDtl` (chi tiết xe),
+        // `Guarantee` (ngân hàng), `Car_Car` (số HĐ đại lý qua VIN). Route GET cũ (port cho `FrmMngGrtClaimPM`)
+        // chỉ có dealer/no/sign — thêm đủ phần còn lại CHO MÀN NÀY, giữ nguyên route cũ (bổ sung, không phá vỡ).
+        // ⚠️ `strPGCDCarId` (lọc CarId trên `Pmt_GrtClaimExtDtl`) nguồn LUÔN truyền "" ở màn này (`txtCarId` bị
+        // comment trong `btnSearch_Click`) — KHÔNG port tham số đó riêng, dùng chung `carId` với `strCarID`
+        // (tham số THẬT SỰ được dùng, buộc vào `txtCarID`).
         app.MapGet("/api/grtclaimexts", async (AppDbContext db, ITenantContext t, string? dealer, string? no, string? sign,
             DateTime? createdFrom, DateTime? createdTo, DateTime? signDateFrom, DateTime? signDateTo, string? flagisHTC,
             string? carId, string? vin, string? guaranteeNo, string? bankCode, string? bankCodeMonitor,
             string? bankGuaranteeNo, string? dlrContractNo) =>
         {
             var q = db.GrtClaimExts.Where(g => g.OrgId == t.OrgId);
-            if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(g => g.DealerCode.Contains(dealer!));   // nguá»“n LIKE, khĂ´ng "="
+            if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(g => g.DealerCode.Contains(dealer!));   // nguồn LIKE, không "="
             if (!string.IsNullOrWhiteSpace(no)) q = q.Where(g => g.GrtClaimExtNo.Contains(no!));
             if (!string.IsNullOrWhiteSpace(sign)) q = q.Where(g => g.SignStatus == sign);
             if (!string.IsNullOrWhiteSpace(flagisHTC)) q = q.Where(g => g.FlagisHTC == flagisHTC);
@@ -2079,8 +2079,8 @@ internal static partial class LegacyRoutesRegistry
             if (signDateFrom is not null) q = q.Where(g => g.SignDateTime != null && g.SignDateTime >= signDateFrom);
             if (signDateTo is not null) q = q.Where(g => g.SignDateTime != null && g.SignDateTime <= signDateTo);
 
-            // Bá»™ lá»c náº±m á»Ÿ báº£ng chi tiáº¿t (CarId/VIN/GuaranteeNo) hoáº·c pháº£i JOIN (Guarantee/Car_VIN) â€” lá»c theo
-            // Táº¬P GrtClaimExtId khá»›p Ä‘iá»u kiá»‡n rá»“i má»›i AND vĂ o header, Ä‘Ăºng ngá»¯ nghÄ©a "cĂ³ Ă­t nháº¥t 1 dĂ²ng khá»›p".
+            // Bộ lọc nằm ở bảng chi tiết (CarId/VIN/GuaranteeNo) hoặc phải JOIN (Guarantee/Car_VIN) — lọc theo
+            // TẬP GrtClaimExtId khớp điều kiện rồi mới AND vào header, đúng ngữ nghĩa "có ít nhất 1 dòng khớp".
             if (!string.IsNullOrWhiteSpace(carId) || !string.IsNullOrWhiteSpace(vin) || !string.IsNullOrWhiteSpace(guaranteeNo)
                 || !string.IsNullOrWhiteSpace(bankCode) || !string.IsNullOrWhiteSpace(bankCodeMonitor)
                 || !string.IsNullOrWhiteSpace(bankGuaranteeNo) || !string.IsNullOrWhiteSpace(dlrContractNo))
@@ -2110,9 +2110,9 @@ internal static partial class LegacyRoutesRegistry
             var items = await q.OrderByDescending(g => g.Id).Take(500).Select(g => new
             {
                 g.GrtClaimExtNo, g.DealerCode, g.BankCode, g.NumberOfGuaranteeExt, g.TotalCarNoStart, g.SignStatus, g.FileName, g.SignDateTime, g.SignBy, g.CreatedAt, g.CreatedBy,
-                g.Remark, g.CancelDateTime, g.CancelBy, g.LUDateTime, g.LUBy,   // #191 Â§12: cá»™t má»›i pháº£i chiáº¿u á»Ÿ Cáº¢ GET
-                g.LogLUDateTime, g.LogLUBy,   // #1451 Â§12
-                g.FlagisHTC,   // #5866 Â§12
+                g.Remark, g.CancelDateTime, g.CancelBy, g.LUDateTime, g.LUBy,   // #191 §12: cột mới phải chiếu ở CẢ GET
+                g.LogLUDateTime, g.LogLUBy,   // #1451 §12
+                g.FlagisHTC,   // #5866 §12
                 cars = db.GrtClaimExtCars.Count(c => c.OrgId == t.OrgId && c.GrtClaimExtId == g.Id)
             }).ToListAsync();
             return Results.Ok(new { count = items.Count, items });
@@ -2121,14 +2121,14 @@ internal static partial class LegacyRoutesRegistry
 
         app.MapPost("/api/grtclaimexts", async (GrtClaimExtDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.DealerCode)) return Results.BadRequest(new { error = "ChÆ°a chá»n Ä‘áº¡i lĂ½." });
+            if (string.IsNullOrWhiteSpace(dto.DealerCode)) return Results.BadRequest(new { error = "Chưa chọn đại lý." });
             var cars = (dto.Cars ?? new()).Where(c => !string.IsNullOrWhiteSpace(c.VIN)).ToList();
-            if (cars.Count == 0) return Results.BadRequest(new { error = "ChÆ°a cĂ³ xe gia háº¡n báº£o lĂ£nh." });
+            if (cars.Count == 0) return Results.BadRequest(new { error = "Chưa có xe gia hạn bảo lãnh." });
             var dupe = cars.GroupBy(c => c.VIN.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = $"VIN {dupe.Key} bá»‹ trĂ¹ng!" });
+            if (dupe != null) return Results.BadRequest(new { error = $"VIN {dupe.Key} bị trùng!" });
             var no = "CVGH" + DateTime.Now.ToString("yyMMddHHmmss");
             var g2 = new GrtClaimExt { OrgId = t.OrgId, GrtClaimExtNo = no, DealerCode = dto.DealerCode.Trim(), BankCode = dto.BankCode?.Trim(), NumberOfGuaranteeExt = dto.NumberOfGuaranteeExt <= 0 ? 1 : dto.NumberOfGuaranteeExt, TotalCarNoStart = cars.Count, SignStatus = "P" };
-            // #191 parity: nguá»“n `_SaveX_New20200522` ghi kĂ¨m CreatedBy/Remark/LU*/LogLU* ngay khi táº¡o.
+            // #191 parity: nguồn `_SaveX_New20200522` ghi kèm CreatedBy/Remark/LU*/LogLU* ngay khi tạo.
             var whoNew = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var nowNew = DateTime.Now;
             g2.CreatedBy = whoNew; g2.Remark = (dto.Remark ?? "").Trim();
@@ -2149,24 +2149,24 @@ internal static partial class LegacyRoutesRegistry
             var cars = await db.GrtClaimExtCars.Where(c => c.OrgId == t.OrgId && c.GrtClaimExtId == g.Id)
                 .Select(c => new { c.CarId, c.VIN, c.GuaranteeNo, c.SignStatusDtl, c.LogLUDateTime, c.LogLUBy }).ToListAsync();
             return Results.Ok(new { g.GrtClaimExtNo, g.DealerCode, g.BankCode, g.NumberOfGuaranteeExt, g.TotalCarNoStart, g.SignStatus, g.FileName, g.SignDateTime, g.SignBy, g.CreatedAt, g.CreatedBy,
-                g.Remark, g.CancelDateTime, g.CancelBy, g.LUDateTime, g.LUBy,   // #1450 Â§12
-                g.LogLUDateTime, g.LogLUBy,   // #1451 Â§12
+                g.Remark, g.CancelDateTime, g.CancelBy, g.LUDateTime, g.LUBy,   // #1450 §12
+                g.LogLUDateTime, g.LogLUBy,   // #1451 §12
                 count = cars.Count, cars });
         }).RequireAuthorization();
 
 
-        // KĂ½ cĂ´ng vÄƒn gia háº¡n (upload file Ä‘Ă£ kĂ½). Guard idempotent theo FileName (Ä‘Ă£ kĂ½ thĂ¬ khĂ´ng kĂ½ láº¡i).
+        // Ký công văn gia hạn (upload file đã ký). Guard idempotent theo FileName (đã ký thì không ký lại).
         app.MapPost("/api/grtclaimexts/{no}/sign", async (string no, GrtClaimExtSignDto body, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             no = no.Trim().ToUpperInvariant();
             var g = await db.GrtClaimExts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.GrtClaimExtNo == no);
             if (g is null) return Results.NotFound(new { no });
-            if (string.IsNullOrWhiteSpace(body.FileName)) return Results.BadRequest(new { error = "ChÆ°a cĂ³ file kĂ½." });
-            if (!string.IsNullOrWhiteSpace(g.FileName)) return Results.BadRequest(new { error = "CĂ´ng vÄƒn Ä‘Ă£ Ä‘Æ°á»£c kĂ½ (Ä‘Ă£ cĂ³ file), khĂ´ng kĂ½ láº¡i." });
-            // đŸ”´ #191: nguá»“n `_SignX`(3201) Ä‘áº·t `GrtClaimExtStatus = Approved ("A")` â€” KHĂ”NG pháº£i "S";
-            //    ghi kĂ¨m `SignBy`, `Remark`, `LU*`, `LogLU*`, vĂ  `GrtClaimExtStatusDtl` cá»§a CHI TIáº¾T theo header.
-            //    (Guard tráº¡ng thĂ¡i cá»§a nguá»“n á»Ÿ Ä‘Ă¢y cÅ©ng CHáº¾T CĂ‚M â€” xem ghi chĂº á»Ÿ `/cancel`; giá»¯ guard idempotent
-            //     theo FileName mĂ  port cÅ© Ä‘Ă£ cĂ³, vĂ¬ nĂ³ cháº·n tháº­t.)
+            if (string.IsNullOrWhiteSpace(body.FileName)) return Results.BadRequest(new { error = "Chưa có file ký." });
+            if (!string.IsNullOrWhiteSpace(g.FileName)) return Results.BadRequest(new { error = "Công văn đã được ký (đã có file), không ký lại." });
+            // 🔴 #191: nguồn `_SignX`(3201) đặt `GrtClaimExtStatus = Approved ("A")` — KHÔNG phải "S";
+            //    ghi kèm `SignBy`, `Remark`, `LU*`, `LogLU*`, và `GrtClaimExtStatusDtl` của CHI TIẾT theo header.
+            //    (Guard trạng thái của nguồn ở đây cũng CHẾT CÂM — xem ghi chú ở `/cancel`; giữ guard idempotent
+            //     theo FileName mà port cũ đã có, vì nó chặn thật.)
             var whoSign = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var nowSign = DateTime.Now;
             g.FileName = body.FileName.Trim(); g.SignDateTime = nowSign; g.SignBy = whoSign; g.SignStatus = "A";
@@ -2179,32 +2179,32 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== #191 Huá»· cĂ´ng vÄƒn gia háº¡n báº£o lĂ£nh â€” `Pmt_GrtClaimExt_Cancel` (Lá»†NH CĂ’N THIáº¾U Háº²N) =====
-        // Nguá»“n: `TERP.BizHTC/Biz.HTC.PaymentGrtExt.cs` â€” `_CancelX`(4159) / `_Cancel`(4379);
-        //   há» hĂ ng: `_SaveX_New20200522`(1297) Â· `_SaveX_New20201210`(2007) Â· `_SignX`(3201) Â· `_CheckDB`(25).
-        // BÆ¯á»C 3B: md5 Cáº¢ FILE `fc962972` KHá»P 2 mĂ¡y â€” dĂ¹ TĂN THÆ¯ Má»¤C KHĂC NHAU
-        //   (laptop: `ERP.V15.DataWH.Release.20220125` Â· mĂ¡y 150: `ERP.V15.DataWH.Release.2025`).
+        // ===== #191 Huỷ công văn gia hạn bảo lãnh — `Pmt_GrtClaimExt_Cancel` (LỆNH CÒN THIẾU HẲN) =====
+        // Nguồn: `TERP.BizHTC/Biz.HTC.PaymentGrtExt.cs` — `_CancelX`(4159) / `_Cancel`(4379);
+        //   họ hàng: `_SaveX_New20200522`(1297) · `_SaveX_New20201210`(2007) · `_SignX`(3201) · `_CheckDB`(25).
+        // BƯỚC 3B: md5 CẢ FILE `fc962972` KHỚP 2 máy — dù TÊN THƯ MỤC KHÁC NHAU
+        //   (laptop: `ERP.V15.DataWH.Release.20220125` · máy 150: `ERP.V15.DataWH.Release.2025`).
         //
-        // đŸ”´ TWIN (loáº¡i má»›i): HAI Ä‘Æ°á»ng ghi cĂ¹ng báº£ng dĂ¹ng HAI phiĂªn báº£n `SaveX` KHĂC NHAU, **cáº£ hai Ä‘á»u LIVE**:
-        //   Â· nháº­p tay  : WS64 `Pmt_GrtClaimExt_Save_New20200522` â†’ `_SaveX_New20200522`;
-        //   Â· tá»± sinh   : WS64 `Pmt_GrtClaimExt_GenAuto_New20201210` â†’ `_GenAutoX_New20201210` â†’ `_SaveX_New20201210`.
-        //   â‡’ "hĂ m version cao hÆ¡n = hĂ m sá»‘ng" lĂ  SAI á»Ÿ Ä‘Ă¢y; pháº£i trace THEO Tá»ªNG ÄÆ¯á»œNG.
-        //   Cáº£ cá»¥m `Pmt_GrtClaimExt_*` CHá»ˆ cĂ³ á»Ÿ WS 64-bit; WS 32-bit khĂ´ng cĂ³ lá»‡nh nĂ o.
+        // 🔴 TWIN (loại mới): HAI đường ghi cùng bảng dùng HAI phiên bản `SaveX` KHÁC NHAU, **cả hai đều LIVE**:
+        //   · nhập tay  : WS64 `Pmt_GrtClaimExt_Save_New20200522` → `_SaveX_New20200522`;
+        //   · tự sinh   : WS64 `Pmt_GrtClaimExt_GenAuto_New20201210` → `_GenAutoX_New20201210` → `_SaveX_New20201210`.
+        //   ⇒ "hàm version cao hơn = hàm sống" là SAI ở đây; phải trace THEO TỪNG ĐƯỜNG.
+        //   Cả cụm `Pmt_GrtClaimExt_*` CHỈ có ở WS 64-bit; WS 32-bit không có lệnh nào.
         //
-        // đŸ”´ GUARD CHáº¾T CĂ‚M Cá»¦A NGUá»’N (giá»¯ nguyĂªn hĂ nh vi, chá»‰ ghi rĂµ â€” cĂ¹ng cĂ¡ch xá»­ lĂ½ á»Ÿ #189):
-        //   `_CheckDB(..., strFlagExistToCheck, strStatusListToCheck, ...)`: tham sá»‘ 1 CHá»ˆ so vá»›i `Flag.Active`("1")
-        //   / `Flag.Inactive`("0"); tham sá»‘ 2 má»›i lĂ  danh sĂ¡ch tráº¡ng thĂ¡i. `_CancelX`(4211) truyá»n
-        //   `GrtClaimExtStatus.Approved`("A") vĂ o **tham sá»‘ 1** vĂ  Ä‘á»ƒ tham sá»‘ 2 Rá»–NG â‡’ khĂ´ng nhĂ¡nh nĂ o khá»›p
-        //   â‡’ **khĂ´ng kiá»ƒm gĂ¬ cáº£**: huá»· Ä‘Æ°á»£c á»Ÿ Má»ŒI tráº¡ng thĂ¡i, vĂ  cÅ©ng KHĂ”NG kiá»ƒm báº£n ghi cĂ³ tá»“n táº¡i.
-        //   `_SignX`(3259) máº¯c y há»‡t vá»›i `Pending`("P"). CĂ¡ch dĂ¹ng ÄĂNG (`Flag.Yes`) náº±m á»Ÿ 3532 vĂ  3922.
-        //   â‡’ Port giá»¯ Ä‘Ăºng hĂ nh vi nguá»“n: KHĂ”NG cháº·n theo tráº¡ng thĂ¡i. (NotFound á»Ÿ Ä‘Ă¢y lĂ  do tra cá»©u báº£n ghi,
-        //     khĂ´ng pháº£i guard cá»§a nguá»“n.)
+        // 🔴 GUARD CHẾT CÂM CỦA NGUỒN (giữ nguyên hành vi, chỉ ghi rõ — cùng cách xử lý ở #189):
+        //   `_CheckDB(..., strFlagExistToCheck, strStatusListToCheck, ...)`: tham số 1 CHỈ so với `Flag.Active`("1")
+        //   / `Flag.Inactive`("0"); tham số 2 mới là danh sách trạng thái. `_CancelX`(4211) truyền
+        //   `GrtClaimExtStatus.Approved`("A") vào **tham số 1** và để tham số 2 RỖNG ⇒ không nhánh nào khớp
+        //   ⇒ **không kiểm gì cả**: huỷ được ở MỌI trạng thái, và cũng KHÔNG kiểm bản ghi có tồn tại.
+        //   `_SignX`(3259) mắc y hệt với `Pending`("P"). Cách dùng ĐÚNG (`Flag.Yes`) nằm ở 3532 và 3922.
+        //   ⇒ Port giữ đúng hành vi nguồn: KHÔNG chặn theo trạng thái. (NotFound ở đây là do tra cứu bản ghi,
+        //     không phải guard của nguồn.)
         //
-        // đŸ”´ TAXONOMY (`TConst.GrtClaimExtStatus`, Const.Main.DMS40.cs:81): `P` Pending â†’ `A` Approved â†’ `C` Cancel.
-        //   Port cÅ© dĂ¹ng `"S"` cho ÄĂƒ KĂ â€” SAI Tá»ª Vá»°NG (khĂ´ng cĂ³ "S" trong nguá»“n); Ä‘Ă£ Ä‘á»•i + migration `S â†’ A`.
-        // Nguá»“n ghi khi huá»·: `GrtClaimExtStatus="C"`, `Remark`, `CancelDateTime`, `CancelBy`, `LUDateTime/LUBy`,
-        //   `LogLUDateTime/LogLUBy`; vĂ  **cáº­p nháº­t CHI TIáº¾T** `Pmt_GrtClaimExtDtl.GrtClaimExtStatusDtl = "C"`
-        //   + `LogLUDateTime/LogLUBy` (join qua `GrtClaimExtNo`). Ghi song song `_dbMain` vĂ  `_dbWH` (ná»£ dual-write).
+        // 🔴 TAXONOMY (`TConst.GrtClaimExtStatus`, Const.Main.DMS40.cs:81): `P` Pending → `A` Approved → `C` Cancel.
+        //   Port cũ dùng `"S"` cho ĐÃ KÝ — SAI TỪ VỰNG (không có "S" trong nguồn); đã đổi + migration `S → A`.
+        // Nguồn ghi khi huỷ: `GrtClaimExtStatus="C"`, `Remark`, `CancelDateTime`, `CancelBy`, `LUDateTime/LUBy`,
+        //   `LogLUDateTime/LogLUBy`; và **cập nhật CHI TIẾT** `Pmt_GrtClaimExtDtl.GrtClaimExtStatusDtl = "C"`
+        //   + `LogLUDateTime/LogLUBy` (join qua `GrtClaimExtNo`). Ghi song song `_dbMain` và `_dbWH` (nợ dual-write).
         app.MapPost("/api/grtclaimexts/{no}/cancel", async (string no, GrtClaimExtCancelDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             no = no.Trim().ToUpperInvariant();
@@ -2214,8 +2214,8 @@ internal static partial class LegacyRoutesRegistry
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
 
-            g.SignStatus = "C";                       // cá»™t `GrtClaimExtStatus` cá»§a nguá»“n
-            g.Remark = (dto.Remark ?? "").Trim();     // nguá»“n ghi ÄĂˆ Remark báº±ng chuá»—i truyá»n vĂ o (ká»ƒ cáº£ rá»—ng)
+            g.SignStatus = "C";                       // cột `GrtClaimExtStatus` của nguồn
+            g.Remark = (dto.Remark ?? "").Trim();     // nguồn ghi ĐÈ Remark bằng chuỗi truyền vào (kể cả rỗng)
             g.CancelDateTime = now; g.CancelBy = who;
             g.LUDateTime = now; g.LUBy = who;
             g.LogLUDateTime = now; g.LogLUBy = who;
@@ -2228,13 +2228,13 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // XĂ³a cĂ´ng vÄƒn gia háº¡n (port 1:1 FrmQLCVanGiaHan_PhatHanhBL btnDelete_Click) â€” chá»‰ khi SignStatus=P (chÆ°a kĂ½).
+        // Xóa công văn gia hạn (port 1:1 FrmQLCVanGiaHan_PhatHanhBL btnDelete_Click) — chỉ khi SignStatus=P (chưa ký).
         app.MapDelete("/api/grtclaimexts/{no}", async (string no, AppDbContext db, ITenantContext t) =>
         {
             no = no.Trim().ToUpperInvariant();
             var g = await db.GrtClaimExts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.GrtClaimExtNo == no);
             if (g is null) return Results.NotFound(new { no });
-            if (g.SignStatus != "P") return Results.BadRequest(new { error = "Tráº¡ng thĂ¡i cĂ´ng vÄƒn khĂ´ng há»£p lá»‡!" });
+            if (g.SignStatus != "P") return Results.BadRequest(new { error = "Trạng thái công văn không hợp lệ!" });
             db.GrtClaimExtCars.RemoveRange(db.GrtClaimExtCars.Where(c => c.OrgId == t.OrgId && c.GrtClaimExtId == g.Id));
             db.GrtClaimExts.Remove(g);
             await db.SaveChangesAsync();
@@ -2242,22 +2242,22 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // #5612 â€” ÄĂƒ XOĂ `SupportRecord`/`SupportPatchLog` (báº£ng tá»± táº¡o gá»™p giĂ¡/ngĂ y giao/mĂ£ NVBH/mĂ£ NH vĂ o
-        // 1 record khoĂ¡ theo VIN). Cáº£ 4 trÆ°á»ng ÄĂƒ CĂ“ route riĂªng, Ä‘Ăºng khoĂ¡, Ä‘Ăºng guard, Ä‘Ăºng báº£ng lá»‹ch sá»­
-        // Tá»ª TRÆ¯á»C (grep xĂ¡c nháº­n code váº«n cĂ²n, khĂ´ng pháº£i xoĂ¡ nháº§m):
-        //   - Price        â†’ `POST /api/dealdetail/update-price` (DealerDealDetail.Price, khoĂ¡ DealNo+CarId,
-        //                     guard VIN tá»“n táº¡i, log `DlsDealDetailHisUpdPrice`).
-        //   - DeliveryDate â†’ `POST /api/cardeliverydate/update` (DealerDealDetail.DeliveryDate).
-        //   - BankCode     â†’ `POST /api/deals/update-bankcode` (DealerDeal.BankCode, guard DealerCodeBuyer rá»—ng,
-        //                     log `DealUpdBankCodeHis`) â€” KHĂC Háº²N `Dlr_Contract.BankCode` (xem dÆ°á»›i).
-        //   - SalesManCode â†’ `POST /api/dlrcontracts/{no}/patch` field=bankCode|salesType|salesManCode
-        //                     (Dlr_Contract, log `DlrContractUpd{BankCode,SalesType,SMCode}His` riĂªng tá»«ng trÆ°á»ng).
-        // SupportRecord GHĂ‰P NHáº¦M 2 THá»°C THá»‚ KHĂC NHAU lĂ m má»™t (BankCode cá»§a `DealerDeal` != BankCode cá»§a
-        // `DlrContract`), khoĂ¡ sai (VIN thay vĂ¬ DealNo/DlrContractNo+CarId), KHĂ”NG guard gĂ¬ â€” máº«u "2 nguá»“n sá»±
-        // tháº­t" láº§n thá»© 7 (sau #4301/#4901/#4988/#5119/#5187/#5420). `wwwroot/support.html` lĂ  UI DUY NHáº¤T gá»i
-        // route cÅ© â€” Ä‘Ă£ viáº¿t láº¡i thĂ nh trang ghi chĂº trá» sang 4 route tháº­t (chÆ°a cĂ³ UI riĂªng cho cĂ¡c route Ä‘Ă³).
+        // #5612 — ĐÃ XOÁ `SupportRecord`/`SupportPatchLog` (bảng tự tạo gộp giá/ngày giao/mã NVBH/mã NH vào
+        // 1 record khoá theo VIN). Cả 4 trường ĐÃ CÓ route riêng, đúng khoá, đúng guard, đúng bảng lịch sử
+        // TỪ TRƯỚC (grep xác nhận code vẫn còn, không phải xoá nhầm):
+        //   - Price        → `POST /api/dealdetail/update-price` (DealerDealDetail.Price, khoá DealNo+CarId,
+        //                     guard VIN tồn tại, log `DlsDealDetailHisUpdPrice`).
+        //   - DeliveryDate → `POST /api/cardeliverydate/update` (DealerDealDetail.DeliveryDate).
+        //   - BankCode     → `POST /api/deals/update-bankcode` (DealerDeal.BankCode, guard DealerCodeBuyer rỗng,
+        //                     log `DealUpdBankCodeHis`) — KHÁC HẲN `Dlr_Contract.BankCode` (xem dưới).
+        //   - SalesManCode → `POST /api/dlrcontracts/{no}/patch` field=bankCode|salesType|salesManCode
+        //                     (Dlr_Contract, log `DlrContractUpd{BankCode,SalesType,SMCode}His` riêng từng trường).
+        // SupportRecord GHÉP NHẦM 2 THỰC THỂ KHÁC NHAU làm một (BankCode của `DealerDeal` != BankCode của
+        // `DlrContract`), khoá sai (VIN thay vì DealNo/DlrContractNo+CarId), KHÔNG guard gì — mẫu "2 nguồn sự
+        // thật" lần thứ 7 (sau #4301/#4901/#4988/#5119/#5187/#5420). `wwwroot/support.html` là UI DUY NHẤT gọi
+        // route cũ — đã viết lại thành trang ghi chú trỏ sang 4 route thật (chưa có UI riêng cho các route đó).
 
-        // ===== Äá» nghá»‹ tháº¿ cháº¥p xe (ReqMortgage â€” port 1:1 FrmNewRM_ReqMortgage + FrmMngRM_ReqMortgage, Sales/Payment) =====
+        // ===== Đề nghị thế chấp xe (ReqMortgage — port 1:1 FrmNewRM_ReqMortgage + FrmMngRM_ReqMortgage, Sales/Payment) =====
         app.MapGet("/api/reqmortgages", async (AppDbContext db, ITenantContext t, string? bank, string? no, string? status) =>
         {
             var q = db.ReqMortgages.Where(r => r.OrgId == t.OrgId);
@@ -2291,8 +2291,8 @@ internal static partial class LegacyRoutesRegistry
             foreach (var c in cars)
                 db.ReqMortgageCars.Add(new ReqMortgageCar { OrgId = t.OrgId, ReqMortgageId = r2.Id, VIN = c.VIN.Trim().ToUpperInvariant(), ModelCode = c.ModelCode ?? "", EngineNo = c.EngineNo ?? "", CQNo = c.CQNo ?? "", CONo = c.CONo ?? "", DeclarationNo = c.DeclarationNo ?? "", CODate = c.CODate,
                     RMDtlStatus = "P",
-                    // #140 parity RM_ReqMortgageDtl. ReqDMNo cá»‘ Ă½ Äá»‚ TRá»NG: nguá»“n gĂ¡n DBNull khi táº¡o,
-                    // chá»‰ Ä‘iá»n khi cĂ³ Ä‘á» nghá»‹ giáº£i cháº¥p duyá»‡t lĂªn xe nĂ y (GiaiChap.cs:988).
+                    // #140 parity RM_ReqMortgageDtl. ReqDMNo cố ý ĐỂ TRỐNG: nguồn gán DBNull khi tạo,
+                    // chỉ điền khi có đề nghị giải chấp duyệt lên xe này (GiaiChap.cs:988).
                     CarId = c.CarId, DealerCode = c.DealerCode ?? dto.DealerCode, Remark = c.Remark,
                     MMSDocReqIdx = c.MMSDocReqIdx, OrderNoMnfPlMMS = c.OrderNoMnfPlMMS,
                     LogLUDateTime = nowRM, LogLUBy = whoRM });
@@ -2312,7 +2312,7 @@ internal static partial class LegacyRoutesRegistry
                     // #140 parity RM_ReqMortgageDtl.
                     c.CarId, c.DealerCode, c.FinishDate, c.FinishBy, c.ReqDMNo, c.Remark, c.MMSDocReqIdx, c.OrderNoMnfPlMMS, c.LogLUDateTime, c.LogLUBy }).ToListAsync();
             return Results.Ok(new { r.ReqRMNo, r.MortageBankCode, r.DealerCode, r.Status, r.MortageDate, r.CreatedAt, r.ApprovedAt,
-                r.CreatedBy, r.LUDateTime, r.LUBy, r.ApprovedBy, r.FinishedAt, r.FinishBy, r.Remark, r.LogLUDateTime, r.LogLUBy,   // #1361 Â§12
+                r.CreatedBy, r.LUDateTime, r.LUBy, r.ApprovedBy, r.FinishedAt, r.FinishBy, r.Remark, r.LogLUDateTime, r.LogLUBy,   // #1361 §12
                 count = cars.Count, cars });
         }).RequireAuthorization();
 
@@ -2327,12 +2327,12 @@ internal static partial class LegacyRoutesRegistry
             if (action == "approve")
             {
                 r.Status = "A"; r.ApprovedAt = DateTime.Now;
-                // â ï¸ Lá»‘i táº¯t: nguá»“n duyá»‡t Tá»ªNG VIN (xem /approve-vin). á» Ä‘Ă¢y Ä‘á»“ng bá»™ má»i dĂ²ng cho nháº¥t quĂ¡n.
+                // ⚠️ Lối tắt: nguồn duyệt TỪNG VIN (xem /approve-vin). Ở đây đồng bộ mọi dòng cho nhất quán.
                 foreach (var c in await db.ReqMortgageCars.Where(c => c.OrgId == t.OrgId && c.ReqMortgageId == r.Id).ToListAsync())
                 {
                     if (c.RMDtlStatus != "P") continue;
                     c.RMDtlStatus = "A"; c.ApprovedDate = DateTime.Now;
-                    c.MortageStartDate = DateTime.Now.Date;          // nguá»“n: MortageStartDate = ngĂ y duyá»‡t
+                    c.MortageStartDate = DateTime.Now.Date;          // nguồn: MortageStartDate = ngày duyệt
                     c.MortageBankCode = r.MortageBankCode;
                 }
             }
@@ -2342,20 +2342,20 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // đŸ”´ DUYá»†T THáº¾ CHáº¤P THEO Tá»ªNG VIN â€” Ä‘Ăºng chiá»u nguá»“n (BizHTC.GiaiChap.cs:1370-1388).
-        // Nguá»“n ghi cho DĂ’NG: RMDtlStatus="A" + ApprovedDate/By + **MortageStartDate = ngĂ y duyá»‡t** + MortageBankCode.
+        // 🔴 DUYỆT THẾ CHẤP THEO TỪNG VIN — đúng chiều nguồn (BizHTC.GiaiChap.cs:1370-1388).
+        // Nguồn ghi cho DÒNG: RMDtlStatus="A" + ApprovedDate/By + **MortageStartDate = ngày duyệt** + MortageBankCode.
         app.MapPost("/api/reqmortgages/{no}/approve-vin", async (
             string no, string vin, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             no = no.Trim().ToUpperInvariant();
             var v = (vin ?? "").Trim().ToUpperInvariant();
-            if (v.Length == 0) return Results.BadRequest(new { error = "ChÆ°a chá»n VIN cáº§n duyá»‡t." });
+            if (v.Length == 0) return Results.BadRequest(new { error = "Chưa chọn VIN cần duyệt." });
             var r = await db.ReqMortgages.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.ReqRMNo.ToUpper() == no);
             if (r is null) return Results.NotFound(new { error = "RM_ReqMortgage_CheckDB_ReqMortgageNotFound", no });
             var line = await db.ReqMortgageCars
                 .FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.ReqMortgageId == r.Id && x.VIN.ToUpper() == v);
             if (line is null) return Results.NotFound(new { error = "RM_ReqMortgageDtl_CheckDB_ReqMortgageDtlNotFound", no, vin = v });
-            // Guard nguá»“n (RM_ReqMortgageDtl_CheckDB vá»›i RMDtlStatusListToCheck = Pending).
+            // Guard nguồn (RM_ReqMortgageDtl_CheckDB với RMDtlStatusListToCheck = Pending).
             if (line.RMDtlStatus != "P")
                 return Results.BadRequest(new { error = "RM_ReqMortgageDtl_CheckDB_RMDtlStatusNotMatched" });
 
@@ -2375,10 +2375,10 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // đŸ”´ XOĂ DĂ’NG VIN CHá»œ DUYá»†T â€” port 1:1 `RM_ReqMortgageDtl_Delete` â†’ `_DeleteX`
-        // (BizHTC.GiaiChap.cs:1587/1703, caller FrmMngRM_ReqMortgage.cs:628). Nguá»“n: header pháº£i "P"
-        // (RM_ReqMortgage_CheckDB Pending) + má»—i dĂ²ng VIN pháº£i "P" (RM_ReqMortgageDtl_CheckDB Pending)
-        // rá»“i xoĂ¡ háº³n dĂ²ng Ä‘Ă³; náº¿u sau khi xoĂ¡ KHĂ”NG cĂ²n dĂ²ng nĂ o cho header, xoĂ¡ luĂ´n header.
+        // 🔴 XOÁ DÒNG VIN CHỜ DUYỆT — port 1:1 `RM_ReqMortgageDtl_Delete` → `_DeleteX`
+        // (BizHTC.GiaiChap.cs:1587/1703, caller FrmMngRM_ReqMortgage.cs:628). Nguồn: header phải "P"
+        // (RM_ReqMortgage_CheckDB Pending) + mỗi dòng VIN phải "P" (RM_ReqMortgageDtl_CheckDB Pending)
+        // rồi xoá hẳn dòng đó; nếu sau khi xoá KHÔNG còn dòng nào cho header, xoá luôn header.
         app.MapPost("/api/reqmortgages/{no}/delete-cars", async (
             string no, ReqMortgageDeleteCarsDto dto, AppDbContext db, ITenantContext t) =>
         {
@@ -2409,15 +2409,15 @@ internal static partial class LegacyRoutesRegistry
         app.MapGet("/api/reqmortgages/statuses", () => Results.Ok(new
         {
             statuses = new[] {
-                new { code = "P", name = "Chá» duyá»‡t" },
-                new { code = "A", name = "Äang tháº¿ cháº¥p" },
-                new { code = "F", name = "ÄĂ£ giáº£i cháº¥p" },
-                new { code = "C", name = "ÄĂ£ huá»·" } },
-            note = "Giáº£i cháº¥p KHĂ”NG lĂ m á»Ÿ Ä‘Ă¢y â€” duyá»‡t Ä‘á» nghá»‹ giáº£i cháº¥p (/api/reqredeems/{no}/approve-vin) sáº½ Ä‘Ă³ng dĂ²ng tháº¿ cháº¥p vá» 'F' vĂ  ghi RedeemDate.",
+                new { code = "P", name = "Chờ duyệt" },
+                new { code = "A", name = "Đang thế chấp" },
+                new { code = "F", name = "Đã giải chấp" },
+                new { code = "C", name = "Đã huỷ" } },
+            note = "Giải chấp KHÔNG làm ở đây — duyệt đề nghị giải chấp (/api/reqredeems/{no}/approve-vin) sẽ đóng dòng thế chấp về 'F' và ghi RedeemDate.",
         })).RequireAuthorization();
 
 
-        // ===== YĂªu cáº§u chá»©ng tá»« QC/xuáº¥t xÆ°á»Ÿng (QcDocReq â€” port 1:1 FrmMngQCDocReq, Sales/HTMV) =====
+        // ===== Yêu cầu chứng từ QC/xuất xưởng (QcDocReq — port 1:1 FrmMngQCDocReq, Sales/HTMV) =====
         app.MapGet("/api/qcdocreqs", async (AppDbContext db, ITenantContext t, string? no, string? status) =>
         {
             var q = db.QcDocReqs.Where(r => r.OrgId == t.OrgId);
@@ -2435,9 +2435,9 @@ internal static partial class LegacyRoutesRegistry
         app.MapPost("/api/qcdocreqs", async (QcDocReqDto dto, AppDbContext db, ITenantContext t) =>
         {
             var cars = (dto.Cars ?? new()).Where(c => !string.IsNullOrWhiteSpace(c.VIN)).ToList();
-            if (cars.Count == 0) return Results.BadRequest(new { error = "ChÆ°a cĂ³ xe yĂªu cáº§u chá»©ng tá»«." });
+            if (cars.Count == 0) return Results.BadRequest(new { error = "Chưa có xe yêu cầu chứng từ." });
             var dupe = cars.GroupBy(c => c.VIN.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = $"VIN {dupe.Key} bá»‹ trĂ¹ng!" });
+            if (dupe != null) return Results.BadRequest(new { error = $"VIN {dupe.Key} bị trùng!" });
             var no = "QCDR" + DateTime.Now.ToString("yyMMddHHmmss");
             var r2 = new QcDocReq { OrgId = t.OrgId, DocReqNo = no, CreateBy = dto.CreateBy ?? "system", DocReqStatus = "PENDING",
                 Remark = string.IsNullOrWhiteSpace(dto.Remark) ? null : dto.Remark.Trim(), LogLUDTime = DateTime.Now, LogLUBy = dto.CreateBy ?? "system" };   // #372
@@ -2468,7 +2468,7 @@ internal static partial class LegacyRoutesRegistry
             no = no.Trim().ToUpperInvariant();
             var r = await db.QcDocReqs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DocReqNo == no);
             if (r is null) return Results.NotFound(new { no });
-            if (r.DocReqStatus != "PENDING") return Results.BadRequest(new { error = action == "approve" ? "YĂªu cáº§u khĂ´ng á»Ÿ tráº¡ng thĂ¡i chá» duyá»‡t." : "KhĂ´ng thá»ƒ há»§y yĂªu cáº§u nĂ y." });
+            if (r.DocReqStatus != "PENDING") return Results.BadRequest(new { error = action == "approve" ? "Yêu cầu không ở trạng thái chờ duyệt." : "Không thể hủy yêu cầu này." });
             r.DocReqStatus = action == "approve" ? "APPROVE" : "CANCEL";
             var whoQc = user.Identity?.Name ?? "system";
             if (action == "approve") { r.ApprDTime = DateTime.Now; r.ApprBy = whoQc; }   // #372 TblQC_DocReq.ApprDTime/ApprBy
@@ -2480,7 +2480,7 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== ÄÆ¡n hĂ ng nĂ¢ng cáº¥p (UpgradeOrder â€” port 1:1 FrmUpgradeOrder + FrmUpgradeMngOrderHtc, Sales/Upgrade) =====
+        // ===== Đơn hàng nâng cấp (UpgradeOrder — port 1:1 FrmUpgradeOrder + FrmUpgradeMngOrderHtc, Sales/Upgrade) =====
         app.MapGet("/api/upgradeorders", async (AppDbContext db, ITenantContext t, string? dealer, string? month, string? type, string? status) =>
         {
             var q = db.UpgradeOrders.Where(o => o.OrgId == t.OrgId);
@@ -2499,11 +2499,11 @@ internal static partial class LegacyRoutesRegistry
 
         app.MapPost("/api/upgradeorders", async (UpgradeOrderDto dto, AppDbContext db, ITenantContext t) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.OrderType)) return Results.BadRequest(new { error = "ChÆ°a chá»n loáº¡i Ä‘Æ¡n hĂ ng!" });
-            if (string.IsNullOrWhiteSpace(dto.OrderPolicy)) return Results.BadRequest(new { error = "ChÆ°a chá»n chĂ­nh sĂ¡ch Ä‘Æ¡n hĂ ng!" });
-            if (string.IsNullOrWhiteSpace(dto.OrderMonth)) return Results.BadRequest(new { error = "ChÆ°a nháº­p thĂ¡ng Ä‘Æ¡n hĂ ng!" });
+            if (string.IsNullOrWhiteSpace(dto.OrderType)) return Results.BadRequest(new { error = "Chưa chọn loại đơn hàng!" });
+            if (string.IsNullOrWhiteSpace(dto.OrderPolicy)) return Results.BadRequest(new { error = "Chưa chọn chính sách đơn hàng!" });
+            if (string.IsNullOrWhiteSpace(dto.OrderMonth)) return Results.BadRequest(new { error = "Chưa nhập tháng đơn hàng!" });
             var lines = (dto.Lines ?? new()).Where(l => !string.IsNullOrWhiteSpace(l.ModelCode) && l.Quantity > 0).ToList();
-            if (lines.Count == 0) return Results.BadRequest(new { error = "LÆ°á»›i Ä‘Æ¡n hĂ ng trá»‘ng!" });
+            if (lines.Count == 0) return Results.BadRequest(new { error = "Lưới đơn hàng trống!" });
             var no = "UPO" + DateTime.Now.ToString("yyMMddHHmmss");
             var o2 = new UpgradeOrder { OrgId = t.OrgId, OrderNo = no, DealerCode = dto.DealerCode ?? "", OrderMonth = dto.OrderMonth.Trim(), OrderType = dto.OrderType.Trim(), OrderPolicy = dto.OrderPolicy.Trim(), Status = "Draft", TotalQty = lines.Sum(l => l.Quantity) };
             db.UpgradeOrders.Add(o2); await db.SaveChangesAsync();
@@ -2521,7 +2521,7 @@ internal static partial class LegacyRoutesRegistry
             if (o is null) return Results.NotFound(new { no });
             var lines = await db.UpgradeOrderLines.Where(l => l.OrgId == t.OrgId && l.UpgradeOrderId == o.Id)
                 .Select(l => new { l.ModelCode, l.SpecCode, l.ColorCode, l.Quantity, l.PromotionModel, l.DiscountAmount }).ToListAsync();
-            return Results.Ok(new { o.OrderNo, o.DealerCode, o.OrderMonth, o.OrderType, o.OrderPolicy, o.TotalQty, o.Status, o.CreatedAt, o.ApprovedAt, count = lines.Count, lines });   // #1398 Â§12
+            return Results.Ok(new { o.OrderNo, o.DealerCode, o.OrderMonth, o.OrderType, o.OrderPolicy, o.TotalQty, o.Status, o.CreatedAt, o.ApprovedAt, count = lines.Count, lines });   // #1398 §12
         }).RequireAuthorization();
 
 
@@ -2531,7 +2531,7 @@ internal static partial class LegacyRoutesRegistry
             no = no.Trim().ToUpperInvariant();
             var o = await db.UpgradeOrders.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.OrderNo == no);
             if (o is null) return Results.NotFound(new { no });
-            if (o.Status != "Draft") return Results.BadRequest(new { error = "ÄÆ¡n hĂ ng khĂ´ng á»Ÿ tráº¡ng thĂ¡i chá» duyá»‡t." });
+            if (o.Status != "Draft") return Results.BadRequest(new { error = "Đơn hàng không ở trạng thái chờ duyệt." });
             o.Status = action == "approve" ? "Approved" : "Rejected";
             if (action == "approve") o.ApprovedAt = DateTime.Now;
             await db.SaveChangesAsync();
@@ -2539,7 +2539,7 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== TĂ­nh chi phĂ­ tĂ i chĂ­nh / chiáº¿t kháº¥u TT (FnExpCalc â€” port 1:1 FrmDMS40_2019_FnExp_Calc, Sales/Upgrade2019) =====
+        // ===== Tính chi phí tài chính / chiết khấu TT (FnExpCalc — port 1:1 FrmDMS40_2019_FnExp_Calc, Sales/Upgrade2019) =====
         app.MapGet("/api/fnexpcalcs", async (AppDbContext db, ITenantContext t, string? dealer, string? caNo, string? status) =>
         {
             var q = db.FnExpCalcs.Where(c => c.OrgId == t.OrgId);
@@ -2557,10 +2557,10 @@ internal static partial class LegacyRoutesRegistry
 
         app.MapPost("/api/fnexpcalcs", async (FnExpCalcDto dto, AppDbContext db, ITenantContext t) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.DealerCode)) return Results.BadRequest(new { error = "ChÆ°a chá»n Ä‘áº¡i lĂ½." });
-            if (dto.FnExpPercent <= 0) return Results.BadRequest(new { error = "LĂ£i suáº¥t CPTC pháº£i > 0." });
+            if (string.IsNullOrWhiteSpace(dto.DealerCode)) return Results.BadRequest(new { error = "Chưa chọn đại lý." });
+            if (dto.FnExpPercent <= 0) return Results.BadRequest(new { error = "Lãi suất CPTC phải > 0." });
             var lines = (dto.Lines ?? new()).Where(l => !string.IsNullOrWhiteSpace(l.CarId)).ToList();
-            if (lines.Count == 0) return Results.BadRequest(new { error = "ChÆ°a cĂ³ xe Ä‘á»ƒ tĂ­nh chi phĂ­ tĂ i chĂ­nh." });
+            if (lines.Count == 0) return Results.BadRequest(new { error = "Chưa có xe để tính chi phí tài chính." });
             var rate = dto.FnExpPercent;
             // Chi phi TC 1 dong = (coc*ngayCoc + BL*ngayBL) * laiSuat%/nam / 365, lam tron dong.
             decimal CalcLine(FnExpCalcLineDto l) => Math.Round((l.FnDepositAmount * l.FnDepositCountDate + l.FnGrtAmount * l.FnGrtCountDate) * (rate / 100m) / 365m, 0);
@@ -2585,7 +2585,7 @@ internal static partial class LegacyRoutesRegistry
             if (c is null) return Results.NotFound(new { no });
             var lines = await db.FnExpCalcLines.Where(l => l.OrgId == t.OrgId && l.FnExpCalcId == c.Id)
                 .Select(l => new { l.CarId, l.SOCode, l.FnDepositAmount, l.FnDepositCountDate, l.FnGrtAmount, l.FnGrtCountDate, l.FnTotalAmount, l.PDAmount, l.TermActual }).ToListAsync();
-            return Results.Ok(new { c.CaNo, c.DealerCode, c.FnExpPercent, c.TotalFnExp, c.Status, c.DlrSignStatus, c.HTCSignStatus, c.FnExpStatus, c.CreatedAt, c.ApprovedAt, count = lines.Count, lines });   // #1403 Â§12
+            return Results.Ok(new { c.CaNo, c.DealerCode, c.FnExpPercent, c.TotalFnExp, c.Status, c.DlrSignStatus, c.HTCSignStatus, c.FnExpStatus, c.CreatedAt, c.ApprovedAt, count = lines.Count, lines });   // #1403 §12
         }).RequireAuthorization();
 
 
@@ -2595,7 +2595,7 @@ internal static partial class LegacyRoutesRegistry
             no = no.Trim().ToUpperInvariant();
             var c = await db.FnExpCalcs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.CaNo == no);
             if (c is null) return Results.NotFound(new { no });
-            if (c.Status != "Draft") return Results.BadRequest(new { error = "Báº£ng tĂ­nh khĂ´ng á»Ÿ tráº¡ng thĂ¡i chá» duyá»‡t." });
+            if (c.Status != "Draft") return Results.BadRequest(new { error = "Bảng tính không ở trạng thái chờ duyệt." });
             c.Status = action == "approve" ? "Approved" : "Rejected";
             if (action == "approve")
             {
@@ -2615,19 +2615,19 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== #5816 TĂŒM KIáº¾M Báº¢NG TĂNH CPTC (QUáº¢N LĂ) â€” `FrmDMS40_2019_MngDMS40_FnExp_Calc_FnExp_PmDc` =====
-        // Trace: menu sá»‘ng FrmMain.cs:2763/2766 â†’ `DMS40_FnExp_Calc_FnExp_PmDcService.DMS40_FnExp_Calc_FnExp_PmDc_Get`
-        //   â†’ WS â†’ biz `DMS40_FnExp_Calc_FnExp_PmDc_Get` (2010.HTC `DMS40/0.41.CalcFnExp.cs:2754`) â†’ `â€¦GetX_
-        //   New20190418` (:1475). TrÆ°á»›c #5816 Mini chá»‰ cĂ³ `/api/fnexpcalcs` (mĂ n Táº O/duyá»‡t, 3 bá»™ lá»c: dealer/caNo/
-        //   status) â€” mĂ n NĂ€Y lĂ  mĂ n TĂŒM KIáº¾M riĂªng, rá»™ng hÆ¡n (11 tham sá»‘ + cá» Main/WH), khĂ´ng dĂ¹ng láº¡i Ä‘Æ°á»£c.
-        // đŸ”´ BUG THáº¬T â€” `flagisHTC` NÆ¯á»NG THáº²NG VĂ€O LITERAL (khĂ´ng tham sá»‘ hoĂ¡), khĂ¡c Má»ŒI bá»™ lá»c cĂ²n láº¡i cá»§a CHĂNH
-        //   hĂ m nĂ y (Ä‘á»u qua `BuildWhere`/allow-list an toĂ n): `and ('@strFlagisHTC' = '' or cc.FlagisHTC =
-        //   '@strFlagisHTC')` â€” `StringUtils.Replace` thay trá»±c tiáº¿p vĂ o chuá»—i SQL. Bá» máº·t injection cĂ²n Ä‘Ă³ dĂ¹
-        //   client Ä‘Ă£ COMMENT bá»™ lá»c `FlagisHTC` kiá»ƒu `AddWhereClause` thĂ´ng thÆ°á»ng (client váº«n gá»­i `flagisHTC`
-        //   qua Má»˜T tham sá»‘ RIĂNG, khĂ´ng qua `strWhereClause`) â€” khĂ´ng port theo kiá»ƒu nÆ°á»›ng, nhÆ°ng GHI Láº I Ä‘Ăºng
-        //   hiá»‡n tráº¡ng nguá»“n, khĂ´ng tá»± vĂ¡ giĂ¹m nguá»“n.
-        // ÄĂƒ TRáº¢ Ná»¢: Mini `FnExpCalc` Ä‘Ă£ cĂ³ Ä‘áº§y Ä‘á»§ ba trá»¥c riĂªng: `DlrSignStatus`/`HTCSignStatus`/`FnExpStatus`
-        //   ("NS"=chÆ°a kĂ½/"A","S"=Ä‘Ă£ kĂ½/"C"=tá»« chá»‘i). BUPattern (`@strBUPatternOfUser`) chÆ°a cĂ³ claim BUPattern Ä‘á»ƒ enforce (khuĂ´n #B46/#B47).
+        // ===== #5816 TÌM KIẾM BẢNG TÍNH CPTC (QUẢN LÝ) — `FrmDMS40_2019_MngDMS40_FnExp_Calc_FnExp_PmDc` =====
+        // Trace: menu sống FrmMain.cs:2763/2766 → `DMS40_FnExp_Calc_FnExp_PmDcService.DMS40_FnExp_Calc_FnExp_PmDc_Get`
+        //   → WS → biz `DMS40_FnExp_Calc_FnExp_PmDc_Get` (2010.HTC `DMS40/0.41.CalcFnExp.cs:2754`) → `…GetX_
+        //   New20190418` (:1475). Trước #5816 Mini chỉ có `/api/fnexpcalcs` (màn TẠO/duyệt, 3 bộ lọc: dealer/caNo/
+        //   status) — màn NÀY là màn TÌM KIẾM riêng, rộng hơn (11 tham số + cờ Main/WH), không dùng lại được.
+        // 🔴 BUG THẬT — `flagisHTC` NƯỚNG THẲNG VÀO LITERAL (không tham số hoá), khác MỌI bộ lọc còn lại của CHÍNH
+        //   hàm này (đều qua `BuildWhere`/allow-list an toàn): `and ('@strFlagisHTC' = '' or cc.FlagisHTC =
+        //   '@strFlagisHTC')` — `StringUtils.Replace` thay trực tiếp vào chuỗi SQL. Bề mặt injection còn đó dù
+        //   client đã COMMENT bộ lọc `FlagisHTC` kiểu `AddWhereClause` thông thường (client vẫn gửi `flagisHTC`
+        //   qua MỘT tham số RIÊNG, không qua `strWhereClause`) — không port theo kiểu nướng, nhưng GHI LẠI đúng
+        //   hiện trạng nguồn, không tự vá giùm nguồn.
+        // ĐÃ TRẢ NỢ: Mini `FnExpCalc` đã có đầy đủ ba trục riêng: `DlrSignStatus`/`HTCSignStatus`/`FnExpStatus`
+        //   ("NS"=chưa ký/"A","S"=đã ký/"C"=từ chối). BUPattern (`@strBUPatternOfUser`) chưa có claim BUPattern để enforce (khuôn #B46/#B47).
         app.MapGet("/api/fnexpcalcs/search", async (AppDbContext db, ITenantContext t,
             string? caNo, string? dealerCode, DateTime? createdFrom, DateTime? createdTo,
             string? dlrSignStatus, string? htcSignStatus, string? fnExpStatus,
@@ -2674,7 +2674,7 @@ internal static partial class LegacyRoutesRegistry
                 {
                     c.CaNo, c.DealerCode, DealerName = dl?.DealerName, c.CreatedAt, c.Status,
                     c.DlrSignStatus, c.HTCSignStatus, c.FnExpStatus,
-                    fnExpStatusName = c.FnExpStatus == "S" || c.Status == "Approved" ? "ÄĂ£ duyá»‡t" : c.FnExpStatus == "C" || c.Status == "Rejected" ? "Tá»« chá»‘i" : "ChÆ°a kĂ½",
+                    fnExpStatusName = c.FnExpStatus == "S" || c.Status == "Approved" ? "Đã duyệt" : c.FnExpStatus == "C" || c.Status == "Rejected" ? "Từ chối" : "Chưa ký",
                     fnTotalAmountTotal = caLines.Sum(l => l.FnTotalAmount), pdAmountTotal = caLines.Sum(l => l.PDAmount),
                     lines = caLines.Count
                 };
@@ -2683,7 +2683,7 @@ internal static partial class LegacyRoutesRegistry
             return Results.Ok(new
             {
                 count = items.Count, items,
-                signStatusAxesNote = "Ba trá»¥c riĂªng DlrSignStatus/HTCSignStatus/FnExpStatus cá»§a nguá»“n Ä‘Ă£ Ä‘Æ°á»£c port Ä‘áº§y Ä‘á»§ 1:1 sang FnExpCalc (#5816 tráº£ ná»£).",
+                signStatusAxesNote = "Ba trục riêng DlrSignStatus/HTCSignStatus/FnExpStatus của nguồn đã được port đầy đủ 1:1 sang FnExpCalc (#5816 trả nợ).",
                 bakeParamMixNote = "Nguon nuong flagisHTC THANG vao literal SQL (khong tham so hoa), khac moi bo loc " +
                     "con lai cua chinh ham nay (qua BuildWhere an toan) - ghi lai hien trang, khong tu va giup nguon (#5816).",
                 buPatternNotEnforcedNote = "md.BUCode like @strBUPatternOfUser dang SONG o nguon (inner join, khong " +
@@ -2692,7 +2692,7 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // ===== Lá»‹ch sáº£n xuáº¥t / ETA xe nháº­p (WoSchedule â€” port 1:1 FrmImportETAMng, Sales/WorkOrder) =====
+        // ===== Lịch sản xuất / ETA xe nhập (WoSchedule — port 1:1 FrmImportETAMng, Sales/WorkOrder) =====
         app.MapGet("/api/woschedules", async (AppDbContext db, ITenantContext t, string? no, string? createdBy, string? status) =>
         {
             var q = db.WoSchedules.Where(s => s.OrgId == t.OrgId);
@@ -2712,24 +2712,24 @@ internal static partial class LegacyRoutesRegistry
 
         app.MapPost("/api/woschedules", async (WoScheduleDto dto, AppDbContext db, ITenantContext t) =>
         {
-            // #404 WO_Schedule_Add_New20181115 (BizHTC.WorkOrder.cs:360-440): QtyOrder < 0 â‡’ _InvalidQtyOrder; bá»‘n cá»™t
-            //   QtyProduct / QtyCurrProduct / QtyCurrEstimate / QtyCFOrder pháº£i 0 â‰¤ x â‰¤ QtyOrder â‡’ 400 (port cÅ© Káº¸P QtyProduct â€” sai nguá»“n).
-            //   QtyOrder = 0 há»£p lá»‡ á»Ÿ nguá»“n â‡’ khĂ´ng cĂ²n lá»c bá» dĂ²ng SL 0.
+            // #404 WO_Schedule_Add_New20181115 (BizHTC.WorkOrder.cs:360-440): QtyOrder < 0 ⇒ _InvalidQtyOrder; bốn cột
+            //   QtyProduct / QtyCurrProduct / QtyCurrEstimate / QtyCFOrder phải 0 ≤ x ≤ QtyOrder ⇒ 400 (port cũ KẸP QtyProduct — sai nguồn).
+            //   QtyOrder = 0 hợp lệ ở nguồn ⇒ không còn lọc bỏ dòng SL 0.
             var lines = (dto.Lines ?? new()).Where(l => !string.IsNullOrWhiteSpace(l.WorkOrderNo)).ToList();
-            if (lines.Count == 0) return Results.BadRequest(new { error = "Lá»‹ch sáº£n xuáº¥t trá»‘ng." });
+            if (lines.Count == 0) return Results.BadRequest(new { error = "Lịch sản xuất trống." });
             foreach (var l in lines)
             {
-                if (l.QtyOrder < 0) return Results.BadRequest(new { error = $"{l.WorkOrderNo}: SL Ä‘áº·t hĂ ng Ă¢m.", code = "WO_Schedule_Add_InvalidQtyOrder", l.QtyOrder });
+                if (l.QtyOrder < 0) return Results.BadRequest(new { error = $"{l.WorkOrderNo}: SL đặt hàng âm.", code = "WO_Schedule_Add_InvalidQtyOrder", l.QtyOrder });
                 foreach (var (name, v) in new[] { ("QtyProduct", l.QtyProduct), ("QtyCurrProduct", l.QtyCurrProduct), ("QtyCurrEstimate", l.QtyCurrEstimate), ("QtyCFOrder", l.QtyCFOrder) })
                     if (v < 0 || v > l.QtyOrder)
-                        return Results.BadRequest(new { error = $"{l.WorkOrderNo}: {name} = {v} pháº£i náº±m trong [0, {l.QtyOrder}].", code = "WO_Schedule_Add_Invalid" + name, l.QtyOrder });
+                        return Results.BadRequest(new { error = $"{l.WorkOrderNo}: {name} = {v} phải nằm trong [0, {l.QtyOrder}].", code = "WO_Schedule_Add_Invalid" + name, l.QtyOrder });
             }
             var dupe = lines.GroupBy(l => l.WorkOrderNo.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = $"Sá»‘ lá»‡nh SX {dupe.Key} bá»‹ trĂ¹ng!" });
+            if (dupe != null) return Results.BadRequest(new { error = $"Số lệnh SX {dupe.Key} bị trùng!" });
             var no = "WOS" + DateTime.Now.ToString("yyMMddHHmmss");
-            // #404 nguá»“n khoĂ¡ WO_Schedule theo CreatedDate (tá»›i giĂ¢y) â‡’ hai láº§n táº¡o cĂ¹ng giĂ¢y vá»¡ PK â‡’ bĂ¡o lá»—i; port cÅ© táº¡o TRĂ™NG sá»‘ lá»‹ch.
+            // #404 nguồn khoá WO_Schedule theo CreatedDate (tới giây) ⇒ hai lần tạo cùng giây vỡ PK ⇒ báo lỗi; port cũ tạo TRÙNG số lịch.
             if (await db.WoSchedules.AnyAsync(x => x.OrgId == t.OrgId && x.ScheduleNo == no))
-                return Results.BadRequest(new { error = $"Lá»‹ch {no} Ä‘Ă£ tá»“n táº¡i, thá»­ láº¡i sau 1 giĂ¢y.", code = "WO_Schedule_Add_ExistCreatedDate" });
+                return Results.BadRequest(new { error = $"Lịch {no} đã tồn tại, thử lại sau 1 giây.", code = "WO_Schedule_Add_ExistCreatedDate" });
             var s2 = new WoSchedule { OrgId = t.OrgId, ScheduleNo = no, CreatedBy = dto.CreatedBy ?? "system", Status = "Open" };
             db.WoSchedules.Add(s2); await db.SaveChangesAsync();
             foreach (var l in lines)

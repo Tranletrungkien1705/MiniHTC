@@ -284,12 +284,15 @@ public static class MasterModuleWave5Endpoints
 
         if (!await db.SysUsers.AnyAsync(x => x.OrgId == orgId && x.UserCode == "KIEN"))
         {
-            db.SysUsers.Add(new SysUser
+            // Mật khẩu ban đầu chỉ lấy từ biến môi trường; tài khoản đã có thì không ghi gì.
+            var adminPassword = Environment.GetEnvironmentVariable("SEED_ADMIN_PASSWORD");
+            if (string.IsNullOrWhiteSpace(adminPassword)) Serilog.Log.Warning("Thiếu SEED_ADMIN_PASSWORD: không tạo tài khoản quản trị KIEN.");
+            else db.SysUsers.Add(new SysUser
             {
                 OrgId = orgId,
                 UserCode = "KIEN",
                 UserName = "Kien Admin",
-                UserPasswordHash = HashPwd("Admin@123"),
+                UserPasswordHash = HashPwd(adminPassword),
                 FlagSysAdmin = "1",
                 FlagSysViewer = "0",
                 FlagActive = "1"

@@ -9391,6 +9391,7 @@ public sealed class SysUser
     public string UserCode { get; set; } = "";
     public string? UserName { get; set; }
     /// <summary>🔴 SHA-256, KHÔNG phải plaintext như nguồn (xem C0-bug9).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public string? UserPasswordHash { get; set; }
     public string? PartnerCode { get; set; }
     public string? DealerCode { get; set; }
@@ -17021,6 +17022,7 @@ public sealed class SmsAccount
     /// <summary>🔴 #781 §12 `Sms_Account.SmsAccountPassword` — mật khẩu tài khoản SMS.
     /// Nguồn `SmsAccountPassword_ResetCache` ghi **thẳng chuỗi rõ** vào cột này (cùng bệnh #760).
     /// Mini lưu **băm** (`…Hash`) — khác nguồn CÓ CHỦ Ý.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public string? SmsAccountPasswordHash { get; set; }
 
     public long Id { get; set; }
@@ -18570,6 +18572,7 @@ public sealed class EmailServerConfig
     public string? MailServerAddress { get; set; }
     public string? MailServerUser { get; set; }
     /// <summary>🔴 Nguồn lưu **NGUYÊN VĂN**, không băm không mã hoá.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public string? MailServerPassword { get; set; }
     public string? Port { get; set; }
     public string? TimeOut { get; set; }

@@ -188,7 +188,7 @@ export default function FinanceModulePage() {
     e.preventDefault()
     try {
       const cars = vatForm.cars.filter(c => c.vin.trim()).map(c => ({ ...c, htcUnitPrice: Number(c.htcUnitPrice) || 0 }))
-      const r = await api.vatInvoiceCreate({ ...vatForm, vat: Number(vatForm.vat) || 10, invoiceIDType: 'HTC', cars })
+      const r = await api.vatInvoiceCreate({ ...vatForm, vat: vatForm.vat === '' ? 10 : Number(vatForm.vat), invoiceIDType: 'HTC', cars })
       setMsg({ ok: true, text: `Đã tạo Hóa đơn VAT ${r.htcInvoiceCode}` })
       loadVats()
     } catch (err) { setMsg({ ok: false, text: err.message }) }

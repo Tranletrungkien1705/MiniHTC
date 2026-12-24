@@ -735,6 +735,8 @@ public static class OperationsWave8Endpoints
             W8ServiceContactPatchDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal principal) =>
         {
             var code = string.IsNullOrWhiteSpace(dto.UserCode) ? Actor(principal) : dto.UserCode.Trim();
+            if (!string.Equals(code, Actor(principal), StringComparison.OrdinalIgnoreCase) && !VinaCore.Core.Security.VinaScreenRbacEndpoints.IsAdminPrincipal(principal))
+                return Results.Json(new { error = "Chỉ quản trị viên được sửa liên hệ của người khác." }, statusCode: 403);
             var u = await db.SysUsers.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.UserCode.ToLower() == code.ToLower());
             if (u is null)
                 return Results.NotFound(new { error = "CommonAppData_SysUserNotFound", userCode = code });

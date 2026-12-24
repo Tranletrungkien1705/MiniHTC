@@ -71,29 +71,27 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 builder.Services.AddAuthorization(options =>
 {
+    // Màn đăng ký ghi đồng thuận trước khi có phiên; phần dùng chung tự giới hạn lượt và không cho ghi đè của người khác.
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
-        .RequireAuthenticatedUser()
+        .RequireAssertion(c => c.User.Identity?.IsAuthenticated == true
+            || (c.Resource is HttpContext http && (http.Request.Path.StartsWithSegments("/api/v1/consent/accept") || http.Request.Path.StartsWithSegments("/api/v1/consent/policy"))))
         .Build();
 });
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("VinaCoreCors", policy =>
     {
+        // Chỉ địa chỉ của chính app: ai cũng đăng ký được tên bất kỳ trên onrender.com.
         policy.SetIsOriginAllowed(origin =>
-        {
-            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
-            var host = uri.Host;
-            return host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
-                || host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)
-                || (uri.Scheme == Uri.UriSchemeHttps && host.EndsWith(".onrender.com", StringComparison.OrdinalIgnoreCase));
-        })
+            origin is "https://minihtc-vbx1.onrender.com" or "https://vinacore-minihtc.vercel.app"
+            || (!builder.Environment.IsProduction() && Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.Host is ("localhost" or "127.0.0.1")))
         .AllowAnyHeader()
         .AllowAnyMethod()
         .AllowCredentials();
     });
 });
 builder.Services.AddFleetObs();
-// Tin X-Forwarded-Proto/Host tá»« reverse proxy (Render terminate TLS) Ä‘á»ƒ ctx.Request.IsHttps Ä‘Ăºng khi gáº¯n cá» Secure cho cookie vc_access_token.
+// Tin X-Forwarded-Proto/Host từ reverse proxy (Render terminate TLS) để ctx.Request.IsHttps đúng khi gắn cờ Secure cho cookie vc_access_token.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
@@ -104,8 +102,9 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 var app = builder.Build();
 app.UseForwardedHeaders();
 
-static async Task InitializeDatabaseAsync(WebApplication app)
+static async Task InitializeDatabaseAsync(WebApplication app, string conn)
 {
+    await using var startupLock = await VinaCore.Core.Data.VinaSafeMigrator.LockStartupAsync(conn, "minihtc");
     using (var scope = app.Services.CreateScope())
         await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     await MasterModuleEndpoints.EnsureMasterSchemaAndSeedAsync(app);
@@ -120,7 +119,7 @@ static async Task InitializeDatabaseAsync(WebApplication app)
     WarrantyWave3Endpoints.EnsureWave3SchemaAndSeed(app);
     WarrantyWave4Endpoints.EnsureWave4SchemaAndSeed(app);
     WarrantyWave5Endpoints.EnsureWave5SchemaAndSeed(app);
-    app.Logger.LogInformation("Khá»Ÿi táº¡o cÆ¡ sá»Ÿ dá»¯ liá»‡u MiniHTC vĂ  cĂ¡c module hoĂ n táº¥t.");
+    app.Logger.LogInformation("Khởi tạo cơ sở dữ liệu MiniHTC và các module hoàn tất.");
 }
 
 if (usePostgres && !app.Environment.IsEnvironment("Testing"))
@@ -133,14 +132,14 @@ if (usePostgres && !app.Environment.IsEnvironment("Testing"))
             {
                 try
                 {
-                    await InitializeDatabaseAsync(app);
+                    await InitializeDatabaseAsync(app, conn);
                     System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
                     GC.Collect(2, GCCollectionMode.Aggressive, true, true);
                     return;
                 }
                 catch (Exception ex)
                 {
-                    app.Logger.LogError(ex, "Lá»—i khi seed dá»¯ liá»‡u PostgreSQL trĂªn ná»n (láº§n {Attempt}/2).", attempt);
+                    app.Logger.LogError(ex, "Lỗi khi seed dữ liệu PostgreSQL trên nền (lần {Attempt}/2).", attempt);
                     if (attempt < 2)
                     {
                         await Task.Delay(TimeSpan.FromSeconds(3));
@@ -157,12 +156,33 @@ else
 }
 
 app.UseFleetObs();
+// A save that the database refuses is a wrong request, not a server fault: say so instead of answering 500.
+app.Use(async (ctx, next) =>
+{
+    var (code, text) = (0, "");
+    if (ctx.Request.ContentLength == 4 && ctx.Request.HasJsonContentType())
+    {
+        ctx.Request.EnableBuffering(); var four = new byte[4];
+        if (await ctx.Request.Body.ReadAtLeastAsync(four, 4, false) == 4 && four.AsSpan().SequenceEqual("null"u8)) (code, text) = (400, "Chưa có nội dung gửi lên.");
+        ctx.Request.Body.Position = 0;
+    }
+    if (code == 0)
+        try { await next(); }
+        catch (Exception ex) when (!ctx.Response.HasStarted && (ex is DbUpdateException || ex.InnerException is DbUpdateException))
+        {
+            var conflict = ex is DbUpdateConcurrencyException || ex.InnerException is DbUpdateConcurrencyException;
+            app.Logger.LogWarning(ex, "Lưu bị từ chối: {Method} {Path}", ctx.Request.Method, ctx.Request.Path);
+            (code, text) = conflict ? (409, "Bản ghi vừa được người khác thay đổi, hãy tải lại rồi thử lại.") : (400, "Chưa lưu được: dữ liệu bị trùng, thiếu hoặc trỏ tới bản ghi không có.");
+        }
+    if (code != 0) { ctx.Response.StatusCode = code; await ctx.Response.WriteAsJsonAsync(new { error = text }); }
+});
 FleetObs.ReportLicense(ssoAuthority, "minihtc");
 app.UseCors("VinaCoreCors");
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseVinaSsoSilentRefresh();
 app.UseAuthentication();
+app.UseAccountAdminGuard();
 app.UseAuthorization();
 
 app.MapGet("/api/whoami", (ClaimsPrincipal u) => Results.Ok(new
@@ -173,13 +193,13 @@ app.MapGet("/api/whoami", (ClaimsPrincipal u) => Results.Ok(new
     roles = u.FindAll("role").Select(c => c.Value)
 })).RequireAuthorization();
 
-// Same-origin helper cho React SPA láº¥y JWT tá»« local SSO stub (trĂ¡nh lá»—i CORS 127.0.0.1:8199 -> 8140)
+// Same-origin helper cho React SPA lấy JWT từ local SSO stub (tránh lỗi CORS 127.0.0.1:8199 -> 8140)
 app.MapGet("/api/auth/sso-token", async (string? sub, string? name, string? role) =>
 {
     if (!ssoAuthority.StartsWith("http://127.0.0.1", StringComparison.OrdinalIgnoreCase)
         && !ssoAuthority.StartsWith("http://localhost", StringComparison.OrdinalIgnoreCase))
     {
-        return Results.NotFound(new { error = "Chá»‰ há»— trá»£ SSO stub cá»¥c bá»™ (http://127.0.0.1 / localhost)." });
+        return Results.NotFound(new { error = "Chỉ hỗ trợ SSO stub cục bộ (http://127.0.0.1 / localhost)." });
     }
     try
     {
@@ -188,12 +208,12 @@ app.MapGet("/api/auth/sso-token", async (string? sub, string? name, string? role
         var uName = Uri.EscapeDataString(string.IsNullOrWhiteSpace(name) ? "Kien" : name.Trim());
         var uRole = Uri.EscapeDataString(string.IsNullOrWhiteSpace(role) ? "admin" : role.Trim());
         var tok = (await http.GetStringAsync($"{ssoAuthority.TrimEnd('/')}/token?sub={uSub}&name={uName}&role={uRole}&raw=1")).Trim();
-        if (string.IsNullOrWhiteSpace(tok)) return Results.Problem("SSO stub tráº£ vá» token rá»—ng.");
+        if (string.IsNullOrWhiteSpace(tok)) return Results.Problem("SSO stub trả về token rỗng.");
         return Results.Ok(new { access_token = tok, token_type = "Bearer", authority = ssoAuthority });
     }
     catch (Exception ex)
     {
-        return Results.Json(new { error = $"KhĂ´ng káº¿t ná»‘i Ä‘Æ°á»£c SSO stub ({ssoAuthority}): {ex.Message}" }, statusCode: 502);
+        return Results.Json(new { error = $"Không kết nối được SSO stub ({ssoAuthority}): {ex.Message}" }, statusCode: 502);
     }
 }).AllowAnonymous();
 
@@ -269,6 +289,7 @@ app.MapSalesModuleEndpoints();
 app.MapExportEndpoints();
 app.MapFullParityEndpoints();
 app.MapDashboardSummaryEndpoints();
+MiniHTC.Endpoints.RecordMediaEndpoints.MapRecordMedia(app);
 app.MapControllers();
 app.MapFallbackToFile("/screen/{**slug}", "index.html").AllowAnonymous();
 app.MapFallbackToFile("/parity/{slug}.html", "index.html").AllowAnonymous();

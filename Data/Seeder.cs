@@ -3,6 +3,12 @@ using MiniHTC.Models;
 namespace MiniHTC.Data;
 public static class Seeder
 {
+    private static readonly string[] VatHtcMergeSql =
+    [
+        "INSERT INTO public.\"VatInvoices\" (\"OrgId\", \"HTCInvoiceCode\", \"HTCInvoiceNo\", \"InvoiceIDCode\", \"InvoiceIDType\", \"VAT\", \"DealerCode\", \"BankCode\", \"SourceInvoiceName\", \"InvoiceAdjType\", \"SourceInvoiceCode\", \"VatHTCStatus\", \"HTCInvoiceDate\", \"RefNo\", \"FlagisHTC\", \"OS_HDDT_InvoiceCode\", \"PaymentMethodCode\", \"ValGoodsNotTaxable\", \"ValGoodsNotChargeTax\", \"ValGoodsVAT5\", \"ValVAT5\", \"ValGoodsVAT10\", \"ValVAT10\", \"TotalValInvoice\", \"TotalValVAT\", \"TotalValPmt\", \"CurrencyCode\", \"CurrencyRate\", \"RootHTCInvoiceNo\", \"DeleteReason\", \"CreatedAt\", \"LogLUDateTime\", \"LogLUBy\") SELECT h.\"OrgId\", h.\"HTCInvoiceCode\", COALESCE(h.\"HTCInvoiceNo\", ''), COALESCE(h.\"InvoiceIDCode\", ''), COALESCE(h.\"InvoiceIDType\", 'HTC'), CASE WHEN h.\"VAT\" ~ '^[0-9]+(\\.[0-9]+)?$' THEN h.\"VAT\"::numeric ELSE 10 END, COALESCE(h.\"DealerCode\", ''), COALESCE(h.\"BankCode\", ''), COALESCE(h.\"SourceInvoiceCode\", ''), COALESCE(h.\"InvoiceAdjType\", ''), h.\"SourceInvoiceCode\", COALESCE(h.\"VatHTCStatus\", 'P'), h.\"HTCInvoiceDate\", h.\"RefNo\", h.\"FlagisHTC\", COALESCE(h.\"OS_HDDT_InvoiceCode\", ''), 'CK', 0, 0, 0, 0, 0, 0, 0, 0, 0, 'VND', 1, '', '', COALESCE(h.\"CreatedDate\", now()), h.\"LogLUDateTime\", h.\"LogLUBy\" FROM public.\"VatHtcInvoices\" h WHERE NOT EXISTS (SELECT 1 FROM public.\"VatInvoices\" x WHERE x.\"OrgId\" = h.\"OrgId\" AND x.\"HTCInvoiceCode\" = h.\"HTCInvoiceCode\")",
+        "INSERT INTO public.\"VatInvoiceCars\" (\"OrgId\", \"VatInvoiceId\", \"VIN\", \"ModelCode\", \"SpecCode\", \"EngineNo\", \"BrandName\", \"CarType\", \"InvoiceNoFactory\", \"ProductionYear\", \"ProductionMonth\", \"ActualSpec\", \"HTCUnitPrice\", \"CustomsClearanceDate\", \"HTCStatusDetail\", \"LogLUDateTime\", \"LogLUBy\") SELECT d.\"OrgId\", v.\"Id\", d.\"VIN\", '', COALESCE(d.\"SpecCode\", ''), '', COALESCE(d.\"BrandName\", ''), COALESCE(d.\"CarType\", ''), COALESCE(d.\"InvoiceNoFactory\", ''), '', COALESCE(d.\"ProductionMonth\", ''), COALESCE(d.\"ActualSpec\", ''), COALESCE(d.\"HTCUnitPrice\", 0), d.\"CustomsClearanceDate\", COALESCE(d.\"HTCStatusDetail\", 'P'), d.\"LogLUDateTime\", d.\"LogLUBy\" FROM public.\"VatHtcInvoiceDetails\" d JOIN public.\"VatInvoices\" v ON v.\"OrgId\" = d.\"OrgId\" AND v.\"HTCInvoiceCode\" = d.\"HTCInvoiceCode\" WHERE NOT EXISTS (SELECT 1 FROM public.\"VatInvoiceCars\" x WHERE x.\"OrgId\" = d.\"OrgId\" AND x.\"VatInvoiceId\" = v.\"Id\" AND x.\"VIN\" = d.\"VIN\")",
+    ];
+
     public static async Task SeedAsync(AppDbContext db)
     {
         await db.Database.EnsureCreatedAsync();
@@ -3838,10 +3844,10 @@ public static class Seeder
                 //   Bản chuẩn = VatInvoices/VatInvoiceCars. Thêm 2 cột còn thiếu + chép dữ liệu cũ (nếu có, vd import thật) — idempotent.
                 "ALTER TABLE public.\"VatInvoices\" ADD COLUMN IF NOT EXISTS \"InvoiceIDType\" text NULL",
                 "ALTER TABLE public.\"VatInvoices\" ADD COLUMN IF NOT EXISTS \"FlagisHTC\" text NULL",
-                "INSERT INTO public.\"VatInvoices\" (\"OrgId\", \"HTCInvoiceCode\", \"HTCInvoiceNo\", \"InvoiceIDCode\", \"InvoiceIDType\", \"VAT\", \"DealerCode\", \"BankCode\", \"SourceInvoiceName\", \"InvoiceAdjType\", \"SourceInvoiceCode\", \"VatHTCStatus\", \"HTCInvoiceDate\", \"RefNo\", \"FlagisHTC\", \"OS_HDDT_InvoiceCode\", \"PaymentMethodCode\", \"ValGoodsNotTaxable\", \"ValGoodsNotChargeTax\", \"ValGoodsVAT5\", \"ValVAT5\", \"ValGoodsVAT10\", \"ValVAT10\", \"TotalValInvoice\", \"TotalValVAT\", \"TotalValPmt\", \"CurrencyCode\", \"CurrencyRate\", \"RootHTCInvoiceNo\", \"DeleteReason\", \"CreatedAt\", \"LogLUDateTime\", \"LogLUBy\") SELECT h.\"OrgId\", h.\"HTCInvoiceCode\", COALESCE(h.\"HTCInvoiceNo\", ''), COALESCE(h.\"InvoiceIDCode\", ''), COALESCE(h.\"InvoiceIDType\", 'HTC'), CASE WHEN h.\"VAT\" ~ '^[0-9]+(\\.[0-9]+)?$' THEN h.\"VAT\"::numeric ELSE 10 END, COALESCE(h.\"DealerCode\", ''), COALESCE(h.\"BankCode\", ''), COALESCE(h.\"SourceInvoiceCode\", ''), COALESCE(h.\"InvoiceAdjType\", ''), h.\"SourceInvoiceCode\", COALESCE(h.\"VatHTCStatus\", 'P'), h.\"HTCInvoiceDate\", h.\"RefNo\", h.\"FlagisHTC\", COALESCE(h.\"OS_HDDT_InvoiceCode\", ''), 'CK', 0, 0, 0, 0, 0, 0, 0, 0, 0, 'VND', 1, '', '', COALESCE(h.\"CreatedDate\", now()), h.\"LogLUDateTime\", h.\"LogLUBy\" FROM public.\"VatHtcInvoices\" h WHERE NOT EXISTS (SELECT 1 FROM public.\"VatInvoices\" x WHERE x.\"OrgId\" = h.\"OrgId\" AND x.\"HTCInvoiceCode\" = h.\"HTCInvoiceCode\")",
+                VatHtcMergeSql[0],
                 "ALTER TABLE public.\"VatInvoiceCars\" ADD COLUMN IF NOT EXISTS \"ProductionMonth\" text NULL",
                 "ALTER TABLE public.\"VatInvoiceCars\" ADD COLUMN IF NOT EXISTS \"ActualSpec\" text NULL",
-                "INSERT INTO public.\"VatInvoiceCars\" (\"OrgId\", \"VatInvoiceId\", \"VIN\", \"ModelCode\", \"SpecCode\", \"EngineNo\", \"BrandName\", \"CarType\", \"InvoiceNoFactory\", \"ProductionYear\", \"ProductionMonth\", \"ActualSpec\", \"HTCUnitPrice\", \"CustomsClearanceDate\", \"HTCStatusDetail\", \"LogLUDateTime\", \"LogLUBy\") SELECT d.\"OrgId\", v.\"Id\", d.\"VIN\", '', COALESCE(d.\"SpecCode\", ''), '', COALESCE(d.\"BrandName\", ''), COALESCE(d.\"CarType\", ''), COALESCE(d.\"InvoiceNoFactory\", ''), '', COALESCE(d.\"ProductionMonth\", ''), COALESCE(d.\"ActualSpec\", ''), COALESCE(d.\"HTCUnitPrice\", 0), d.\"CustomsClearanceDate\", COALESCE(d.\"HTCStatusDetail\", 'P'), d.\"LogLUDateTime\", d.\"LogLUBy\" FROM public.\"VatHtcInvoiceDetails\" d JOIN public.\"VatInvoices\" v ON v.\"OrgId\" = d.\"OrgId\" AND v.\"HTCInvoiceCode\" = d.\"HTCInvoiceCode\" WHERE NOT EXISTS (SELECT 1 FROM public.\"VatInvoiceCars\" x WHERE x.\"OrgId\" = d.\"OrgId\" AND x.\"VatInvoiceId\" = v.\"Id\" AND x.\"VIN\" = d.\"VIN\")",
+                VatHtcMergeSql[1],
                 "ALTER TABLE public.\"VatTcgInvoices\" ADD COLUMN IF NOT EXISTS \"Adj_DeleteReason\" text NULL",
                 "ALTER TABLE public.\"VatTcgInvoices\" ADD COLUMN IF NOT EXISTS \"BeforeAdj_DeleteRemark\" text NULL",
                 "ALTER TABLE public.\"VatTcgInvoices\" ADD COLUMN IF NOT EXISTS \"AfterAdj_DeleteRemark\" text NULL",
@@ -5286,5 +5292,8 @@ public static class Seeder
             dr.Status = dr.Status switch { "Draft" or "Sent" => "P", "Approved" => "A", "Rejected" => "R", _ => dr.Status };
         await db.SaveChangesAsync();
         await EnterpriseSeeder.SeedRichDataAsync(db);
+        // DB trống: hóa đơn mẫu vừa được tạo sau bước chép ở trên, chép ngay để không phải đợi lần khởi động sau.
+        if (db.Database.IsNpgsql())
+            foreach (var sql in VatHtcMergeSql) await db.Database.ExecuteSqlRawAsync(sql);
     }
 }
