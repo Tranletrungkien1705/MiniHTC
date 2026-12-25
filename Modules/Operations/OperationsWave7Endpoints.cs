@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using MiniHTC.Data;
 using MiniHTC.Models;
+using MiniHTC.Modules.Legacy;
 
 namespace MiniHTC.Services;
 
@@ -830,7 +831,7 @@ public static class OperationsWave7Endpoints
         }).RequireAuthorization();
 
         app.MapPost("/api/ops/w7/dms40-job-auto/run", async (
-            W7Dms40JobRunDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+            W7Dms40JobRunDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user, IHttpClientFactory hf, IConfiguration cfg) =>
         {
             var jobCode = (dto.JobCode ?? "").Trim().ToUpperInvariant();
             var jobDef = Dms40Jobs.FirstOrDefault(j => j.JobCode == jobCode);
@@ -888,6 +889,21 @@ public static class OperationsWave7Endpoints
                     });
                 }
             }
+
+            // Phần gọi hệ thống ngoài và phần tự mở giao dịch chạy trước; lỗi thì trả ngay, không ghi là job đã chạy.
+            SoAutoResult? rate = null;
+            DebtReminderResult? mail = null;
+            List<TcfStatementLine>? statements = null;
+            IResult Stopped(int status, string message) => Results.Json(new { error = message, jobCode, message }, statusCode: status);
+            try
+            {
+                if (jobCode == "RATE_APPR_AUTO") rate = await Dms40SoAutoApproval.RunAsync(db, t.OrgId, Actor(user), Dms40SoRateAllocator.Rule, hf.CreateClient(), cfg, now);
+                else if (jobCode == "JOB_NHAC_NO_TT") mail = await DebtReminderMailJob.RunAsync(db, t.OrgId, Actor(user), cfg, now);
+                else if (jobCode == "JOB_PAYMENT_FINISH") statements = await TcfPaymentFinishJob.FetchAsync(db, t.OrgId, hf.CreateClient(), cfg, now);
+            }
+            catch (Dms40SoAutoStop ex) { return Stopped(ex.Status, ex.Message); }
+            if (rate?.Error is not null) return Stopped(rate.Status, rate.Error);
+            if (mail?.Error is not null) return Stopped(mail.Status, mail.Error);
 
             await using var tx = await db.Database.BeginTransactionAsync();
             try
@@ -981,72 +997,19 @@ public static class OperationsWave7Endpoints
                     }
                     case "RATE_APPR_AUTO":
                     {
-                        var pendingRoots = await db.Dms40SoRoots
-                            .Where(r => r.OrgId == t.OrgId && r.Status == "P")
-                            .ToListAsync();
-                        var rootIds = pendingRoots.Select(r => r.Id).ToList();
-                        var rootLines = rootIds.Count == 0 ? new() : await db.Dms40SoRootDetails
-                            .Where(l => l.OrgId == t.OrgId && rootIds.Contains(l.SoRootId))
-                            .ToListAsync();
-                        var linesByRoot = rootLines.GroupBy(l => l.SoRootId).ToDictionary(g => g.Key, g => g.ToList());
-
-                        int linesApproved = 0;
-                        foreach (var h in pendingRoots)
-                        {
-                            if (linesByRoot.TryGetValue(h.Id, out var ls))
-                            {
-                                foreach (var l in ls)
-                                {
-                                    l.Approved1Quantity = l.RequestedQuantity;
-                                    l.Approved1Date = now;
-                                    l.SORStatusDtl = "A";
-                                    linesApproved++;
-                                }
-                            }
-                            h.Status = "A";
-                            h.ApprDTime = now;
-                            h.ApprBy = who;
-                            h.LogLUDateTime = now;
-                            h.LogLUBy = who;
-                        }
-                        if (pendingRoots.Count > 0)
-                        {
-                            db.Dms40SoRootApprovals.Add(new Dms40SoRootApproval
-                            {
-                                OrgId = t.OrgId,
-                                ApprovalNo = runSeq,
-                                RuleType = "RULEAPPRATE",
-                                AffectedCount = pendingRoots.Count,
-                                RunAt = now
-                            });
-                        }
-                        processedCount = pendingRoots.Count;
-                        jobDetails = new { soRootsApproved = pendingRoots.Count, linesApproved };
+                        var codes = rate!.Codes;
+                        var linesApproved = await db.SalesOrderLines.CountAsync(l => l.OrgId == t.OrgId
+                            && db.SalesOrders.Any(o => o.OrgId == t.OrgId && o.Id == l.SalesOrderId && codes.Contains(o.SoCode)));
+                        processedCount = rate.Affected;
+                        jobDetails = new { soRootsApproved = rate.Affected, linesApproved, approvalNo = rate.ApprovalNo, salesOrders = codes };
                         break;
                     }
                     case "JOB_ESTIMATE_ORDER":
                     {
-                        var activeDealers = (await db.Dealers
-                            .Where(d => d.OrgId == t.OrgId && (d.FlagActive == "1" || d.Status == "1"))
-                            .Select(d => d.DealerCode)
-                            .ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-                        var estOrders = await db.EstimateOrders
-                            .Where(e => e.OrgId == t.OrgId && (e.Status == "P" || e.Status == "A1"))
-                            .ToListAsync();
-                        int approvedCount = 0;
-                        foreach (var eo in estOrders)
-                        {
-                            if (!string.IsNullOrWhiteSpace(eo.DealerCode) && !activeDealers.Contains(eo.DealerCode)) continue;
-                            eo.Appr1DTime ??= now;
-                            eo.Appr1By ??= who;
-                            eo.Appr2DTime = now;
-                            eo.Appr2By = who;
-                            eo.Status = "A2";
-                            approvedCount++;
-                        }
-                        processedCount = approvedCount;
-                        jobDetails = new { estimateOrdersApproved = approvedCount };
+                        var est = await EstimateOrderAmplitudeJob.RunAsync(db, t.OrgId, who, now);
+                        processedCount = est.CancelledRoots.Count;
+                        // Job nguồn không duyệt phiếu dự kiến nên số này luôn là 0; giữ trường cho nơi đang đọc.
+                        jobDetails = new { estimateOrdersApproved = 0, rowsCompared = est.Rows.Count, overAmplitude = est.Rows.Where(r => r.FlagCancel), soRootsCancelled = est.CancelledRoots };
                         break;
                     }
                     case "JOB_NHAC_NO_TT":
@@ -1067,7 +1030,7 @@ public static class OperationsWave7Endpoints
 
                         var pmtTotal = pendingPmts.Sum(x => x.TotalAmount ?? 0m);
                         var grtTotal = dueGrts.Sum(x => x.TotalAmount);
-                        processedCount = pendingPmts.Count + dueGrts.Count;
+                        processedCount = mail!.MailsSent;
                         jobDetails = new
                         {
                             activeDealers = activeDealers.Count,
@@ -1075,30 +1038,18 @@ public static class OperationsWave7Endpoints
                             pendingPaymentAmount = pmtTotal,
                             dueGuaranteeCount = dueGrts.Count,
                             dueGuaranteeAmount = grtTotal,
-                            mailNotSent = true
+                            mailsSent = mail.MailsSent,
+                            depositDebtCars = mail.DepositRows,
+                            guaranteeDebtCars = mail.GuaranteeRows,
+                            mailNotSent = mail.MailsSent == 0
                         };
                         break;
                     }
                     case "JOB_PAYMENT_FINISH":
                     {
-                        var from = now.Date.AddDays(-5);
-                        var candidatePmts = await db.PmtPayments
-                            .Where(p => p.OrgId == t.OrgId && p.PaymentStatus == "P"
-                                && p.CreatedDate >= from && p.CreatedDate <= now)
-                            .ToListAsync();
-                        int finishedCount = 0;
-                        foreach (var p in candidatePmts)
-                        {
-                            // Kiểm hai lần đúng nguồn Job_Auto_PaymentFinish (BizHTC.TCFIntergration.cs:8165)
-                            if (!string.Equals(p.PaymentStatus, "P", StringComparison.Ordinal)) continue;
-                            p.PaymentStatus = "A";
-                            p.ApprovedDate = now;
-                            p.ApprovedBy = "HTC.JobAppPayment";
-                            p.PaymentEndDate ??= now;
-                            finishedCount++;
-                        }
-                        processedCount = finishedCount;
-                        jobDetails = new { paymentsApproved = finishedCount, jobUserCode = "HTC.JobAppPayment", tcfNotCalled = true, mailNotSent = true };
+                        var tcf = await TcfPaymentFinishJob.ApproveAsync(db, t.OrgId, now, statements ?? []);
+                        processedCount = tcf.Approved.Count;
+                        jobDetails = new { paymentsApproved = tcf.Approved.Count, jobUserCode = "HTC.JobAppPayment", tcfNotCalled = statements is null, mailNotSent = true, statementLines = statements?.Count ?? 0, approved = tcf.Approved, skipped = tcf.Skipped };
                         break;
                     }
                     case "JOB_RPT_PLAN_RETAIL":

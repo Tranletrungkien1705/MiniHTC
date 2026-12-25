@@ -1997,15 +1997,13 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // Đồng bộ (khớp btnDongBoNggayXuatKho_Click gốc — mô phỏng gọi Veloca, luôn thành công trên fleet-demo).
-        app.MapPost("/api/gpsinstalls/sync", async (AppDbContext db, ITenantContext t) =>
+        // Đồng bộ (btnDongBoNggayXuatKho_Click gốc): gọi Veloca theo lô, dòng lỗi giữ Pending và trả về ở `items` — `VelocaStoreDateSyncer`.
+        app.MapPost("/api/gpsinstalls/sync", async (AppDbContext db, ITenantContext t, IHttpClientFactory hf, IConfiguration cfg) =>
         {
-            var pending = await db.GpsInstalls.Where(x => x.OrgId == t.OrgId && x.SyncStatus == "Pending").ToListAsync();
-            if (pending.Count == 0) return Results.BadRequest(new { error = "Không có VIN - GPS ID - Ngày xuất kho cần đồng bộ!" });
-            var now = DateTime.Now;
-            foreach (var x in pending) { x.SyncStatus = "Synced"; x.SyncedAt = now; }
-            await db.SaveChangesAsync();
-            return Results.Ok(new { synced = pending.Count });
+            var r = await VelocaStoreDateSyncer.RunAsync(db, t.OrgId, hf.CreateClient(), cfg);
+            if (r.Error is null) return Results.Ok(new { synced = r.Synced, message = "Đồng bộ VIN - GPS ID - Ngày xuất kho thành công!" });
+            return Results.Json(new { error = r.Error, synced = r.Synced, failed = r.Failed.Count,
+                items = r.Failed.Select(x => new { x.Vin, x.GpsNo, x.DateActive }) }, statusCode: r.Status);
         }).RequireAuthorization();
 
 

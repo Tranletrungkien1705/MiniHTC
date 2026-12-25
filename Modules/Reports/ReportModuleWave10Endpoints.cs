@@ -2315,38 +2315,17 @@ public static class ReportModuleWave10Endpoints
                 .ToListAsync();
             var vinByCarId = vinMasterMap.Where(v => !string.IsNullOrWhiteSpace(v.CarId)).ToDictionary(v => v.CarId!, StringComparer.OrdinalIgnoreCase);
 
-            // Tồn kho + BO đầu kỳ từ CarVinMasters chưa bán lẻ
-            var soldCarIds = dealDtls.Select(dd => dd.CarId).Where(c => !string.IsNullOrWhiteSpace(c)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var stockByKey = vinMasterMap
-                .Where(v => !string.IsNullOrWhiteSpace(v.DealerCode) && dSet.Contains(v.DealerCode!)
-                    && (string.IsNullOrWhiteSpace(v.CarId) || !soldCarIds.Contains(v.CarId!)))
-                .GroupBy(v => (v.DealerCode!, v.ModelCode, v.SpecCode, v.ColorCode ?? ""))
-                .ToDictionary(k => k.Key, v => v.Count());
-
-            // Hợp đồng bán lẻ chưa hủy / chưa giao (HĐBL)
-            var contracts = await db.DlrContracts.AsNoTracking()
-                .Where(c => c.OrgId == t.OrgId && dSet.Contains(c.DealerCode) && (c.Status == "P" || c.Status == "A"))
-                .ToListAsync();
-            var ctrIds = contracts.Select(c => c.Id).ToHashSet();
-            var ctrMap = contracts.ToDictionary(c => c.Id, c => c);
-            var ctrDtls = ctrIds.Count == 0
-                ? new()
-                : await db.DlrContractDetails.AsNoTracking().Where(cd => cd.OrgId == t.OrgId && ctrIds.Contains(cd.ContractId)).ToListAsync();
-
-            var hdblByKey = new Dictionary<(string D, string M, string S, string C), int>();
-            foreach (var cd in ctrDtls)
-            {
-                if (!ctrMap.TryGetValue(cd.ContractId, out var c)) continue;
-                var key = (c.DealerCode, cd.ModelCode ?? "", cd.SpecCode ?? "", cd.ColorCode ?? "");
-                hdblByKey[key] = hdblByKey.GetValueOrDefault(key) + cd.Qty;
-            }
+            // Tồn kho + BO đầu kỳ và tồn HĐ bán lẻ (HĐBL), tính tại thời điểm chạy báo cáo như nguồn
+            var stock = await OrderSuggestionStockCalc.LoadAsync(db, t.OrgId, dSet, DateTime.Now);
+            var stockByKey = stock.OpeningStockAndBackOrder;
+            var hdblByKey = stock.RetailContractBacklog;
 
             var retail12MByKey = new Dictionary<(string D, string M, string S, string C), int>();
             foreach (var dd in dealDtls)
             {
                 if (!dealMap.TryGetValue(dd.DealId, out var dc) || string.IsNullOrWhiteSpace(dd.CarId)) continue;
                 if (!vinByCarId.TryGetValue(dd.CarId, out var car)) continue;
-                var key = (dc, car.ModelCode, car.SpecCode, car.ColorCode ?? "");
+                var key = (dc, car.ModelCode, car.SpecCode, stock.ColorExtOf(car.ModelCode, car.ColorCode));
                 retail12MByKey[key] = retail12MByKey.GetValueOrDefault(key) + 1;
             }
 

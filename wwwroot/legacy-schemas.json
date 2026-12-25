@@ -11501,7 +11501,7 @@
     "file": "dealercontractform.html",
     "kind": "crud",
     "title": "Mẫu HĐ của đại lý",
-    "subtitle": "Gán mã mẫu hợp đồng cho từng đại lý (mỗi đại lý 1 mẫu; upsert theo đại lý).",
+    "subtitle": "Nội dung điều khoản in hợp đồng theo từng đại lý và mã mẫu. Điều 6 Bảo hành dùng văn bản mặc định, không sửa tại đây.",
     "filters": [
       {
         "id": "qDealer",
@@ -11546,6 +11546,78 @@
         "field": "ContractFName"
       },
       {
+        "id": "note",
+        "label": "1.1 Lưu ý",
+        "type": "textarea",
+        "placeholder": "",
+        "defaultValue": "",
+        "field": "Note"
+      },
+      {
+        "id": "promotion",
+        "label": "1.2 Khuyến mại",
+        "type": "textarea",
+        "placeholder": "",
+        "defaultValue": "",
+        "field": "Promotion"
+      },
+      {
+        "id": "timePayment",
+        "label": "2.1 Thời hạn thanh toán",
+        "type": "textarea",
+        "placeholder": "",
+        "defaultValue": "",
+        "field": "TimePayment"
+      },
+      {
+        "id": "methodPayment",
+        "label": "2.2 Hình thức thanh toán",
+        "type": "textarea",
+        "placeholder": "",
+        "defaultValue": "",
+        "field": "MethodPayment"
+      },
+      {
+        "id": "timeAndAddressDelivery",
+        "label": "Điều 3: Thời gian và địa điểm giao xe",
+        "type": "textarea",
+        "placeholder": "",
+        "defaultValue": "",
+        "field": "TimeAndAddressDelivery"
+      },
+      {
+        "id": "timeOwnerTransfer",
+        "label": "Điều 4: Thời điểm chuyển quyền sở hữu xe",
+        "type": "textarea",
+        "placeholder": "",
+        "defaultValue": "",
+        "field": "TimeOwnerTransfer"
+      },
+      {
+        "id": "partySeller",
+        "label": "5.1 Quyền và trách nhiệm của Bên bán",
+        "type": "textarea",
+        "placeholder": "",
+        "defaultValue": "",
+        "field": "RightAndResponsibilityPartySeller"
+      },
+      {
+        "id": "partyBuyer",
+        "label": "5.2 Quyền và trách nhiệm của Bên mua",
+        "type": "textarea",
+        "placeholder": "",
+        "defaultValue": "",
+        "field": "RightAndResponsibilityPartyBuyer"
+      },
+      {
+        "id": "otherTerms",
+        "label": "Điều 7: Điều khoản chung",
+        "type": "textarea",
+        "placeholder": "",
+        "defaultValue": "",
+        "field": "OtherTerms"
+      },
+      {
         "id": "all",
         "label": "all",
         "type": "checkbox",
@@ -11583,6 +11655,10 @@
     ],
     "listEndpoint": "/api/dealercontractforms",
     "createEndpoint": {
+      "url": "/api/dealercontractforms",
+      "method": "POST"
+    },
+    "updateEndpoint": {
       "url": "/api/dealercontractforms",
       "method": "POST"
     },
@@ -23298,22 +23374,12 @@
         "field": "SessionId"
       },
       {
-        "id": "transferType",
-        "label": "Loại chuyển tiền",
-        "type": "select",
+        "id": "password",
+        "label": "Mật khẩu MB E-Banking *",
+        "type": "password",
         "placeholder": "",
-        "defaultValue": "INHOUSE",
-        "options": [
-          {
-            "value": "INHOUSE",
-            "label": "INHOUSE (Nội bộ MB)"
-          },
-          {
-            "value": "IPBS",
-            "label": "IPBS (Liên ngân hàng)"
-          }
-        ],
-        "field": "TransferType"
+        "defaultValue": "",
+        "field": "PasswordEbanking"
       },
       {
         "id": "ebankUrl",
@@ -23325,11 +23391,29 @@
       },
       {
         "id": "lines",
-        "label": "lines",
+        "label": "Số thanh toán (cách nhau bằng dấu phẩy) *",
         "type": "textarea",
         "placeholder": "",
         "defaultValue": "",
         "field": "lines"
+      },
+      {
+        "id": "confirmRepush",
+        "label": "Đẩy lại thanh toán đã đẩy lệnh",
+        "type": "select",
+        "placeholder": "",
+        "defaultValue": "0",
+        "options": [
+          {
+            "value": "0",
+            "label": "Không"
+          },
+          {
+            "value": "1",
+            "label": "Có"
+          }
+        ],
+        "field": "ConfirmRepush"
       }
     ],
     "tables": [
@@ -31288,7 +31372,7 @@
         "type": "date",
         "placeholder": "",
         "defaultValue": "",
-        "field": "cTermPrevFrom"
+        "field": "TermPrevFrom"
       },
       {
         "id": "cTermPrevTo",
@@ -31296,7 +31380,7 @@
         "type": "date",
         "placeholder": "",
         "defaultValue": "",
-        "field": "cTermPrevTo"
+        "field": "TermPrevTo"
       },
       {
         "id": "cTermFrom",
@@ -31304,7 +31388,7 @@
         "type": "date",
         "placeholder": "",
         "defaultValue": "",
-        "field": "cTermFrom"
+        "field": "TermFrom"
       },
       {
         "id": "cTermTo",
@@ -31312,7 +31396,7 @@
         "type": "date",
         "placeholder": "",
         "defaultValue": "",
-        "field": "cTermTo"
+        "field": "TermTo"
       },
       {
         "id": "cRemark",
@@ -38016,7 +38100,7 @@
     "file": "fnexpcalc.html",
     "kind": "crud",
     "title": "Tính chi phí tài chính",
-    "subtitle": "CP tài chính 1 dòng = (tiền cọc×số ngày + tiền BL×số ngày) × lãi suất%/năm ÷ 365.",
+    "subtitle": "CP tài chính 1 dòng = (tiền cọc×số ngày + tiền BL×số ngày) × lãi suất%/năm ÷ 360.",
     "filters": [
       {
         "id": "qd",
@@ -39226,7 +39310,7 @@
     "file": "gpsinstall.html",
     "kind": "crud",
     "title": "Đồng bộ ngày xuất kho GPS",
-    "subtitle": "Import danh sách VIN + GPS ID + ngày xuất kho, đồng bộ sang hệ thống GPS bên thứ 3 (Veloca — mô phỏng trên fleet-demo).",
+    "subtitle": "Import danh sách VIN + GPS ID + ngày xuất kho, đồng bộ sang hệ thống GPS bên thứ 3 (Veloca). Dòng gửi lỗi vẫn ở trạng thái Chưa đồng bộ: lọc theo trạng thái này rồi xuất danh sách.",
     "filters": [
       {
         "id": "fst",
@@ -73579,10 +73663,60 @@
     "file": "retrievereq.html",
     "kind": "crud",
     "title": "YC thu hồi VC",
+    "idField": "transpReqNo",
+    "carRemoveEndpoint": "/api/retrievereqs/{id}",
     "filters": [
       {
+        "id": "fno",
+        "label": "Số YCVT",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "transpReqNo"
+      },
+      {
+        "id": "fvin",
+        "label": "VIN",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "vin"
+      },
+      {
+        "id": "fref",
+        "label": "Số lệnh thu hồi",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "refOrdNo"
+      },
+      {
+        "id": "ftp",
+        "label": "Mã đơn vị vận tải",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "transporterCode"
+      },
+      {
+        "id": "ffrom",
+        "label": "Từ ngày",
+        "type": "date",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "dateFrom"
+      },
+      {
+        "id": "fto",
+        "label": "Đến ngày",
+        "type": "date",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "dateTo"
+      },
+      {
         "id": "fst",
-        "label": "fst",
+        "label": "Trạng thái",
         "type": "select",
         "placeholder": "",
         "defaultValue": "",
@@ -73604,7 +73738,7 @@
             "label": "Từ chối"
           }
         ],
-        "param": "fst"
+        "param": "status"
       }
     ],
     "fields": [
@@ -98613,6 +98747,14 @@
     "title": "Import ETA chi tiết lịch sản xuất",
     "filters": [
       {
+        "id": "fSpec",
+        "label": "Spec",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "specCode"
+      },
+      {
         "id": "fWo",
         "label": "WorkOrderNo",
         "type": "text",
@@ -98788,6 +98930,7 @@
       }
     ],
     "listEndpoint": "/api/sales/workorder-eta",
+    "deleteEndpoint": "/api/sales/workorder-eta/{id}",
     "createEndpoint": {
       "url": "/api/sales/workorder-eta/import",
       "method": "POST"
@@ -106028,6 +106171,71 @@
           {
             "label": "Ver",
             "key": "versionCount",
+            "isNum": false
+          },
+          {
+            "label": "Địa chỉ sở hữu",
+            "key": "address",
+            "isNum": false
+          },
+          {
+            "label": "Số ĐT",
+            "key": "phoneNo",
+            "isNum": false
+          },
+          {
+            "label": "Tỉnh sở hữu",
+            "key": "provinceName",
+            "isNum": false
+          },
+          {
+            "label": "Quận/Huyện sở hữu",
+            "key": "districtName",
+            "isNum": false
+          },
+          {
+            "label": "Số giấy tờ tùy thân",
+            "key": "idCardNo",
+            "isNum": false
+          },
+          {
+            "label": "Loại giấy tờ tùy thân",
+            "key": "idCardType",
+            "isNum": false
+          },
+          {
+            "label": "Ngày sinh nhật/thành lập công ty",
+            "key": "dateOfBirth",
+            "isNum": false
+          },
+          {
+            "label": "NV HTC Phụ trách",
+            "key": "htcStaffInCharge",
+            "isNum": false
+          },
+          {
+            "label": "Tên người giao dịch",
+            "key": "transactorName",
+            "isNum": false
+          },
+          {
+            "label": "Địa chỉ người giao dịch",
+            "key": "transactorAddress",
+            "isNum": false
+          },
+          {
+            "label": "ĐT người giao dịch",
+            "key": "transactorPhoneNo",
+            "isNum": false
+          },
+          {
+            "label": "Tỉnh người giao dịch",
+            "key": "transactorProvinceName",
+            "isNum": false
+          },
+          {
+            "label": "Quận/huyện người giao dịch",
+            "key": "transactorDistrictName",
             "isNum": false
           },
           {
@@ -130732,6 +130940,8 @@
         "kind": "{id}"
       }
     ],
+    "idField": "sfMtnNo",
+    "deleteEndpoint": "/api/stofmaintains/{id}",
     "rowProps": [
       "mtnStatus",
       "mtnEvalStatus",
@@ -134622,6 +134832,8 @@
       }
     ],
     "listEndpoint": "/api/transplans",
+    "idField": "vinPlan",
+    "deleteEndpoint": "/api/transplans/{id}",
     "createEndpoint": {
       "url": "/api/transplans",
       "method": "POST"
@@ -134634,6 +134846,43 @@
       }
     ],
     "parityCode": "transplan"
+  },
+  "transplan-candidates.html": {
+    "file": "transplan-candidates.html",
+    "kind": "report",
+    "title": "VIN chờ lên kế hoạch vận tải",
+    "idField": "vin",
+    "filters": [
+      {
+        "id": "isNotUse",
+        "label": "Bỏ các kế hoạch đang chờ duyệt",
+        "type": "checkbox",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "isNotUse"
+      }
+    ],
+    "fields": [],
+    "tables": [
+      {
+        "id": "",
+        "columns": [
+          { "label": "VIN", "key": "vin", "isNum": false },
+          { "label": "Mã model", "key": "modelCode", "isNum": false },
+          { "label": "Model", "key": "modelName", "isNum": false },
+          { "label": "Mã đại lý", "key": "dealerCode", "isNum": false },
+          { "label": "Đại lý", "key": "dealerName", "isNum": false },
+          { "label": "Kho hiện tại", "key": "storageCodeCurrent", "isNum": false },
+          { "label": "Ngày KTCL", "key": "cqStartDate", "isNum": false },
+          { "label": "Ngày lên tàu", "key": "shippingDateStart", "isNum": false },
+          { "label": "Ngày DK đến cảng", "key": "shippingDateEndExpected", "isNum": false },
+          { "label": "Ngày đến cảng", "key": "shippingDateEnd", "isNum": false },
+          { "label": "Xe thu hồi", "key": "flagRetrieve", "isNum": false }
+        ]
+      }
+    ],
+    "listEndpoint": "/api/transplans/candidates",
+    "parityCode": "transplan-candidates"
   },
   "transporter.html": {
     "file": "transporter.html",

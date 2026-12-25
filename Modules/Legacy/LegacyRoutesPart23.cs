@@ -379,9 +379,11 @@ internal static partial class LegacyRoutesRegistry
 
 
         // Sửa ngày lập HĐ (không tương lai) và/hoặc cờ kiểm chứng CSKH (1=đã kiểm chứng / 0=chưa).
-        app.MapPost("/api/editdeal/dealinfo", async (List<DealInfoFixDto> fixes, AppDbContext db, ITenantContext t) =>
+        // Đổi ngày theo `DealDateUpdater`; sai một dòng thì báo dòng đó, các dòng đúng vẫn lưu.
+        app.MapPost("/api/editdeal/dealinfo", async (List<DealInfoFixDto> fixes, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
             if (fixes is null || fixes.Count == 0) return Results.BadRequest(new { error = "Không có dòng nào." });
+            var (_, isHtc) = await OperationsWave11Endpoints.ResolveHtcScopeAsync(db, t.OrgId, user);
             int updated = 0; var changes = new List<object>();
             foreach (var f in fixes)
             {
@@ -392,7 +394,7 @@ internal static partial class LegacyRoutesRegistry
                 {
                     if (!DateTime.TryParse(f.DealDate, out var dt)) { changes.Add(new { f.Id, error = "Ngày không hợp lệ." }); continue; }
                     if (dt.Date > DateTime.Today) { changes.Add(new { f.Id, error = "Ngày lập HĐ không được ở tương lai." }); continue; }
-                    newDate = dt.Date;
+                    if (dt.Date != d.DealDate.Date) newDate = dt.Date;
                 }
                 var newFlag = d.CtmCareFlag;
                 if (!string.IsNullOrWhiteSpace(f.CtmCareFlag))
@@ -402,8 +404,15 @@ internal static partial class LegacyRoutesRegistry
                     newFlag = fl;
                 }
                 if (newDate == d.DealDate && newFlag == d.CtmCareFlag) continue;
-                changes.Add(new { d.Id, d.DealNo, oldDate = d.DealDate.ToString("yyyy-MM-dd"), newDate = newDate.ToString("yyyy-MM-dd"), oldFlag = d.CtmCareFlag, newFlag });
-                d.DealDate = newDate; d.CtmCareFlag = newFlag; updated++;
+                var oldDate = d.DealDate;
+                if (newDate != oldDate)
+                {
+                    if (!isHtc) { changes.Add(new { f.Id, error = "Chỉ tài khoản trực thuộc HTC mới được sửa ngày giao dịch.", code = "ErrHTC.CommonAppData_MstDealerInvalidFlagDirect" }); continue; }
+                    var fail = await DealDateUpdater.ApplyAsync(db, t.OrgId, d, null, newDate, DateTime.Now, user.Identity?.Name ?? "system");
+                    if (fail is not null) { changes.Add(new { f.Id, error = fail.Message, code = fail.Code }); continue; }
+                }
+                changes.Add(new { d.Id, d.DealNo, oldDate = oldDate.ToString("yyyy-MM-dd"), newDate = newDate.ToString("yyyy-MM-dd"), oldFlag = d.CtmCareFlag, newFlag });
+                d.CtmCareFlag = newFlag; updated++;
             }
             await db.SaveChangesAsync();
             return Results.Ok(new { total = fixes.Count, updated, changes });
@@ -724,47 +733,16 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        app.MapPost("/api/dealerdeals", async (DealerDealDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        app.MapPost("/api/dealerdeals", async (DealerDealDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user, IHttpClientFactory hf, IConfiguration cfg) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.DealerCode)) return Results.BadRequest(new { error = "CommonAppData_InvalidDealerCode" });
-            if (string.IsNullOrWhiteSpace(dto.CustomerCodeBuyer)) return Results.BadRequest(new { error = "DealerSalesDealCreate_CustomerNotFound" });
-            if (string.IsNullOrWhiteSpace(dto.SalesType)) return Results.BadRequest(new { error = "DealerSalesDealCreate_InvalidSalesType" });
-            if (dto.DealNoUser is not null && dto.DealNoUser.Trim().Length < 1) return Results.BadRequest(new { error = "DealerSalesDealCreate_InvalidDealNoUser" });
-            var buyer = await db.DealerCustomers.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.CustomerCode == dto.CustomerCodeBuyer.Trim().ToUpperInvariant());
-            if (buyer is null) return Results.BadRequest(new { error = "DealerSalesDealCreate_CustomerNotFound" });
-            if (!string.IsNullOrWhiteSpace(buyer.DealerCode) && !string.IsNullOrWhiteSpace(dto.DealerCode) && !buyer.DealerCode.Equals(dto.DealerCode.Trim(), StringComparison.OrdinalIgnoreCase))
-                return Results.BadRequest(new { error = "DealerSalesDealCreate_CustomerBelongToAnotherDealer" });
             var cars = (dto.Cars ?? new()).Where(c => !string.IsNullOrWhiteSpace(c.CarId)).ToList();
-            if (cars.Count == 0) return Results.BadRequest(new { error = "DealerSalesDealCreate_TableDetailBeBlank" });
-            var dupe = cars.GroupBy(c => c.CarId.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = "DealerSalesDealCreate_DuplicateKeyDetail", key = dupe.Key });
-            var flagPdi = dto.FlagPDI == "0" ? "0" : "1";
-            if (flagPdi == "0" && string.IsNullOrWhiteSpace(dto.ReasonNotPDI)) return Results.BadRequest(new { error = "DealerSalesDealCreate_ReasonNotPDIRequired" });
-            var whoDeal = user.Identity?.Name ?? "system";
-            var nowDeal = DateTime.Now;
-            var no = "DL" + nowDeal.ToString("yyMMddHHmmss");
-            var d = new DealerDeal
-            {
-                OrgId = t.OrgId, DealNo = no, DealNoUser = dto.DealNoUser, DealerCode = dto.DealerCode.Trim().ToUpperInvariant(),
-                CustomerCodeBuyer = dto.CustomerCodeBuyer.Trim().ToUpperInvariant(), CustomerCodeDriver = dto.CustomerCodeDriver, CustomerCodeHolder = dto.CustomerCodeHolder,
-                DlrContractNo = dto.DlrContractNo, SalesType = dto.SalesType.Trim(), FlagPDI = flagPdi, ReasonNotPDI = dto.ReasonNotPDI,
-                BankCode = dto.BankCode, BankName = dto.BankName, PmtType = dto.PmtType, FlagInitDeal = "0",
-                CreatedBy = whoDeal, CreatedDate = dto.CreatedDate ?? nowDeal, LogLUDateTime = nowDeal, LogLUBy = whoDeal
-            };
-            db.DealerDeals.Add(d); await db.SaveChangesAsync();
-            foreach (var c in cars)
-                db.DealerDealDetails.Add(new DealerDealDetail
-                {
-                    OrgId = t.OrgId, DealId = d.Id, CarId = c.CarId.Trim().ToUpperInvariant(),
-                    CusInvoiceNo = c.CusInvoiceNo, CusInvoiceDate = c.CusInvoiceDate, PriceAFVAT = c.PriceAFVAT,
-                    CreatedDate = c.CreatedDate ?? nowDeal, CreatedBy = c.CreatedBy ?? whoDeal,   // #Round 128 §12
-                    LogLUDateTime = c.LogLUDateTime ?? nowDeal,
-                    LogLUBy = c.LogLUBy ?? whoDeal,
-                    OS_HDDT_InvoiceLink = c.OS_HDDT_InvoiceLink,
-                    OS_HDDT_InvoiceCode = c.OS_HDDT_InvoiceCode
-                });
-            await db.SaveChangesAsync();
-            return Results.Ok(new { d.DealNo, d.CustomerCodeBuyer, cars = cars.Count, d.BankName, d.PmtType, d.CreatedDate, d.CreatedBy, d.LogLUDateTime, d.LogLUBy });
+            var color = await RetailContractColorCheck.CheckAsync(db, t.OrgId, dto.DlrContractNo, cars.Select(c => (c.CarId, c.CtrCarId)).ToList(), dto.ConfirmColorMismatch == true);
+            if (color.Code is not null)
+                return Results.BadRequest(new { error = color.Message, guard = color.Code, isWarning = color.Mismatches is not null, items = color.Mismatches });
+            var made = await RetailDealCreator.CreateAsync(db, t.OrgId, user.Identity?.Name ?? "system",
+                dto with { Cars = cars.Select((c, i) => c with { CtrCarId = color.CtrCarIds[i] }).ToList() }, hf.CreateClient(), cfg, DateTime.Now);
+            if (made.Deal is not { } d) return Results.Json(new { error = made.Message, guard = made.Code }, statusCode: made.Status);
+            return Results.Ok(new { d.DealNo, d.CustomerCodeBuyer, cars = made.Cars,d.BankName, d.PmtType, d.CreatedDate, d.CreatedBy, d.LogLUDateTime, d.LogLUBy });
         }).RequireAuthorization();
 
 
@@ -2047,8 +2025,11 @@ internal static partial class LegacyRoutesRegistry
 
         // Xóa hàng loạt tờ khai (port 1:1 FrmMngCT_TKHQ btnDeleteTk_Click)
         // #127 #Round127 CtTkhqs delete-batch
-        app.MapPost("/api/cttkhqs/delete-batch", async (CtTkhqDeleteDto dto, AppDbContext db, ITenantContext t) =>
+        app.MapPost("/api/cttkhqs/delete-batch", async (CtTkhqDeleteDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
+            var denied = await MiniHTC.Services.FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
+            if (denied is not null) return denied;
+            var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var nos = (dto.DeclarationNos ?? new()).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToList();
             if (nos.Count == 0) return Results.BadRequest(new { error = "ContractTKHQCreate_TableDetailBeBlank" });
             var deleted = new List<string>();
@@ -2058,6 +2039,7 @@ internal static partial class LegacyRoutesRegistry
                 if (k is null) continue;
                 db.CtTkhqVins.RemoveRange(db.CtTkhqVins.Where(v => v.OrgId == t.OrgId && v.CtTkhqId == k.Id));
                 db.CtTkhqs.Remove(k);
+                await CtTkhqVinLinker.UnlinkAsync(db, t.OrgId, no, DateTime.Now, who);
                 deleted.Add(no);
             }
             await db.SaveChangesAsync();
@@ -2068,17 +2050,21 @@ internal static partial class LegacyRoutesRegistry
         // #127 #Round127 CtTkhqs create
         app.MapPost("/api/cttkhqs", async (CtTkhqDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.DeclarationNo)) return Results.BadRequest(new { error = "ContractTKHQCreate_InvalidDeclarationNo" });
+            var denied = await MiniHTC.Services.FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
+            if (denied is not null) return denied;
+            if ((dto.DeclarationNo ?? "").Trim().Length < CtTkhqVinLinker.MinLengthCode)
+                return Results.BadRequest(new { error = "ContractTKHQCreate_InvalidDeclarationNo", message = $"Số tờ khai phải có ít nhất {CtTkhqVinLinker.MinLengthCode} ký tự." });
             if (dto.OpenDate is null) return Results.BadRequest(new { error = "ContractTKHQCreate_InvalidOpenDate" });
-            var no = dto.DeclarationNo.Trim();
+            var no = dto.DeclarationNo!.Trim();
             if (await db.CtTkhqs.AnyAsync(k => k.OrgId == t.OrgId && k.DeclarationNo == no))
                 return Results.BadRequest(new { error = "CommonAppData_ContractTKHQFound" });
-            var vins = (dto.Vins ?? new()).Where(v => !string.IsNullOrWhiteSpace(v)).ToList();
+            var vins = (dto.Vins ?? new()).Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.Trim().ToUpperInvariant()).ToList();
             if (vins.Count == 0) return Results.BadRequest(new { error = "ContractTKHQCreate_TableDetailBeBlank" });
-            var dupe = vins.GroupBy(v => v.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = "ContractTKHQCreate_DuplicateKeyDetail", vin = dupe.Key });
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var linkError = await CtTkhqVinLinker.LinkAsync(db, t.OrgId, no, vins, now, who);
+            if (linkError is not null) return Results.BadRequest(new { error = linkError.Code, message = linkError.Message, vin = linkError.Vin });
             var k = new CtTkhq
             {
                 OrgId = t.OrgId, DeclarationNo = no, OpenDate = dto.OpenDate.Value, PortCode = dto.PortCode, Remark = dto.Remark,
@@ -2092,10 +2078,11 @@ internal static partial class LegacyRoutesRegistry
             foreach (var v in vins)
                 db.CtTkhqVins.Add(new CtTkhqVin
                 {
-                    OrgId = t.OrgId, CtTkhqId = k.Id, Vin = v.Trim().ToUpperInvariant(),
+                    OrgId = t.OrgId, CtTkhqId = k.Id, Vin = v,
                     LogLUDateTime = now, LogLUBy = who,   // #127 #Round127 §12
                 });
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.Ok(new { k.DeclarationNo, k.CreatedDate, k.CreatedBy, k.LogLUDateTime, k.LogLUBy, vins = vins.Count });
         }).RequireAuthorization();
 
@@ -2661,23 +2648,14 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        // #5481 — hành vi HIỆN TẠI là stub (xem comment phía trên): blanket approve/cancel mọi SO Status=="P",
-        // KHÔNG khớp thuật toán cung-cầu/FinishAuto thật. Giữ nguyên để không half-implement; đã ghi nợ đầy đủ.
-        app.MapPost("/api/dms40/so-root-approvals/run", async (Dms40ApproveDto dto, AppDbContext db, ITenantContext t) =>
+        // Phân bổ cung - cầu 2 vòng, sinh đơn bán và đóng đơn gốc cũ: `Dms40SoAutoApproval`.
+        app.MapPost("/api/dms40/so-root-approvals/run", async (Dms40ApproveDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user, IHttpClientFactory hf, IConfiguration cfg) =>
         {
             var rule = (dto.RuleType ?? "").Trim();
             if (!_d4OsoraRules.Contains(rule)) return Results.BadRequest(new { error = "Luật không hợp lệ (Rule1|Rule2|Rule2A|Rule3|RuleCancel)." });
-            var pending = await db.SalesOrders.Where(o => o.OrgId == t.OrgId && o.Status == "P").ToListAsync();
-            var now = DateTime.Now;
-            if (rule == "RuleCancel")
-                foreach (var o in pending) { o.Status = "C"; o.RejectReason = "Hủy tự động (" + rule + ")"; o.RejectedAt = now; }
-            else
-                foreach (var o in pending) { o.Status = "A2"; o.Approved1At = now; o.Approved2At = now; }
-            var no = "D4OSORA" + DateTime.Now.ToString("yyMMddHHmmss");
-            var log = new Dms40SoRootApproval { OrgId = t.OrgId, ApprovalNo = no, RuleType = rule, AffectedCount = pending.Count, RunAt = now };
-            db.Dms40SoRootApprovals.Add(log);
-            await db.SaveChangesAsync();
-            return Results.Ok(new { log.ApprovalNo, log.RuleType, affected = pending.Count });
+            var run = await Dms40SoAutoApproval.RunAsync(db, t.OrgId, user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system", rule, hf.CreateClient(), cfg);
+            if (run.Error is not null) return Results.Json(new { error = run.Error }, statusCode: run.Status);
+            return Results.Ok(new { run.ApprovalNo, RuleType = rule, affected = run.Affected, codes = run.Codes });
         }).RequireAuthorization();
 
 
@@ -3320,10 +3298,10 @@ internal static partial class LegacyRoutesRegistry
         app.MapPost("/api/deliveryorders", async (DeliveryOrderDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             if (string.IsNullOrWhiteSpace(dto.DealerCode)) return Results.BadRequest(new { error = "CarDeliveryOrderCreate_InvalidDealerCode" });
-            var vins = (dto.Cars ?? new()).Where(c => !string.IsNullOrWhiteSpace(c.Vin)).ToList();
+            var vins = (dto.Cars ?? new()).Where(c => !string.IsNullOrWhiteSpace(c.Vin) || !string.IsNullOrWhiteSpace(c.CarId)).ToList();
             if (vins.Count == 0) return Results.BadRequest(new { error = "CarDeliveryOrderCreate_TableDetailBeBlank" });
-            var dupe = vins.GroupBy(c => c.Vin.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = "CarDeliveryOrderCreate_DuplicateKeyDetail", key = dupe.Key });
+            var denied = await MiniHTC.Modules.Sales.SalesScopeHelper.CheckHTCDirectAsync(user, db, t.OrgId);
+            if (denied is not null) return denied;
             var no = "DO" + DateTime.Now.ToString("yyMMddHHmmss");
             // 🔴 Nguồn `CarDeliveryOrderCreate_New20181119` (Biz.HTC.WH.cs:49868) tạo lệnh là "P" ngay.
             // #1475: nguồn CarDeliveryOrderCreate ghi CreatedBy = strPartnerUserCode (người lập lệnh).
@@ -3331,14 +3309,16 @@ internal static partial class LegacyRoutesRegistry
             var nowDO = DateTime.Now;
             var o = new DeliveryOrder { OrgId = t.OrgId, DoNo = no, DealerCode = dto.DealerCode.Trim().ToUpperInvariant(), Status = "P", CreatedBy = whoDO,
                 DealerName = dto.DealerName, ApprovedDate = dto.ApprovedDate, ApprovedBy = dto.ApprovedBy,
+                DeliveryAddress = dto.DeliveryAddress?.Trim(), TransportCompanyName = dto.TransportCompanyName?.Trim(),
+                TransportCompanyPhoneNo = dto.TransportCompanyPhoneNo?.Trim(), TransportCompanyFaxNo = dto.TransportCompanyFaxNo?.Trim(),
                 LogLUDateTime = dto.LogLUDateTime ?? nowDO, LogLUBy = dto.LogLUBy ?? whoDO };   // #Round 125 §12
-            db.DeliveryOrders.Add(o); await db.SaveChangesAsync();
-            foreach (var c in vins)
-                db.DeliveryOrderCars.Add(new DeliveryOrderCar { OrgId = t.OrgId, DoId = o.Id, Vin = c.Vin.Trim().ToUpperInvariant(), ModelCode = c.ModelCode, ColorCode = c.ColorCode, StorageCode = c.StorageCode, DeliveryExpectDate = c.DeliveryExpectDate, DeliveryVIN = c.DeliveryVIN, TransportMinutesExpectedDate = c.TransportMinutesExpectedDate,
-                    ConfirmRemark = c.ConfirmRemark, DlrCtrNo = c.DlrCtrNo, DealerCode = c.DealerCode ?? dto.DealerCode.Trim().ToUpperInvariant(), DealerName = c.DealerName ?? dto.DealerName,
+            // DeliveryOrderCreator lấy VIN, mã xe, kho xuất từ hồ sơ xe rồi kiểm và lưu trong một giao dịch.
+            var lines = vins.Select(c => new DeliveryOrderCar { OrgId = t.OrgId, Vin = c.Vin ?? "", CarId = c.CarId, ModelCode = c.ModelCode, ColorCode = c.ColorCode, DeliveryExpectDate = c.DeliveryExpectDate, TransportMinutesExpectedDate = c.TransportMinutesExpectedDate,
+                    DeliveryOutDate = c.DeliveryOutDate, DeliveryRemark = c.DeliveryRemark, ConfirmRemark = c.ConfirmRemark, DlrCtrNo = c.DlrCtrNo, DealerCode = c.DealerCode ?? dto.DealerCode.Trim().ToUpperInvariant(), DealerName = c.DealerName ?? dto.DealerName,
                     PaymentPercent = c.PaymentPercent, GrtPercent = c.GrtPercent, BankGrtNo = c.BankGrtNo, UnitPriceActual = c.UnitPriceActual,   // #Round 125 §12
-                    LogLUDateTime = nowDO, LogLUBy = whoDO });
-            await db.SaveChangesAsync();
+                    LogLUDateTime = nowDO, LogLUBy = whoDO }).ToList();
+            var issue = await DeliveryOrderCreator.CreateAsync(db, o, lines, nowDO);
+            if (issue is not null) return Results.BadRequest(new { error = issue.Message, code = issue.Code, key = issue.Car });
             return Results.Ok(new { o.DoNo, o.DealerCode, cars = vins.Count, status = o.Status, o.DealerName, o.ApprovedDate, o.ApprovedBy, o.LogLUDateTime, o.LogLUBy });
         }).RequireAuthorization();
 
@@ -3529,7 +3509,7 @@ internal static partial class LegacyRoutesRegistry
                 foreach (var dc in doCars)
                 { dc.ConfirmStatus = "R"; dc.LogLUDateTime = now1; dc.LogLUBy = who; rejectedRows++; }
                 var vins = doCars.Select(x => x.Vin).ToList();
-                foreach (var cv in await db.CarVinMasters.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)).ToListAsync())
+                foreach (var cv in await db.CarVinMasters.Where(x => x.OrgId == t.OrgId && (vins.Contains(x.VIN) || (x.MappedVin != null && vins.Contains(x.MappedVin)))).ToListAsync())
                 { cv.FlagAllowChangeVIN = "1"; cv.LogLUDateTime = now1; cv.LogLUBy = who; vinsFreed++; }
             }
 

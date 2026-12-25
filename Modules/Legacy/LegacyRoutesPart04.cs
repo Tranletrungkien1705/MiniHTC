@@ -118,11 +118,15 @@ internal static partial class LegacyRoutesRegistry
 
             // `GetTableContents("Mst_Customer", ..., "DealerCode","=",TConst.HTCConst.HTCPublicDealerCode)` rỗng ⇒
             // `..._CustomerNotFound`. GIÁ TRỊ hằng = **"HTC.PUBLIC"** (Const.Main.cs:320), không phải tên hằng.
-            const string HtcPublicDealerCode = "HTC.PUBLIC";
+            const string HtcPublicDealerCode = DealerToDealerSale.HtcPublicDealerCode;
 
             // Kiểm từng xe: `Car_Car_CheckDB(..., FlagCurrent = Flag.Active, CDODConfirmStatus = Stage.Finished)`
             // — chú thích nguồn: "Đại lý phải đã Nhập xe." (Stage.Finished = "F", Const.Main.cs:121).
             var vinKeys = cars.Select(c => c.VIN.Trim().ToUpperInvariant()).ToList();
+            // Serializable: hai người không bán cùng một xe cùng lúc.
+            await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var (saleError, soldCars) = await DealerToDealerSale.CheckAsync(db, t.OrgId, sellerCode, buyerCode, dto.DealDate ?? now, vinKeys, now);
+            if (saleError is not null) return Results.BadRequest(new { error = saleError.Message, code = saleError.Code });
             var vinMasters = await db.CarVinMasters.Where(x => x.OrgId == t.OrgId && vinKeys.Contains(x.VIN))
                 .Select(x => new { x.VIN, x.ModelCode, x.SpecCode, x.ColorCode, x.UnitPriceActual, x.UnitPriceInit }).ToListAsync();
             var confirmedVins = (await db.DeliveryOrderCars
@@ -145,8 +149,9 @@ internal static partial class LegacyRoutesRegistry
                 VersionDTimeCurr = now, VersionCount = 1, VersionUpdateBy = who,
                 FlagActive = "1",
                 // 🔴 `DlrCtrStatus = TConst.Stage.Approved` = **"A"** — hợp đồng sinh ra ở trạng thái ĐÃ DUYỆT,
-                //    kèm `ApproveDTime`; `FlagDealFinish = Flag.Inactive` = "0"; `TransactorCode = DealerCode`.
-                Status = "A", ApproveDTime = now, FlagDealFinish = "0", TransactorCode = sellerCode,
+                //    kèm `ApproveDTime`; `TransactorCode = DealerCode`. Nguồn ghi `FlagDealFinish` = "0" rồi cuối hàm
+                //    `Dlr_Contract_UpdFlagDealFinish_New20190619` bật "1" vì hợp đồng tự sinh luôn giao đủ xe.
+                Status = "A", ApproveDTime = now, FlagDealFinish = "1", TransactorCode = sellerCode,
                 LogLUDateTime = now, LogLUBy = who });
 
             // ---- 2/7 `Dlr_ContractDtl`: GỘP NHÓM theo (Spec, Model, Color) + SumQty, KHÔNG phải 1 dòng/xe ----
@@ -169,7 +174,8 @@ internal static partial class LegacyRoutesRegistry
                 db.DlrContractCars.Add(new DlrContractCar { OrgId = t.OrgId, DlrContractNo = ctrNo, CtrCarId = ctrCarId,
                     ModelCode = m.ModelCode, SpecCode = m.SpecCode, ColorCode = m.ColorCode,
                     UnitPrice = m.UnitPriceActual ?? m.UnitPriceInit,
-                    DlvExpectedDate = dto.DealDate ?? now, FlagCancel = "0", FlagDelivery = "0",
+                    DlvExpectedDate = dto.DealDate ?? now, FlagCancel = "0",
+                    FlagDelivery = "1",                          // `myDLS_Deal_Update_Dlr_ContractCar` bật ngay trong lượt tạo
                     LogLUDateTime = now, LogLUBy = who });
             }
 
@@ -205,8 +211,9 @@ internal static partial class LegacyRoutesRegistry
                 var v = c.VIN.Trim().ToUpperInvariant();
                 db.DealerDealDetails.Add(new DealerDealDetail
                 {
-                    OrgId = t.OrgId, DealId = d2.Id, CarId = c.CarId ?? v, VIN = v, PlateNo = c.PlateNo,
-                    PriceAFVAT = c.UnitPrice, DealNoPrevious = null,          // nguồn gán DBNull
+                    OrgId = t.OrgId, DealId = d2.Id, CarId = soldCars[v].CarId, VIN = v, PlateNo = c.PlateNo,
+                    PriceAFVAT = c.UnitPrice,
+                    DealNoPrevious = DealerToDealerSale.HandOver(soldCars[v]),   // nguồn gán DBNull rồi `PostUpdWhenCreate` điền
                     DeliveryDate = dto.DealDate ?? now,                        // = DealDate, không phải ngày hôm nay
                     DeliveryStatus = "A",                                      // TConst.Stage.Approved
                     ConfirmDate = now, ConfirmBy = who,
@@ -219,16 +226,17 @@ internal static partial class LegacyRoutesRegistry
                 //    `HMCRpt_DeliveryToDealer` = "010A" nằm NGAY CẠNH nhưng **đã bị COMMENT** — port dòng ACTIVE.
                 var contents = BuildHmcPerformContents(sellerCode, dto.DealDate ?? now, v, "001A", dto.SalesType, now);
                 db.HmcReports.Add(new HmcReport { OrgId = t.OrgId, DealerCode = sellerCode, DealNo = no,
-                    CarId = c.CarId ?? v, VIN = v, DeliveryType = "001A", SalesType = dto.SalesType,
+                    CarId = soldCars[v].CarId, VIN = v, DeliveryType = "001A", SalesType = dto.SalesType,
                     PerformDate = dto.DealDate ?? now, CreatedDate = now, CreatedBy = who, PerformContents = contents });
             }
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.Ok(new { d2.DealNo, dlrContractNo = ctrNo, cars = cars.Count,
                 d2.CreatedDate, d2.CreatedBy,
                 totalAmount = cars.Sum(c => c.UnitPrice), contractDtlRows = grouped.Count,
                 htcPublicDealerCode = HtcPublicDealerCode,
                 tablesWritten = new[] { "DLS_Deal", "DLS_DealDetail", "Dlr_Contract", "Dlr_ContractDtl", "Dlr_ContractCar", "Dlr_ContractDtlHis", "HMC_Report" } });
-        }).RequireAuthorization();
+        }).AddEndpointFilter(DealerToDealerSale.ConflictFilterAsync).RequireAuthorization();
 
 
         app.MapGet("/api/wholesaledeals/{no}/cars", async (string no, AppDbContext db, ITenantContext t) =>
@@ -251,7 +259,7 @@ internal static partial class LegacyRoutesRegistry
         //    cột status nào cho đầu giao dịch. Ba giá trị kia là BỊA (luật C0-…sextus).
         //    Thao tác THẬT của nguồn ngoài Tạo/Sửa chỉ còn **XOÁ**: `DealerSalesDealDelete_New20210412`
         //    (`Biz.HTC.WH.cs:98210`), WS `DealerSalesDealDelete` (`WSHTC.asmx.cs:26897`).
-        app.MapDelete("/api/wholesaledeals/{no}", async (string no, AppDbContext db, ITenantContext t, string? force) =>
+        app.MapDelete("/api/wholesaledeals/{no}", async (string no, AppDbContext db, ITenantContext t, ClaimsPrincipal user, string? force) =>
         {
             no = no.Trim().ToUpperInvariant();
             var d = await db.DealerDeals.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DealNo == no);
@@ -265,6 +273,8 @@ internal static partial class LegacyRoutesRegistry
             var delivered = details.FirstOrDefault(c => c.DeliveryDate != null && c.DeliveryStatus == "A" && !isForce);
             if (delivered is not null)
                 return Results.BadRequest(new { error = "DealerSalesDealDelete_CarDeliveried", car = delivered.VIN ?? delivered.CarId });
+            await DealerToDealerSale.RevertAsync(db, t.OrgId, d, details);
+            await RetailDealCreator.RevertAsync(db, t.OrgId, d, details, user.Identity?.Name ?? "system", DateTime.Now);
             db.DealerDealDetails.RemoveRange(details);
             db.DealerDeals.Remove(d);
             await db.SaveChangesAsync();
@@ -272,7 +282,7 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        app.MapDelete("/api/dealerdeals/{no}", async (string no, AppDbContext db, ITenantContext t, string? force) =>
+        app.MapDelete("/api/dealerdeals/{no}", async (string no, AppDbContext db, ITenantContext t, ClaimsPrincipal user, string? force) =>
         {
             no = no.Trim().ToUpperInvariant();
             var d = await db.DealerDeals.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DealNo == no);
@@ -283,6 +293,8 @@ internal static partial class LegacyRoutesRegistry
             var delivered = details.FirstOrDefault(c => c.DeliveryDate != null && c.DeliveryStatus == "A" && !isForce);
             if (delivered is not null)
                 return Results.BadRequest(new { error = "DealerSalesDealDelete_CarDeliveried", car = delivered.VIN ?? delivered.CarId });
+            await DealerToDealerSale.RevertAsync(db, t.OrgId, d, details);
+            await RetailDealCreator.RevertAsync(db, t.OrgId, d, details, user.Identity?.Name ?? "system", DateTime.Now);
             db.DealerDealDetails.RemoveRange(details);
             db.DealerDeals.Remove(d);
             await db.SaveChangesAsync();
@@ -1400,15 +1412,15 @@ internal static partial class LegacyRoutesRegistry
 
         app.MapGet("/api/reports/payment-01", async (
             AppDbContext db, ITenantContext t, string? dealerCode, string? soCode, string? modelCode,
-            string? zoneCode, string? enforceBuScope, string? buPattern) =>
-            await RptPayment01Async(db, t, dealerCode, soCode, modelCode, zoneCode, enforceBuScope, buPattern, false))
+            string? zoneCode, string? enforceBuScope, string? buPattern, [AsParameters] PaymentDelayFilter filter) =>
+            await RptPayment01Async(db, t, dealerCode, soCode, modelCode, zoneCode, enforceBuScope, buPattern, false, filter: filter))
             .RequireAuthorization();
 
 
         app.MapGet("/api/reports/payment-01-mst", async (
             AppDbContext db, ITenantContext t, string? dealerCode, string? soCode, string? modelCode,
-            string? zoneCode, string? enforceBuScope, string? buPattern) =>
-            await RptPayment01Async(db, t, dealerCode, soCode, modelCode, zoneCode, enforceBuScope, buPattern, true))
+            string? zoneCode, string? enforceBuScope, string? buPattern, [AsParameters] PaymentDelayFilter filter) =>
+            await RptPayment01Async(db, t, dealerCode, soCode, modelCode, zoneCode, enforceBuScope, buPattern, true, filter: filter))
             .RequireAuthorization();
 
 
@@ -1527,14 +1539,14 @@ internal static partial class LegacyRoutesRegistry
         app.MapGet("/api/reports/payment-01-matrix", async (
             AppDbContext db, ITenantContext t, string? dealerCode, string? soCode, string? modelCode,
             string? zoneCode, string? enforceBuScope, string? buPattern,
-            string? tckt, string? wh, string? mst) =>
+            string? tckt, string? wh, string? mst, [AsParameters] PaymentDelayFilter filter) =>
         {
             var isMst = mst == "1";
             var isTckt = tckt == "1";
             var isWh = wh == "1";
 
             var res = await RptPayment01Async(db, t, dealerCode, soCode, modelCode, zoneCode,
-                                              enforceBuScope, buPattern, isMst);
+                                              enforceBuScope, buPattern, isMst, filter: filter, isTckt: isTckt);
 
             var door = (isTckt ? "TCKT_" : "") + (isWh ? "WH_" : "") + (isMst ? "Mst" : "Detail");
             return Results.Ok(new

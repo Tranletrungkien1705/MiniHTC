@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MiniHTC.Data;
 using MiniHTC.Models;
+using MiniHTC.Modules.Legacy;
 using MiniHTC.Services;
 
 namespace MiniHTC.Endpoints;
@@ -118,6 +119,8 @@ public static class FullParityEndpoints
             var cars = (dto.Cars ?? []).Where(c => !string.IsNullOrWhiteSpace(c.Vin)).ToList();
             if (cars.Count == 0)
                 return Results.BadRequest(new { error = "Cần ít nhất 1 số khung VIN." });
+            if (await TestCarFlagRules.CheckCarsFreeAsync(db, t.OrgId, cars.Select(c => c.Vin)) is string busy)
+                return Results.BadRequest(new { error = busy });
 
             var no = "TCR" + DateTime.Now.ToString("yyMMddHHmmss");
             var header = new CarTestCar
@@ -166,6 +169,8 @@ public static class FullParityEndpoints
                 return Results.BadRequest(new { error = "Thao tác không hợp lệ." });
             var h = await db.CarTestCars.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.TestCarCode == no.Trim());
             if (h is null) return Results.NotFound(new { error = $"Không tìm thấy đăng ký '{no}'." });
+            if (h.TestCarStatus != "P")
+                return Results.BadRequest(new { error = $"Đề nghị đang '{h.TestCarStatus}', chỉ xử lý khi 'P'." });
 
             var target = act == "approve" ? "A" : "R";
             h.TestCarStatus = target;
@@ -173,8 +178,11 @@ public static class FullParityEndpoints
             h.ApprovedBy = user.Identity?.Name ?? "system";
             if (act == "reject") h.RejectReason = dto?.Reason?.Trim() ?? "Từ chối";
 
-            foreach (var d in await db.CarTestCarDtls.Where(x => x.OrgId == t.OrgId && x.TestCarId == h.Id).ToListAsync())
+            var dtls = await db.CarTestCarDtls.Where(x => x.OrgId == t.OrgId && x.TestCarId == h.Id).ToListAsync();
+            foreach (var d in dtls)
                 d.TestCarStatusDtl = target;
+            if (act == "approve")
+                await TestCarFlagRules.SetFlagAsync(db, t.OrgId, dtls, TestCarFlagRules.Active, h.ApprovedAt.Value, h.ApprovedBy);
 
             await db.SaveChangesAsync();
             return Results.Ok(new { h.TestCarCode, status = target == "A" ? "Approved" : "Rejected" });

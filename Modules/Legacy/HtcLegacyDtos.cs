@@ -7,9 +7,17 @@ record AreaDto(string AreaCode, string AreaName, string? AreaRootCode, string? S
 // #232: `FlagActive` CHỈ có tác dụng khi SỬA — `Mst_DeliveryLocation_Add` đặt cứng Active.
 record DeliveryLocationDto(string? DeliveryLocationCode, string? DealerCode, string? DeliveryLocationName, string? FlagActive = null, DateTime? CreatedDate = null, string? CreatedBy = null, DateTime? CreatedAt = null, DateTime? UpdatedAt = null, DateTime? LogLUDateTime = null, string? LogLUBy = null);
 record MasterDto(string Code, string Name, string? ParentCode, string? Status);
-record ImportDealerRowDto(string? DealerCode, string? DealerName, string? DealerType, string? BUCode, string? BuPattern, string? ProvinceCode,
+public record ImportDealerRowDto(string? DealerCode, string? DealerName, string? DealerType, string? BUCode, string? BuPattern, string? ProvinceCode,
     string? DealerPhoneNo, string? DealerFaxNo, string? CompanyName, string? CompanyAddress, string? ShowroomAddress, string? TaxCode,
-    string? DirectorName, string? DirectorPhoneNo, string? DirectorEmail, string? ContactName, string? FlagDirect, string? FlagActive, string? DealerScale, string? Remark);
+    string? DirectorName, string? DirectorPhoneNo, string? DirectorEmail, string? ContactName, string? FlagDirect, string? FlagActive, string? DealerScale, string? Remark,
+    // Các cột còn lại của lưới import FrmDealer (FrmDealer.cs:487-536); xem DealerImportRules.
+    string? GarageAddress = null, string? GaragePhoneNo = null, string? GarageFaxNo = null,
+    string? SalesManagerName = null, string? SalesManagerPhoneNo = null, string? SalesManagerEmail = null,
+    string? GarageManagerName = null, string? GarageManagerPhoneNo = null, string? GarageManagerEmail = null,
+    string? Signer = null, string? SignerPosition = null, string? CtrNoSigner = null, string? CtrNoSignerPosition = null,
+    string? DealerAddress01 = null, string? DealerAddress02 = null, string? DealerAddress03 = null, string? DealerAddress04 = null, string? DealerAddress05 = null,
+    string? FlagTCG = null, string? FlagOrdTCG = null, string? HTCStaffInCharge = null,
+    string? FlagAutoLXX = null, string? FlagAutoMapVIN = null, string? FlagAutoSOAppr = null);
 record DealerDto(string DealerCode, string DealerName, string? FlagDealerHTC,
     // #349: hai ma dinh danh HCC — du lieu MASTER; o nguon chi duoc DOC de dung payload HCC.
     string? OrgHCCID, string? NetworkHCCID,
@@ -213,13 +221,13 @@ record TransMinDto(string DealerCode, string TransporterCode, List<TransMinCarDt
 record TmActionDto(string? FilePath = null);
 record HolidayDto(DateTime? Date, bool IsHoliday, string? Description);
 record HolidayResetDto(int? Year, List<int>? WeekendDays);
-record TransPlanDto(string VINPlan, string? Vin, string ModelCode, string DealerCode, string? StorageCode, string? FProvinceCode, string? TProvinceCode, string? TransporterCode, DateTime? ExpectedDate, string? FDistrictCode = null, string? TDistrictCode = null, string? FlagRealVin = null, string? CarId = null, DateTime? CQStartDate = null, string? TPType = null, string? RefNo = null, string? SpecCode = null, string? ColorCode = null, string? CreatedBy = null);
+record TransPlanDto(string VINPlan, string? Vin, string ModelCode, string DealerCode, string? StorageCode, string? FProvinceCode, string? TProvinceCode, string? TransporterCode, DateTime? ExpectedDate, string? FDistrictCode = null, string? TDistrictCode = null, string? FlagRealVin = null, string? CarId = null, DateTime? CQStartDate = null, string? TPType = null, string? RefNo = null, string? SpecCode = null, string? ColorCode = null, string? CreatedBy = null, string? LCTemp = null);
 record TranspPlanUpdateByKeHoachDto(DateTime? ExpectedDate, string? StorageCode);
 record TranspPlanUpdateByLogisticDto(string? TransporterCode, string? FProvinceCode, string? FDistrictCode, string? TProvinceCode, string? TDistrictCode, string? TransporterStatus);
 record TranspPlanUpdateByBanHangDto(string TPStatus, string? CarId, DateTime? CQStartDate, string DealerCode);
 record RetrieveReqCarDto(string Vin, string? StorageCode, string? TranspReqType = null, string? RefOrdNo = null, string? CarId = null);
 record RetrieveReqDto(string DealerCode, string TransporterCode, string? Reason, List<RetrieveReqCarDto>? Cars, string? TranspReqType, string? TransportContractNo = null);
-record VinPairDto(string FVIN, string RVIN);
+record VinPairDto(string FVIN, string RVIN, bool Confirm = false);
 record MapVinDto(List<VinPairDto>? Pairs);
 record VinPackingRowDto(string Vin, string? LoaiThung, string? ActualSpec, string? SerialNo, DateTime? InspectionDate);
 record VinPackingDto(List<VinPackingRowDto>? Items);
@@ -1068,8 +1076,8 @@ record PiDto(string? RefNo, DateTime? ProductionMonth, DateTime? OrderMonth, Dat
 record LcDto(string LCNo, string ContractNo, string BankName, decimal Amount, DateTime? OpenDate, DateTime? ExpiryDate);
 record TkhqPLDto(string PackingListNo, DateTime? ShippingDateEnd);
 record TkhqDto(string DeclarationNo, string ContractNo, string? PortCode, DateTime? OpenDate, string? Remark, List<TkhqPLDto>? PLs);
-record DeliveryOrderCarDto(string Vin, string? ModelCode, string? ColorCode, string? StorageCode, DateTime? DeliveryExpectDate, string? DeliveryVIN = null, DateTime? TransportMinutesExpectedDate = null, string? ConfirmRemark = null, string? DlrCtrNo = null, string? DealerCode = null, string? DealerName = null, decimal? PaymentPercent = null, decimal? GrtPercent = null, string? BankGrtNo = null, decimal? UnitPriceActual = null);
-record DeliveryOrderDto(string DealerCode, List<DeliveryOrderCarDto>? Cars, string? DealerName = null, DateTime? ApprovedDate = null, string? ApprovedBy = null, DateTime? LogLUDateTime = null, string? LogLUBy = null);
+record DeliveryOrderCarDto(string Vin, string? ModelCode, string? ColorCode, string? StorageCode, DateTime? DeliveryExpectDate, string? DeliveryVIN = null, DateTime? TransportMinutesExpectedDate = null, string? ConfirmRemark = null, string? DlrCtrNo = null, string? DealerCode = null, string? DealerName = null, decimal? PaymentPercent = null, decimal? GrtPercent = null, string? BankGrtNo = null, decimal? UnitPriceActual = null, string? CarId = null, DateTime? DeliveryOutDate = null, string? DeliveryRemark = null);
+record DeliveryOrderDto(string DealerCode, List<DeliveryOrderCarDto>? Cars, string? DealerName = null, DateTime? ApprovedDate = null, string? ApprovedBy = null, DateTime? LogLUDateTime = null, string? LogLUBy = null, string? DeliveryAddress = null, string? TransportCompanyName = null, string? TransportCompanyPhoneNo = null, string? TransportCompanyFaxNo = null);
 record DoCreateAutoDto(string? D4CDONo, string? D4CDOType, string? TransportCompanyName = null, string? TransportCompanyPhoneNo = null, string? TransportCompanyFaxNo = null);
 record DoEditDatesDto(List<DoEditDateRowDto>? Lines);
 // Duyệt lệnh giao: nguồn dùng MỘT hàm cho cả duyệt và không-duyệt (cờ `bApprove`).
@@ -1106,8 +1114,9 @@ record SoFlagDoneDto(string? SOCode, string? FlagPmtDelayDone);
 record InsReqVinRow(string Vin, string RefOrdType, string? RefOrdNo, string? DtlStatus, DateTime? CreatedAt, string? LocationFrom, string? LocationTo);
 record Dms40ApproveDto(string? RuleType);
 record SoRenameDto(string? NewSoCode);
-record DealerDealCarDto(string CarId, string? CusInvoiceNo, DateTime? CusInvoiceDate, decimal PriceAFVAT, DateTime? LogLUDateTime = null, string? LogLUBy = null, string? OS_HDDT_InvoiceLink = null, string? OS_HDDT_InvoiceCode = null, DateTime? CreatedDate = null, string? CreatedBy = null);
-record DealerDealDto(string DealerCode, string? DealNoUser, string CustomerCodeBuyer, string? CustomerCodeDriver, string? CustomerCodeHolder, string? DlrContractNo, string SalesType, string? FlagPDI, string? ReasonNotPDI, List<DealerDealCarDto>? Cars, string? BankCode = null, string? BankName = null, string? PmtType = null, DateTime? CreatedDate = null);
+public record DealerDealFileDto(string? DlsFilePath, string? DlsFileName, string? DlsFileType = null, string? DlsRemark = null);
+public record DealerDealCarDto(string CarId, string? CusInvoiceNo, DateTime? CusInvoiceDate, decimal PriceAFVAT, DateTime? LogLUDateTime = null, string? LogLUBy = null, string? OS_HDDT_InvoiceLink = null, string? OS_HDDT_InvoiceCode = null, DateTime? CreatedDate = null, string? CreatedBy = null, string? CtrCarId = null);
+public record DealerDealDto(string DealerCode, string? DealNoUser, string CustomerCodeBuyer, string? CustomerCodeDriver, string? CustomerCodeHolder, string? DlrContractNo, string SalesType, string? FlagPDI, string? ReasonNotPDI, List<DealerDealCarDto>? Cars, string? BankCode = null, string? BankName = null, string? PmtType = null, DateTime? CreatedDate = null, bool? ConfirmColorMismatch = null, DateTime? DealDate = null, List<DealerDealFileDto>? AttachFiles = null);
 record DealToDealerDto(string DealerCode, string DealerCodeBuyer, string? DealNoUser, string? SalesManCode, List<DealerDealCarDto>? Cars);
 record EditDealKhgdDto(List<EditDealKhgdRowDto>? Rows);
 record EditDealSalesTypeRowDto(string? DealNo, string? SalesType);
@@ -1206,7 +1215,7 @@ record StoFMaintainDto(string MtnType, List<StoFMaintainCarDto>? Cars);
 record StoFMaintainStepDto(string? Remark);
 /// <summary>#B07: một dòng kết quả đánh giá bảo trì (`StoF_Maintain_SaveEval_New20181115`).</summary>
 record StoFMaintainEvalLineDto(string? VIN, string? BeforeMtnStatusMain, string? AfterMtnStatusMain, string? UserCodeMtn, decimal? MapLatitude, decimal? MapLongitude, string? Remark);
-record StoFMaintainEvalDto(List<StoFMaintainEvalLineDto>? Lines);
+record StoFMaintainEvalDto(List<StoFMaintainEvalLineDto>? Lines, List<MiniHTC.Modules.Legacy.StoFMaintainEvalMix>? Mixes = null);
 record SalesPolicyLineDto(string? DealerCode, string? YearOfManufacture, decimal AmountSupport, string? Remark);
 record SalesPolicyDto(string SPNo, string? SPSRType, string? SPSRRoot, string? FormBusinessSupportCode, DateTime? StartDate, DateTime? EndDate, string? FlagMstValid, string? Remark, string? FilePath, List<SalesPolicyLineDto>? Details);
 record SalesPolicyCancelDto(List<string>? SPSRCodes);
@@ -2658,7 +2667,10 @@ record SPSupportRetailImportDto(List<SPSupportRetailRowDto>? Rows);
 record SPSupportRetailEditDto(decimal AmountSupport, DateTime? DateSupport, string? PRDiscountNo, DateTime? HTCDatePayment, decimal? AmountHTCAppr, string? Remark, string? LogLUBy = null);
 record DealerDealAttachRowDto(string? DealNo, string? FileNameNew, string? FilePathNew);
 record DealerDealAttachBatchDto(List<DealerDealAttachRowDto>? Rows);
-record DealerContractFormDto(string? DealerCode, string? ContractFNo, string? ContractFName, string? FlagActive);
+public record DealerContractFormDto(string? DealerCode, string? ContractFNo, string? ContractFName, string? FlagActive,
+    string? Note = null, string? Promotion = null, string? TimePayment = null, string? MethodPayment = null, string? TimeAndAddressDelivery = null,
+    string? TimeOwnerTransfer = null, string? RightAndResponsibilityPartySeller = null, string? RightAndResponsibilityPartyBuyer = null,
+    string? Warrantly = null, string? OtherTerms = null);
 record GrtDeferredEditDto(List<GrtDeferredRowDto>? Lines);
 record GrtDeferredRowDto(string? VIN, int DeferredPaymentDays);
 record GrtUpdateDto(string? BankGuaranteeNo, DateTime? DateExpired, DateTime? DiscountPmtDate, decimal? DiscountPmtValue, DateTime? DateRecieveGrtRoot, decimal? Fee);
@@ -2976,18 +2988,18 @@ record VibBankFileDto(string? RefBankCode, string? TransactionID, string? LoanTy
 record BankingTransUpdateDto(string? BkTransBankStatus, string? BankRemark, string? RefBankCode, string? LDNo, decimal? DisbursementAmount, DateTime? DisbursementDate, string? DisbursementTerm, decimal? DisbursementInterestRate, string? MDNo, decimal? GrtAmount, DateTime? GrtDateStart, DateTime? GrtDateEnd, string? GrtTerm, decimal? GrtFee, DateTime? GrtLatePmtDate, string? LCNo, decimal? LCAmount, DateTime? LCStartDate, DateTime? LCEndDate, List<BankingTransFileDto>? Files);
 record BankingTransDto(string BankCode, string BkTransType, DateTime? DisbursementDate, decimal AmountDisbursed, decimal TotalAmount, string? Remark, string? DealerCode = null, string? BizResNumber = null);
 // ---- #137: DTO 12 bảng vệ tinh của đề nghị GD ngân hàng (RQ_BankingTransactions_SaveX_20220817) ----
-record RqBtPmtDto(string? BkTransType, string? PaymentNo, string? PaymentType, string? DisbursementType, decimal TransferAmount, int LoanPeriod, DateTime? LoanPeriodDate, string? TransferRemark, decimal InterestRate, string? ReceivingUnit, string? BankAccountReceive, string? BankNameReceive, string? ProvinceName, string? Remark, DateTime? DisbursementRequestDate, DateTime? FirstInterestPmtDate, string? CreditContractNo, DateTime? CreditContractDate, string? Purpose, string? InvoiceNo, string? Representative, string? FlagAuthority, string? AuthorityInfo, string? PaymentAccount, string? PaymentBankCode, decimal LoanLimit, decimal AmountDisbursed);
-record RqBtPmtDtlDto(string? BkTransType, string? CarId, string? DlrCtrNo, decimal PmtPercent, decimal PmtAmount, decimal AmountActual, string? HTCInvoiceNo);
-record RqBtPmtLCDto(string? BkTransType, string? PaymentType, string? DisbursementType, int LoanPeriod, DateTime? LoanPeriodDate, decimal InterestRate, string? Remark, string? LDNo, DateTime? DisbursermentDate, decimal DisbursementAmount);
-record RqBtPmtLCDtlDto(string? BkTransType, string? BankGuaranteeNo, string? DealerCode, string? BankCode, DateTime? DateOpen, DateTime? DateExpired, decimal Amount, decimal AmountPmt, decimal AmountDisbursement);
-record RqBtGrtDto(string? BkTransType, string? GuaranteeType, decimal TotalAmount, DateTime? DateExpiredValue, string? GrtForm, string? GrtReceive, string? GrtReceiveAddress, string? BizResNumber, string? GrtRecPerson, string? GrtRecPosition, string? GrtRecDepartment, string? GrtRecPersonAddress, DateTime? DisbursementRequestDate);
-record RqBtGrtDtlDto(string? BkTransType, string? CarId, string? DlrCtrNo, decimal GrtPercent, decimal GrtAmount, decimal AmountActual);
-record RqBtGrtLCDto(string? BkTransType, string? GrtLCType, decimal TotalAmount, string? PaymentNo, decimal AmountLCUT, decimal ProportionLCUT, DateTime? DateTTCLCUTValue, DateTime? DateLCUTValue, string? BankCodeLCUT, string? BankAccountLCUT, decimal AmountLCUP, decimal ProportionLCUP, DateTime? DateTTCLCUPValue, DateTime? DateLCUPValue, DateTime? DateStart, DateTime? DateEnd, string? ValidBank, string? GrtLCReceive, string? GrtLCReceiveAddress, string? BizResNumber, string? GrtLCRecPersonAddress, string? BankLCNo = null, decimal? BankTotalAmount = null, DateTime? BankDateStart = null, DateTime? BankDateEnd = null);
-record RqBtGrtLCDtlDto(string? BkTransType, string? CarId, string? DlrCtrNo, decimal GrtPercent, decimal GrtAmount, decimal AmountActual);
-record RqBtWrtDto(string? BkTransType, string? AdditionalMarginFlag, decimal AdditionalMarginAmout, string? AdditionalMarginRemark, string? CreditAmountFlag, decimal CreditAmount, string? CreditAmountRemark, string? OtherFlag, decimal OtherAmount, string? OtherRemark, string? AssetGrtFlag, decimal TotalAssetAmount, decimal TotalAssetGrtAmount);
-record RqBtWrtDtlDto(string? BkTransType, string? CarId, string? DlrCtrNo, decimal AmountActual);
-record RqBtCtrDto(string? DlrCtrNo, string? SpecCode, DateTime? ContractDate, string? BkTransCtrPcpNo, DateTime? BkTransCtrPcpDate, string? AssemblyStatus, decimal Qty, decimal UnitPrice, decimal Amount);
-record RqBtWrtCtrDto(string? DlrCtrNo, string? SpecCode, DateTime? ContractDate, string? BkTransCtrPcpNo, DateTime? BkTransCtrPcpDate, string? AssemblyStatus, decimal Qty, decimal UnitPrice, decimal Amount, decimal LTV, decimal GrtValue, DateTime? BkTransCtrDate);
+public record RqBtPmtDto(string? BkTransType, string? PaymentNo, string? PaymentType, string? DisbursementType, decimal TransferAmount, int LoanPeriod, DateTime? LoanPeriodDate, string? TransferRemark, decimal InterestRate, string? ReceivingUnit, string? BankAccountReceive, string? BankNameReceive, string? ProvinceName, string? Remark, DateTime? DisbursementRequestDate, DateTime? FirstInterestPmtDate, string? CreditContractNo, DateTime? CreditContractDate, string? Purpose, string? InvoiceNo, string? Representative, string? FlagAuthority, string? AuthorityInfo, string? PaymentAccount, string? PaymentBankCode, decimal? LoanLimit, decimal? AmountDisbursed);
+public record RqBtPmtDtlDto(string? BkTransType, string? CarId, string? DlrCtrNo, decimal PmtPercent, decimal PmtAmount, decimal AmountActual, string? HTCInvoiceNo);
+public record RqBtPmtLCDto(string? BkTransType, string? PaymentType, string? DisbursementType, int? LoanPeriod, DateTime? LoanPeriodDate, decimal? InterestRate, string? Remark, string? LDNo, DateTime? DisbursermentDate, decimal DisbursementAmount);
+public record RqBtPmtLCDtlDto(string? BkTransType, string? BankGuaranteeNo, string? DealerCode, string? BankCode, DateTime? DateOpen, DateTime? DateExpired, decimal Amount, decimal AmountPmt, decimal? AmountDisbursement);
+public record RqBtGrtDto(string? BkTransType, string? GuaranteeType, decimal TotalAmount, DateTime? DateExpiredValue, string? GrtForm, string? GrtReceive, string? GrtReceiveAddress, string? BizResNumber, string? GrtRecPerson, string? GrtRecPosition, string? GrtRecDepartment, string? GrtRecPersonAddress, DateTime? DisbursementRequestDate);
+public record RqBtGrtDtlDto(string? BkTransType, string? CarId, string? DlrCtrNo, decimal GrtPercent, decimal GrtAmount, decimal AmountActual);
+public record RqBtGrtLCDto(string? BkTransType, string? GrtLCType, decimal TotalAmount, string? PaymentNo, decimal AmountLCUT, decimal ProportionLCUT, DateTime? DateTTCLCUTValue, DateTime? DateLCUTValue, string? BankCodeLCUT, string? BankAccountLCUT, decimal AmountLCUP, decimal ProportionLCUP, DateTime? DateTTCLCUPValue, DateTime? DateLCUPValue, DateTime? DateStart, DateTime? DateEnd, string? ValidBank, string? GrtLCReceive, string? GrtLCReceiveAddress, string? BizResNumber, string? GrtLCRecPersonAddress, string? BankLCNo = null, decimal? BankTotalAmount = null, DateTime? BankDateStart = null, DateTime? BankDateEnd = null);
+public record RqBtGrtLCDtlDto(string? BkTransType, string? CarId, string? DlrCtrNo, decimal GrtPercent, decimal GrtAmount, decimal AmountActual);
+public record RqBtWrtDto(string? BkTransType, string? AdditionalMarginFlag, decimal? AdditionalMarginAmout, string? AdditionalMarginRemark, string? CreditAmountFlag, decimal? CreditAmount, string? CreditAmountRemark, string? OtherFlag, decimal? OtherAmount, string? OtherRemark, string? AssetGrtFlag, decimal TotalAssetAmount, decimal TotalAssetGrtAmount);
+public record RqBtWrtDtlDto(string? BkTransType, string? CarId, string? DlrCtrNo, decimal AmountActual);
+public record RqBtCtrDto(string? DlrCtrNo, string? SpecCode, DateTime? ContractDate, string? BkTransCtrPcpNo, DateTime? BkTransCtrPcpDate, string? AssemblyStatus, decimal Qty, decimal UnitPrice, decimal Amount);
+public record RqBtWrtCtrDto(string? DlrCtrNo, string? SpecCode, DateTime? ContractDate, string? BkTransCtrPcpNo, DateTime? BkTransCtrPcpDate, string? AssemblyStatus, decimal Qty, decimal UnitPrice, decimal Amount, decimal LTV, decimal GrtValue, DateTime? BkTransCtrDate);
 // ---- #160: DTO duyệt DÒNG đề nghị giao hồ sơ xe ----
 record ReqInvoiceDtlApproveDto(List<string>? Vins);
 
@@ -3061,7 +3073,7 @@ record PmtStorageDtlDto(string VIN, string? CarId, string? StorageCodeInit, Date
 record PmtStorageDto(string? PmtMonth, decimal VAT, List<PmtStorageDtlDto>? Details);
 record PmtPdiDtlDto(string VIN, string? CarId, DateTime? StoreDate, string? StorageCodeInit, DateTime? DlvStartDate, string? DlvMnNo, string? DealerCode, decimal CostInCheck, decimal CostOutCheck, DateTime? DeliveryOutDate = null, string? ModelCode = null, string? SpecCode = null, decimal? TotalPrice = null, string? EngineNo = null);
 record PmtPdiDto(string? PmtMonth, decimal AmountVAT, List<PmtPdiDtlDto>? Details);
-record RqBtDetailDto(RqBtPmtDto? Pmt, List<RqBtPmtDtlDto>? PmtDtls, RqBtPmtLCDto? PmtLC, List<RqBtPmtLCDtlDto>? PmtLCDtls, RqBtGrtDto? Grt, List<RqBtGrtDtlDto>? GrtDtls, RqBtGrtLCDto? GrtLC, List<RqBtGrtLCDtlDto>? GrtLCDtls, RqBtWrtDto? Wrt, List<RqBtWrtDtlDto>? WrtDtls, List<RqBtCtrDto>? Ctrs, List<RqBtWrtCtrDto>? WrtCtrs);
+public record RqBtDetailDto(RqBtPmtDto? Pmt, List<RqBtPmtDtlDto>? PmtDtls, RqBtPmtLCDto? PmtLC, List<RqBtPmtLCDtlDto>? PmtLCDtls, RqBtGrtDto? Grt, List<RqBtGrtDtlDto>? GrtDtls, RqBtGrtLCDto? GrtLC, List<RqBtGrtLCDtlDto>? GrtLCDtls, RqBtWrtDto? Wrt, List<RqBtWrtDtlDto>? WrtDtls, List<RqBtCtrDto>? Ctrs, List<RqBtWrtCtrDto>? WrtCtrs);
 
 record DlvMinutesDto(string VIN, string? FProvinceCode, string? TProvinceCode, string? FDistrictCode, string? TDistrictCode, string TransporterCode, string? DriverCode, DateTime? DlvStartDate, DateTime? DlvEndDate, Dictionary<string, bool>? Checklist, string? TFVCode = null, string? FGPSDvStatus = null, DateTime? ExpectedDlvEndDate = null, DateTime? MTFHExpectedDlvEndDate = null, string? DeliveryOrderNo = null, string? CreatedBy = null);
 record HtmvPdiCarDto(string VIN, string? ColorCode, string? SpecCode, string? LCTemp, string? RefNo, string? ProductionMonth, string? EngineNo);
@@ -3094,7 +3106,7 @@ record DealerContractUpdateDto(string? FtColsUpd, string? BankCodeMD = null, str
 record DmsSelectBankMDDto(string? BankCodeMD, string? FlagDlrCtrAdjust);
 // HTC duyệt 2 cấp (Level 1|2) hoặc từ chối — theo TConst.HTCSignStatus.
 record DmsHtcApproveDto(int Level = 1, bool Reject = false, string? Remark = null, string? FilePath = null);
-record DmsDlrApproveDto(string? Remark = null, string? FilePath = null, bool SendMail = false);
+record DmsDlrApproveDto(string? Remark = null, string? FilePath = null, bool SendMail = false, string? SignedFileBase64 = null);
 record DmsCtrCancelDto(string? Remark = null);
 record DmsCancelMinutesDto(string DlrCtrNo, string? Remark, string? FlagIsDelete, string? DealerCode = null, string? FileName = null, string? FilePath = null);
 record CancelMinutesUpdateDto(string? FtColsUpd, string? FilePath);

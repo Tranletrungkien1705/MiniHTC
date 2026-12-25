@@ -777,7 +777,6 @@ public static class ReportModuleWave11Endpoints
             regByProvYear.TryGetValue((pCode.ToUpperInvariant(), y3.ToString(CultureInfo.InvariantCulture)), out var r3);
             regByProvYear.TryGetValue((pCode.ToUpperInvariant(), y2.ToString(CultureInfo.InvariantCulture)), out var r2);
             regByProvYear.TryGetValue((pCode.ToUpperInvariant(), y1.ToString(CultureInfo.InvariantCulture)), out var r1);
-            regByProvYear.TryGetValue((pCode.ToUpperInvariant(), yearRpt.ToString(CultureInfo.InvariantCulture)), out var rNow);
 
             specRows.Add(new ExpectedTargetSpecRow
             {
@@ -804,126 +803,16 @@ public static class ReportModuleWave11Endpoints
                 TongDungLuongThiTruong_YM2 = r2?.TotalAmount ?? 0m,
                 SoLuongXe_YM1 = r1?.Qty ?? 0m,
                 ThiPhan_YM1 = r1?.RegistPercent ?? 0m,
-                TongDungLuongThiTruong_YM1 = r1?.TotalAmount ?? 0m,
-                DungLuongThiTruong_YN = rNow?.TotalAmount ?? 0m
+                TongDungLuongThiTruong_YM1 = r1?.TotalAmount ?? 0m
             });
         }
 
-        // Tính tỷ trọng cả nước & dung lượng thị trường theo công thức Rpt_SalesExpectedTarget_Calc
-        var sumKh3 = specRows.Sum(x => x.TongSLKHMuaXeTaiTinh_YM3);
-        var sumKh2 = specRows.Sum(x => x.TongSLKHMuaXeTaiTinh_YM2);
-        var sumKh1 = specRows.Sum(x => x.TongSLKHMuaXeTaiTinh_YM1);
-        var sumDl3 = specRows.Sum(x => x.TongDungLuongThiTruong_YM3);
-        var sumDl2 = specRows.Sum(x => x.TongDungLuongThiTruong_YM2);
-        var sumDl1 = specRows.Sum(x => x.TongDungLuongThiTruong_YM1);
-
-        foreach (var x in specRows)
-        {
-            x.TyTrongSoCaNuoc_YM3 = sumKh3 == 0 ? 0m : Math.Round(x.TongSLKHMuaXeTaiTinh_YM3 / sumKh3 * 100m, 2);
-            x.TLKhaiThacDLSanLuongTaiTinh_YM3 = x.TongSLKHMuaXeTaiTinh_YM3 == 0 ? 0m : Math.Round(x.TongSLXeDLBanRa_YM3 / x.TongSLKHMuaXeTaiTinh_YM3 * 100m, 2);
-
-            x.TyTrongSoCaNuoc_YM2 = sumKh2 == 0 ? 0m : Math.Round(x.TongSLKHMuaXeTaiTinh_YM2 / sumKh2 * 100m, 2);
-            x.TLKhaiThacDLSanLuongTaiTinh_YM2 = x.TongSLKHMuaXeTaiTinh_YM2 == 0 ? 0m : Math.Round(x.TongSLXeDLBanRa_YM2 / x.TongSLKHMuaXeTaiTinh_YM2 * 100m, 2);
-
-            x.TyTrongSoCaNuoc_YM1 = sumKh1 == 0 ? 0m : Math.Round(x.TongSLKHMuaXeTaiTinh_YM1 / sumKh1 * 100m, 2);
-            x.TLKhaiThacDLSanLuongTaiTinh_YM1 = x.TongSLKHMuaXeTaiTinh_YM1 == 0 ? 0m : Math.Round(x.TongSLXeDLBanRa_YM1 / x.TongSLKHMuaXeTaiTinh_YM1 * 100m, 2);
-
-            x.TrungBinhTyTrongSoCaNuoc = Math.Round((x.TyTrongSoCaNuoc_YM3 + x.TyTrongSoCaNuoc_YM2 + x.TyTrongSoCaNuoc_YM1) / 3m, 2);
-            x.DungLuongTTTheoMucTieu = Math.Round(totalSaleAmount * x.TrungBinhTyTrongSoCaNuoc / 100m, 2);
-            x.MaxTLSLXeTongXeTaiTinh = Math.Max(x.TLKhaiThacDLSanLuongTaiTinh_YM3, Math.Max(x.TLKhaiThacDLSanLuongTaiTinh_YM2, x.TLKhaiThacDLSanLuongTaiTinh_YM1));
-            x.TBTLSLXeTongXeTaiTinh = Math.Round((x.TLKhaiThacDLSanLuongTaiTinh_YM3 + x.TLKhaiThacDLSanLuongTaiTinh_YM2 + x.TLKhaiThacDLSanLuongTaiTinh_YM1) / 3m, 2);
-            x.TLKhaiThacSanLuongInit = Math.Round((x.TLKhaiThacDLSanLuongTaiTinh_YM2 + x.TLKhaiThacDLSanLuongTaiTinh_YM1) / 2m, 2);
-            x.TLKhaiThacSanLuongActual = x.TLKhaiThacSanLuongInit;
-            x.CTKVDLTheoDMS = Math.Round(x.DungLuongTTTheoMucTieu * x.TLKhaiThacSanLuongActual / 100m, 2);
-
-            x.TTDongGopDSTheoTinh_YM3 = sumDl3 == 0 ? 0m : Math.Round(x.TongDungLuongThiTruong_YM3 / sumDl3 * 100m, 2);
-            x.TTDongGopDSTheoTinh_YM2 = sumDl2 == 0 ? 0m : Math.Round(x.TongDungLuongThiTruong_YM2 / sumDl2 * 100m, 2);
-            x.TTDongGopDSTheoTinh_YM1 = sumDl1 == 0 ? 0m : Math.Round(x.TongDungLuongThiTruong_YM1 / sumDl1 * 100m, 2);
-
-            x.MucTieuThiPhanInit_YN = Math.Round((x.ThiPhan_YM1 + x.ThiPhan_YM2) / 2m, 2);
-            x.MucTieuThiPhanActual_YN = x.MucTieuThiPhanInit_YN;
-            x.TTDongGop_YN = Math.Round((x.TTDongGopDSTheoTinh_YM3 + x.TTDongGopDSTheoTinh_YM2 + x.TTDongGopDSTheoTinh_YM1) / 3m, 2);
-            x.ThiPhan_YN_YM1 = Math.Round(x.TTDongGop_YN - x.ThiPhan_YM1, 2);
-            if (x.DungLuongThiTruong_YN == 0)
-            {
-                var avgMkt = (x.TongDungLuongThiTruong_YM3 + x.TongDungLuongThiTruong_YM2 + x.TongDungLuongThiTruong_YM1) / 3m;
-                x.DungLuongThiTruong_YN = Math.Round(avgMkt * x.TTDongGop_YN / 100m, 0);
-            }
-            x.SanLuongXeTaiTinh_YN = Math.Round(x.DungLuongThiTruong_YN * x.MucTieuThiPhanActual_YN / 100m, 2);
-            x.CTKVTinhToan = Math.Round(x.SanLuongXeTaiTinh_YN * x.TLKhaiThacSanLuongActual / 100m, 2);
-            x.BinhQuanPA = Math.Round((x.CTKVTinhToan + x.CTKVDLTheoDMS) / 2m, 0);
-            x.DeXuatCTKV = Math.Max(x.BinhQuanPA, x.CTDLDangKy_YN);
-        }
-
-        var dtlRows = BuildExpectedTargetDtlFromSpecs(specRows, totalSaleAmount);
+        var yearNow = yearRpt.ToString(CultureInfo.InvariantCulture);
+        SalesExpectedTargetFormula.ApplyDealers(specRows, totalSaleAmount,
+            x => regByProvYear.TryGetValue((x.ProvinceCode.ToUpperInvariant(), yearNow), out var reg) ? reg.TotalAmount : 0m);
+        var dtlRows = SalesExpectedTargetFormula.BuildRegions(specRows, totalSaleAmount,
+            SalesExpectedTargetFormula.AverageTotalAmountByRegion(regInfos, provinces, areas, yearRpt), saving: false);
         return (dtlRows, specRows);
-    }
-
-    private static List<ExpectedTargetDtlRow> BuildExpectedTargetDtlFromSpecs(
-        List<ExpectedTargetSpecRow> specs, decimal totalSaleAmount)
-    {
-        ExpectedTargetDtlRow Agg(string areaRootCode, string areaRootName, IEnumerable<ExpectedTargetSpecRow> src)
-        {
-            var list = src.ToList();
-            var r = new ExpectedTargetDtlRow
-            {
-                AreaRootCode = areaRootCode,
-                AreaRootName = areaRootName,
-                TongSLXeDLBanRa_YM3 = list.Sum(x => x.TongSLXeDLBanRa_YM3),
-                TongSLXeDLBanRaTaiTinh_YM3 = list.Sum(x => x.TongSLXeDLBanRaTaiTinh_YM3),
-                TongSLKHMuaXeTaiTinh_YM3 = list.Sum(x => x.TongSLKHMuaXeTaiTinh_YM3),
-                TyTrongSoCaNuoc_YM3 = Math.Round(list.Sum(x => x.TyTrongSoCaNuoc_YM3), 2),
-                TongSLXeDLBanRa_YM2 = list.Sum(x => x.TongSLXeDLBanRa_YM2),
-                TongSLXeDLBanRaTaiTinh_YM2 = list.Sum(x => x.TongSLXeDLBanRaTaiTinh_YM2),
-                TongSLKHMuaXeTaiTinh_YM2 = list.Sum(x => x.TongSLKHMuaXeTaiTinh_YM2),
-                TyTrongSoCaNuoc_YM2 = Math.Round(list.Sum(x => x.TyTrongSoCaNuoc_YM2), 2),
-                TongSLXeDLBanRa_YM1 = list.Sum(x => x.TongSLXeDLBanRa_YM1),
-                TongSLXeDLBanRaTaiTinh_YM1 = list.Sum(x => x.TongSLXeDLBanRaTaiTinh_YM1),
-                TongSLKHMuaXeTaiTinh_YM1 = list.Sum(x => x.TongSLKHMuaXeTaiTinh_YM1),
-                TyTrongSoCaNuoc_YM1 = Math.Round(list.Sum(x => x.TyTrongSoCaNuoc_YM1), 2),
-                SoLuongXe_YM3 = list.Sum(x => x.SoLuongXe_YM3),
-                TongDungLuongThiTruong_YM3 = list.Sum(x => x.TongDungLuongThiTruong_YM3),
-                TTDongGopDSTheoTinh_YM3 = Math.Round(list.Sum(x => x.TTDongGopDSTheoTinh_YM3), 2),
-                SoLuongXe_YM2 = list.Sum(x => x.SoLuongXe_YM2),
-                TongDungLuongThiTruong_YM2 = list.Sum(x => x.TongDungLuongThiTruong_YM2),
-                TTDongGopDSTheoTinh_YM2 = Math.Round(list.Sum(x => x.TTDongGopDSTheoTinh_YM2), 2),
-                SoLuongXe_YM1 = list.Sum(x => x.SoLuongXe_YM1),
-                TongDungLuongThiTruong_YM1 = list.Sum(x => x.TongDungLuongThiTruong_YM1),
-                TTDongGopDSTheoTinh_YM1 = Math.Round(list.Sum(x => x.TTDongGopDSTheoTinh_YM1), 2),
-                DungLuongThiTruong_YN = list.Sum(x => x.DungLuongThiTruong_YN),
-                SanLuongXeTaiTinh_YN = Math.Round(list.Sum(x => x.SanLuongXeTaiTinh_YN), 2),
-                CTKVTinhToan = Math.Round(list.Sum(x => x.CTKVTinhToan), 2),
-                CTDLDangKy_YN = Math.Round(list.Sum(x => x.CTDLDangKy_YN), 2),
-                BinhQuanPA = Math.Round(list.Sum(x => x.BinhQuanPA), 2),
-                DeXuatCTKV = Math.Round(list.Sum(x => x.DeXuatCTKV), 2)
-            };
-            r.TLKhaiThacDLSanLuongTaiTinh_YM3 = r.TongSLKHMuaXeTaiTinh_YM3 == 0 ? 0m : Math.Round(r.TongSLXeDLBanRa_YM3 / r.TongSLKHMuaXeTaiTinh_YM3 * 100m, 2);
-            r.TLKhaiThacDLSanLuongTaiTinh_YM2 = r.TongSLKHMuaXeTaiTinh_YM2 == 0 ? 0m : Math.Round(r.TongSLXeDLBanRa_YM2 / r.TongSLKHMuaXeTaiTinh_YM2 * 100m, 2);
-            r.TLKhaiThacDLSanLuongTaiTinh_YM1 = r.TongSLKHMuaXeTaiTinh_YM1 == 0 ? 0m : Math.Round(r.TongSLXeDLBanRa_YM1 / r.TongSLKHMuaXeTaiTinh_YM1 * 100m, 2);
-            r.TrungBinhTyTrongSoCaNuoc = Math.Round((r.TyTrongSoCaNuoc_YM3 + r.TyTrongSoCaNuoc_YM2 + r.TyTrongSoCaNuoc_YM1) / 3m, 2);
-            r.DungLuongTTTheoMucTieu = Math.Round(totalSaleAmount * r.TrungBinhTyTrongSoCaNuoc / 100m, 2);
-            r.MaxTLSLXeTongXeTaiTinh = Math.Max(r.TLKhaiThacDLSanLuongTaiTinh_YM3, Math.Max(r.TLKhaiThacDLSanLuongTaiTinh_YM2, r.TLKhaiThacDLSanLuongTaiTinh_YM1));
-            r.TBTLSLXeTongXeTaiTinh = Math.Round((r.TLKhaiThacDLSanLuongTaiTinh_YM3 + r.TLKhaiThacDLSanLuongTaiTinh_YM2 + r.TLKhaiThacDLSanLuongTaiTinh_YM1) / 3m, 2);
-            r.TLKhaiThacSanLuongInit = Math.Round((r.TLKhaiThacDLSanLuongTaiTinh_YM2 + r.TLKhaiThacDLSanLuongTaiTinh_YM1) / 2m, 2);
-            r.TLKhaiThacSanLuongActual = r.TLKhaiThacSanLuongInit;
-            r.CTKVDLTheoDMS = Math.Round(r.DungLuongTTTheoMucTieu * r.TLKhaiThacSanLuongActual / 100m, 2);
-            r.ThiPhan_YM3 = list.Count == 0 ? 0m : Math.Round(list.Average(x => x.ThiPhan_YM3), 2);
-            r.ThiPhan_YM2 = list.Count == 0 ? 0m : Math.Round(list.Average(x => x.ThiPhan_YM2), 2);
-            r.ThiPhan_YM1 = list.Count == 0 ? 0m : Math.Round(list.Average(x => x.ThiPhan_YM1), 2);
-            r.MucTieuThiPhanInit_YN = Math.Round((r.ThiPhan_YM2 + r.ThiPhan_YM1) / 2m, 2);
-            r.MucTieuThiPhanActual_YN = r.MucTieuThiPhanInit_YN;
-            r.TTDongGop_YN = Math.Round((r.TTDongGopDSTheoTinh_YM3 + r.TTDongGopDSTheoTinh_YM2 + r.TTDongGopDSTheoTinh_YM1) / 3m, 2);
-            r.ThiPhan_YN_YM1 = Math.Round(r.TTDongGop_YN - r.ThiPhan_YM1, 2);
-            return r;
-        }
-
-        return new List<ExpectedTargetDtlRow>
-        {
-            Agg("MB", "MB", specs.Where(x => string.Equals(x.AreaRootCode, "MB", StringComparison.OrdinalIgnoreCase))),
-            Agg("MT", "MT", specs.Where(x => string.Equals(x.AreaRootCode, "MT", StringComparison.OrdinalIgnoreCase))),
-            Agg("MN", "MN", specs.Where(x => string.Equals(x.AreaRootCode, "MN", StringComparison.OrdinalIgnoreCase))),
-            Agg("ALL", "Cả nước", specs)
-        };
     }
 
     // =========================================================================
@@ -1140,7 +1029,7 @@ public static class ReportModuleWave11Endpoints
                     });
                 }
                 if (dtlList.Count == 0)
-                    dtlList = BuildExpectedTargetDtlFromSpecs(specList, head.TotalSaleAmount ?? 0m);
+                    dtlList = SalesExpectedTargetFormula.BuildRegions(specList, head.TotalSaleAmount ?? 0m, new Dictionary<string, decimal>(), saving: true);
             }
 
             return (null, head, dtlList, specList);
@@ -1207,6 +1096,8 @@ public static class ReportModuleWave11Endpoints
                 return Results.BadRequest(new { error = "ErrHTC.Rpt_SalesExpectedTarget_Save_InvalidValue", message = "Năm báo cáo hoặc tổng xe bán cả nước phải > 0." });
             if (dto.Specs == null || dto.Specs.Count == 0)
                 return Results.BadRequest(new { error = "ErrHTC.Rpt_SalesExpectedTarget_Save_Input_Rpt_SalesExpectedTargetSpecTblNotFound", message = "Danh sách chi tiết theo đại lý không được trống." });
+            if ((SalesExpectedTargetFormula.FindInvalidAdjustment(dto.Specs, dto.YearRpt) ?? SalesExpectedTargetProposal.FindInvalid(dto.Specs)) is { } invalidAdjustment)
+                return Results.BadRequest(new { error = "ErrHTC.Rpt_SalesExpectedTarget_Save_InvalidValue", message = invalidAdjustment });
 
             var who = user.Identity?.Name ?? user.FindFirstValue("sub") ?? "kien";
             var now = DateTime.UtcNow;
@@ -1218,15 +1109,16 @@ public static class ReportModuleWave11Endpoints
             var specsToSave = new List<ExpectedTargetSpecRow>();
             foreach (var s in dto.Specs)
             {
-                s.CTKVDLTheoDMS = Math.Round(s.DungLuongTTTheoMucTieu * s.TLKhaiThacSanLuongActual / 100m, 2);
-                s.SanLuongXeTaiTinh_YN = Math.Round(s.DungLuongThiTruong_YN * s.MucTieuThiPhanActual_YN / 100m, 2);
-                s.CTKVTinhToan = Math.Round(s.SanLuongXeTaiTinh_YN * s.TLKhaiThacSanLuongActual / 100m, 2);
-                s.BinhQuanPA = Math.Round((s.CTKVTinhToan + s.CTKVDLTheoDMS) / 2m, 0);
-                s.DeXuatCTKV = Math.Max(s.BinhQuanPA, s.CTDLDangKy_YN);
+                SalesExpectedTargetProposal.RecalculateForSave(s);
                 specsToSave.Add(s);
             }
-            var dtlRows = BuildExpectedTargetDtlFromSpecs(specsToSave, dto.TotalSaleAmount);
+            var averageTotalAmount = SalesExpectedTargetFormula.AverageTotalAmountByRegion(
+                await db.RegistrationInfos.AsNoTracking().Where(r => r.OrgId == t.OrgId).ToListAsync(),
+                await db.MstProvinces.AsNoTracking().Where(p => p.OrgId == t.OrgId).ToListAsync(),
+                await db.Areas.AsNoTracking().Where(a => a.OrgId == t.OrgId).ToListAsync(), dto.YearRpt);
+            var dtlRows = SalesExpectedTargetFormula.BuildRegions(specsToSave, dto.TotalSaleAmount, averageTotalAmount, saving: true);
 
+            await using var tx = await db.Database.BeginTransactionAsync();
             // Xoá 3 bảng chuẩn rồi chèn lại (1:1 _SaveX)
             var oldH = await db.SalesExpectedTargets.Where(x => x.OrgId == t.OrgId && x.RptSaleExpTgNo == rptNo).ToListAsync();
             var oldD = await db.SalesExpectedTargetDtls.Where(x => x.OrgId == t.OrgId && x.RptSaleExpTgNo == rptNo).ToListAsync();
@@ -1318,6 +1210,7 @@ public static class ReportModuleWave11Endpoints
             {
                 if (shouldClose) await conn.CloseAsync();
             }
+            await tx.CommitAsync();
 
             return Results.Ok(new
             {

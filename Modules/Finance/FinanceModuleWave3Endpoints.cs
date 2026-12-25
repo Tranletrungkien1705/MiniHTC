@@ -3,6 +3,7 @@ using System.Data.Common;
 using System.Globalization;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using MiniHTC.Data;
 
 namespace MiniHTC.Services;
@@ -452,16 +453,21 @@ public static class FinanceModuleWave3Endpoints
             return Results.Ok(new { master, details });
         });
 
-        g.MapPost("/htc-special-invoices", async (AppDbContext db, ClaimsPrincipal user, FinHtcSpecialInvoiceCreateDto dto) =>
+        g.MapPost("/htc-special-invoices", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, FinHtcSpecialInvoiceCreateDto dto) =>
         {
             await EnsureSchemaAsync(db);
-            var dealer = (dto.DealerCode ?? "").Trim();
-            if (string.IsNullOrEmpty(dealer))
-                return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_Special_InvalidDealerCode", "Mã đại lý (DealerCode) không được để trống.");
+            if (dto.HTCInvoiceCode?.Trim() is { Length: > 0 and < 5 })
+                return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_Special_InvalidHTCInvoiceCode", "Mã hóa đơn HTC (HTCInvoiceCode) phải có ít nhất 5 ký tự.");
+            var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
+            if (htcErr is not null) return htcErr;
 
             var invIdType = string.IsNullOrWhiteSpace(dto.InvoiceIDType) ? "OTHER" : dto.InvoiceIDType.Trim().ToUpperInvariant();
-            if (invIdType != "OTHER" && invIdType != "HTC" && invIdType != "HTCLD")
-                return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_Special_InvalidInvoiceIDType", $"Loại ký hiệu hóa đơn '{invIdType}' không hợp lệ.");
+            if (invIdType != "OTHER")
+                return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_Special_InvalidInvoiceIDType", $"Hóa đơn đặc biệt chỉ nhận loại ký hiệu 'OTHER' (đang chọn '{invIdType}').");
+
+            var dealer = (dto.DealerCode ?? "").Trim().ToUpperInvariant();
+            if (string.IsNullOrEmpty(dealer))
+                return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_Special_InvalidDealerCode", "Mã đại lý (DealerCode) không được để trống.");
 
             var details = dto.Details ?? new List<FinHtcSpecialInvoiceDetailDto>();
             if (details.Count == 0)
@@ -489,22 +495,17 @@ public static class FinanceModuleWave3Endpoints
             if (!ValidFlagisHTC.Contains(flagisHtc))
                 return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_InvalidFlagisHTC", "FlagisHTC chỉ nhận '1' (HTC) hoặc '2' (HTCLD).");
 
-            await using var tx = await conn.BeginTransactionAsync();
+            // Mở transaction qua EF để đọc CarVinMasters chung giao dịch với các bảng Fin_*
+            await using var efTx = await db.Database.BeginTransactionAsync();
+            var tx = efTx.GetDbTransaction();
             try
             {
                 var dupCode = await QuerySingleTxAsync(conn, tx, "SELECT HTCInvoiceCode FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", invCode));
                 if (dupCode is not null)
                     return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_Special_InvalidHTCInvoiceCode", $"Mã hóa đơn '{invCode}' đã tồn tại.");
 
-                foreach (var vin in seenVins)
-                {
-                    var dupVin = await QuerySingleTxAsync(conn, tx, @"
-                        SELECT d.VIN FROM Fin_VAT_HTCInvoiceDetail d
-                        INNER JOIN Fin_VAT_HTCInvoice m ON m.HTCInvoiceCode = d.HTCInvoiceCode
-                        WHERE UPPER(d.VIN) = @v AND m.FlagInvoice = '0' AND m.VatHTCStatus <> 'C'", ("@v", vin));
-                    if (dupVin is not null)
-                        return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_Special_ExistHTCInvoice", $"Số VIN '{vin}' đã có hóa đơn đặc biệt HTC đang hiệu lực.");
-                }
+                var (carErr, prices) = await HtcSpecialInvoiceGuard.CheckAsync(db, conn, tx, t.OrgId, dealer, seenVins);
+                if (carErr is not null) return Err(400, carErr.Code, carErr.Message);
 
                 decimal sumHang = 0m, sumThue = 0m, sumTt = 0m;
                 var computed = new List<(FinHtcSpecialInvoiceDetailDto Dto, string Vin, decimal VatRate, decimal PriceTt, decimal Thue, decimal DonGia)>();
@@ -512,7 +513,7 @@ public static class FinanceModuleWave3Endpoints
                 {
                     var vin = d.VIN!.Trim().ToUpperInvariant();
                     var vatRate = d.HTCVAT ?? dto.VAT ?? 10m;
-                    var priceTt = d.HTCUnitPrice ?? 0m;
+                    var priceTt = prices[vin] ?? 0m; // nguồn luôn ghi đè giá gửi lên bằng Car_Car.UnitPriceActual
                     // Công thức gốc FrmNewHTCSpecialInvoice.cs:471-475
                     var thue = Math.Round(priceTt / 100m * vatRate, 0, MidpointRounding.AwayFromZero);
                     var donGia = priceTt - thue;
@@ -563,16 +564,16 @@ public static class FinanceModuleWave3Endpoints
                         ("@now", now), ("@by", actor));
                 }
 
-                await tx.CommitAsync();
-                db.ChangeTracker.Clear();
-                return Results.Created($"/api/fin/htc-special-invoices/{invCode}",
-                    await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", invCode)));
+                await efTx.CommitAsync();
             }
             catch
             {
-                await tx.RollbackAsync();
+                await efTx.RollbackAsync();
                 throw;
             }
+            db.ChangeTracker.Clear();
+            return Results.Created($"/api/fin/htc-special-invoices/{invCode}",
+                await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", invCode)));
         });
 
         g.MapPut("/htc-special-invoices/{code}", async (string code, AppDbContext db, ClaimsPrincipal user, FinHtcSpecialInvoicePatchDto dto) =>

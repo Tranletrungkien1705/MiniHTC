@@ -4783,6 +4783,12 @@ export const SCREENS_CATALOG = [
     "badge": "port 1:1 FrmMngPlanTransport / FrmListPlanTransport — Sto_TranspPlan"
   },
   {
+    "file": "transplan-candidates.html",
+    "mod": "baseline",
+    "title": "VIN chờ lên kế hoạch vận tải",
+    "badge": "port FrmListPlanTransport — CarVINRearrGet"
+  },
+  {
     "file": "transporter.html",
     "mod": "baseline",
     "title": "Nhà vận tải",
@@ -5459,6 +5465,12 @@ export const SCREENS_CATALOG = [
     "mod": "warehouse",
     "title": "Tạo & Duyệt YCVT đóng thùng",
     "badge": "port 1:1 FrmNewRearCBTranspReq.cs — Sto_TranspReq / Sto_RearrangeCBDetail"
+  },
+  {
+    "file": "wh_mng_rearcb_transpreq.html",
+    "mod": "warehouse",
+    "title": "Quản lý YCVT đóng thùng",
+    "badge": "port 1:1 FrmMngRearCBTranspReq.cs — Sto_TranspReq_Get / Sto_TranspReq_Del"
   },
   {
     "file": "wh_new_rearcbsc.html",

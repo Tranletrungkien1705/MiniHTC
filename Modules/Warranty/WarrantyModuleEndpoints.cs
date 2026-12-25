@@ -289,63 +289,26 @@ public static class WarrantyModuleEndpoints
             if (qty <= 0)
                 return Results.BadRequest(new { error = "Số lượng xe phải lớn hơn 0." });
 
-            var vins = await db.CarVinMasters
-                .Where(v => v.OrgId == t.OrgId && (v.FlagActive == null || v.FlagActive == "1"))
-                .OrderBy(v => v.StoreDate).ThenBy(v => v.VIN)
-                .Select(v => new
-                {
-                    v.VIN,
-                    v.ModelCode,
-                    v.SpecCode,
-                    v.StoreDate,
-                    StorageDate = v.StoreDate.HasValue ? v.StoreDate.Value.ToString("yyyy-MM-dd") : "",
-                    Location = v.Location ?? v.StorageCodeCurrent ?? "HTMV"
-                }).ToListAsync();
-
-            var vinKeys = vins.Select(v => v.VIN).ToList();
-            var histTimes = await db.CarMaintenances
-                .Where(m => m.OrgId == t.OrgId && vinKeys.Contains(m.Vin))
-                .GroupBy(m => m.Vin)
-                .Select(g => new { Vin = g.Key, MaxTimes = g.Max(x => x.MtnTimes) })
-                .ToListAsync();
-            var timesMap = histTimes.ToDictionary(x => x.Vin, x => x.MaxTimes);
             var today = DateTime.Now.Date;
+            var types = await db.MstMaintainTypes.AsNoTracking().Where(x => x.OrgId == t.OrgId).ToListAsync();
+            var due = VinMaintainPeriodCalc.SelectDue(
+                await VinMaintainPeriodCalc.LoadPeriodsAsync(db, t.OrgId), types, tp, qty, today);
 
-            var computed = vins.Select(v =>
-            {
-                var currTimes = timesMap.TryGetValue(v.VIN, out var ct) ? ct : 0;
-                var nextTimes = currTimes + 1;
-                var nextDue = v.StoreDate.HasValue ? v.StoreDate.Value.Date.AddDays(30 * nextTimes) : today;
-                return new
-                {
-                    v.VIN,
-                    v.ModelCode,
-                    v.SpecCode,
-                    v.StorageDate,
-                    v.Location,
-                    currTimes,
-                    nextTimes,
-                    nextDue
-                };
-            })
-            .OrderBy(x => x.nextDue)
-            .ThenBy(x => x.VIN)
-            .Take(qty)
-            .ToList();
-
-            var rows = computed.Select((v, idx) => new
+            var rows = due.Select((v, idx) => new
             {
                 stt = idx + 1,
-                vinNo = v.VIN,
+                vinNo = v.Vin,
                 modelCode = v.ModelCode ?? "",
                 specCode = v.SpecCode ?? "",
-                storageDate = v.StorageDate,
-                location = v.Location,
-                mtnTp = tp == "PERMANENT" ? "PERMANENT" : tp,
-                mtnTimesCurr = v.currTimes,
-                mtnTimesNext = v.nextTimes,
-                dueDate = v.nextDue.ToString("yyyy-MM-dd"),
-                isDue = v.nextDue <= today
+                storageDate = v.StoreDate.ToString("yyyy-MM-dd"),
+                location = v.StorageCode ?? "HTMV",
+                mtnTp = VinMaintainPeriodCalc.ResolveMtnTp(types, v.ModelCode, v.MtnTimesNext) ?? "",
+                mtnTimesCurr = v.MtnTimes,
+                mtnTimesNext = v.MtnTimesNext,
+                mtnLastDate = v.MtnLastDate.ToString("yyyy-MM-dd"),
+                dueDate = v.MtnNextDate.ToString("yyyy-MM-dd"),
+                overDate = v.OverDate(today),
+                isDue = v.MtnNextDate <= today
             }).ToList();
 
             return Results.Ok(new { count = rows.Count, stoFMtnType = tp, rows });
@@ -360,28 +323,35 @@ public static class WarrantyModuleEndpoints
             if (vinList.Count == 0)
                 return Results.BadRequest(new { error = "Danh sách VIN import trống.", code = "ErrHTC.VIN_MaintainPeriod_CalcForImportVINMtntblTableBlank" });
 
-            var found = await db.CarVinMasters
-                .Where(v => v.OrgId == t.OrgId && vinList.Contains(v.VIN))
-                .Select(v => new { v.VIN, v.ModelCode, v.StoreDate, v.Location, v.StorageCodeCurrent })
-                .ToListAsync();
-            var map = found.GroupBy(x => x.VIN).ToDictionary(g => g.Key, g => g.First());
+            var map = (await VinMaintainPeriodCalc.LoadPeriodsAsync(db, t.OrgId, vinList)).ToDictionary(x => x.Vin);
+            var types = await db.MstMaintainTypes.AsNoTracking().Where(x => x.OrgId == t.OrgId).ToListAsync();
+            // Nguồn inner join VIN_MaintainPeriod: VIN không còn theo dõi trong kho thì không vào phiếu.
+            var found = vinList.Where(map.ContainsKey).Select(vin => map[vin])
+                .Select(p => new { Period = p, MtnTp = VinMaintainPeriodCalc.ResolveMtnTp(types, p.ModelCode, p.MtnTimesNext) })
+                .ToList();
 
-            var rows = vinList.Select((vin, idx) =>
-            {
-                map.TryGetValue(vin, out var info);
-                return new
+            var bad = found.FirstOrDefault(x => !VinMaintainPeriodCalc.IsImportTypeValid(tp, x.MtnTp));
+            if (bad != null)
+                return Results.BadRequest(new
                 {
-                    stt = idx + 1,
-                    vinNo = vin,
-                    modelCode = info?.ModelCode ?? "",
-                    storageDate = info?.StoreDate.HasValue == true ? info.StoreDate.Value.ToString("yyyy-MM-dd") : "",
-                    location = info?.Location ?? info?.StorageCodeCurrent ?? "",
-                    mtnTp = tp,
-                    foundInMaster = info != null
-                };
+                    error = $"VIN {bad.Period.Vin} (model {bad.Period.ModelCode}) có loại bảo dưỡng '{bad.MtnTp}', không khớp loại phiếu {tp}.",
+                    code = "ErrHTC.VIN_MaintainPeriod_CalcForImportVINMtn_InvalidMtnTp"
+                });
+
+            var rows = found.Select((x, idx) => new
+            {
+                stt = idx + 1,
+                vinNo = x.Period.Vin,
+                modelCode = x.Period.ModelCode ?? "",
+                storageDate = x.Period.StoreDate.ToString("yyyy-MM-dd"),
+                location = x.Period.StorageCode ?? "HTMV",
+                mtnTp = x.MtnTp ?? "",
+                mtnTimesNext = x.Period.MtnTimesNext,
+                dueDate = x.Period.MtnNextDate.ToString("yyyy-MM-dd"),
+                foundInMaster = true
             }).ToList();
 
-            return Results.Ok(new { count = rows.Count, rows });
+            return Results.Ok(new { count = rows.Count, rows, notFound = vinList.Where(v => !map.ContainsKey(v)).ToList() });
         });
 
         war.MapPost("/maint-slip-detail/save", async (MaintSlipDetailSaveDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>

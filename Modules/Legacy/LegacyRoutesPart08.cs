@@ -2707,13 +2707,7 @@ internal static partial class LegacyRoutesRegistry
         //     Qty_GoiYDatHang = Qty_TKBOCuoiKy + QtyTotal_HTC - Qty_TKBODauKy (zTemp.Report.cs:9145)
         //     Rtl_QtyTotal = tổng Rtl_QtyM{hiện tại/+1/+2} của BusinessPlanDtl đã duyệt A2/ACTUAL, đúng năm từng
         //       tháng (xử lý qua năm mới) (zTemp.Report.cs:9229).
-        //   (D) ĐƠN GIẢN HOÁ CÓ CHỦ ĐÍCH — nguồn nặng >500 dòng SQL/cột (nhiều bảng Car/Deal/Contract/Payment +
-        //       trạng thái back-order + tuổi tồn theo kỳ), KHÔNG port nguyên văn SQL trong 1 cụm:
-        //     Qty_TKBODauKy ~ số VIN tại đại lý (CarVinMasters.DealerCode) ĐÃ xuất kho (VinMyStatuses.DeliveryOutDate
-        //       khác null) mà CHƯA bán lẻ xong (không có DealerDealDetail.DeliveryDate khác null ứng với VIN đó).
-        //       Nguồn thật còn cộng back-order CHƯA map VIN + trừ số hủy hợp đồng theo tuổi tồn — KHÔNG port ở đây.
-        //     Qty_HDBL ~ số hợp đồng bán lẻ (DealerDealDetail FlagCurrent='1') CHƯA giao xe (DeliveryDate null).
-        //       Nguồn thật trừ thêm số hủy theo từng tuổi tồn (TonDauKy/PhatSinh/GiaoXe/Hủy) — KHÔNG port ở đây.
+        //     Qty_TKBODauKy, Qty_HDBL: xem `OrderSuggestionStockCalc` (dùng chung với /order-suggestion).
         //   (B) CỐ Ý BỎ: QtyTotal_Dealer — ĐÃ XÁC NHẬN là cột CHẾT ở nguồn LIVE (gán FieldName cho 2 cột lưới
         //       nhưng bị comment khỏi `listColTotal`/`listColDB` ở FrmBCGoiYDatHang.cs:335-338/389-399; không có
         //       SQL nào sinh cột này trong `Rpt_GoiYDatHangX` hiện hành, chỉ còn ở Backup/Delete). Không port (#540).
@@ -2755,24 +2749,14 @@ internal static partial class LegacyRoutesRegistry
                                       select new { d.DealerCode, cv.ModelCode, cv.SpecCode }).ToListAsync();
             if (modelF.Length > 0) retailLines = retailLines.Where(x => x.ModelCode == modelF).ToList();
 
-            // Qty_HDBL (ĐƠN GIẢN HOÁ) — hợp đồng bán lẻ hiện hành chưa giao xe
-            var hdblLines = await (from dd in db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && x.FlagCurrent == "1" && x.DeliveryDate == null)
-                                    join d in db.DealerDeals.Where(x => x.OrgId == t.OrgId) on dd.DealId equals d.Id
-                                    join cv in db.CarVinMasters.Where(x => x.OrgId == t.OrgId) on dd.VIN equals cv.VIN
-                                    select new { d.DealerCode, cv.ModelCode, cv.SpecCode }).ToListAsync();
-            if (dealerF.Length > 0) hdblLines = hdblLines.Where(x => x.DealerCode == dealerF).ToList();
-            if (modelF.Length > 0) hdblLines = hdblLines.Where(x => x.ModelCode == modelF).ToList();
-
-            // Qty_TKBODauKy (ĐƠN GIẢN HOÁ) — VIN đã xuất kho về đại lý, chưa bán lẻ xong
-            var deliveredVins = (await db.DealerDealDetails.Where(x => x.OrgId == t.OrgId && x.FlagCurrent == "1" && x.DeliveryDate != null && x.VIN != null)
-                .Select(x => x.VIN!).Distinct().ToListAsync()).ToHashSet();
-            var outboundVins = (await db.VinMyStatuses.Where(x => x.OrgId == t.OrgId && x.DeliveryOutDate != null)
-                .Select(x => x.VIN).ToListAsync()).ToHashSet();
-            var carQ = db.CarVinMasters.Where(x => x.OrgId == t.OrgId && x.DealerCode != null);
-            if (dealerF.Length > 0) carQ = carQ.Where(x => x.DealerCode == dealerF);
-            if (modelF.Length > 0) carQ = carQ.Where(x => x.ModelCode == modelF);
-            var dauKyLines = (await carQ.Select(x => new { x.VIN, x.DealerCode, x.ModelCode, x.SpecCode }).ToListAsync())
-                .Where(x => outboundVins.Contains(x.VIN) && !deliveredVins.Contains(x.VIN)).ToList();
+            // Qty_HDBL và Qty_TKBODauKy — tồn HĐ bán lẻ, tồn kho + back-order đầu kỳ
+            var stockDealers = await db.Dealers.Where(x => x.OrgId == t.OrgId && (dealerF.Length == 0 || x.DealerCode == dealerF))
+                .Select(x => x.DealerCode).ToListAsync();
+            var stock = await OrderSuggestionStockCalc.LoadAsync(db, t.OrgId, stockDealers, DateTime.Now);
+            var hdblLines = stock.RetailContractBacklog.Where(x => modelF.Length == 0 || x.Key.Model == modelF)
+                .Select(x => new { DealerCode = x.Key.Dealer, ModelCode = x.Key.Model, SpecCode = x.Key.Spec, Qty = x.Value }).ToList();
+            var dauKyLines = stock.OpeningStockAndBackOrder.Where(x => modelF.Length == 0 || x.Key.Model == modelF)
+                .Select(x => new { DealerCode = x.Key.Dealer, ModelCode = x.Key.Model, SpecCode = x.Key.Spec, Qty = x.Value }).ToList();
 
             // Rtl_QtyTotal — Kế hoạch KD đã duyệt A2/ACTUAL, 3 tháng hiện tại/+1/+2 (xử lý qua năm mới)
             var planHeaders = await db.BusinessPlanHeaders.Where(x => x.OrgId == t.OrgId && x.Status == "A2" && x.Version == "ACTUAL"
@@ -2799,8 +2783,8 @@ internal static partial class LegacyRoutesRegistry
             foreach (var x in htcRows) keys.Add((x.DealerCode, x.ModelCode, x.SpecCode ?? ""));
             foreach (var x in tkboRows) keys.Add((x.DealerCode, x.ModelCode, x.SpecCode ?? ""));
             foreach (var x in retailLines) keys.Add((x.DealerCode, x.ModelCode, x.SpecCode ?? ""));
-            foreach (var x in hdblLines) keys.Add((x.DealerCode, x.ModelCode, x.SpecCode ?? ""));
-            foreach (var x in dauKyLines) keys.Add((x.DealerCode!, x.ModelCode ?? "", x.SpecCode ?? ""));
+            foreach (var x in hdblLines) keys.Add((x.DealerCode, x.ModelCode, x.SpecCode));
+            foreach (var x in dauKyLines) keys.Add((x.DealerCode, x.ModelCode, x.SpecCode));
 
             var rows = keys.Select(k =>
             {
@@ -2808,8 +2792,8 @@ internal static partial class LegacyRoutesRegistry
                 var qtyTkbo = tkboRows.Where(x => x.DealerCode == k.DealerCode && x.ModelCode == k.ModelCode && (x.SpecCode ?? "") == k.SpecCode).Sum(x => x.Qty);
                 var retailCount = retailLines.Count(x => x.DealerCode == k.DealerCode && x.ModelCode == k.ModelCode && (x.SpecCode ?? "") == k.SpecCode);
                 var qtyAvgSale = Math.Round(retailCount / 12m, 0);
-                var qtyHdbl = hdblLines.Count(x => x.DealerCode == k.DealerCode && x.ModelCode == k.ModelCode && (x.SpecCode ?? "") == k.SpecCode);
-                var qtyTkboDauKy = dauKyLines.Count(x => x.DealerCode == k.DealerCode && x.ModelCode == k.ModelCode && (x.SpecCode ?? "") == k.SpecCode);
+                var qtyHdbl = hdblLines.Where(x => x.DealerCode == k.DealerCode && x.ModelCode == k.ModelCode && x.SpecCode == k.SpecCode).Sum(x => x.Qty);
+                var qtyTkboDauKy = dauKyLines.Where(x => x.DealerCode == k.DealerCode && x.ModelCode == k.ModelCode && x.SpecCode == k.SpecCode).Sum(x => x.Qty);
                 var qtyTkboCuoiKy = Math.Round(qtyTkbo * qtyAvgSale, 0);
                 var qtyGoiYDatHang = Math.Round(qtyTkboCuoiKy + qtyTotalHtc - qtyTkboDauKy, 0);
                 var rtlQtyTotal = rtlLines.Where(x => x.DealerCode == k.DealerCode && x.ModelCode == k.ModelCode).Sum(x => x.Qty);

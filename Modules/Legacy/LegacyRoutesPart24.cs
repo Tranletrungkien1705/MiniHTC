@@ -73,8 +73,7 @@ internal static partial class LegacyRoutesRegistry
             // ✅ #197 TRẢ NỢ: nguồn còn `update Car_Car set FlagAllowChangeVIN = '1'` (trả xe về cho phép đổi VIN).
             //    Cột đã có ở `CarVinMaster` từ lượt này ⇒ ghi thật thay vì để nợ.
             var freed = false;
-            var cvm = await db.CarVinMasters.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.VIN == vin);
-            if (cvm is not null)
+            foreach (var cvm in await db.CarVinMasters.Where(x => x.OrgId == t.OrgId && (x.VIN == vin || x.MappedVin == vin)).ToListAsync())
             {
                 cvm.FlagAllowChangeVIN = "1";
                 cvm.LogLUDateTime = DateTime.Now;

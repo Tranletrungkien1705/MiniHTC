@@ -59,7 +59,7 @@ public static class OperationsWave11Endpoints
         return s;
     }
 
-    private static async Task<(string? DealerCode, bool IsHtc)> ResolveHtcScopeAsync(AppDbContext db, Guid orgId, ClaimsPrincipal principal)
+    internal static async Task<(string? DealerCode, bool IsHtc)> ResolveHtcScopeAsync(AppDbContext db, Guid orgId, ClaimsPrincipal principal)
     {
         var candidates = new[]
             {
@@ -1092,6 +1092,8 @@ public static class OperationsWave11Endpoints
             var validActions = new[] { "mo_kiem_chung", "sua_khgd", "sua_salestype", "sua_dealdate", "sua_plateno", "sua_so_baohanh" };
             if (!validActions.Contains(action))
                 return Results.BadRequest(new { error = "ErrHTC.DealerSalesDealUpdate", action, message = "Thao tác không hợp lệ." });
+            if (action == "sua_dealdate" && !isHtc)
+                return ForbiddenDealer("ErrHTC.CommonAppData_MstDealerInvalidFlagDirect", "Chỉ tài khoản trực thuộc HTC mới được sửa ngày giao dịch.");
 
             await using var tx = await db.Database.BeginTransactionAsync();
             try
@@ -1146,7 +1148,12 @@ public static class OperationsWave11Endpoints
                             await tx.RollbackAsync();
                             return Results.BadRequest(new { error = "ErrHTC.DealerSalesDealUpdate", message = "Ngày giao dịch không hợp lệ." });
                         }
-                        deal.DealDate = nd.Value;
+                        var dateFail = await MiniHTC.Modules.Legacy.DealDateUpdater.ApplyAsync(db, t.OrgId, deal, dto.Vin, nd.Value, now, who);
+                        if (dateFail is not null)
+                        {
+                            await tx.RollbackAsync();
+                            return Results.Json(new { error = dateFail.Code, dealNo, message = dateFail.Message }, statusCode: dateFail.Status);
+                        }
                         break;
                     case "sua_plateno":
                         if (dtl is null)

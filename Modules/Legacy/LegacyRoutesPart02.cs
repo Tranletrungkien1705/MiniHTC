@@ -1542,6 +1542,48 @@ internal static partial class LegacyRoutesRegistry
             return Results.Ok(new { count = items.Count, items });
         }).RequireAuthorization();
 
+        // VIN được phép lên KHVT + sinh mã FVIN (FrmListPlanTransport — CarVINRearrGet_New20181115). isNotUse = "Bỏ đi các KH pending".
+        app.MapGet("/api/transplans/candidates", async (AppDbContext db, ITenantContext t, string? isNotUse) =>
+        {
+            var items = await TransportPlanCandidateFinder.FindAsync(db, t.OrgId, isNotUse is "1" or "true");
+            return Results.Ok(new { count = items.Count, items });
+        }).RequireAuthorization();
+
+        app.MapPost("/api/transplans/candidates/prepare", async (TransportPlanPrepareDto dto, AppDbContext db, ITenantContext t) =>
+        {
+            var (error, rows) = await TransportPlanCandidateFinder.PrepareAsync(db, t.OrgId, dto.Vins, dto.IsNotUse is "1" or "true", DateTime.Now);
+            return error is null ? Results.Ok(new { count = rows.Count, rows }) : Results.BadRequest(new { error });
+        }).RequireAuthorization();
+
+        // Gợi ý tỉnh/huyện đi–đến cho các KH đang chọn (Sto_TranspPlanGenProv_Distr) — chỉ trả gợi ý, lưu qua update-logistic.
+        app.MapPost("/api/transplans/suggest-route", async (TransportPlanRouteDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
+        {
+            var denied = await MiniHTC.Services.FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
+            if (denied is not null) return denied;
+            var (error, items) = await TransportPlanVinRules.SuggestRoutesAsync(db, t.OrgId, dto.Rows);
+            return error is null ? Results.Ok(new { count = items.Count, items }) : Results.BadRequest(new { error = error.Code, message = error.Message });
+        }).RequireAuthorization();
+
+        // Cảnh báo xung đột VIN/mã xe trước khi lưu KH (Sto_TranspPlanUpdate_Warning) — hasWarning thì hỏi người dùng rồi mới gọi lưu.
+        app.MapPost("/api/transplans/{vinPlan}/update-warning", async (string vinPlan, TransportPlanUpdateWarningDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
+        {
+            var denied = await MiniHTC.Services.FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
+            if (denied is not null) return denied;
+            var (error, warning) = await TransportPlanVinRules.CheckUpdateAsync(db, t.OrgId, vinPlan, dto.Vin, dto.CarId);
+            return error is null
+                ? Results.Ok(new { hasWarning = warning is not null, code = warning?.Code, warning = warning?.Message })
+                : Results.BadRequest(new { error = error.Code, message = error.Message });
+        }).RequireAuthorization();
+
+        // Xóa KH (Sto_TranspPlan_Del) — chỉ khi TPStatus = "P".
+        app.MapDelete("/api/transplans/{vinPlan}", async (string vinPlan, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user, DateTime? expectedDate) =>
+        {
+            var denied = await MiniHTC.Services.FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
+            if (denied is not null) return denied;
+            var (error, deleted) = await TransportPlanVinRules.DeleteAsync(db, t.OrgId, vinPlan, expectedDate);
+            return error is null ? Results.Ok(new { deleted }) : Results.BadRequest(new { error = error.Code, message = error.Message });
+        }).RequireAuthorization();
+
 
         app.MapPost("/api/transplans", async (TransPlanDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
@@ -1565,6 +1607,7 @@ internal static partial class LegacyRoutesRegistry
             p.CarId = dto.CarId; p.CQStartDate = dto.CQStartDate;
             // #Round122 §12
             p.TPType = dto.TPType; p.RefNo = dto.RefNo; p.SpecCode = dto.SpecCode; p.ColorCode = dto.ColorCode; p.CreatedBy = who;
+            if (dto.LCTemp is not null) p.LCTemp = dto.LCTemp.Trim();
             if (frv.Length > 0) p.FlagRealVin = frv;
             await db.SaveChangesAsync();
             return Results.Ok(new { p.VINPlan, p.DealerCode, p.ModelCode, p.Vin, p.TPStatus, FlagRealVin = p.FlagRealVin ?? ((string.IsNullOrEmpty(p.Vin)) ? "0" : "1"), p.CarId, p.CQStartDate, p.CreatedDate, p.CreatedBy, p.TPType, p.RefNo, p.SpecCode, p.ColorCode });
@@ -1798,11 +1841,9 @@ internal static partial class LegacyRoutesRegistry
                 LetterRepresentationNo = dto.LetterRepresentationNo, LetterRepresentationDate = dto.LetterRepresentationDate,
                 LoanSupportDay = dto.LoanSupportDay
             };
-            db.DocReqs.Add(d); await db.SaveChangesAsync();
-            foreach (var c in vins)
-                db.DocReqCars.Add(new DocReqCar
+            var drLines = vins.Select(c => new DocReqCar
                 {
-                    OrgId = t.OrgId, DocReqId = d.Id, Vin = c.Vin.Trim().ToUpperInvariant(),
+                    OrgId = t.OrgId, Vin = c.Vin.Trim().ToUpperInvariant(),
                     ModelCode = c.ModelCode, ColorCode = c.ColorCode, EngineNo = c.EngineNo,
                     AmountTotal = c.AmountTotal,
                     DealerCode = string.IsNullOrWhiteSpace(c.DealerCode) ? d.DealerCode : c.DealerCode.Trim().ToUpperInvariant(),
@@ -1824,8 +1865,9 @@ internal static partial class LegacyRoutesRegistry
                     Description = c.Description, UnitPriceActual = c.UnitPriceActual,
                     SoCode = c.SoCode, ColorNameVN = c.ColorNameVN, ModelName = c.ModelName, RequestNo = c.RequestNo,
                     LogLUDateTime = c.LogLUDateTime ?? nowDr, LogLUBy = c.LogLUBy ?? whoDr
-                });
-            await db.SaveChangesAsync();
+                }).ToList();
+            var (drCode, drError) = await DocReqNormalSpecialCreator.CreateAsync(db, d, drLines);
+            if (drCode is not null) return Results.BadRequest(new { error = drCode, message = drError });
             return Results.Ok(new { d.DocReqNo, d.DealerCode, cars = vins.Count, status = d.Status, d.TypeCRR, d.Remark, d.DRTCGListCode, d.DRTCGListStatus, d.TCGInvoiceDate, d.LoanSupportDateEnd });
         }).RequireAuthorization();
 

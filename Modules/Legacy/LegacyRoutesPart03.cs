@@ -1803,6 +1803,7 @@ internal static partial class LegacyRoutesRegistry
                 CurrencyCode = string.IsNullOrWhiteSpace(dto.CurrencyCode) ? "VND" : dto.CurrencyCode!.Trim().ToUpperInvariant(),
                 CurrencyRate = dto.CurrencyRate <= 0 ? 1 : dto.CurrencyRate
             };
+            await using var txCr = await db.Database.BeginTransactionAsync();
             db.VatInvoices.Add(v2); await db.SaveChangesAsync();
             foreach (var c in cars)
             {
@@ -1836,6 +1837,8 @@ internal static partial class LegacyRoutesRegistry
             v2.TotalValPmt = goods + tax;
 
             await db.SaveChangesAsync();
+            if (rootInv is not null) await HtcInvoiceCarList.RemoveAsync(db, rootInv);   // nguồn gỡ bảng kê của hoá đơn gốc (:4183)
+            await txCr.CommitAsync();
             return Results.Ok(new { v2.HTCInvoiceCode, cars = cars.Count, sourceInvoiceCode = srcCode, refNo,
                 v2.CreatedDate, v2.CreatedBy,   // #Round124 §12
                 v2.TotalValInvoice, v2.TotalValVAT, v2.TotalValPmt,
@@ -1999,7 +2002,10 @@ internal static partial class LegacyRoutesRegistry
             var carsAp = await db.VatInvoiceCars.Where(c => c.OrgId == t.OrgId && c.VatInvoiceId == v.Id).ToListAsync();
             foreach (var c in carsAp)
             { c.HTCStatusDetail = "F"; c.ApprovedDate = nowAp; c.ApprovedBy = whoAp; c.LogLUDateTime = nowAp; c.LogLUBy = whoAp; }
+            await using var txAp = await db.Database.BeginTransactionAsync();
             await db.SaveChangesAsync();
+            await HtcInvoiceCarList.ApproveAsync(db, v);
+            await txAp.CommitAsync();
             return Results.Ok(new { v.HTCInvoiceCode, status = v.VatHTCStatus, v.ApprovedDate, v.ApprovedBy, detailRows = carsAp.Count });
         }).RequireAuthorization();
 
@@ -2019,7 +2025,10 @@ internal static partial class LegacyRoutesRegistry
             v.ApprovedDate = nowUn; v.ApprovedBy = whoUn;
             var carsUn = await db.VatInvoiceCars.Where(c => c.OrgId == t.OrgId && c.VatInvoiceId == v.Id).ToListAsync();
             foreach (var c in carsUn) { c.HTCStatusDetail = "C"; c.LogLUDateTime = nowUn; c.LogLUBy = whoUn; }
+            await using var txUn = await db.Database.BeginTransactionAsync();
             await db.SaveChangesAsync();
+            await HtcInvoiceCarList.RemoveAsync(db, v);
+            await txUn.CommitAsync();
             return Results.Ok(new { v.HTCInvoiceCode, status = v.VatHTCStatus, v.DeleteReason, detailRows = carsUn.Count });
         }).RequireAuthorization();
 
@@ -2050,7 +2059,11 @@ internal static partial class LegacyRoutesRegistry
             if (v.SourceInvoiceCode == "INVOICEREPLACE") return Results.BadRequest(new { error = "Không thể xóa hóa đơn thay thế.", errorCode = "VAT_HTCInvoiceDelete_NotDelInvoiceReplace" });
             if (string.IsNullOrWhiteSpace(reason)) return Results.BadRequest(new { error = "Chưa nhập lý do xóa hóa đơn.", errorCode = "VAT_HTCInvoiceDelete_ReasonBeBlank" });
             v.VatHTCStatus = "C"; v.DeleteReason = reason!.Trim();   // nguồn dùng Stage.Cancel
+            await using var txDel = await db.Database.BeginTransactionAsync();
             await db.SaveChangesAsync();
+            // Xóa hóa đơn điều chỉnh không đụng bảng kê của hóa đơn gốc (VAT_HTCInvoiceDelete chỉ xóa bảng kê cùng mã).
+            if (HtcInvoiceCarList.HasList(v.SourceInvoiceCode, v.InvoiceAdjType)) await HtcInvoiceCarList.RemoveAsync(db, v);
+            await txDel.CommitAsync();
             return Results.Ok(new { v.HTCInvoiceCode, status = v.VatHTCStatus, v.DeleteReason });
         }).RequireAuthorization();
 
@@ -2562,8 +2575,8 @@ internal static partial class LegacyRoutesRegistry
             var lines = (dto.Lines ?? new()).Where(l => !string.IsNullOrWhiteSpace(l.CarId)).ToList();
             if (lines.Count == 0) return Results.BadRequest(new { error = "Chưa có xe để tính chi phí tài chính." });
             var rate = dto.FnExpPercent;
-            // Chi phi TC 1 dong = (coc*ngayCoc + BL*ngayBL) * laiSuat%/nam / 365, lam tron dong.
-            decimal CalcLine(FnExpCalcLineDto l) => Math.Round((l.FnDepositAmount * l.FnDepositCountDate + l.FnGrtAmount * l.FnGrtCountDate) * (rate / 100m) / 365m, 0);
+            // Chi phi TC 1 dong = (coc*ngayCoc + BL*ngayBL) * laiSuat%/nam / 360 (nguon 0.41.CalcFnExp.cs:981-990), lam tron dong.
+            decimal CalcLine(FnExpCalcLineDto l) => Math.Round((l.FnDepositAmount * l.FnDepositCountDate + l.FnGrtAmount * l.FnGrtCountDate) * (rate / 100m) / 360m, 0);
             var ca = "CA" + DateTime.Now.ToString("yyMMddHHmmss");
             var c2 = new FnExpCalc { OrgId = t.OrgId, CaNo = ca, DealerCode = dto.DealerCode.Trim(), FnExpPercent = rate, Status = "Draft", DlrSignStatus = dto.DlrSignStatus ?? "NS", HTCSignStatus = dto.HTCSignStatus ?? "NS", FnExpStatus = dto.FnExpStatus ?? "NS" };
             db.FnExpCalcs.Add(c2); await db.SaveChangesAsync();

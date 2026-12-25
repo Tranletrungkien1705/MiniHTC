@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using MiniHTC.Data;
 
 namespace MiniHTC.Services;
@@ -412,16 +413,14 @@ public static class FinanceModuleEndpoints
             return Results.Ok(new { header, details, bangKe });
         });
 
-        g.MapPost("/htc-invoices", async (AppDbContext db, ClaimsPrincipal user, FinHtcInvoiceCreateDto dto) =>
+        g.MapPost("/htc-invoices", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, FinHtcInvoiceCreateDto dto) =>
         {
-            await EnsureSchemaAsync(db);
+            await FinanceModuleWave6Endpoints.EnsureSchemaAsync(db); // cần thêm Fin_Mst_CarInvoice, Fin_Mst_CabinCertificate, Fin_Car_InvoiceList
             var htcErr = await CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
             var flagisHtc = string.IsNullOrWhiteSpace(dto.FlagisHTC) ? "1" : dto.FlagisHTC.Trim();
             if (flagisHtc != "1" && flagisHtc != "2")
                 return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_InvalidFlagisHTC", "FlagisHTC phải là '1' (HTC) hoặc '2' (HTCLD).");
-            if (string.IsNullOrWhiteSpace(dto.DealerCode))
-                return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_InvalidDealerCode", "DealerCode không được để trống.");
             if (dto.Details is null || dto.Details.Count == 0)
                 return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_TableDetailBeBlank", "Danh sách chi tiết xe (VAT_HTCInvoiceDetail) không được rỗng.");
 
@@ -437,136 +436,21 @@ public static class FinanceModuleEndpoints
             if (existing is not null)
                 return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_InvalidHTCInvoiceCode", $"Mã hóa đơn '{code}' đã tồn tại.");
 
-            var setups = await QueryRowsAsync(conn, "SELECT ModelCode, FlagInvoiceHTMV FROM Fin_Mst_InvoiceSetup", new List<(string, object?)>());
-            foreach (var d in dto.Details.Where(x => x.IsDeviceRow != 1))
-            {
-                var modelKey = (d.ModelCode ?? d.CarType ?? "").Trim();
-                if (!string.IsNullOrEmpty(modelKey))
-                {
-                    var stRow = setups.FirstOrDefault(s => string.Equals(S(s, "ModelCode"), modelKey, StringComparison.OrdinalIgnoreCase));
-                    if (stRow is not null && S(stRow, "FlagInvoiceHTMV") != "1")
-                        return Err(400, "ErrHTC.Mst_InvoiceSetup_CreateMulti_InvalidFlagInvoiceHTMV",
-                            $"Model '{modelKey}' chưa bật cờ xuất hóa đơn HTC/HTMV (FlagInvoiceHTMV = '1').");
-                }
-            }
-
-            var vatRate = dto.VAT ?? 10m;
-            decimal congTienHang = dto.Details.Sum(x => x.DonGia ?? x.HTCUnitPrice ?? 0m)
-                + (dto.DeviceDetails?.Sum(x => x.Price ?? 0m) ?? 0m);
-            decimal congTienThue = Math.Round(congTienHang * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
-            decimal congTienTT = congTienHang + congTienThue;
-
-            var sellerName = flagisHtc == "2" ? HTCLD_DON_VI_BAN : HTC_DON_VI_BAN;
-            var sellerMst = flagisHtc == "2" ? HTCLD_MST : HTC_MST;
-            var actor = GetUser(user);
-            var now = NowStr();
-
-            await using var tx = await conn.BeginTransactionAsync();
+            var seller = (flagisHtc == "2" ? HTCLD_DON_VI_BAN : HTC_DON_VI_BAN, HTC_DIA_CHI, flagisHtc == "2" ? HTCLD_MST : HTC_MST);
+            List<string> codes;
+            // Mở transaction qua EF để đọc/ghi CarVinMasters chung giao dịch với các bảng Fin_*
+            await using var efTx = await db.Database.BeginTransactionAsync();
             try
             {
-                if (string.IsNullOrWhiteSpace(dto.InvoiceAdjType))
-                {
-                    foreach (var d in dto.Details.Where(x => x.IsDeviceRow != 1))
-                    {
-                        var vin = (d.VIN ?? "").Trim().ToUpperInvariant();
-                        var existVin = await QuerySingleTxAsync(conn, tx,
-                            "SELECT HTCInvoiceCode FROM Fin_VAT_HTCInvoiceDetail WHERE UPPER(VIN) = @vin AND HTCStatusDetail IN ('P','A','F') AND IsDeviceRow = 0",
-                            ("@vin", vin));
-                        if (existVin is not null)
-                        {
-                            await tx.RollbackAsync();
-                            return Err(400, "ErrHTC.VAT_HTCInvoiceCreate_ExistHTCInvoice",
-                                $"Xe VIN '{vin}' đã thuộc hóa đơn HTC hiệu lực '{S(existVin, "HTCInvoiceCode")}'.");
-                        }
-                    }
-                }
-
-                await ExecTxAsync(conn, tx, @"
-                INSERT INTO Fin_VAT_HTCInvoice
-                (HTCInvoiceCode, HTCInvoiceNo, HTCInvoiceDate, InvoiceIDCode, InvoiceIDType,
-                 DealerCode, CompanyName, CompanyAddress, TaxCode, BuyerName, BuyerBankAccount, PaymentMethod,
-                 FlagisHTC, SellerName, SellerAddress, SellerTaxCode, VatHTCStatus,
-                 VAT, CONGTIEN_HANG, CONGTIEN_THUEGTGT, CONGTIEN_TT,
-                 SourceInvoiceCode, SourceInvoiceName, InvoiceAdjType, RefNo, OS_HDDT_InvoiceCode,
-                 InvoicePrintNo, Adj_DeleteReason, BeforeAdj_DeleteRemark, AfterAdj_DeleteRemark, FlagInvoice,
-                 CreatedDate, CreatedBy, ApprovedDate, ApprovedBy, LogLUDateTime, LogLUBy)
-                VALUES (@HTCInvoiceCode, @HTCInvoiceNo, @HTCInvoiceDate, @InvoiceIDCode, 'HTC',
-                        @DealerCode, @CompanyName, @CompanyAddress, @TaxCode, @BuyerName, @BuyerBankAccount, @PaymentMethod,
-                        @FlagisHTC, @SellerName, @SellerAddress, @SellerTaxCode, 'P',
-                        @VAT, @CONGTIEN_HANG, @CONGTIEN_THUEGTGT, @CONGTIEN_TT,
-                        @SourceInvoiceCode, @SourceInvoiceName, @InvoiceAdjType, @RefNo, @OS_HDDT_InvoiceCode,
-                        @InvoicePrintNo, '', '', '', @FlagInvoice,
-                        @CreatedDate, @CreatedBy, '', '', @LogLUDateTime, @LogLUBy)",
-                    ("@HTCInvoiceCode", code),
-                    ("@HTCInvoiceNo", dto.HTCInvoiceNo?.Trim() ?? ""),
-                    ("@HTCInvoiceDate", dto.HTCInvoiceDate?.Trim() ?? now[..10]),
-                    ("@InvoiceIDCode", dto.InvoiceIDCode?.Trim() ?? "AA/22E"),
-                    ("@DealerCode", dto.DealerCode.Trim()),
-                    ("@CompanyName", dto.CompanyName?.Trim() ?? ""),
-                    ("@CompanyAddress", dto.CompanyAddress?.Trim() ?? ""),
-                    ("@TaxCode", dto.TaxCode?.Trim() ?? ""),
-                    ("@BuyerName", dto.BuyerName?.Trim() ?? ""),
-                    ("@BuyerBankAccount", dto.BuyerBankAccount?.Trim() ?? ""),
-                    ("@PaymentMethod", string.IsNullOrWhiteSpace(dto.PaymentMethod) ? HINH_THUC_TT_CK : dto.PaymentMethod.Trim()),
-                    ("@FlagisHTC", flagisHtc), ("@SellerName", sellerName), ("@SellerAddress", HTC_DIA_CHI), ("@SellerTaxCode", sellerMst),
-                    ("@VAT", vatRate), ("@CONGTIEN_HANG", congTienHang), ("@CONGTIEN_THUEGTGT", congTienThue), ("@CONGTIEN_TT", congTienTT),
-                    ("@SourceInvoiceCode", string.IsNullOrWhiteSpace(dto.SourceInvoiceCode) ? INVOICE_ROOT : dto.SourceInvoiceCode.Trim().ToUpperInvariant()),
-                    ("@SourceInvoiceName", string.IsNullOrWhiteSpace(dto.SourceInvoiceName) ? "Hóa đơn gốc" : dto.SourceInvoiceName.Trim()),
-                    ("@InvoiceAdjType", dto.InvoiceAdjType?.Trim() ?? ""),
-                    ("@RefNo", dto.RefNo?.Trim() ?? ""),
-                    ("@OS_HDDT_InvoiceCode", dto.OS_HDDT_InvoiceCode?.Trim() ?? ""),
-                    ("@InvoicePrintNo", dto.InvoicePrintNo?.Trim() ?? ""),
-                    ("@FlagInvoice", string.IsNullOrWhiteSpace(dto.FlagInvoice) ? "1" : dto.FlagInvoice.Trim()),
-                    ("@CreatedDate", now), ("@CreatedBy", actor), ("@LogLUDateTime", now), ("@LogLUBy", actor));
-
-                foreach (var d in dto.Details)
-                {
-                    var price = d.DonGia ?? d.HTCUnitPrice ?? 0m;
-                    await ExecTxAsync(conn, tx, @"
-                        INSERT INTO Fin_VAT_HTCInvoiceDetail
-                        (HTCInvoiceCode, VIN, EngineNo, BrandName, CarType, ProductionYear, ProductionMonth,
-                         CustomsClearanceDate, InvoiceNoFactory, SpecCode, Unit, Qty, DonGia, HTCUnitPrice, HTCVAT, ThanhTien, HTCStatusDetail, IsDeviceRow)
-                        VALUES (@HTCInvoiceCode, @VIN, @EngineNo, @BrandName, @CarType, @ProductionYear, @ProductionMonth,
-                                @CustomsClearanceDate, @InvoiceNoFactory, @SpecCode, 'Chiếc', 1, @DonGia, @HTCUnitPrice, @HTCVAT, @ThanhTien, 'P', @IsDeviceRow)",
-                        ("@HTCInvoiceCode", code),
-                        ("@VIN", (d.VIN ?? "").Trim().ToUpperInvariant()),
-                        ("@EngineNo", d.EngineNo?.Trim() ?? ""),
-                        ("@BrandName", d.BrandName?.Trim() ?? ""),
-                        ("@CarType", d.CarType?.Trim() ?? ""),
-                        ("@ProductionYear", d.ProductionYear?.Trim() ?? DateTime.Now.Year.ToString()),
-                        ("@ProductionMonth", d.ProductionMonth?.Trim() ?? ""),
-                        ("@CustomsClearanceDate", d.CustomsClearanceDate?.Trim() ?? ""),
-                        ("@InvoiceNoFactory", d.InvoiceNoFactory?.Trim() ?? ""),
-                        ("@SpecCode", d.SpecCode?.Trim() ?? ""),
-                        ("@DonGia", price), ("@HTCUnitPrice", d.HTCUnitPrice ?? price),
-                        ("@HTCVAT", d.HTCVAT ?? vatRate), ("@ThanhTien", price),
-                        ("@IsDeviceRow", d.IsDeviceRow ?? 0));
-                }
-
-                if (dto.DeviceDetails is not null)
-                {
-                    foreach (var dev in dto.DeviceDetails)
-                    {
-                        var devVat = dev.VAT ?? vatRate;
-                        var devPrice = dev.Price ?? 0m;
-                        var devVatTotal = Math.Round(devPrice * devVat / 100m, 0, MidpointRounding.AwayFromZero);
-                        await ExecTxAsync(conn, tx, @"
-                            INSERT INTO Fin_VAT_HTCInvoiceDeviceDetail
-                            (HTCInvoiceCode, VIN, SpecCode, SpecDescription, ActualSpec, ActualSpecDescription,
-                             DeviceTypeCode, DeviceName, VAT, Price, VATTotal, PriceVAT)
-                            VALUES (@code, @vin, @sc, @sd, @asc, @asd, @dtc, @dn, @vat, @price, @vtot, @pvat)",
-                            ("@code", code),
-                            ("@vin", (dev.VIN ?? "").Trim().ToUpperInvariant()),
-                            ("@sc", dev.SpecCode?.Trim() ?? ""), ("@sd", dev.SpecDescription?.Trim() ?? ""),
-                            ("@asc", dev.ActualSpec?.Trim() ?? ""), ("@asd", dev.ActualSpecDescription?.Trim() ?? ""),
-                            ("@dtc", dev.DeviceTypeCode?.Trim() ?? ""), ("@dn", dev.DeviceName?.Trim() ?? ""),
-                            ("@vat", devVat), ("@price", devPrice), ("@vtot", devVatTotal), ("@pvat", devPrice + devVatTotal));
-                    }
-                }
-                await tx.CommitAsync();
+                codes = await HtcInvoiceCreator.CreateAsync(db, conn, efTx.GetDbTransaction(), t.OrgId, dto, code, flagisHtc, seller, GetUser(user), NowStr());
+                await efTx.CommitAsync();
             }
-            catch { await tx.RollbackAsync(); throw; }
-            return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", code)));
+            catch (HtcInvoiceImportException ex) { await efTx.RollbackAsync(); return Err(400, ex.Code, ex.Message); }
+            catch { await efTx.RollbackAsync(); throw; }
+
+            var created = (await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", code)))!;
+            created["createdInvoiceCodes"] = codes; // một lần lập có thể tách thành nhiều hóa đơn
+            return Results.Ok(created);
         });
 
         // VAT_HTCInvoiceUpdate (FrmDetailHTCInvoice.cs:454, Delete.BizHTC.Report.cs:87991-88153)
@@ -644,9 +528,9 @@ public static class FinanceModuleEndpoints
         });
 
         // VAT_HTCInvoiceApprove (FrmDetailHTCInvoice.cs: in trên phôi -> duyệt P->F hoặc hủy F->C)
-        g.MapPost("/htc-invoices/{code}/approve", async (string code, AppDbContext db, ClaimsPrincipal user, FinInvoiceApproveDto dto) =>
+        g.MapPost("/htc-invoices/{code}/approve", async (string code, AppDbContext db, ITenantContext t, ClaimsPrincipal user, FinInvoiceApproveDto dto) =>
         {
-            await EnsureSchemaAsync(db);
+            await FinanceModuleWave6Endpoints.EnsureSchemaAsync(db); // cần thêm Fin_Car_InvoiceList, Fin_Car_InvoiceListDetail
             var key = code.Trim();
             var flagUnapprove = (dto.FlagUnapprove ?? "0").Trim();
             if (flagUnapprove != "0" && flagUnapprove != "1")
@@ -679,6 +563,8 @@ public static class FinanceModuleEndpoints
                     UPDATE Fin_VAT_HTCInvoiceDetail SET
                         HTCStatusDetail = @st, ApprovedDate = @dt, ApprovedBy = @by, LogLUDateTime = @dt, LogLUBy = @by
                     WHERE HTCInvoiceCode = @c", ("@st", newSt), ("@dt", now), ("@by", actor), ("@c", key));
+                if (approve) await HtcInvoiceCarList.ApproveFinAsync(conn, tx, t.OrgId, key, now, actor);
+                else await HtcInvoiceCarList.RemoveFinAsync(conn, tx, t.OrgId, key);
                 await tx.CommitAsync();
             }
             catch { await tx.RollbackAsync(); throw; }
@@ -1239,99 +1125,20 @@ public static class FinanceModuleEndpoints
             return Results.Ok(new { header, lines });
         });
 
-        g.MapPost("/ebank-mbbank/bulk-payment", async (AppDbContext db, ClaimsPrincipal user, FinMbBankBulkPaymentDto dto) =>
+        g.MapPost("/ebank-mbbank/bulk-payment", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, FinMbBankBulkPaymentDto dto,
+            [Microsoft.AspNetCore.Mvc.FromServices] IHttpClientFactory httpFactory, IConfiguration cfg) =>
         {
-            await EnsureSchemaAsync(db);
-            // FrmMngPM.cs:1757-1762 — kiểm tra phiên đăng nhập MB E-Banking từ FrmEBank_MBBank
-            if (string.IsNullOrWhiteSpace(dto.CorpIdEbanking) || string.IsNullOrWhiteSpace(dto.UserNameEbanking) || string.IsNullOrWhiteSpace(dto.SessionId))
-                return Err(400, "ErrHTC.MBBank_MakeBulkPayment_v2_1", "Đẩy lệnh bị hủy do chưa đăng nhập tài khoản Ngân hàng (thiếu CorpId/UserName/SessionId)!");
-
-            if (dto.Payments is null || dto.Payments.Count == 0)
-                return Err(400, "ErrHTC.MBBank_MakeBulkPayment_v2_1_Input_PaymentTblInvalid", "Danh sách thanh toán (Pmt_Payment) không được rỗng.");
-
-            // Kiểm tra từng dòng theo FrmMngPM.cs:1669-1729 & BizHTC.MBBank.cs:4140-4268
-            var sendBanks = new HashSet<string>(StringComparer.Ordinal);
-            var sendAccounts = new HashSet<string>(StringComparer.Ordinal);
-            var dealers = new HashSet<string>(StringComparer.Ordinal);
-
-            foreach (var p in dto.Payments)
-            {
-                var pNo = (p.PaymentNo ?? "").Trim();
-                if (string.IsNullOrEmpty(pNo))
-                    return Err(400, "ErrHTC.MBBank_MakeBulkPayment_v2_1_Input_PaymentTbl_PaymentNoInvalid", "Số phiếu thanh toán (PaymentNo) không được để trống.");
-
-                var parentBank = (p.BankCodeSendParent ?? "").Trim();
-                if (parentBank != "MB.HO")
-                    return Err(400, "ErrHTC.MBBank_MakeBulkPayment_v2_1_InvalidBankCodeSend",
-                        $"Thanh toán {pNo} có ngân hàng gửi '{parentBank}' chưa hỗ trợ đẩy lệnh MB E-Banking (yêu cầu BankCodeSendParent == 'MB.HO').");
-
-                var pSt = string.IsNullOrWhiteSpace(p.PaymentStatus) ? "P" : p.PaymentStatus.Trim();
-                if (pSt != "P")
-                    return Err(400, "ErrHTC.MBBank_MakeBulkPayment_v2_1", $"'Trạng thái TT' của thanh toán '{pNo}' không hợp lệ (yêu cầu 'P', hiện tại '{pSt}').");
-
-                sendBanks.Add((p.BankCodeSend ?? "").Trim());
-                sendAccounts.Add((p.BankAccountSend ?? "").Trim());
-                dealers.Add((p.DealerCode ?? "HTC").Trim());
-            }
-
-            if (dealers.Count > 1)
-                return Err(400, "ErrHTC.MBBank_MakeBulkPayment_v2_1", "Không thể đẩy lệnh thanh toán của nhiều đại lý trong cùng 1 lô!");
-            if (sendBanks.Count > 1)
-                return Err(400, "ErrHTC.MBBank_MakeBulkPayment_v2_1_InvalidBankCodeSend", "Các thanh toán không cùng 'NH gửi' (BankCodeSend)!");
-            if (sendAccounts.Count > 1)
-                return Err(400, "ErrHTC.MBBank_MakeBulkPayment_v2_1_InvalidBankCodeSend", "Các thanh toán không cùng 'Số TK gửi' (BankAccountSend)!");
-
+            await FinanceModuleWave5Endpoints.EnsureSchemaAsync(db); // cần cả danh mục ngân hàng và tài khoản của Wave 5
             var conn = await OpenConnAsync(db);
-            var now = NowStr();
-            var actor = GetUser(user);
-            var bulkInfo = $"{DateTime.Now:yyMM}MB{DateTime.Now:ddHHmmssfff}";
-            var dealerCode = dealers.First();
-            var bankCodeSend = sendBanks.First();
-            var bankAcctSend = sendAccounts.First();
-            var totalAmt = dto.Payments.Sum(x => x.TotalAmount ?? 0m);
+            // FrmMngPM.cs:1692 — chỉ được đẩy lệnh của chính đại lý mình; tài khoản HTC không ghi đại lý thì là 'HTC'.
+            var (dealer, bank) = await ResolveUserOrgClaimsAsync(conn, user);
+            dealer ??= IsHtcDirectUser(user, dealer, bank) ? "HTC" : null;
+            using var http = httpFactory.CreateClient();
+            http.Timeout = TimeSpan.FromMinutes(5);
+            var pushed = await MbBankBulkPusher.PushAsync(db, t.OrgId, GetUser(user), dealer, dto, http, cfg);
+            if (pushed.Error is not null) return Err(pushed.Status, pushed.ErrorCode!, pushed.Error);
 
-            await using var tx = await conn.BeginTransactionAsync();
-            try
-            {
-                await ExecTxAsync(conn, tx, @"
-                INSERT INTO Fin_EBank_MBBankBulk
-                (BulkInfo, CorpIdEbanking, UserNameEbanking, SessionId, TransferType,
-                 DealerCode, BankCodeSend, BankAccountSend, PaymentCount, TotalAmount,
-                 PmtBankingStatus, EBankUrl, CreatedDate, CreatedBy, LogLUDateTime, LogLUBy)
-                VALUES (@BulkInfo, @CorpId, @User, @SessionId, @TransferType,
-                        @DealerCode, @BankCodeSend, @BankAccountSend, @Count, @TotalAmount,
-                        '1', @EBankUrl, @Now, @Actor, @Now, @Actor)",
-                    ("@BulkInfo", bulkInfo),
-                    ("@CorpId", dto.CorpIdEbanking.Trim()),
-                    ("@User", dto.UserNameEbanking.Trim()),
-                    ("@SessionId", dto.SessionId.Trim()),
-                    ("@TransferType", string.IsNullOrWhiteSpace(dto.TransferType) ? "INHOUSE" : dto.TransferType.Trim()),
-                    ("@DealerCode", dealerCode), ("@BankCodeSend", bankCodeSend), ("@BankAccountSend", bankAcctSend),
-                    ("@Count", dto.Payments.Count), ("@TotalAmount", totalAmt),
-                    ("@EBankUrl", dto.EBankUrl?.Trim() ?? "https://ebank.mbbank.com.vn/corp"),
-                    ("@Now", now), ("@Actor", actor));
-
-                for (var i = 0; i < dto.Payments.Count; i++)
-                {
-                    var p = dto.Payments[i];
-                    var lineId = $"{bulkInfo}{i}";
-                    await ExecTxAsync(conn, tx, @"
-                        INSERT INTO Fin_EBank_MBBankBulkItem
-                        (BulkInfo, LineId, PaymentNo, DealerCode, BankCodeSend, BankCodeSendParent,
-                         BankAccountSend, BankCodeReceive, BankAccountReceive, TotalAmount, PaymentStatus, PmtBakingStatus)
-                        VALUES (@BulkInfo, @LineId, @PaymentNo, @DealerCode, @BankCodeSend, @BankCodeSendParent,
-                                @BankAccountSend, @BankCodeReceive, @BankAccountReceive, @TotalAmount, 'P', '1')",
-                        ("@BulkInfo", bulkInfo), ("@LineId", lineId), ("@PaymentNo", p.PaymentNo!.Trim()),
-                        ("@DealerCode", dealerCode), ("@BankCodeSend", bankCodeSend), ("@BankCodeSendParent", "MB.HO"),
-                        ("@BankAccountSend", bankAcctSend),
-                        ("@BankCodeReceive", p.BankCodeReceive?.Trim() ?? ""),
-                        ("@BankAccountReceive", p.BankAccountReceive?.Trim() ?? ""),
-                        ("@TotalAmount", p.TotalAmount ?? 0m));
-                }
-                await tx.CommitAsync();
-            }
-            catch { await tx.RollbackAsync(); throw; }
-
+            var bulkInfo = pushed.BulkInfo!;
             var header = await QuerySingleAsync(conn, "SELECT * FROM Fin_EBank_MBBankBulk WHERE BulkInfo = @bi", ("@bi", bulkInfo));
             var lines = await QueryRowsAsync(conn, "SELECT * FROM Fin_EBank_MBBankBulkItem WHERE BulkInfo = @bi ORDER BY Id ASC", new() { ("@bi", bulkInfo) });
             return Results.Ok(new { message = "Đẩy lệnh thanh toán thành công!", header, lines });
@@ -1442,9 +1249,11 @@ public static class FinanceModuleEndpoints
             return Results.Ok(new { count = items.Count, items });
         });
 
-        g.MapPost("/import-htc-invoice", async (AppDbContext db, ClaimsPrincipal user, FinImportHtcInvoiceDto dto) =>
+        g.MapPost("/import-htc-invoice", async (AppDbContext db, ClaimsPrincipal user, ITenantContext t, FinImportHtcInvoiceDto dto) =>
         {
-            await EnsureSchemaAsync(db);
+            await FinanceModuleWave6Endpoints.EnsureSchemaAsync(db); // cần thêm Fin_Mst_CarInvoice, Fin_Mst_CabinCertificate
+            var htcErr = await CheckHTCDirectAsync(db, user);
+            if (htcErr is not null) return htcErr;
             var flagisHtc = (dto.FlagisHTC ?? "").Trim();
             if (flagisHtc != "1" && flagisHtc != "2")
                 return Err(400, "ErrHTC.VAT_HTCInvoice_ImportX_Input_FlagisHTCInvalid", "Chưa chọn pháp nhân hợp lệ (FlagisHTC phải là '1' HTC hoặc '2' HTCLD)!");
@@ -1484,32 +1293,6 @@ public static class FinanceModuleEndpoints
             }
 
             var conn = await OpenConnAsync(db);
-            foreach (var vin in seenVinsHtc)
-            {
-                var dupVinDb = await QuerySingleAsync(conn,
-                    "SELECT HTCInvoiceCode FROM Fin_VAT_HTCInvoiceDetail WHERE VIN = @v AND HTCStatusDetail IN ('P','F')",
-                    ("@v", vin));
-                if (dupVinDb is not null)
-                    return Err(400, "ErrHTC.VAT_HTCInvoiceImportNew_ExistHTCInvoice",
-                        $"VIN '{vin}' đã tồn tại trong hóa đơn HTC '{S(dupVinDb, "HTCInvoiceCode")}'.");
-            }
-            var groups = dto.Rows.GroupBy(r => new
-            {
-                No = r.HTCInvoiceNo!.Trim().ToUpperInvariant(),
-                Dt = r.HTCInvoiceDate!.Trim(),
-                Dl = r.DealerCode!.Trim(),
-                IdCode = r.InvoiceIDCode!.Trim().ToUpperInvariant(),
-                Src = r.SourceInvoiceCode!.Trim().ToUpperInvariant()
-            }).ToList();
-            foreach (var grp in groups)
-            {
-                var dupNoDb = await QuerySingleAsync(conn,
-                    "SELECT HTCInvoiceCode FROM Fin_VAT_HTCInvoice WHERE InvoiceIDCode = @id AND HTCInvoiceNo = @no AND VatHTCStatus NOT IN ('R','C')",
-                    ("@id", grp.Key.IdCode), ("@no", grp.Key.No));
-                if (dupNoDb is not null)
-                    return Err(400, "ErrHTC.VAT_HTCInvoiceImportNew_HTCInvoiceNoExist",
-                        $"Số hóa đơn HTC '{grp.Key.No}' (ký hiệu '{grp.Key.IdCode}') đã tồn tại trong hệ thống.");
-            }
             var actor = GetUser(user);
             var now = NowStr();
             var sellerName = flagisHtc == "2" ? HTCLD_DON_VI_BAN : HTC_DON_VI_BAN;
@@ -1517,16 +1300,29 @@ public static class FinanceModuleEndpoints
             var createdCodes = new List<string>();
 
             var seq = 0;
-            await using var tx = await conn.BeginTransactionAsync();
+            // Mở transaction qua EF để đọc/ghi CarVinMasters chung giao dịch với các bảng Fin_*
+            await using var efTx = await db.Database.BeginTransactionAsync();
+            var tx = efTx.GetDbTransaction();
             try
             {
+                // Giá, VAT, ngân hàng lấy từ dữ liệu hệ thống; DonGia/VAT trong payload không được dùng
+                var groups = HtcInvoiceImportRules.Group(await HtcInvoiceImportStore.LoadLinesAsync(db, conn, tx, t.OrgId, dto.Rows));
+                foreach (var grp in groups)
+                {
+                    var dupNoDb = await QuerySingleTxAsync(conn, tx,
+                        "SELECT HTCInvoiceCode FROM Fin_VAT_HTCInvoice WHERE InvoiceIDCode = @id AND HTCInvoiceNo = @no AND VatHTCStatus NOT IN ('R','C')",
+                        ("@id", grp.Key.IdCode), ("@no", grp.Key.No));
+                    if (dupNoDb is not null)
+                        throw new HtcInvoiceImportException("ErrHTC.VAT_HTCInvoiceImportNew_HTCInvoiceNoExist",
+                            $"Số hóa đơn HTC '{grp.Key.No}' (ký hiệu '{grp.Key.IdCode}') đã tồn tại trong hệ thống.");
+                }
                 foreach (var grp in groups)
                 {
                     seq++;
                     var code = $"HTCIMP{DateTime.Now:yyMMddHHmmssfff}{seq:D2}";
-                    var first = grp.First();
-                    var vatRate = first.VAT ?? 10m;
-                    var congHang = grp.Sum(x => x.DonGia ?? 0m);
+                    var refCode = await HtcInvoiceImportStore.CheckGroupAsync(conn, tx, grp);
+                    var vatRate = grp.Key.Vat;
+                    var congHang = grp.Sum(x => Math.Abs(x.UnitPrice));
                     var congThue = Math.Round(congHang * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
                     var congTT = congHang + congThue;
 
@@ -1537,38 +1333,51 @@ public static class FinanceModuleEndpoints
                          FlagisHTC, SellerName, SellerAddress, SellerTaxCode, VatHTCStatus,
                          VAT, CONGTIEN_HANG, CONGTIEN_THUEGTGT, CONGTIEN_TT,
                          SourceInvoiceCode, SourceInvoiceName, InvoiceAdjType, RefNo, OS_HDDT_InvoiceCode,
-                         InvoicePrintNo, Adj_DeleteReason, BeforeAdj_DeleteRemark, AfterAdj_DeleteRemark, FlagInvoice,
+                         InvoicePrintNo, Adj_DeleteReason, BeforeAdj_DeleteRemark, AfterAdj_DeleteRemark, FlagInvoice, BankCode,
                          CreatedDate, CreatedBy, ApprovedDate, ApprovedBy, LogLUDateTime, LogLUBy)
                         VALUES (@Code, @No, @Dt, @IdCode, 'HTC',
                                 @Dl, '', '', '', '', '', 'CK',
                                 @FlagisHTC, @SellerName, @SellerAddress, @SellerMst, 'F',
                                 @VAT, @Hang, @Thue, @TT,
-                                @Src, @SrcName, '', @RefNo, @OsCode,
-                                '', '', '', '', @FlagInv,
+                                @Src, @SrcName, @AdjType, @RefNo, @OsCode,
+                                '', '', '', '', @FlagInv, @Bank,
                                 @Now, @Actor, @Now, @Actor, @Now, @Actor)",
-                        ("@Code", code), ("@No", grp.Key.No), ("@Dt", grp.Key.Dt), ("@IdCode", grp.Key.IdCode),
-                        ("@Dl", grp.Key.Dl), ("@FlagisHTC", flagisHtc), ("@SellerName", sellerName),
+                        ("@Code", code), ("@No", grp.Key.No), ("@Dt", grp.Key.Date), ("@IdCode", grp.Key.IdCode),
+                        ("@Dl", grp.Key.Dealer), ("@FlagisHTC", flagisHtc), ("@SellerName", sellerName),
                         ("@SellerAddress", HTC_DIA_CHI), ("@SellerMst", sellerMst),
                         ("@VAT", vatRate), ("@Hang", congHang), ("@Thue", congThue), ("@TT", congTT),
-                        ("@Src", grp.Key.Src), ("@SrcName", grp.Key.Src == INVOICE_ROOT ? "Hóa đơn gốc" : "Hóa đơn điều chỉnh/thay thế"),
-                        ("@RefNo", first.RefNo?.Trim().ToUpperInvariant() ?? ""),
-                        ("@OsCode", first.OS_HDDT_InvoiceCode?.Trim().ToUpperInvariant() ?? ""),
-                        ("@FlagInv", flagInvoice), ("@Now", now), ("@Actor", actor));
+                        ("@Src", grp.Key.Source), ("@SrcName", grp.Key.Source == INVOICE_ROOT ? "Hóa đơn gốc" : "Hóa đơn điều chỉnh/thay thế"),
+                        ("@AdjType", grp.Key.AdjType), ("@RefNo", refCode), ("@OsCode", grp.Key.OsCode),
+                        ("@FlagInv", flagInvoice), ("@Bank", grp.Key.BankCode), ("@Now", now), ("@Actor", actor));
 
-                    foreach (var r in grp)
+                    var cars = grp.Select(x => x.Car!).ToList();
+                    foreach (var line in grp)
                     {
-                        var price = r.DonGia ?? 0m;
+                        var car = line.Car!;
                         await ExecTxAsync(conn, tx, @"
                             INSERT INTO Fin_VAT_HTCInvoiceDetail
                             (HTCInvoiceCode, VIN, EngineNo, BrandName, CarType, ProductionYear, ProductionMonth,
-                             CustomsClearanceDate, InvoiceNoFactory, SpecCode, Unit, Qty, DonGia, HTCUnitPrice, HTCVAT, ThanhTien, HTCStatusDetail, IsDeviceRow)
-                            VALUES (@Code, @VIN, '', @BrandName, '', @ProdYear, '', '', '', @SpecCode, 'Chiếc', 1, @Price, @Price, @VAT, @Price, 'F', 0)",
-                            ("@Code", code), ("@VIN", r.VIN!.Trim().ToUpperInvariant()),
-                            ("@BrandName", r.ActualSpec?.Trim() ?? "Xe ô tô Hyundai"),
-                            ("@ProdYear", DateTime.Now.Year.ToString()),
-                            ("@SpecCode", r.ActualSpec?.Trim() ?? ""),
-                            ("@Price", price), ("@VAT", r.VAT ?? vatRate));
+                             CustomsClearanceDate, InvoiceNoFactory, InvoiceFactorySearch, ModelCode, SpecCode, ActualSpec, Unit, Qty,
+                             DonGia, HTCUnitPrice, HTCVAT, ThanhTien, HTCStatusDetail, IsDeviceRow, ApprovedDate, ApprovedBy, LogLUDateTime, LogLUBy)
+                            VALUES (@Code, @VIN, @Engine, @BrandName, @CarType, @ProdYear, @ProdMonth,
+                                    @Customs, @InvFactory, @InvFactorySearch, @Model, @SpecCode, @ActualSpec, 'Chiếc', 1,
+                                    @Price, @Price, @VAT, @Price, 'F', 0, @Now, @Actor, @Now, @Actor)",
+                            ("@Code", code), ("@VIN", line.VIN), ("@Engine", car.EngineNo ?? ""),
+                            ("@BrandName", line.BrandName), ("@CarType", line.CarType),
+                            ("@ProdYear", car.ProductionYearActual ?? ""), ("@ProdMonth", car.ProductionMonth ?? ""),
+                            ("@Customs", car.CustomsClearanceDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? ""),
+                            ("@InvFactory", car.InvoiceNoFactory ?? ""), ("@InvFactorySearch", car.InvoiceFactorySearch ?? ""),
+                            ("@Model", car.ModelCode ?? ""), ("@SpecCode", car.SpecCode ?? ""), ("@ActualSpec", car.ActualSpec ?? ""),
+                            ("@Price", Math.Abs(line.UnitPrice)), ("@VAT", vatRate), ("@Now", now), ("@Actor", actor));
                     }
+                    await HtcInvoiceImportStore.InsertDevicesAsync(db, conn, tx, t.OrgId, code, cars);
+                    if (grp.Key.Source == HtcInvoiceImportRules.Replace)
+                    {
+                        await HtcInvoiceImportStore.CancelReplacedAsync(conn, tx, refCode, now, actor);
+                        await HtcInvoiceCarList.RemoveFinAsync(conn, tx, t.OrgId, refCode);
+                    }
+                    await HtcInvoiceImportStore.UpdateTInvoicePriceAsync(db, conn, tx, cars, actor);
+                    await HtcInvoiceCarList.ApproveFinAsync(conn, tx, t.OrgId, code, now, actor); // import vào thẳng 'F'
                     createdCodes.Add(code);
                 }
 
@@ -1577,9 +1386,10 @@ public static class FinanceModuleEndpoints
                     VALUES ('HTC', @fh, @fi, @rc, @ic, @codes, @now, @by)",
                     ("@fh", flagisHtc), ("@fi", flagInvoice), ("@rc", dto.Rows.Count),
                     ("@ic", createdCodes.Count), ("@codes", string.Join(",", createdCodes)), ("@now", now), ("@by", actor));
-                await tx.CommitAsync();
+                await efTx.CommitAsync();
             }
-            catch { await tx.RollbackAsync(); throw; }
+            catch (HtcInvoiceImportException ex) { await efTx.RollbackAsync(); return Err(400, ex.Code, ex.Message); }
+            catch { await efTx.RollbackAsync(); throw; }
 
             return Results.Ok(new
             {
@@ -1604,7 +1414,7 @@ public static class FinanceModuleEndpoints
             return Results.Ok(new { count = items.Count, items });
         });
 
-        g.MapPost("/import-tcg-invoice", async (AppDbContext db, ClaimsPrincipal user, FinImportTcgInvoiceDto dto) =>
+        g.MapPost("/import-tcg-invoice", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, FinImportTcgInvoiceDto dto) =>
         {
             await EnsureSchemaAsync(db);
             var flagisHtc = (dto.FlagisHTC ?? "").Trim();
@@ -1646,7 +1456,11 @@ public static class FinanceModuleEndpoints
             }
 
             var conn = await OpenConnAsync(db);
-            foreach (var vin in seenVinsTcg)
+            var (lines, lineErr) = await TcgInvoiceImportPricing.BuildLinesAsync(db, t.OrgId, conn, dto.Rows);
+            if (lineErr is not null)
+                return Err(400, "ErrHTC.VAT_TCGInvoice_ImportX_Car_Car_InvalidValues", lineErr);
+            // Chỉ hóa đơn gốc mới đòi xe chưa có hóa đơn; điều chỉnh/thay thế được kiểm theo RefNo khi tạo.
+            foreach (var vin in lines.Where(x => x.SourceInvoiceCode == INVOICE_ROOT).Select(x => x.Vin))
             {
                 var dupVinDb = await QuerySingleAsync(conn,
                     "SELECT TCGInvoiceCode FROM Fin_VAT_TCGInvoiceDetail WHERE VIN = @v AND TCGStatusDetail IN ('P','F')",
@@ -1655,21 +1469,15 @@ public static class FinanceModuleEndpoints
                     return Err(400, "ErrHTC.VAT_TCGInvoiceCreate_ExistTCGInvoice",
                         $"VIN '{vin}' đã tồn tại trong hóa đơn TCG '{S(dupVinDb, "TCGInvoiceCode")}'.");
             }
-            var groups = dto.Rows.GroupBy(r => new
-            {
-                No = r.TCGInvoiceNo!.Trim().ToUpperInvariant(),
-                Dt = r.TCGInvoiceDate!.Trim(),
-                IdCode = r.InvoiceIDCode!.Trim().ToUpperInvariant(),
-                Src = r.SourceInvoiceCode!.Trim().ToUpperInvariant()
-            }).ToList();
-            foreach (var grp in groups)
+            var groups = lines.GroupBy(x => x.GroupKey).ToList();
+            foreach (var (invNo, idCode) in lines.Select(x => (x.InvoiceNo, x.InvoiceIdCode)).Distinct())
             {
                 var dupNoDb = await QuerySingleAsync(conn,
                     "SELECT TCGInvoiceCode FROM Fin_VAT_TCGInvoice WHERE InvoiceIDCode = @id AND TCGInvoiceNo = @no AND VatTCGStatus NOT IN ('R','C')",
-                    ("@id", grp.Key.IdCode), ("@no", grp.Key.No));
+                    ("@id", idCode), ("@no", invNo));
                 if (dupNoDb is not null)
                     return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceNoExist",
-                        $"Số hóa đơn TCG '{grp.Key.No}' (ký hiệu '{grp.Key.IdCode}') đã tồn tại trong hệ thống.");
+                        $"Số hóa đơn TCG '{invNo}' (ký hiệu '{idCode}') đã tồn tại trong hệ thống.");
             }
             var actor = GetUser(user);
             var now = NowStr();
@@ -1686,12 +1494,19 @@ public static class FinanceModuleEndpoints
                     seq++;
                     var code = $"TCGIMP{DateTime.Now:yyMMddHHmmssfff}{seq:D2}";
                     var first = grp.First();
-                    var vatRate = first.VAT ?? 10m;
-                    var congHang = grp.Sum(x => x.DonGia ?? 0m);
+                    var refErr = await TcgInvoiceImportPricing.ApplyReferenceAsync(
+                        conn, tx, first.SourceInvoiceCode, first.RefNo, grp.Select(x => x.Vin), now, actor);
+                    if (refErr is not null)
+                    {
+                        await tx.RollbackAsync();
+                        return Err(400, refErr.Value.Code, refErr.Value.Message);
+                    }
+                    var vatRate = first.Vat;
+                    var congHang = grp.Sum(x => x.Amount);
                     var congThue = Math.Round(congHang * vatRate / 100m, 0, MidpointRounding.AwayFromZero);
                     var congTT = congHang + congThue;
                     // FrmImportNewTCGInvoice.cs:349 — hóa đơn đặc biệt ('0') không gán DealerCode
-                    var dealerCode = flagInvoice == "0" ? "" : (first.DealerCode?.Trim() ?? "");
+                    var dealerCode = flagInvoice == "0" ? "" : first.DealerCode;
 
                     await ExecTxAsync(conn, tx, @"
                         INSERT INTO Fin_VAT_TCGInvoice
@@ -1707,33 +1522,35 @@ public static class FinanceModuleEndpoints
                                 @FlagisHTC, @SellerName, @SellerAddress, @SellerMst,
                                 '', @BuyerCompany, @SellerAddress, '', @BuyerMst, 'CK',
                                 'F', @VAT, @Hang, @Thue, @TT,
-                                @Src, @SrcName, '', @RefNo, @OsCode,
+                                @Src, @SrcName, @AdjType, @RefNo, @OsCode,
                                 '', '', '',
                                 '', '', '', '', @FlagInv, @Dl,
                                 @Now, @Actor, @Now, @Actor, @Now, @Actor)",
-                        ("@Code", code), ("@No", grp.Key.No), ("@Dt", grp.Key.Dt), ("@IdCode", grp.Key.IdCode),
+                        ("@Code", code), ("@No", first.InvoiceNo), ("@Dt", first.InvoiceDate), ("@IdCode", first.InvoiceIdCode),
                         ("@FlagisHTC", flagisHtc), ("@SellerName", TCG_DON_VI_BAN),
                         ("@SellerAddress", HTC_DIA_CHI), ("@SellerMst", TCG_MST),
                         ("@BuyerCompany", buyerCompany), ("@BuyerMst", buyerMst),
                         ("@VAT", vatRate), ("@Hang", congHang), ("@Thue", congThue), ("@TT", congTT),
-                        ("@Src", grp.Key.Src), ("@SrcName", grp.Key.Src == INVOICE_ROOT ? "Hóa đơn gốc" : "Hóa đơn điều chỉnh/thay thế"),
-                        ("@RefNo", first.RefNo?.Trim().ToUpperInvariant() ?? ""),
-                        ("@OsCode", first.OS_HDDT_InvoiceCode?.Trim().ToUpperInvariant() ?? ""),
+                        ("@Src", first.SourceInvoiceCode), ("@SrcName", first.SourceInvoiceCode == INVOICE_ROOT ? "Hóa đơn gốc" : "Hóa đơn điều chỉnh/thay thế"),
+                        ("@AdjType", first.InvoiceAdjType),
+                        ("@RefNo", first.RefNo),
+                        ("@OsCode", first.OsInvoiceCode),
                         ("@FlagInv", flagInvoice), ("@Dl", dealerCode), ("@Now", now), ("@Actor", actor));
 
                     foreach (var r in grp)
                     {
-                        var price = r.DonGia ?? 0m;
                         await ExecTxAsync(conn, tx, @"
                             INSERT INTO Fin_VAT_TCGInvoiceDetail
                             (TCGInvoiceCode, VIN, EngineNo, BrandName, CarType, ProductionYear, ProductionMonth,
-                             CustomsClearanceDate, InvoiceNoFactory, SpecCode, Unit, Qty, DonGia, TCGUnitPrice, TCGVAT, ThanhTien, TCGStatusDetail)
-                            VALUES (@Code, @VIN, '', @BrandName, '', @ProdYear, '', '', '', @SpecCode, 'Chiếc', 1, @Price, @Price, @VAT, @Price, 'F')",
-                            ("@Code", code), ("@VIN", r.VIN!.Trim().ToUpperInvariant()),
-                            ("@BrandName", r.ActualSpec?.Trim() ?? "Xe ô tô Hyundai"),
-                            ("@ProdYear", DateTime.Now.Year.ToString()),
-                            ("@SpecCode", r.ActualSpec?.Trim() ?? ""),
-                            ("@Price", price), ("@VAT", r.VAT ?? vatRate));
+                             CustomsClearanceDate, InvoiceNoFactory, InvoiceFactorySearch, SpecCode, ActualSpec, Unit, Qty, DonGia, TCGUnitPrice, TCGVAT, ThanhTien, TCGStatusDetail)
+                            VALUES (@Code, @VIN, @EngineNo, @BrandName, @CarType, @ProdYear, @ProdMonth,
+                                    @Customs, @InvFactory, @InvFactorySearch, @SpecCode, @ActualSpec, 'Chiếc', 1, @Price, @Price, @VAT, @Price, 'F')",
+                            ("@Code", code), ("@VIN", r.Vin), ("@EngineNo", r.EngineNo),
+                            ("@BrandName", r.BrandName), ("@CarType", r.CarType),
+                            ("@ProdYear", r.ProductionYear), ("@ProdMonth", r.ProductionMonth),
+                            ("@Customs", r.CustomsClearanceDate), ("@InvFactory", r.InvoiceNoFactory), ("@InvFactorySearch", r.InvoiceFactorySearch),
+                            ("@SpecCode", r.SpecCode), ("@ActualSpec", r.ActualSpec),
+                            ("@Price", r.Amount), ("@VAT", r.Vat));
                     }
                     createdCodes.Add(code);
                 }
@@ -2595,6 +2412,7 @@ public static class FinanceModuleEndpoints
             await EnsureColumnAsync(conn, isPg, "Fin_Pmt_GuaranteeAttachFile", "GrtFileRemark", "TEXT NOT NULL DEFAULT ''");
 
             await FinanceModuleWave4Endpoints.EnsureWave4SchemaAsync(conn, isPg);
+            await MbBankBulkPusher.EnsureColumnsAsync(conn, isPg);
 
             _schemaReady = true;
         }
@@ -2962,7 +2780,8 @@ public record FinMbBankPaymentLineDto(
 public record FinMbBankBulkPaymentDto(
     string? CorpIdEbanking, string? UserNameEbanking, string? PasswordEbanking,
     string? SessionId, string? TransferType, string? EBankUrl,
-    List<FinMbBankPaymentLineDto>? Payments);
+    List<FinMbBankPaymentLineDto>? Payments,
+    string? Lines = null, string? ConfirmRepush = null);
 
 public record FinVietinExchangeDto(
     string? ClientId, string? RedirectUri, string? AuthCode, string? AccessToken,

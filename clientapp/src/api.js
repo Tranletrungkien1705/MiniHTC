@@ -454,6 +454,9 @@ export const api = {
   dealsManageSavePlates: (no, b) => apiFetch(`/api/sales/dealer-deals-manage/${encodeURIComponent(no)}/plate-no`, { method: 'POST', body: b }),
   dealerDeals: (f) => apiFetch('/api/dealerdeals' + qs(f)).then(extractList),
   dealerDealCreate: (b) => apiFetch('/api/dealerdeals', { method: 'POST', body: b }),
+  dealSalesTypes: () => apiFetch('/api/mstdealersalestypes' + qs({ flagActive: '1' })).then(extractList),
+  dealFileUpload: (fileName, uploadFileAsBase64String) => apiFetch('/api/uploads/tab', { method: 'POST', body: { fileName, uploadFileAsBase64String } }),
+  retailContractsApproved: (dlrContractNo) => apiFetch('/api/sales/retail-contracts/search' + qs({ dlrContractNo, status: 'A' })),
 
   // Warehouse
   whTonKho: (f) => apiFetch('/api/wh/reports/tonkho' + qs(f)),

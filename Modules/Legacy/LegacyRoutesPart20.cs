@@ -511,6 +511,8 @@ internal static partial class LegacyRoutesRegistry
             var b = await db.BankingTranses.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.RQ_BankingTransNo == no);
             if (b is null) return Results.NotFound(new { no });
             if (b.BkTransStatus is not ("Draft" or "Rejected")) return Results.BadRequest(new { error = "Chỉ sửa chi tiết khi đề nghị còn ở trạng thái nháp/bị từ chối." });
+            (var saveError, dto) = await BankingTransSaveGuard.PrepareDetailAsync(db, t.OrgId, b.BankCode, b.DealerCode, dto);
+            if (saveError is not null) return Results.BadRequest(new { errorCode = saveError.Code, error = saveError.Message });
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
 
@@ -528,13 +530,13 @@ internal static partial class LegacyRoutesRegistry
             db.RqBankingTransWrtCtrs.RemoveRange(await db.RqBankingTransWrtCtrs.Where(x => x.OrgId == t.OrgId && x.RQ_BankingTransNo == no).ToListAsync());
 
             if (dto.Pmt is { } p)
-                db.RqBankingTransPmts.Add(new RqBankingTransPmt { OrgId = t.OrgId, RQ_BankingTransNo = no, BkTransType = p.BkTransType, PaymentNo = p.PaymentNo, PaymentType = p.PaymentType, DisbursementType = p.DisbursementType, TransferAmount = p.TransferAmount, LoanPeriod = p.LoanPeriod, LoanPeriodDate = p.LoanPeriodDate, TransferRemark = p.TransferRemark, InterestRate = p.InterestRate, ReceivingUnit = p.ReceivingUnit, BankAccountReceive = p.BankAccountReceive, BankNameReceive = p.BankNameReceive, ProvinceName = p.ProvinceName, Remark = p.Remark, DisbursementRequestDate = p.DisbursementRequestDate, FirstInterestPmtDate = p.FirstInterestPmtDate, CreditContractNo = p.CreditContractNo, CreditContractDate = p.CreditContractDate, Purpose = p.Purpose, InvoiceNo = p.InvoiceNo, Representative = p.Representative, FlagAuthority = p.FlagAuthority, AuthorityInfo = p.AuthorityInfo, PaymentAccount = p.PaymentAccount, PaymentBankCode = p.PaymentBankCode, LoanLimit = p.LoanLimit, AmountDisbursed = p.AmountDisbursed, LogLUDateTime = now, LogLUBy = who });
+                db.RqBankingTransPmts.Add(new RqBankingTransPmt { OrgId = t.OrgId, RQ_BankingTransNo = no, BkTransType = p.BkTransType, PaymentNo = p.PaymentNo, PaymentType = p.PaymentType, DisbursementType = p.DisbursementType, TransferAmount = p.TransferAmount, LoanPeriod = p.LoanPeriod, LoanPeriodDate = p.LoanPeriodDate, TransferRemark = p.TransferRemark, InterestRate = p.InterestRate, ReceivingUnit = p.ReceivingUnit, BankAccountReceive = p.BankAccountReceive, BankNameReceive = p.BankNameReceive, ProvinceName = p.ProvinceName, Remark = p.Remark, DisbursementRequestDate = p.DisbursementRequestDate, FirstInterestPmtDate = p.FirstInterestPmtDate, CreditContractNo = p.CreditContractNo, CreditContractDate = p.CreditContractDate, Purpose = p.Purpose, InvoiceNo = p.InvoiceNo, Representative = p.Representative, FlagAuthority = p.FlagAuthority, AuthorityInfo = p.AuthorityInfo, PaymentAccount = p.PaymentAccount, PaymentBankCode = p.PaymentBankCode, LoanLimit = p.LoanLimit ?? 0m, AmountDisbursed = p.AmountDisbursed ?? 0m, LogLUDateTime = now, LogLUBy = who });
             foreach (var d in dto.PmtDtls ?? new())
                 db.RqBankingTransPmtDtls.Add(new RqBankingTransPmtDtl { OrgId = t.OrgId, RQ_BankingTransNo = no, BkTransType = d.BkTransType, CarId = d.CarId, DlrCtrNo = d.DlrCtrNo, PmtPercent = d.PmtPercent, PmtAmount = d.PmtAmount, AmountActual = d.AmountActual, HTCInvoiceNo = d.HTCInvoiceNo, LogLUDateTime = now, LogLUBy = who });
             if (dto.PmtLC is { } pl)
-                db.RqBankingTransPmtLCs.Add(new RqBankingTransPmtLC { OrgId = t.OrgId, RQ_BankingTransNo = no, BkTransType = pl.BkTransType, PaymentType = pl.PaymentType, DisbursementType = pl.DisbursementType, LoanPeriod = pl.LoanPeriod, LoanPeriodDate = pl.LoanPeriodDate, InterestRate = pl.InterestRate, Remark = pl.Remark, LDNo = pl.LDNo, DisbursermentDate = pl.DisbursermentDate, DisbursementAmount = pl.DisbursementAmount, LogLUDateTime = now, LogLUBy = who });
+                db.RqBankingTransPmtLCs.Add(new RqBankingTransPmtLC { OrgId = t.OrgId, RQ_BankingTransNo = no, BkTransType = pl.BkTransType, PaymentType = pl.PaymentType, DisbursementType = pl.DisbursementType, LoanPeriod = pl.LoanPeriod ?? 0, LoanPeriodDate = pl.LoanPeriodDate, InterestRate = pl.InterestRate ?? 0m, Remark = pl.Remark, LDNo = pl.LDNo, DisbursermentDate = pl.DisbursermentDate, DisbursementAmount = pl.DisbursementAmount, LogLUDateTime = now, LogLUBy = who });
             foreach (var d in dto.PmtLCDtls ?? new())
-                db.RqBankingTransPmtLCDtls.Add(new RqBankingTransPmtLCDtl { OrgId = t.OrgId, RQ_BankingTransNo = no, BkTransType = d.BkTransType, BankGuaranteeNo = d.BankGuaranteeNo, DealerCode = d.DealerCode, BankCode = d.BankCode, DateOpen = d.DateOpen, DateExpired = d.DateExpired, Amount = d.Amount, AmountPmt = d.AmountPmt, AmountDisbursement = d.AmountDisbursement, LogLUDateTime = now, LogLUBy = who });
+                db.RqBankingTransPmtLCDtls.Add(new RqBankingTransPmtLCDtl { OrgId = t.OrgId, RQ_BankingTransNo = no, BkTransType = d.BkTransType, BankGuaranteeNo = d.BankGuaranteeNo, DealerCode = d.DealerCode, BankCode = d.BankCode, DateOpen = d.DateOpen, DateExpired = d.DateExpired, Amount = d.Amount, AmountPmt = d.AmountPmt, AmountDisbursement = d.AmountDisbursement ?? 0m, LogLUDateTime = now, LogLUBy = who });
             if (dto.Grt is { } g)
                 db.RqBankingTransGrts.Add(new RqBankingTransGrt { OrgId = t.OrgId, RQ_BankingTransNo = no, BkTransType = g.BkTransType, GuaranteeType = g.GuaranteeType, TotalAmount = g.TotalAmount, DateExpiredValue = g.DateExpiredValue, GrtForm = g.GrtForm, GrtReceive = g.GrtReceive, GrtReceiveAddress = g.GrtReceiveAddress, BizResNumber = g.BizResNumber, GrtRecPerson = g.GrtRecPerson, GrtRecPosition = g.GrtRecPosition, GrtRecDepartment = g.GrtRecDepartment, GrtRecPersonAddress = g.GrtRecPersonAddress, DisbursementRequestDate = g.DisbursementRequestDate, LogLUDateTime = now, LogLUBy = who });
             foreach (var d in dto.GrtDtls ?? new())
@@ -544,7 +546,7 @@ internal static partial class LegacyRoutesRegistry
             foreach (var d in dto.GrtLCDtls ?? new())
                 db.RqBankingTransGrtLCDtls.Add(new RqBankingTransGrtLCDtl { OrgId = t.OrgId, RQ_BankingTransNo = no, BkTransType = d.BkTransType, CarId = d.CarId, DlrCtrNo = d.DlrCtrNo, GrtPercent = d.GrtPercent, GrtAmount = d.GrtAmount, AmountActual = d.AmountActual, LogLUDateTime = now, LogLUBy = who });
             if (dto.Wrt is { } w)
-                db.RqBankingTransWrts.Add(new RqBankingTransWrt { OrgId = t.OrgId, RQ_BankingTransNo = no, BkTransType = w.BkTransType, AdditionalMarginFlag = w.AdditionalMarginFlag, AdditionalMarginAmout = w.AdditionalMarginAmout, AdditionalMarginRemark = w.AdditionalMarginRemark, CreditAmountFlag = w.CreditAmountFlag, CreditAmount = w.CreditAmount, CreditAmountRemark = w.CreditAmountRemark, OtherFlag = w.OtherFlag, OtherAmount = w.OtherAmount, OtherRemark = w.OtherRemark, AssetGrtFlag = w.AssetGrtFlag, TotalAssetAmount = w.TotalAssetAmount, TotalAssetGrtAmount = w.TotalAssetGrtAmount, LogLUDateTime = now, LogLUBy = who });
+                db.RqBankingTransWrts.Add(new RqBankingTransWrt { OrgId = t.OrgId, RQ_BankingTransNo = no, BkTransType = w.BkTransType, AdditionalMarginFlag = w.AdditionalMarginFlag, AdditionalMarginAmout = w.AdditionalMarginAmout ?? 0m, AdditionalMarginRemark = w.AdditionalMarginRemark, CreditAmountFlag = w.CreditAmountFlag, CreditAmount = w.CreditAmount ?? 0m, CreditAmountRemark = w.CreditAmountRemark, OtherFlag = w.OtherFlag, OtherAmount = w.OtherAmount ?? 0m, OtherRemark = w.OtherRemark, AssetGrtFlag = w.AssetGrtFlag, TotalAssetAmount = w.TotalAssetAmount, TotalAssetGrtAmount = w.TotalAssetGrtAmount, LogLUDateTime = now, LogLUBy = who });
             foreach (var d in dto.WrtDtls ?? new())
                 db.RqBankingTransWrtDtls.Add(new RqBankingTransWrtDtl { OrgId = t.OrgId, RQ_BankingTransNo = no, BkTransType = d.BkTransType, CarId = d.CarId, DlrCtrNo = d.DlrCtrNo, AmountActual = d.AmountActual, LogLUDateTime = now, LogLUBy = who });
             foreach (var c in dto.Ctrs ?? new())
@@ -1314,10 +1316,8 @@ internal static partial class LegacyRoutesRegistry
             if (dupe != null) return Results.BadRequest(new { error = $"VIN {dupe.Key} bị trùng!" });
             var no = "PDI" + DateTime.Now.ToString("yyMMddHHmmss");
             var r = new HtmvPdi { OrgId = t.OrgId, PDINo = no, Status = "P", Remark = dto.Remark, CreatedBy = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system" };
-            db.HtmvPdis.Add(r); await db.SaveChangesAsync();
-            foreach (var c in cars)
-                db.HtmvPdiDtls.Add(new HtmvPdiDtl { OrgId = t.OrgId, HtmvPdiId = r.Id, VIN = c.VIN.Trim().ToUpperInvariant(), ColorCode = c.ColorCode, SpecCode = c.SpecCode, LCTemp = c.LCTemp, RefNo = c.RefNo, ProductionMonth = c.ProductionMonth, EngineNo = c.EngineNo });
-            await db.SaveChangesAsync();
+            var issue = await HtmvPdiCreator.CreateAsync(db, r, cars.Select(c => new HtmvPdiDtl { VIN = c.VIN, ColorCode = c.ColorCode, SpecCode = c.SpecCode, LCTemp = c.LCTemp, RefNo = c.RefNo, ProductionMonth = c.ProductionMonth, EngineNo = c.EngineNo }).ToList());
+            if (issue is not null) return Results.BadRequest(new { error = issue.Message, code = issue.Code, vin = issue.Vin });
             return Results.Ok(new { r.PDINo, cars = cars.Count, message = "Tạo đề nghị nhận xe thành công" });
         }).RequireAuthorization();
 
@@ -1815,16 +1815,10 @@ internal static partial class LegacyRoutesRegistry
             var no = string.IsNullOrWhiteSpace(dto.DealerContractNo) ? "DC" + DateTime.Now.ToString("yyMMddHHmmss") : dto.DealerContractNo.Trim();
             if (await db.DealerContracts.AnyAsync(c => c.OrgId == t.OrgId && c.DealerContractNo == no))
                 return Results.BadRequest(new { error = $"Số HĐ {no} đã tồn tại!" });
-            var total = cars.Sum(c => c.UnitPrice);
-            var c2 = new DealerContract { OrgId = t.OrgId, DealerContractNo = no, DealerContractNoUser = dto.DealerContractNoUser, DealerCode = dto.DealerCode.Trim().ToUpperInvariant(), ContractDate = dto.ContractDate, TotalAmount = total, Status = "P" };
-            db.DealerContracts.Add(c2); await db.SaveChangesAsync();
-            foreach (var c in cars)
-                db.DealerContractDetails.Add(new DealerContractDetail { OrgId = t.OrgId, DealerContractId = c2.Id,
-                    // 🔴 #123 parity: nguồn khoá dòng bằng SỐ hợp đồng (CT_DealerContractDetail.DealerContractNo)
-                    //    và có trạng thái DÒNG riêng, đặt "P" khi tạo (Biz.HTC.WH.cs:30965-30968).
-                    DealerContractNo = c2.DealerContractNo, ContractDetailStatus = "P", CarId = c.CarId.Trim().ToUpperInvariant(), UnitPrice = c.UnitPrice });
-            await db.SaveChangesAsync();
-            return Results.Ok(new { c2.DealerContractNo, cars = cars.Count, total });
+            var (row, code, error) = await DealerContractCarGuard.CreateAsync(db, t.OrgId, no, dto.DealerContractNoUser, dto.DealerCode, dto.ContractDate,
+                cars.Select(c => (c.CarId, c.UnitPrice)).ToList());
+            if (row is null) return Results.BadRequest(new { error, code });
+            return Results.Ok(new { row.DealerContractNo, cars = cars.Count, total = row.TotalAmount });
         }).RequireAuthorization();
 
 
@@ -2306,71 +2300,21 @@ internal static partial class LegacyRoutesRegistry
         //    ⇒ khớp đúng cặp đối lập đã phát hiện ở #164, nhìn từ phía bên B.
         // ⚠️ Cả ba đều KHÔNG gọi `myCommon_CheckHTCDirect` (dòng đó bị comment trong nguồn) — hợp lý vì
         //    đây là thao tác của ĐẠI LÝ, không phải của HTC. Giữ nguyên, không tự thêm RBAC.
-        app.MapPost("/api/dmsdealercontracts/{no}/dlr-approve", async (string no, DmsDlrApproveDto? dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
+        app.MapPost("/api/dmsdealercontracts/{no}/dlr-approve", async (string no, DmsDlrApproveDto? dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user, IConfiguration cfg) =>
         {
             no = no.Trim();
             var c = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo == no);
             if (c is null) return Results.NotFound(new { no });
+            var denied = await MiniHTC.Modules.Sales.SalesScopeHelper.CheckDealerAccessAsync(user, db, t.OrgId, c.DealerCode);
+            if (denied is not null) return denied;
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
-            var now = DateTime.Now;
 
-            // Ba guard chung của cả ba bản: đại lý còn chờ, hợp đồng chưa ký.
-            if (c.DlrSignStatus != "P") return Results.BadRequest(new { error = $"Bên B đang ở trạng thái '{c.DlrSignStatus}' — chỉ duyệt khi đang chờ (P)." });
-            if (c.DlrCtrStatus != "NS") return Results.BadRequest(new { error = $"Hợp đồng đang ở '{c.DlrCtrStatus}' — bên B chỉ ký khi chưa ký (NS)." });
-
-            var isAdjust = c.FlagDlrCtrAdjust == "1";
-            if (!isAdjust && c.HTCSignStatus != "P")
-                return Results.BadRequest(new { error = $"Bên A đang ở '{c.HTCSignStatus}' — hợp đồng thường thì bên B ký khi bên A còn chờ (P)." });
-            if (isAdjust && c.HTCSignStatus != "A2")
-                return Results.BadRequest(new { error = $"Bên A đang ở '{c.HTCSignStatus}' — hợp đồng điều chỉnh thì bên B chỉ ký SAU khi bên A duyệt cấp 2 (A2)." });
-
-            c.DlrSignStatus = "A"; c.DlrApprDTime = now; c.DlrApprBy = who;
-            // Nguồn upload file hợp đồng vào `Contracts_Temp` rồi MOVE sang `Contracts` và ghi lại đường dẫn ĐÍCH.
-            // MiniHTC chưa có tầng lưu file ⇒ nhận sẵn đường dẫn — **đã ghi nợ** (cùng món nợ #164).
-            if (!string.IsNullOrWhiteSpace(dto?.FilePath)) c.FilePath = dto!.FilePath!.Trim();
-
-            var dtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == c.DlrCtrNo).ToListAsync();
-            string? parentMarked = null;
-
-            if (!isAdjust)
-            {
-                // Bản THƯỜNG: **KHÔNG đổi `DlrCtrStatus`** (hợp đồng vẫn "NS" chờ bên A duyệt).
-                //   Dòng nhận `DlrCtrStatusDtl = f.DlrSignStatus` ⇒ "A", LogLU lấy từ `DlrAppr*`.
-                foreach (var l in dtls) { l.DlrCtrStatusDtl = c.DlrSignStatus; l.LogLUDateTime = now; l.LogLUBy = who; }
-            }
-            else
-            {
-                // Bản ĐIỀU CHỈNH: bên B ký là bước CUỐI ⇒ hợp đồng con chuyển thẳng sang **"S" (đã ký)**,
-                //   và nguồn chạy **BỐN** câu update: header con · header GỐC · dòng con · dòng GỐC.
-                c.DlrCtrStatus = "S";
-                c.Remark = dto?.Remark;
-                foreach (var l in dtls) { l.DlrCtrStatusDtl = c.DlrCtrStatus; l.LogLUDateTime = now; l.LogLUBy = who; }
-
-                if (!string.IsNullOrWhiteSpace(c.DlrCtrNoParent))
-                {
-                    var parent = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo == c.DlrCtrNoParent);
-                    if (parent is null)
-                        return Results.BadRequest(new { error = $"Không tìm thấy hợp đồng gốc {c.DlrCtrNoParent}." });
-                    // `on t.DlrCtrNo = f.DlrCtrNoParent` ⇒ hợp đồng GỐC bị đánh **"AJ" (đã điều chỉnh)**.
-                    parent.DlrCtrStatus = "AJ"; parent.LogLUDateTime = now; parent.LogLUBy = who;
-                    parentMarked = parent.DlrCtrNo;
-                    // Câu update thứ TƯ: dòng của hợp đồng GỐC cũng nhận "AJ" — port cũ bỏ hẳn.
-                    var pDtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == parent.DlrCtrNo).ToListAsync();
-                    foreach (var l in pDtls) { l.DlrCtrStatusDtl = "AJ"; l.LogLUDateTime = now; l.LogLUBy = who; }
-
-                    // Bản `AndSendMail` chỉ khác bản `Adjust` ở HAI điểm: (1) CheckDB **lần hai** trên hợp đồng
-                    // GỐC để lấy `BankCodeMD` của bản gốc; (2) gọi `DMS40_Email_BatchSendEmail_SendForDealerContractDlrApproveAdjustX`.
-                    // ⇒ ở đây chỉ port điểm (1); việc gửi mail thật **ghi nợ**.
-                    if (dto?.SendMail == true && string.IsNullOrWhiteSpace(parent.BankCodeMD))
-                        return Results.BadRequest(new { error = $"Hợp đồng gốc {parent.DlrCtrNo} chưa có ngân hàng bảo lãnh MD — không gửi thông báo được." });
-                }
-            }
-
-            c.LogLUDateTime = now; c.LogLUBy = who;
-            await db.SaveChangesAsync();
+            // Cùng một luật ký với /api/sales/dms40-dealer-contracts/{no}/dlr-approve để không có đường ký bỏ qua chứng thư.
+            var signed = await MiniHTC.Modules.Sales.Dms40DealerContractSigner.SignAsync(db, t.OrgId, who, c, dto?.SignedFileBase64, dto?.Remark, cfg, DateTime.Now);
+            if (signed.Error is not null) return Results.Json(new { error = signed.Error, code = signed.ErrorCode }, statusCode: signed.Status);
             return Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.DlrCtrStatus, c.DlrApprDTime, c.DlrApprBy,
-                adjust = isAdjust, parentAdjusted = parentMarked, lines = dtls.Count,
-                mailQueued = dto?.SendMail == true ? "NỢ: chưa nối tầng gửi mail thật" : null });
+                adjust = c.FlagDlrCtrAdjust == "1", parentAdjusted = signed.ParentNo, lines = signed.Lines,
+                mailQueued = signed.MailSent ? "Đã gửi thư cho ngân hàng bảo lãnh" : null });
         }).RequireAuthorization();
 
 
@@ -2655,7 +2599,7 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        app.MapPost("/api/dmscancelminutes/{no}/{action}", async (string no, string action, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
+        app.MapPost("/api/dmscancelminutes/{no}/{action}", async (string no, string action, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user, MiniHTC.Modules.Sales.CancelMinutesDealerSignDto? dto) =>
         {
             if (action is not ("dlr-approve" or "dlr-cancel" or "htc-appr1" or "htc-appr2" or "reject"))
                 return Results.BadRequest(new { error = "action = dlr-approve|dlr-cancel|htc-appr1|htc-appr2|reject" });
@@ -2668,13 +2612,13 @@ internal static partial class LegacyRoutesRegistry
 
             if (action == "dlr-approve")
             {
-                if (m.DlrSignCcMnStatus != "P") return Results.BadRequest(new { error = "DMS40_DlrCtr_CancelMinutes_ApproveDL_InvalidStatus", status = m.DlrSignCcMnStatus });
-                m.DlrSignCcMnStatus = "A";
-                m.DlrApprDTime = now; m.DlrApprBy = who;
-                m.LUDTime = now; m.LUBy = who;
-                m.LogLUDateTime = now; m.LogLUBy = who;
+                var denied = await MiniHTC.Modules.Sales.SalesScopeHelper.CheckDealerAccessAsync(user, db, t.OrgId, m.DealerCode);
+                if (denied is not null) return denied;
+                if (m.DlrSignCcMnStatus != "P" || m.HTCSignCcMnStatus != "P" || m.CancelMinutesStatus != "NS") return Results.BadRequest(new { error = "DMS40_DlrCtr_CancelMinutes_ApproveDL_InvalidStatus", status = m.DlrSignCcMnStatus });
+                var signErr = await MiniHTC.Modules.Sales.DmsCancelMinutesDealerSigner.SignAsync(db, t.OrgId, m, dto, who, now);
+                if (signErr is not null) return Results.BadRequest(new { error = signErr, code = "ErrHTC.DMS40_DlrCtr_CancelMinutes_DlrApprove" });
                 await db.SaveChangesAsync();
-                return Results.Ok(new { m.CancelMinutesNo, m.DlrSignCcMnStatus, m.CancelMinutesStatus, m.DlrApprDTime, m.DlrApprBy });
+                return Results.Ok(new { m.CancelMinutesNo, m.DlrSignCcMnStatus, m.CancelMinutesStatus, m.DlrApprDTime, m.DlrApprBy, m.FilePath });
             }
 
             // Bốn hành động còn lại đều yêu cầu đại lý đã duyệt ("A").
@@ -2699,10 +2643,10 @@ internal static partial class LegacyRoutesRegistry
             else if (action == "htc-appr2")
             {
                 if (m.HTCSignCcMnStatus != "A1") return Results.BadRequest(new { error = "DMS40_DlrCtr_CancelMinutes_HTCAppr2_InvalidStatus", htcStatus = m.HTCSignCcMnStatus });
-                m.HTCSignCcMnStatus = "A"; m.CancelMinutesStatus = "S";
-                m.HTCAppr2DTime = now; m.HTCAppr2By = who;
-                m.LUDTime = now; m.LUBy = who;
-                m.LogLUDateTime = now; m.LogLUBy = who;
+                var htcDenied = await MiniHTC.Modules.Sales.SalesScopeHelper.CheckHTCDirectAsync(user, db, t.OrgId);
+                if (htcDenied is not null) return htcDenied;
+                var htcSignErr = await MiniHTC.Modules.Sales.DmsCancelMinutesHtcSigner.SignAsync(db, t.OrgId, m, dto?.UploadFileAsBase64String, dto?.Remark, who, now);
+                if (htcSignErr is not null) return Results.BadRequest(new { error = htcSignErr, code = "ErrHTC.DMS40_DlrCtr_CancelMinutes_HTCAppr2" });
                 // 🔴 Chỉ ở BƯỚC NÀY hợp đồng mới thực sự bị huỷ.
                 var c = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo == m.DlrCtrNo);
                 if (c is not null) { c.DlrCtrStatus = "C"; }
@@ -3111,11 +3055,9 @@ internal static partial class LegacyRoutesRegistry
         {
             var cars = (dto.Cars ?? new()).Where(c => !string.IsNullOrWhiteSpace(c.VIN)).ToList();
             if (cars.Count == 0) return Results.BadRequest(new { error = "Sto_CBReqCreate_TableDetailBeBlank" });
-            if (cars.Any(c => string.IsNullOrWhiteSpace(c.StorageCodeTo))) return Results.BadRequest(new { error = "Sto_CBReqCreate_InvalidDetailStorageCodeTo" });
-            if (cars.Any(c => !string.IsNullOrWhiteSpace(c.StorageCodeFrom) && c.StorageCodeFrom.Trim().Equals(c.StorageCodeTo.Trim(), StringComparison.OrdinalIgnoreCase)))
-                return Results.BadRequest(new { error = "Sto_CBReqCreate_InvalidStorageCodeTo" });
-            var dupe = cars.GroupBy(c => c.VIN.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = "Sto_CBReqCreate_DuplicateKeyDetail", vin = dupe.Key });
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var issue = await CbReqCreateRules.CheckAsync(db, t.OrgId, cars.Select(c => new CbReqLine(c.VIN, c.StorageCodeFrom, c.StorageCodeTo, c.LoaiThung ?? c.TypeCB)).ToList());
+            if (issue is not null) return Results.BadRequest(new { error = issue.Message, code = issue.Code, vin = issue.Vin });
             var no = "CB" + DateTime.Now.ToString("yyMMddHHmmss");
             var now = DateTime.Now;
             var r = new StoCBReq { OrgId = t.OrgId, CBReqNo = no, CBReqStatus = "P", CreatedDate = now, CreatedBy = "system", LogLUDateTime = now, LogLUBy = "system", Remark = dto.Remark };  // #179: TConst.Stage, khong phai "Draft"
@@ -3123,6 +3065,7 @@ internal static partial class LegacyRoutesRegistry
             foreach (var c in cars)
                 db.StoCBReqDtls.Add(new StoCBReqDtl { OrgId = t.OrgId, StoCBReqId = r.Id, VIN = c.VIN.Trim().ToUpperInvariant(), StorageCodeFrom = c.StorageCodeFrom, StorageCodeTo = c.StorageCodeTo.Trim().ToUpperInvariant(), TypeCB = c.TypeCB ?? c.LoaiThung, LoaiThung = c.LoaiThung ?? c.TypeCB, Remark = c.Remark, LogLUDateTime = now, LogLUBy = "system" });
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.Ok(new { r.CBReqNo, r.CBReqStatus, r.CreatedDate, r.CreatedBy, r.LogLUDateTime, r.LogLUBy, r.Remark, cars = cars.Count });
         }).RequireAuthorization();
 

@@ -2213,7 +2213,6 @@ public static class SalesModuleWave6Endpoints
                 var price = c.UnitPriceActual ?? 0m;
                 var pmt = pmtMap.GetValueOrDefault(k, 0m);
                 var grt = grtMap.GetValueOrDefault(k, grtMap.GetValueOrDefault(c.VIN, 0m));
-                if (price > 0 && pmt + grt < price) continue;
                 idx++;
                 items.Add(new
                 {
@@ -2275,7 +2274,7 @@ public static class SalesModuleWave6Endpoints
             var who = CurrentUser(user);
             var now = DateTime.Now;
             var built = new List<DocReqCar>();
-            var matchedCars = new List<CarVinMaster>();
+            var overdueA1 = typeCrr == "DEALER" ? await DocReqDealerCarRules.FindOverdueA1Async(db, t.OrgId, dealer.DealerCode, now) : null;
 
             foreach (var row in cars)
             {
@@ -2295,6 +2294,9 @@ public static class SalesModuleWave6Endpoints
                 if (!cv.MortageStartDate.HasValue)
                     return Err("ErrHTC.CommonAppData_CarDocReqCreateDealer_MortageStartDateNotAllowNull", $"Xe '{key}' chưa có ngày bắt đầu thế chấp.");
 
+                if (typeCrr == "DEALER" && await DocReqDealerCarRules.CheckCarAsync(db, t.OrgId, cv, overdueA1) is { } invalid)
+                    return Err(invalid.Code, invalid.Message);
+
                 var kCarId = cv.CarId ?? cv.VIN;
                 if (!doA2FKeys.Contains(kCarId) && !doA2FKeys.Contains(cv.VIN))
                     return Err("ErrHTC.CarDocReqCreateDealer_NotFoundCDODA2", $"Xe '{kCarId}' chưa có lệnh giao xe đã duyệt ('A2'/'F').");
@@ -2305,7 +2307,6 @@ public static class SalesModuleWave6Endpoints
                 if (inActive && typeCrr != "SPECIAL")
                     return Err("ErrHTC.CarDocReqCreateDealer_CarIdBelongToAnotherDocReq", $"Xe '{kCarId}' đã nằm trong đề nghị giấy tờ khác.");
 
-                matchedCars.Add(cv);
                 built.Add(new DocReqCar
                 {
                     OrgId = t.OrgId,
@@ -2330,22 +2331,6 @@ public static class SalesModuleWave6Endpoints
                     LogLUDateTime = now,
                     LogLUBy = who
                 });
-            }
-
-            if (typeCrr == "DEALER")
-            {
-                var carKeys = matchedCars.Select(c => c.CarId ?? c.VIN).Distinct().ToList();
-                var pmtMap = await ComputePaymentTotalsWave6Async(db, t.OrgId, carKeys, new[] { "A", "F" }, false);
-                var grtMap = await ComputeGrtTotalsWave6Async(db, t.OrgId, carKeys);
-                foreach (var cv in matchedCars)
-                {
-                    var k = cv.CarId ?? cv.VIN;
-                    var price = cv.UnitPriceActual ?? 0m;
-                    var pmt = pmtMap.GetValueOrDefault(k, 0m);
-                    var grt = grtMap.GetValueOrDefault(k, grtMap.GetValueOrDefault(cv.VIN, 0m));
-                    if (price > 0 && pmt + grt < price)
-                        return Err("ErrHTC.CarDocReqCreateDealer_CarIdNotDutyCompleted", $"Xe '{k}' chưa hoàn thành đủ 100% thanh toán/bảo lãnh.");
-                }
             }
 
             var req = new DocReq

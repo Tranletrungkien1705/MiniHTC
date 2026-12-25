@@ -475,7 +475,7 @@ export function PickerField({ label, type, value, onChange, onPickRow, placehold
         <input
           value={value ?? ''}
           onChange={e => onChange(e.target.value)}
-          placeholder={placeholder || `Nhập hoặc chọn ${label || type}...`}
+          placeholder={placeholder || `Nhập hoặc chọn ${label || cfg?.title.replace("Chọn ", "") || type}...`}
           readOnly={readOnly}
           required={required}
         />

@@ -1835,8 +1835,8 @@ internal static partial class LegacyRoutesRegistry
                 if (c is null) continue;
                 // Nguồn đặt `MtnStatusMain = MtnStatus.Approve` cho dòng đánh giá (:1236).
                 c.MtnStatusMain = "A";
-                c.BeforeMtnStatusMain = line.BeforeMtnStatusMain ?? c.BeforeMtnStatusMain;
-                c.AfterMtnStatusMain = line.AfterMtnStatusMain ?? c.AfterMtnStatusMain;
+                c.BeforeMtnStatusMain = StoFMaintainSlipWriter.ToFlag(line.BeforeMtnStatusMain) ?? c.BeforeMtnStatusMain;
+                c.AfterMtnStatusMain = StoFMaintainSlipWriter.ToFlag(line.AfterMtnStatusMain) ?? c.AfterMtnStatusMain;
                 c.UserCodeMtn = line.UserCodeMtn ?? c.UserCodeMtn;
                 c.MapLatitude = line.MapLatitude ?? c.MapLatitude;
                 c.MapLongitude = line.MapLongitude ?? c.MapLongitude;
@@ -1845,9 +1845,22 @@ internal static partial class LegacyRoutesRegistry
                 updated++;
             }
             if (updated == 0) return Results.BadRequest(new { error = "Không có dòng VIN nào khớp phiếu để ghi đánh giá." });
+            var mixError = await StoFMaintainSlipWriter.ReplaceEvalMixesAsync(db, t.OrgId, no, mains, dto.Lines!.Select(l => l.VIN), dto.Mixes, now, who);
+            if (mixError is not null) return Results.BadRequest(new { error = mixError });
             m.LUDateTime = now; m.LUBy = who; m.LogLUDateTime = now; m.LogLUBy = who;
             await db.SaveChangesAsync();
-            return Results.Ok(new { m.SfMtnNo, updated, m.MtnStatus, m.MtnEvalStatus });
+            return Results.Ok(new { m.SfMtnNo, updated, m.MtnStatus, m.MtnEvalStatus, mixes = dto.Mixes!.Count });
+        }).RequireAuthorization();
+
+
+        // Xóa phiếu (`btnDelete_Click` → `StoF_Maintain_Save` với strFlagIsDelete = "1").
+        app.MapDelete("/api/stofmaintains/{no}", async (string no, AppDbContext db, ITenantContext t) =>
+        {
+            no = no.Trim().ToUpperInvariant();
+            var (deleted, error) = await StoFMaintainSlipWriter.DeleteAsync(db, t.OrgId, no);
+            if (error is not null) return Results.BadRequest(new { error });
+            await db.SaveChangesAsync();
+            return Results.Ok(new { sfMtnNo = no, deleted });
         }).RequireAuthorization();
 
 

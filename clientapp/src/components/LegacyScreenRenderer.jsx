@@ -4,6 +4,7 @@ import { exportTablePdf, exportTableXlsx, fmtDate, isAuthenticated, rawApiFetch 
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import legacyRedirects from '../data/legacyRedirects.json'
 import { cleanScreenText, Flash, Modal, Pager, StatusBadge, getPropCI, useClientPager } from './UiKit'
+import TranspReqCarRemover from './TranspReqCarRemover'
 import { useVinaPageExport, useVinaPageExportContext } from '../vinacore-ui'
 
 let schemasCache = null
@@ -861,6 +862,12 @@ export default function LegacyScreenRenderer({ fileName }) {
                 </div>
               ))}
           </div>
+          {schema.carRemoveEndpoint && !usingParity && (
+            <TranspReqCarRemover
+              url={schema.carRemoveEndpoint.replace('{id}', encodeURIComponent(resolveRowIdentifier(detailRow, schema)))}
+              onRemoved={async text => { setMsg({ ok: true, text }); setDetailRow(null); await loadData(schema, filterVals) }}
+            />
+          )}
         </Modal>
       )}
 
@@ -892,6 +899,20 @@ export default function LegacyScreenRenderer({ fileName }) {
                       >
                         {f.options.map((opt, oi) => <option key={oi} value={opt.value}>{opt.label}</option>)}
                       </select>
+                    </div>
+                  )
+                }
+                // input một dòng sẽ xóa mất ký tự xuống dòng của nội dung dài
+                if (f.type === 'textarea') {
+                  return (
+                    <div key={k}>
+                      <label>{f.label}</label>
+                      <textarea
+                        rows={4}
+                        placeholder={f.placeholder || ''}
+                        value={createModal.values[k] ?? ''}
+                        onChange={e => setCreateModal(p => ({ ...p, values: { ...p.values, [k]: e.target.value } }))}
+                      />
                     </div>
                   )
                 }

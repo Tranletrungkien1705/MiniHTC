@@ -1175,28 +1175,7 @@ public static class WarehouseWave3Endpoints
             if (h is null)
                 return Results.NotFound(new { error = $"Không tìm thấy lệnh chuyển kho đóng thùng '{key}'.", code = "ErrHTC.CommonAppData_StorageStoRearCBNotFound" });
 
-            var cars = await db.StoRearCBDtls
-                .Where(d => d.OrgId == t.OrgId && d.StoRearCBId == h.Id)
-                .OrderBy(d => d.Id)
-                .Select(d => new
-                {
-                    d.Id,
-                    d.VIN,
-                    d.SpecCode,
-                    d.EngineNo,
-                    d.ColorCode,
-                    d.StorageCodeFrom,
-                    d.StorageCodeTo,
-                    d.ExpectedStartDate,
-                    d.ExpectedEndDate,
-                    d.CBReqNo,
-                    d.TenLoaiThung,
-                    d.Remark,
-                    d.RearCBDtlStatus,
-                    d.RearCBOutDate,
-                    d.RearCBEndDate
-                })
-                .AsNoTracking().ToListAsync();
+            var cars = await RearCbOrderManager.LoadCarsAsync(db, t.OrgId, h.Id);
 
             return Results.Ok(new
             {
@@ -1211,6 +1190,8 @@ public static class WarehouseWave3Endpoints
                 cars
             });
         });
+
+        g.MapRearCbOrderManagerEndpoints();
 
         g.MapPost("/rearcb-sc", async (WhRearCBCreateDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {

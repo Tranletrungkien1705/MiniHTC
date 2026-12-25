@@ -1715,11 +1715,12 @@ internal static partial class LegacyRoutesRegistry
             if (string.IsNullOrWhiteSpace(dto.InsTypeCode)) return Results.BadRequest(new { error = "Ins_InsuranceReqCreate_InvalidInsTypeCode" });
             var cars = (dto.Cars ?? new()).Where(c => !string.IsNullOrWhiteSpace(c.VIN)).ToList();
             if (cars.Count == 0) return Results.BadRequest(new { error = "Ins_InsuranceReqCreate_TableDetailBeBlank" });
-            if (cars.Any(c => c.InsuranceDay <= 0)) return Results.BadRequest(new { error = "Ins_InsuranceReqCreate_InvalidDetailInsuranceDay" });
-            var dupe = cars.GroupBy(c => c.VIN.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = "Ins_InsuranceReqCreate_DuplicateKeyDetail", vin = dupe.Key });
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var issue = await InsuranceReqCreateRules.CheckAsync(db, t.OrgId,
+                cars.Select(c => new InsuranceReqLine(c.VIN, c.TransporterCode, c.InsuranceDay, c.RefOrdType, c.RefOrdNo)).ToList(), now);
+            if (issue is not null) return Results.BadRequest(new { error = issue.Code, message = issue.Message, vin = issue.Vin });
             var no = "INS" + now.ToString("yyMMddHHmmss");
             var r = new InsuranceReq
             {
@@ -1763,6 +1764,7 @@ internal static partial class LegacyRoutesRegistry
                     DeliveryOutDate = c.DeliveryOutDate
                 });
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.Ok(new { r.InsReqNo, r.Status, r.InsCompanyCode, r.InsTypeCode, r.EffectiveDate, r.CreatedDate, r.CreatedBy, r.LogLUDateTime, r.LogLUBy, cars = cars.Count });
         }).RequireAuthorization();
 

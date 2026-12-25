@@ -676,6 +676,7 @@ public static class SalesModuleWave2Endpoints
                     Vin = frv == "1" ? vin : null,
                     FlagRealVin = frv,
                     RefNo = (r.RefNo ?? "").Trim(),
+                    LCTemp = r.LCTemp?.Trim(),
                     SpecCode = string.IsNullOrWhiteSpace(r.ActualSpec) ? (r.SpecCode ?? "").Trim().ToUpperInvariant() : r.ActualSpec.Trim().ToUpperInvariant(),
                     ModelCode = modelCode,
                     ColorCode = (r.ColorCode ?? "").Trim().ToUpperInvariant(),
@@ -947,7 +948,7 @@ public static class SalesModuleWave2Endpoints
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/dms40-dealer-contracts/{no}/dlr-approve", async (
-            string no, SalesDms40SignDto? dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+            string no, SalesDms40SignDto? dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user, IConfiguration cfg) =>
         {
             var key = no.Trim().ToUpperInvariant();
             var c = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo.ToUpper() == key);
@@ -956,56 +957,14 @@ public static class SalesModuleWave2Endpoints
             var denied = await SalesScopeHelper.CheckDealerAccessAsync(user, db, t.OrgId, c.DealerCode);
             if (denied != null) return denied;
 
-            if (c.DlrSignStatus != "P")
-                return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_CheckDB_DlrSignStatusNotMatched", message = $"DlrSignStatus='{c.DlrSignStatus}', chỉ ký khi 'P'." });
-            if (c.DlrCtrStatus != "NS")
-                return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_CheckDB_StatusNotMatched", message = $"DlrCtrStatus='{c.DlrCtrStatus}', chỉ ký khi 'NS'." });
-
-            var isAdjust = c.FlagDlrCtrAdjust == "1";
-            if (!isAdjust && c.HTCSignStatus != "P")
-                return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_DlrApprove_InvalidValue", message = "HĐ thường: bên B ký khi bên A còn chờ (P)." });
-            if (isAdjust && c.HTCSignStatus != "A2")
-                return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_DlrApproveAdjust_InvalidValue", message = "HĐ điều chỉnh: bên B chỉ ký sau khi bên A duyệt cấp 2 (A2)." });
-
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
-            var now = DateTime.Now;
-            return await RunInTxAsync(db, async () =>
-            {
-                c.DlrSignStatus = "A";
-                c.DlrApprDTime = now;
-                c.DlrApprBy = who;
-                c.LUDTime = now;
-                c.LUBy = who;
-                if (!string.IsNullOrWhiteSpace(dto?.FilePath)) c.FilePath = dto.FilePath.Trim();
-
-                var dtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == c.DlrCtrNo).ToListAsync();
-                if (!isAdjust)
-                {
-                    foreach (var l in dtls) { l.DlrCtrStatusDtl = "A"; l.LogLUDateTime = now; l.LogLUBy = who; }
-                }
-                else
-                {
-                    c.DlrCtrStatus = "S";
-                    if (dto?.Remark != null) c.Remark = dto.Remark.Trim();
-                    foreach (var l in dtls) { l.DlrCtrStatusDtl = "S"; l.LogLUDateTime = now; l.LogLUBy = who; }
-
-                    if (!string.IsNullOrWhiteSpace(c.DlrCtrNoParent))
-                    {
-                        var parent = await db.DmsDealerContracts.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DlrCtrNo == c.DlrCtrNoParent);
-                        if (parent != null)
-                        {
-                            parent.DlrCtrStatus = "AJ"; parent.LUDTime = now; parent.LUBy = who;
-                            parent.LogLUDateTime = now; parent.LogLUBy = who;
-                            var pDtls = await db.DmsDealerContractDtls.Where(l => l.OrgId == t.OrgId && l.DlrCtrNo == parent.DlrCtrNo).ToListAsync();
-                            foreach (var l in pDtls) { l.DlrCtrStatusDtl = "AJ"; l.LogLUDateTime = now; l.LogLUBy = who; }
-                        }
-                    }
-                }
-                c.LogLUDateTime = now; c.LogLUBy = who;
-                await db.SaveChangesAsync();
-                return Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.HTCSignStatus, c.DlrCtrStatus, adjust = isAdjust });
-            });
+            var signed = await Dms40DealerContractSigner.SignAsync(db, t.OrgId, who, c, dto?.SignedFileBase64, dto?.Remark, cfg, DateTime.Now);
+            return signed.Error != null
+                ? Results.Json(new { error = signed.ErrorCode, message = signed.Error }, statusCode: signed.Status)
+                : Results.Ok(new { c.DlrCtrNo, c.DlrSignStatus, c.HTCSignStatus, c.DlrCtrStatus, adjust = c.FlagDlrCtrAdjust == "1", c.FilePath, mailSent = signed.MailSent });
         }).RequireAuthorization();
+
+        app.MapDms40DealerContractFileEndpoints();
 
         app.MapPost("/api/sales/dms40-dealer-contracts/{no}/dlr-cancel", async (
             string no, SalesDms40SignDto? dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
@@ -1139,6 +1098,8 @@ public static class SalesModuleWave2Endpoints
             });
         }).RequireAuthorization();
 
+        app.MapDealerContractAppendixEndpoints();
+
         app.MapPost("/api/sales/dms40-dealer-contracts/{no}/htc-approve2", async (
             string no, SalesDms40SignDto? dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
@@ -1160,13 +1121,16 @@ public static class SalesModuleWave2Endpoints
 
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
+            var (signedFile, signError) = await DealerContractSigner.AcceptAsync(db, t.OrgId, c, dto?.SignedFileBase64, now, who);
+            if (signedFile == null)
+                return Results.BadRequest(new { error = "ErrHTC.DMS40_CT_DealerContract_HTCSign", message = signError });
             return await RunInTxAsync(db, async () =>
             {
                 c.HTCSignStatus = "A2";
                 c.HTCAppr2DTime = now;
                 c.HTCAppr2By = who;
                 c.LUDTime = now; c.LUBy = who;
-                if (!string.IsNullOrWhiteSpace(dto?.FilePath)) c.FilePath = dto.FilePath.Trim();
+                c.FilePath = signedFile.FilePath;
                 if (dto?.Remark != null) c.Remark = dto.Remark.Trim();
 
                 if (!isAdjust)
@@ -1386,8 +1350,25 @@ public static class SalesModuleWave2Endpoints
             });
         }).RequireAuthorization();
 
+        // Mở tệp biên bản đã ký (repositoryItemHyperLinkFileName_Click)
+        app.MapGet("/api/sales/dms40-cancel-minutes/{no}/file", async (
+            string no, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            var key = no.Trim().ToUpperInvariant();
+            var m = await db.DmsCancelMinutesSet.AsNoTracking().FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.CancelMinutesNo.ToUpper() == key);
+            if (m == null)
+                return Results.NotFound(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_CheckDB_DlrCtr_CancelMinutesNotFound", cancelMinutesNo = key });
+            var denied = await SalesScopeHelper.CheckDealerAccessAsync(user, db, t.OrgId, m.DealerCode);
+            if (denied != null) return denied;
+            var f = await db.UploadedFiles.AsNoTracking().Where(x => x.OrgId == t.OrgId && x.FilePath == m.FilePath)
+                .OrderByDescending(x => x.Id).FirstOrDefaultAsync();
+            return f?.Content == null
+                ? Results.NotFound(new { error = "ErrHTC.UploadFileNewX_FileNotExist", message = "Biên bản chưa có tệp đã ký." })
+                : Results.File(f.Content, "application/pdf", f.FileName);
+        }).RequireAuthorization();
+
         app.MapPost("/api/sales/dms40-cancel-minutes/{no}/{action}", async (
-            string no, string action, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+            string no, string action, AppDbContext db, ITenantContext t, ClaimsPrincipal user, CancelMinutesDealerSignDto? dto) =>
         {
             if (action is not ("dlr-approve" or "dlr-cancel" or "delete"))
                 return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_Save_InvalidValue", message = "Hành động phải là dlr-approve|dlr-cancel|delete." });
@@ -1420,8 +1401,9 @@ public static class SalesModuleWave2Endpoints
                 {
                     if (m.DlrSignCcMnStatus != "P" || m.HTCSignCcMnStatus != "P" || m.CancelMinutesStatus != "NS")
                         return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_DlrApprove_InvalidValue", message = "Chỉ ký đại lý khi P / P / NS." });
-                    m.DlrSignCcMnStatus = "A";
-                    m.DlrApprDTime = now; m.DlrApprBy = who;
+                    var signErr = await DmsCancelMinutesDealerSigner.SignAsync(db, t.OrgId, m, dto, who, now);
+                    if (signErr != null)
+                        return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_DlrApprove", message = signErr });
                 }
                 else // dlr-cancel
                 {
@@ -1435,7 +1417,7 @@ public static class SalesModuleWave2Endpoints
                 m.LUDTime = now; m.LUBy = who;
                 m.LogLUDateTime = now; m.LogLUBy = who;
                 await db.SaveChangesAsync();
-                return Results.Ok(new { m.CancelMinutesNo, m.DlrSignCcMnStatus, m.HTCSignCcMnStatus, m.CancelMinutesStatus });
+                return Results.Ok(new { m.CancelMinutesNo, m.DlrSignCcMnStatus, m.HTCSignCcMnStatus, m.CancelMinutesStatus, m.FilePath });
             });
         }).RequireAuthorization();
 
@@ -2607,10 +2589,10 @@ public static class SalesModuleWave2Endpoints
 public record SalesAdjustQuotaDto(string? DealerCode, string? SpecCode, decimal? QtyQuota = null, decimal? DeltaQty = null, string? MaThucHien = null);
 public record SalesCustomerBaseDto(string? CustomerBaseCode, string? CustomerBaseName, string? FlagActive = null, bool? CreateOnly = false);
 public record SalesDms40ContractSaveAdjustDto(string? FlagIsDelete, string? DlrCtrNo, string? DlrCtrNoParent, string? Remark, List<SalesDms40ContractLineDto>? Lines);
-public record SalesImportTranspPlanRowDto(string? VINPlan, string? Vin, string? FlagRealVin, string? ModelCode, string? SpecCode, string? ActualSpec, string? ColorCode, string? StorageCode, string? DealerCode, DateTime? CQStartDate, DateTime? ExpectedDate, string? RefNo, string? CarId);
+public record SalesImportTranspPlanRowDto(string? VINPlan, string? Vin, string? FlagRealVin, string? ModelCode, string? SpecCode, string? ActualSpec, string? ColorCode, string? StorageCode, string? DealerCode, DateTime? CQStartDate, DateTime? ExpectedDate, string? RefNo, string? CarId, string? LCTemp = null);
 public record SalesImportTranspPlanDto(List<SalesImportTranspPlanRowDto>? Rows);
 public record SalesContractCancelMultiDto(List<string>? ContractCNos);
-public record SalesDms40SignDto(string? FilePath = null, string? Remark = null);
+public record SalesDms40SignDto(string? FilePath = null, string? Remark = null, string? SignedFileBase64 = null);
 public record SalesDms40SelectBankDto(string? BankCodeMD);
 public record SalesCancelMinuteCreateDto(string? CancelMinutesNo, string? DlrCtrNo, string? FileName = null, string? FilePath = null, string? Remark = null);
 public record SalesDocReqActionDto(string? Remark = null);

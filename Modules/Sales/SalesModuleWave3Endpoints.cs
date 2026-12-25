@@ -186,22 +186,21 @@ public static class SalesModuleWave3Endpoints
 
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
+            foreach (var m in rows)
+            {
+                var signed = dto.SignedFiles?.FirstOrDefault(f => string.Equals(f?.CancelMinutesNo?.Trim(), m.CancelMinutesNo, StringComparison.OrdinalIgnoreCase));
+                var signError = await DmsCancelMinutesHtcSigner.SignAsync(db, t.OrgId, m, signed?.UploadFileAsBase64String, dto.Remark, who, now);
+                if (signError != null)
+                    return Results.BadRequest(new { error = "ErrHTC.DMS40_DlrCtr_CancelMinutes_HTCAppr2", message = signError });
+            }
+
             await using var tx = await db.Database.BeginTransactionAsync();
             try
             {
                 foreach (var m in rows)
                 {
-                    m.HTCSignCcMnStatus = "A2";
-                    m.CancelMinutesStatus = "S";
-                    m.HTCAppr2DTime = now;
-                    m.HTCAppr2By = who;
+                    // FilePath không nhận từ client: tệp ký chồng nằm đúng đường dẫn tệp đại lý.
                     if (!string.IsNullOrWhiteSpace(dto.FileName)) m.FileName = dto.FileName.Trim();
-                    if (!string.IsNullOrWhiteSpace(dto.FilePath)) m.FilePath = dto.FilePath.Trim();
-                    if (dto.Remark != null) m.Remark = dto.Remark.Trim();
-                    m.LUDTime = now;
-                    m.LUBy = who;
-                    m.LogLUDateTime = now;
-                    m.LogLUBy = who;
 
                     var ctr = ctrs.First(c => c.DlrCtrNo.Equals(m.DlrCtrNo, StringComparison.OrdinalIgnoreCase));
                     ctr.DlrCtrStatus = "C";
@@ -1953,7 +1952,7 @@ public static class SalesModuleWave3Endpoints
     }
 }
 
-public record SalesDms40CancelHtcBatchDto(List<string>? CancelMinutesNos, string? FileName = null, string? FilePath = null, string? Remark = null);
+public record SalesDms40CancelHtcBatchDto(List<string>? CancelMinutesNos, string? FileName = null, string? FilePath = null, string? Remark = null, List<SalesCancelMinutesSignedFileDto>? SignedFiles = null);
 public record SalesDms40CancelHtcActionDto(string? CancelMinutesNo, string? Remark = null);
 public record SalesNewCancelRetailCarDto(string? DlrContractNo, string? CtrCarId, string? CtrCTDNo, string? Remark = null);
 public record SalesNewCancelRetailContractDto(string? ContractCNo, string? DealerCode, string? Remark = null, List<SalesNewCancelRetailCarDto>? Cars = null);

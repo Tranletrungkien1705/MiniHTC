@@ -3130,6 +3130,9 @@ internal static partial class LegacyRoutesRegistry
 
             var no = string.IsNullOrWhiteSpace(dto.TestCarCode) ? "TC" + DateTime.Now.ToString("yyMMddHHmmss") : dto.TestCarCode.Trim();
             var h = await db.CarTestCars.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.TestCarCode == no);
+            var err = TestCarFlagRules.CheckEditable(h)
+                ?? await TestCarFlagRules.CheckCarsFreeAsync(db, t.OrgId, lines.Select(x => string.IsNullOrWhiteSpace(x.CarId) ? x.Vin : x.CarId));
+            if (err is not null) return Results.BadRequest(new { error = err });
             if (h is null) { h = new CarTestCar { OrgId = t.OrgId, TestCarCode = no }; db.CarTestCars.Add(h); await db.SaveChangesAsync(); }
             else { db.CarTestCarDtls.RemoveRange(db.CarTestCarDtls.Where(l => l.OrgId == t.OrgId && l.TestCarId == h.Id)); }
             h.DealerCode = dto.DealerCode; h.Remark = dto.Remark;
@@ -3180,12 +3183,17 @@ internal static partial class LegacyRoutesRegistry
             h.TestCarStatus = target;
             h.ApprovedAt = DateTime.Now; h.ApprovedBy = user.Identity?.Name ?? "system";
             if (act == "reject") h.RejectReason = reason!.Trim();
-            foreach (var l in await db.CarTestCarDtls.Where(x => x.OrgId == t.OrgId && x.TestCarId == h.Id).ToListAsync())
+            var dtls = await db.CarTestCarDtls.Where(x => x.OrgId == t.OrgId && x.TestCarId == h.Id).ToListAsync();
+            foreach (var l in dtls)
                 l.TestCarStatusDtl = target;
+            if (act == "approve")
+                await TestCarFlagRules.SetFlagAsync(db, t.OrgId, dtls, TestCarFlagRules.Active, h.ApprovedAt.Value, h.ApprovedBy);
+            await using var tx = await db.Database.BeginTransactionAsync();
             await db.SaveChangesAsync();
             // 🔴 #190: guard HẬU-GHI của nguồn (`mycheck_Car_TestCar_CarId`) — gọi ở CẢ NĂM hàm của cụm.
             var badUniq = await CheckTestCarCarIdUniqueAsync(db, t, h.Id);
             if (badUniq is not null) return badUniq;
+            await tx.CommitAsync();
             return Results.Ok(new { h.TestCarCode, status = h.TestCarStatus, h.ApprovedAt, h.RejectReason });
         }).RequireAuthorization();
 
@@ -3202,11 +3210,15 @@ internal static partial class LegacyRoutesRegistry
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
             h.TestCarStatus = "F"; h.FinishedDate = now; h.FinishedBy = who;
-            foreach (var l in await db.CarTestCarDtls.Where(x => x.OrgId == t.OrgId && x.TestCarId == h.Id).ToListAsync())
+            var dtls = await db.CarTestCarDtls.Where(x => x.OrgId == t.OrgId && x.TestCarId == h.Id).ToListAsync();
+            foreach (var l in dtls)
                 l.TestCarStatusDtl = "F";
+            await TestCarFlagRules.SetFlagAsync(db, t.OrgId, dtls, TestCarFlagRules.Active, now, who);
+            await using var tx = await db.Database.BeginTransactionAsync();
             await db.SaveChangesAsync();
             var bad = await CheckTestCarCarIdUniqueAsync(db, t, h.Id);
             if (bad is not null) return bad;
+            await tx.CommitAsync();
             return Results.Ok(new { h.TestCarCode, status = h.TestCarStatus, h.FinishedDate, h.FinishedBy });
         }).RequireAuthorization();
 
@@ -3218,7 +3230,7 @@ internal static partial class LegacyRoutesRegistry
         //    Cả hai còn kiểm xe tồn tại + `FlagTestCar` (cờ "xe đang là xe chạy thử"): `_Cancel` chặn khi cờ
         //    đang Inactive, `_Reject` chặn khi cờ đang Active — cũng ngược nhau.
         app.MapPost("/api/cartestcars/{no}/lines/{carId}/{action}", async (string no, string carId, string action,
-            AppDbContext db, ITenantContext t) =>
+            AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             if (action is not ("cancel" or "reject")) return Results.BadRequest(new { error = "action = cancel|reject" });
             no = no.Trim(); carId = carId.Trim();
@@ -3227,14 +3239,11 @@ internal static partial class LegacyRoutesRegistry
             var l = await db.CarTestCarDtls.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.TestCarId == h.Id && x.CarId == carId);
             if (l is null) return Results.NotFound(new { no, carId });
 
-            var want = action == "cancel" ? "F" : "A";
-            if (l.TestCarStatusDtl != want)
-                return Results.BadRequest(new { error = $"Dòng xe {carId} đang '{l.TestCarStatusDtl}' — {(action == "cancel" ? "chỉ huỷ dòng ĐÃ kết thúc (F)" : "chỉ từ chối dòng ĐÃ duyệt (A)")}." });
-
-            l.TestCarStatusDtl = action == "cancel" ? "C" : "R";
-            await db.SaveChangesAsync();
-            var bad = await CheckTestCarCarIdUniqueAsync(db, t, h.Id);
-            if (bad is not null) return bad;
+            var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var err = await TestCarFlagRules.ApplyLineActionAsync(db, t.OrgId, l, action == "cancel", DateTime.Now, who);
+            if (err is not null) return Results.BadRequest(new { error = err });
+            await tx.CommitAsync();
             return Results.Ok(new { h.TestCarCode, l.CarId, statusDtl = l.TestCarStatusDtl });
         }).RequireAuthorization();
 
@@ -3256,6 +3265,7 @@ internal static partial class LegacyRoutesRegistry
             no = no.Trim();
             var h = await db.CarTestCars.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.TestCarCode == no);
             if (h is null) return Results.NotFound(new { no });
+            if (TestCarFlagRules.CheckEditable(h) is string err) return Results.BadRequest(new { error = err });
             db.CarTestCarDtls.RemoveRange(db.CarTestCarDtls.Where(l => l.OrgId == t.OrgId && l.TestCarId == h.Id));
             db.CarTestCars.Remove(h);
             await db.SaveChangesAsync();
@@ -4001,28 +4011,34 @@ internal static partial class LegacyRoutesRegistry
 
 
         // ===== Mẫu hợp đồng của đại lý (DealerContractForm — port 1:1 FrmDlr_Mst_DealerContractForm, 2010.HTC) =====
-        app.MapGet("/api/dealercontractforms", async (AppDbContext db, ITenantContext t, string? dealer, string? q, bool? all) =>
+        app.MapGet("/api/dealercontractforms", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, string? dealer, string? q, bool? all) =>
         {
             var qry = db.DealerContractForms.Where(x => x.OrgId == t.OrgId);
+            // Danh sách nay có nội dung điều khoản: đại lý chỉ xem mẫu của mình (và mẫu dùng chung không gắn đại lý).
+            var scope = await MiniHTC.Modules.Sales.SalesScopeHelper.ResolveDealerScopeAsync(user, db, t.OrgId);
+            if (scope is not null) qry = qry.Where(x => x.DealerCode.ToUpper() == scope || x.DealerCode == "");
             if (all != true) qry = qry.Where(x => x.FlagActive == "1");
             if (!string.IsNullOrWhiteSpace(dealer)) qry = qry.Where(x => x.DealerCode == dealer);
             if (!string.IsNullOrWhiteSpace(q)) qry = qry.Where(x => x.ContractFNo.Contains(q!) || x.ContractFName!.Contains(q!));
-            var items = await qry.OrderBy(x => x.DealerCode).Take(500).Select(x => new { x.Id, x.DealerCode, x.ContractFNo, x.ContractFName, x.FlagActive, x.UpdatedAt }).ToListAsync();   // #1255 §12
+            var items = await qry.OrderBy(x => x.DealerCode).ThenBy(x => x.ContractFNo).Take(500).Select(x => new
+            {
+                x.Id, x.DealerCode, x.ContractFNo, x.ContractFName, x.FlagActive, x.UpdatedAt,
+                x.Note, x.Promotion, x.TimePayment, x.MethodPayment, x.TimeAndAddressDelivery, x.TimeOwnerTransfer,
+                x.RightAndResponsibilityPartySeller, x.RightAndResponsibilityPartyBuyer, x.Warrantly, x.OtherTerms
+            }).ToListAsync();   // #1255 §12
             return Results.Ok(new { count = items.Count, items });
         }).RequireAuthorization();
 
 
-        app.MapPost("/api/dealercontractforms", async (DealerContractFormDto dto, AppDbContext db, ITenantContext t) =>
+        app.MapPost("/api/dealercontractforms", async (DealerContractFormDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
-            var dealer = (dto.DealerCode ?? "").Trim();
-            var fno = (dto.ContractFNo ?? "").Trim();
-            if (string.IsNullOrWhiteSpace(dealer)) return Results.BadRequest(new { error = "Chưa nhập mã đại lý." });
-            if (string.IsNullOrWhiteSpace(fno)) return Results.BadRequest(new { error = "Chưa chọn mã mẫu hợp đồng." });
-            var row = await db.DealerContractForms.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DealerCode == dealer);
-            if (row is null) { row = new DealerContractForm { OrgId = t.OrgId, DealerCode = dealer }; db.DealerContractForms.Add(row); }
-            row.ContractFNo = fno; row.ContractFName = dto.ContractFName; row.UpdatedAt = DateTime.Now;
-            if (!string.IsNullOrWhiteSpace(dto.FlagActive)) row.FlagActive = dto.FlagActive!;
-            await db.SaveChangesAsync();
+            // Dlr_Mst_DealerContractForm_Save_InvalidDealerCode: đại lý chỉ lưu được mẫu của chính mình.
+            var scope = await MiniHTC.Modules.Sales.SalesScopeHelper.ResolveDealerScopeAsync(user, db, t.OrgId);
+            if (scope is not null && !string.Equals(scope, (dto.DealerCode ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
+                return Results.Json(new { error = $"Tài khoản đại lý '{scope}' chỉ được lưu mẫu hợp đồng của chính mình.", code = "ErrHTC.Dlr_Mst_DealerContractForm_Save_InvalidDealerCode" }, statusCode: 403);
+            var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
+            var (row, code, error) = await DealerContractFormSaver.SaveAsync(db, t.OrgId, dto, DateTime.Now, who);
+            if (row is null) return Results.BadRequest(new { error, code });
             return Results.Ok(new { row.Id, row.DealerCode, row.ContractFNo, row.ContractFName, row.FlagActive });
         }).RequireAuthorization();
 
@@ -4105,12 +4121,20 @@ internal static partial class LegacyRoutesRegistry
             if (rows.Count == 0) return Results.BadRequest(new { error = "Không có xe để cập nhật." });
             var dup = rows.GroupBy(r => r.VIN!.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
             if (dup != null) return Results.BadRequest(new { error = $"VIN {dup.Key} bị trùng trong file." });
-            // validate: ngày kết thúc thế chấp >= ngày bắt đầu
-            foreach (var r in rows)
-                if (r.MortageStartDate.HasValue && r.MortageEndDate.HasValue && r.MortageEndDate < r.MortageStartDate)
-                    return Results.BadRequest(new { error = $"VIN {r.VIN}: ngày kết thúc thế chấp phải >= ngày bắt đầu." });
             var by = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var vins = rows.Select(r => r.VIN!.Trim().ToUpperInvariant()).ToHashSet();
+            var excelRows = rows.Select(r => new CarVinInvoiceInfo
+            {
+                VIN = r.VIN!.Trim().ToUpperInvariant(), InvoiceNoFactory = r.InvoiceNoFactory, InvoiceFactoryDate = r.InvoiceFactoryDate, BillNo = r.BillNo, CQNo = r.CQNo, CONo = r.CONo,
+                MortageBankCode = r.MortageBankCode, MortageStartDate = r.MortageStartDate, MortageEndDate = r.MortageEndDate, RedeemDate = r.RedeemDate,
+                InvoiceFactorySearch = r.InvoiceFactorySearch, InvoiceSpecName = r.InvoiceSpecName, InvoiceNoTransferred = r.InvoiceNoTransferred,
+                InvoiceTransferredSearch = r.InvoiceTransferredSearch, InvoiceTransferredDate = r.InvoiceTransferredDate
+            }).ToList();
+            var masters = await db.CarVinMasters.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)).ToListAsync();
+            var byVin = (await db.CarVinInvoiceInfos.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)).ToListAsync()).ToDictionary(x => x.VIN, x => x);
+            // validate: VIN phải có trong hệ thống; ngày kết thúc thế chấp >= ngày bắt đầu (tính cả giá trị đang lưu)
+            var bad = CarVinInvoiceImportMerger.Check(excelRows, byVin, masters.GroupBy(m => m.VIN).ToDictionary(g => g.Key, g => g.First()));
+            if (bad is not null) return Results.BadRequest(new { error = bad.Value.Message, code = bad.Value.Code, vin = bad.Value.Vin });
             // #420 Guard nhánh HOÁ ĐƠN NHÀ MÁY = `Car_VIN_UpdMulti_InvoiceFactory_New20210111` (BizHTC.Car.cs:1701, WS LIVE). Mode "factory"
             //   (mặc định khi có dòng nhập InvoiceNoFactory/InvoiceFactoryDate); "transferred" = nhánh chuyển nhượng (guard riêng — nợ).
             //   Mỗi VIN: myCar_CheckVIN (phải có ⇒ CommonAppData_CarVINNotFound) → myVIN_CheckCanHoaDon (Car.Profile.cs:85: spec CKD HOẶC
@@ -4123,18 +4147,18 @@ internal static partial class LegacyRoutesRegistry
                 || (dto.Mode is null && rows.Any(r => !string.IsNullOrWhiteSpace(r.InvoiceNoFactory) || r.InvoiceFactoryDate.HasValue));
             if (modeFactory)
             {
-                var masters = await db.CarVinMasters.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)).ToListAsync();
                 var specCodes = masters.Select(m => m.SpecCode).Where(s => s != null).Distinct().ToList();
                 var specs = await db.CarSpecs.Where(x => x.OrgId == t.OrgId && specCodes.Contains(x.SpecCode)).ToListAsync();
                 foreach (var (r, i) in rows.Select((r, i) => (r, i)))
                 {
                     var vin = r.VIN!.Trim().ToUpperInvariant();
+                    var saved = byVin.GetValueOrDefault(vin);
                     var cv = masters.FirstOrDefault(m => m.VIN == vin);
                     if (cv is null) return Results.BadRequest(new { error = $"Dòng {i + 1}: VIN {vin} không tồn tại.", code = "CommonAppData_CarVINNotFound", vin });
                     var sp = specs.FirstOrDefault(s => s.SpecCode == cv.SpecCode);
                     if (sp is null) return Results.BadRequest(new { error = $"Dòng {i + 1}: VIN {vin} không có spec hợp lệ.", code = "CarVINUpdate_InvalidVIN", vin });
                     var can = string.Equals(sp.AssemblyStatus, "CKD", StringComparison.OrdinalIgnoreCase) || (sp.FlagInvoiceFactory ?? "").Trim() == "1";
-                    var invNo = (r.InvoiceNoFactory ?? "").Trim();
+                    var invNo = (CarVinInvoiceImportMerger.Pick(r.InvoiceNoFactory, saved?.InvoiceNoFactory, cv.InvoiceNoFactory) ?? "").Trim();   // form ghép ô trống với DB trước khi gửi
                     var docOk = !string.IsNullOrWhiteSpace(cv.DocumentsStatus); var coOk = !string.IsNullOrWhiteSpace(cv.CONo);
                     string? statusEnd = cv.StatusMortageEnd; DateTime? logEnd = cv.LogDateTimeStatusMortageEnd;
                     if (!can)
@@ -4145,7 +4169,7 @@ internal static partial class LegacyRoutesRegistry
                     else
                     {
                         if (invNo == "") return Results.BadRequest(new { error = $"Dòng {i + 1}: VIN {vin} chưa có số hoá đơn nhà máy.", code = "Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_InvalidInvoiceNoFactory", vin });
-                        if (r.InvoiceFactoryDate is null) return Results.BadRequest(new { error = $"Dòng {i + 1}: VIN {vin} chưa có ngày hoá đơn nhà máy.", code = "Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_InvalidInvoiceFactoryDate", vin });
+                        if ((r.InvoiceFactoryDate ?? saved?.InvoiceFactoryDate ?? cv.InvoiceFactoryDate) is null) return Results.BadRequest(new { error = $"Dòng {i + 1}: VIN {vin} chưa có ngày hoá đơn nhà máy.", code = "Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_InvalidInvoiceFactoryDate", vin });
                         if (cv.CODate is null) return Results.BadRequest(new { error = $"Dòng {i + 1}: VIN {vin} chưa có ngày CO.", code = "Car_VIN_UpdMulti_InvoiceFactory_CarVINTbl_InvalidVIN", vin });
                         if (docOk && coOk) { statusEnd = "A"; logEnd = DateTime.Now; }
                     }
@@ -4153,22 +4177,14 @@ internal static partial class LegacyRoutesRegistry
                     if (!string.IsNullOrEmpty(statusEnd) && logEnd is not null) { cv.StatusMortageEnd = statusEnd; cv.LogDateTimeStatusMortageEnd = logEnd; cv.DRFullDocDate = logEnd; }
                     cv.LogLUDateTime = DateTime.Now; cv.LogLUBy = by;
                 }
+                await TcgInvoiceImportPricing.FillUnitPriceAsync(db, t.OrgId, masters);
             }
-            var existing = await db.CarVinInvoiceInfos.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)).ToListAsync();
-            var byVin = existing.ToDictionary(x => x.VIN, x => x);
             int added = 0, updated = 0; var now = DateTime.Now;
-            foreach (var r in rows)
+            foreach (var excel in excelRows)
             {
-                var vin = r.VIN!.Trim().ToUpperInvariant();
-                if (!byVin.TryGetValue(vin, out var row)) { row = new CarVinInvoiceInfo { OrgId = t.OrgId, VIN = vin }; db.CarVinInvoiceInfos.Add(row); added++; } else updated++;
-                row.InvoiceNoFactory = r.InvoiceNoFactory; row.InvoiceFactoryDate = r.InvoiceFactoryDate; row.BillNo = r.BillNo; row.CQNo = r.CQNo; row.CONo = r.CONo;
-                row.MortageBankCode = r.MortageBankCode; row.MortageStartDate = r.MortageStartDate; row.MortageEndDate = r.MortageEndDate; row.RedeemDate = r.RedeemDate;
-                // #400 FrmCapNhatThongTinHoaDon: ô rỗng trong Excel ⇒ GIỮ giá trị đang có (dr[x] = IsNullOrEmpty(excel) ? rowDB : excel, :208-218).
-                if (!string.IsNullOrEmpty(r.InvoiceFactorySearch)) row.InvoiceFactorySearch = r.InvoiceFactorySearch;
-                if (!string.IsNullOrEmpty(r.InvoiceSpecName)) row.InvoiceSpecName = r.InvoiceSpecName.Trim();   // biz StdString
-                if (!string.IsNullOrEmpty(r.InvoiceNoTransferred)) row.InvoiceNoTransferred = r.InvoiceNoTransferred;
-                if (!string.IsNullOrEmpty(r.InvoiceTransferredSearch)) row.InvoiceTransferredSearch = r.InvoiceTransferredSearch;
-                if (r.InvoiceTransferredDate is not null) row.InvoiceTransferredDate = r.InvoiceTransferredDate;
+                if (!byVin.TryGetValue(excel.VIN, out var row)) { row = new CarVinInvoiceInfo { OrgId = t.OrgId, VIN = excel.VIN }; db.CarVinInvoiceInfos.Add(row); added++; } else updated++;
+                // #400 FrmCapNhatThongTinHoaDon: ô rỗng trong Excel ⇒ GIỮ giá trị đang có (dr[x] = IsNullOrEmpty(excel) ? rowDB : excel, :196-218).
+                CarVinInvoiceImportMerger.Apply(row, excel);
                 row.UpdatedBy = by; row.UpdatedAt = now;
             }
             await db.SaveChangesAsync();

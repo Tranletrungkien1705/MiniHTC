@@ -3153,9 +3153,8 @@ internal static partial class LegacyRoutesRegistry
         // 🔴 Bộ lọc đại lý dựng **HAI lần** cho **hai alias**: `BuildClause("and", "**md**.DealerCode", …)` và
         //   `BuildClause("and", "**t**.DealerCode", …)` — cùng một danh sách đầu vào, chèn vào hai câu khác nhau.
         // ⚠️ `Thread.Sleep(4000)` trên đường thành công — **KHÔNG port**.
-        // 📌 **NỢ**: bốn builder (`mySql_RptDebitReport_RptInvoice/RptDlv/RptOrd/RptDebitReport`) và
-        //   `Mst_SalesPolicy` chưa có trong MiniHTC ⇒ endpoint trả **khung bốn bảng** + **tỷ lệ mặc định 100%**
-        //   (đúng nhánh `else` của ma trận), **không bịa số công nợ**.
+        // Ba bảng chi tiết dựng ở `DebitReport02Builder`; tỉ lệ `Mst_SalesPolicy` khai ở `SalesPolicyDebtRatios`.
+        app.MapSalesPolicyDebtRatios();
         app.MapGet("/api/reports/debit-report02", async (
             AppDbContext db, ITenantContext t,
             DateTime? invoiceDateFrom, DateTime? invoiceDateTo,
@@ -3168,160 +3167,16 @@ internal static partial class LegacyRoutesRegistry
             var fTCG = (flagTCG ?? "").Trim();                       // string.Format("{0}", …).Trim()
             var fIsHTC = (flagIsHTC ?? "").Trim();                   // StandardizeParam
 
-            var dealersQ = db.Dealers.Where(d => d.OrgId == t.OrgId && d.FlagDirect == "0");
-            if (!string.IsNullOrWhiteSpace(dealerCode))
-                dealersQ = dealersQ.Where(d => d.DealerCode == dealerCode.Trim().ToUpperInvariant());
-            var dealersList = await dealersQ.AsNoTracking().ToListAsync();
-            var dealers = dealersList.GroupBy(d => d.DealerCode).ToDictionary(g => g.Key, g => g.First());
-            var dealerCodes = dealers.Keys.ToHashSet();
-
-            var specs = await db.CarSpecs.Where(s => s.OrgId == t.OrgId).ToDictionaryAsync(s => s.SpecCode, s => s.AssemblyStatus ?? "");
-            var sos = await db.SalesOrders.Where(s => s.OrgId == t.OrgId).ToDictionaryAsync(s => s.SoCode, s => s.OrderType ?? "");
-
-            // Cờ bảo lãnh (Pmt_GuaranteeDetail / BankGuaranteeDtl)
-            var guaranteedCarIds = (await db.BankGuaranteeDtls
-                .Where(g => g.OrgId == t.OrgId && (g.GuaranteeDetailStatus == "A" || g.GuaranteeDetailStatus == "F") && g.CarId != null)
-                .Select(g => g.CarId!)
-                .ToListAsync()).ToHashSet();
-
-            // 1. Xe đã xuất hoá đơn (Car_InvoiceListDetail / InvoiceLine)
-            var invQ = db.InvoiceLines.Where(i => i.OrgId == t.OrgId && i.CarId != null);
-            if (invoiceDateFrom != null) invQ = invQ.Where(i => i.InvoiceDate >= invoiceDateFrom);
-            if (invoiceDateTo != null) invQ = invQ.Where(i => i.InvoiceDate <= invoiceDateTo);
-            var invList = await invQ.AsNoTracking().ToListAsync();
-            var invFiltered = invList.Where(i => dealerCodes.Contains(i.InvoiceDealerCode ?? i.DealerCode ?? "")).ToList();
-            var invCarIds = invFiltered.Select(i => i.CarId!).ToHashSet();
-
-            // 2. Xe đã duyệt lệnh xuất nhưng chưa xuất hoá đơn (Car_DeliveryOrderDetail / DeliveryOrderCar)
-            var dos = await db.DeliveryOrders.Where(d => d.OrgId == t.OrgId).ToDictionaryAsync(d => d.Id);
-            var docQ = db.DeliveryOrderCars.Where(d => d.OrgId == t.OrgId && d.CarId != null && (d.ConfirmStatus == "A" || d.ConfirmStatus == "F"));
-            if (approvedDate2From != null) docQ = docQ.Where(d => d.DeliveryStartDate >= approvedDate2From);
-            if (approvedDate2To != null) docQ = docQ.Where(d => d.DeliveryStartDate <= approvedDate2To);
-            var docList = await docQ.AsNoTracking().ToListAsync();
-            var docFiltered = docList
-                .Where(d => !invCarIds.Contains(d.CarId!) && dos.TryGetValue(d.DoId, out var o) && dealerCodes.Contains(o.DealerCode))
-                .ToList();
-            var docCarIds = docFiltered.Select(d => d.CarId!).ToHashSet();
-
-            // 3. Xe chưa hoá đơn và chưa xuất xe (Car_Car / CarVinMaster)
-            var carQ = db.CarVinMasters.Where(c => c.OrgId == t.OrgId && c.CarId != null && c.FlagActive == "1" && c.FlagAllowChangeVIN == "1");
-            if (createdDateFrom != null) carQ = carQ.Where(c => c.CreatedDate >= createdDateFrom);
-            if (createdDateTo != null) carQ = carQ.Where(c => c.CreatedDate <= createdDateTo);
-            if (carCancelDateTo != null) carQ = carQ.Where(c => c.CarCancelDate == null || c.CarCancelDate <= carCancelDateTo);
-            var allCars = await carQ.AsNoTracking().ToListAsync();
-            var ordFiltered = allCars
-                .Where(c => !invCarIds.Contains(c.CarId!) && !docCarIds.Contains(c.CarId!) && dealerCodes.Contains(c.DealerCode ?? ""))
-                .ToList();
-
-            // Tầng tiền: CHỈ xét PaymentStatus 'F'
-            var allInvolvedCarIds = invFiltered.Select(i => i.CarId!)
-                .Concat(docFiltered.Select(d => d.CarId!))
-                .Concat(ordFiltered.Select(c => c.CarId!))
-                .Distinct().ToList();
-            var paidF = await CachingForPaymentTotalAsync(db, t.OrgId, allInvolvedCarIds, new[] { "F" }, true);
-
-            var carMasterDict = (await db.CarVinMasters.Where(c => c.OrgId == t.OrgId && allInvolvedCarIds.Contains(c.CarId!)).AsNoTracking().ToListAsync())
-                .GroupBy(c => c.CarId!).ToDictionary(g => g.Key, g => g.First());
-
-            decimal CalcRatio(string? soType, string? assemblyStatus)
-            {
-                if (soType == "U") return 0.60m;
-                if (assemblyStatus == "CBU") return 0.30m;
-                if (assemblyStatus == "CKD") return 0.15m;
-                return 1.00m;
-            }
-
-            // Bảng 1: Xe đã xuất hoá đơn
-            var rptInvoice = invFiltered.Select(i =>
-            {
-                carMasterDict.TryGetValue(i.CarId!, out var c);
-                var cid = i.CarId!;
-                var dlCode = i.InvoiceDealerCode ?? i.DealerCode ?? c?.DealerCode ?? "";
-                var totalRecv = paidF.TryGetValue(cid, out var p) ? p.AmountTotal : 0m;
-                var flagG = guaranteedCarIds.Contains(cid) ? 1.0m : 0.0m;
-                return new
-                {
-                    CarId = cid,
-                    DealerCode = dlCode,
-                    DealerCodeInit = c?.DealerCode,
-                    UnitPriceInit = c?.UnitPriceInit,
-                    UnitPriceActual = c?.UnitPriceActual ?? 0m,
-                    DeliveryStatus = c?.DeliveryStatus,
-                    VIN = c?.VIN ?? i.Vin,
-                    CreatedDate = c?.CreatedDate,
-                    TotalReceived = totalRecv,
-                    FlagGuarantee = flagG,
-                    InvoiceDate = i.InvoiceDate
-                };
-            }).ToList();
-
-            // Bảng 2: Xe đã duyệt lệnh xuất nhưng chưa xuất hoá đơn
-            var rptDlv = docFiltered.Select(d =>
-            {
-                carMasterDict.TryGetValue(d.CarId!, out var c);
-                var cid = d.CarId!;
-                var dlCode = dos.TryGetValue(d.DoId, out var o) ? o.DealerCode : c?.DealerCode ?? "";
-                var totalRecv = paidF.TryGetValue(cid, out var p) ? p.AmountTotal : 0m;
-                var soCode = c?.SOCode;
-                sos.TryGetValue(soCode ?? "", out var soType);
-                specs.TryGetValue(c?.SpecCode ?? "", out var assembly);
-                var ratio = CalcRatio(soType, assembly);
-                var unitPrice = c?.UnitPriceActual ?? 0m;
-                var debtPolicy = unitPrice * ratio;
-                var remain = Math.Max(0m, debtPolicy - totalRecv);
-                return new
-                {
-                    CarId = cid,
-                    DealerCode = dlCode,
-                    DealerCodeInit = c?.DealerCode,
-                    UnitPriceInit = c?.UnitPriceInit,
-                    UnitPriceActual = unitPrice,
-                    DeliveryStatus = c?.DeliveryStatus,
-                    VIN = c?.VIN ?? d.Vin,
-                    CreatedDate = c?.CreatedDate,
-                    TotalReceived = totalRecv,
-                    SOCode = soCode,
-                    SOType = soType,
-                    AssemblyStatus = assembly,
-                    DealerDebt_Policy = debtPolicy,
-                    DealerDebt_Policy_Remain = remain
-                };
-            }).ToList();
-
-            // Bảng 3: Xe chưa hoá đơn và cũng chưa xuất xe
-            var rptOrd = ordFiltered.Select(c =>
-            {
-                var cid = c.CarId!;
-                var dlCode = c.DealerCode ?? "";
-                var totalRecv = paidF.TryGetValue(cid, out var p) ? p.AmountTotal : 0m;
-                var soCode = c.SOCode;
-                sos.TryGetValue(soCode ?? "", out var soType);
-                specs.TryGetValue(c.SpecCode ?? "", out var assembly);
-                var ratio = CalcRatio(soType, assembly);
-                var unitPrice = c.UnitPriceActual ?? 0m;
-                var debtPolicy = unitPrice * ratio;
-                var remain = Math.Max(0m, debtPolicy - totalRecv);
-                return new
-                {
-                    CarId = cid,
-                    DealerCode = dlCode,
-                    DealerCodeInit = c.DealerCode,
-                    UnitPriceInit = c.UnitPriceInit,
-                    UnitPriceActual = unitPrice,
-                    DeliveryStatus = c.DeliveryStatus,
-                    VIN = c.VIN,
-                    CreatedDate = c.CreatedDate,
-                    TotalReceived = totalRecv,
-                    SOCode = soCode,
-                    SOType = soType,
-                    AssemblyStatus = assembly,
-                    DealerDebt_Policy = debtPolicy,
-                    DealerDebt_Policy_Remain = remain
-                };
-            }).ToList();
+            // Bảng 1-3 (hoá đơn / giao xe / đơn hàng) + tỉ lệ nợ theo chính sách.
+            var built = await DebitReport02Builder.BuildAsync(db, t.OrgId, new DebitReport02Filter(
+                invoiceDateFrom, invoiceDateTo, approvedDate2From, approvedDate2To, createdDateFrom, createdDateTo, carCancelDateTo,
+                paymentEndDateFrom, paymentEndDateTo, dealerCode, fTCG, fIsHTC));
+            var rptInvoice = built.Invoices;
+            var rptDlv = built.Deliveries;
+            var rptOrd = built.Orders;
 
             // Bảng 4: Tổng hợp công nợ 24 chỉ tiêu
-            var rptSummary = dealersList.Select(d =>
+            var rptSummary = built.Dealers.Select(d =>
             {
                 var code = d.DealerCode;
                 var invs = rptInvoice.Where(x => x.DealerCode == code).ToList();
@@ -3393,6 +3248,7 @@ internal static partial class LegacyRoutesRegistry
                 RptDebitReport_RptDlv = rptDlv,           // Tables[1]
                 RptDebitReport_RptOrd = rptOrd,           // Tables[2]
                 RptDebitReport = rptSummary,             // Tables[3]
+                missingPolicyRatios = built.MissingPolicyCodes,   // chính sách chưa khai tỉ lệ ⇒ phải thu theo chính sách = 0
                 fourVariantsNote = "BON BIEN THE CUNG TEN - TRONG DO HAI CAI TRUNG TEN HOAN TOAN (OVERLOAD): _WH_New20181119 @159270 (tham so kieu ...ConditionList, 4 cot) => SONG (WS64 :74321 RptDebitReport02_WH goi dung bo tham so nay); _WH_New20181119 @159803 CUNG TEN, tham so kieu ...From/...To roi, THEM strCCCarCancelDateTo, va moc giao xe la CDOApprovedDate2 thay vi CDODDeliveryStartDate => KHONG cua WS nao goi => CHET; _WH_New20260514 @160517 => SONG (WS64 :74412 RptDebitReport02New_WH, kem chu thich '//RptDebitReport02_WH_New20191123(' - TEN CU BI THAY TAI CHO); _WH_New20210521 @160764 chi duoc THAM CHIEU TRONG CHU THICH cua ban 20260514. GREP TEN RA 2 HIT CHO CUNG MOT TEN, va md5_3b.sh khop TIEN TO se lay cai DAU - may man cai dau la ban song, nhung day la BAY THAT: phai phan biet overload bang DANH SACH THAM SO, khong phai bang ten.",
                 ratioFixedFlagNote = "CUNG MOT HELPER TY LE DUOC GOI VOI HAI HANG NGUOC NHAU TRONG CUNG HAM: mySql_RptDebitReport_RptDlv() + RatioDebtPolicy_V20_CoreCondition('1') - nhanh GIAO XE, co 'da giao' CO DINH = 1 => luon dung msp.SOP_P01 (CBU) / SOP_P02 (CKD); mySql_RptDebitReport_RptOrd() + CoreCondition('0') - nhanh DON HANG, co CO DINH = 0 => luon dung SOP_P11 / SOP_P12. Khac #B317 (co TINH DONG bang subquery dem Car_DeliveryOrderDetail): o day DONG CUNG THEO NHANH, nen CUNG MOT XE co the duoc ap HAI TY LE KHAC NHAU o hai bang ket qua.",
                 fourBuildersNote = "BON BUILDER GHEP THANH MOT LENH => BON bang ket qua: RptDebitReport_RptInvoice (hoa don), RptDebitReport_RptDlv (giao xe), RptDebitReport_RptOrd (don hang), RptDebitReport (tong hop).",

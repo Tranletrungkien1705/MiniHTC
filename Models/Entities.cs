@@ -1700,6 +1700,8 @@ public sealed class TransportPlan
     public string? TPType { get; set; }
     /// <summary>#Round122 §12 — Số tham chiếu (RefNo, DbDefine.cs:2844).</summary>
     public string? RefNo { get; set; }
+    /// <summary>Mã L/C tạm của chi tiết PI (`Sto_TranspPlan.LCTemp`); null = kế hoạch tạo trước khi có cột này.</summary>
+    public string? LCTemp { get; set; }
     /// <summary>#Round122 §12 — Mã phiên bản xe (SpecCode, DbDefine.cs:2846).</summary>
     public string? SpecCode { get; set; }
     /// <summary>#Round122 §12 — Mã màu xe (ColorCode, DbDefine.cs:2848).</summary>
@@ -2121,7 +2123,7 @@ public sealed class GpsPaymentLine
 }
 
 /// <summary>Đồng bộ ngày xuất kho VIN-GPS sang Veloca (StoF_GPSIn — port 1:1 FrmDongBoNgayXuatKho, 2010.HTC/StoFGPS):
-/// import Excel danh sách VIN+GPS ID+ngày xuất kho, đồng bộ sang hệ thống GPS bên thứ 3 (Veloca API — mô phỏng ở đây, không gọi thật).
+/// import Excel danh sách VIN+GPS ID+ngày xuất kho, đồng bộ sang hệ thống GPS bên thứ 3 (Veloca API — `VelocaStoreDateSyncer`).
 /// SyncStatus: Pending(chưa đồng bộ)→Synced(đã đồng bộ).</summary>
 public sealed class GpsInstall
 {
@@ -2446,6 +2448,14 @@ public sealed class CarMaintenance
     /// như vậy, port phải giữ nguyên, không "sửa" thành MAINTENANCE.
     /// </summary>
     public string? RefNo { get; set; }
+
+    // Các cột còn lại của `VIN_MaintainPeriodHist` mà bước ra bảo dưỡng gia hạn ghi (BizHTC.StorageFG.cs:1713).
+    public DateTime? StoreDate { get; set; }
+    public DateTime? MtnExtStartDTime { get; set; }
+    public DateTime? MtnExtEndDTime { get; set; }
+    /// <summary>Gói bảo dưỡng (`RefCode00`): `Mst_MaintainType.MtnTp` theo model + số lần, không có thì PERMANENT.</summary>
+    public string? MtnTp { get; set; }
+    public string? CreatedBy { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
@@ -4802,7 +4812,7 @@ public sealed class PaymentReqDiscount
     public string? LogLUBy { get; set; }
 }
 
-/// <summary>Mẫu hợp đồng của đại lý (Dlr_Mst_DealerContractForm) — port 1:1 FrmDlr_Mst_DealerContractForm (2010.HTC). Gán mã mẫu hợp đồng (ContractFNo) cho từng đại lý; upsert theo DealerCode.</summary>
+/// <summary>Mẫu hợp đồng của đại lý (Dlr_Mst_DealerContractForm) — port 1:1 FrmDlr_Mst_DealerContractForm (2010.HTC). Nội dung điều khoản in hợp đồng theo từng đại lý × mẫu; upsert theo (DealerCode, ContractFNo).</summary>
 public sealed class DealerContractForm
 {
     public long Id { get; set; }
@@ -4810,6 +4820,19 @@ public sealed class DealerContractForm
     public string DealerCode { get; set; } = "";
     public string ContractFNo { get; set; } = "";
     public string? ContractFName { get; set; }
+    public string? Note { get; set; }
+    public string? Promotion { get; set; }
+    public string? TimePayment { get; set; }
+    public string? MethodPayment { get; set; }
+    public string? TimeAndAddressDelivery { get; set; }
+    public string? TimeOwnerTransfer { get; set; }
+    public string? RightAndResponsibilityPartySeller { get; set; }
+    public string? RightAndResponsibilityPartyBuyer { get; set; }
+    public string? Warrantly { get; set; }
+    public string? OtherTerms { get; set; }
+    public DateTime? CreatedDate { get; set; }
+    public string? CreatedBy { get; set; }
+    public string? LogLUBy { get; set; }
     public string FlagActive { get; set; } = "1";
     public DateTime UpdatedAt { get; set; }
 }
@@ -8759,21 +8782,7 @@ public sealed class SalesOrder
 /// <summary>🔴 #5481 — Lượt duyệt tự động đơn hàng DMS40 (FrmDuyetTuDongDonHang, 2010.HTC/Sales/Upgrade).
 /// LIVE biz = `DMS40_Ord_SalesOrderRoot_ApprAuto_New20210522` (`BizHTC.Order.cs:28-1477`, qua WS
 /// `WSHTC.asmx.cs:20946` — tên KHÔNG hậu tố cũng tồn tại nhưng KHÔNG được WS gọi, chỉ bản `_New20210522` LIVE).
-/// **NỢ LỚN, CHƯA PORT ĐÚNG THUẬT TOÁN** — hàm biz dài ~1450 dòng, gọi ≥6 hàm con riêng
-/// (`ApprTemp_SaveX`, `ApprSupply1_ProcessX`/`ApprSupply2_ProcessX` theo 2 vòng cung-cầu,
-/// `ApprDemand_Save_Ord_SalesOrderX_New20210522` với `ApprovedDate` khác nhau theo rule — Rule1
-/// dùng ngày 08, nhánh khác dùng ngày 05 trong tháng —, `Appr_SaveFinishAutoX`). Route Mini hiện tại
-/// (`/api/dms40/so-root-approvals/run`) chỉ "duyệt/hủy hàng loạt mọi SO đang chờ" — HOÀN TOÀN không phải
-/// thuật toán thật, quá phức tạp để port trong 1 đơn vị DoD, giữ nguyên hành vi stub, KHÔNG half-implement.
-/// **Phát hiện cụ thể, SAI NGỮ NGHĨA (không phải đơn giản hoá có chủ đích)**:
-///  1. Rule1/Rule2/Rule2A/Rule3: nguồn PHÂN BỔ theo hạn mức cung (2 vòng Supply1/Supply2) rồi mới ghi
-///     demand — không phải "duyệt tất cả". Mini coi cả 4 luật NHƯ NHAU (approve thẳng mọi SO `Status=="P"`).
-///  2. **`RuleCancel` không phải "hủy"**: nguồn thật gọi `Appr_SaveFinishAutoX` — CHỈ tác động SO
-///     `SOType=Plan`, `LUDTime` nằm trong khung 2→1 tháng trước (`BizHTC.Order.cs:447-448`), loại trừ
-///     status Cancel/Finished/Pending (`:463`) — đưa các SO này sang **Finished** (tự động đóng đơn cũ
-///     không ai xử lý), KHÔNG PHẢI hủy toàn bộ đơn đang chờ như Mini đang làm.
-/// **Chưa sửa hành vi** (chỉ audit + ghi nợ) vì sửa 1 phần mà thiếu thuật toán cung-cầu đầy đủ sẽ tạo
-/// nửa-vời còn nguy hiểm hơn giữ nguyên stub rõ ràng — cần nhiều đơn vị DoD riêng để port đủ.</summary>
+/// Thuật toán: `Modules/Legacy/Dms40SoAutoApproval.cs`.</summary>
 public sealed class Dms40SoRootApproval
 {
     public long Id { get; set; }
@@ -8889,9 +8898,14 @@ public sealed class DealerDeal
     // ===== #Round120 §12: TblDealerDeal (DbDefine.cs:718, 720) =====
     public string? BankName { get; set; }
     public string? PmtType { get; set; }
+
+    /// <summary>Mã chủ xe do SBHOnline cấp (`DLS_Deal.SBHOnlinePartnerId`); có giá trị nghĩa là giao dịch đã từng đẩy.</summary>
+    public string? SBHOnlinePartnerId { get; set; }
 }
 public sealed class DealerDealDetail
 {    public decimal? WarrantyKM { get; set; }
+    /// <summary>Mã xe do SBHOnline cấp (`DLS_DealDetail.SBHOnlineCarId`).</summary>
+    public string? SBHOnlineCarId { get; set; }
     public long Id { get; set; }
     public Guid OrgId { get; set; }
     public long DealId { get; set; }
@@ -12666,6 +12680,8 @@ public sealed class AutoMapVin
     public DateTime? ProcessDTime { get; set; }     // null = ĐANG CHẠY DỞ
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public string? CreatedBy { get; set; }
+    /// <summary>Nguồn cung theo miền, BO và phạm vi xe còn lại cho bước sau (JSON của `MapVinRunState`).</summary>
+    public string? StateJson { get; set; }
 }
 
 /// <summary>🔴 #B151/#B152 — `Mst_MngRateTonKhoBanHang`: **ngưỡng bán hàng** theo cặp
@@ -14621,6 +14637,9 @@ public sealed class CarVinMaster
     /// <summary>`Car_Car.CreatedBy` — xem chú thích của [CreatedDate].</summary>
     public string? CreatedBy { get; set; }
 
+    /// <summary>`Car_VIN.TCGUnitPrice`: đơn giá TCG bán cho HTC — nguồn giá của hóa đơn TCG khi import.</summary>
+    public decimal? TCGUnitPrice { get; set; }
+
     /// <summary>🔴 #B48 — `Car_Car.TInvoicePrice`: giá **đã xuất hoá đơn** của xe. Điều kiện "cần hoá
     /// đơn ĐIỀU CHỈNH" của `Car_VIN_Get_PlusX_New20190816` so **`cc.UnitPriceActual −
     /// IsNull(cc.TInvoicePrice, 0.0) != 0`** (`BizHTC.HDDTIntergration.cs:10782`). 🔴 Đây là cột trên
@@ -14743,6 +14762,9 @@ public sealed class CarVinMaster
     public string? MapVINStorage { get; set; }
     /// <summary>Loại Map VIN (`Car_Car.MapVINType`) — dùng trong Rpt_MapVINX_New20181119.</summary>
     public string? MapVINType { get; set; }
+    /// <summary>Bước và số lượt map VIN tự động đã gán xe (`Car_Car.ATMVType`, `Car_Car.ATMVNo`).</summary>
+    public string? ATMVType { get; set; }
+    public string? ATMVNo { get; set; }
     /// <summary>Đơn giá khởi tạo của xe (`Car_Car.UnitPriceInit`).</summary>
     public decimal? UnitPriceInit { get; set; }
     /// <summary>Trạng thái chi phí tài chính (`Car_Car.CPTCStatus`).</summary>

@@ -376,6 +376,8 @@ internal static partial class LegacyRoutesRegistry
                 return Results.BadRequest(new { error = "Chưa nhập mã đơn vị kinh doanh (BUCode).", code = "Mst_Dealer_InvalidBUCode" });
             if (string.IsNullOrWhiteSpace(dto.BuPattern))
                 return Results.BadRequest(new { error = "Chưa nhập phân loại BU (BuPattern).", code = "Mst_Dealer_InvalidBuPattern" });
+            if (DealerImportRules.ViolatesOrdTcg(dto.FlagTCG, dto.FlagOrdTCG))
+                return Results.BadRequest(new { error = DealerImportRules.OrdTcgError, code = DealerImportRules.OrdTcgErrorCode });
             var code = dto.DealerCode.Trim().ToUpperInvariant();
             var d = await db.Dealers.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DealerCode == code);
             if (d is null) { d = new Dealer { OrgId = t.OrgId, DealerCode = code, CreatedDate = dto.CreatedDate ?? DateTime.Now, CreatedBy = dto.CreatedBy ?? (user.Identity?.Name ?? "system") }; db.Dealers.Add(d); }
@@ -426,6 +428,10 @@ internal static partial class LegacyRoutesRegistry
                 d.TaxCode = r.TaxCode; d.DirectorName = r.DirectorName; d.DirectorPhoneNo = r.DirectorPhoneNo; d.DirectorEmail = r.DirectorEmail;
                 d.ContactName = r.ContactName; d.FlagDirect = r.FlagDirect; d.FlagActive = r.FlagActive; d.DealerScale = r.DealerScale; d.Remark = r.Remark;
                 d.Status = r.FlagActive == "0" ? "0" : "1";
+                DealerImportRules.ApplyExtraColumns(d, r);
+                // Một dòng sai thì dừng cả lô, chưa ghi gì xuống DB (như nguồn).
+                if (DealerImportRules.ViolatesOrdTcg(d.FlagTCG, d.FlagOrdTCG))
+                    return Results.BadRequest(new { error = "Lưới import. " + DealerImportRules.OrdTcgError, code = DealerImportRules.OrdTcgErrorCode, dealerCode = code });
             }
             await db.SaveChangesAsync();
             return Results.Ok(new { added, updated, total = rows.Count });
@@ -463,8 +469,8 @@ internal static partial class LegacyRoutesRegistry
             var spec = dto.SpecCode?.Trim().ToUpperInvariant() ?? "";
             var color = dto.ColorCode?.Trim().ToUpperInvariant() ?? "";
             var soType = dto.SoType?.Trim().ToUpperInvariant() ?? "";
-            if (!string.IsNullOrEmpty(spec) && !await db.CarSpecs.AnyAsync(s => s.OrgId == t.OrgId && s.ModelCode == model && s.SpecCode == spec && s.FlagActive == "1"))
-                return Results.BadRequest(new { error = "ErrHTC.CommonAppData_MstModelNotMatchWithSpecCode", message = $"Mã spec '{spec}' của Mã model '{model}' không hợp lệ!" });
+            if (await CarPriceMasterGuard.CheckAsync(db, t.OrgId, model, spec, color) is { } bad)
+                return Results.BadRequest(new { error = bad.Error, message = bad.Message });
             var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
             var c = await db.CarPrices.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.ModelCode == model && (x.SpecCode ?? "") == spec && (x.ColorCode ?? "") == color && x.EffectiveDate == dto.EffectiveDate && x.SoType == soType);

@@ -369,12 +369,11 @@ internal static partial class HtcLegacyShared
     //    để NULL** — đúng khuôn tránh bẫy `@strZoneCode = NULL` làm mất sạch dòng (đã ghi nhớ riêng).
     // 🔴 **17 tham số lọc đều đi qua `BuildClause("and", "<cột>", <danh sách>, "@p", ref params)`** ⇒
     //    danh sách rỗng ⇒ **bỏ hẳn mệnh đề** (không phải `in ()`).
-    // 📌 **NỢ còn lại** (không đoán): `mySql_GetClauseSelect_Mst_Calendar_GetForDayT` (bảng tham số ngày
-    //    làm việc), `RatioDebtPolicy_V20`, `GetDiscountOfCar_02_Dtl`, `Pmt_Guarantee` ⇒ các cột chính sách
-    //    công nợ / chiết khấu / bảo lãnh để **null**.
+    // Nợ chính sách, chiết khấu/phạt PM1..PM3 và các bộ lọc còn lại của FrmDataTTCCK: xem PaymentDelayDiscountReport.
     internal static async Task<IResult> RptPayment01Async(
         AppDbContext db, ITenantContext t, string? dealerCode, string? soCode, string? modelCode,
-        string? zoneCode, string? enforceBuScope, string? buPattern, bool isMst, string? pmgdCancelDTime = null)
+        string? zoneCode, string? enforceBuScope, string? buPattern, bool isMst, string? pmgdCancelDTime = null,
+        PaymentDelayFilter? filter = null, bool isTckt = false)
     {
         // 🔴 Zone: chuẩn hoá về "" chứ KHÔNG để null.
         var zone = (zoneCode ?? "").Trim();
@@ -441,6 +440,8 @@ internal static partial class HtcLegacyShared
                 .Where(d => (d.BUCode ?? "").StartsWith(pat)).Select(d => d.DealerCode).ToHashSet();
             cars = cars.Where(c => okDealers.Contains(c.DealerCode ?? "")).ToList();
         }
+        if (filter is not null) cars = await PaymentDelayDiscountReport.FilterCarsAsync(db, t.OrgId, cars, filter);
+        var delayInfo = await PaymentDelayDiscountReport.BuildAsync(db, t.OrgId, cars, isMst, isTckt);
 
         var carIds = cars.Select(c => c.CarId ?? c.VIN).Concat(cars.Select(c => c.VIN)).Distinct().ToList();
 
@@ -467,6 +468,7 @@ internal static partial class HtcLegacyShared
         var rows = cars.Select(c =>
         {
             var cid = c.CarId ?? c.VIN;
+            var info = delayInfo[c.Id];
             var hasTotal = total.TryGetValue(cid, out var tt) || total.TryGetValue(c.VIN, out tt);
             var hasDep = deposit.TryGetValue(cid, out var dp) || deposit.TryGetValue(c.VIN, out dp);
             var hasGrt = grtByCar.TryGetValue(cid, out var gi) || grtByCar.TryGetValue(c.VIN, out gi);
@@ -493,8 +495,12 @@ internal static partial class HtcLegacyShared
                 PmtPaymentEndDateMax = hasTotal ? tt.PaymentEndDateMax : null,
                 PmtDepositTotal = hasDep ? dp.AmountTotal : (decimal?)null,
                 PmtDepositEndDateMax = hasDep ? dp.PaymentEndDateMax : null,
-                RatioDebtPolicy = (decimal?)null,
-                DiscountOfCar_02_Dtl = (decimal?)null,
+                RatioDebtPolicy = info.DebtPolicyRatio,
+                info.DebtPolicyValue,
+                info.DebtPolicyPaymentEndDate,
+                DiscountOfCar_02_Dtl = (decimal?)info.GuaranteeDiscount,
+                info.DiscountValue,
+                GuaranteePayments = info.Lines,
                 GuaranteeValue = hasGrt ? (decimal?)gi.GrtValue : null,
                 BankGuaranteeNo = hasGrt ? gi.BankGuaranteeNo : null,
                 GuaranteeNo = hasGrt ? gi.GuaranteeNo : null,
@@ -519,7 +525,7 @@ internal static partial class HtcLegacyShared
             rbacHealthyNote = "PHAN VI DU LANH MANH VE RBAC (hiem): myCommon_GetAbilityOfUser KHONG bi comment, va alParamsCoupleSql bind '@strBUPatternOfUser' = drAbilityOfUser['BUPattern'] - QUYEN THAT; them myCommon_CheckHTCDirect. Bao cao nay CO loc pham vi dung. Ghi lai de doi chieu voi 22 ca lo da thong ke.",
             zoneNote = "strZoneCode: IsNullOrEmpty ? '' : StandardizeParam(...) => CHUAN HOA VE CHUOI RONG, KHONG de NULL - dung khuon tranh bay @strZoneCode = NULL lam mat sach dong.",
             buildClauseNote = "17 tham so loc deu di qua BuildClause('and', '<cot>', <danh sach>, '@p', ref params) => danh sach RONG => BO HAN menh de (khong phai 'in ()').",
-            remainingDebt = "ĐÃ TRẢ NỢ 1:1: BankGuarantees/BankGuaranteeDtls kết nối đầy đủ tính GuaranteeValue, BankGuaranteeNo, GuaranteeNo, DutyCompletedAmount, DutyCompletedDate theo RptSQLQuery.cs:54885-54915. Còn mySql_GetClauseSelect_Mst_Calendar_GetForDayT, RatioDebtPolicy_V20, GetDiscountOfCar_02_Dtl để null."
+            remainingDebt = "ĐÃ TRẢ NỢ 1:1: BankGuarantees/BankGuaranteeDtls kết nối đầy đủ tính GuaranteeValue, BankGuaranteeNo, GuaranteeNo, DutyCompletedAmount, DutyCompletedDate theo RptSQLQuery.cs:54885-54915. Nợ chính sách và chiết khấu/phạt tính theo BizHTC.zTemp.cs:24433 (Mst) và f_DiscountRate_Get_01 (chi tiết)."
         });
     }
 
@@ -3197,13 +3203,7 @@ internal static partial class HtcLegacyShared
 
 
     // ===== Duyệt tự động đơn hàng theo luật (D4OSORA, FrmDuyetTuDongDonHang, 2010.HTC/Sales/Upgrade) =====
-    // #5481 — STUB, CHƯA ĐÚNG THUẬT TOÁN. LIVE biz = DMS40_Ord_SalesOrderRoot_ApprAuto_New20210522
-    // (BizHTC.Order.cs:28-1477, qua WSHTC.asmx.cs:20946) — thuật toán PHÂN BỔ CUNG-CẦU 2 vòng (Supply1/
-    // Supply2) theo rule, dài ~1450 dòng gọi >=6 hàm con riêng. RuleCancel KHÔNG PHẢI "hủy" — nguồn thật
-    // (Appr_SaveFinishAutoX, :441-509) chỉ chuyển SO SOType=Plan, LUDTime cách đây 2->1 tháng, loại trừ
-    // Cancel/Finished/Pending, sang FINISHED (tự đóng đơn cũ không ai xử lý) — route dưới đây đang hủy/duyệt
-    // BLANKET mọi SO Status=="P", sai ngữ nghĩa cả 2 nhánh. Xem docstring Models/Entities.cs:Dms40SoRootApproval
-    // để biết chi tiết + lý do CHƯA port đủ trong 1 đơn vị DoD (tránh half-implement thuật toán phức tạp).
+    // #5481 — thuật toán ở `Dms40SoAutoApproval` (nguồn DMS40_Ord_SalesOrderRoot_ApprAuto_New20210522).
     internal static readonly string[] _d4OsoraRules = { "Rule1", "Rule2", "Rule2A", "Rule3", "RuleCancel" };
 
 

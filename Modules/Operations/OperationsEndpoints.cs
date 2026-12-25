@@ -360,7 +360,7 @@ public static class OperationsEndpoints
                         rejectedRows++;
                     }
                     var vins = doCars.Select(x => x.Vin).ToList();
-                    foreach (var cv in await db.CarVinMasters.Where(x => x.OrgId == t.OrgId && vins.Contains(x.VIN)).ToListAsync())
+                    foreach (var cv in await db.CarVinMasters.Where(x => x.OrgId == t.OrgId && (vins.Contains(x.VIN) || (x.MappedVin != null && vins.Contains(x.MappedVin)))).ToListAsync())
                     {
                         cv.FlagAllowChangeVIN = "1";
                         cv.LogLUDateTime = now;

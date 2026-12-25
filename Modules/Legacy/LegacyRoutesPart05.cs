@@ -3768,27 +3768,15 @@ internal static partial class LegacyRoutesRegistry
 
 
         // Đẩy / đẩy lại SBH lên online: Pending->Posted (hoặc Posted->Posted = đẩy lại), tăng PushCount.
-        app.MapPost("/api/sbhonline/{vin}/push", async (string vin, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
+        app.MapPost("/api/sbhonline/{vin}/push", async (string vin, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user, IHttpClientFactory hf, IConfiguration cfg) =>
         {
             vin = vin.Trim().ToUpperInvariant();
             var s = await db.SbhOnlines.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.VIN == vin);
             if (s is null) return Results.NotFound(new { vin });
-            // 🔴 Guard nguồn `RePush_SBHOnline` (Biz.HTC.WH.hkt.cs:5867): xe KHÔNG có ngày hết hạn bảo hành
-            //    thì chặn đẩy (`RePush_SBHOnline_InvalidWarrantyExpiresDate`).
-            if (s.WarrantyExpiresDate is null)
-                return Results.BadRequest(new { error = $"Xe {vin} chưa có ngày hết hạn bảo hành — không đẩy được SBH online." });
             var wasRepush = s.PostStatus == "Posted";
-            var now = DateTime.Now;
-            s.PostStatus = "Posted"; s.PushCount += 1; s.LastPushAt = now;
-            // 🔴 Nguồn ghi lịch sử mỗi lần đẩy (`SBHOnline_HistoryCreate` → `Rpt_PushSBHOnline_History`) —
-            //    port cũ chỉ tăng bộ đếm, không lưu ai đẩy / đẩy đi đâu / kết quả ra sao.
-            db.SbhOnlinePushHistories.Add(new SbhOnlinePushHistory
-            {
-                OrgId = t.OrgId, DealNo = s.DealNo, CarId = s.CarId, VIN = s.VIN,
-                PushDate = now, PushBy = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system",
-                PushTo = "SBHOnline", PushStatus = s.PostStatus, FlagSucsess = "1",
-            });
-            await db.SaveChangesAsync();
+            // Điều kiện chặn, lệnh gọi SBHOnline, đổi trạng thái và lịch sử: `SbhOnlinePusher`.
+            var push = await SbhOnlinePusher.PushAsync(db, t.OrgId, user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system", [s], hf.CreateClient(), cfg);
+            if (push.Error is not null) return Results.Json(new { error = push.Error }, statusCode: push.Status);
             return Results.Ok(new { s.VIN, status = s.PostStatus, s.PushCount, rePush = wasRepush, message = "Đẩy thành công!" });
         }).RequireAuthorization();
     }

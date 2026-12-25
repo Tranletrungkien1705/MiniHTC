@@ -8,7 +8,7 @@ namespace MiniHTC.Modules.Sales;
 
 public static class SalesModuleWave5Endpoints
 {
-    private static string LikeEsc(string s) => s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+    internal static string LikeEsc(string s) => s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
     private static Task<string?> ResolveDealerScopeAsync(ClaimsPrincipal user, AppDbContext db, Guid orgId) =>
         SalesScopeHelper.ResolveDealerScopeAsync(user, db, orgId);
@@ -1990,12 +1990,32 @@ public static class SalesModuleWave5Endpoints
             return Results.Ok(new { transpReqNo = key, status = nextStatus, approvedDate = now, approvedBy = who });
         }).RequireAuthorization();
 
+        app.MapDelete("/api/sales/rearrange-transp-req/{no}/cars/{vin}", async (
+            string no, string vin, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
+            var (errCode, errMsg, requestDeleted) = await RearrangeTranspReqMaintenance.DeleteCarAsync(db, t.OrgId, no, vin);
+            if (errCode != null)
+                return Err(errCode, errMsg!, errCode == "ErrHTC.Sto_TranspReqDtl_Del" ? 404 : 400);
+            return Results.Ok(new { transpReqNo = no, vin, deleted = true, requestDeleted });
+        }).RequireAuthorization();
+
+        app.MapGet("/api/sales/rearrange-transp-req/{no}/print", async (
+            string no, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
+            var blocks = await RearrangeTranspReqMaintenance.ComposePrintAsync(db, t.OrgId, no);
+            return blocks == null
+                ? Err("ErrHTC.Sto_TranspReqGet", $"Không tìm thấy YCVT nội bộ '{no}' hoặc phiếu không có xe.", 404)
+                : Results.File(Dms40DealerContractPdf.Render(blocks, "YÊU CẦU VẬN TẢI NỘI BỘ " + no), "application/pdf", Dms40DealerContractPdf.FileName(no));
+        }).RequireAuthorization();
+
         // =========================================================================
-        // 9. FrmImportETAInDetail — Import ETA chi tiết lịch SX WorkOrder
+        // 9.FrmImportETAInDetail — Import ETA chi tiết lịch SX WorkOrder
         // =========================================================================
         app.MapGet("/api/sales/workorder-eta", async (
             AppDbContext db, ITenantContext t, ClaimsPrincipal user,
-            DateTime? createdDateFrom, DateTime? createdDateTo, string? workOrderNo, string? modelCode) =>
+            DateTime? createdDateFrom, DateTime? createdDateTo, string? workOrderNo, string? modelCode, string? specCode) =>
         {
             if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
 
@@ -2004,16 +2024,7 @@ public static class SalesModuleWave5Endpoints
                 q = q.Where(s => s.CreatedAt >= createdDateFrom.Value.Date);
             if (createdDateTo.HasValue)
                 q = q.Where(s => s.CreatedAt <= createdDateTo.Value.Date.AddDays(1).AddTicks(-1));
-            if (!string.IsNullOrWhiteSpace(workOrderNo))
-            {
-                var wkw = $"%{LikeEsc(workOrderNo.Trim().ToUpperInvariant())}%";
-                q = q.Where(s => db.WoScheduleLines.Any(l => l.OrgId == t.OrgId && l.WoScheduleId == s.Id && EF.Functions.Like(l.WorkOrderNo.ToUpper(), wkw, "\\")));
-            }
-            if (!string.IsNullOrWhiteSpace(modelCode))
-            {
-                var mc = modelCode.Trim().ToUpperInvariant();
-                q = q.Where(s => db.WoScheduleLines.Any(l => l.OrgId == t.OrgId && l.WoScheduleId == s.Id && l.ModelCode.ToUpper() == mc));
-            }
+            q = WoScheduleMaintenance.FilterByLine(db, t.OrgId, q, workOrderNo, specCode, modelCode);
 
             var headers = await q.OrderByDescending(s => s.Id).AsNoTracking().ToListAsync();
             var ids = headers.Select(h => h.Id).ToList();
@@ -2099,6 +2110,16 @@ public static class SalesModuleWave5Endpoints
                 count = items.Count,
                 items
             });
+        }).RequireAuthorization();
+
+        app.MapDelete("/api/sales/workorder-eta/{no}", async (
+            string no, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
+        {
+            if (await CheckHTCDirectAsync(user, db, t.OrgId) is { } denied) return denied;
+            var (errCode, errMsg, reopened) = await WoScheduleMaintenance.DeleteTodayAsync(db, t.OrgId, no, DateTime.Now);
+            if (errCode != null)
+                return Err(errCode, errMsg!, errCode == "ErrHTC.WO_Schedule_Check_NoExist" ? 404 : 400);
+            return Results.Ok(new { scheduleNo = no, deleted = true, reopenedWorkOrders = reopened });
         }).RequireAuthorization();
 
         app.MapPost("/api/sales/workorder-eta/import", async (

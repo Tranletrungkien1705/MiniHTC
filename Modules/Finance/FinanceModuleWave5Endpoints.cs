@@ -1050,6 +1050,7 @@ public static class FinanceModuleWave5Endpoints
             if (bankRow is null)
                 return Err(400, "ErrHTC.CommonAppData_BankCodeNotFound", $"Mã ngân hàng '{bankCode}' không tồn tại hoặc ngừng hoạt động.");
 
+            var paymentBankCode = "";
             if (dto.Pmt is not null)
             {
                 if (dto.Pmt.TransferAmount.HasValue && dto.Pmt.TransferAmount.Value <= 0m)
@@ -1060,10 +1061,23 @@ public static class FinanceModuleWave5Endpoints
                     if (pmCheck is null)
                         return Err(400, "ErrHTC.CommonAppData_PaymentPaymentNotFound", $"Số thanh toán '{dto.Pmt.PaymentNo.Trim()}' không tồn tại.");
                 }
+                (var pmtErr, paymentBankCode) = await BankingTransSaveGuard.CheckFinPmtAsync(conn, dealer, bankCode, new BankingTransPmtCheck
+                {
+                    PaymentNo = dto.Pmt.PaymentNo, LoanPeriod = dto.Pmt.LoanPeriod ?? 0, InterestRate = dto.Pmt.DisbursementInterestRate ?? 0m,
+                    DisbursementRequestDate = BankingTransSaveGuard.ParseDate(dto.Pmt.DisbursementRequestDate),
+                    FirstInterestPmtDate = BankingTransSaveGuard.ParseDate(dto.Pmt.FirstInterestPmtDate),
+                    CreditContractNo = dto.Pmt.CreditContractNo, CreditContractDate = BankingTransSaveGuard.ParseDate(dto.Pmt.CreditContractDate),
+                    Purpose = dto.Pmt.Purpose, Representative = dto.Pmt.Representative, FlagAuthority = dto.Pmt.FlagAuthority,
+                    AuthorityInfo = dto.Pmt.AuthorityInfo, PaymentAccount = dto.Pmt.PaymentAccount,
+                    LoanLimit = dto.Pmt.LoanLimit, AmountDisbursed = dto.Pmt.AmountDisbursed
+                });
+                if (pmtErr is not null) return Err(400, pmtErr.Code, pmtErr.Message);
             }
 
             if (dto.Grt is not null)
             {
+                if (BankingTransSaveGuard.ParseDate(dto.Grt.DisbursementRequestDate) is null)
+                    return Err(400, "ErrHTC.RQ_BankingTransactions_Save_InvalidValue", "Phát hành BL chưa chọn Ngày đề nghị giải ngân!");
                 if (dto.Grt.TotalAmount.HasValue && dto.Grt.TotalAmount.Value <= 0m)
                     return Err(400, "ErrHTC.RQ_BankingTransGrt_CheckDB_TotalAmountInvalid", "Tổng số tiền đề nghị phát hành bảo lãnh phải lớn hơn 0.");
                 if (!string.IsNullOrWhiteSpace(dto.Grt.GuaranteeNo))
@@ -1077,6 +1091,13 @@ public static class FinanceModuleWave5Endpoints
             var transNo = string.IsNullOrWhiteSpace(dto.RQ_BankingTransNo)
                 ? $"BK.{dealer.ToUpperInvariant()}.{DateTime.Now:yyMMddHHmm}{Random.Shared.Next(100, 999)}"
                 : dto.RQ_BankingTransNo.Trim();
+
+            // Không gửi lại nhánh giải ngân thì ngân hàng mới vẫn phải khớp ngân hàng cho vay của thanh toán đã lưu.
+            if (dto.Pmt is null && await QuerySingleAsync(conn, @"
+                    SELECT p.PaymentNo FROM Fin_RQ_BankingTransPmt t JOIN Fin_Pmt_Payment p ON p.PaymentNo = t.PaymentNo
+                    WHERE t.RQ_BankingTransNo = @no AND p.BankLending <> @bk", ("@no", transNo), ("@bk", bankCode)) is { } otherBank)
+                return Err(400, "ErrHTC.RQ_BankingTransactions_Save_BankLendingNotMatched",
+                    $"Ngân hàng cho vay của thanh toán '{S(otherBank, "PaymentNo")}' không phải ngân hàng của đề nghị!");
 
             var actor = GetUser(user);
             var now = NowStr();
@@ -1129,9 +1150,10 @@ public static class FinanceModuleWave5Endpoints
                         (RQ_BankingTransNo, BkTransType, PaymentNo, PaymentType, DisbursementType, TransferAmount,
                          LoanPeriod, DisbursementTerm, DisbursementInterestRate, FirstInterestPmtDate,
                          CreditContractNo, CreditContractDate, Purpose, InvoiceNo, FlagAuthority,
-                         Representative, AuthorityInfo, PaymentAccount, LoanLimit, AmountDisbursed, LogLUDateTime, LogLUBy)
+                         Representative, AuthorityInfo, PaymentAccount, LoanLimit, AmountDisbursed,
+                         DisbursementRequestDate, PaymentBankCode, LogLUDateTime, LogLUBy)
                         VALUES (@no, @btt, @pno, @pt, @dt, @ta, @lp, @dterm, @drate, @fid,
-                                @ccno, @ccd, @purp, @inv, @fa, @rep, @auth, @pacc, @llim, @adis, @now, @by)",
+                                @ccno, @ccd, @purp, @inv, @fa, @rep, @auth, @pacc, @llim, @adis, @drd, @pbk, @now, @by)",
                         ("@no", transNo), ("@btt", dto.Pmt.BkTransType?.Trim() ?? "PMT"),
                         ("@pno", dto.Pmt.PaymentNo?.Trim() ?? ""), ("@pt", dto.Pmt.PaymentType?.Trim() ?? "PMT"),
                         ("@dt", dto.Pmt.DisbursementType?.Trim() ?? "CK"), ("@ta", dto.Pmt.TransferAmount ?? 0m),
@@ -1142,6 +1164,7 @@ public static class FinanceModuleWave5Endpoints
                         ("@fa", dto.Pmt.FlagAuthority?.Trim() ?? "0"), ("@rep", dto.Pmt.Representative?.Trim() ?? ""),
                         ("@auth", dto.Pmt.AuthorityInfo?.Trim() ?? ""), ("@pacc", dto.Pmt.PaymentAccount?.Trim() ?? ""),
                         ("@llim", dto.Pmt.LoanLimit ?? 0m), ("@adis", dto.Pmt.AmountDisbursed ?? 0m),
+                        ("@drd", dto.Pmt.DisbursementRequestDate!.Trim()), ("@pbk", paymentBankCode),
                         ("@now", now), ("@by", actor));
                 }
 
@@ -1151,13 +1174,14 @@ public static class FinanceModuleWave5Endpoints
                     await ExecTxAsync(conn, tx, @"
                         INSERT INTO Fin_RQ_BankingTransGrt
                         (RQ_BankingTransNo, GuaranteeNo, BankGuaranteeNo, GrtReceive, GrtReceiveAddress,
-                         GrtTerm, GrtDateStart, GrtLatePmtDate, TotalAmount, DateExpired, LogLUDateTime, LogLUBy)
-                        VALUES (@no, @gno, @bgno, @gr, @gra, @gt, @gds, @glpd, @ta, @dexp, @now, @by)",
+                         GrtTerm, GrtDateStart, GrtLatePmtDate, TotalAmount, DateExpired, DisbursementRequestDate, LogLUDateTime, LogLUBy)
+                        VALUES (@no, @gno, @bgno, @gr, @gra, @gt, @gds, @glpd, @ta, @dexp, @drd, @now, @by)",
                         ("@no", transNo), ("@gno", dto.Grt.GuaranteeNo?.Trim() ?? ""),
                         ("@bgno", dto.Grt.BankGuaranteeNo?.Trim() ?? ""), ("@gr", dto.Grt.GrtReceive?.Trim() ?? ""),
                         ("@gra", dto.Grt.GrtReceiveAddress?.Trim() ?? ""), ("@gt", dto.Grt.GrtTerm ?? 30),
                         ("@gds", dto.Grt.GrtDateStart?.Trim() ?? now[..10]), ("@glpd", dto.Grt.GrtLatePmtDate?.Trim() ?? ""),
                         ("@ta", dto.Grt.TotalAmount ?? 0m), ("@dexp", dto.Grt.DateExpired?.Trim() ?? ""),
+                        ("@drd", dto.Grt.DisbursementRequestDate!.Trim()),
                         ("@now", now), ("@by", actor));
                 }
 
@@ -1209,6 +1233,31 @@ public static class FinanceModuleWave5Endpoints
             if (st != "P" && st != "A")
                 return Err(400, "ErrHTC.RQ_BankingTransactions_Save_InvalidBkTransStatus", $"Chỉ được sửa đề nghị ở trạng thái 'P'/'A'.");
 
+            // Kiểm trên bản ghi SAU khi gộp, để sửa từng phần không làm mất trường nguồn bắt buộc.
+            var paymentBankCode = "";
+            var savedPmt = dto.Pmt is null ? null : await QuerySingleAsync(conn, "SELECT * FROM Fin_RQ_BankingTransPmt WHERE RQ_BankingTransNo = @no ORDER BY Id ASC LIMIT 1", ("@no", key));
+            if (dto.Pmt is not null && savedPmt is not null)
+            {
+                (var pmtErr, paymentBankCode) = await BankingTransSaveGuard.CheckFinPmtAsync(conn, S(cur, "DealerCode"), S(cur, "BankCode"), new BankingTransPmtCheck
+                {
+                    PaymentNo = S(savedPmt, "PaymentNo"), LoanPeriod = dto.Pmt.LoanPeriod ?? I(savedPmt, "LoanPeriod"),
+                    InterestRate = dto.Pmt.DisbursementInterestRate ?? D(savedPmt, "DisbursementInterestRate"),
+                    DisbursementRequestDate = BankingTransSaveGuard.ParseDate(dto.Pmt.DisbursementRequestDate ?? S(savedPmt, "DisbursementRequestDate")),
+                    FirstInterestPmtDate = BankingTransSaveGuard.ParseDate(dto.Pmt.FirstInterestPmtDate ?? S(savedPmt, "FirstInterestPmtDate")),
+                    CreditContractNo = dto.Pmt.CreditContractNo ?? S(savedPmt, "CreditContractNo"),
+                    CreditContractDate = BankingTransSaveGuard.ParseDate(dto.Pmt.CreditContractDate ?? S(savedPmt, "CreditContractDate")),
+                    Purpose = dto.Pmt.Purpose ?? S(savedPmt, "Purpose"), Representative = S(savedPmt, "Representative"),
+                    FlagAuthority = S(savedPmt, "FlagAuthority"), AuthorityInfo = S(savedPmt, "AuthorityInfo"),
+                    PaymentAccount = dto.Pmt.PaymentAccount ?? S(savedPmt, "PaymentAccount"),
+                    LoanLimit = D(savedPmt, "LoanLimit"), AmountDisbursed = D(savedPmt, "AmountDisbursed")
+                });
+                if (pmtErr is not null) return Err(400, pmtErr.Code, pmtErr.Message);
+            }
+            if (dto.Grt is not null
+                && await QuerySingleAsync(conn, "SELECT * FROM Fin_RQ_BankingTransGrt WHERE RQ_BankingTransNo = @no ORDER BY Id ASC LIMIT 1", ("@no", key)) is { } savedGrt
+                && BankingTransSaveGuard.ParseDate(dto.Grt.DisbursementRequestDate ?? S(savedGrt, "DisbursementRequestDate")) is null)
+                return Err(400, "ErrHTC.RQ_BankingTransactions_Save_InvalidValue", "Phát hành BL chưa chọn Ngày đề nghị giải ngân!");
+
             var actor = GetUser(user);
             var now = NowStr();
             await using var tx = await conn.BeginTransactionAsync();
@@ -1233,8 +1282,9 @@ public static class FinanceModuleWave5Endpoints
                             SET TransferAmount = @ta, LoanPeriod = @lp, DisbursementTerm = @dterm,
                                 DisbursementInterestRate = @drate, FirstInterestPmtDate = @fid,
                                 CreditContractNo = @ccno, CreditContractDate = @ccd, Purpose = @purp,
-                                PaymentAccount = @pacc, LogLUDateTime = @now, LogLUBy = @by
+                                PaymentAccount = @pacc, DisbursementRequestDate = @drd, PaymentBankCode = @pbk, LogLUDateTime = @now, LogLUBy = @by
                             WHERE Id = @id",
+                            ("@drd", (dto.Pmt.DisbursementRequestDate ?? S(curPmt, "DisbursementRequestDate")).Trim()), ("@pbk", paymentBankCode),
                             ("@ta", dto.Pmt.TransferAmount ?? D(curPmt, "TransferAmount")),
                             ("@lp", dto.Pmt.LoanPeriod ?? I(curPmt, "LoanPeriod")),
                             ("@dterm", dto.Pmt.DisbursementTerm ?? I(curPmt, "DisbursementTerm")),
@@ -1257,8 +1307,9 @@ public static class FinanceModuleWave5Endpoints
                             UPDATE Fin_RQ_BankingTransGrt
                             SET GrtReceive = @gr, GrtReceiveAddress = @gra, GrtTerm = @gt,
                                 GrtDateStart = @gds, GrtLatePmtDate = @glpd, TotalAmount = @ta, DateExpired = @dexp,
-                                LogLUDateTime = @now, LogLUBy = @by
+                                DisbursementRequestDate = @drd, LogLUDateTime = @now, LogLUBy = @by
                             WHERE Id = @id",
+                            ("@drd", (dto.Grt.DisbursementRequestDate ?? S(curGrt, "DisbursementRequestDate")).Trim()),
                             ("@gr", dto.Grt.GrtReceive is not null ? dto.Grt.GrtReceive.Trim() : S(curGrt, "GrtReceive")),
                             ("@gra", dto.Grt.GrtReceiveAddress is not null ? dto.Grt.GrtReceiveAddress.Trim() : S(curGrt, "GrtReceiveAddress")),
                             ("@gt", dto.Grt.GrtTerm ?? I(curGrt, "GrtTerm")),
@@ -2202,6 +2253,9 @@ public static class FinanceModuleWave5Endpoints
             await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Car_BankBillMinutesDtl", "GuarenteeAmont", $"{numCol} NOT NULL DEFAULT 0");
             await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Car_BankBillMinutesDtl", "GuarenteePmtAmount_AF", $"{numCol} NOT NULL DEFAULT 0");
             await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_Car_BankBillMinutesDtl", "NumberOfDaysDeferredPayment", "INT NOT NULL DEFAULT 0");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransPmt", "DisbursementRequestDate", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransPmt", "PaymentBankCode", "TEXT NOT NULL DEFAULT ''");
+            await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_RQ_BankingTransGrt", "DisbursementRequestDate", "TEXT NOT NULL DEFAULT ''");
 
             // Seed idempotent dữ liệu mẫu Wave 5
             var now = NowStr();
@@ -2322,11 +2376,13 @@ public record FinRqBankingPmtSubDto(
     decimal? TransferAmount, int? LoanPeriod, int? DisbursementTerm, decimal? DisbursementInterestRate,
     string? FirstInterestPmtDate, string? CreditContractNo, string? CreditContractDate,
     string? Purpose, string? InvoiceNo, string? FlagAuthority, string? Representative,
-    string? AuthorityInfo, string? PaymentAccount, decimal? LoanLimit, decimal? AmountDisbursed);
+    string? AuthorityInfo, string? PaymentAccount, decimal? LoanLimit, decimal? AmountDisbursed,
+    string? DisbursementRequestDate = null);
 
 public record FinRqBankingGrtSubDto(
     string? GuaranteeNo, string? BankGuaranteeNo, string? GrtReceive, string? GrtReceiveAddress,
-    int? GrtTerm, string? GrtDateStart, string? GrtLatePmtDate, decimal? TotalAmount, string? DateExpired);
+    int? GrtTerm, string? GrtDateStart, string? GrtLatePmtDate, decimal? TotalAmount, string? DateExpired,
+    string? DisbursementRequestDate = null);
 
 public record FinRqBankingFullSaveDto(
     string? RQ_BankingTransNo, string? BankCode, string? MB_BankName,

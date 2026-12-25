@@ -29,6 +29,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> opt) : DbContext
     public DbSet<CarDeliveryDateHisUpd> CarDeliveryDateHisUpds => Set<CarDeliveryDateHisUpd>();
     public DbSet<DlvMinutesUpdDateHis> DlvMinutesUpdDateHiss => Set<DlvMinutesUpdDateHis>();
     public DbSet<DlsDealDetailHisUpdPrice> DlsDealDetailHisUpdPrices => Set<DlsDealDetailHisUpdPrice>();
+    public DbSet<DealDetailDealDateHisUpd> DealDetailDealDateHisUpds => Set<DealDetailDealDateHisUpd>();
     public DbSet<DlvMinutesHisDel> DlvMinutesHisDels => Set<DlvMinutesHisDel>();
     public DbSet<SalesManUpdDeptSMTypeHis> SalesManUpdDeptSMTypeHiss => Set<SalesManUpdDeptSMTypeHis>();
     public DbSet<DealDetailCusInvoiceHisUpd> DealDetailCusInvoiceHisUpds => Set<DealDetailCusInvoiceHisUpd>();
@@ -431,6 +432,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> opt) : DbContext
     public DbSet<TransportInsPayment> TransportInsPayments => Set<TransportInsPayment>();
     public DbSet<TransportInsPaymentLine> TransportInsPaymentLines => Set<TransportInsPaymentLine>();
     public DbSet<Dms40SoRootApproval> Dms40SoRootApprovals => Set<Dms40SoRootApproval>();
+    public DbSet<Dms40SoApprFloorCache> Dms40SoApprFloorCaches => Set<Dms40SoApprFloorCache>();
     public DbSet<GpsInstall> GpsInstalls => Set<GpsInstall>();
     public DbSet<ServiceCustomer> ServiceCustomers => Set<ServiceCustomer>();
     public DbSet<OrderPart> OrderParts => Set<OrderPart>();
@@ -627,6 +629,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> opt) : DbContext
     public DbSet<ConfigMapVinInput> ConfigMapVinInputs => Set<ConfigMapVinInput>();   // #B142-B144 cau hinh dau vao map VIN
     public DbSet<ConfigMapVinInputDtl> ConfigMapVinInputDtls => Set<ConfigMapVinInputDtl>();   // #B142-B144
     public DbSet<AutoMapVin> AutoMapVins => Set<AutoMapVin>();   // #B145-B146 luot chay job map VIN
+    public DbSet<AutoMapVinRound> AutoMapVinRounds => Set<AutoMapVinRound>();   // vong phan bo map VIN
+    public DbSet<MstAtmvQtyMaxForNewDealer> MstAtmvQtyMaxForNewDealers => Set<MstAtmvQtyMaxForNewDealer>();   // so xe toi da cho dai ly moi
     public DbSet<MngRateTonKhoBanHang> MngRateTonKhoBanHangs => Set<MngRateTonKhoBanHang>();   // #B151-B152 nguong ban hang
     public DbSet<AmplitudeApprOrd> AmplitudeApprOrds => Set<AmplitudeApprOrd>();   // #B153-B154 bien do duyet don hang
     public DbSet<CtrCancelTypeDtl> CtrCancelTypeDtls => Set<CtrCancelTypeDtl>();   // #B155
@@ -685,6 +689,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> opt) : DbContext
     public DbSet<PrincipleContract> PrincipleContracts => Set<PrincipleContract>();
     public DbSet<SalesPolicyMst> SalesPolicyMsts => Set<SalesPolicyMst>();
     public DbSet<SalesPolicyMstDetail> SalesPolicyMstDetails => Set<SalesPolicyMstDetail>();
+    public DbSet<SalesPolicyDebtRatio> SalesPolicyDebtRatios => Set<SalesPolicyDebtRatio>();
     public DbSet<MstPolicyExpenseType> MstPolicyExpenseTypes => Set<MstPolicyExpenseType>();
     public DbSet<StoFMaintain> StoFMaintains => Set<StoFMaintain>();
     public DbSet<StoFMaintainMain> StoFMaintainMains => Set<StoFMaintainMain>();
@@ -700,6 +705,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> opt) : DbContext
         b.Entity<Area>().HasIndex(x => new { x.OrgId, x.AreaCode }).IsUnique();
         b.Entity<MasterItem>().HasIndex(x => new { x.OrgId, x.Category, x.Code }).IsUnique();
         b.Entity<Dealer>().HasIndex(x => new { x.OrgId, x.DealerCode }).IsUnique();
+        b.Entity<SalesPolicyDebtRatio>().HasIndex(x => new { x.OrgId, x.SPCode }).IsUnique();
         // Pin table name (DbSet "DlvMinutesSet" — tránh EF map nhầm tên khác với CREATE TABLE)
         b.Entity<DlvMinutes>().ToTable("DlvMinutesSet");
 

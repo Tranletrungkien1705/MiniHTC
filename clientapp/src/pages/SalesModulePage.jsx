@@ -32,15 +32,19 @@ export default function SalesModulePage() {
   // 3. Delivery Orders
   const [doList, setDoList] = useState([])
   const [doFilter, setDoFilter] = useState({ status: '', dealer: '' })
-  const [doForm, setDoForm] = useState({ dealerCode: '', cars: [{ vin: '', modelCode: '' }] })
+  const [doForm, setDoForm] = useState({ dealerCode: '', deliveryAddress: '', transportCompanyName: '', transportCompanyPhoneNo: '', transportCompanyFaxNo: '', cars: [{ vin: '', modelCode: '' }] })
 
   // 4. Giao dịch bán lẻ
   const [deals, setDeals] = useState([])
   const [dealFilter, setDealFilter] = useState({ dealerCode: '', dealNo: '', customerName: '' })
   const [newDeal, setNewDeal] = useState({
-    dealerCode: '', dealNoUser: '', customerCodeBuyer: 'KH001', salesType: 'RETAIL', flagPDI: '1',
-    cars: [{ carId: '', cusInvoiceNo: '', cusInvoiceDate: todayIso(), priceAFVAT: 680000000 }]
+    dealerCode: '', dealNoUser: '', customerCodeBuyer: 'KH001', salesType: '', flagPDI: '1', reasonNotPDI: '',
+    cars: [{ carId: '', cusInvoiceNo: '', cusInvoiceDate: todayIso(), osHddtInvoiceCode: '', osHddtInvoiceLink: '', priceAFVAT: 680000000 }]
   })
+  const [dealSalesTypes, setDealSalesTypes] = useState([])
+  const [dealFiles, setDealFiles] = useState([])
+  const [dealContractNo, setDealContractNo] = useState('')
+  const [dealContract, setDealContract] = useState(null)
 
   const loadSo = async () => {
     if (!(await isAuthenticated())) return
@@ -58,13 +62,34 @@ export default function SalesModulePage() {
     if (!(await isAuthenticated())) return
     try { const r = await api.dealsManageSearch(dealFilter); setDeals(r.items) } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
+  const loadDealSalesTypes = async () => {
+    if (!(await isAuthenticated())) return
+    try { const r = await api.dealSalesTypes(); setDealSalesTypes(r.items) } catch (e) { setMsg({ ok: false, text: e.message }) }
+  }
+  const setDealCar = (patch) => setNewDeal(p => ({ ...p, cars: [{ ...p.cars[0], ...patch }] }))
+  const addDealFiles = async (e) => {
+    const input = e.target
+    try {
+      for (const file of Array.from(input.files)) {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(reader.result)
+          reader.onerror = () => reject(new Error(`Không đọc được file ${file.name}`))
+          reader.readAsDataURL(file)
+        })
+        const up = await api.dealFileUpload(file.name, dataUrl.split(',')[1])
+        setDealFiles(p => [...p, { dlsFilePath: up.filePath, dlsFileName: file.name }])
+      }
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+    input.value = ''
+  }
 
   useEffect(() => {
     const run = () => {
       if (tab === 'so') loadSo()
       else if (tab === 'dc') loadDc()
       else if (tab === 'do') loadDo()
-      else if (tab === 'deal') loadDeals()
+      else if (tab === 'deal') { loadDeals(); loadDealSalesTypes() }
     }
     run()
     window.addEventListener('minihtc:auth-changed', run)
@@ -169,7 +194,7 @@ export default function SalesModulePage() {
     e.preventDefault()
     try {
       const cars = doForm.cars.filter(c => c.vin.trim()).map(c => ({ vin: c.vin.trim(), modelCode: c.modelCode || null }))
-      const r = await api.deliveryOrderCreate({ dealerCode: doForm.dealerCode, cars })
+      const r = await api.deliveryOrderCreate({ ...doForm, cars })
       setMsg({ ok: true, text: `Đã tạo Lệnh xuất xe ${r.doNo} (${r.cars} xe)` })
       setDoForm(p => ({ ...p, cars: [{ vin: '', modelCode: '' }] }))
       loadDo()
@@ -184,16 +209,49 @@ export default function SalesModulePage() {
     e.preventDefault()
     try {
       const cars = newDeal.cars.filter(c => c.carId.trim()).map(c => ({
-        carId: c.carId.trim(), cusInvoiceNo: c.cusInvoiceNo || null,
-        cusInvoiceDate: c.cusInvoiceDate || null, priceAFVAT: Number(c.priceAFVAT) || 0
+        carId: c.carId.trim(), priceAFVAT: Number(c.priceAFVAT) || 0,
+        // Chỉ được ghi hóa đơn khách khi giao dịch có file đính kèm.
+        ...(dealFiles.length > 0 ? {
+          cusInvoiceNo: c.cusInvoiceNo || null, cusInvoiceDate: (c.cusInvoiceNo && c.cusInvoiceDate) || null,
+          oS_HDDT_InvoiceCode: c.osHddtInvoiceCode || null, oS_HDDT_InvoiceLink: c.osHddtInvoiceLink || null
+        } : {})
       }))
-      const r = await api.dealerDealCreate({
+      if (dealContract) cars.forEach(c => { c.ctrCarId = dealContract.ctrCarId })
+      const body = {
         dealerCode: newDeal.dealerCode, dealNoUser: newDeal.dealNoUser || null,
         customerCodeBuyer: newDeal.customerCodeBuyer, salesType: newDeal.salesType,
-        flagPDI: newDeal.flagPDI, cars
+        ...(dealContract ? { dlrContractNo: dealContract.no, customerCodeDriver: newDeal.customerCodeBuyer, customerCodeHolder: newDeal.customerCodeBuyer } : {}),
+        flagPDI: newDeal.flagPDI, reasonNotPDI: newDeal.flagPDI === '0' ? newDeal.reasonNotPDI : null, cars, attachFiles: dealFiles
+      }
+      const r = await api.dealerDealCreate(body).catch(err => {
+        if (!err.data?.isWarning) throw err
+        return window.confirm(`${err.message} Bạn vẫn muốn lưu?`) ? api.dealerDealCreate({ ...body, confirmColorMismatch: true }) : null
       })
+      if (!r) return
       setMsg({ ok: true, text: `Đã tạo Giao dịch bán lẻ ${r.dealNo} (${r.cars} xe)` })
+      clearDealContract()
+      setDealFiles([])
       loadDeals()
+    } catch (err) { setMsg({ ok: false, text: err.message }) }
+  }
+
+  const clearDealContract = () => { setDealContract(null); setDealContractNo('') }
+
+  // Lập giao dịch từ hợp đồng bán lẻ đã duyệt: lấy khách hàng, số HĐ và các dòng xe còn lại.
+  const loadDealContract = async () => {
+    const no = dealContractNo.trim().toUpperCase()
+    if (!no) return
+    try {
+      const r = await api.retailContractsApproved(no)
+      const contract = r.items.find(x => x.dlrContractNo.toUpperCase() === no)
+      const cars = r.cars.filter(x => x.dlrContractNo.toUpperCase() === no)
+      if (!contract || cars.length === 0) {
+        setDealContract(null)
+        setMsg({ ok: false, text: `Hợp đồng ${no} không có, chưa duyệt hoặc đã giao hết xe.` })
+        return
+      }
+      setDealContract({ no, cars, ctrCarId: cars[0].ctrCarId })
+      setNewDeal(p => ({ ...p, dealerCode: contract.dealerCode, dealNoUser: contract.dlrContractNoUser || '', customerCodeBuyer: contract.customerCode }))
     } catch (err) { setMsg({ ok: false, text: err.message }) }
   }
 
@@ -460,15 +518,19 @@ export default function SalesModulePage() {
               <button type="button" className="btn xs ghost" onClick={() => setDoForm(p => ({ ...p, cars: [...p.cars, { vin: '', modelCode: '' }] }))}>+ Thêm VIN</button>
             </div>
             <div className="form-grid">
-              <PickerField label="Đại lý nhận" type="dealer" value={doForm.dealerCode} onChange={v => setDoForm({ ...doForm, dealerCode: v })} required />
+              <PickerField label="Đại lý nhận" type="dealer" value={doForm.dealerCode} onChange={v => setDoForm({ ...doForm, dealerCode: v })} onPickRow={r => setDoForm(p => ({ ...p, deliveryAddress: r.dealerAddress01 || '' }))} required />
+              <div><label>Địa chỉ giao hàng</label><input value={doForm.deliveryAddress} onChange={e => setDoForm({ ...doForm, deliveryAddress: e.target.value })} /></div>
+              <div><label>Hãng vận tải</label><input value={doForm.transportCompanyName} onChange={e => setDoForm({ ...doForm, transportCompanyName: e.target.value })} /></div>
+              <div><label>Điện thoại hãng vận tải</label><input value={doForm.transportCompanyPhoneNo} onChange={e => setDoForm({ ...doForm, transportCompanyPhoneNo: e.target.value })} /></div>
+              <div><label>Số fax hãng vận tải</label><input value={doForm.transportCompanyFaxNo} onChange={e => setDoForm({ ...doForm, transportCompanyFaxNo: e.target.value })} /></div>
             </div>
             <div className="table-wrap" style={{ marginBottom: 10 }}>
               <table>
-                <thead><tr><th>VIN *</th><th>Model</th><th></th></tr></thead>
+                <thead><tr><th>Mã xe / VIN *</th><th>Model</th><th></th></tr></thead>
                 <tbody>
                   {doForm.cars.map((c, idx) => (
                     <tr key={idx}>
-                      <td><PickerField type="availVin" value={c.vin} onChange={v => { const cs = [...doForm.cars]; cs[idx].vin = v; setDoForm({ ...doForm, cars: cs }) }} onPickRow={r => { const cs = [...doForm.cars]; cs[idx].modelCode = r.modelCode || ''; setDoForm({ ...doForm, cars: cs }) }} /></td>
+                      <td><PickerField type="car" value={c.vin} onChange={v => { const cs = [...doForm.cars]; cs[idx].vin = v; setDoForm({ ...doForm, cars: cs }) }} onPickRow={r => { const cs = [...doForm.cars]; cs[idx].modelCode = r.modelCode || ''; setDoForm({ ...doForm, cars: cs }) }} /></td>
                       <td><input value={c.modelCode} onChange={e => { const cs = [...doForm.cars]; cs[idx].modelCode = e.target.value; setDoForm({ ...doForm, cars: cs }) }} /></td>
                       <td>{doForm.cars.length > 1 && <button type="button" className="btn xs danger" onClick={() => setDoForm(p => ({ ...p, cars: p.cars.filter((_, i) => i !== idx) }))}>×</button>}</td>
                     </tr>
@@ -520,12 +582,38 @@ export default function SalesModulePage() {
           <form className="card" onSubmit={createNewDeal}>
             <div className="section-h"><span>Tạo Giao dịch bán lẻ mới</span></div>
             <div className="form-grid">
+              <div><label>Hợp đồng bán lẻ</label>
+                <div className="picker-box">
+                  <input value={dealContractNo} onChange={e => { setDealContractNo(e.target.value); setDealContract(null) }} placeholder="Số hợp đồng đã duyệt" />
+                  <button type="button" className="btn ghost sm" onClick={loadDealContract}>Lấy từ HĐ</button>
+                </div>
+              </div>
+              {dealContract && (
+                <div><label>Xe trong hợp đồng</label>
+                  <select value={dealContract.ctrCarId} onChange={e => setDealContract({ ...dealContract, ctrCarId: e.target.value })}>
+                    {dealContract.cars.map(c => <option key={c.ctrCarId} value={c.ctrCarId}>{`${c.ctrCarId} — ${c.modelCode} / ${c.specCode || '—'} / ${c.colorPairVn || c.colorCode || '—'}`}</option>)}
+                  </select>
+                </div>
+              )}
               <PickerField label="Đại lý" type="dealer" value={newDeal.dealerCode} onChange={v => setNewDeal({ ...newDeal, dealerCode: v })} required />
-              <div><label>Số GD nội bộ ĐL</label><input value={newDeal.dealNoUser} onChange={e => setNewDeal({ ...newDeal, dealNoUser: e.target.value })} /></div>
+              <div><label>Số GD nội bộ ĐL *</label><input value={newDeal.dealNoUser} onChange={e => setNewDeal({ ...newDeal, dealNoUser: e.target.value })} required /></div>
               <div><label>Mã KH mua *</label><input value={newDeal.customerCodeBuyer} onChange={e => setNewDeal({ ...newDeal, customerCodeBuyer: e.target.value })} required /></div>
-              <div><label>Loại bán</label><select value={newDeal.salesType} onChange={e => setNewDeal({ ...newDeal, salesType: e.target.value })}><option value="RETAIL">RETAIL — Bán lẻ</option><option value="FLEET">FLEET — Lô</option></select></div>
+              <div><label>Loại bán *</label><select value={newDeal.salesType} onChange={e => setNewDeal({ ...newDeal, salesType: e.target.value })} required><option value="">Chọn loại bán</option>{dealSalesTypes.map(s => <option key={s.salesType} value={s.salesType}>{`${s.salesType} — ${s.salesTypeNameVN || s.salesTypeName || ''}`}</option>)}</select></div>
               <PickerField label="CarId / VIN" type="car" value={newDeal.cars[0].carId} onChange={v => setNewDeal({ ...newDeal, cars: [{ ...newDeal.cars[0], carId: v }] })} required />
               <div><label>Giá bán sau VAT</label><input type="number" value={newDeal.cars[0].priceAFVAT} onChange={e => setNewDeal({ ...newDeal, cars: [{ ...newDeal.cars[0], priceAFVAT: e.target.value }] })} /></div>
+              <div><label>PDI</label><select value={newDeal.flagPDI} onChange={e => setNewDeal({ ...newDeal, flagPDI: e.target.value })}><option value="1">Đã PDI</option><option value="0">Không PDI</option></select></div>
+              {newDeal.flagPDI === '0' && <div><label>Lý do không PDI *</label><input value={newDeal.reasonNotPDI} onChange={e => setNewDeal({ ...newDeal, reasonNotPDI: e.target.value })} required /></div>}
+              <div><label>File đính kèm</label><input type="file" multiple onChange={addDealFiles} />
+                {dealFiles.map(f => <div key={f.dlsFilePath}>{f.dlsFileName} <button type="button" className="btn xs ghost" onClick={() => setDealFiles(p => p.filter(x => x !== f))}>Bỏ</button></div>)}
+              </div>
+              {dealFiles.length > 0 && (
+                <>
+                  <div><label>Số hóa đơn khách</label><input value={newDeal.cars[0].cusInvoiceNo} onChange={e => setDealCar({ cusInvoiceNo: e.target.value })} /></div>
+                  <div><label>Ngày hóa đơn khách</label><input type="date" value={newDeal.cars[0].cusInvoiceDate} onChange={e => setDealCar({ cusInvoiceDate: e.target.value })} /></div>
+                  <div><label>Mã tra cứu hóa đơn</label><input value={newDeal.cars[0].osHddtInvoiceCode} onChange={e => setDealCar({ osHddtInvoiceCode: e.target.value })} /></div>
+                  <div><label>Link tra cứu hóa đơn</label><input value={newDeal.cars[0].osHddtInvoiceLink} onChange={e => setDealCar({ osHddtInvoiceLink: e.target.value })} /></div>
+                </>
+              )}
             </div>
             <button type="submit" className="btn">Tạo Giao dịch bán lẻ</button>
           </form>

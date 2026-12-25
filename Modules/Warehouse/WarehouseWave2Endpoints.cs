@@ -385,139 +385,6 @@ public static class WarehouseWave2Endpoints
             await using var tx = await db.Database.BeginTransactionAsync();
             try
             {
-                var allVins = await db.CarVinMasters
-                    .Where(x => x.OrgId == t.OrgId && (x.FlagActive ?? "1") == "1")
-                    .OrderBy(x => x.MapVINRanking ?? "999999")
-                    .ThenBy(x => x.Id)
-                    .ToListAsync();
-
-                var usedVins = allVins
-                    .Where(x => !string.IsNullOrWhiteSpace(x.MappedVin))
-                    .Select(x => x.MappedVin!)
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-                var unmappedCars = allVins
-                    .Where(c => string.IsNullOrWhiteSpace(c.MappedVin)
-                        && (c.VINFreeStatus ?? "1") == "1"
-                        && (c.FlagMapVIN ?? "1") != "0"
-                        && (c.FlagEarlyCancel ?? "0") != "1"
-                        && (c.FlagAllowChangeVIN ?? "1") == "1")
-                    .ToList();
-
-                if (step.StartsWith("Quota", StringComparison.OrdinalIgnoreCase) || string.Equals(step, "BOSave", StringComparison.OrdinalIgnoreCase))
-                {
-                    // Tính nhu cầu / quota thực tế theo (DealerCode, SpecCode) từ xe chờ map và ghi vào MngQuotas
-                    var existingQuotas = await db.MngQuotas.Where(q => q.OrgId == t.OrgId).ToListAsync();
-                    var groups = unmappedCars
-                        .Where(c => !string.IsNullOrWhiteSpace(c.DealerCode) && !string.IsNullOrWhiteSpace(c.SpecCode))
-                        .GroupBy(c => new { DealerCode = c.DealerCode!.ToUpperInvariant(), SpecCode = c.SpecCode!.ToUpperInvariant() })
-                        .ToList();
-
-                    foreach (var grp in groups)
-                    {
-                        var mq = existingQuotas.FirstOrDefault(q =>
-                            string.Equals(q.DealerCode, grp.Key.DealerCode, StringComparison.OrdinalIgnoreCase)
-                            && string.Equals(q.SpecCode, grp.Key.SpecCode, StringComparison.OrdinalIgnoreCase));
-                        if (mq is null)
-                        {
-                            mq = new MngQuota
-                            {
-                                OrgId = t.OrgId,
-                                DealerCode = grp.Key.DealerCode,
-                                SpecCode = grp.Key.SpecCode,
-                                QtyQuota = grp.Count(),
-                                FlagActive = "1",
-                                UpdateDTime = now,
-                                UpdateBy = actor,
-                                LogLUDateTime = now,
-                                LogLUBy = actor
-                            };
-                            db.MngQuotas.Add(mq);
-                        }
-                        else
-                        {
-                            mq.QtyQuota = grp.Count();
-                            mq.FlagActive = "1";
-                            mq.UpdateDTime = now;
-                            mq.UpdateBy = actor;
-                            mq.LogLUDateTime = now;
-                            mq.LogLUBy = actor;
-                        }
-                        quotaProcessed++;
-                    }
-                }
-                else
-                {
-                    // Chạy bước ghép VIN tự động thực trên Car_Car & Car_VIN theo cặp (ModelCode, SpecCode, ColorCode)
-                    var freeVins = allVins
-                        .Where(v => !string.IsNullOrWhiteSpace(v.VIN)
-                            && (v.VINFreeStatus ?? "1") == "1"
-                            && string.IsNullOrWhiteSpace(v.MappedVin)
-                            && !usedVins.Contains(v.VIN))
-                        .OrderBy(v => v.StoreDate ?? v.CreatedDate ?? now)
-                        .ThenBy(v => v.VIN)
-                        .ToList();
-
-                    IEnumerable<CarVinMaster> targetCars = unmappedCars;
-                    if (step.Contains("SONG", StringComparison.OrdinalIgnoreCase))
-                        targetCars = unmappedCars.Where(c => !string.IsNullOrWhiteSpace(c.SOCode));
-                    else if (string.Equals(step, "BO", StringComparison.OrdinalIgnoreCase))
-                        targetCars = unmappedCars.Where(c => !string.IsNullOrWhiteSpace(c.DealerCode));
-
-                    var quotas = await db.MngQuotas.Where(q => q.OrgId == t.OrgId && q.FlagActive == "1").ToListAsync();
-
-                    foreach (var car in targetCars)
-                    {
-                        var vinRow = freeVins.FirstOrDefault(v =>
-                            v.Id != car.Id
-                            && string.Equals(v.ModelCode, car.ModelCode, StringComparison.OrdinalIgnoreCase)
-                            && string.Equals(v.SpecCode, car.SpecCode, StringComparison.OrdinalIgnoreCase)
-                            && string.Equals(v.ColorCode, car.ColorCode, StringComparison.OrdinalIgnoreCase));
-
-                        if (vinRow is null) continue;
-
-                        freeVins.Remove(vinRow);
-                        usedVins.Add(vinRow.VIN);
-
-                        car.MappedVin = vinRow.VIN;
-                        car.VINFreeStatus = "0";
-                        car.MapVINDate = now;
-                        car.MapVINBy = actor;
-                        car.MapVINType = step.ToUpperInvariant();
-                        car.MapVINStorage = vinRow.StorageCodeCurrent;
-                        car.LogLUDateTime = now;
-                        car.LogLUBy = actor;
-
-                        vinRow.VINFreeStatus = "0";
-                        vinRow.FlagisHTC = "1";
-                        vinRow.MapVINDate = now;
-                        vinRow.MapVINBy = actor;
-                        vinRow.LogLUDateTime = now;
-                        vinRow.LogLUBy = actor;
-
-                        var mq = quotas.FirstOrDefault(q =>
-                            string.Equals(q.DealerCode, car.DealerCode, StringComparison.OrdinalIgnoreCase)
-                            && string.Equals(q.SpecCode, car.SpecCode, StringComparison.OrdinalIgnoreCase)
-                            && q.QtyQuota > 0);
-                        if (mq is not null)
-                        {
-                            mq.QtyQuota -= 1;
-                            mq.LogLUDateTime = now;
-                            mq.LogLUBy = actor;
-                        }
-
-                        mappedCount++;
-                        mappedPairs.Add(new
-                        {
-                            carId = car.CarId ?? car.VIN,
-                            vin = vinRow.VIN,
-                            car.ModelCode,
-                            car.SpecCode,
-                            car.ColorCode
-                        });
-                    }
-                }
-
                 var run = new AutoMapVin
                 {
                     OrgId = t.OrgId,
@@ -527,6 +394,18 @@ public static class WarehouseWave2Endpoints
                     CreatedAt = now,
                     CreatedBy = actor
                 };
+                var done = await MapVinAutoRunner.RunAsync(db, t.OrgId, step, run, actor);
+                quotaProcessed = done.QuotaProcessed;
+                mappedCount = done.Mapped.Count;
+                foreach (var (car, vinRow) in done.Mapped)
+                    mappedPairs.Add(new
+                    {
+                        carId = car.CarId ?? car.VIN,
+                        vin = vinRow.VIN,
+                        car.ModelCode,
+                        car.SpecCode,
+                        car.ColorCode
+                    });
                 db.AutoMapVins.Add(run);
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
@@ -543,6 +422,12 @@ public static class WarehouseWave2Endpoints
                     quotaProcessed,
                     mappedPairs
                 });
+            }
+            catch (MapVinRuleException ex)
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                return Results.BadRequest(new { error = ex.Message, code = ex.Code });
             }
             catch
             {
@@ -1220,7 +1105,10 @@ public static class WarehouseWave2Endpoints
             return Results.Ok(new { suggestedTranspReqNo = nextNo, transporters });
         });
 
-        g.MapGet("/rearcb-transpreqs", async (AppDbContext db, ITenantContext t, string? status, string? transporterCode) =>
+        g.MapRearCbTranspReqManagerEndpoints();
+
+        g.MapGet("/rearcb-transpreqs", async (AppDbContext db, ITenantContext t, string? status, string? transporterCode,
+            string? transpReqNo, string? vin, string? stoRearCBNo, DateTime? dateFrom, DateTime? dateTo) =>
         {
             var query = db.RetrieveRequests.Where(r => r.OrgId == t.OrgId && r.TranspReqType == "StorageRearrCB");
             if (!string.IsNullOrWhiteSpace(status))
@@ -1233,6 +1121,7 @@ public static class WarehouseWave2Endpoints
                 var tc = transporterCode.Trim().ToUpperInvariant();
                 query = query.Where(r => r.TransporterCode == tc);
             }
+            query = RearCbTranspReqManager.ApplySearch(query, db, transpReqNo, vin, stoRearCBNo, dateFrom, dateTo);
 
             var headers = await query.OrderByDescending(r => r.Id).Take(500).AsNoTracking().ToListAsync();
             var reqIds = headers.Select(h => h.Id).ToList();
@@ -1268,21 +1157,7 @@ public static class WarehouseWave2Endpoints
             if (r is null)
                 return Results.NotFound(new { error = $"Không tìm thấy YCVT đóng thùng '{key}'.", code = "ErrHTC.Sto_TranspReq_Approve_InvalidNo", transpReqNo = key });
 
-            var cars = await db.RetrieveReqCars
-                .Where(c => c.OrgId == t.OrgId && c.ReqId == r.Id)
-                .OrderBy(c => c.Id)
-                .Select(c => new
-                {
-                    c.Vin,
-                    stoRearCBNo = c.RefOrdNo,
-                    storageCodeTo = c.StorageCode,
-                    c.TranspReqDtlStatus,
-                    c.TranspReqType,
-                    c.CarId,
-                    c.LogLUDateTime,
-                    c.LogLUBy
-                })
-                .AsNoTracking().ToListAsync();
+            var cars = await RearCbTranspReqManager.LoadCarsAsync(db, t.OrgId, r.Id);
 
             return Results.Ok(new
             {

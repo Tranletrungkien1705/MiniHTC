@@ -553,8 +553,12 @@ public static class SalesModuleWave7Endpoints
             var items = await QueryRetailContractsHtcAsync(db, t.OrgId, effDealer, dlrContractNo, dlrContractNoUser, customerName, status, salesType, modelCode, fromDate, toDate);
             return CsvResult(
                 $"FrmMngRetailContractHTC_{DateTime.Now:yyyyMMddHHmmss}.csv",
-                new[] { "Số HĐ", "Số HĐ user", "Mã ĐL", "Khách hàng", "Kiểu bán", "Ngày HĐ", "Trạng thái", "SL xe", "Tổng giá trị", "Người duyệt", "Ngày duyệt" },
-                items.Select(x => new object?[] { x.DlrContractNo, x.DlrContractNoUser, x.DealerCode, x.CustomerName, x.SalesType, x.ContractDate, x.Status, x.TotalQty, x.TotalAmount, x.ApproveBy, x.ApproveDTime }));
+                new[] { "Số HĐ", "Số HĐ user", "Mã ĐL", "Khách hàng", "Kiểu bán", "Ngày HĐ", "Trạng thái", "SL xe", "Tổng giá trị", "Người duyệt", "Ngày duyệt",
+                    "Địa chỉ sở hữu", "Số ĐT", "Tỉnh sở hữu", "Quận/Huyện sở hữu", "Số giấy tờ tùy thân", "Loại giấy tờ tùy thân", "Ngày sinh nhật/thành lập công ty", "NV HTC Phụ trách",
+                    "Tên người giao dịch", "Địa chỉ người giao dịch", "ĐT người giao dịch", "Tỉnh người giao dịch", "Quận/huyện người giao dịch" },
+                items.Select(x => new object?[] { x.DlrContractNo, x.DlrContractNoUser, x.DealerCode, x.CustomerName, x.SalesType, x.ContractDate, x.Status, x.TotalQty, x.TotalAmount, x.ApproveBy, x.ApproveDTime,
+                    x.Address, x.PhoneNo, x.ProvinceName, x.DistrictName, x.IDCardNo, x.IDCardType, x.DateOfBirth?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), x.HTCStaffInCharge,
+                    x.TransactorName, x.TransactorAddress, x.TransactorPhoneNo, x.TransactorProvinceName, x.TransactorDistrictName }));
         }).RequireAuthorization();
 
         app.MapGet("/api/sales/retail-contracts-htc/{no}", async (
@@ -726,132 +730,12 @@ public static class SalesModuleWave7Endpoints
             var denied = await SalesScopeHelper.CheckHTCDirectAsync(user, db, t.OrgId);
             if (denied is not null) return denied;
 
-            var key = no.Trim().ToUpperInvariant();
-            var rows = dto.Details ?? new();
-            if (rows.Count == 0)
-                return Err("ErrHTC.Dlr_ContractDetail_Save_TableDetailBeBlank", "Danh sách dòng chi tiết hợp đồng không được để trống.");
-
-            var actor = CurrentUser(ctx);
-            var now = DateTime.Now;
-
             return await RunInTxAsync(db, async Task<IResult> () =>
             {
-                var hdr = await db.DlrContracts.FirstOrDefaultAsync(c => c.OrgId == t.OrgId && c.DlrContractNo.ToUpper() == key);
-                if (hdr is null)
-                    return Err("ErrHTC.CommonAppData_DlrContractNotFound", $"Không tìm thấy hợp đồng '{key}'.", 404);
-                if (hdr.Status != "P" && hdr.Status != "A")
-                    return Err("ErrHTC.Dlr_ContractDetail_Save_DlrCtrStatusNotMatch", $"Hợp đồng '{hdr.DlrContractNo}' ở trạng thái '{hdr.Status}', không thể sửa chi tiết.");
-
-                var dupCheck = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var r in rows)
-                {
-                    if (string.IsNullOrWhiteSpace(r.ModelCode) || r.Qty <= 0)
-                        return Err("ErrHTC.Dlr_ContractDetailUpdate_InvalidQtyUpdate", "Mỗi dòng chi tiết phải có ModelCode và Qty > 0.");
-                    if (r.DlvExpectedDate is null)
-                        return Err("ErrHTC.Dlr_ContractDetail_Save_InvalidDetailDlvExpectedDate", "Ngày giao dự kiến không được để trống.");
-                    if (r.DlvExpectedDate.Value.Date < hdr.ContractDate.Date)
-                        return Err("ErrHTC.Dlr_ContractDetail_Save_InvalidDetailDlvExpectedDate_ContractDate", $"Ngày giao dự kiến ({r.DlvExpectedDate:yyyy-MM-dd}) không được nhỏ hơn ngày hợp đồng ({hdr.ContractDate:yyyy-MM-dd}).");
-                    var dk = $"{r.ModelCode?.Trim()}|{r.SpecCode?.Trim()}|{r.ColorCode?.Trim()}|{r.DlvExpectedDate:yyyyMMdd}";
-                    if (!dupCheck.Add(dk))
-                        return Err("ErrHTC.Dlr_ContractDetail_Save_DuplicateKeyDetail", $"Trùng dòng chi tiết hợp đồng ({dk}).");
-                }
-
-                var blockedCar = await db.DlrContractCars.FirstOrDefaultAsync(cc =>
-                    cc.OrgId == t.OrgId && cc.DlrContractNo == hdr.DlrContractNo &&
-                    (cc.FlagCancel != "0" || cc.FlagDelivery != "0"));
-                if (blockedCar is not null)
-                    return Err("ErrHTC.Dlr_ContractDetail_Save_CtrCarIdisCancelorDelivery", $"Hợp đồng '{hdr.DlrContractNo}' có xe '{blockedCar.CtrCarId}' đã hủy hoặc đã giao (FlagCancel='{blockedCar.FlagCancel}', FlagDelivery='{blockedCar.FlagDelivery}'), không thể sửa chi tiết.");
-
-                var oldDetails = await db.DlrContractDetails
-                    .Where(d => d.OrgId == t.OrgId && (d.ContractId == hdr.Id || d.DlrContractNo == hdr.DlrContractNo))
-                    .ToListAsync();
-                db.DlrContractDetails.RemoveRange(oldDetails);
-
-                var oldCars = await db.DlrContractCars
-                    .Where(cc => cc.OrgId == t.OrgId && cc.DlrContractNo == hdr.DlrContractNo)
-                    .ToListAsync();
-                db.DlrContractCars.RemoveRange(oldCars);
-
-                hdr.VersionDTimeOld = hdr.VersionDTimeCurr;
-                hdr.VersionDTimeCurr = now;
-                hdr.VersionCount += 1;
-                hdr.VersionUpdateBy = actor;
-                hdr.LogLUDateTime = now;
-                hdr.LogLUBy = actor;
-
-                var updType = string.IsNullOrWhiteSpace(dto.ContractUpdateType) ? "UPDATE" : dto.ContractUpdateType.Trim().ToUpperInvariant();
-                int carSeq = 0;
-                foreach (var r in rows)
-                {
-                    var vat = r.VAT;
-                    var amountVat = Math.Round(r.Price * r.Qty * vat / 100m, 2);
-                    var totalAfter = Math.Round(r.Price * r.Qty + amountVat, 2);
-                    var model = r.ModelCode!.Trim().ToUpperInvariant();
-                    var spec = r.SpecCode?.Trim().ToUpperInvariant();
-                    var color = r.ColorCode?.Trim().ToUpperInvariant();
-
-                    db.DlrContractDetails.Add(new DlrContractDetail
-                    {
-                        OrgId = t.OrgId,
-                        ContractId = hdr.Id,
-                        DlrContractNo = hdr.DlrContractNo,
-                        ContractUpdateType = updType,
-                        ModelCode = model,
-                        SpecCode = spec,
-                        ColorCode = color,
-                        Qty = r.Qty,
-                        DlvExpectedDate = r.DlvExpectedDate,
-                        Price = r.Price,
-                        UnitPrice = r.Price,
-                        VAT = vat,
-                        AmountVAT = amountVat,
-                        TotalAmountAfterVAT = totalAfter,
-                        TotalMoney = totalAfter,
-                        LogLUDateTime = now,
-                        LogLUBy = actor,
-                        CreatedDate = now,
-                        CreatedBy = actor
-                    });
-
-                    db.DlrContractDtlHiss.Add(new DlrContractDtlHis
-                    {
-                        OrgId = t.OrgId,
-                        VersionDTimeCurr = now,
-                        DlrContractNo = hdr.DlrContractNo,
-                        ModelCode = model,
-                        SpecCode = spec,
-                        ColorCode = color,
-                        Qty = r.Qty,
-                        ContractUpdateType = updType,
-                        UpdateBy = actor,
-                        DlvExpectedDate = r.DlvExpectedDate,
-                        LogLUDateTime = now,
-                        LogLUBy = actor
-                    });
-
-                    for (int qIdx = 0; qIdx < r.Qty; qIdx++)
-                    {
-                        carSeq++;
-                        db.DlrContractCars.Add(new DlrContractCar
-                        {
-                            OrgId = t.OrgId,
-                            DlrContractNo = hdr.DlrContractNo,
-                            CtrCarId = $"{hdr.DlrContractNo}.{carSeq:D2}",
-                            ModelCode = model,
-                            SpecCode = spec,
-                            ColorCode = color,
-                            DlvExpectedDate = r.DlvExpectedDate,
-                            UnitPrice = r.Price,
-                            FlagCancel = "0",
-                            FlagDelivery = "0",
-                            LogLUDateTime = now,
-                            LogLUBy = actor
-                        });
-                    }
-                }
-
-                await db.SaveChangesAsync();
-                return Results.Ok(new { hdr.DlrContractNo, hdr.VersionCount, hdr.VersionDTimeCurr, lineCount = rows.Count });
+                var r = await RetailContractCarSaver.SaveAsync(db, t.OrgId, no, dto.Cars, dto.Details, dto.ContractUpdateType, CurrentUser(ctx), DateTime.Now);
+                return r.Code is null
+                    ? Results.Ok(new { r.Contract!.DlrContractNo, r.Contract.VersionCount, r.Contract.VersionDTimeCurr, lineCount = r.LineCount })
+                    : Err(r.Code, r.Message!, r.StatusCode);
             });
         }).RequireAuthorization();
 
@@ -1341,6 +1225,7 @@ public static class SalesModuleWave7Endpoints
                         }
                     }
 
+                    await TcgInvoiceImportPricing.FillUnitPriceAsync(db, t.OrgId, new[] { car });
                     car.LogLUDateTime = now;
                     car.LogLUBy = actor;
                     updated.Add(car.VIN);
@@ -2392,7 +2277,7 @@ public static class SalesModuleWave7Endpoints
             : await db.DlrContractDetails.AsNoTracking().Where(d => d.OrgId == orgId && ids.Contains(d.ContractId)).ToListAsync();
         var byCtr = dtls.GroupBy(d => d.ContractId).ToDictionary(g => g.Key, g => (Qty: g.Sum(x => x.Qty), Amt: g.Sum(x => x.TotalAmountAfterVAT)));
 
-        return headers.Select(h =>
+        var rows = headers.Select(h =>
         {
             byCtr.TryGetValue(h.Id, out var agg);
             return new W7RetailContractRow(
@@ -2400,6 +2285,8 @@ public static class SalesModuleWave7Endpoints
                 h.SalesManCode, h.SalesType, h.ContractDate, h.SignDate, h.Status,
                 agg.Qty, agg.Amt, h.VersionCount, h.ApproveBy, h.ApproveDTime, h.CancelBy, h.CancelDTime);
         }).ToList();
+        await RetailContractListInfo.FillAsync(db, orgId, headers, rows);
+        return rows;
     }
 
     private static async Task<List<CarVinMaster>> QueryCarsXnkAsync(
@@ -2761,10 +2648,10 @@ public record W7MnfPlOrderRow(long Id, string OrderNo, string OrdType, string? O
 public record W7MnfPlOrderLineDto(string? ModelCode, string? SpecCode, string? SpecDescription, string? ColorCode, int Quantity, int MnfPlIdx, int QtyOrdMonthN0 = 0, int QtyMonthN1 = 0, int QtyMonthN2 = 0, int QtyMonthN3 = 0);
 public record W7MnfPlOrderSaveDto(string? OrderNo, string? OrdType, string? OrdMonth, string? Remark, List<W7MnfPlOrderLineDto>? Lines);
 
-public record W7RetailContractRow(long Id, string DlrContractNo, string DlrContractNoUser, string DealerCode, string CustomerCode, string CustomerName, string SalesManCode, string SalesType, DateTime ContractDate, DateTime SignDate, string Status, int TotalQty, decimal TotalAmount, int VersionCount, string? ApproveBy, DateTime? ApproveDTime, string? CancelBy, DateTime? CancelDTime);
+public record W7RetailContractRow(long Id, string DlrContractNo, string DlrContractNoUser, string DealerCode, string CustomerCode, string CustomerName, string SalesManCode, string SalesType, DateTime ContractDate, DateTime SignDate, string Status, int TotalQty, decimal TotalAmount, int VersionCount, string? ApproveBy, DateTime? ApproveDTime, string? CancelBy, DateTime? CancelDTime) : RetailContractListInfo;
 public record W7ContractMultiDto(List<string>? DlrContractNos);
 public record W7ContractDetailLineDto(string? ModelCode, string? SpecCode, string? ColorCode, int Qty, DateTime? DlvExpectedDate, decimal Price, decimal VAT = 10);
-public record W7ContractDetailSaveDto(string? ContractUpdateType, List<W7ContractDetailLineDto>? Details);
+public record W7ContractDetailSaveDto(string? ContractUpdateType, List<W7ContractDetailLineDto>? Details, List<RetailContractCarEdit>? Cars = null);
 
 public record W7CarXnkItemDto(string? VIN, string? PackingListNo, string? DeclarationNo, string? EngineNo, string? KeyNo, string? ProductionMonth, string? ActualSpec, string? StorageCodeInit, DateTime? StoreDate, DateTime? CQStartDate, DateTime? CQExpectedDate, DateTime? CQEndDate, DateTime? CustomsClearanceDate, DateTime? TaxPaymentDate, string? Remark, DateTime? CODate = null);
 public record W7CarXnkUpdateMultiDto(List<W7CarXnkItemDto>? Items);

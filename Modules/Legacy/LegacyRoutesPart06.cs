@@ -22,28 +22,13 @@ internal static partial class LegacyRoutesRegistry
     {
 
         // Đẩy hàng loạt VIN đã chọn.
-        app.MapPost("/api/sbhonline/pushbatch", async (SbhBatchDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
+        app.MapPost("/api/sbhonline/pushbatch", async (SbhBatchDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user, IHttpClientFactory hf, IConfiguration cfg) =>
         {
             var vins = (dto.Vins ?? new()).Select(v => (v ?? "").Trim().ToUpperInvariant()).Where(v => v != "").Distinct().ToList();
             if (vins.Count == 0) return Results.BadRequest(new { error = "Chưa chọn VIN để đẩy." });
             var rows = await db.SbhOnlines.Where(s => s.OrgId == t.OrgId && vins.Contains(s.VIN)).ToListAsync();
-            // 🔴 Cùng guard với đẩy đơn lẻ: xe chưa có ngày hết hạn bảo hành thì nguồn chặn đẩy.
-            var blocked = rows.Where(x => x.WarrantyExpiresDate is null).Select(x => x.VIN).ToList();
-            if (blocked.Count > 0)
-                return Results.BadRequest(new { error = $"Các xe sau chưa có ngày hết hạn bảo hành: {string.Join(", ", blocked.Take(10))}" });
-            var now = DateTime.Now;
-            var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
-            foreach (var s in rows)
-            {
-                s.PostStatus = "Posted"; s.PushCount += 1; s.LastPushAt = now;
-                // Mỗi VIN được đẩy đều ghi một dòng lịch sử, đúng như nguồn gọi `SBHOnline_HistoryCreate` theo từng xe.
-                db.SbhOnlinePushHistories.Add(new SbhOnlinePushHistory
-                {
-                    OrgId = t.OrgId, DealNo = s.DealNo, CarId = s.CarId, VIN = s.VIN,
-                    PushDate = now, PushBy = who, PushTo = "SBHOnline", PushStatus = s.PostStatus, FlagSucsess = "1",
-                });
-            }
-            await db.SaveChangesAsync();
+            var push = await SbhOnlinePusher.PushAsync(db, t.OrgId, user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system", rows, hf.CreateClient(), cfg);
+            if (push.Error is not null) return Results.Json(new { error = push.Error }, statusCode: push.Status);
             return Results.Ok(new { pushed = rows.Count, message = "Đẩy thành công!" });
         }).RequireAuthorization();
 

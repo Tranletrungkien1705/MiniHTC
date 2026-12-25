@@ -1,6 +1,7 @@
 import React from 'react'
 import { useParams } from 'react-router-dom'
 import ParityClosurePage from './ParityClosurePage'
+import RearCbTranspReqManagePage from './RearCbTranspReqManagePage'
 import ParityScreenRenderer from '../components/ParityScreenRenderer'
 import LegacyScreenRenderer from '../components/LegacyScreenRenderer'
 
@@ -21,6 +22,10 @@ export default function ScreenViewerPage({ forcedFile = '' }) {
 
   if (decoded.startsWith('parity/')) {
     return <ParityScreenRenderer fileName={decoded} />
+  }
+
+  if (decoded === 'wh_mng_rearcb_transpreq.html') {
+    return <RearCbTranspReqManagePage />
   }
 
   return <LegacyScreenRenderer fileName={decoded} />

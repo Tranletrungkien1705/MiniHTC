@@ -2282,35 +2282,30 @@ public static class FinanceModuleWave7Endpoints
             return Results.Ok(new { master, details });
         });
 
-        g.MapPost("/fnexp-calc", async (AppDbContext db, ClaimsPrincipal user, FinFnExpSaveDto dto) =>
+        g.MapPost("/fnexp-calc", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, FinFnExpSaveDto dto) =>
         {
             await EnsureSchemaAsync(db);
             if (dto.Details is null || dto.Details.Count == 0)
                 return Err(400, "ErrHTC.DMS40_FnExp_Calc_FnExp_PmDc_Save_Input_DMS40_FnExp_Calc_FnExp_PmDcDtlTblNotFound", "Chi tiết bảng tính chi phí tài chính không được rỗng.");
 
-            var fnPct = dto.FnExpPercent ?? 0m;
-            var pmtPct = dto.PmtDsTCGPercent ?? 0m;
-            if (fnPct < 0m || fnPct > 100m)
+            if (dto.FnExpPercent is not decimal fnPct || fnPct < 0m || fnPct > 100m)
                 return Err(400, "ErrHTC.DMS40_FnExp_Calc_FnExp_PmDc_Save_InvalidFnExpPercent", "Tỷ lệ chi phí tài chính (FnExpPercent) phải trong [0..100].");
-            if (pmtPct < 0m || pmtPct > 100m)
+            if (dto.PmtDsTCGPercent is not decimal pmtPct || pmtPct < 0m || pmtPct > 100m)
                 return Err(400, "ErrHTC.DMS40_FnExp_Calc_FnExp_PmDc_Save_InvalidPmtDsTCGPercent", "Tỷ lệ chiết khấu thanh toán TCG (PmtDsTCGPercent) phải trong [0..100].");
 
             var termPrevFrom = (dto.TermPrevFrom ?? "").Trim();
             var termPrevTo = (dto.TermPrevTo ?? "").Trim();
             var termFrom = (dto.TermFrom ?? "").Trim();
             var termTo = (dto.TermTo ?? "").Trim();
-            if (!string.IsNullOrEmpty(termPrevFrom) || !string.IsNullOrEmpty(termPrevTo) || !string.IsNullOrEmpty(termFrom) || !string.IsNullOrEmpty(termTo))
-            {
-                if (!TryParseDate(termPrevFrom, out var dPrevFrom) || !TryParseDate(termPrevTo, out var dPrevTo) ||
-                    !TryParseDate(termFrom, out var dFrom) || !TryParseDate(termTo, out var dTo) ||
-                    !(dPrevFrom.Date < dPrevTo.Date && dPrevTo.Date < dFrom.Date && dFrom.Date < dTo.Date))
-                    return Err(400, "ErrHTC.DMS40_FnExp_Calc_FnExp_PmDc_Save_InvalidTermDate",
-                        "Khoảng kỳ tính phải thỏa mãn: TermPrevFrom < TermPrevTo < TermFrom < TermTo.");
-                termPrevFrom = dPrevFrom.ToString("yyyy-MM-dd");
-                termPrevTo = dPrevTo.ToString("yyyy-MM-dd");
-                termFrom = dFrom.ToString("yyyy-MM-dd");
-                termTo = dTo.ToString("yyyy-MM-dd");
-            }
+            if (!TryParseDate(termPrevFrom, out var dPrevFrom) || !TryParseDate(termPrevTo, out var dPrevTo) ||
+                !TryParseDate(termFrom, out var dFrom) || !TryParseDate(termTo, out var dTo) ||
+                !(dPrevFrom.Date < dPrevTo.Date && dPrevTo.Date < dFrom.Date && dFrom.Date < dTo.Date))
+                return Err(400, "ErrHTC.DMS40_FnExp_Calc_FnExp_PmDc_Save_InvalidTermDate",
+                    "Phải nhập đủ các kỳ tính và thỏa mãn: TermPrevFrom < TermPrevTo < TermFrom < TermTo.");
+            termPrevFrom = dPrevFrom.ToString("yyyy-MM-dd");
+            termPrevTo = dPrevTo.ToString("yyyy-MM-dd");
+            termFrom = dFrom.ToString("yyyy-MM-dd");
+            termTo = dTo.ToString("yyyy-MM-dd");
 
             var conn = await OpenConnAsync(db);
             var resolvedDealer = await FinanceModuleEndpoints.ResolveDealerScopeAsync(conn, user, dto.DealerCode);
@@ -2326,6 +2321,10 @@ public static class FinanceModuleWave7Endpoints
             if (dup is not null)
                 return Err(409, "ErrHTC.DMS40_FnExp_Calc_FnExp_PmDc_CheckDB_DMS40_FnExp_Calc_FnExp_PmDcExist", $"Bảng tính '{caNo}' đã tồn tại.");
 
+            var (cars, carErrCode, carErr) = await FnExpPmDcCalculator.LoadCarsAsync(db, t.OrgId, dealerCode,
+                dto.Details.Select(d => ((d.CarId ?? "").Trim(), (d.VIN ?? "").Trim().ToUpperInvariant())).ToList());
+            if (carErr is not null) return Err(400, carErrCode!, carErr);
+
             var actor = GetUser(user);
             var now = NowStr();
             var termDate = string.IsNullOrWhiteSpace(dto.TermDate) ? DateTime.Now.ToString("yyyy-MM-dd") : dto.TermDate.Trim();
@@ -2334,23 +2333,22 @@ public static class FinanceModuleWave7Endpoints
             await using var tx = await conn.BeginTransactionAsync();
             try
             {
-                foreach (var d in dto.Details)
+                foreach (var (d, car) in dto.Details.Zip(cars))
                 {
-                    var up = d.UnitPriceActual ?? 0m;
-                    var days = d.DaysCount ?? 30;
-                    var fnAmt = d.FnExpAmt ?? Math.Round(up * fnPct / 100m * days / 360m, 0);
-                    var dsAmt = d.PmtDsTCGAmt ?? Math.Round(up * pmtPct / 100m * days / 360m, 0);
-                    totFn += fnAmt;
-                    totDs += dsAmt;
+                    // Nguồn luôn tính lại trên máy chủ rồi ghi đè số tiền giao diện gửi lên.
+                    var amt = FnExpPmDcCalculator.Calc(car, dFrom, dTo, dPrevTo, fnPct, pmtPct);
+                    totFn += amt.FnTotalAmount;
+                    totDs += amt.PDAmount;
 
                     await ExecTxAsync(conn, tx, @"
                         INSERT INTO Fin_DMS40_FnExp_Calc_FnExp_PmDcDtl
                         (CaNo, CarID, VIN, SpecCode, SO_Code, UnitPriceActual, DepositAmt, GrtAmt, PaymentDate, DaysCount, FnExpAmt, PmtDsTCGAmt, Remark, LogLUDateTime, LogLUBy)
                         VALUES (@ca, @cid, @vin, @sc, @so, @up, @dep, @grt, @pd, @days, @fna, @dsa, @rm, @now, @by)",
-                        ("@ca", caNo), ("@cid", d.CarId?.Trim() ?? d.VIN?.Trim() ?? ""), ("@vin", (d.VIN ?? "").Trim().ToUpperInvariant()),
-                        ("@sc", d.SpecCode?.Trim() ?? ""), ("@so", d.SOCode?.Trim() ?? ""), ("@up", up),
+                        ("@ca", caNo), ("@cid", car.CarId), ("@vin", car.Vin),
+                        ("@sc", car.SpecCode), ("@so", car.SOCode), ("@up", car.UnitPriceActual),
                         ("@dep", d.DepositAmt ?? 0m), ("@grt", d.GrtAmt ?? 0m), ("@pd", d.PaymentDate?.Trim() ?? termDate),
-                        ("@days", days), ("@fna", fnAmt), ("@dsa", dsAmt), ("@rm", d.Remark?.Trim() ?? ""), ("@now", now), ("@by", actor));
+                        ("@days", d.DaysCount ?? 0), ("@fna", amt.FnTotalAmount), ("@dsa", amt.PDAmount), ("@rm", d.Remark?.Trim() ?? ""), ("@now", now), ("@by", actor));
+                    await FnExpPmDcCalculator.SaveResultAsync(conn, tx, caNo, car, amt);
                 }
 
                 await ExecTxAsync(conn, tx, @"
@@ -2854,6 +2852,7 @@ public static class FinanceModuleWave7Endpoints
             await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_DMS40_FnExp_Calc_FnExp_PmDc", "TermPrevTo", "TEXT NOT NULL DEFAULT ''");
             await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_DMS40_FnExp_Calc_FnExp_PmDc", "TermFrom", "TEXT NOT NULL DEFAULT ''");
             await FinanceModuleEndpoints.EnsureColumnAsync(conn, isPg, "Fin_DMS40_FnExp_Calc_FnExp_PmDc", "TermTo", "TEXT NOT NULL DEFAULT ''");
+            await FnExpPmDcCalculator.EnsureColumnsAsync(conn, isPg, numCol);
 
             // Idempotent seed dữ liệu mẫu Wave 7
             var now = NowStr();

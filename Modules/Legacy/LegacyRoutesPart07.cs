@@ -1855,10 +1855,8 @@ internal static partial class LegacyRoutesRegistry
 
         // ===== #144: KẾ HOẠCH ĐẶT HÀNG GỬI NHÀ MÁY HTMV (Ord_OrderPlan_HTMV + Detail) =====
         // Nguồn: DMS40/zTemp.0.30.Order.cs (csproj 128) — _Create (9461) / _Update (10585). Chỉ có ở WS 64-bit.
-        // ⛔ NỢ ghi rõ: `_Create` là JOB TỰ SINH — chỉ nhận `strFlagIsMonth` rồi TỰ TÍNH 8 loại số lượng
-        //    (BO đã duyệt / đơn chờ / tồn HTC / BO nhà máy / tồn đại lý / kế hoạch / đơn thực / nhà máy duyệt)
-        //    từ nhiều bảng. Vòng này port VÒNG ĐỜI kế hoạch (nhập số liệu sẵn có, sửa, tra cứu);
-        //    THUẬT TOÁN tính để một vòng riêng — không bịa công thức.
+        // `_Create` là job tự sinh, chỉ nhận `strFlagIsMonth`: POST /api/orderplanhtmv/auto (`OrderPlanHtmvGenerator`).
+        // POST /api/orderplanhtmv là cách nhập số liệu sẵn có của app.
         // ✅ Nguồn `_Create` XOÁ theo OrderPlanNo trước khi ghi (delete-then-insert) ⇒ idempotent;
         //    khác `HR_SalesManOfMonth` (#141) vốn không xoá và nhân đôi khi chạy lại.
         // 🔴 #5698 GAP THẬT — màn tìm kiếm `FrmBCDuBaoDatHangHTMV` (`Views/Report/`, CHUA_CO trong manifest) gọi
@@ -1920,6 +1918,16 @@ internal static partial class LegacyRoutesRegistry
                     QtySalesOrder = l.QtySalesOrder, QtyHTMVApp = l.QtyHTMVApp, LogLUDateTime = now, LogLUBy = who });
             await db.SaveChangesAsync();
             return Results.Ok(new { orderPlanNo = no, periodDate = dto.PeriodDate ?? now, flagIsMonth = flag, specs = lines.Count });
+        }).RequireAuthorization();
+
+
+        app.MapPost("/api/orderplanhtmv/auto", async (string? flagIsMonth, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user, IHttpClientFactory hf, IConfiguration cfg) =>
+        {
+            var flag = (flagIsMonth ?? "1").Trim();
+            if (flag is not ("1" or "0")) return Results.BadRequest(new { error = "FlagIsMonth = \"1\" (kỳ theo tháng) | \"0\"." });
+            var run = await OrderPlanHtmvGenerator.RunAsync(db, t.OrgId, user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system", flag, hf.CreateClient(), cfg);
+            if (run.Error is not null) return Results.Json(new { error = run.Error }, statusCode: run.Status);
+            return Results.Ok(new { orderPlanNo = run.OrderPlanNo, periodDate = run.PeriodDate, flagIsMonth = flag, specs = run.Specs });
         }).RequireAuthorization();
 
 

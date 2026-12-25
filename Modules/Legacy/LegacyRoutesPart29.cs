@@ -150,14 +150,28 @@ internal static partial class LegacyRoutesRegistry
             {
                 if (m.MtnExtStatusMain != "IN") return Results.BadRequest(new { error = "Xe chưa vào BD gia hạn (IN)." });
                 m.MtnExtStatusMain = "OUT";
-                m.MtnExtEndDTime = dto?.MtnExtEndDTime ?? now;
+                // Nguồn luôn lấy NGÀY hệ thống (`StandardizeDate(dtimeTDate)`), không nhận ngày ra từ client.
+                m.MtnExtEndDTime = now.Date;
+                // Lưới nguồn gửi lên mốc vào = ngày duyệt đánh giá của phiếu (`FrmMaintenanceWarehouse.cs:99`).
+                m.MtnExtStartDTime = dto?.MtnExtStartDTime
+                    ?? await db.StoFMaintains.Where(s => s.OrgId == t.OrgId && s.SfMtnNo == no).Select(s => s.ApproveEvalDateTime).FirstOrDefaultAsync()
+                    ?? m.MtnExtStartDTime;
             }
             if (!string.IsNullOrWhiteSpace(dto?.UserCodeMtnExt)) m.UserCodeMtnExt = dto!.UserCodeMtnExt;
             if (!string.IsNullOrWhiteSpace(dto?.MtnExtRemark)) m.MtnExtRemark = dto!.MtnExtRemark;
             // 7 cột của `zzB_Update_StoF_MaintainMain_ClauseSet_zzE` (:2325-2333) — LogLU* nằm trong đó.
             m.LogLUDateTime = now; m.LogLUBy = who;
+            CarMaintenance? period = null;
+            if (action == "out")
+            {
+                // `myVIN_MaintainPeriod_UpdX(…, RefTypeMtn.MtnExt, …)` — cùng transaction với dòng phiếu (một SaveChanges).
+                period = await VinMaintainPeriodUpdater.AddMtnExtOutAsync(db, t.OrgId, m, now, who);
+                if (period is null)
+                    return Results.BadRequest(new { error = $"VIN {vin} chưa có kỳ bảo dưỡng.", code = "ErrHTC.VIN_MaintainPeriod_CheckDB_VINMaintainPeriodNotFound" });
+            }
             await db.SaveChangesAsync();
-            return Results.Ok(new { m.SfMtnNo, vin = m.VIN, status = m.MtnExtStatusMain, m.MtnExtStartDTime, m.MtnExtEndDTime, m.UserCodeMtnExt, m.LogLUDateTime, m.LogLUBy });
+            return Results.Ok(new { m.SfMtnNo, vin = m.VIN, status = m.MtnExtStatusMain, m.MtnExtStartDTime, m.MtnExtEndDTime, m.UserCodeMtnExt, m.LogLUDateTime, m.LogLUBy,
+                mtnTimes = period?.MtnTimes, mtnLastDate = period?.MtnDate, mtnNextDate = period?.MtnNextDate });
         }).RequireAuthorization();
 
 
@@ -169,7 +183,8 @@ internal static partial class LegacyRoutesRegistry
             if (!string.IsNullOrWhiteSpace(type)) q = q.Where(m => m.MtnType == type);
             if (!string.IsNullOrWhiteSpace(storage)) q = q.Where(m => m.StorageCode == storage);
             var items = await q.OrderByDescending(m => m.Id).Take(1000).Select(m => new
-            { m.Vin, m.StorageCode, m.ModelCode, m.MtnType, m.RefNo, m.MtnTimes, m.MtnDate, m.MtnNextDate, m.UserCode, m.Remark, m.CreatedAt }).ToListAsync();   // #1302 §12
+            { m.Vin, m.StorageCode, m.ModelCode, m.MtnType, m.RefNo, m.MtnTimes, m.MtnDate, m.MtnNextDate, m.UserCode, m.Remark, m.CreatedAt,   // #1302 §12
+              m.StoreDate, m.MtnTp, m.MtnExtStartDTime, m.MtnExtEndDTime, m.CreatedBy }).ToListAsync();
             return Results.Ok(new { count = items.Count, items });
         }).RequireAuthorization();
 
@@ -990,27 +1005,30 @@ internal static partial class LegacyRoutesRegistry
 
         // ===== Cập nhật VIN thật FVIN→RVIN (Sto_TranspPlanMapVinReal — port 1:1 FrmUpdateFVINToRVIN) =====
         // Map VIN kế hoạch (FVIN) sang VIN thật (RVIN) trên KH vận chuyển; batch như import Excel A1.
-        app.MapPost("/api/transplans/mapvin", async (MapVinDto dto, AppDbContext db, ITenantContext t) =>
+        // Mỗi cặp kiểm và lưu riêng như nguồn; needConfirm = VIN lệch mã xe của KH, gửi lại cặp đó với confirm = true để lưu.
+        app.MapPost("/api/transplans/mapvin", async (MapVinDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
+            var denied = await MiniHTC.Services.FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
+            if (denied is not null) return denied;
             var pairs = (dto.Pairs ?? new List<VinPairDto>())
-                .Where(p => !string.IsNullOrWhiteSpace(p.FVIN) && !string.IsNullOrWhiteSpace(p.RVIN)).ToList();
+                .Where(p => !string.IsNullOrWhiteSpace(p.FVIN) || !string.IsNullOrWhiteSpace(p.RVIN)).ToList();
             if (pairs.Count == 0) return Results.BadRequest(new { error = "Cần ít nhất 1 cặp FVIN/RVIN." });
-            var results = new List<object>(); int nOk = 0;
+            var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
+            var results = new List<object>();
             int mapped = 0;
             foreach (var p in pairs)
             {
-                var fv = p.FVIN.Trim().ToUpperInvariant();
-                var rv = p.RVIN.Trim().ToUpperInvariant();
-                var plan = await db.TransportPlans.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.VINPlan == fv);
-                if (plan is null) { results.Add(new { fvin = fv, rvin = rv, ok = false, warning = $"VIN kế hoạch {fv} không tồn tại (không map được carId)." }); continue; }
-                plan.Vin = rv; mapped++;
-                results.Add(new { fvin = fv, rvin = rv, ok = true });
+                var (error, warning) = await TransportPlanVinRules.MapRealVinAsync(db, t.OrgId, p.FVIN, p.RVIN, p.Confirm, who, DateTime.Now);
+                var issue = error ?? warning;
+                if (issue is null) mapped++;
+                results.Add(new { fvin = p.FVIN?.Trim().ToUpperInvariant(), rvin = p.RVIN?.Trim().ToUpperInvariant(), ok = issue is null,
+                    needConfirm = warning is not null, code = issue?.Code, warning = issue?.Message });
             }
-            await db.SaveChangesAsync();
             return Results.Ok(new { total = pairs.Count, mapped, results });
         }).RequireAuthorization();
 
-        app.MapGet("/api/retrievereqs", async (AppDbContext db, ITenantContext t, string? status, string? dealer, string? type) =>
+        app.MapGet("/api/retrievereqs", async (AppDbContext db, ITenantContext t, string? status, string? dealer, string? type,
+            string? transpReqNo, string? vin, string? refOrdNo, string? transporterCode, DateTime? dateFrom, DateTime? dateTo) =>
         {
             // #1239 SUA BUG THAT: filter cu doi chieu voi TranspReqTypeHeaderOnly - cot nay KHONG TON TAI trong
             // nguon (#354, chua tung duoc ghi o bat ky endpoint nao, chi dung lam gia tri seed migrate sang dong)
@@ -1023,6 +1041,13 @@ internal static partial class LegacyRoutesRegistry
             var q = db.RetrieveRequests.Where(r => r.OrgId == t.OrgId && r.TranspReqType == typ);
             if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.TranspReqStatus == status);
             if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(r => r.DealerCode == dealer);
+            if (!string.IsNullOrWhiteSpace(transporterCode))
+            {
+                var transporter = transporterCode.Trim().ToUpperInvariant();
+                q = q.Where(r => r.TransporterCode == transporter);
+            }
+            // Cùng hàm SearchTranspReq của nguồn (SalesService.cs:23042) cho mọi loại YCVT.
+            q = RearCbTranspReqManager.ApplySearch(q, db, transpReqNo, vin, refOrdNo, dateFrom, dateTo);
             var items = await q.OrderByDescending(r => r.Id).Take(500).Select(r => new
             {
                 r.TranspReqNo, r.DealerCode, r.TransporterCode, r.Reason, r.TranspReqStatus, r.CreatedDate, r.ApprovedDate, r.TranspReqType, 
@@ -1071,6 +1096,18 @@ internal static partial class LegacyRoutesRegistry
             var cars = await db.RetrieveReqCars.Where(c => c.OrgId == t.OrgId && c.ReqId == r.Id)
                 .Select(c => new { c.Vin, c.StorageCode, c.TranspReqDtlStatus, c.TranspReqType, c.RefOrdNo, c.CarId, c.LogLUDateTime, c.LogLUBy /*merge session-a*/  }).ToListAsync();
             return Results.Ok(new { r.TranspReqNo, r.TranspReqStatus, count = cars.Count, cars, r.DealerCode, r.TransporterCode, r.Reason,  r.CreatedDate, r.ApprovedDate, r.TranspReqType, r.TransportContractNo, r.CreatedBy, r.ApprovedBy, r.LogLUDateTime, r.LogLUBy /*merge session-a*/  });
+        }).RequireAuthorization();
+
+
+        // Sto_TranspReq_Del_New20181119 nhánh CARRETRIEVE: ?vin=A&vin=B, hết xe thì xóa luôn phiếu.
+        app.MapDelete("/api/retrievereqs/{no}", async (string no, [FromQuery(Name = "vin")] string[]? vin, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
+        {
+            var denied = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
+            if (denied is not null) return denied;
+            var r = await RetrieveTranspReqRemover.RemoveCarsAsync(db, t.OrgId, no, vin ?? Array.Empty<string>());
+            return r.Error is null
+                ? Results.Ok(new { transpReqNo = no.Trim().ToUpperInvariant(), deletedCars = r.DeletedCars, requestDeleted = r.RequestDeleted })
+                : Results.Json(new { error = r.Error, code = r.Code }, statusCode: r.StatusCode);
         }).RequireAuthorization();
 
 

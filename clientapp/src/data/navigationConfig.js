@@ -241,6 +241,7 @@ export const TOP_MODULES = [
         items: [
           { to: '/screen/automapvin-storagerate.html', label: 'Tỷ lệ phân bổ số khung', icon: 'file' },
           { to: '/screen/transplan.html', label: 'Kế hoạch vận chuyển', icon: 'file' },
+          { to: '/screen/transplan-candidates.html', label: 'VIN chờ lên kế hoạch vận tải', icon: 'file' },
           { to: '/screen/approvedo.html', label: 'Xác nhận lệnh xuất xe', icon: 'file' },
         ],
       },

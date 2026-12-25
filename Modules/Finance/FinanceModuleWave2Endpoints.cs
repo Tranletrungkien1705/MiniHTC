@@ -1024,7 +1024,7 @@ public static class FinanceModuleWave2Endpoints
             return Results.Ok(new { header, details, attachFiles });
         });
 
-        g.MapPost("/guarantees", async (AppDbContext db, ClaimsPrincipal user, FinGuaranteeCreateDto dto) =>
+        g.MapPost("/guarantees", async (AppDbContext db, ITenantContext t, ClaimsPrincipal user, FinGuaranteeCreateDto dto) =>
         {
             await FinanceModuleWave5Endpoints.EnsureSchemaAsync(db);
             var dealer = (dto.DealerCode ?? "").Trim();
@@ -1117,15 +1117,10 @@ public static class FinanceModuleWave2Endpoints
             if (existGrt is not null)
                 return Err(400, "ErrHTC.CommonAppData_PaymentGuaranteeFound", $"Số bảo lãnh '{grtNo}' đã tồn tại.");
 
-            foreach (var d in dto.Details)
-            {
-                var other = await QuerySingleAsync(conn,
-                    "SELECT GuaranteeNo FROM Fin_Pmt_GuaranteeDetail WHERE CarID = @c AND GrtDetailStatus IN ('P','A')",
-                    ("@c", d.CarID!.Trim()));
-                if (other is not null)
-                    return Err(400, "ErrHTC.PaymentGuaranteeCreate_CarIdBelongToAnotherGuarantee",
-                        $"Mã xe '{d.CarID}' đang thuộc bảo lãnh '{S(other, "GuaranteeNo")}'.");
-            }
+            var (guardError, carPrices) = await PaymentGuaranteeCreateGuard.CheckAsync(db, conn, t.OrgId, dealer, bankCode, grtType,
+                dto.Details.Select(d => new GuaranteeCreateCar(d.CarID!.Trim(), d.GrtValue ?? 0m,
+                    d.NumberOfDaysDeferredPayment ?? dto.NumberOfDaysDeferredPayment)).ToList());
+            if (guardError is not null) return Err(400, guardError.Code, guardError.Message);
 
             await using var tx = await conn.BeginTransactionAsync();
             try
@@ -1163,7 +1158,7 @@ public static class FinanceModuleWave2Endpoints
                 foreach (var d in dto.Details)
                 {
                     var grtVal = d.GrtValue ?? 0m;
-                    var unitPrice = d.UnitPriceActual ?? grtVal;
+                    var unitPrice = carPrices[d.CarID!.Trim()];
                     var discVal = d.DiscountValue ?? 0m;
                     var grtPct = unitPrice > 0m ? Math.Round((grtVal * 100m) / unitPrice, 8) : 0m;
                     var discPct = unitPrice > 0m ? Math.Round((discVal * 100m) / unitPrice, 8) : 0m;
@@ -1658,9 +1653,10 @@ public static class FinanceModuleWave2Endpoints
         });
 
         // Phát hành HĐĐT QInvoice (btnPhatHanh_Click — FrmMngHTCInvoice.cs:1574-1728)
-        g.MapPost("/mng-htc-invoices/{code}/publish-hddt", async (string code, AppDbContext db, ClaimsPrincipal user, FinPublishHddtDto? dto) =>
+        g.MapPost("/mng-htc-invoices/{code}/publish-hddt", async (string code, AppDbContext db, ITenantContext t, ClaimsPrincipal user, FinPublishHddtDto? dto) =>
         {
             await EnsureSchemaAsync(db);
+            await FinanceModuleWave6Endpoints.EnsureSchemaAsync(db); // cần thêm Fin_Car_InvoiceList, Fin_Car_InvoiceListDetail
             var key = code.Trim();
             var conn = await OpenConnAsync(db);
             await using var tx = await conn.BeginTransactionAsync();
@@ -1733,6 +1729,7 @@ public static class FinanceModuleWave2Endpoints
                     SET HTCStatusDetail = 'F', ApprovedDate = @now, ApprovedBy = @by, LogLUDateTime = @now, LogLUBy = @by
                     WHERE HTCInvoiceCode = @c",
                     ("@now", now), ("@by", actor), ("@c", key));
+                await HtcInvoiceCarList.ApproveFinAsync(conn, tx, t.OrgId, key, now, actor);
 
                 var saved = await QuerySingleTxAsync(conn, tx, "SELECT * FROM Fin_VAT_HTCInvoice WHERE HTCInvoiceCode = @c", ("@c", key));
                 await tx.CommitAsync();

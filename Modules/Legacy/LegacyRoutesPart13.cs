@@ -674,9 +674,7 @@ internal static partial class LegacyRoutesRegistry
         {
             var h = await db.StoRearCBs.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.StoRearCBNo == no);
             if (h is null) return Results.NotFound(new { no });
-            var cars = await db.StoRearCBDtls.Where(c => c.OrgId == t.OrgId && c.StoRearCBId == h.Id)
-                .Select(c => new { c.VIN, c.SpecCode, c.EngineNo, c.ColorCode, c.StorageCodeFrom, c.StorageCodeTo, c.ExpectedStartDate, c.ExpectedEndDate, c.CBReqNo, c.TenLoaiThung, c.Remark, c.RearCBDtlStatus,
-                    c.RearCBOutDate, c.RearCBEndDate, c.ConfirmDate, c.ConfirmBy }).ToListAsync();
+            var cars = await RearCbOrderManager.LoadCarsAsync(db, t.OrgId, h.Id);
             return Results.Ok(new { h.StoRearCBNo, h.CreatedDate, h.RearCBStatus, h.Remark, h.CreatedBy, h.ApprovedDate, h.ApprovedBy, count = cars.Count, cars });   // #1385 §12
         }).RequireAuthorization();
 
@@ -850,8 +848,9 @@ internal static partial class LegacyRoutesRegistry
         {
             var cars = (dto.Cars ?? new()).Where(c => !string.IsNullOrWhiteSpace(c.VIN)).ToList();
             if (cars.Count == 0) return Results.BadRequest(new { error = "Sto_CBReqCreate_TableDetailBeBlank" });
-            var dup = cars.GroupBy(c => c.VIN!.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dup != null) return Results.BadRequest(new { error = "Sto_CBReqCreate_DuplicateKeyDetail", vin = dup.Key });
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var issue = await CbReqCreateRules.CheckAsync(db, t.OrgId, cars.Select(c => new CbReqLine(c.VIN, c.StorageCodeFrom, c.StorageCodeTo, c.LoaiThung ?? c.TypeCB)).ToList());
+            if (issue is not null) return Results.BadRequest(new { error = issue.Message, code = issue.Code, vin = issue.Vin });
             var by = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var now = DateTime.Now;
             var h = new StoCBReq { OrgId = t.OrgId, CBReqNo = "CBR" + now.ToString("yyMMddHHmmss"), CreatedDate = now, CBReqStatus = "P", Remark = dto.Remark, CreatedBy = by, LogLUDateTime = now, LogLUBy = by };
@@ -859,6 +858,7 @@ internal static partial class LegacyRoutesRegistry
             foreach (var c in cars)
                 db.StoCBReqDtls.Add(new StoCBReqDtl { OrgId = t.OrgId, StoCBReqId = h.Id, VIN = c.VIN!.Trim().ToUpperInvariant(), ModelCode = c.ModelCode, SpecCode = c.SpecCode, EngineNo = c.EngineNo, StorageCodeFrom = c.StorageCodeFrom, StorageCodeTo = c.StorageCodeTo, LoaiThung = c.LoaiThung ?? c.TypeCB, TypeCB = c.TypeCB ?? c.LoaiThung, Remark = c.Remark, LogLUDateTime = now, LogLUBy = by });
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.Ok(new { h.CBReqNo, h.CBReqStatus, h.CreatedDate, h.CreatedBy, h.LogLUDateTime, h.LogLUBy, cars = cars.Count });
         }).RequireAuthorization();
 

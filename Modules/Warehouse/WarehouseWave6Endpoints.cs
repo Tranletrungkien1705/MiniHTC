@@ -833,7 +833,7 @@ public static class WarehouseWave6Endpoints
             if (dateFrom.HasValue && dateTo.HasValue && dateFrom.Value.Date > dateTo.Value.Date)
                 return Results.BadRequest(new { error = "Ngày từ phải nhỏ hơn hoặc bằng ngày đến.", code = "ErrHTC.SalesBalanceOrder_Get" });
 
-            await EnsureSalesBalanceOrderSchemaAsync(db, t.OrgId);
+            await EnsureSalesBalanceOrderSchemaAsync(db);
 
             var all = await ReadSalesBalanceOrderHeadersAsync(db, t.OrgId);
             var sboFilter = (sboNo ?? "").Trim().ToUpperInvariant();
@@ -883,10 +883,28 @@ public static class WarehouseWave6Endpoints
             });
         });
 
+        // Lập một lần báo cáo tháng/tuần từ số liệu thật (SalesBalanceOrder_Save, zTemp.Report.cs:12939): SalesBalanceOrderGenerator.
+        g.MapPost("/reports/sales-balance-order", async (
+            WhSboGenerateDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user, IHttpClientFactory hf, IConfiguration cfg) =>
+        {
+            var directErr = CheckHTCDirect(user, null);
+            if (directErr is not null) return directErr;
+            await EnsureSalesBalanceOrderSchemaAsync(db);
+            try
+            {
+                var (sboNo, rows) = await SalesBalanceOrderGenerator.RunAsync(db, t.OrgId, GetActor(user), dto.FlagIsMonth, hf.CreateClient(), cfg, DateTime.Now);
+                return Results.Ok(new { sboNo, rows });
+            }
+            catch (MiniHTC.Modules.Legacy.Dms40SoAutoStop ex)
+            {
+                return Results.Json(new { error = ex.Message, code = "ErrHTC.SalesBalanceOrder_Save" }, statusCode: ex.Status);
+            }
+        });
+
         // ===== 8a. Chi tiết Báo cáo BH-ĐH-SX-TK (port 1:1 FrmBCTongHopSoLieuBH_DH_SX_TK_Detail.cs — SalesBalanceOrder_GetX) =====
         g.MapGet("/reports/sales-balance-order/{sboNo}", async (string sboNo, AppDbContext db, ITenantContext t) =>
         {
-            await EnsureSalesBalanceOrderSchemaAsync(db, t.OrgId);
+            await EnsureSalesBalanceOrderSchemaAsync(db);
             var key = (sboNo ?? "").Trim().ToUpperInvariant();
             var headers = await ReadSalesBalanceOrderHeadersAsync(db, t.OrgId);
             var h = headers.FirstOrDefault(x => string.Equals(x.SBONo, key, StringComparison.OrdinalIgnoreCase));
@@ -929,7 +947,7 @@ public static class WarehouseWave6Endpoints
         g.MapPost("/reports/sales-balance-order/{sboNo}/update-multi", async (
             string sboNo, WhSboUpdateMultiDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
-            await EnsureSalesBalanceOrderSchemaAsync(db, t.OrgId);
+            await EnsureSalesBalanceOrderSchemaAsync(db);
             var key = (sboNo ?? "").Trim().ToUpperInvariant();
             var headers = await ReadSalesBalanceOrderHeadersAsync(db, t.OrgId);
             var h = headers.FirstOrDefault(x => string.Equals(x.SBONo, key, StringComparison.OrdinalIgnoreCase));
@@ -1317,7 +1335,7 @@ public static class WarehouseWave6Endpoints
         });
     }
 
-    private static async Task<List<WhDealerCarStatusItem>> BuildDealerCarStatusesAsync(
+    internal static async Task<List<WhDealerCarStatusItem>> BuildDealerCarStatusesAsync(
         AppDbContext db, Guid orgId, DateTime asOf, Dictionary<string, Dealer> validDealers)
     {
         var result = new List<WhDealerCarStatusItem>();
@@ -1618,7 +1636,7 @@ public static class WarehouseWave6Endpoints
         return list;
     }
 
-    private static async Task EnsureSalesBalanceOrderSchemaAsync(AppDbContext db, Guid orgId)
+    public static async Task EnsureSalesBalanceOrderSchemaAsync(AppDbContext db)
     {
         await db.Database.ExecuteSqlRawAsync(
             """
@@ -1686,69 +1704,6 @@ public static class WarehouseWave6Endpoints
                 PRIMARY KEY ("OrgId", "SBONo", "SpecCode")
             );
             """);
-
-        var existing = await ReadSalesBalanceOrderHeadersAsync(db, orgId);
-        if (existing.Count > 0) return;
-
-        var sampleSpecs = await db.CarSpecs
-            .Where(s => s.OrgId == orgId && s.FlagActive == "1" && s.ModelCode != null && s.ModelCode != "")
-            .OrderBy(s => s.ModelCode).ThenBy(s => s.SpecCode)
-            .Take(3)
-            .Select(s => new { ModelCode = s.ModelCode!, s.SpecCode })
-            .ToListAsync();
-
-        if (sampleSpecs.Count == 0)
-            sampleSpecs.Add(new { ModelCode = "ACCENT", SpecCode = "ACC-AT" });
-
-        var now = DateTime.Now;
-        var monthPeriod = new DateTime(now.Year, now.Month, 1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var weekPeriod = now.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var created = now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-
-        var sboMonth = $"SBO.{now:yyyyMM}.M01";
-        var sboWeek = $"SBO.{now:yyyyMM}.W01";
-
-        await db.Database.ExecuteSqlRawAsync(
-            """
-            INSERT INTO "Rpt_SalesBalanceOrder" ("OrgId", "SBONo", "FlagIsMonth", "PeriodDate", "CreatedDate", "CreatedBy", "LogLUDateTime", "LogLUBy")
-            VALUES ({0}, {1}, '1', {2}, {3}, 'system', {3}, 'system'),
-                   ({0}, {4}, '0', {5}, {3}, 'system', {3}, 'system');
-            """,
-            orgId.ToString(), sboMonth, monthPeriod, created, sboWeek, weekPeriod);
-
-        foreach (var (sbo, fim) in new[] { (sboMonth, "1"), (sboWeek, "0") })
-        {
-            foreach (var sp in sampleSpecs)
-            {
-                await db.Database.ExecuteSqlRawAsync(
-                    """
-                    INSERT INTO "Rpt_SalesBalanceOrderDtl" (
-                        "OrgId", "SBONo", "ModelCode", "SpecCode",
-                        "YAG_T01","YAG_T02","YAG_T03","YAG_T04","YAG_T05","YAG_T06","YAG_T07","YAG_T08","YAG_T09","YAG_T10","YAG_T11","YAG_T12",
-                        "YN_T01","YN_T02","YN_T03","YN_T04","YN_T05","YN_T06","YN_T07","YN_T08","YN_T09","YN_T10","YN_T11","YN_T12",
-                        "Total_VinForYearNow","Total_VinForYearAgo",
-                        "QtyBlance_HTC","QtyBlance_HTMV","QtyBalance_DL","TonCuoiChuaGiao","PHATSINHTRONGKY","PHATSINHCUNGKY",
-                        "Avg_Sales12M","Max_Sales12M","Min_Sales12M","Sum_Sales12M",
-                        "Qty_BOBalance","Total_SpecOrder","QTYPLAN_Now","QTYPLAN_Next","QtyLXX_HTC","Total_LXXActual",
-                        "Total_QtyMN","Total_QtyMAG","QtyForecastingAI","QtySold","QtySalesTarget","QtyTargetWholesale",
-                        "QtyExpectedConfirm","QtyExceptedPrm","QtyPrmAppr","QtyExceptedCP","QtyFGInvFOut","QtyOrderDelivered","QtyExceptedWholeSales",
-                        "LogLUDateTime","LogLUBy"
-                    ) VALUES (
-                        {0}, {1}, {2}, {3},
-                        10,12,14,11,15,13,12,16,18,17,19,20,
-                        15,14,18,16,20,19,21,22,20,23,24,25,
-                        237,177,
-                        25,8,18,12,30,24,
-                        18,25,10,216,
-                        6,9,14,20,5,5,
-                        22,18,24,14,30,28,
-                        4,10,8,240,12,10,10,
-                        {4}, 'system'
-                    );
-                    """,
-                    orgId.ToString(), sbo, sp.ModelCode, sp.SpecCode, created);
-            }
-        }
     }
 
     private static async Task<List<WhSboHeaderRow>> ReadSalesBalanceOrderHeadersAsync(AppDbContext db, Guid orgId)
@@ -1813,7 +1768,7 @@ public static class WarehouseWave6Endpoints
         return list;
     }
 
-    private static List<WhSboCalculatedSpecRow> BuildSboSpecRows(
+    public static List<WhSboCalculatedSpecRow> BuildSboSpecRows(
         WhSboHeaderRow h, List<WhSboRawDtlRow> raw, Dictionary<string, string> specs)
     {
         var isMonth = h.FlagIsMonth == "1";
@@ -1882,7 +1837,9 @@ public static class WarehouseWave6Endpoints
             var balRate = (f?.QtyBalanceHTC_HTMV_DL ?? 0) == 0 ? x.qtyHtcHtmvDl : Math.Round(x.qtyHtcHtmvDl / f!.QtyBalanceHTC_HTMV_DL, 4);
             var sr11 = (f?.Sum_Sales12M ?? 0) == 0 ? x.r.Sum_Sales12M : Math.Round(x.r.Sum_Sales12M / f!.Sum_Sales12M, 4);
             var sr1 = (f?.SalesMonthAgo ?? 0) == 0 ? x.salesMonthAgo : Math.Round(x.salesMonthAgo / f!.SalesMonthAgo, 4);
-            var sr = (f is not null && f.Sum_Sales12M != 0 && f.SalesMonthAgo != 0) ? Math.Round(sr11 * 0.4 + sr1 * 0.6, 4) : 0d;
+            // Nguồn chỉ làm tròn một lần sau khi cộng hai tỉ lệ, không cộng hai tỉ lệ đã làm tròn (zTemp.Report.cs:13395).
+            var sr = (f is not null && f.Sum_Sales12M != 0 && f.SalesMonthAgo != 0)
+                ? Math.Round((x.r.Sum_Sales12M / f.Sum_Sales12M) * 0.4 + (x.salesMonthAgo / f.SalesMonthAgo) * 0.6, 4) : 0d;
             var pr = (f?.TotalPG ?? 0) == 0 ? x.totalPg : Math.Round(x.totalPg / f!.TotalPG, 4);
             var distTarget = sr * (f?.DistributionTarget ?? 0d);
             specs.TryGetValue(x.r.SpecCode, out var specDesc);
@@ -2137,3 +2094,6 @@ public record WhSboUpdateRowDto(
     double? QtySalesTarget);
 
 public record WhSboUpdateMultiDto(List<WhSboUpdateRowDto>? Rows);
+
+/// <summary>"1" = báo cáo tháng, "0" = báo cáo tuần.</summary>
+public record WhSboGenerateDto(string? FlagIsMonth);
