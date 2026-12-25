@@ -184,6 +184,7 @@ app.UseVinaSsoSilentRefresh();
 app.UseAuthentication();
 app.UseAccountAdminGuard();
 app.UseAuthorization();
+app.Use(MiniHTC.Services.AccountGate.InvokeAsync);
 
 app.MapGet("/api/whoami", (ClaimsPrincipal u) => Results.Ok(new
 {
