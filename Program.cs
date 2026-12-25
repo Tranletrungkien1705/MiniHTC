@@ -234,6 +234,7 @@ app.Use(async (ctx, next) =>
     }
     await next();
 });
+app.Use(MiniHTC.Services.SessionTenant.InvokeAsync);
 
 app.MapGet("/healthz", () => "ok").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok(new { status = "ok", app = "minihtc" })).AllowAnonymous();
