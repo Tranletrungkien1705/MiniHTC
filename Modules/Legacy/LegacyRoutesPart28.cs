@@ -5068,20 +5068,8 @@ internal static partial class LegacyRoutesRegistry
 
         app.MapPost("/api/deviceprices", async (DevicePriceDto dto, AppDbContext db, ITenantContext t) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.SpecCode) || string.IsNullOrWhiteSpace(dto.DeviceCode))
-                return Results.BadRequest(new { error = "Cần SpecCode và DeviceCode." });
-            if (string.IsNullOrWhiteSpace(dto.DeviceTypeCode))
-                return Results.BadRequest(new { error = "Cần DeviceTypeCode." });
-            var spec = dto.SpecCode.Trim().ToUpperInvariant();
-            var dev = dto.DeviceCode.Trim().ToUpperInvariant();
-            var ed = dto.EffectiveDate?.Date;
-            // upsert theo (spec + device + ngày hiệu lực)
-            var d = await db.DevicePrices.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.SpecCode == spec && x.DeviceCode == dev && x.EffectiveDate == ed);
-            if (d is null) { d = new DevicePrice { OrgId = t.OrgId, SpecCode = spec, DeviceCode = dev, EffectiveDate = ed }; db.DevicePrices.Add(d); }
-            d.SpecDescription = dto.SpecDescription; d.DeviceTypeCode = dto.DeviceTypeCode; d.DeviceName = dto.DeviceName;
-            d.Price = dto.Price; d.VAT = dto.VAT; d.PriceVAT = Math.Round(dto.Price * (1 + dto.VAT / 100m), 2);   // tính PriceVAT
-            d.Status = dto.Status ?? "1"; d.UpdatedAt = DateTime.Now;
-            await db.SaveChangesAsync();
+            var (d, code, message) = await DevicePriceCreator.CreateAsync(db, t.OrgId, dto, DateTime.Now);
+            if (d is null) return Results.BadRequest(new { error = message, code });
             return Results.Ok(new { d.SpecCode, d.DeviceCode, d.Price, d.VAT, d.PriceVAT });
         }).RequireAuthorization();
 

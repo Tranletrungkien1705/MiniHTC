@@ -2330,26 +2330,22 @@ internal static partial class LegacyRoutesRegistry
         }).RequireAuthorization();
 
 
-        app.MapPost("/api/reqmortgages/{no}/{action}", async (string no, string action, AppDbContext db, ITenantContext t) =>
+        app.MapPost("/api/reqmortgages/{no}/{action}", async (string no, string action, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
         {
             if (action is not ("approve" or "cancel")) return Results.BadRequest(new { error = "action = approve|cancel" });
             no = no.Trim().ToUpperInvariant();
+            if (action == "approve")
+            {
+                // Duyệt mọi dòng đang chờ của phiếu; quy tắc chung với /approve-vin.
+                var res = await ReqMortgageApprover.ApproveAsync(db, t.OrgId, no, null, user.Identity?.Name ?? "system", DateTime.Now);
+                if (res.NotFound) return Results.NotFound(new { error = res.Code, message = res.Message, no });
+                if (res.Code is not null) return Results.BadRequest(new { error = res.Code, message = res.Message });
+                return Results.Ok(new { res.Header!.ReqRMNo, res.Header.Status, carsUpdated = res.CarsUpdated });
+            }
             var r = await db.ReqMortgages.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.ReqRMNo == no);
             if (r is null) return Results.NotFound(new { error = "RM_ReqMortgage_CheckDB_ReqMortgageNotFound", no });
             if (r.Status != "P") return Results.BadRequest(new { error = "RM_ReqMortgage_CheckDB_RMStatusNotMatched" });
-            if (action == "approve")
-            {
-                r.Status = "A"; r.ApprovedAt = DateTime.Now;
-                // ⚠️ Lối tắt: nguồn duyệt TỪNG VIN (xem /approve-vin). Ở đây đồng bộ mọi dòng cho nhất quán.
-                foreach (var c in await db.ReqMortgageCars.Where(c => c.OrgId == t.OrgId && c.ReqMortgageId == r.Id).ToListAsync())
-                {
-                    if (c.RMDtlStatus != "P") continue;
-                    c.RMDtlStatus = "A"; c.ApprovedDate = DateTime.Now;
-                    c.MortageStartDate = DateTime.Now.Date;          // nguồn: MortageStartDate = ngày duyệt
-                    c.MortageBankCode = r.MortageBankCode;
-                }
-            }
-            else r.Status = "C";
+            r.Status = "C";
             await db.SaveChangesAsync();
             return Results.Ok(new { r.ReqRMNo, r.Status });
         }).RequireAuthorization();
@@ -2363,28 +2359,11 @@ internal static partial class LegacyRoutesRegistry
             no = no.Trim().ToUpperInvariant();
             var v = (vin ?? "").Trim().ToUpperInvariant();
             if (v.Length == 0) return Results.BadRequest(new { error = "Chưa chọn VIN cần duyệt." });
-            var r = await db.ReqMortgages.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.ReqRMNo.ToUpper() == no);
-            if (r is null) return Results.NotFound(new { error = "RM_ReqMortgage_CheckDB_ReqMortgageNotFound", no });
-            var line = await db.ReqMortgageCars
-                .FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.ReqMortgageId == r.Id && x.VIN.ToUpper() == v);
-            if (line is null) return Results.NotFound(new { error = "RM_ReqMortgageDtl_CheckDB_ReqMortgageDtlNotFound", no, vin = v });
-            // Guard nguồn (RM_ReqMortgageDtl_CheckDB với RMDtlStatusListToCheck = Pending).
-            if (line.RMDtlStatus != "P")
-                return Results.BadRequest(new { error = "RM_ReqMortgageDtl_CheckDB_RMDtlStatusNotMatched" });
-
-            var now = DateTime.Now;
-            line.RMDtlStatus = "A";
-            line.ApprovedDate = now; line.ApprovedBy = user.Identity?.Name ?? "system";
-            line.MortageStartDate = now.Date;
-            line.MortageBankCode = r.MortageBankCode;
-
-            var stillPending = await db.ReqMortgageCars
-                .CountAsync(x => x.OrgId == t.OrgId && x.ReqMortgageId == r.Id && x.RMDtlStatus == "P" && x.Id != line.Id);
-            if (stillPending == 0 && r.Status == "P") { r.Status = "A"; r.ApprovedAt = now; }
-
-            await db.SaveChangesAsync();
-            return Results.Ok(new { r.ReqRMNo, vin = v, lineStatus = line.RMDtlStatus, headerStatus = r.Status,
-                line.MortageStartDate, remainingPending = stillPending });
+            var res = await ReqMortgageApprover.ApproveAsync(db, t.OrgId, no, new[] { v }, user.Identity?.Name ?? "system", DateTime.Now);
+            if (res.NotFound) return Results.NotFound(new { error = res.Code, message = res.Message, no, vin = v });
+            if (res.Code is not null) return Results.BadRequest(new { error = res.Code, message = res.Message });
+            return Results.Ok(new { res.Header!.ReqRMNo, vin = v, lineStatus = res.FirstLine!.RMDtlStatus, headerStatus = res.Header.Status,
+                res.FirstLine.MortageStartDate, remainingPending = res.RemainingPending, carsUpdated = res.CarsUpdated });
         }).RequireAuthorization();
 
 

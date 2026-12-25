@@ -720,12 +720,10 @@ internal static partial class LegacyRoutesRegistry
         //      `CalcBeforeAppr`. Giữ nguyên để đối chiếu log.
         // 🔴 Trả **HAI bảng**: `Invoice_Invoice` + `Invoice_InvoiceDtl` (dữ liệu hoá đơn điện tử đã tính,
         //    để gửi sang HDDT) — **không phải** trả lại `VAT_TCGInvoice`.
-        // 📌 **NỢ — KHÔNG ĐOÁN CÔNG THỨC**: `VAT_TCGInvoice_Build_CalcForHDDTMultiX` (engine tính HDDT) chưa
-        //    có trong MiniHTC ⇒ hai bảng trả về để **rỗng** kèm cờ `hddtCalcSkipped`; phần **duyệt theo từng
-        //    hoá đơn** thì port thật.
+        // `VAT_TCGInvoice_Build_CalcForHDDTMultiX` nằm ở `TcgHddtPublisher`; nhánh huỷ duyệt không tính nên hai bảng rỗng.
         app.MapPost("/api/tcginvoices/calc-before-approve", async (
             List<string> tcgInvoiceCodes, AppDbContext db, ITenantContext t,
-            System.Security.Claims.ClaimsPrincipal user, string? flagUnapprove) =>
+            System.Security.Claims.ClaimsPrincipal user, IHttpClientFactory hf, IConfiguration cfg, string? flagUnapprove) =>
         {
             // Bảng đầu vào: thiếu ⇒ NotFound; rỗng ⇒ TỪ CHỐI.
             if (tcgInvoiceCodes is null)
@@ -753,13 +751,22 @@ internal static partial class LegacyRoutesRegistry
                 foreach (var inv in invs)
                 {
                     var before = inv.VatTCGStatus;
-                    inv.VatTCGStatus = "A";
+                    inv.VatTCGStatus = "F";   // TConst.Stage.Finished trong VAT_TCGInvoiceApproveX
                     inv.ApprovedDate = now;
                     inv.ApprovedBy = by;
                     approved.Add(new { inv.TCGInvoiceCode, statusBefore = before, status = inv.VatTCGStatus });
                 }
             // 🔴🔴 #B120 TỰ SỬA #B108 — nguồn KHÔNG lưu: đường "Return Good" gọi `RollbackSafety`.
             db.ChangeTracker.Clear();   // đúng như RollbackSafety của nguồn: vứt bỏ mọi thay đổi vừa tính
+
+            TcgHddtResult? hddt = null;
+            if (bApprove)
+            {
+                using var http = hf.CreateClient();
+                hddt = await TcgHddtPublisher.CalcLegacyAsync(db, t.OrgId, codes, http, cfg);
+                if (hddt.Error is not null)
+                    return Results.Json(new { errorCode = hddt.ErrorCode, error = hddt.Error }, statusCode: hddt.Status);
+            }
 
             return Results.Ok(new
             {
@@ -768,10 +775,9 @@ internal static partial class LegacyRoutesRegistry
                 inputCount = codes.Count,
                 approvedCount = approved.Count,
                 approved,
-                // Nguồn trả HAI bảng này; MiniHTC chưa có engine tính HDDT ⇒ để rỗng, KHÔNG bịa.
-                Invoice_Invoice = Array.Empty<object>(),
-                Invoice_InvoiceDtl = Array.Empty<object>(),
-                hddtCalcSkipped = true,
+                Invoice_Invoice = (object?)hddt?.Invoices ?? Array.Empty<object>(),
+                Invoice_InvoiceDtl = (object?)hddt?.Details ?? Array.Empty<object>(),
+                hddtCalcSkipped = !bApprove,
                 dryRun = true,
                 dryRunNote = "#B120 TU SUA #B108: day la CHAY THU, KHONG LUU. Duong 'Return Good' cua nguon goi TDALUtils.DBUtils.RollbackSafety(_dbMain) + RollbackSafety(_dbWH) - KHONG PHAI CommitSafety (doi chieu: VAT_..._SaveAll thi CommitSafety). Nguon co goi VAT_TCGInvoiceApproveX (ghi that) NHUNG BEN TRONG transaction roi ROLLBACK => khong dong nao ton tai sau khi ham tra ve. Muc dich: TINH TRUOC ket qua duyet de nguoi dung xem, viec duyet that do ham KHAC lam. Port ban dau cua toi goi SaveChangesAsync() => DUYET THAT hoa don chi vi bam 'xem truoc' - da sua thanh db.ChangeTracker.Clear().",
                 unapproveNreNote = "BAY TIEM AN cua nguon (KHONG tu va): 'DataSet dsGetData_Output = null;' roi CHI gan trong 'if (bApprove)'. Vung '// Get:' ben duoi chay VO DIEU KIEN va truy cap dsGetData_Output.Tables[...] => khi FlagUnapprove = '1' (HUY DUYET) se NullReferenceException. Ghi lai de nghiep vu xac nhan, port tra hai bang rong thay vi crash.",
@@ -779,8 +785,7 @@ internal static partial class LegacyRoutesRegistry
                 threeBlocksNote = "BA khoi 'if (bApprove)', chi HAI khoi chay: (1) :1107 goi VAT_TCGInvoice_Build_CalcForHDDTMultiX - DANG CHAY, phan tinh du lieu hoa don dien tu; (2) :1129 goi VAT_TCGInvoiceApproveX - BI COMMENT TOAN BO; (3) BEN TRONG VONG LAP tung hoa don (:1207) lai co if (bApprove) goi VAT_TCGInvoiceApproveX(..., drScan['TCGInvoiceCode'], strFlagUnapprove) - DANG CHAY. => Viec duyet THAT SU xay ra TRONG VONG LAP, theo TUNG hoa don. Dung o khoi 2 (bi comment) se ket luan nham la ham 'chi tinh, khong duyet'.",
                 emptyInputNote = "Dau vao la BANG VAT_TCGInvoice: thieu => TblNotFound; RONG => BI TU CHOI (TblInvalid) - khuon #B82/#B86.",
                 errorNameTypo = "Ten hang loi chinh ta 'CalcBeforeAprr' (thieu p, thua r) - KHAC ten ham 'CalcBeforeAppr'. Giu nguyen de doi chieu log.",
-                returnShapeNote = "Nguon tra HAI bang: Invoice_Invoice + Invoice_InvoiceDtl (du lieu hoa don dien tu da tinh, de gui sang HDDT) - KHONG phai tra lai VAT_TCGInvoice.",
-                hddtDebt = "NO - KHONG DOAN CONG THUC: VAT_TCGInvoice_Build_CalcForHDDTMultiX (engine tinh HDDT) chua co trong MiniHTC => hai bang tra ve de RONG kem co hddtCalcSkipped; phan duyet theo tung hoa don thi port that."
+                returnShapeNote = "Nguon tra HAI bang: Invoice_Invoice + Invoice_InvoiceDtl (du lieu hoa don dien tu da tinh, de gui sang HDDT) - KHONG phai tra lai VAT_TCGInvoice."
             });
         }).RequireAuthorization();
 

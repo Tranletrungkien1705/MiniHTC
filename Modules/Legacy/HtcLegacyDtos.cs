@@ -252,7 +252,7 @@ record CarMtnDto(string Vin, string? StorageCode, string? ModelCode, string? Mtn
 record MaintExtDto(string Vin, string? ModelCode, string? StorageCode, string? MtnExtRemark, string? UserCodeMtnExt, string? SfMtnNo = null);
 record MaintExtActionDto(string? UserCodeMtnExt, string? SfMtnNo = null, DateTime? MtnExtStartDTime = null, DateTime? MtnExtEndDTime = null, string? MtnExtRemark = null);
 record DiscountDto(DateTime? EffectiveDate, decimal DiscountPercent, decimal PenaltyPercent, decimal PenaltyPercentTCKT, decimal FnExpPercent, decimal PmtDsTCGPercent, string? Status, DateTime? EffectiveDateEnd = null, DateTime? CreatedDate = null, string? CreatedBy = null, DateTime? LogLUDateTime = null, string? LogLUBy = null);
-record DevicePriceDto(string SpecCode, string? SpecDescription, string? DeviceTypeCode, string DeviceCode, string? DeviceName, decimal Price, decimal VAT, DateTime? EffectiveDate, string? Status);
+public record DevicePriceDto(string SpecCode, string? SpecDescription, string? DeviceTypeCode, string DeviceCode, string? DeviceName, decimal? Price, decimal? VAT, DateTime? EffectiveDate, string? Status);
 record TcgPriceDto(string SpecCode, decimal UnitPrice, string? Status);
 record QuotaAdjustDto(string DealerCode, string ModelCode, string Period, int DeltaQty);
 // merge master+session-a: hợp tham số record (chú thích nguồn xem lịch sử git hai nhánh)
@@ -3147,7 +3147,7 @@ record PrincipleContractEditDto(string? BankInfo, DateTime? PrincipleContractDat
 record PrincipleContractBatchRowDto(string? PrincipleContractNo, string? BankInfo, DateTime? PrincipleContractDate,
     DateTime? PrincipleContractExpectedDate, string? Representative, string? JobTitle);   // #5834
 record CtmVisitDto(string? DealerCode, string Gender, string RangeAge, string ModelCode);
-record DriveTestDto(string? DealerCode, string DriverTestType, string? DrvTestPlateNo, string TestModelCode, DateTime? DriveDate, string? CustomerCode, string CustomerName, string PhoneNo, string Address, string DriverLicenseNo, string? RangeAge, string? Email, string? FlagActive = null);
+record DriveTestDto(string? DealerCode, string DriverTestType, string? DrvTestPlateNo, string TestModelCode, DateTime? DriveDate, string? CustomerCode, string CustomerName, string PhoneNo, string Address, string DriverLicenseNo, string? RangeAge, string? Email, string? FlagActive = null, string? DriverTestGroup = null);
 record DriveTestUpdateDto(string? DrvTestPlateNo, string? TestModelCode, DateTime? DriveDate, string? CustomerName, string? PhoneNo, string? Address, string? Email,
     // #1012: nguồn (`DLR_DriveTestUpdate_New20181119`, Biz.HTC.WH.cs:106538) ghi BA cột này VÔ ĐIỀU KIỆN
     // (BẮT BUỘC, ném lỗi nếu rỗng) mỗi lần sửa — DTO tạo (`DriveTestDto`) đã có sẵn cả ba nhưng DTO sửa

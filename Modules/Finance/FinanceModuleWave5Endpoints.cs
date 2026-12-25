@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net.Mail;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using MiniHTC.Data;
 
 namespace MiniHTC.Services;
@@ -471,7 +472,7 @@ public static class FinanceModuleWave5Endpoints
             return Results.Ok(await QuerySingleAsync(conn, "SELECT * FROM Fin_RM_ReqMortgage WHERE ReqRMNo = @no", ("@no", key)));
         });
 
-        g.MapPost("/rm-mortgages/{reqRMNo}/approve-details", async (string reqRMNo, AppDbContext db, ClaimsPrincipal user, FinRmVinBatchDto dto) =>
+        g.MapPost("/rm-mortgages/{reqRMNo}/approve-details", async (string reqRMNo, AppDbContext db, ITenantContext t, ClaimsPrincipal user, FinRmVinBatchDto dto) =>
         {
             var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
@@ -487,10 +488,19 @@ public static class FinanceModuleWave5Endpoints
                 return Err(404, "ErrHTC.RM_ReqMortgage_CheckDB_ReqMortgageNotFound", $"Không tìm thấy đề nghị thế chấp '{key}'.");
             if (S(master, "RMStatus") != "P")
                 return Err(400, "ErrHTC.RM_ReqMortgage_CheckDB_RMStatusNotMatched", "Chỉ được duyệt chi tiết khi đề nghị thế chấp đang ở trạng thái 'P'.");
+            var bankCode = S(master, "MortageBankCode");
+            var bank = await QuerySingleAsync(conn, "SELECT FlagActive FROM Fin_Mst_Bank WHERE BankCode = @bk", ("@bk", bankCode));
+            if (bank is null)
+                return Err(400, "ErrHTC.Mst_Bank_CheckDB_BankFound", $"Không tìm thấy ngân hàng nhận thế chấp '{bankCode}'.");
+            if (S(bank, "FlagActive") != "1")
+                return Err(400, "ErrHTC.Mst_Bank_CheckDB_StatusNotMatched", $"Ngân hàng nhận thế chấp '{bankCode}' đã ngừng hoạt động.");
 
             var actor = GetUser(user);
             var now = NowStr();
-            await using var tx = await conn.BeginTransactionAsync();
+            var carsUpdated = 0;
+            // Mở transaction qua EF để ghi CarVinMasters chung giao dịch với các bảng Fin_*
+            await using var efTx = await db.Database.BeginTransactionAsync();
+            var tx = efTx.GetDbTransaction();
             try
             {
                 foreach (var rawVin in dto.VINs)
@@ -501,12 +511,12 @@ public static class FinanceModuleWave5Endpoints
                         ("@no", key), ("@vin", vin));
                     if (dtl is null)
                     {
-                        await tx.RollbackAsync();
+                        await efTx.RollbackAsync();
                         return Err(404, "ErrHTC.RM_ReqMortgageDtl_CheckDB_ReqMortgageDtlNotFound", $"Không tìm thấy VIN '{vin}' trong '{key}'.");
                     }
                     if (S(dtl, "RMDtlStatus") != "P")
                     {
-                        await tx.RollbackAsync();
+                        await efTx.RollbackAsync();
                         return Err(400, "ErrHTC.RM_ReqMortgageDtl_CheckDB_RMDtlStatusNotMatched", $"VIN '{vin}' phải ở trạng thái 'P' mới được duyệt thế chấp.");
                     }
 
@@ -529,19 +539,22 @@ public static class FinanceModuleWave5Endpoints
                         ("@st", nextStatus), ("@now", now), ("@by", actor), ("@no", key));
                 }
 
-                await tx.CommitAsync();
+                carsUpdated = await ReqMortgageApprover.MarkCarsMortgagedAsync(db, t.OrgId, dto.VINs, bankCode, actor, DateTime.Now);
+                await db.SaveChangesAsync();
+                await efTx.CommitAsync();
                 db.ChangeTracker.Clear();
             }
-            catch { await tx.RollbackAsync(); throw; }
+            catch { await efTx.RollbackAsync(); throw; }
 
             return Results.Ok(new
             {
+                carsUpdated,
                 master = await QuerySingleAsync(conn, "SELECT * FROM Fin_RM_ReqMortgage WHERE ReqRMNo = @no", ("@no", key)),
                 details = await QueryRowsAsync(conn, "SELECT * FROM Fin_RM_ReqMortgageDtl WHERE ReqRMNo = @no ORDER BY Id ASC", new List<(string, object?)> { ("@no", key) })
             });
         });
 
-        g.MapPost("/rm-mortgages/{reqRMNo}/redeem-details", async (string reqRMNo, AppDbContext db, ClaimsPrincipal user, FinRmRedeemBatchDto dto) =>
+        g.MapPost("/rm-mortgages/{reqRMNo}/redeem-details", async (string reqRMNo, AppDbContext db, ITenantContext t, ClaimsPrincipal user, FinRmRedeemBatchDto dto) =>
         {
             var htcErr = await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user);
             if (htcErr is not null) return htcErr;
@@ -560,7 +573,8 @@ public static class FinanceModuleWave5Endpoints
             var actor = GetUser(user);
             var now = NowStr();
 
-            await using var tx = await conn.BeginTransactionAsync();
+            await using var efTx = await db.Database.BeginTransactionAsync();
+            var tx = efTx.GetDbTransaction();
             try
             {
                 foreach (var rawVin in dto.VINs)
@@ -571,12 +585,12 @@ public static class FinanceModuleWave5Endpoints
                         ("@no", key), ("@vin", vin));
                     if (dtl is null)
                     {
-                        await tx.RollbackAsync();
+                        await efTx.RollbackAsync();
                         return Err(404, "ErrHTC.RM_ReqMortgageDtl_CheckDB_ReqMortgageDtlNotFound", $"Không tìm thấy VIN '{vin}' trong '{key}'.");
                     }
                     if (S(dtl, "RMDtlStatus") != "A")
                     {
-                        await tx.RollbackAsync();
+                        await efTx.RollbackAsync();
                         return Err(400, "ErrHTC.RM_ReqMortgageDtl_CheckDB_RMDtlStatusNotMatched", $"VIN '{vin}' phải ở trạng thái đang thế chấp 'A' mới được giải chấp.");
                     }
 
@@ -595,10 +609,13 @@ public static class FinanceModuleWave5Endpoints
                         ("@now", now), ("@by", actor), ("@no", key));
                 }
 
-                await tx.CommitAsync();
+                // Không trả hồ sơ xe về HTC thì xe đã giải chấp vẫn hiện đang thế chấp (nguồn GiaiChap.cs:3149-3155)
+                await ReqMortgageApprover.MarkCarsRedeemedAsync(db, t.OrgId, dto.VINs, actor, DateTime.Now);
+                await db.SaveChangesAsync();
+                await efTx.CommitAsync();
                 db.ChangeTracker.Clear();
             }
-            catch { await tx.RollbackAsync(); throw; }
+            catch { await efTx.RollbackAsync(); throw; }
 
             return Results.Ok(new
             {

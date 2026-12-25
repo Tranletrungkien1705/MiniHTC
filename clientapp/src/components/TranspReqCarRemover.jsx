@@ -34,12 +34,12 @@ export default function TranspReqCarRemover({ url, onRemoved }) {
       <Flash msg={msg} onClose={() => setMsg(null)} />
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Chọn</th><th>VIN</th><th>Kho nhận về</th><th>Số lệnh thu hồi</th><th>Trạng thái</th></tr></thead>
+          <thead><tr><th>Chọn</th><th>VIN</th><th>Kho</th><th>Số lệnh</th><th>Trạng thái</th></tr></thead>
           <tbody>
             {cars.map(c => (
               <tr key={c.vin}>
                 <td><input type="checkbox" aria-label={`Chọn xe ${c.vin}`} checked={picked.includes(c.vin)} onChange={e => setPicked(p => (e.target.checked ? [...p, c.vin] : p.filter(v => v !== c.vin)))} /></td>
-                <td className="mono">{c.vin}</td><td>{c.storageCode || '—'}</td><td className="mono">{c.refOrdNo || '—'}</td><td><StatusBadge value={c.transpReqDtlStatus} /></td>
+                <td className="mono">{c.vin}</td><td>{c.storageCode || '—'}</td><td className="mono">{c.refOrdNo || c.doNo || '—'}</td><td><StatusBadge value={c.transpReqDtlStatus || c.transportReqDtlStatus} /></td>
               </tr>
             ))}
           </tbody>

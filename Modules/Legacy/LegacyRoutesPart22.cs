@@ -2044,14 +2044,15 @@ internal static partial class LegacyRoutesRegistry
 
 
         // ===== Lượt khách lái thử (DriveTest — port 1:1 FrmNewTestDriver, DMSales.Foton/RetailContract) =====
-        app.MapGet("/api/drivetests", async (AppDbContext db, ITenantContext t, string? dealer, string? model, string? phone, string? status) =>
+        app.MapGet("/api/drivetests", async (AppDbContext db, ITenantContext t, string? dealer, string? model, string? phone, string? status,
+            string? driverTestGroup, DateTime? createdFrom, DateTime? createdTo, DateTime? driveFrom, DateTime? driveTo) =>
         {
-            var q = db.DriveTests.Where(d => d.OrgId == t.OrgId);
+            var q = DriveTestRules.Filter(db.DriveTests.Where(d => d.OrgId == t.OrgId), driverTestGroup, createdFrom, createdTo, driveFrom, driveTo);
             if (!string.IsNullOrWhiteSpace(dealer)) q = q.Where(d => d.DealerCode == dealer);
             if (!string.IsNullOrWhiteSpace(model)) q = q.Where(d => d.TestModelCode == model);
             if (!string.IsNullOrWhiteSpace(phone)) q = q.Where(d => d.PhoneNo.Contains(phone));
             if (!string.IsNullOrWhiteSpace(status)) q = q.Where(d => d.DriverTestStatus == status);
-            var items = await q.OrderByDescending(d => d.Id).Take(500).Select(d => new { d.DriveTestCode, d.DealerCode, d.DriverTestType, d.DrvTestPlateNo, d.TestModelCode, d.DriveDate, d.CustomerName, d.PhoneNo, d.DriverLicenseNo, d.DriverTestStatus, d.ApprovedBy, d.ApprovedDate, d.FlagActive, d.CustomerCode, d.Address, d.RangeAge, d.Email, d.CreatedAt /*merge session-a*/  }).ToListAsync();
+            var items = await q.OrderByDescending(d => d.Id).Take(500).Select(d => new { d.DriveTestCode, d.DealerCode, d.DriverTestType, d.DrvTestPlateNo, d.TestModelCode, d.DriveDate, d.CustomerName, d.PhoneNo, d.DriverLicenseNo, d.DriverTestStatus, d.ApprovedBy, d.ApprovedDate, d.FlagActive, d.CustomerCode, d.Address, d.RangeAge, d.Email, d.CreatedAt /*merge session-a*/, d.DriverTestGroup, DriverTestGroupName = DriveTestRules.GroupName(d.DriverTestGroup) }).ToListAsync();
             return Results.Ok(new { count = items.Count, pending = items.Count(x => x.DriverTestStatus == "P"), items });
         }).RequireAuthorization();
 
@@ -2083,6 +2084,7 @@ internal static partial class LegacyRoutesRegistry
         {
             var d = await db.DriveTests.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.DriveTestCode == code);
             if (d is null) return Results.NotFound(new { code });
+            if (DriveTestRules.EditError(d) is { } editError) return Results.BadRequest(new { error = editError });
             var plate = (dto.DrvTestPlateNo ?? "").Trim();
             var model = (dto.TestModelCode ?? d.TestModelCode).Trim();
             if (string.Equals(d.DriverTestType, "HTC", StringComparison.OrdinalIgnoreCase))
@@ -2130,6 +2132,8 @@ internal static partial class LegacyRoutesRegistry
         app.MapPost("/api/drivetests", async (DriveTestDto dto, AppDbContext db, ITenantContext t) =>
         {
             if (string.IsNullOrWhiteSpace(dto.DriverTestType)) return Results.BadRequest(new { error = "Phải chọn loại lái thử." });
+            var driverTestGroup = DriveTestRules.ParseGroup(dto.DriverTestGroup);
+            if (driverTestGroup is null) return Results.BadRequest(new { error = "Phải chọn nhóm lái thử: Showroom hoặc Sự kiện." });
             if (string.IsNullOrWhiteSpace(dto.TestModelCode)) return Results.BadRequest(new { error = "Hãy chọn loại xe khách quan tâm." });
             if (dto.DriveDate is null) return Results.BadRequest(new { error = "Hãy chọn Ngày lái thử." });
             if (dto.DriveDate.Value.Date > DateTime.Now.Date) return Results.BadRequest(new { error = "Ngày lái thử phải nhỏ hơn hoặc là Ngày hiện tại." });
@@ -2152,7 +2156,7 @@ internal static partial class LegacyRoutesRegistry
             var code = "DT" + DateTime.Now.ToString("yyMMddHHmmssfff");
             var d = new DriveTest
             {
-                OrgId = t.OrgId, DriveTestCode = code, DealerCode = (dto.DealerCode ?? "").Trim().ToUpperInvariant(), DriverTestType = dto.DriverTestType.Trim(),
+                OrgId = t.OrgId, DriveTestCode = code, DealerCode = (dto.DealerCode ?? "").Trim().ToUpperInvariant(), DriverTestType = dto.DriverTestType.Trim(), DriverTestGroup = driverTestGroup,
                 DrvTestPlateNo = dto.DrvTestPlateNo, TestModelCode = dto.TestModelCode.Trim(), DriveDate = dto.DriveDate.Value, CustomerCode = dto.CustomerCode,
                 CustomerName = dto.CustomerName.Trim(), PhoneNo = dto.PhoneNo.Trim(), Address = dto.Address.Trim(), DriverLicenseNo = dto.DriverLicenseNo.Trim(), RangeAge = dto.RangeAge, Email = dto.Email, FlagActive = dto.FlagActive ?? "1"  // §12 #B344
             };

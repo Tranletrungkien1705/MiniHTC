@@ -277,8 +277,10 @@ internal static partial class LegacyRoutesRegistry
                 return Results.BadRequest(new { error = "Xếp loại chất lượng trong excel không hợp lệ!" });
             if (!string.IsNullOrWhiteSpace(dto.AccountHTA) && dto.AccountHTA != "1" && dto.AccountHTA != "0")
                 return Results.BadRequest(new { error = "Tài khoản HTA trong excel không hợp lệ!" });
-            s.BDHStatus = dto.BDHStatus; s.ChallengeStartDate = dto.ChallengeStartDate; s.ChallengeEndDate = dto.ChallengeEndDate;
-            s.QualityRank = dto.QualityRank; s.AccountHTA = dto.AccountHTA;
+            var smType = await db.SalesMen.Where(x => x.OrgId == t.OrgId && x.SalesManCode == code).Select(x => x.SalesType).FirstOrDefaultAsync();
+            var bdhError = DealerSalesManBdhRules.Apply(s, smType, dto.BDHStatus, dto.ChallengeStartDate, dto.ChallengeEndDate, dto.QualityRank);
+            if (bdhError is not null) return Results.BadRequest(new { error = bdhError });
+            s.AccountHTA = dto.AccountHTA ?? s.AccountHTA;   // không gửi thì giữ, gửi rỗng thì xóa
             s.UpdatedAt = DateTime.Now;
             await db.SaveChangesAsync();
             return Results.Ok(new { s.SMCode, s.SMName, s.SMStatus, s.SMHyundaiCode });
@@ -455,10 +457,12 @@ internal static partial class LegacyRoutesRegistry
 
 
         // ===== Phiếu xuất kho thiết bị GPS (StoF_GPSOut — port 1:1 FrmStoF_GPSOut/FrmMngStoF_GPSOut) =====
-        app.MapGet("/api/gpsouts", async (AppDbContext db, ITenantContext t, string? storage) =>
+        app.MapGet("/api/gpsouts", async (AppDbContext db, ITenantContext t, string? storage,
+            string? no, string? gpsDvNo, DateTime? fromDate, DateTime? toDate) =>
         {
             var q = db.GpsOuts.Where(g => g.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(storage)) q = q.Where(g => g.StorageCode == storage);
+            q = GpsOutSlipEditor.Filter(db, q, no, gpsDvNo, fromDate, toDate);
             var items = await q.OrderByDescending(g => g.Id).Take(500).Select(g => new
             {
                 g.SFGPSOutNo, g.StorageCode, g.UserCodeReceived, g.Remark, g.CreatedAt,
@@ -494,21 +498,11 @@ internal static partial class LegacyRoutesRegistry
         {
             if (string.IsNullOrWhiteSpace(dto.StorageCode)) return Results.BadRequest(new { error = "Cần StorageCode (kho GPS)." });
             var devs = (dto.Devices ?? new List<GpsInDevDto>()).Where(d => !string.IsNullOrWhiteSpace(d.GpsDvNo)).ToList();
-            if (devs.Count == 0) return Results.BadRequest(new { error = "Cần ít nhất 1 thiết bị GPS." });
-            var dupe = devs.GroupBy(d => d.GpsDvNo.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = $"Thiết bị {dupe.Key} bị trùng!" });
             // 🔴 #138 port guard nguồn (…Frm.cs:4502-4560): xuất kho đòi thiết bị đang TRONG KHO và CHƯA gắn xe
             //    (`@strInStatus = Flag.Active`, `@strMapStatus = Flag.Inactive`).
             var storageOut = dto.StorageCode.Trim().ToUpperInvariant();
-            foreach (var d in devs)
-            {
-                var dv = d.GpsDvNo.Trim().ToUpperInvariant();
-                var bal = await db.GpsBalances.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.GpsDvNo == dv && x.StorageCode == storageOut);
-                if (bal is null) return Results.BadRequest(new { error = $"Thiết bị {dv} không có trong tồn kho {storageOut}." });
-                if (bal.BlockStatus != "0") return Results.BadRequest(new { error = $"Thiết bị {dv} đang bị khoá." });
-                if (bal.InStatus != "1") return Results.BadRequest(new { error = $"Thiết bị {dv} không còn trong kho." });
-                if (bal.MapStatus != "0") return Results.BadRequest(new { error = $"Thiết bị {dv} đang gắn trên xe." });
-            }
+            var deviceError = await GpsOutSlipEditor.CheckDevicesAsync(db, t.OrgId, null, storageOut, devs.Select(d => d.GpsDvNo));
+            if (deviceError is not null) return Results.BadRequest(new { error = deviceError });
             var whoOut = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var nowOut = DateTime.Now;
             var no = "GPSOUT" + DateTime.Now.ToString("yyMMddHHmmss");
@@ -525,6 +519,26 @@ internal static partial class LegacyRoutesRegistry
             }
             await db.SaveChangesAsync();
             return Results.Ok(new { h.SFGPSOutNo, h.StorageCode, status = h.GPSOutStatus, devices = devs.Count, List_GPSBoxNo = "" });
+        }).RequireAuthorization();
+
+
+        app.MapPut("/api/gpsouts/{no}", async (string no, GpsOutUpdateDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
+        {
+            var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
+            var (h, error) = await GpsOutSlipEditor.UpdateAsync(db, t.OrgId, no, dto, DateTime.Now, who);
+            if (error is not null) return Results.BadRequest(new { error });
+            if (h is null) return Results.NotFound(new { error = $"Không tìm thấy phiếu xuất kho '{no}'." });
+            return Results.Ok(new { h.SFGPSOutNo, h.StorageCode, h.UserCodeReceived, h.Remark, status = h.GPSOutStatus, devices = dto.Devices!.Count(d => !string.IsNullOrWhiteSpace(d.GpsDvNo)) });
+        }).RequireAuthorization();
+
+
+        // Nạp tệp .txt của máy quét vào lưới thiết bị, chưa lưu phiếu (btnGetData_Click).
+        app.MapPost("/api/gpsouts/{no}/scan", async (string no, GpsOutScanDto dto, AppDbContext db, ITenantContext t) =>
+        {
+            var (devices, error) = await GpsOutSlipEditor.ScanAsync(db, t.OrgId, no, dto);
+            if (error is not null) return Results.BadRequest(new { error });
+            if (devices is null) return Results.NotFound(new { error = $"Không tìm thấy phiếu xuất kho '{no}'." });
+            return Results.Ok(new { count = devices.Count, devices });
         }).RequireAuthorization();
 
 
@@ -601,10 +615,12 @@ internal static partial class LegacyRoutesRegistry
 
 
         // ===== Phiếu nhập kho thiết bị GPS (StoF_GPSIn — port 1:1 FrmStoF_GPSIn/FrmMngStoF_GPSIn) =====
-        app.MapGet("/api/gpsins", async (AppDbContext db, ITenantContext t, string? storage) =>
+        app.MapGet("/api/gpsins", async (AppDbContext db, ITenantContext t, string? storage,
+            string? no, string? gpsInType, string? gpsDvNo, DateTime? fromDate, DateTime? toDate) =>
         {
             var q = db.GpsIns.Where(g => g.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(storage)) q = q.Where(g => g.StorageCode == storage);
+            q = GpsInSlipEditor.Filter(db, q, no, gpsInType, gpsDvNo, fromDate, toDate);
             var items = await q.OrderByDescending(g => g.Id).Take(500).Select(g => new
             {
                 g.SFGPSInNo, g.GpsInType, g.StorageCode, g.Remark, g.CreatedAt,
@@ -621,32 +637,11 @@ internal static partial class LegacyRoutesRegistry
         {
             if (string.IsNullOrWhiteSpace(dto.StorageCode)) return Results.BadRequest(new { error = "Cần StorageCode (kho GPS)." });
             var devs = (dto.Devices ?? new List<GpsInDevDto>()).Where(d => !string.IsNullOrWhiteSpace(d.GpsDvNo)).ToList();
-            if (devs.Count == 0) return Results.BadRequest(new { error = "Cần ít nhất 1 thiết bị GPS." });
-            var dupe = devs.GroupBy(d => d.GpsDvNo.Trim().ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
-            if (dupe != null) return Results.BadRequest(new { error = $"Thiết bị {dupe.Key} bị trùng!" });
             // 🔴 #138 port guard nguồn (BizHTC.StorageFG.Frm.cs:3020-3047): loại nhập rẽ HAI nhánh kiểm tra tồn.
             var inType = (dto.GpsInType ?? "").Trim().ToUpperInvariant();
-            if (inType is not ("FIRST_IN" or "RE_IN"))
-                return Results.BadRequest(new { error = "Loại nhập = FIRST_IN (nhập lần đầu) | RE_IN (nhập lại)." });
             var storage = dto.StorageCode.Trim().ToUpperInvariant();
-            foreach (var d in devs)
-            {
-                var dv = d.GpsDvNo.Trim().ToUpperInvariant();
-                var bal = await db.GpsBalances.FirstOrDefaultAsync(x => x.OrgId == t.OrgId && x.GpsDvNo == dv && x.StorageCode == storage);
-                if (inType == "FIRST_IN")
-                {
-                    // FIRST_IN ⇒ CheckDB(..., Flag.No) : thiết bị PHẢI CHƯA có trong tồn kho này.
-                    if (bal is not null) return Results.BadRequest(new { error = $"Thiết bị {dv} đã có trong tồn kho {storage} — nhập lần đầu không hợp lệ." });
-                }
-                else
-                {
-                    // RE_IN ⇒ CheckDB(..., Flag.Yes, Inactive, Inactive, Inactive) : PHẢI đã có, và CẢ BA trục đều "0".
-                    if (bal is null) return Results.BadRequest(new { error = $"Thiết bị {dv} chưa có trong tồn kho {storage} — nhập lại không hợp lệ." });
-                    if (bal.BlockStatus != "0") return Results.BadRequest(new { error = $"Thiết bị {dv} đang bị khoá." });
-                    if (bal.InStatus != "0") return Results.BadRequest(new { error = $"Thiết bị {dv} đang còn trong kho — không nhập lại được." });
-                    if (bal.MapStatus != "0") return Results.BadRequest(new { error = $"Thiết bị {dv} đang gắn trên xe." });
-                }
-            }
+            var deviceError = await GpsInSlipEditor.CheckDevicesAsync(db, t.OrgId, inType, storage, devs.Select(d => new GpsInDeviceLine(d.GpsDvNo, d.GpsBoxNo, d.Remark)));
+            if (deviceError is not null) return Results.BadRequest(new { error = deviceError });
             var whoIn = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
             var nowIn = DateTime.Now;
             var no = "GPSIN" + DateTime.Now.ToString("yyMMddHHmmss");
@@ -658,6 +653,16 @@ internal static partial class LegacyRoutesRegistry
                     GPSInStatusDtl = "P", Remark = d.Remark, LogLUDateTime = nowIn, LogLUBy = whoIn });
             await db.SaveChangesAsync();
             return Results.Ok(new { h.SFGPSInNo, h.StorageCode, h.GpsInType, status = h.GPSInStatus, devices = devs.Count });
+        }).RequireAuthorization();
+
+
+        app.MapPut("/api/gpsins/{no}", async (string no, GpsInUpdateDto dto, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
+        {
+            var who = user.Identity?.Name ?? user.FindFirst("email")?.Value ?? "system";
+            var (h, error) = await GpsInSlipEditor.UpdateAsync(db, t.OrgId, no, dto, DateTime.Now, who);
+            if (error is not null) return Results.BadRequest(new { error });
+            if (h is null) return Results.NotFound(new { error = $"Không tìm thấy phiếu nhập kho '{no}'." });
+            return Results.Ok(new { h.SFGPSInNo, h.StorageCode, h.GpsInType, h.Remark, status = h.GPSInStatus, devices = dto.Devices!.Count(d => !string.IsNullOrWhiteSpace(d.GpsDvNo)) });
         }).RequireAuthorization();
 
 

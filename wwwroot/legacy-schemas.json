@@ -1756,12 +1756,8 @@
       "url": "/api/bankdos",
       "method": "POST"
     },
+    "idField": "doNo",
     "actions": [
-      {
-        "url": "/api/bankdos/{id}/cars/{id}/confirm",
-        "method": "POST",
-        "kind": "confirm"
-      },
       {
         "url": "/api/bankdos/{id}/confirmall",
         "method": "POST",
@@ -2247,12 +2243,11 @@
       "url": "/api/bankgrts/{id}/update",
       "method": "POST"
     },
+    "idField": "guaranteeNo",
     "actions": [
-      {
-        "url": "/api/bankgrts/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      },
+      { "url": "/api/bankgrts/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/bankgrts/{id}/reject", "method": "POST", "kind": "reject" },
+      { "url": "/api/bankgrts/{id}/settle", "method": "POST", "kind": "settle" },
       {
         "url": "/api/bankgrts/date-recieve-root",
         "method": "POST",
@@ -2462,17 +2457,15 @@
       "method": "POST"
     },
     "deleteEndpoint": "/api/bankingtrans/{id}",
+    "idField": "rQ_BankingTransNo",
     "actions": [
       {
         "url": "/api/bankingtrans/{id}/send",
         "method": "POST",
         "kind": "send"
       },
-      {
-        "url": "/api/bankingtrans/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/bankingtrans/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/bankingtrans/{id}/reject", "method": "POST", "kind": "reject" }
     ],
     "rowProps": [
       "bkTransStatus",
@@ -3014,12 +3007,10 @@
       "url": "/api/bankpms",
       "method": "POST"
     },
+    "idField": "paymentNo",
     "actions": [
-      {
-        "url": "/api/bankpms/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      },
+      { "url": "/api/bankpms/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/bankpms/{id}/reject", "method": "POST", "kind": "reject" },
       {
         "url": "/api/bankpms/{id}/confirm",
         "method": "POST",
@@ -3431,12 +3422,10 @@
       "url": "/api/banktms",
       "method": "POST"
     },
+    "idField": "transportMinutesNo",
     "actions": [
-      {
-        "url": "/api/banktms/{id}/sign/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      },
+      { "url": "/api/banktms/{id}/sign/dealer", "method": "POST", "kind": "sign-dealer" },
+      { "url": "/api/banktms/{id}/sign/htc", "method": "POST", "kind": "sign-htc" },
       {
         "url": "/api/banktms/{id}/cancel",
         "method": "POST",
@@ -4742,7 +4731,7 @@
     },
     "actions": [
       {
-        "url": "/api/carallocations/{id}/{id}/toggle",
+        "url": "/api/carallocations/{modelCode}/{specCode}/toggle",
         "method": "POST",
         "kind": "toggle"
       }
@@ -6532,7 +6521,7 @@
     },
     "actions": [
       {
-        "url": "/api/carocns/{id}/{id}/toggle",
+        "url": "/api/carocns/{modelCode}/{ocnCode}/toggle",
         "method": "POST",
         "kind": "toggle"
       }
@@ -11314,7 +11303,7 @@
     },
     "actions": [
       {
-        "url": "/api/dealerbanks/{id}/{id}/toggle",
+        "url": "/api/dealerbanks/{dealerCode}/{bankCode}/toggle",
         "method": "POST",
         "kind": "toggle"
       }
@@ -11475,12 +11464,11 @@
       "url": "/api/dealercontracts",
       "method": "POST"
     },
+    "idField": "dealerContractNo",
     "actions": [
-      {
-        "url": "/api/dealercontracts/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      },
+      { "url": "/api/dealercontracts/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/dealercontracts/{id}/reject", "method": "POST", "kind": "reject" },
+      { "url": "/api/dealercontracts/{id}/cancel", "method": "POST", "kind": "cancel" },
       {
         "url": "/api/dealercontracts/{id}/receipt",
         "method": "POST",
@@ -12436,7 +12424,7 @@
     },
     "actions": [
       {
-        "url": "/api/dealerinvthresholds/{id}/{id}/toggle",
+        "url": "/api/dealerinvthresholds/{dealerCode}/{modelCode}/toggle",
         "method": "POST",
         "kind": "toggle"
       }
@@ -13052,7 +13040,7 @@
     },
     "actions": [
       {
-        "url": "/api/dealerzones/{id}/{id}/toggle",
+        "url": "/api/dealerzones/{dealerCode}/{zoneCode}/toggle",
         "method": "POST",
         "kind": "toggle"
       }
@@ -14982,13 +14970,6 @@
       "url": "/api/dlrcontracts/{id}/update-qty",
       "method": "POST"
     },
-    "actions": [
-      {
-        "url": "/api/dlrcontracts/{id}-multi",
-        "method": "POST",
-        "kind": "{id}-multi"
-      }
-    ],
     "rowProps": [
       "dlrContractNo",
       "dlrContractNoUser",
@@ -16460,17 +16441,16 @@
       "url": "/api/dmscancelminutes",
       "method": "POST"
     },
+    "idField": "cancelMinutesNo",
     "actions": [
       {
         "url": "/api/dmscancelbankmd",
         "method": "POST",
         "kind": "dmscancelbankmd"
       },
-      {
-        "url": "/api/dmscancelminutes/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/dmscancelminutes/{id}/dlr-cancel", "method": "POST", "kind": "dlr-cancel" },
+      { "url": "/api/dmscancelminutes/{id}/htc-appr1", "method": "POST", "kind": "htc-appr1" },
+      { "url": "/api/dmscancelminutes/{id}/reject", "method": "POST", "kind": "reject" }
     ],
     "rowProps": [
       "dlrSignCcMnStatus",
@@ -17706,6 +17686,7 @@
       "url": "/api/docreqs/{id}/edit-support",
       "method": "POST"
     },
+    "idField": "docReqNo",
     "actions": [
       {
         "url": "/api/docreqs/{id}/approve1",
@@ -17716,11 +17697,6 @@
         "url": "/api/docreqs/{id}/cancel",
         "method": "POST",
         "kind": "cancel"
-      },
-      {
-        "url": "/api/docreqs/{id}/cars/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
       }
     ],
     "rowProps": [
@@ -17775,6 +17751,24 @@
           }
         ],
         "field": "driverTestType"
+      },
+      {
+        "id": "tg",
+        "label": "Nhóm lái thử *",
+        "type": "select",
+        "placeholder": "",
+        "defaultValue": "SHOWROOM",
+        "options": [
+          {
+            "value": "SHOWROOM",
+            "label": "Showroom"
+          },
+          {
+            "value": "EVENT",
+            "label": "Sự kiện"
+          }
+        ],
+        "field": "driverTestGroup"
       },
       {
         "id": "pl",
@@ -38290,12 +38284,10 @@
       "url": "/api/fnexpcalcs",
       "method": "POST"
     },
+    "idField": "caNo",
     "actions": [
-      {
-        "url": "/api/fnexpcalcs/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/fnexpcalcs/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/fnexpcalcs/{id}/reject", "method": "POST", "kind": "reject" }
     ],
     "rowProps": [
       "caNo",
@@ -39187,12 +39179,10 @@
       "url": "/api/gpsclaims",
       "method": "POST"
     },
+    "idField": "gpsClaimNo",
     "actions": [
-      {
-        "url": "/api/gpsclaims/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/gpsclaims/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/gpsclaims/{id}/receive", "method": "POST", "kind": "receive" }
     ],
     "parityCode": "gpsclaim"
   },
@@ -39200,14 +39190,70 @@
     "file": "gpsin.html",
     "kind": "crud",
     "title": "Nhập kho GPS",
+    "idField": "sfgpsInNo",
+    "gpsInSlipEndpoint": "/api/gpsins/{id}",
     "filters": [
+      {
+        "id": "fno",
+        "label": "Số phiếu nhập",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "no"
+      },
+      {
+        "id": "fdv",
+        "label": "Số thiết bị GPS",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "gpsDvNo"
+      },
+      {
+        "id": "fty",
+        "label": "Loại nhập",
+        "type": "select",
+        "placeholder": "",
+        "defaultValue": "",
+        "options": [
+          {
+            "value": "",
+            "label": "Tất cả"
+          },
+          {
+            "value": "FIRST_IN",
+            "label": "Nhập lần đầu"
+          },
+          {
+            "value": "RE_IN",
+            "label": "Nhập lại"
+          }
+        ],
+        "param": "gpsInType"
+      },
+      {
+        "id": "ffrom",
+        "label": "Từ ngày",
+        "type": "date",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "fromDate"
+      },
+      {
+        "id": "fto",
+        "label": "Đến ngày",
+        "type": "date",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "toDate"
+      },
       {
         "id": "q",
         "label": "Lọc kho",
         "type": "text",
         "placeholder": "Lọc kho",
         "defaultValue": "",
-        "param": "q"
+        "param": "storage"
       }
     ],
     "fields": [
@@ -39441,14 +39487,48 @@
     "file": "gpsout.html",
     "kind": "crud",
     "title": "Xuất kho GPS",
+    "idField": "sfgpsOutNo",
+    "gpsOutSlipEndpoint": "/api/gpsouts/{id}",
     "filters": [
+      {
+        "id": "fno",
+        "label": "Số phiếu xuất",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "no"
+      },
+      {
+        "id": "fdv",
+        "label": "Số thiết bị GPS",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "gpsDvNo"
+      },
+      {
+        "id": "ffrom",
+        "label": "Từ ngày",
+        "type": "date",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "fromDate"
+      },
+      {
+        "id": "fto",
+        "label": "Đến ngày",
+        "type": "date",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "toDate"
+      },
       {
         "id": "q",
         "label": "Lọc kho",
         "type": "text",
         "placeholder": "Lọc kho",
         "defaultValue": "",
-        "param": "q"
+        "param": "storage"
       }
     ],
     "fields": [
@@ -39982,13 +40062,7 @@
       "method": "POST"
     },
     "deleteEndpoint": "/api/grtclaims/{id}",
-    "actions": [
-      {
-        "url": "/api/grtclaims/{id}/cars/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
-    ],
+    "idField": "grtClaimNo",
     "rowProps": [
       "grtClaimNo",
       "dealerCode",
@@ -41085,16 +41159,12 @@
       "url": "/api/htmvpdis",
       "method": "POST"
     },
+    "idField": "pdiNo",
     "actions": [
       {
         "url": "/api/htmvpdis/{id}/approve",
         "method": "POST",
         "kind": "approve"
-      },
-      {
-        "url": "/api/htmvpdis/{id}/{id}-cars",
-        "method": "POST",
-        "kind": "{id}-cars"
       }
     ],
     "rowProps": [
@@ -41907,12 +41977,10 @@
       }
     ],
     "listEndpoint": "/api/insurancereqs",
+    "idField": "insReqNo",
     "actions": [
-      {
-        "url": "/api/insurancereqs/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/insurancereqs/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/insurancereqs/{id}/reject", "method": "POST", "kind": "reject" }
     ],
     "rowProps": [
       "insReqNo",
@@ -42763,7 +42831,7 @@
     },
     "actions": [
       {
-        "url": "/api/invoiceids/{id}/{id}/toggle",
+        "url": "/api/invoiceids/{invoiceIDType}/{invoiceIDCode}/toggle",
         "method": "POST",
         "kind": "toggle"
       }
@@ -44211,13 +44279,6 @@
       }
     ],
     "listEndpoint": "/api/master-categories",
-    "actions": [
-      {
-        "url": "/api/master/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
-    ],
     "parityCode": "masters"
   },
   "menu.html": {
@@ -67061,12 +67122,10 @@
       "url": "/api/ordercomplains",
       "method": "POST"
     },
+    "idField": "orderComplainNo",
     "actions": [
-      {
-        "url": "/api/ordercomplains/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/ordercomplains/{id}/send", "method": "POST", "kind": "send" },
+      { "url": "/api/ordercomplains/{id}/process", "method": "POST", "kind": "process" }
     ],
     "parityCode": "ordercomplain"
   },
@@ -67190,12 +67249,10 @@
       "url": "/api/orderparts",
       "method": "POST"
     },
+    "idField": "orderPartNo",
     "actions": [
-      {
-        "url": "/api/orderparts/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/orderparts/{id}/finish", "method": "POST", "kind": "finish" },
+      { "url": "/api/orderparts/{id}/reject", "method": "POST", "kind": "reject" }
     ],
     "rowProps": [
       "orderPartStatus",
@@ -69042,12 +69099,12 @@
       "url": "/api/paymentreqdiscounts",
       "method": "POST"
     },
+    "idField": "prDiscountNo",
     "actions": [
-      {
-        "url": "/api/paymentreqdiscounts/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/paymentreqdiscounts/{id}/approve1", "method": "POST", "kind": "approve1" },
+      { "url": "/api/paymentreqdiscounts/{id}/approve2", "method": "POST", "kind": "approve2" },
+      { "url": "/api/paymentreqdiscounts/{id}/unapprove1", "method": "POST", "kind": "unapprove1" },
+      { "url": "/api/paymentreqdiscounts/{id}/delete", "method": "POST", "kind": "delete" }
     ],
     "rowProps": [
       "prDiscountNo",
@@ -69462,12 +69519,11 @@
       "url": "/api/pdi",
       "method": "POST"
     },
+    "idField": "code",
     "actions": [
-      {
-        "url": "/api/pdi/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/pdi/{id}/start", "method": "POST", "kind": "start" },
+      { "url": "/api/pdi/{id}/pass", "method": "POST", "kind": "pass" },
+      { "url": "/api/pdi/{id}/fail", "method": "POST", "kind": "fail" }
     ],
     "rowProps": [
       "code",
@@ -70089,12 +70145,11 @@
       "url": "/api/pos",
       "method": "POST"
     },
+    "idField": "poNo",
     "actions": [
-      {
-        "url": "/api/pos/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/pos/{id}/send", "method": "POST", "kind": "send" },
+      { "url": "/api/pos/{id}/receive", "method": "POST", "kind": "receive" },
+      { "url": "/api/pos/{id}/cancel", "method": "POST", "kind": "cancel" }
     ],
     "rowProps": [
       "poNo",
@@ -70877,12 +70932,10 @@
       "url": "/api/qcdocreqs",
       "method": "POST"
     },
+    "idField": "docReqNo",
     "actions": [
-      {
-        "url": "/api/qcdocreqs/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/qcdocreqs/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/qcdocreqs/{id}/cancel", "method": "POST", "kind": "cancel" }
     ],
     "rowProps": [
       "docReqStatus",
@@ -72863,12 +72916,10 @@
       "url": "/api/reqmortgages",
       "method": "POST"
     },
+    "idField": "reqRMNo",
     "actions": [
-      {
-        "url": "/api/reqmortgages/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/reqmortgages/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/reqmortgages/{id}/cancel", "method": "POST", "kind": "cancel" }
     ],
     "rowProps": [
       "reqRMNo",
@@ -73639,12 +73690,10 @@
       "url": "/api/retrieves",
       "method": "POST"
     },
+    "idField": "code",
     "actions": [
-      {
-        "url": "/api/retrieves/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/retrieves/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/retrieves/{id}/reject", "method": "POST", "kind": "reject" }
     ],
     "rowProps": [
       "retrieveStatus",
@@ -73825,11 +73874,8 @@
       "method": "POST"
     },
     "actions": [
-      {
-        "url": "/api/retrievereqs/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/retrievereqs/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/retrievereqs/{id}/reject", "method": "POST", "kind": "reject" }
     ],
     "rowProps": [
       "transpReqStatus",
@@ -87250,12 +87296,11 @@
     "lookups": [
       "/api/mod/reports/plan-retail/lookups"
     ],
+    "idField": "planRetailId",
     "actions": [
-      {
-        "url": "/api/mod/reports/plan-retail/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/mod/reports/plan-retail/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/mod/reports/plan-retail/{id}/reject", "method": "POST", "kind": "reject" },
+      { "url": "/api/mod/reports/plan-retail/{id}/unapprove", "method": "POST", "kind": "unapprove" }
     ],
     "rowProps": [
       "dealerCode",
@@ -93971,12 +94016,10 @@
       }
     ],
     "listEndpoint": "/api/mod/reports/warranty-htc-approved",
+    "idField": "id",
     "actions": [
-      {
-        "url": "/api/mod/reports/warranty-htc-approved/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/mod/reports/warranty-htc-approved/{id}/confirm", "method": "POST", "kind": "confirm" },
+      { "url": "/api/mod/reports/warranty-htc-approved/{id}/return-sent", "method": "POST", "kind": "return-sent" }
     ],
     "rowProps": [
       "rowID",
@@ -129368,7 +129411,7 @@
       "url": "/api/spsupportretails",
       "method": "POST"
     },
-    "deleteEndpoint": "/api/spsupportretails/{id}/{id}",
+    "deleteEndpoint": "/api/spsupportretails/{vin}/{spsrCode}",
     "rowProps": [
       "spsrCode",
       "prDiscountNo",
@@ -130934,11 +130977,8 @@
       "method": "POST"
     },
     "actions": [
-      {
-        "url": "/api/stofmaintains/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/stofmaintains/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/stofmaintains/{id}/approve-eval", "method": "POST", "kind": "approve-eval" }
     ],
     "idField": "sfMtnNo",
     "deleteEndpoint": "/api/stofmaintains/{id}",
@@ -131726,12 +131766,10 @@
       "url": "/api/storagerearranges",
       "method": "POST"
     },
+    "idField": "scNo",
     "actions": [
-      {
-        "url": "/api/storagerearranges/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/storagerearranges/{id}/approve1", "method": "POST", "kind": "approve1" },
+      { "url": "/api/storagerearranges/{id}/approve2", "method": "POST", "kind": "approve2" }
     ],
     "rowProps": [
       "scNo",
@@ -133417,12 +133455,9 @@
       "url": "/api/testcarregisters",
       "method": "POST"
     },
+    "idField": "testCarCode",
     "actions": [
-      {
-        "url": "/api/testcarregisters/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      },
+      { "url": "/api/testcarregisters/{id}/approve", "method": "POST", "kind": "approve" },
       {
         "url": "/api/testcarregisters/{id}/reject",
         "method": "POST",
@@ -133525,12 +133560,10 @@
       "url": "/api/testdrives",
       "method": "POST"
     },
+    "idField": "code",
     "actions": [
-      {
-        "url": "/api/testdrives/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/testdrives/{id}/done", "method": "POST", "kind": "done" },
+      { "url": "/api/testdrives/{id}/cancel", "method": "POST", "kind": "cancel" }
     ],
     "rowProps": [
       "code",
@@ -133553,7 +133586,7 @@
         "type": "text",
         "placeholder": "",
         "defaultValue": "",
-        "param": "qDealer"
+        "param": "dealer"
       },
       {
         "id": "qModel",
@@ -133561,7 +133594,7 @@
         "type": "text",
         "placeholder": "",
         "defaultValue": "",
-        "param": "qModel"
+        "param": "model"
       },
       {
         "id": "qPhone",
@@ -133569,7 +133602,7 @@
         "type": "text",
         "placeholder": "",
         "defaultValue": "",
-        "param": "qPhone"
+        "param": "phone"
       },
       {
         "id": "qStatus",
@@ -133595,7 +133628,61 @@
             "label": "Huỷ"
           }
         ],
-        "param": "qStatus"
+        "param": "status"
+      },
+      {
+        "id": "qGroup",
+        "label": "Nhóm lái thử",
+        "type": "select",
+        "placeholder": "",
+        "defaultValue": "",
+        "options": [
+          {
+            "value": "",
+            "label": "Tất cả"
+          },
+          {
+            "value": "SHOWROOM",
+            "label": "Showroom"
+          },
+          {
+            "value": "EVENT",
+            "label": "Sự kiện"
+          }
+        ],
+        "param": "driverTestGroup"
+      },
+      {
+        "id": "qCreatedFrom",
+        "label": "Ngày tạo từ",
+        "type": "date",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "createdFrom"
+      },
+      {
+        "id": "qCreatedTo",
+        "label": "Ngày tạo đến",
+        "type": "date",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "createdTo"
+      },
+      {
+        "id": "qDriveFrom",
+        "label": "Ngày lái thử từ",
+        "type": "date",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "driveFrom"
+      },
+      {
+        "id": "qDriveTo",
+        "label": "Ngày lái thử đến",
+        "type": "date",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "driveTo"
       }
     ],
     "tables": [
@@ -133644,7 +133731,12 @@
           },
           {
             "label": "Trạng thái",
-            "key": "",
+            "key": "driverTestStatus",
+            "isNum": false
+          },
+          {
+            "label": "Nhóm lái thử",
+            "key": "driverTestGroupName",
             "isNum": false
           }
         ]
@@ -134159,12 +134251,13 @@
       "url": "/api/transminutes",
       "method": "POST"
     },
+    "idField": "transportMinutesNo",
     "actions": [
-      {
-        "url": "/api/transminutes/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/transminutes/{id}/dl-appr", "method": "POST", "kind": "dl-appr" },
+      { "url": "/api/transminutes/{id}/htc-appr1", "method": "POST", "kind": "htc-appr1" },
+      { "url": "/api/transminutes/{id}/htc-appr2", "method": "POST", "kind": "htc-appr2" },
+      { "url": "/api/transminutes/{id}/htc-appr-special", "method": "POST", "kind": "htc-appr-special" },
+      { "url": "/api/transminutes/{id}/htc-cancel", "method": "POST", "kind": "htc-cancel" }
     ],
     "rowProps": [
       "cars"
@@ -135612,11 +135705,8 @@
       "method": "POST"
     },
     "actions": [
-      {
-        "url": "/api/retrievereqs/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/retrievereqs/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/retrievereqs/{id}/reject", "method": "POST", "kind": "reject" }
     ],
     "rowProps": [
       "transpReqStatus",
@@ -135626,16 +135716,75 @@
       "reason",
       "cars"
     ],
+    "idField": "transpReqNo",
     "parityCode": "transpreq-rearrange"
   },
   "transreq.html": {
     "file": "transreq.html",
     "kind": "crud",
     "title": "YC vận chuyển",
+    "idField": "transpReqNo",
+    "carRemoveEndpoint": "/api/transreqs/{id}",
     "filters": [
       {
+        "id": "fno",
+        "label": "Số YCVT",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "transpReqNo"
+      },
+      {
+        "id": "fvin",
+        "label": "VIN",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "vin"
+      },
+      {
+        "id": "fcar",
+        "label": "CarId",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "carId"
+      },
+      {
+        "id": "fdo",
+        "label": "Số lệnh xuất xe",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "doNo"
+      },
+      {
+        "id": "ftp",
+        "label": "Mã đơn vị vận tải",
+        "type": "text",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "transporter"
+      },
+      {
+        "id": "ffrom",
+        "label": "Từ ngày",
+        "type": "date",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "dateFrom"
+      },
+      {
+        "id": "fto",
+        "label": "Đến ngày",
+        "type": "date",
+        "placeholder": "",
+        "defaultValue": "",
+        "param": "dateTo"
+      },
+      {
         "id": "fst",
-        "label": "fst",
+        "label": "Trạng thái",
         "type": "select",
         "placeholder": "",
         "defaultValue": "",
@@ -135645,19 +135794,19 @@
             "label": "Tất cả"
           },
           {
-            "value": "Pending",
+            "value": "P",
             "label": "Đang xử lý"
           },
           {
-            "value": "Approved",
+            "value": "A",
             "label": "Phê duyệt"
           },
           {
-            "value": "Rejected",
+            "value": "R",
             "label": "Từ chối"
           }
         ],
-        "param": "fst"
+        "param": "status"
       }
     ],
     "fields": [
@@ -135749,11 +135898,8 @@
       "method": "POST"
     },
     "actions": [
-      {
-        "url": "/api/transreqs/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/transreqs/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/transreqs/{id}/unapprove", "method": "POST", "kind": "unapprove" }
     ],
     "rowProps": [
       "transpReqNo",
@@ -136625,12 +136771,10 @@
       "url": "/api/upgradeorders",
       "method": "POST"
     },
+    "idField": "orderNo",
     "actions": [
-      {
-        "url": "/api/upgradeorders/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/upgradeorders/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/upgradeorders/{id}/reject", "method": "POST", "kind": "reject" }
     ],
     "rowProps": [
       "orderNo",
@@ -147297,9 +147441,9 @@
     "listEndpoint": "/api/war/sms-mng/list",
     "actions": [
       {
-        "url": "/api/war/sms-mng/{id}/cancel{id}",
+        "url": "/api/war/sms-mng/{id}/cancel",
         "method": "POST",
-        "kind": "cancel{id}"
+        "kind": "cancel"
       }
     ],
     "rowProps": [
@@ -150051,7 +150195,7 @@
       "url": "/api/warrantyclaims/{id}/update",
       "method": "POST"
     },
-    "deleteEndpoint": "/api/warrantyclaims/{id}/services/{id}",
+    "deleteEndpoint": "/api/warrantyclaims/{id}",
     "actions": [
       {
         "url": "/api/warrantyclaims/",
@@ -150803,12 +150947,11 @@
       "url": "/api/wclaims",
       "method": "POST"
     },
+    "idField": "claimNo",
     "actions": [
-      {
-        "url": "/api/wclaims/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/wclaims/{id}/approve", "method": "POST", "kind": "approve" },
+      { "url": "/api/wclaims/{id}/reject", "method": "POST", "kind": "reject" },
+      { "url": "/api/wclaims/{id}/pay", "method": "POST", "kind": "pay" }
     ],
     "rowProps": [
       "claimNo",
@@ -150899,12 +151042,11 @@
       "url": "/api/wexts",
       "method": "POST"
     },
+    "idField": "code",
     "actions": [
-      {
-        "url": "/api/wexts/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
+      { "url": "/api/wexts/{id}/pay", "method": "POST", "kind": "pay" },
+      { "url": "/api/wexts/{id}/activate", "method": "POST", "kind": "activate" },
+      { "url": "/api/wexts/{id}/cancel", "method": "POST", "kind": "cancel" }
     ],
     "rowProps": [
       "code",
@@ -162290,13 +162432,6 @@
       "url": "/api/wholesaledeals",
       "method": "POST"
     },
-    "actions": [
-      {
-        "url": "/api/wholesaledeals/{id}/{id}",
-        "method": "POST",
-        "kind": "{id}"
-      }
-    ],
     "rowProps": [
       "dealNo",
       "dealNoUser",
@@ -162681,13 +162816,6 @@
       "url": "/api/woschedules",
       "method": "POST"
     },
-    "actions": [
-      {
-        "url": "/api/woschedules/{id}/lines/{id}/produce",
-        "method": "POST",
-        "kind": "produce"
-      }
-    ],
     "rowProps": [
       "totalProduct",
       "totalOrder",

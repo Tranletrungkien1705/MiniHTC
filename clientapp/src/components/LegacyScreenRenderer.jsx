@@ -3,8 +3,11 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { exportTablePdf, exportTableXlsx, fmtDate, isAuthenticated, rawApiFetch } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import legacyRedirects from '../data/legacyRedirects.json'
+import legacyActionLabels from '../data/legacyActionLabels.json'
 import { cleanScreenText, Flash, Modal, Pager, StatusBadge, getPropCI, useClientPager } from './UiKit'
 import TranspReqCarRemover from './TranspReqCarRemover'
+import GpsInSlipDevices from './GpsInSlipDevices'
+import GpsOutSlipDevices from './GpsOutSlipDevices'
 import { useVinaPageExport, useVinaPageExportContext } from '../vinacore-ui'
 
 let schemasCache = null
@@ -126,24 +129,38 @@ function buildResolvedColumns(schema, rows) {
 }
 
 function getActionLabel(kind) {
-  const m = {
-    approve: 'Phê duyệt',
-    approve1: 'Duyệt C1',
-    approve2: 'Duyệt C2',
-    reject: 'Từ chối',
-    cancel: 'Hủy',
-    settle: 'Tất toán',
-    confirm: 'Xác nhận',
-    toggle: 'Đổi trạng thái',
-    send: 'Gửi duyệt',
-    unapprove: 'Bỏ duyệt',
-    decide: 'Xử lý',
-    process: 'Thực thi',
-    'create-ro': 'Tạo RO',
-    advance: 'Chuyển bước',
-    pay: 'Quyết toán',
-  }
-  return m[kind] || kind
+  return legacyActionLabels[kind] || 'Thực hiện'
+}
+
+// Hành động hủy, từ chối, xóa, bỏ duyệt: phải hỏi lại trước khi gọi.
+function isDestructive(kind) {
+  return /(^|-)(cancel|reject|delete|unapprove1?|undo)(-|$)/.test(kind)
+}
+
+// Địa chỉ kết thúc bằng "/" đã mất mã dòng khi chuyển từ HTML cũ: bấm chỉ có lỗi nên không hiện nút.
+function hasRowTarget(url) {
+  return Boolean(url) && !url.endsWith('/')
+}
+
+function resolveRowUrl(template, row, schema) {
+  const values = []
+  const url = template.replace(/\{(\w+)\}/g, (_, name) => {
+    const v = name === 'id' ? resolveRowIdentifier(row, schema) : getPropCI(row, name)
+    if (v === undefined || v === null || String(v).trim() === '') {
+      throw new Error(`Dòng này thiếu giá trị "${name}" nên chưa thực hiện thao tác.`)
+    }
+    values.push(String(v))
+    return encodeURIComponent(String(v))
+  })
+  return { url, values }
+}
+
+function describeRow(row, schema, values) {
+  const text = values.join(' / ') || resolveRowIdentifier(row, schema)
+  if (!/^\d+$/.test(text)) return text
+  // Khóa số nội bộ không nói lên chứng từ nào: kèm số chứng từ đầu tiên của dòng.
+  const docKey = Object.keys(row).find(k => /(no|code)$/i.test(k) && row[k])
+  return docKey ? `${row[docKey]} (#${text})` : text
 }
 
 function resolveRowIdentifier(row, schema) {
@@ -607,19 +624,17 @@ export default function LegacyScreenRenderer({ fileName }) {
   }
 
   const runRowAction = async (row, act) => {
-    const id = resolveRowIdentifier(row, schema)
-    const key = `${act.kind}:${id}`
-    setActionBusy(key)
     setMsg(null)
     try {
-      if (usingParity && act.kind === 'delete') {
-        const code = schema.parityCode
-        await rawApiFetch(`/api/parity/${encodeURIComponent(code)}/${encodeURIComponent(id)}`, { method: 'DELETE' })
-      } else {
-        const url = act.url.replace('{id}', encodeURIComponent(id))
-        await rawApiFetch(url, { method: act.method || 'POST', body: act.method === 'DELETE' ? undefined : {} })
-      }
-      setMsg({ ok: true, text: `Đã thực hiện "${getActionLabel(act.kind)}" cho #${id}.` })
+      const parityDelete = usingParity && act.kind === 'delete'
+      const { url, values } = resolveRowUrl(
+        parityDelete ? `/api/parity/${encodeURIComponent(schema.parityCode)}/{id}` : act.url, row, schema)
+      const doc = describeRow(row, schema, values)
+      if (isDestructive(act.kind) && !window.confirm(`Bạn chắc chắn muốn "${getActionLabel(act.kind)}" chứng từ ${doc}?`)) return
+      setActionBusy(`${act.kind}:${doc}`)
+      const method = parityDelete ? 'DELETE' : act.method || 'POST'
+      await rawApiFetch(url, { method, body: method === 'DELETE' ? undefined : {} })
+      setMsg({ ok: true, text: `Đã thực hiện "${getActionLabel(act.kind)}" cho ${doc}.` })
       setDetailRow(null)
       await loadData(schema, filterVals)
     } catch (err) {
@@ -825,18 +840,18 @@ export default function LegacyScreenRenderer({ fileName }) {
                     Cập nhật
                   </button>
                 )}
-                {(schema.actions || []).map((act, idx) => (
+                {(schema.actions || []).filter(act => hasRowTarget(act.url)).map((act, idx) => (
                   <button
                     key={idx}
                     type="button"
-                    className={`btn sm ${act.kind === 'reject' || act.kind === 'cancel' ? 'danger' : act.kind === 'approve' || act.kind === 'settle' ? 'success' : 'ghost'}`}
+                    className={`btn sm ${isDestructive(act.kind) ? 'danger' : act.kind === 'approve' || act.kind === 'settle' ? 'success' : 'ghost'}`}
                     disabled={Boolean(actionBusy)}
                     onClick={() => runRowAction(detailRow, act)}
                   >
                     {getActionLabel(act.kind)}
                   </button>
                 ))}
-                {(usingParity || schema.deleteEndpoint) && (
+                {(usingParity || hasRowTarget(schema.deleteEndpoint)) && (
                   <button
                     type="button"
                     className="btn sm danger"
@@ -866,6 +881,18 @@ export default function LegacyScreenRenderer({ fileName }) {
             <TranspReqCarRemover
               url={schema.carRemoveEndpoint.replace('{id}', encodeURIComponent(resolveRowIdentifier(detailRow, schema)))}
               onRemoved={async text => { setMsg({ ok: true, text }); setDetailRow(null); await loadData(schema, filterVals) }}
+            />
+          )}
+          {schema.gpsInSlipEndpoint && !usingParity && (
+            <GpsInSlipDevices
+              url={schema.gpsInSlipEndpoint.replace('{id}', encodeURIComponent(resolveRowIdentifier(detailRow, schema)))}
+              onSaved={async text => { setMsg({ ok: true, text }); setDetailRow(null); await loadData(schema, filterVals) }}
+            />
+          )}
+          {schema.gpsOutSlipEndpoint && !usingParity && (
+            <GpsOutSlipDevices
+              url={schema.gpsOutSlipEndpoint.replace('{id}', encodeURIComponent(resolveRowIdentifier(detailRow, schema)))}
+              onSaved={async text => { setMsg({ ok: true, text }); setDetailRow(null); await loadData(schema, filterVals) }}
             />
           )}
         </Modal>

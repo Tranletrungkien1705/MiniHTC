@@ -984,7 +984,7 @@ internal static partial class LegacyRoutesRegistry
 
             if (string.IsNullOrWhiteSpace(dto.DriverTestType))
                 errs.Add(new { error = "DLR_DriveTest_Create_InvalidDriverTestType" });
-            if (string.IsNullOrWhiteSpace(dto.DriverTestGroup))
+            if (DriveTestRules.ParseGroup(dto.DriverTestGroup) is null)
                 errs.Add(new { error = "DLR_DriveTest_Create_InvalidDriverTestGroup" });
 
             // 🔴 Biển số xe lái thử phải tồn tại (bảng #B178).

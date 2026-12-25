@@ -648,11 +648,13 @@ internal static partial class LegacyRoutesRegistry
 
 
         // ===== Yêu cầu vận chuyển xe (TransportRequest — port 1:1 FrmNewTransportRequest/FrmMngTransportRequest, Phase2) =====
-        app.MapGet("/api/transreqs", async (AppDbContext db, ITenantContext t, string? status, string? transporter) =>
+        app.MapGet("/api/transreqs", async (AppDbContext db, ITenantContext t, string? status, string? transporter,
+            string? transpReqNo, string? vin, string? doNo, string? carId, DateTime? dateFrom, DateTime? dateTo) =>
         {
             var q = db.TransportRequests.Where(r => r.OrgId == t.OrgId);
             if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.Status == status);
             if (!string.IsNullOrWhiteSpace(transporter)) q = q.Where(r => r.TransporterCode == transporter);
+            q = TransportRequestCarRemover.ApplySearch(q, db, transpReqNo, vin, doNo, carId, dateFrom, dateTo);
             var items = await q.OrderByDescending(r => r.Id).Take(500).Select(r => new
             {
                 r.TranspReqNo, r.DealerCode, r.TransporterCode, r.TransContractNo, r.Status, r.CreatedAt, r.DecidedAt,
@@ -710,6 +712,17 @@ internal static partial class LegacyRoutesRegistry
                 r.CreatedBy, r.ApprovedBy, r.LogLUDateTime, r.LogLUBy,   // #1383 §12
                 r.CreatedDate, r.ApprovedDate,   // §12
                 count = cars.Count, cars });
+        }).RequireAuthorization();
+
+
+        // Sto_TranspReq_Del_New20181119 nhánh CARTRANSPORT: ?vin=A&vin=B, hết xe thì xóa luôn phiếu.
+        app.MapDelete("/api/transreqs/{no}", async (string no, [FromQuery(Name = "vin")] string[]? vin, AppDbContext db, ITenantContext t, System.Security.Claims.ClaimsPrincipal user) =>
+        {
+            if (await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user) is { } denied) return denied;
+            var r = await TransportRequestCarRemover.RemoveCarsAsync(db, t.OrgId, no, vin ?? Array.Empty<string>());
+            return r.Error is null
+                ? Results.Ok(new { transpReqNo = no.Trim().ToUpperInvariant(), deletedCars = r.DeletedCars, requestDeleted = r.RequestDeleted })
+                : Results.Json(new { error = r.Error, code = r.Code }, statusCode: r.StatusCode);
         }).RequireAuthorization();
 
 
@@ -807,21 +820,17 @@ internal static partial class LegacyRoutesRegistry
 
 
         // Tạo hàng loạt 1 phiên bản CPVT mới (port 1:1 FrmNewTranspFee btnApply_Click, Phase2) — mỗi lần Apply tạo 1 lô TFVCode mới, không upsert.
-        app.MapPost("/api/transpfees/versions", async (TranspFeeVersionDto dto, AppDbContext db, ITenantContext t) =>
+        // Quy tắc của Mst_TranspFeeVerGetCreate_New20181119 nằm trong TranspFeeVersionWriter.
+        app.MapPost("/api/transpfees/versions", async (TranspFeeVersionDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
-            var rows = (dto.Rows ?? new()).Where(r => !string.IsNullOrWhiteSpace(r.ProvinceCodeFrom) && !string.IsNullOrWhiteSpace(r.ProvinceCodeTo)
-                && !string.IsNullOrWhiteSpace(r.TransporterCode) && !string.IsNullOrWhiteSpace(r.ModelCode)).ToList();
-            if (rows.Count == 0) return Results.BadRequest(new { error = "Không có dữ liệu CPVT." });
-            var tfv = "TFV" + DateTime.Now.ToString("yyMMddHHmmss");
-            foreach (var r in rows)
-                db.TranspFees.Add(new TranspFee
-                {
-                    OrgId = t.OrgId, TFVCode = tfv, ProvinceCodeFrom = r.ProvinceCodeFrom!.Trim().ToUpperInvariant(), ProvinceCodeTo = r.ProvinceCodeTo!.Trim().ToUpperInvariant(),
-                    DistrictCodeFrom = r.DistrictCodeFrom, DistrictCodeTo = r.DistrictCodeTo, TransporterCode = r.TransporterCode!.Trim().ToUpperInvariant(),
-                    ModelCode = r.ModelCode!.Trim().ToUpperInvariant(), ValFee = r.ValFee, ExpectedDays = r.ExpectedDays
-                });
-            await db.SaveChangesAsync();
-            return Results.Ok(new { tfvCode = tfv, rows = rows.Count });
+            if (await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user) is { } denied) return denied;
+            var now = DateTime.Now;
+            var tfv = "TFV" + now.ToString("yyMMddHHmmss");
+            var lines = (dto.Rows ?? new()).Where(r => r is not null).Select(r => new TranspFeeLine(r.ProvinceCodeFrom, r.DistrictCodeFrom,
+                r.ProvinceCodeTo, r.DistrictCodeTo, r.TransporterCode, r.ModelCode, r.ValFee, r.ExpectedDays)).ToList();
+            var res = await TranspFeeVersionWriter.CreateAsync(db, t.OrgId, tfv, lines, user.Identity?.Name ?? user.FindFirst("email")?.Value, now);
+            if (res.Error is not null) return Results.BadRequest(new { error = res.Error, code = res.Code });
+            return Results.Ok(new { tfvCode = tfv, rows = res.HistRows, feeRows = res.FeeRows });
         }).RequireAuthorization();
 
 
@@ -893,17 +902,16 @@ internal static partial class LegacyRoutesRegistry
         // Danh sách phiên bản CPVT (port 1:1 FrmMngTranspFeeHist btnSearch_Click)
         app.MapGet("/api/transpfees/versions", async (AppDbContext db, ITenantContext t) =>
         {
-            var items = await db.TranspFees.Where(f => f.OrgId == t.OrgId && f.TFVCode != null)
-                .GroupBy(f => f.TFVCode)
-                .Select(g => new { tfvCode = g.Key, rows = g.Count(), updatedAt = g.Max(x => x.UpdatedAt) })
-                .OrderByDescending(g => g.updatedAt).Take(200).ToListAsync();
+            var items = (await TranspFeeVersionWriter.ListAsync(db, t.OrgId))
+                .Select(v => new { tfvCode = v.TfvCode, rows = v.Rows, updatedAt = v.UpdatedAt, flagActive = v.FlagActive }).ToList();
             return Results.Ok(new { count = items.Count, items });
         }).RequireAuthorization();
 
 
         // Xóa hàng loạt phiên bản CPVT (port 1:1 FrmMngTranspFeeHist btnDeleteDetail_Click / DeleteTranspFeeVerList)
-        app.MapPost("/api/transpfees/versions/delete-batch", async (TranspFeeVerDeleteDto dto, AppDbContext db, ITenantContext t) =>
+        app.MapPost("/api/transpfees/versions/delete-batch", async (TranspFeeVerDeleteDto dto, AppDbContext db, ITenantContext t, ClaimsPrincipal user) =>
         {
+            if (await FinanceModuleEndpoints.CheckHTCDirectAsync(db, user) is { } denied) return denied;
             var codes = (dto.TFVCodes ?? new()).Where(c => !string.IsNullOrWhiteSpace(c)).ToList();
             if (codes.Count == 0) return Results.BadRequest(new { error = "Hãy chọn Phiên bản CPVT" });
             // 🔴 #B191 VÁ HAI GUARD của `Mst_TranspFeeVerDel_New20181119` (`Biz.HTC.WH.cs:100952`,
@@ -936,8 +944,11 @@ internal static partial class LegacyRoutesRegistry
                 });
 
             var rows = db.TranspFees.Where(f => f.OrgId == t.OrgId && f.TFVCode != null && codes.Contains(f.TFVCode));
-            var deletedRows = await rows.CountAsync();
+            var hists = db.TranspFeeHists.Where(h => h.OrgId == t.OrgId && codes.Contains(h.TFVCode));
+            var deletedRows = await rows.CountAsync() + await hists.CountAsync();
             db.TranspFees.RemoveRange(rows);
+            db.TranspFeeHists.RemoveRange(hists);
+            db.TranspFeeVers.RemoveRange(vers);
             await db.SaveChangesAsync();
             return Results.Ok(new { deletedVersions = codes.Count, deletedRows, dlvGuardNotChecked = false, guardNote = "Nguồn có HAI guard trước khi xoá: (1) _Del_DlvExist - phiên bản ĐÃ ĐƯỢC DÙNG trong biên bản giao xe (TranspDlvConfirm.TFVCode) thì KHÔNG cho xoá; (2) _Del_FlagActive - phiên bản ĐANG HIỆU LỰC thì KHÔNG cho xoá. Đã vá đủ cả hai guard." });
         }).RequireAuthorization();
@@ -997,8 +1008,8 @@ internal static partial class LegacyRoutesRegistry
             if (!string.IsNullOrWhiteSpace(tfvCode)) hist = hist.Where(h => h.TFVCode == tfvCode.Trim()).ToList();
             if (!string.IsNullOrWhiteSpace(provinceCodeFrom)) hist = hist.Where(h => h.ProvinceCodeFrom == provinceCodeFrom.Trim().ToUpperInvariant()).ToList();
             if (!string.IsNullOrWhiteSpace(provinceCodeTo)) hist = hist.Where(h => h.ProvinceCodeTo == provinceCodeTo.Trim().ToUpperInvariant()).ToList();
-            if (!string.IsNullOrWhiteSpace(transporterCode)) hist = hist.Where(h => h.TransporterCode == transporterCode.Trim().ToUpperInvariant()).ToList();
-            if (!string.IsNullOrWhiteSpace(modelCode)) hist = hist.Where(h => h.ModelCode == modelCode.Trim().ToUpperInvariant()).ToList();
+            if (!string.IsNullOrWhiteSpace(transporterCode)) hist = hist.Where(h => h.TransporterCode.Split(',', StringSplitOptions.TrimEntries).Contains(transporterCode.Trim().ToUpperInvariant())).ToList();   // ảnh chụp lưu danh sách mã
+            if (!string.IsNullOrWhiteSpace(modelCode)) hist = hist.Where(h => h.ModelCode.Split(',', StringSplitOptions.TrimEntries).Contains(modelCode.Trim().ToUpperInvariant())).ToList();
 
             var tfvCodes = hist.Select(h => h.TFVCode).Distinct().ToList();
             var vers = await db.TranspFeeVers

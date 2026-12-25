@@ -195,6 +195,19 @@ export async function isAuthenticated() {
   return Boolean(tok)
 }
 
+// API thường trả mã kỹ thuật ở `error` và câu tiếng Việt ở `message`: người dùng phải thấy câu, không phải mã.
+function apiError(data, status) {
+  const isCode = v => /^[\w.-]+$/.test(v) && /[A-Z_]/.test(v)
+  const texts = [data?.error, data?.message, data?.title, data].filter(v => typeof v === 'string' && v.trim())
+  const text = texts.find(v => !isCode(v))
+  const code = data?.code || data?.errorCode
+  const err = new Error(text ? (code ? `[${code}] ${text}` : text)
+    : code || texts[0] ? `Không thực hiện được (mã lỗi ${code || texts[0]}).` : `Lỗi HTTP ${status}`)
+  err.status = status
+  err.data = data
+  return err
+}
+
 export async function rawApiFetch(path, opts = {}) {
   const tok = getStoredToken()
   const useBearer = tok && tok !== '__cookie__'
@@ -215,12 +228,7 @@ export async function rawApiFetch(path, opts = {}) {
   let data = null
   try { data = text ? JSON.parse(text) : null } catch { data = text }
   if (!res.ok) {
-    const code = data?.code || data?.errorCode ? `[${data.code || data.errorCode}] ` : ''
-    const msg = data?.error || data?.message || data?.title || (typeof data === 'string' && data) || `Lỗi HTTP ${res.status}`
-    const err = new Error(code + msg)
-    err.status = res.status
-    err.data = data
-    throw err
+    throw apiError(data, res.status)
   }
   return data
 }
@@ -262,9 +270,7 @@ export async function apiFetch(path, opts = {}) {
   let data = null
   try { data = text ? JSON.parse(text) : null } catch { data = text }
   if (!res.ok) {
-    const code = data?.code || data?.errorCode ? `[${data.code || data.errorCode}] ` : ''
-    const msg = data?.error || data?.message || data?.title || (typeof data === 'string' && data) || `Lỗi HTTP ${res.status}`
-    throw new Error(code + msg)
+    throw apiError(data, res.status)
   }
   return data
 }

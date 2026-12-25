@@ -1988,11 +1988,31 @@ public static class FinanceModuleWave2Endpoints
         });
 
         // Phát hành HĐĐT TCG QInvoice (btnPhatHanh_Click — FrmMngTCGInvoice.cs:1338-1431)
-        g.MapPost("/mng-tcg-invoices/{code}/publish-hddt", async (string code, AppDbContext db, ClaimsPrincipal user, FinPublishHddtDto? dto) =>
+        // Chưa có số tra cứu và số hóa đơn: gửi hóa đơn tạm sang QInvoice, hóa đơn vẫn 'P'.
+        // Có rồi: ghi kết quả QInvoice đã phát hành và chuyển 'F' (OSTVAN_VAT_TCGInvoiceApprove, BizHTC.HDDTIntergration.cs:20345).
+        g.MapPost("/mng-tcg-invoices/{code}/publish-hddt", async (string code, AppDbContext db, ITenantContext t, ClaimsPrincipal user, FinPublishHddtDto? dto,
+            [Microsoft.AspNetCore.Mvc.FromServices] IHttpClientFactory httpFactory, IConfiguration cfg) =>
         {
             await EnsureSchemaAsync(db);
             var key = code.Trim();
             var conn = await OpenConnAsync(db);
+            if (string.IsNullOrWhiteSpace(dto?.OS_HDDT_InvoiceCode))
+            {
+                if (!string.IsNullOrWhiteSpace(dto?.InvoiceNo))
+                    return Err(400, "ErrHTC.VAT_TCGInvoiceApprove", "Ghi số hóa đơn QInvoice đã phát hành phải kèm số tra cứu (OS_HDDT_InvoiceCode).");
+                using var http = httpFactory.CreateClient();
+                var sent = await TcgHddtPublisher.SendAsync(db, t.OrgId, conn, key, dto?.InvoiceDate, GetUser(user), http, cfg);
+                if (sent.Error is not null) return Err(sent.Status, sent.ErrorCode!, sent.Error);
+                return Results.Ok(new
+                {
+                    published = false, sent = true,
+                    message = "Đã gửi hóa đơn sang QInvoice. Hóa đơn chuyển 'F' sau khi ký phát hành trên QInvoice và ghi nhận kết quả.",
+                    qInvoiceRef = sent.Invoices![0]!["InvoiceCode"]?.ToString(),
+                    osDmsRefId = sent.RefId, qInvoiceUrl = sent.LaunchUrl,
+                    header = await QuerySingleAsync(conn, "SELECT * FROM Fin_VAT_TCGInvoice WHERE TCGInvoiceCode = @c", ("@c", key))
+                });
+            }
+
             await using var tx = await conn.BeginTransactionAsync();
             try
             {
@@ -2013,9 +2033,7 @@ public static class FinanceModuleWave2Endpoints
 
                 var invNo = dto?.InvoiceNo is not null && !string.IsNullOrWhiteSpace(dto.InvoiceNo)
                     ? dto.InvoiceNo.Trim()
-                    : (!string.IsNullOrWhiteSpace(S(cur, "TCGInvoiceNo"))
-                        ? S(cur, "TCGInvoiceNo")
-                        : DateTime.Now.ToString("HHmmssff")[..7]);
+                    : S(cur, "TCGInvoiceNo").Trim();
                 if (invNo.Length != 7)
                     return Err(400, "ErrHTC.VAT_TCGInvoiceUpdate_TCGInvoiceNoInvalidLength",
                         $"Số hóa đơn TCG '{invNo}' phải đúng 7 ký tự chữ số.");
@@ -2043,9 +2061,7 @@ public static class FinanceModuleWave2Endpoints
 
                 var actor = GetUser(user);
                 var now = NowStr();
-                var osCode = !string.IsNullOrWhiteSpace(dto?.OS_HDDT_InvoiceCode)
-                    ? dto!.OS_HDDT_InvoiceCode!.Trim()
-                    : $"QINVTCG{DateTime.Now:yyMMddHHmmss}";
+                var osCode = dto!.OS_HDDT_InvoiceCode!.Trim();
 
                 await ExecTxAsync(conn, tx, @"
                     UPDATE Fin_VAT_TCGInvoice SET

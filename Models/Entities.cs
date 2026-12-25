@@ -14947,6 +14947,7 @@ public sealed class DriveTest
     public string DriveTestCode { get; set; } = "";
     public string DealerCode { get; set; } = "";
     public string DriverTestType { get; set; } = ""; // HTC / dealer
+    public string? DriverTestGroup { get; set; }     // SHOWROOM / EVENT; null = lượt tạo trước khi có cột
     public string? DrvTestPlateNo { get; set; }      // xe lái thử
     public string TestModelCode { get; set; } = "";  // xe khách quan tâm
     public DateTime DriveDate { get; set; }
