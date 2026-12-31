@@ -1,0 +1,234 @@
+/* MiniHTC operations catalogue only: one connected navy working surface. */
+.htc-ops-presentation {
+  --hop-navy: #002c5f;
+  --hop-accent: #1b659e;
+  --hop-ink: #14273d;
+  --hop-muted: #50667d;
+  --hop-line: #dbe4ee;
+  --hop-soft: #f0f5f9;
+  --hop-surface: #fff;
+  --hop-focus: #1b659e;
+  width: 100%;
+  min-width: 0;
+  margin: 0 auto 76px;
+  border: 1px solid var(--hop-line);
+  border-radius: 18px;
+  background: var(--hop-surface);
+  color: var(--hop-ink);
+  box-shadow: 0 12px 32px -25px #002c5f65;
+}
+.htc-ops-presentation *, .htc-ops-presentation *::before, .htc-ops-presentation *::after {
+  box-sizing: border-box;
+}
+.htc-ops-presentation > .card-header {
+  margin: 0 !important;
+  padding: clamp(16px, 2.8vw, 28px);
+  border: 0;
+  border-radius: 17px 17px 0 0;
+  background: linear-gradient(124deg, #002c5f, #164e7f);
+}
+.htc-ops-presentation > .card-header > div { min-width: 0; width: 100%; }
+.htc-ops-presentation > .card-header .card-title {
+  color: #fff;
+  font-size: clamp(19px, 2.35vw, 29px) !important;
+  font-weight: 680;
+  line-height: 1.18;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.htc-ops-presentation > .card-header .muted {
+  color: #e0ebf6;
+  margin-top: 8px !important;
+  line-height: 1.52;
+}
+.htc-ops-presentation > .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  max-width: 100%;
+  overflow: visible;
+  margin: 0;
+  padding: 10px clamp(10px, 1.8vw, 20px);
+  background: var(--hop-soft);
+  border-radius: 0;
+  border-bottom: 1px solid var(--hop-line);
+}
+.htc-ops-presentation .tab-btn {
+  flex: 0 1 auto;
+  background: transparent;
+  color: var(--hop-muted);
+  border: 1px solid transparent;
+  border-radius: 9px;
+  white-space: normal;
+  line-height: 1.25;
+  font-size: 13px;
+  font-weight: 650;
+}
+.htc-ops-presentation .tab-btn.active {
+  border-color: var(--hop-line);
+  background: var(--hop-surface);
+  color: var(--hop-ink);
+  box-shadow: inset 0 -2px var(--hop-accent);
+}
+.htc-ops-presentation > .card {
+  margin: 0;
+  padding: clamp(11px, 1.8vw, 20px);
+  border: 0;
+  border-radius: 0 0 17px 17px;
+  box-shadow: none;
+  color: var(--hop-ink);
+  background: transparent;
+  min-width: 0;
+}
+.htc-ops-presentation > .card > .card-header {
+  align-items: end;
+  gap: 16px;
+  margin: 0;
+  padding: 4px 0 16px;
+  border-bottom: 1px solid var(--hop-line);
+}
+.htc-ops-presentation > .card > .card-header > div { min-width: 0; max-width: 100%; }
+.htc-ops-presentation > .card > .card-header .card-title {
+  font-size: clamp(15px, 1.5vw, 19px);
+  font-weight: 670;
+  color: var(--hop-ink);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.htc-ops-presentation .muted { color: var(--hop-muted); line-height: 1.5; }
+.htc-ops-presentation > .card > .card-header > .row {
+  display: flex;
+  flex: 0 1 385px;
+  gap: 7px;
+  min-width: 0;
+  width: min(100%, 385px);
+}
+.htc-ops-presentation > .card > .card-header > .row > input {
+  min-width: 0;
+  width: 100% !important;
+  flex: 1 1 190px;
+  background: var(--hop-surface);
+  border: 1px solid var(--hop-line);
+  color: var(--hop-ink);
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.htc-ops-presentation .screen-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 264px), 1fr)) !important;
+  gap: 8px;
+  padding: 12px 0;
+}
+.htc-ops-presentation .screen-card {
+  min-width: 0;
+  min-height: 122px;
+  padding: 13px 14px;
+  border: 1px solid var(--hop-line);
+  border-radius: 11px;
+  background: var(--hop-surface);
+  box-shadow: none;
+  transform: none !important;
+  transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.htc-ops-presentation .screen-card .stitle {
+  color: var(--hop-ink);
+  font-size: 14px;
+  font-weight: 620;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.htc-ops-presentation .screen-card > .row {
+  margin-top: auto !important;
+  padding-top: 10px;
+  gap: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.htc-ops-presentation .btn, .htc-ops-presentation .tab-btn, .htc-ops-presentation input {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+  transform: none !important;
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.htc-ops-presentation .btn.xs, .htc-ops-presentation .btn.sm {
+  min-height: 44px;
+  min-width: 44px;
+}
+.htc-ops-presentation .btn, .htc-ops-presentation .tab-btn {
+  padding: 9px 12px;
+  font-size: 12.5px;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+}
+.htc-ops-presentation .btn {
+  border: 1px solid var(--hop-line);
+  color: var(--hop-ink);
+  background: var(--hop-soft);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.htc-ops-presentation .btn.ghost {
+  color: var(--hop-accent);
+  background: var(--hop-surface);
+}
+.htc-ops-presentation .btn:disabled { opacity: .55; }
+.htc-ops-presentation .btn:focus-visible, .htc-ops-presentation .tab-btn:focus-visible, .htc-ops-presentation input:focus-visible {
+  outline: 3px solid var(--hop-focus);
+  outline-offset: 2px;
+}
+.htc-ops-presentation .pager {
+  border-top: 1px solid var(--hop-line);
+  margin-top: 4px;
+  padding: 12px 0 2px;
+  color: var(--hop-muted);
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.htc-ops-presentation > .card > .muted.center {
+  padding: 28px 12px !important;
+  background: var(--hop-soft);
+  border: 1px dashed var(--hop-line);
+  border-radius: 10px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .htc-ops-presentation .screen-card:hover { border-color: var(--hop-accent); box-shadow: inset 0 0 0 1px var(--hop-accent); }
+  .htc-ops-presentation .btn:not(:disabled):hover, .htc-ops-presentation .tab-btn:hover {
+    border-color: var(--hop-accent);
+    background: var(--hop-soft);
+    color: var(--hop-ink);
+    box-shadow: none;
+  }
+}
+@media (max-width: 600px) {
+  .htc-ops-presentation { border-radius: 14px; }
+  .htc-ops-presentation > .card-header { border-radius: 13px 13px 0 0; }
+  .htc-ops-presentation > .tabs { flex-wrap: nowrap; }
+  .htc-ops-presentation .tab-btn { flex: 1 1 0; min-width: 0; padding-inline: 7px; }
+  .htc-ops-presentation > .card { border-radius: 0 0 13px 13px; }
+  .htc-ops-presentation > .card > .card-header > .row { flex: 1 1 100%; }
+  .htc-ops-presentation .screen-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .htc-ops-presentation .screen-card { padding: 12px; min-height: 104px; }
+  .htc-ops-presentation .screen-card .btn { flex: 1 1 auto; }
+  .htc-ops-presentation .pager > .row { width: 100%; justify-content: flex-end; }
+}
+@media (prefers-color-scheme: dark) {
+  .htc-ops-presentation {
+    --hop-ink: #ebf2fa;
+    --hop-muted: #bacbdf;
+    --hop-line: #3b536b;
+    --hop-soft: #21364b;
+    --hop-surface: #14273d;
+    --hop-accent: #a8d4ff;
+    --hop-focus: #a8d4ff;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .htc-ops-presentation .screen-card, .htc-ops-presentation .btn,
+  .htc-ops-presentation .tab-btn, .htc-ops-presentation input { transition: none !important; animation: none !important; }
+}

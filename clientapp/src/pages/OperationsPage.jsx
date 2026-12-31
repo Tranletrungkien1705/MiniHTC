@@ -3,6 +3,7 @@ import { exportTablePdf, exportTableXlsx } from '../api'
 import { SCREENS_CATALOG } from '../data/screensCatalog'
 import { cleanScreenText, PageHeader, ScreenListPanel, TabBar, useQueryTab } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui'
+import './htc-operations-presentation.css'
 
 const OPS_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'operations' || s.mod === 'system')
 const BASELINE_SCREENS = SCREENS_CATALOG.filter(s => s.mod === 'baseline')
@@ -36,7 +37,7 @@ export default function OperationsPage() {
   }, [buildExportPayload, tab])
 
   return (
-    <div>
+    <div className="htc-ops-presentation">
       <PageHeader
         title="Vận hành, Phân quyền & Màn hình Nền tảng"
         subtitle={`Tổng hợp ${OPS_SCREENS.length + BASELINE_SCREENS.length} chức năng vận hành hệ thống và màn hình nền tảng`}
